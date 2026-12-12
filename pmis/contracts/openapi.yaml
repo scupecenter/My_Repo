@@ -41680,7 +41680,7 @@ components:
       properties:
         site_id: {type: string, format: uuid}
         milestone_code: {type: string, enum: [MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10]}
-        baseline_date: {type: string, format: date, nullable: true}
+        baseline_date: {type: [string, 'null'], format: date}
       required: [site_id, milestone_code, baseline_date]
     BaselineCost:
       type: object
@@ -41696,10 +41696,10 @@ components:
         version: {type: integer}
         label: {type: string}
         status: {type: string, enum: [draft, approved, superseded]}
-        cut_off_date: {type: string, format: date, nullable: true}
-        project_id: {type: string, format: uuid, nullable: true}
-        approved_at: {type: string, format: date-time, nullable: true}
-        approved_by: {type: string, format: uuid, nullable: true}
+        cut_off_date: {type: [string, 'null'], format: date}
+        project_id: {type: [string, 'null'], format: uuid}
+        approved_at: {type: [string, 'null'], format: date-time}
+        approved_by: {type: [string, 'null'], format: uuid}
         entries:
           type: array
           items: {$ref: '#/components/schemas/BaselineEntry'}
@@ -41718,13 +41718,13 @@ components:
       type: object
       properties:
         currency: {type: string}
-        planned: {type: number, nullable: true}
-        earned: {type: number, nullable: true}
-        actual: {type: number, nullable: true}
-        cpi: {type: number, nullable: true}
-        spi: {type: number, nullable: true}
-        eac: {type: number, nullable: true}
-        vac: {type: number, nullable: true}
+        planned: {type: [number, 'null']}
+        earned: {type: [number, 'null']}
+        actual: {type: [number, 'null']}
+        cpi: {type: [number, 'null']}
+        spi: {type: [number, 'null']}
+        eac: {type: [number, 'null']}
+        vac: {type: [number, 'null']}
       required: [currency, planned, earned, actual, cpi, spi, eac, vac]
     EvmStatus:
       type: object
@@ -41737,18 +41737,18 @@ components:
         warnings:
           type: array
           items: {type: string}
-        baseline_version_id: {type: string, format: uuid, nullable: true}
-        cut_off_date: {type: string, format: date, nullable: true}
-        period_id: {type: string, format: uuid, nullable: true}
-        currency: {type: string, nullable: true}
-        planned: {type: number, nullable: true}
-        earned: {type: number, nullable: true}
-        actual: {type: number, nullable: true}
-        cpi: {type: number, nullable: true}
-        spi: {type: number, nullable: true}
-        eac: {type: number, nullable: true}
-        vac: {type: number, nullable: true}
-        progress_pct: {type: number, nullable: true}
+        baseline_version_id: {type: [string, 'null'], format: uuid}
+        cut_off_date: {type: [string, 'null'], format: date}
+        period_id: {type: [string, 'null'], format: uuid}
+        currency: {type: [string, 'null']}
+        planned: {type: [number, 'null']}
+        earned: {type: [number, 'null']}
+        actual: {type: [number, 'null']}
+        cpi: {type: [number, 'null']}
+        spi: {type: [number, 'null']}
+        eac: {type: [number, 'null']}
+        vac: {type: [number, 'null']}
+        progress_pct: {type: [number, 'null']}
         as_of: {type: string, format: date}
         currencies:
           type: array
@@ -41772,7 +41772,7 @@ components:
         site_id: {type: string, format: uuid}
         total: {type: integer}
         done: {type: integer}
-        progress_pct: {type: number, nullable: true}
+        progress_pct: {type: [number, 'null']}
         as_of: {type: string, format: date}
       required: [site_id, total, done, progress_pct, as_of]
     ActualsTask:
@@ -41781,21 +41781,21 @@ components:
         task_id: {type: string, format: uuid}
         task_code: {type: string}
         hours: {type: number}
-        cost: {type: number, nullable: true}
-        currency: {type: string, nullable: true}
+        cost: {type: [number, 'null']}
+        currency: {type: [string, 'null']}
       required: [task_id, task_code, hours, cost, currency]
     ActualsLabour:
       type: object
       properties:
         currency: {type: string}
         hours: {type: number}
-        cost: {type: number, nullable: true}
+        cost: {type: [number, 'null']}
       required: [currency, hours, cost]
     ActualsSummary:
       type: object
       properties:
         site_id: {type: string, format: uuid}
-        completion_pct: {type: number, nullable: true}
+        completion_pct: {type: [number, 'null']}
         tasks_total: {type: integer}
         tasks_done: {type: integer}
         hours_total: {type: number}
@@ -41804,7 +41804,7 @@ components:
           type: array
           items: {$ref: '#/components/schemas/ActualsLabour'}
         default_rate_hours: {type: number}
-        default_rate_cost: {type: number, nullable: true}
+        default_rate_cost: {type: [number, 'null']}
         cost_available: {type: boolean}
         weeks_approved: {type: integer}
         weeks_submitted_not_approved: {type: integer}
@@ -41836,9 +41836,9 @@ components:
       type: object
       properties:
         period:
-          allOf:
+          anyOf:
           - {$ref: '#/components/schemas/FinancialPeriod'}
-          nullable: true
+          - {type: 'null'}
       required: [period]
     PersonRate:
       type: object
@@ -41879,7 +41879,7 @@ components:
     PmoBaselineRollupProject:
       type: object
       properties:
-        project_id: {type: string, format: uuid, nullable: true}
+        project_id: {type: [string, 'null'], format: uuid}
         versions: {type: integer}
         sites: {type: integer}
         sites_with_approved_baseline: {type: integer}
@@ -41909,15 +41909,15 @@ components:
       type: object
       properties:
         version_id: {type: string, format: uuid}
-        cut_off_date: {type: string, format: date, nullable: true}
+        cut_off_date: {type: [string, 'null'], format: date}
         matched: {type: integer}
       required: [version_id, cut_off_date, matched]
     PmoBaselineCreateDraftInput:
       type: object
       properties:
         label: {type: string, minLength: 3, maxLength: 200}
-        cut_off_date: {type: string, format: date, nullable: true}
-        project_id: {type: string, format: uuid, nullable: true}
+        cut_off_date: {type: [string, 'null'], format: date}
+        project_id: {type: [string, 'null'], format: uuid}
         seed: {type: string, enum: [latest_approved, proposal]}
       required: [label]
     PmoBaselineEntryInput:
@@ -41925,12 +41925,12 @@ components:
       properties:
         site_id: {type: string, format: uuid}
         milestone_code: {type: string, enum: [MS1, MS2, MS3, MS4, MS5, MS6, MS7, MS8, MS9, MS10]}
-        baseline_date: {type: string, format: date, nullable: true}
+        baseline_date: {type: [string, 'null'], format: date}
       required: [site_id, milestone_code]
     PmoBaselineApproveInput:
       type: object
       properties:
-        cut_off_date: {type: string, format: date, nullable: true}
+        cut_off_date: {type: [string, 'null'], format: date}
     PmoBaselineCostInput:
       type: object
       properties:
@@ -41944,7 +41944,7 @@ components:
     FinancialPeriodInput:
       type: object
       properties:
-        id: {type: string, format: uuid, nullable: true}
+        id: {type: [string, 'null'], format: uuid}
         code: {type: string, pattern: '^[A-Z0-9][A-Z0-9_-]{0,39}$'}
         label: {type: string, minLength: 3, maxLength: 200}
         start_date: {type: string, format: date}
@@ -41980,9 +41980,8 @@ components:
       type: object
       properties:
         project_ids:
-          type: array
+          type: [array, 'null']
           items: {type: string, format: uuid}
-          nullable: true
       required: [project_ids]
     WarrantyDefaultMonthsInput:
       type: object

@@ -810,7 +810,7 @@ const PB = () => (C() as ReturnType<typeof C> & { pmoBaseline?: {
   matches: [
     { version_id: '11111111-1111-4111-8111-111111111111', site_id: '22222222-2222-4222-8222-222222222222', currency: 'LYD', planned_cost: 100000, actual_invoices: 40000, actual_labour: null, labour_hours: 0, labour_cost_complete: true, actual_cost: 40000, variance: -60000, period_id: '44444444-4444-4444-8444-444444444444' },
   ],
-});
+};
 const pbCounters = () => {
   const s = PB();
   return {

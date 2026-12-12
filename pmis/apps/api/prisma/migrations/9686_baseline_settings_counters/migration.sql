@@ -32,8 +32,8 @@ BEGIN
   add_rows := '
     {"group": "pmo_baseline", "key": "pmo_baseline.require_cut_off", "kind": "bool", "default": true}
   ]';
-  IF def !~ '\\}\\s*\\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
-  def := regexp_replace(def, '\\}(\\s*)\\]''::jsonb', '},' || replace(add_rows, '\\', '\\\\') || '''::jsonb');
+  IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
+  def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
   EXECUTE def;
 END $$;
 
@@ -46,8 +46,8 @@ BEGIN
   add_rows := '
     {"group": "pmo_baseline", "key": "pmo_baseline.require_cost_match", "kind": "bool", "default": true}
   ]';
-  IF def !~ '\\}\\s*\\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
-  def := regexp_replace(def, '\\}(\\s*)\\]''::jsonb', '},' || replace(add_rows, '\\', '\\\\') || '''::jsonb');
+  IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
+  def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
   EXECUTE def;
 END $$;
 
@@ -61,8 +61,8 @@ BEGIN
   add_rows := '
     {"group": "pmo_baseline", "key": "pmo_baseline.default_hourly_rate", "kind": "int", "min": 0, "max": 100000, "default": 0}
   ]';
-  IF def !~ '\\}\\s*\\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
-  def := regexp_replace(def, '\\}(\\s*)\\]''::jsonb', '},' || replace(add_rows, '\\', '\\\\') || '''::jsonb');
+  IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
+  def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
   EXECUTE def;
 END $$;
 
@@ -75,8 +75,8 @@ BEGIN
   add_rows := '
     {"group": "pmo_baseline", "key": "pmo_baseline.require_approved_weeks", "kind": "bool", "default": true}
   ]';
-  IF def !~ '\\}\\s*\\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
-  def := regexp_replace(def, '\\}(\\s*)\\]''::jsonb', '},' || replace(add_rows, '\\', '\\\\') || '''::jsonb');
+  IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
+  def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
   EXECUTE def;
 END $$;
 
@@ -89,8 +89,8 @@ BEGIN
   add_rows := '
     {"group": "pmo_baseline", "key": "pmo_baseline.include_unbillable", "kind": "bool", "default": true}
   ]';
-  IF def !~ '\\}\\s*\\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
-  def := regexp_replace(def, '\\}(\\s*)\\]''::jsonb', '},' || replace(add_rows, '\\', '\\\\') || '''::jsonb');
+  IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
+  def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
   EXECUTE def;
 END $$;
 

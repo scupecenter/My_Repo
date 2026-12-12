@@ -3318,7 +3318,7 @@ model PmoBaselineCost {
   site_id      String   @db.Uuid
   region_id    Int
   currency     String   @db.Char(3)
-  planned_cost Decimal  @db.Numeric(18, 2)
+  planned_cost Decimal  @db.Decimal(18, 2)
   created_at   DateTime @default(now()) @db.Timestamptz(6)
   updated_at   DateTime @default(now()) @db.Timestamptz(6)
 
@@ -3335,13 +3335,13 @@ model PmoBaselineCostMatch {
   site_id             String    @db.Uuid
   region_id           Int
   currency            String    @db.Char(3)
-  planned_cost        Decimal   @db.Numeric(18, 2)
-  actual_invoices     Decimal   @db.Numeric(18, 2)
-  actual_labour       Decimal?  @db.Numeric(18, 2)
-  labour_hours        Decimal   @db.Numeric(18, 4)
+  planned_cost        Decimal   @db.Decimal(18, 2)
+  actual_invoices     Decimal   @db.Decimal(18, 2)
+  actual_labour       Decimal?  @db.Decimal(18, 2)
+  labour_hours        Decimal   @db.Decimal(18, 4)
   labour_cost_complete Boolean  @default(true)
-  actual_cost         Decimal?  @db.Numeric(18, 2)
-  variance            Decimal?  @db.Numeric(18, 2)
+  actual_cost         Decimal?  @db.Decimal(18, 2)
+  variance            Decimal?  @db.Decimal(18, 2)
   period_id           String?   @db.Uuid
   computed_at         DateTime  @default(now()) @db.Timestamptz(6)
 
@@ -3372,7 +3372,7 @@ model PmoFinancialPeriod {
 model PmoPersonRate {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   person_id   String   @unique @db.Uuid
-  hourly_rate Decimal  @db.Numeric(18, 2)
+  hourly_rate Decimal  @db.Decimal(18, 2)
   currency    String   @db.Char(3)
   updated_at  DateTime @default(now()) @db.Timestamptz(6)
 
