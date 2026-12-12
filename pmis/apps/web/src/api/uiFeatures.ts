@@ -8,16 +8,12 @@ export type UiFeatures = components['schemas']['UiFeatures'];
 export type UiFeaturesPatch = components['schemas']['UiFeaturesPatch'];
 
 /** G3-1 (migration 10010): the grid menus section — the single home for grid keys (decision 13). totals is the org-level totals switch; paste_max_cells
- * is the paste/fill size limit (decision 16: 5,000 cells by default, org-configurable). The generated OpenAPI type does not carry grid_menus yet
- * (contracts/openapi.yaml + regen is owed with the totals endpoint in G3-2), so the seed is typed as an intersection until then. */
-export interface GridMenusSetting {
-  totals: boolean;
-  paste_max_cells: number;
-}
+ * is the paste/fill size limit (decision 16: 5,000 cells by default, org-configurable). Typed from the contract in G3-2 (0.15.10183). */
+export type GridMenusSetting = components['schemas']['UiGridMenus'];
 export const GRID_MENUS_SEED: GridMenusSetting = { totals: true, paste_max_cells: 5000 };
 
 /** The look before anything is saved (the seed of the migration), also used while the setting loads. */
-export const UI_FEATURES_SEED: UiFeatures & { grid_menus: GridMenusSetting } = {
+export const UI_FEATURES_SEED: UiFeatures = {
   avatars: { style: 'gradient', shape: 'circle', palette: 'varied', in_lists: true },
   new_badge: { enabled: true, days: 14 },
   data_hub: {
@@ -70,7 +66,7 @@ export function useUiFeatures(): UiFeatures {
 
 /** G3-1: the grid menus section (seed while the setting loads). */
 export function useGridMenus(): GridMenusSetting {
-  const f = useUiFeatures() as UiFeatures & { grid_menus?: GridMenusSetting };
+  const f = useUiFeatures();
   return { ...GRID_MENUS_SEED, ...f.grid_menus };
 }
 
