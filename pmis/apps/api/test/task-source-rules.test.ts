@@ -19,9 +19,13 @@ const rows = async () => (await admin.api.call('get', '/settings/task-source-rul
 const mine = { register_key: 'permits_hse', task_code: 'B1', date_field: 'valid_from', data_eq: { status: 'Zz impossible 0770' } };
 
 describe('task source rules', () => {
-  it('reads the six seeded rows, the registers with their fields and the tasks', async () => {
+  it('reads the seeded rows, the registers with their fields and the tasks', async () => {
     const r = await rows();
     expect((r.rows as J[]).some((x) => x.register_key === 'procurement' && x.task_code === 'B2')).toBe(true);
+    // G12 (migration 4275): record-to-task for the other registers
+    for (const [register_key, task_code] of [['acquisition', 'A1'], ['rf_design', 'A2'], ['rf_design', 'A4'], ['rf_design', 'A5'], ['dismantle', 'E1'], ['as_built', 'D15']] as const) {
+      expect((r.rows as J[]).some((x) => x.register_key === register_key && x.task_code === task_code)).toBe(true);
+    }
     expect((r.registers as J[]).find((x) => x.register_key === 'procurement')!.fields.some((f: J) => f.code === 'order_status')).toBe(true);
     expect((r.tasks as J[]).some((t) => t.code === 'B1')).toBe(true);
     expect(typeof r.version).toBe('number');
@@ -56,3 +60,4 @@ describe('task source rules', () => {
     expect((await eng.api.call('put', '/settings/task-source-rules', { reason: 'No right', rows: [] })).status).toBe(403);
   });
 });
+
