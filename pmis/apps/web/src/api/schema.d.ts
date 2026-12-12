@@ -19925,7 +19925,7 @@ export interface components {
         };
         LabelLink: {
             /** @enum {string} */
-            kind: "site" | "register_record" | "task" | "document";
+            kind: "site" | "register_record" | "task" | "document" | "snag" | "issue" | "warehouse_item";
             /** Format: uuid */
             ref_id: string;
             /** @description The register key; only for a register_record. */
@@ -27605,11 +27605,20 @@ export interface components {
         /** @description One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6). */
         RegisterColumnExpr: {
             field?: string;
-            const?: number;
+            const?: number | string;
+            date?: string;
+            link?: {
+                field: string;
+                source: string;
+            };
             /** @enum {string} */
-            op?: "add" | "sub" | "mul" | "div" | "min" | "max" | "round";
+            op?: "add" | "sub" | "mul" | "div" | "min" | "max" | "round" | "abs" | "days_between" | "date_part" | "len" | "length" | "add_days" | "date_add" | "date_diff" | "concat" | "lower" | "upper" | "trim" | "left" | "right" | "substr" | "today" | "year" | "month" | "day" | "eq" | "ne" | "gt" | "ge" | "lt" | "le" | "and" | "or" | "not" | "if";
             args?: components["schemas"]["RegisterColumnExpr"][];
             digits?: number;
+            /** @enum {string} */
+            part?: "year" | "month" | "day" | "dow";
+            /** @enum {string} */
+            as?: "number" | "text" | "date" | "bool";
         };
         RegisterColumnUsage: {
             records_with_value?: number;
@@ -69268,7 +69277,7 @@ export interface operations {
     listLabelLinks: {
         parameters: {
             query: {
-                kind: "site" | "register_record" | "task" | "document";
+                kind: "site" | "register_record" | "task" | "document" | "snag" | "issue" | "warehouse_item";
                 ref_id?: string;
             };
             header?: never;
@@ -69379,7 +69388,7 @@ export interface operations {
                         /** Format: uuid */
                         label_id: string;
                         /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: "site" | "register_record" | "task" | "document" | "snag" | "issue" | "warehouse_item";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;
@@ -69417,7 +69426,7 @@ export interface operations {
                         /** Format: uuid */
                         label_id: string;
                         /** @enum {string} */
-                        kind: "site" | "register_record" | "task" | "document";
+                        kind: "site" | "register_record" | "task" | "document" | "snag" | "issue" | "warehouse_item";
                         /** Format: uuid */
                         ref_id: string;
                         on: boolean;

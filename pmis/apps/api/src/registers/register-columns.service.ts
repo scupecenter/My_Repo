@@ -23,11 +23,14 @@ const autoNumber = z.object({ prefix: z.string().max(12).regex(/^[A-Za-z0-9_./-]
 const reason = z.string().trim().min(3).max(1000);
 const label = z.string().trim().min(1).max(200);
 const code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
-type ExprNode = { field: string } | { const: number } | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round'; args: ExprNode[]; digits?: number };
+type ExprNode = { field: string } | { const: number | string } | { date: string } | { link: { field: string; source: string } }
+  | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'length' | 'add_days' | 'date_add' | 'date_diff' | 'concat' | 'lower' | 'upper' | 'trim' | 'left' | 'right' | 'substr' | 'today' | 'year' | 'month' | 'day' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if'; args: ExprNode[]; digits?: number; part?: 'year' | 'month' | 'day' | 'dow'; as?: 'number' | 'text' | 'date' | 'bool' };
 const exprNode: z.ZodType<ExprNode> = z.lazy(() => z.union([
   z.object({ field: code }).strict(),
-  z.object({ const: z.number().finite() }).strict(),
-  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round']), args: z.array(exprNode).min(1).max(8), digits: z.number().int().min(0).max(6).optional() }).strict(),
+  z.object({ const: z.union([z.number().finite(), z.string().max(200)]) }).strict(),
+  z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(),
+  z.object({ link: z.object({ field: z.string().min(1), source: z.string().min(1) }).strict() }).strict(),
+  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round', 'abs', 'days_between', 'date_part', 'len', 'length', 'add_days', 'date_add', 'date_diff', 'concat', 'lower', 'upper', 'trim', 'left', 'right', 'substr', 'today', 'year', 'month', 'day', 'eq', 'ne', 'gt', 'ge', 'lt', 'le', 'and', 'or', 'not', 'if']), args: z.array(exprNode).min(0).max(8), digits: z.number().int().min(0).max(6).optional(), part: z.enum(['year', 'month', 'day', 'dow']).optional(), as: z.enum(['number', 'text', 'date', 'bool']).optional() }).strict(),
 ]));
 // The two-column form of 0095 or an expression tree (0954); the database checks depth, size and the columns.
 const formula = z.union([
