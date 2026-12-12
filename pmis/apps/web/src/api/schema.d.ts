@@ -30109,6 +30109,11 @@ export interface components {
         DashboardOps: {
             /** Format: date-time */
             as_of: string;
+            /**
+             * Format: date
+             * @description 0.15.1800: the day the five rebuildable sections were computed for (null: today).
+             */
+            ref_date?: string | null;
             /** @description The regions the figures cover (null = every region). */
             scope_regions: components["schemas"]["RegionId"][] | null;
             procurement: components["schemas"]["DashboardOpsProcurement"];
@@ -66781,6 +66786,8 @@ export interface operations {
                 region_id?: components["schemas"]["RegionId"];
                 /** @description 0.15.368: keep only the sites of these project phases (values of `sites.project_phase`, from `filters.phases` of `GET /dashboard`), comma-separated, 1 to 24 distinct values of 1 to 60 characters (422 `validation_failed` otherwise). It only narrows, like the filter tree: the caller's regions, row security and every other filter still apply, and a section row that belongs to no site counts only when no phase filter is given. */
                 project_phase?: components["parameters"]["DashboardProjectPhase"];
+                /** @description 0.15.1800 (DB-P10b step 3): the day the sections `invoices_due`, `warehouse_pending`, `stale_open`, `changes_meetings` and `finance` are rebuilt for, `YYYY-MM-DD` (422 `validation_failed` otherwise). A day that is today or later changes nothing. Each register record takes its latest approved version approved on or before that day and ages are counted against the day. No snapshot table. Limits: a record hard-deleted or moved to another region after the day is not rebuilt; plan and budget values are not versioned; the split of pending warehouse movements by state is not rebuilt (total and ages only); a change request rejected or applied after the day still counts only while it is requested or approved today. */
+                ref_date?: string;
             };
             header?: never;
             path?: never;

@@ -2,7 +2,8 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { Query } from "../common/query";
+import { problems } from "../common/problem";
+import { isCalendarDate, Query } from "../common/query";
 import { DbService } from "../db/db.service";
 import { ContractorPerformanceService } from "../contractors/contractor-performance.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
@@ -91,6 +92,27 @@ interface ShortageRow {
  *     Officer, switched off until an admin turns it on) who also has the financial_advances view; otherwise
  *     available false with no figure. Never part of an export or a share link: it is read only here, per caller.
  */
+/** DB-P10b: the reference date of the ops sections that can be rebuilt for an earlier day (absent, today or a future day: today, nothing
+ *  changes). A supplied value that is not a real calendar date (malformed, or impossible such as 2020-02-30) is 422 validation_failed,
+ *  as the contract states: it never silently falls back to today and never reaches the database as a date cast. */
+interface AsOf {
+  ref: string | null;
+  /** the date the ages are counted against */
+  day: Prisma.Sql;
+  /** the first instant after the reference day (a version approved before it is in force on the day) */
+  cut: Prisma.Sql;
+}
+export function asOfSql(ref: string | undefined | null): AsOf {
+  if (ref !== undefined && ref !== null && !isCalendarDate(ref)) {
+    throw problems.validation([{ path: '/ref_date', code: 'invalid', message: 'ref_date is a date, YYYY-MM-DD.' }]);
+  }
+  const today = new Date().toISOString().slice(0, 10);
+  if (!ref || ref >= today) {
+    return { ref: null, day: Prisma.sql`CURRENT_DATE`, cut: Prisma.empty };
+  }
+  return { ref, day: Prisma.sql`${ref}::date`, cut: Prisma.sql`(${ref}::date + 1)` };
+}
+
 @Injectable()
 export class DashboardOpsService {
   constructor(
@@ -177,16 +199,17 @@ export class DashboardOpsService {
     const approvals = approvalsOk
       ? await this.approvalsSection(approvalsScope, p.region_id ?? null, phaseFilter)
       : null;
-    const invoices = invoicesOk ? await this.invoicesSection(intersect(dash, invoiceRegions), p.region_id ?? null) : null;
-    const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null) : null;
+    const asOf = asOfSql(p.ref_date);
+    const invoices = invoicesOk ? await this.invoicesSection(intersect(dash, invoiceRegions), p.region_id ?? null, asOf) : null;
+    const warehouseWait = whOk ? await this.warehousePendingSection(whScope, p.region_id ?? null, asOf) : null;
     const stale = risksOk || issuesOk
-      ? await this.staleSection(risksOk ? intersect(dash, riskRegions) : [], issuesOk ? intersect(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk)
+      ? await this.staleSection(risksOk ? intersect(dash, riskRegions) : [], issuesOk ? intersect(dash, issueRegions) : [], p.region_id ?? null, risksOk, issuesOk, asOf)
       : null;
     const changes = changesOk
-      ? await this.changesSection(changeScope, p.region_id ?? null, phaseFilter)
+      ? await this.changesSection(changeScope, p.region_id ?? null, phaseFilter, asOf)
       : null;
     const finance = financeOk
-      ? await this.financeSection(finScope, p.region_id ?? null)
+      ? await this.financeSection(finScope, p.region_id ?? null, asOf)
       : null;
     const actions = meetingsOk
       ? await this.actionsSection(meetingScope, p.region_id ?? null, phaseFilter)
@@ -198,6 +221,8 @@ export class DashboardOpsService {
 
     return {
       as_of: new Date().toISOString(),
+      // DB-P10b: the date the invoices, pending warehouse, stale, changes and finance sections were rebuilt for (null: today)
+      ref_date: asOf.ref,
       scope_regions: dash,
       procurement: {
         available: procOk,
@@ -635,19 +660,39 @@ export class DashboardOpsService {
   }
 
   /** L4 (0.15.563): the open invoices (approved, current, not Paid or Cancelled) of the regions in scope; due dates and invoice dates are read only when they are real dates. */
-  private async invoicesSection(scope: number[] | null, region: number | null) {
+  private async invoicesSection(scope: number[] | null, region: number | null, asOf: AsOf) {
+    // DB-P10b: for an earlier day each invoice takes its latest approved version approved on or before that day
+    const src = asOf.ref
+      ? Prisma.sql`(SELECT DISTINCT ON (v.entity_id) v.* FROM register_records v
+                    WHERE v.register_key = 'invoices' AND v.state = 'approved' AND v.approved_at < ${asOf.cut}
+                    ORDER BY v.entity_id, v.version_no DESC) r WHERE true`
+      : Prisma.sql`register_records r WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved'`;
     const rows = await this.db.tx.$queryRaw<OpenInvoiceRow[]>(Prisma.sql`
-      SELECT CASE WHEN r.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ((r.data ->> 'due_date')::date - CURRENT_DATE)::int END AS days_to_due,
-             CASE WHEN r.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (CURRENT_DATE - (r.data ->> 'invoice_date')::date)::int END AS age_days
-      FROM register_records r
-      WHERE r.register_key = 'invoices' AND r.is_current AND r.state = 'approved' AND coalesce(r.data ->> 'invoice_state', '') NOT IN ('Paid', 'Cancelled')
+      SELECT CASE WHEN r.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN ((r.data ->> 'due_date')::date - ${asOf.day})::int END AS days_to_due,
+             CASE WHEN r.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' THEN (${asOf.day} - (r.data ->> 'invoice_date')::date)::int END AS age_days
+      FROM ${src}
+      AND coalesce(r.data ->> 'invoice_state', '') NOT IN ('Paid', 'Cancelled')
       ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
       ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
     return invoicesSummary(rows);
   }
 
   /** L4: the warehouse movements still in entry, review or approval, aged from the level opening (the last update when it has none). */
-  private async warehousePendingSection(scope: number[] | null, region: number | null) {
+  private async warehousePendingSection(scope: number[] | null, region: number | null, asOf: AsOf) {
+    if (asOf.ref) {
+      // DB-P10b: a version that existed on the day and was not yet approved or voided by the end of it. The state it was in
+      // that day is not kept (steps are not dated per state), so only the total and the ages are rebuilt, never the split.
+      const earlier = await this.db.tx.$queryRaw<WarehousePendingRow[]>(Prisma.sql`
+        SELECT 'in_review'::text AS state, (${asOf.day} - coalesce(r.submitted_at, r.created_at)::date)::int AS days
+        FROM register_records r
+        WHERE r.register_key = 'warehouse' AND r.created_at < ${asOf.cut}
+          AND (r.approved_at IS NULL OR r.approved_at >= ${asOf.cut})
+          AND (r.voided_at IS NULL OR r.voided_at >= ${asOf.cut})
+          AND r.state IN ('entry', 'in_review', 'in_approval', 'approved')
+        ${scope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${scope}::int[])`}
+        ${region ? Prisma.sql`AND r.region_id = ${region}` : Prisma.empty}`);
+      return { ...warehousePending(earlier), by_state: [] as { state: string; count: number }[] };
+    }
     const rows = await this.db.tx.$queryRaw<WarehousePendingRow[]>(Prisma.sql`
       SELECT r.state::text AS state, (CURRENT_DATE - coalesce(r.level_opened_at, r.updated_at)::date)::int AS days
       FROM register_records r
@@ -658,11 +703,17 @@ export class DashboardOpsService {
   }
 
   /** L4: the open risks (Open, Monitoring) and issues (Open, In Progress) that have not changed for STALE_DAYS days. Each register answers only with its own view right. */
-  private async staleSection(riskScope: number[] | null, issueScope: number[] | null, region: number | null, risksOk: boolean, issuesOk: boolean) {
+  private async staleSection(riskScope: number[] | null, issueScope: number[] | null, region: number | null, risksOk: boolean, issuesOk: boolean, asOf: AsOf) {
+    // DB-P10b: for an earlier day the latest approved version on that day, idle since the day it was approved
+    const src = asOf.ref
+      ? Prisma.sql`(SELECT DISTINCT ON (v.entity_id) v.* FROM register_records v
+                    WHERE v.register_key IN ('risks', 'issues') AND v.state = 'approved' AND v.approved_at < ${asOf.cut}
+                    ORDER BY v.entity_id, v.version_no DESC) r WHERE true`
+      : Prisma.sql`register_records r WHERE r.is_current AND r.state = 'approved'`;
+    const idle = asOf.ref ? Prisma.sql`coalesce(r.approved_at, r.updated_at)::date` : Prisma.sql`r.updated_at::date`;
     const rows = await this.db.tx.$queryRaw<StaleRow[]>(Prisma.sql`
-      SELECT r.register_key, (CURRENT_DATE - r.updated_at::date)::int AS days_idle
-      FROM register_records r
-      WHERE r.is_current AND r.state = 'approved' AND (
+      SELECT r.register_key, (${asOf.day} - ${idle})::int AS days_idle
+      FROM ${src} AND (
         (${risksOk} AND r.register_key = 'risks' AND coalesce(r.data ->> 'status', '') IN ('Open', 'Monitoring')
           ${riskScope === null ? Prisma.empty : Prisma.sql`AND r.region_id = ANY(${riskScope}::int[])`})
         OR (${issuesOk} AND r.register_key = 'issues' AND coalesce(r.data ->> 'issue_status', '') IN ('Open', 'In Progress')
@@ -682,12 +733,13 @@ export class DashboardOpsService {
    * the completion of the assignment (procurement record) it belongs to. Amounts of a record whose amounts are hidden
    * are left out (financeSummary).
    */
-  private async financeSection(scope: number[] | null, region: number | null) {
+  private async financeSection(scope: number[] | null, region: number | null, asOf: AsOf) {
+    const upTo = asOf.ref ? Prisma.sql`AND r.approved_at < ${asOf.cut}` : Prisma.empty;
     const rows = await this.db.tx.$queryRaw<AdvanceRow[]>(Prisma.sql`
       WITH num AS (SELECT '^-?[0-9]+([.][0-9]+)?$'::text AS re),
       adv AS (
         SELECT a.* FROM (SELECT DISTINCT ON (r.entity_id) r.* FROM register_records r
-                         WHERE r.register_key = 'financial_advances' AND r.state = 'approved'
+                         WHERE r.register_key = 'financial_advances' AND r.state = 'approved' ${upTo}
                          ORDER BY r.entity_id, r.version_no DESC) a
         WHERE a.record_type = 'advance'
         ${scope === null ? Prisma.empty : Prisma.sql`AND a.region_id = ANY(${scope}::int[])`}
@@ -695,23 +747,23 @@ export class DashboardOpsService {
       proc AS (
         SELECT l.entity_id::text AS id, nullif(l.data ->> 'actual_end', '') IS NOT NULL AS done
         FROM (SELECT DISTINCT ON (r.entity_id) r.* FROM register_records r
-              WHERE r.register_key = 'procurement' AND r.state = 'approved'
+              WHERE r.register_key = 'procurement' AND r.state = 'approved' ${upTo}
               ORDER BY r.entity_id, r.version_no DESC) l)
       SELECT adv.data ->> 'advance_state' AS state,
              CASE WHEN adv.data ->> 'approved_amount' ~ num.re THEN (adv.data ->> 'approved_amount')::numeric END::float8 AS approved,
              CASE WHEN adv.data ->> 'disbursed_amount' ~ num.re THEN (adv.data ->> 'disbursed_amount')::numeric END::float8 AS disbursed,
              CASE WHEN adv.data ->> 'returned_amount' ~ num.re THEN (adv.data ->> 'returned_amount')::numeric END::float8 AS returned,
-             CASE WHEN adv.data ->> 'disbursed_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (CURRENT_DATE - (adv.data ->> 'disbursed_date')::date)::int END AS days_since_disbursed,
+             CASE WHEN adv.data ->> 'disbursed_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (${asOf.day} - (adv.data ->> 'disbursed_date')::date)::int END AS days_since_disbursed,
              proc.id AS assignment_id, coalesce(proc.done, false) AS assignment_done,
              coalesce(adv.data ->> 'amounts_hidden', 'false') = 'true' AS amounts_hidden
       FROM adv CROSS JOIN num LEFT JOIN proc ON proc.id = adv.data ->> 'procurement_record_id'`);
     // 0.15.540: the invoices register (latest approved version of each invoice), in the same regions
     const inv = await this.db.tx.$queryRaw<InvoiceRow[]>(Prisma.sql`
       SELECT i.data ->> 'invoice_state' AS state,
-             CASE WHEN i.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (CURRENT_DATE - (i.data ->> 'invoice_date')::date)::int END AS days_since_invoice,
-             CASE WHEN i.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (CURRENT_DATE - (i.data ->> 'due_date')::date)::int END AS days_past_due
+             CASE WHEN i.data ->> 'invoice_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (${asOf.day} - (i.data ->> 'invoice_date')::date)::int END AS days_since_invoice,
+             CASE WHEN i.data ->> 'due_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}' THEN (${asOf.day} - (i.data ->> 'due_date')::date)::int END AS days_past_due
       FROM (SELECT DISTINCT ON (r.entity_id) r.* FROM register_records r
-            WHERE r.register_key = 'invoices' AND r.state = 'approved'
+            WHERE r.register_key = 'invoices' AND r.state = 'approved' ${upTo}
             ORDER BY r.entity_id, r.version_no DESC) i
       WHERE true
       ${scope === null ? Prisma.empty : Prisma.sql`AND i.region_id = ANY(${scope}::int[])`}
@@ -723,8 +775,21 @@ export class DashboardOpsService {
    * The change requests (0.15.205, item 8): rows of change_requests in the regions in scope (a global row, with no
    * region, is outside a regional scope like every other card), aged from request_date.
    */
-  private async changesSection(scope: number[] | null, region: number | null, phase: string[] | null = null) {
-    const rows = await this.db.tx.$queryRaw<ChangeWaitRow[]>(Prisma.sql`
+  private async changesSection(scope: number[] | null, region: number | null, phase: string[] | null = null, asOf: AsOf = asOfSql(null)) {
+    // DB-P10b: for an earlier day a request made on or before it, approved only if its approval date is on or before it. A request
+    // rejected or applied later still counts as it stood that day only when it is still requested or approved now (no history kept).
+    const rows = await this.db.tx.$queryRaw<ChangeWaitRow[]>(
+      asOf.ref
+        ? Prisma.sql`
+      SELECT c.kind::text AS kind,
+             CASE WHEN c.status::text = 'approved' AND c.approval_date IS NOT NULL AND c.approval_date <= ${asOf.day} THEN 'approved' ELSE 'requested' END AS status,
+             (${asOf.day} - c.request_date)::int AS days
+      FROM change_requests c
+      WHERE c.status::text IN ('requested', 'approved') AND c.request_date IS NOT NULL AND c.request_date <= ${asOf.day}
+      ${scope === null ? Prisma.empty : Prisma.sql`AND c.region_id = ANY(${scope}::int[])`}
+      ${region ? Prisma.sql`AND c.region_id = ${region}` : Prisma.empty}
+      ${phaseSiteSql(phase, 'c.site_id')}`
+        : Prisma.sql`
       SELECT c.kind::text AS kind, c.status::text AS status, (CURRENT_DATE - c.request_date)::int AS days
       FROM change_requests c
       WHERE c.status::text IN ('requested', 'approved')

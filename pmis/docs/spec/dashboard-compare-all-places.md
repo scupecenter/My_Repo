@@ -1,5 +1,6 @@
 # Dashboard Compare with: the places left out of DB-P10 (DB-P10b)
 
+Status: steps 1 (tables and list totals) and 2a (map legend chips) are on main. Step 3 (finance and ops, `ref_date` of `GET /dashboard/ops`) is built in the draft PR for branch feat/dash-compare-ops-asof (contract 0.15.1800). Step 2b (per-site marker) is not built yet. Product: Sham PMIS. Non-AI, additive.
 Status: steps 1 (tables and list totals) and 2a (map legend chips) BUILT in this PR; 2b (per-site marker) and 3 (finance and ops) follow in this order. Product: Sham PMIS. Non-AI, additive.
 
 ## Why
@@ -50,3 +51,10 @@ Web: chips on a table row, a list header and the map header, none when the earli
 
 ## Follow-up recorded here (not part of this feature)
 - `dash_sec_delay` (about 340 ms of a 1.3 s dash_overview call on 1000 sites, measured in CI run 46568585092 of PR #1401): its per-row correlated sub-selects (suspension, delay period, proposed period) over one row per late task and late working day. No plan evidence yet (the full-plan diagnostic did not start a CI run), so no rewrite was made. Low priority after migration 1360 (the export is at about half of its budget). A fix needs identical delay attribution figures, proved by a same-output test.
+
+## Step 3 as built (contract 0.15.1800, no migration)
+- `GET /dashboard/ops?ref_date=YYYY-MM-DD` (a day that is today or later, or no value, changes nothing). The answer echoes `ref_date`.
+- Rebuilt for the day: `invoices_due` and the `finance` invoices and advances (latest approved version with `approved_at` before the end of the day, ages against the day), `stale_open` (latest approved version, idle since its approval day), `warehouse_pending` (total and ages only: a version that existed that day and was not yet approved or voided; the split by state is not kept, so `by_state` is empty), `changes_meetings.changes` (request date on or before the day; approved only when the approval date is on or before it).
+- Not rebuilt: records hard-deleted or moved to another region after the day, plan and budget values, a change request rejected or applied after the day (counted only while it is requested or approved now), the meeting actions part. Other sections ignore `ref_date`.
+- Page: with a period chosen and the option all_cards on, the page reads the ops endpoint a second time for the earlier day and shows the change chip on the invoice open and overdue counts, the pending warehouse total, the stale risk and issue counts, the pending and approved change requests and the finance advances total, approved and disbursed. Off, or no period: no second read, no chip. A reader without finance amounts gets no finance chip.
+- Tests: web `dashboardComparePlacesOps.test.tsx`; API `dashboard-ops-asof.test.ts` (day handling). A database test of the as-of SQL is left to CI.
