@@ -469,6 +469,17 @@ describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
     expect((await api.call('get', '/me')).body.user.ui_prefs.sidebar).toMatchObject({ pins: ['messages', 'inbox'] });
   });
 
+  it('0995: saves the personal menu layout (moves, heading order) and rejects bad shapes', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const r = await patchPrefs(api, { sidebar: { moves: { inbox: 'home' }, heading_order: ['work', 'home', 'work'] } });
+    expect(r.status).toBe(200);
+    expect(r.body.ui_prefs.sidebar).toMatchObject({ moves: { inbox: 'home' }, heading_order: ['work', 'home'] });
+    expect((await patchPrefs(api, { sidebar: { moves: ['inbox'] } })).status).toBe(422);
+    expect((await patchPrefs(api, { sidebar: { moves: { inbox: 'Bad Heading' } } })).status).toBe(422);
+    expect((await patchPrefs(api, { sidebar: { heading_order: [1] } })).status).toBe(422);
+  });
+
   it('checks the sidebar: an unknown key, a badge style outside the list, a bad entry, more than 20 pins are 422', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);

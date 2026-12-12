@@ -234,9 +234,11 @@ BEGIN
   IF p_mode IS NULL OR p_mode NOT IN ('create_draft', 'propose_change') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/mode', 'invalid', 'create_draft or propose_change.')));
   END IF;
-  IF p_mode = 'propose_change' AND (p_match_field IS NULL OR NOT EXISTS (
-       SELECT 1 FROM public.register_fields f WHERE f.register_key = cur.register_key AND f.code = p_match_field AND NOT f.derived AND f.field_type IN ('text', 'number', 'date', 'list'))
-     OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(cur.field_map) m WHERE m ->> 'to' = p_match_field)) THEN
+  IF p_mode = 'propose_change' AND (
+       p_match_field IS NULL
+       OR NOT EXISTS (SELECT 1 FROM public.register_fields f WHERE f.register_key = cur.register_key AND f.code = p_match_field AND NOT f.derived AND f.field_type IN ('text', 'number', 'date', 'list'))
+       OR NOT EXISTS (SELECT 1 FROM jsonb_array_elements(cur.field_map) m WHERE m ->> 'to' = p_match_field)
+     ) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/match_field', 'invalid', 'A text, number, date or list field of the register that is also in the field map.')));
   END IF;
   UPDATE public.inbound_sources SET mode = p_mode, match_field = CASE WHEN p_mode = 'propose_change' THEN p_match_field END, rev = rev + 1, updated_at = clock_timestamp() WHERE id = p_id;
