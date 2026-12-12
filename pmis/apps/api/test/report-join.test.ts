@@ -35,7 +35,7 @@ describe('report join', () => {
   });
   it('the run route refuses a join with itself, with the ranking and with a bad shape', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
-    const j = (o: Record<string, unknown>) => api.call('post', '/reports/procurement_status/run', { join: { left: 'site_code', right: 'site_code', ...o } });
+    const j = (o: Record<string, unknown>) => api.call('post', '/reports/ready/procurement_status/run', { join: { left: 'site_code', right: 'site_code', ...o } });
     expect((await j({ source: 'procurement_status' })).status).toBe(422);
     expect((await j({ source: 'contractor_ranking' })).status).toBe(422);
     expect((await j({ source: 'Bad Key' })).status).toBe(422);

@@ -56,8 +56,10 @@ export class ReportsService {
   async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: Omit<ReportDef, 'register' | 'source'>[] }> {
     const items: Omit<ReportDef, 'register' | 'source'>[] = [];
     const modules = await this.moduleOf(REPORTS.filter((r) => !r.source).map((r) => r.register));
+    const pmoReady = await this.pmoEngineReady();
     for (const r of REPORTS) {
-      const mod = r.source ? 'contractors' : modules.get(r.register);
+      if (r.source === 'pmo_metrics' && !pmoReady) continue;
+      const mod = r.source === 'company_score' ? 'contractors' : r.source ? 'dashboard' : modules.get(r.register);
       if (!mod) continue;
       const regs = await this.access.regions(mod, 'view');
       if (regs !== null && regs.length === 0) continue;
@@ -74,9 +76,11 @@ export class ReportsService {
     if (!def) throw problems.notFound();
     const p = parse(runBody, raw ?? {});
     const by: ReportBy = p.group_by ?? def.group_by;
-    if (def.source === 'company_score') {
-      if (p.join) throw problems.validation([{ path: '/join', code: 'invalid', message: 'The ranking cannot be joined.' }]);
-      return this.rankingRun(auth, def, by);
+    if (def.source) {
+      if (p.join) throw problems.validation([{ path: '/join', code: 'invalid', message: 'This report cannot be joined.' }]);
+      if (def.source === 'company_score') return this.rankingRun(auth, def, by);
+      if (def.source === 'sites') return this.sitesRun(def, p, by);
+      return this.pmoMetricsRun(def, p, by);
     }
     let base = await this.runBase(auth, key, p, by);
     if (p.join) base = await this.joinRun(auth, key, base, p);
@@ -136,6 +140,103 @@ export class ReportsService {
       columns, rows, truncated, groups: list, totals,
       chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
     };
+  }
+
+
+  /** True once the PMO metrics engine (metrics dictionary, PMO-09) has landed; until then the PMO report is not offered. */
+  private async pmoEngineReady(): Promise<boolean> {
+    const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>`
+      SELECT (to_regprocedure('public.pmo_metrics_json()') IS NOT NULL
+        AND to_regprocedure('public.pmo_metric_value(text,integer,date)') IS NOT NULL) AS ok`;
+    return r[0]?.ok === true;
+  }
+
+  private finish(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy, columns: Col[], rows: Item[], truncated: boolean): ReportRun {
+    const numeric = columns.filter((c) => c.kind === 'number').map((c) => c.code);
+    const groups = new Map<string, { key: string; label: string; count: number; sums: Record<string, number> }>();
+    const totals = { count: rows.length, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
+    for (const r of rows) {
+      const gk = String(r[by] ?? '');
+      const g = groups.get(gk) ?? { key: gk, label: gk || '-', count: 0, sums: Object.fromEntries(numeric.map((c) => [c, 0])) as Record<string, number> };
+      g.count++;
+      for (const c of numeric) {
+        const v = Number(r[c]);
+        if (Number.isFinite(v) && r[c] !== null && r[c] !== '') { g.sums[c] = (g.sums[c] ?? 0) + v; totals.sums[c] = (totals.sums[c] ?? 0) + v; }
+      }
+      groups.set(gk, g);
+    }
+    const list = [...groups.values()].sort((a, b) => b.count - a.count || a.label.localeCompare(b.label));
+    return {
+      key: def.key, title_en: def.title_en, title_ar: def.title_ar, as_of: new Date().toISOString(), freshness: 'live',
+      params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
+      columns, rows, truncated, groups: list, totals,
+      chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+    };
+  }
+
+  /**
+   * The site portfolio: the PMIS layer itself (projects and sites), one row per site the caller may see on the
+   * dashboard (dashboard view right and its regions), with the site's phase, type, batch and overall status.
+   */
+  private async sitesRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    const regions = await this.access.requireRegions('dashboard', 'view');
+    const columns: Col[] = [
+      { code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' },
+      { code: 'name', label_en: 'Site', label_ar: 'الموقع', kind: 'text' },
+      { code: 'region', label_en: 'Region', label_ar: 'المنطقة', kind: 'text' },
+      { code: 'state', label_en: 'Status', label_ar: 'الحالة', kind: 'text' },
+      { code: 'project_phase', label_en: 'Project phase', label_ar: 'مرحلة المشروع', kind: 'text' },
+      { code: 'site_type', label_en: 'Site type', label_ar: 'نوع الموقع', kind: 'text' },
+      { code: 'delivery_batch', label_en: 'Delivery batch', label_ar: 'دفعة التسليم', kind: 'text' },
+      { code: 'created_at', label_en: 'Updated', label_ar: 'آخر تحديث', kind: 'date' },
+    ];
+    const rows = await this.db.tx.$queryRaw<Item[]>(Prisma.sql`
+      SELECT s.site_code, s.name, s.region_id::text AS region, s.overall_status::text AS state,
+        s.project_phase, s.site_type, s.delivery_batch, s.updated_at::text AS created_at
+      FROM sites s
+      WHERE ${regions === null ? Prisma.sql`true` : Prisma.sql`s.region_id = ANY(${regions}::int[])`}
+        AND (${p.region_id ?? null}::int IS NULL OR s.region_id = ${p.region_id ?? null}::int)
+        AND (${p.from ?? null}::date IS NULL OR s.updated_at::date >= ${p.from ?? null}::date)
+        AND (${p.to ?? null}::date IS NULL OR s.updated_at::date <= ${p.to ?? null}::date)
+      ORDER BY s.region_id, s.site_code LIMIT ${MAX_ROWS + 1}`);
+    return this.finish(def, p, by, columns, rows.slice(0, MAX_ROWS), rows.length > MAX_ROWS);
+  }
+
+  /**
+   * The PMO metrics: the Report Center is the PMO Intelligence Center surface, and it consumes the one metrics
+   * engine (the metrics dictionary of PMO-09) — every figure here is pmo_metric_value, the same value, formula,
+   * inputs and coverage the PMO dashboard and OData datasets report. The dictionary is the single source: no
+   * metric is defined or computed in the Report Center. Offered only once the engine has landed.
+   */
+  private async pmoMetricsRun(def: ReportDef, p: z.infer<typeof runBody>, by: ReportBy): Promise<ReportRun> {
+    await this.access.requireRegions('dashboard', 'view');
+    if (!(await this.pmoEngineReady())) {
+      throw problems.validation([{ path: '/key', code: 'invalid', message: 'The PMO metrics engine is not installed yet.' }]);
+    }
+    const dict = await this.db.tx.$queryRaw<{ r: { items?: Item[] } }[]>`SELECT pmo_metrics_json() AS r`;
+    const items = (dict[0]?.r.items ?? []).filter((i) => i.active !== false);
+    const columns: Col[] = [
+      { code: 'metric', label_en: 'Metric', label_ar: 'المقياس', kind: 'text' },
+      { code: 'name', label_en: 'Title', label_ar: 'العنوان', kind: 'text' },
+      { code: 'state', label_en: 'Source', label_ar: 'المصدر', kind: 'text' },
+      { code: 'kind', label_en: 'Kind', label_ar: 'النوع', kind: 'text' },
+      { code: 'value', label_en: 'Value', label_ar: 'القيمة', kind: 'number' },
+      { code: 'unit', label_en: 'Unit', label_ar: 'الوحدة', kind: 'text' },
+      { code: 'coverage', label_en: 'Coverage', label_ar: 'التغطية', kind: 'text' },
+      { code: 'formula', label_en: 'Formula', label_ar: 'المعادلة', kind: 'text' },
+    ];
+    const rows: Item[] = [];
+    for (const i of items.slice(0, MAX_ROWS)) {
+      const v = await this.db.tx.$queryRaw<{ r: Item }[]>(Prisma.sql`
+        SELECT pmo_metric_value(${String(i.key)}::text, ${p.region_id ?? null}::int, coalesce(${p.to ?? null}::date, current_date)) AS r`);
+      const val = (v[0]?.r ?? {}) as Item;
+      rows.push({
+        metric: i.key, name: i.title_en ?? i.key, state: i.source ?? '', kind: i.kind ?? '',
+        value: val.value ?? val.count ?? null, unit: i.unit ?? '',
+        coverage: val.coverage_ratio ?? val.coverage ?? '', formula: i.formula ?? '',
+      });
+    }
+    return this.finish(def, p, by, columns, rows, items.length > rows.length);
   }
 
   /**

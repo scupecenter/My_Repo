@@ -24,9 +24,9 @@ export interface ReportRun {
   chart: { type: 'bar'; series: { label: string; value: number }[] };
 }
 
-export const useReportLibrary = () => useQuery({ queryKey: ['report-library'], queryFn: () => api.get<ReportLibrary>('/reports/ready') });
+export const useReportLibrary = () => useQuery({ queryKey: ['report-library'], queryFn: () => api.get<ReportLibrary>('/reports/ready/ready') });
 export const useRunReport = () => useMutation<ReportRun, ApiError, { key: string; params?: ReportRunInput }>({
-  mutationFn: ({ key, params }) => api.post<ReportRun>(`/reports/${key}/run`, { body: params ?? {} }),
+  mutationFn: ({ key, params }) => api.post<ReportRun>(`/reports/ready/${key}/run`, { body: params ?? {} }),
 });
 
 /** Saved report designs (migration 10810): options of one ready report, private or shared read only. */
@@ -41,11 +41,11 @@ export interface ReportDesign {
 export interface ReportDesigns { items: ReportDesign[] }
 export interface ReportDesignInput { id?: string; report_key: string; name: string; options?: ReportDesignOptions; shared?: boolean }
 
-export const useReportDesigns = (reportKey: string) => useQuery({ queryKey: ['report-designs', reportKey], enabled: !!reportKey, queryFn: () => api.get<ReportDesigns>('/reports/designs', { query: { report_key: reportKey } }) });
+export const useReportDesigns = (reportKey: string) => useQuery({ queryKey: ['report-designs', reportKey], enabled: !!reportKey, queryFn: () => api.get<ReportDesigns>('/reports/ready/designs', { query: { report_key: reportKey } }) });
 export function useSaveReportDesign() {
   const qc = useQueryClient();
   return useMutation<ReportDesign, ApiError, ReportDesignInput>({
-    mutationFn: (input) => api.put<ReportDesign>('/reports/designs', { body: input }),
+    mutationFn: (input) => api.put<ReportDesign>('/reports/ready/designs', { body: input }),
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-designs'] }),
   });
 }

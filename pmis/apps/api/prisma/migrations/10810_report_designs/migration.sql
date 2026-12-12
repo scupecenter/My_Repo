@@ -87,8 +87,9 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_designs''' IN def) = 0 THEN
-    IF position('''marketplace_releases''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the marketplace_releases anchor was not found'; END IF;
-    EXECUTE replace(def, '''marketplace_releases''', '''marketplace_releases'', ''report_designs''');
+    IF position('''access_requests''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the access_requests anchor was not found'; END IF;
+    def := replace(def, '''access_requests''', '''access_requests'', ''report_designs''');
+    EXECUTE def;
   END IF;
 END $$;
 

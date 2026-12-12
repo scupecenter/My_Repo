@@ -9,10 +9,10 @@ time its rows were read (as of). One run reads at most 5000 rows; `truncated` sa
 
 ## Ready report library and run API (contract 0.15.10810, no migration for the library itself)
 
-Ten ready reports in code (`apps/api/src/reports/report-catalogue.ts`), not a table: nine read a register, one is the ranking (below).
+Twelve ready reports in code (`apps/api/src/reports/report-catalogue.ts`), not a table: nine read a register, one is the ranking, one is the site portfolio and one is the PMO metrics (below). The page also searches the catalogue by name or key.
 `GET /reports/ready` lists the reports the caller may run, grouped (Projects, Procurement, Quality and issues, Risks and permits, Warehouse,
 Finance, Tools and equipment); a report whose register the caller cannot view in any region is left out. `GET /reports/library` is the
-folder-and-tag organisation of the library, not this catalogue. `POST /reports/{key}/run` runs one report with region, period and grouping
+folder-and-tag organisation of the library, not this catalogue. `POST /reports/ready/{key}/run` runs one report with region, period and grouping
 options and returns columns, rows, groups, totals, a chart series and an as-of stamp with freshness `live`. Voided records are left out.
 The columns are the four built-in ones (site, region, state, created) then the register's list columns (active, shown in the list, at most 12);
 number columns total. Unknown key is 404, a bad body 422, a caller with no grant on the register 403.
@@ -54,6 +54,20 @@ is typed in the Report Center and no scoring rule lives here: the weights, bound
 band, each factor with its weight in the header, and the manual adjustment. A company with no data has no rank and no score and sits last.
 Grouping is by band: Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data. It needs the contractors view (the library hides it otherwise).
 The as-of stamp is the time of the read. Region, period and company options do not apply. The row cap (5000) applies.
+
+## Linkage: PMO, the PMIS layer, projects and sites (contract 0.15.10810)
+
+The Report Center is the PMO Intelligence Center surface. It defines no metric of its own: the `pmo_metrics` report
+(group Projects) consumes the one PMO metrics engine — the metrics dictionary (`pmo_metrics_json` for the definitions,
+`pmo_metric_value` for every figure, with its formula, inputs and coverage) — so this page, the PMO dashboard and the
+OData datasets report the same numbers from the single source. The report is offered only once that engine has landed
+(the library hides it and a run answers 422 until then); it needs the dashboard view right, and region and period
+(as-of date) apply. The `site_portfolio` report (group Projects) reads the PMIS layer itself: one row per site the
+caller may see on the dashboard (dashboard view right and its regions), with phase, type, delivery batch and overall
+status; region and period (last update) apply. Register reports carry the site of every row (`site_code`) and group by
+it, so projects and sites are reachable from every report. Settings > Reports, schedules, alerts and delivery are
+separate carriers that reuse this run and options schema; no public report link and no drag-drop designer are built
+(ADR 0016 section 7: signed embed and a settings panel, recipients restricted to report readers).
 
 ## Not in this build
 

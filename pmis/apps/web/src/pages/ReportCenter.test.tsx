@@ -38,7 +38,7 @@ describe('Report Center', () => {
     const list = await screen.findByTestId('rc-design-list');
     await waitFor(() => expect(list).toHaveTextContent('My table'));
     expect(list).toHaveTextContent('Shared');
-    fireEvent.click(list.querySelector('button[data-testid^="rc-design-open-"]')!');
+    fireEvent.click(list.querySelector('button[data-testid^="rc-design-open-"]')!);
     await waitFor(() => expect(screen.getByTestId('rc-mode-table')).toHaveAttribute('aria-pressed', 'true'));
     fireEvent.click(list.querySelector('button[data-testid^="rc-design-remove-"]')!);
     await waitFor(() => expect(screen.getByTestId('rc-design-list')).not.toHaveTextContent('My table'));

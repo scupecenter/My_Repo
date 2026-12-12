@@ -19,7 +19,7 @@ export class ReportsController {
     return this.svc.library();
   }
 
-  @Post('reports/:key/run')
+  @Post('reports/ready/:key/run')
   run(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
     return this.svc.run(auth, key, body);
   }

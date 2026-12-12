@@ -38,7 +38,9 @@ export function ReportCenter() {
   const [to, setTo] = useState('');
   const [by, setBy] = useState('');
   const [join, setJoin] = useState<ReportJoin | undefined>(undefined);
-  const items = lib.data?.items ?? [];
+  const [search, setSearch] = useState('');
+  const allItems = lib.data?.items ?? [];
+  const items = search.trim() ? allItems.filter((i) => `${i.title_en} ${i.title_ar} ${i.key}`.toLowerCase().includes(search.trim().toLowerCase())) : allItems;
   const key = picked || items[0]?.key || '';
   const current = items.find((i) => i.key === key);
   const view: View = pickedView || current?.default_view || 'grouped';
@@ -63,9 +65,10 @@ export function ReportCenter() {
       <h1 className="text-2xl font-bold">{t('reportCenter.title')}</h1>
       <section className="card space-y-3 p-4 print:hidden" data-testid="rc-controls">
         {lib.isLoading && <p className="text-mute">{t('common.loading')}</p>}
-        {lib.data && !items.length && <p data-testid="rc-empty">{t('reportCenter.none')}</p>}
-        {!!items.length && (
+        {lib.data && !allItems.length && <p data-testid="rc-empty">{t('reportCenter.none')}</p>}
+        {!!allItems.length && (
           <div className="flex flex-wrap items-end gap-3">
+            <label className="text-sm">{t('reportCenter.search')}<input className="input block" data-testid="rc-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('reportCenter.search_hint')} /></label>
             <label className="text-sm">{t('reportCenter.report')}
               <select className="input block" data-testid="rc-report" value={key} onChange={(e) => { setPicked(e.target.value); setPickedView(''); setJoin(undefined); }}>
                 {lib.data!.groups.map((g) => {
@@ -91,9 +94,9 @@ export function ReportCenter() {
         {run.isError && <p className="text-lateInk" role="alert" data-testid="rc-error">{t('reportCenter.failed')}</p>}
       </section>
 
-      {!!items.length && (
+      {!!allItems.length && (
         <ReportJoinPanel
-          sources={items.filter((i) => i.key !== key && i.key !== 'contractor_ranking').map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
+          sources={allItems.filter((i) => i.key !== key && !['contractor_ranking', 'site_portfolio', 'pmo_metrics'].includes(i.key)).map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))}
           columns={result ? result.columns.map((c) => ({ code: c.code, label: ar ? c.label_ar : c.label_en })) : [{ code: 'site_code', label: ar ? 'رقم الموقع' : 'Site ID' }, { code: 'state', label: ar ? 'الحالة' : 'State' }, { code: 'region', label: ar ? 'المنطقة' : 'Region' }]}
           join={join} onChange={setJoin} />
       )}

@@ -19,7 +19,7 @@ afterAll(async () => {
 describe('report library and run', () => {
   it('the library lists ready reports with their groups', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
-    const r = await api.call('get', '/reports/ready');
+    const r = await api.call('get', '/reports/ready/ready');
     expect(r.status).toBe(200);
     expect(r.body.items.length).toBeGreaterThan(0);
     expect(r.body.groups.map((g: { key: string }) => g.key)).toContain('procurement');
@@ -28,7 +28,7 @@ describe('report library and run', () => {
 
   it('a run carries the as-of stamp and consistent groups and totals', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
-    const r = await api.call('post', '/reports/procurement_status/run', {});
+    const r = await api.call('post', '/reports/ready/procurement_status/run', {});
     expect(r.status).toBe(200);
     expect(Number.isNaN(Date.parse(r.body.as_of))).toBe(false);
     expect(r.body.freshness).toBe('live');
@@ -39,15 +39,31 @@ describe('report library and run', () => {
 
   it('an unknown report is 404 and a bad body is 422', async () => {
     const api = await loggedIn(app, await makeAdmin(db));
-    expect((await api.call('post', '/reports/nope/run', {})).status).toBe(404);
-    expect((await api.call('post', '/reports/procurement_status/run', { from: 'x' })).status).toBe(422);
+    expect((await api.call('post', '/reports/ready/nope/run', {})).status).toBe(404);
+    expect((await api.call('post', '/reports/ready/procurement_status/run', { from: 'x' })).status).toBe(422);
+  });
+
+  it('the site portfolio report reads the sites layer and the PMO metrics report waits for its engine', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const lib = await api.call('get', '/reports/ready');
+    expect(lib.body.items.map((i: { key: string }) => i.key)).toContain('site_portfolio');
+    const r = await api.call('post', '/reports/ready/site_portfolio/run', {});
+    expect(r.status).toBe(200);
+    expect(r.body.columns.map((c: { code: string }) => c.code)).toContain('project_phase');
+    expect(r.body.totals.count).toBe(r.body.rows.length);
+    const pmo = lib.body.items.find((i: { key: string }) => i.key === 'pmo_metrics');
+    if (!pmo) {
+      expect((await api.call('post', '/reports/ready/pmo_metrics/run', {})).status).toBe(422);
+    } else {
+      expect((await api.call('post', '/reports/ready/pmo_metrics/run', {})).status).toBe(200);
+    }
   });
 
   it('a caller with no grants sees an empty library and cannot run', async () => {
     const a = await actor(app, db, { grants: [['sites', 'view']] });
-    const lib = await a.api.call('get', '/reports/ready');
+    const lib = await a.api.call('get', '/reports/ready/ready');
     expect(lib.status).toBe(200);
     expect(lib.body.items.find((i: { key: string }) => i.key === 'procurement_status')).toBeUndefined();
-    expect((await a.api.call('post', '/reports/procurement_status/run', {})).status).toBe(403);
+    expect((await a.api.call('post', '/reports/ready/procurement_status/run', {})).status).toBe(403);
   });
 });

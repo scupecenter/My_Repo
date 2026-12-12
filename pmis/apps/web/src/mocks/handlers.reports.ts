@@ -7,11 +7,13 @@ import { guard, problem } from './handlers';
 
 const B = API_BASE;
 const ITEMS: ReportLibrary['items'] = [
+  { key: 'site_portfolio', group: 'projects', title_en: 'Site portfolio (projects and sites)', title_ar: 'محفظة المواقع (المشاريع والمواقع)', group_by: 'state', default_view: 'grouped' },
   { key: 'procurement_status', group: 'procurement', title_en: 'Procurement status', title_ar: 'حالة المشتريات', group_by: 'state', default_view: 'grouped' },
   { key: 'issues_overview', group: 'quality', title_en: 'Issues overview', title_ar: 'نظرة عامة على المشاكل', group_by: 'state', default_view: 'chart' },
   { key: 'equipment_status', group: 'equipment', title_en: 'Tools and equipment', title_ar: 'الأدوات والمعدات', group_by: 'state', default_view: 'grouped' },
 ];
 const GROUPS: ReportLibrary['groups'] = [
+  { key: 'projects', label_en: 'Projects', label_ar: 'المشاريع' },
   { key: 'procurement', label_en: 'Procurement', label_ar: 'المشتريات' },
   { key: 'quality', label_en: 'Quality and issues', label_ar: 'الجودة والمشاكل' },
   { key: 'equipment', label_en: 'Tools and equipment', label_ar: 'الأدوات والمعدات' },
@@ -21,7 +23,7 @@ let DESIGNS: ReportDesign[] = [];
 
 export const reportsHandlers = [
   http.get(`${B}/reports/ready`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ groups: GROUPS, items: ITEMS } satisfies ReportLibrary); }),
-  http.post(`${B}/reports/:key/run`, async ({ params, request }) => {
+  http.post(`${B}/reports/ready/:key/run`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = ITEMS.find((i) => i.key === params.key);
     if (!def) return problem(404, 'not_found', 'Not found');
