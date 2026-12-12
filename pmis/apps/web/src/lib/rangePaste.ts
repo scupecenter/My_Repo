@@ -20,7 +20,7 @@ export type PastedFieldType = 'text' | 'number' | 'date' | 'list' | 'yes_no' | '
 export interface PastedField {
   code: string;
   field_type: PastedFieldType;
-  /** NULL = free list; an array of option texts; or {source: ...} (server-validated). */
+  /** NULL = free list; an array of option texts, or of {value, label_en, label_ar} objects (the register-field shape the server sends); or {source: ...} (server-validated). */
   options?: unknown;
   derived?: boolean;
 }
@@ -67,13 +67,30 @@ export function pastedDate(text: string): string | null {
   return t;
 }
 
-/** A pasted list value: the matched option, or the text itself for a free list. Null when it matches nothing. */
+/** A pasted list value: the matched option, or the text itself for a free list. Null when it matches nothing.
+ * The register fields carry their options as objects ({value, label_en, label_ar} — the shape the server sends):
+ * a pasted display text — the label the grid shows, e.g. after a copy — matches its option and returns the option VALUE,
+ * so a copy-then-paste round-trips (G3-3). A plain string list matches the string itself. */
 export function pastedList(text: string, field: PastedField): string | null {
   const t = text.trim();
   const opts = field.options;
   if (Array.isArray(opts)) {
-    const hit = (opts as unknown[]).find((o) => typeof o === 'string' && o.trim().toLowerCase() === t.toLowerCase());
-    return typeof hit === 'string' ? hit : null;
+    for (const o of opts as unknown[]) {
+      if (typeof o === 'string') {
+        if (o.trim().toLowerCase() === t.toLowerCase()) return o;
+      } else if (o && typeof o === 'object') {
+        const v = (o as { value?: unknown }).value;
+        const labels = [(o as { label_en?: unknown }).label_en, (o as { label_ar?: unknown }).label_ar];
+        if (
+          typeof v === 'string' &&
+          (v.trim().toLowerCase() === t.toLowerCase() ||
+            labels.some((l) => typeof l === 'string' && l.trim().toLowerCase() === t.toLowerCase()))
+        ) {
+          return v;
+        }
+      }
+    }
+    return null;
   }
   return t;
 }
