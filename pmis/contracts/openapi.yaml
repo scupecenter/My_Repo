@@ -25779,6 +25779,245 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/templates:
+    get:
+      tags: [reports]
+      operationId: listReportTemplates
+      summary: The report templates the caller may use (C1-2, migration 10261)
+      description: Published templates of every scope, plus drafts and archived ones for template managers. Defaults first, then by name.
+      responses:
+        '200':
+          description: Templates.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ReportTemplate'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [reports]
+      operationId: saveReportTemplate
+      summary: Create or edit a report template (C1-2, migration 10261)
+      description: |
+        Managing templates needs the reports.manage_templates action. Every edit is a new version, kept in
+        the version history; editing a template never changes the reports made from it. Reason is required
+        and the change is audited. If-Match on row_version for an existing template.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTemplateInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/templates/default:
+    get:
+      tags: [reports]
+      operationId: getReportTemplateDefault
+      summary: The default template of a team or project scope (C1-2, migration 10261)
+      parameters:
+      - {name: scope_type, in: query, required: true, schema: {type: string, enum: [team, project]}}
+      - {name: scope_key, in: query, required: true, schema: {type: string, maxLength: 120}}
+      responses:
+        '200':
+          description: The default template, or null when the scope has none.
+          content:
+            application/json:
+              schema: {type: ['object', 'null'], allOf: [{$ref: '#/components/schemas/ReportTemplate'}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [reports]
+      operationId: setReportTemplateDefault
+      summary: Set or clear the default template of a team or project scope (C1-2, migration 10261)
+      description: Managing templates needs the reports.manage_templates action. The default must be a published template of the same scope. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTemplateDefaultInput'}
+      responses:
+        '200':
+          description: The default.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [scope_type, scope_key, template_id]
+                properties:
+                  scope_type: {type: string, enum: [team, project]}
+                  scope_key: {type: string}
+                  template_id: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/templates/{id}:
+    get:
+      tags: [reports]
+      operationId: getReportTemplate
+      summary: One report template with its definition (C1-2, migration 10261)
+      description: A draft or archived template is visible to template managers only.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The template, or null when it does not exist.
+          content:
+            application/json:
+              schema: {type: ['object', 'null'], allOf: [{$ref: '#/components/schemas/ReportTemplate'}]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/templates/{id}/versions:
+    get:
+      tags: [reports]
+      operationId: listReportTemplateVersions
+      summary: The version history of a report template (C1-2, migration 10261)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Versions, newest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ReportTemplateVersion'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/templates/{id}/uses:
+    get:
+      tags: [reports]
+      operationId: listReportTemplateUses
+      summary: The reports created from a report template (C1-2, migration 10261)
+      description: Only the reports the caller may read are listed, with the version each was made from.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Uses.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/ReportTemplateUse'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/templates/{id}/publish:
+    post:
+      tags: [reports]
+      operationId: publishReportTemplate
+      summary: Publish a draft report template (C1-2, migration 10261)
+      description: Managing templates needs the reports.manage_templates action. Only a published template can be used. Reason is required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/templates/{id}/archive:
+    post:
+      tags: [reports]
+      operationId: archiveReportTemplate
+      summary: Archive a report template (C1-2, migration 10261)
+      description: |
+        Managing templates needs the reports.manage_templates action. A template is never deleted: reports
+        created from it keep working, and its versions stay readable. Archiving also clears it as a scope
+        default. Reason is required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/templates/{id}/instantiate:
+    post:
+      tags: [reports]
+      operationId: instantiateReportTemplate
+      summary: Create a report from a report template (C1-2, migration 10261)
+      description: |
+        The report is the caller's own saved view, built by sv_save from the template definition, so the
+        saved-view doors decide exactly what the caller may build — a template never widens what anyone
+        gets. The template's schedule and default recipients are returned so the caller can schedule it in
+        one more step. Reason is required and the use is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTemplateInstantiateInput'}
+      responses:
+        '201':
+          description: The created report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplateInstantiateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/templates/{id}/reapply:
+    post:
+      tags: [reports]
+      operationId: reapplyReportTemplate
+      summary: Re-apply a template version onto a report (C1-2, migration 10261)
+      description: |
+        The report keeps its id and its history and gains a new view version from the template. Editing the
+        template itself never touches the reports made from it — only this explicit re-apply does. The caller
+        must own the report or manage templates. Reason is required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTemplateReapplyInput'}
+      responses:
+        '200':
+          description: The report.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTemplateInstantiateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/state-durations:
     get:
       tags: [insights]
@@ -43870,6 +44109,92 @@ components:
         name: {type: string}
         layouts: {$ref: '#/components/schemas/UserDashboardTemplateLayouts'}
         created_at: {type: string, format: date-time}
+    ReportTemplate:
+      type: object
+      required: [id, name, scope_type, scope_key, status, version, owner_id, row_version, definition]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        scope_type: {type: string, enum: [organisation, team, project]}
+        scope_key: {type: string}
+        status: {type: string, enum: [draft, published, archived]}
+        version: {type: integer}
+        owner_id: {type: [string, 'null'], format: uuid}
+        is_default: {type: boolean}
+        row_version: {type: integer}
+        definition: {$ref: '#/components/schemas/ReportTemplateDefinition'}
+    ReportTemplateDefinition:
+      type: object
+      required: [screen_key]
+      properties:
+        screen_key: {type: string, description: 'register-<key>.'}
+        filters: {type: object}
+        columns: {type: object}
+        sort: {type: array, items: {type: object}}
+        layout: {type: object}
+        default_format: {type: string, enum: [xlsx, pdf]}
+        schedule: {type: object, properties: {cadence: {type: string, enum: [daily, weekly, monthly]}, weekday: {type: integer}, day_of_month: {type: integer}, mail: {type: boolean}}}
+        default_recipients: {type: array, items: {type: string}}
+    ReportTemplateInput:
+      type: object
+      required: [name, scope_type, scope_key, definition, reason]
+      properties:
+        id: {type: string, format: uuid, description: 'Null or absent creates a template.'}
+        name: {type: string, minLength: 1, maxLength: 120}
+        scope_type: {type: string, enum: [organisation, team, project]}
+        scope_key: {type: string, minLength: 1, maxLength: 120}
+        definition: {$ref: '#/components/schemas/ReportTemplateDefinition'}
+        version: {type: integer, description: 'If-Match on row_version for an existing template.'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportTemplateVersion:
+      type: object
+      required: [version, definition, changed_by, changed_at, reason]
+      properties:
+        version: {type: integer}
+        definition: {$ref: '#/components/schemas/ReportTemplateDefinition'}
+        changed_by: {type: [string, 'null'], format: uuid}
+        changed_at: {type: string, format: date-time}
+        reason: {type: [string, 'null']}
+    ReportTemplateUse:
+      type: object
+      required: [report_id, report_name, template_version, used_by, used_at]
+      properties:
+        report_id: {type: string, format: uuid}
+        report_name: {type: string}
+        template_version: {type: integer}
+        used_by: {type: [string, 'null'], format: uuid}
+        used_at: {type: string, format: date-time}
+    ReportTemplateDefaultInput:
+      type: object
+      required: [scope_type, scope_key, template_id, reason]
+      properties:
+        scope_type: {type: string, enum: [team, project]}
+        scope_key: {type: string, minLength: 1, maxLength: 120}
+        template_id: {type: [string, 'null'], format: uuid, description: 'Null clears the default.'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportTemplateInstantiateInput:
+      type: object
+      required: [reason]
+      properties:
+        name: {type: string, minLength: 1, maxLength: 120, description: 'Null keeps the template name.'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportTemplateReapplyInput:
+      type: object
+      required: [version, report_id, reason]
+      properties:
+        version: {type: integer}
+        report_id: {type: string, format: uuid}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportTemplateInstantiateResult:
+      type: object
+      required: [report, template_id, template_version, schedule, default_recipients, default_format]
+      properties:
+        report: {$ref: '#/components/schemas/SavedView'}
+        template_id: {type: string, format: uuid}
+        template_version: {type: integer}
+        schedule: {type: ['object', 'null']}
+        default_recipients: {type: ['array', 'null'], items: {type: string}}
+        default_format: {type: [string, 'null'], enum: [xlsx, pdf, null]}
     SavedView:
       type: object
       required: [id, screen_key, name, filters, columns, sort, stripped_columns, owner, owner_left, is_owner, shared, can_edit, can_share, is_active, version, imported, created_at, updated_at]

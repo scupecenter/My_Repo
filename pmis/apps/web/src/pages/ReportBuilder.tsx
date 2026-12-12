@@ -11,6 +11,7 @@ import { exportError } from '@/components/ExportDialog';
 import { FilterTreeEditor } from '@/components/FilterBuilder';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { ReportTemplates } from '@/components/ReportTemplates';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -100,6 +101,11 @@ export function ReportBuilderPage() {
             </ul>
           ) : <p className="text-sm text-mute" data-testid="reports-empty">{t('reports.no_saved')}</p>}
           <p className="text-xs text-mute">{t('reports.sharing_note')}</p>
+          <ReportTemplates
+            definition={screen ? { screen_key: screen, filters: { advanced: tree }, columns: { order: cols, hidden: [] as string[] }, sort: [] } : null}
+            reportId={open?.id}
+            onInstantiated={(r) => { void saved.refetch().then((res) => { const v = res.data?.items.find((x) => x.id === r.id); if (v) load(v); }); }}
+          />
         </aside>
         <section className="card space-y-4 p-4" aria-label={t('reports.builder')}>
           <label className="block text-sm font-semibold">{t('reports.name')}
