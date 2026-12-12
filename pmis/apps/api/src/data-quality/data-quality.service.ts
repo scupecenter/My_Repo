@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { oneParam, Query } from '../common/query';
-import { parse } from '../common/zod';
+import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos'] as const;
@@ -19,6 +19,16 @@ export interface DataQualitySettingsDto {
   enabled: boolean; checks: string[]; required_site_fields: string[]; max_rows: number;
   updated_at: string | null; updated_by: unknown; version: number; can_edit: boolean;
 }
+export interface DataQualityAnomalySettingsDto {
+  enabled: boolean; sensitivity: Record<string, number>; default_sensitivity: number; notify: boolean;
+  maintenance_until: string | null; min_history_days: number; baseline_days: number;
+  updated_at: string | null; updated_by: unknown; version: number; can_edit: boolean;
+}
+export interface DataQualityAnomaly {
+  id: string; check_key: string; detected_at: string; count: number;
+  expected_low: number | null; expected_high: number | null; mean: number | null; stddev: number | null; z: number | null;
+  kind: string; severity: string; status: string; scope: string; register_key: string; notified: boolean;
+}
 interface Row { [k: string]: unknown }
 export interface DataQualityCheckResult { check: Check; count: number; truncated: boolean; rows: Row[] }
 
@@ -27,10 +37,21 @@ const putBody = z.object({
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
+const putAnomalyBody = z.object({
+  enabled: z.boolean(), sensitivity: z.record(z.string(), z.number().min(0.5).max(10)), default_sensitivity: z.number().min(0.5).max(10),
+  notify: z.boolean(),
+  maintenance_until: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2})?(\.\d+)?(Z|[+-]\d{2}:\d{2})?$/).nullable(),
+  min_history_days: z.number().int().min(7).max(90), baseline_days: z.number().int().min(7).max(180),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+
 /**
- * Contract 0.15.538 (migration 0476, D3): the read-only data quality report. It writes nothing. Sites, tasks and document slots are read with the
+ * Contract 0.15.538 (migration 0476, D3) + C5-9 (migration 10522): the read-only data quality report. It writes nothing. Sites, tasks and document slots are read with the
  * regions of the caller (module sites, view); a row carries the site and the name of what is wrong, never the value of a field. The orphan check
  * (constraint names and counts only) needs a settings viewer. Each check is switched on in Settings > Data > Quality.
+ * C5-9 adds the anomaly scan after the checks: when the setting is on, each computed check is scanned against its rolling baseline (mean +
+ * standard deviation over the daily snapshots of C5-8). A scan that flags writes one anomaly row (refreshed, never doubled) and, when notify is
+ * on, one notice. Before C5-8 lands there are no snapshots, so the scan answers nothing — the door guards on the table itself.
  */
 @Injectable()
 export class DataQualityService {
@@ -48,11 +69,27 @@ export class DataQualityService {
     return this.state(Prisma.sql`SELECT admin_set_data_quality(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
+  getAnomalySettings(): Promise<DataQualityAnomalySettingsDto> {
+    return this.anomalyState(Prisma.sql`SELECT data_quality_anomaly_state() AS r`);
+  }
+
+  async setAnomalySettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<DataQualityAnomalySettingsDto> {
+    const { reason, ...body } = parse(putAnomalyBody, raw);
+    await this.access.requireAdmin('settings', 'edit');
+    const etag = parseIfMatch(ifMatch);
+    await this.stepUp.require(auth);
+    return this.anomalyState(Prisma.sql`SELECT admin_set_data_quality_anomaly(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+  }
+
   private async state(sql: Prisma.Sql): Promise<DataQualitySettingsDto> {
     return (await this.db.tx.$queryRaw<{ r: DataQualitySettingsDto }[]>(sql))[0]!.r;
   }
 
-  async report(q: Query): Promise<{ enabled: boolean; max_rows: number; checks: DataQualityCheckResult[] }> {
+  private async anomalyState(sql: Prisma.Sql): Promise<DataQualityAnomalySettingsDto> {
+    return (await this.db.tx.$queryRaw<{ r: DataQualityAnomalySettingsDto }[]>(sql))[0]!.r;
+  }
+
+  async report(q: Query): Promise<{ enabled: boolean; max_rows: number; checks: DataQualityCheckResult[]; anomalies: DataQualityAnomaly[] }> {
     const regions = await this.access.requireRegions('sites', 'view');
     const cfg = await this.getSettings();
     const asked = oneParam(q, 'check');
@@ -63,7 +100,7 @@ export class DataQualityService {
     if (rawRegion !== undefined && !/^[1-9][0-9]{0,3}$/.test(rawRegion)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'A region id.' }]);
     const region = rawRegion === undefined ? null : Number(rawRegion);
     if (region !== null && regions !== null && !regions.includes(region)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Not one of your regions.' }]);
-    if (!cfg.enabled) return { enabled: false, max_rows: cfg.max_rows, checks: [] };
+    if (!cfg.enabled) return { enabled: false, max_rows: cfg.max_rows, checks: [], anomalies: [] };
     const on = DQ_CHECKS.filter((c) => cfg.checks.includes(c) && (asked === undefined || asked === c));
     const scope = (alias: string): Prisma.Sql => {
       const c: Prisma.Sql[] = [];
@@ -74,7 +111,44 @@ export class DataQualityService {
     const lim = cfg.max_rows;
     const out: DataQualityCheckResult[] = [];
     for (const check of on) out.push(await this.run(check, cfg, scope, lim));
-    return { enabled: true, max_rows: lim, checks: out };
+    // C5-9: the anomaly scan of each computed check (the door answers null before C5-8 lands, and when the setting is off).
+    const anomalies: DataQualityAnomaly[] = [];
+    const anCfg = await this.getAnomalySettings();
+    if (anCfg.enabled) {
+      for (const r of out) {
+        const a = (await this.db.tx.$queryRaw<{ r: DataQualityAnomaly | null }[]>(
+          Prisma.sql`SELECT data_quality_anomaly_scan(${r.check}, 'general', '') AS r`))[0]!.r;
+        if (a !== null) anomalies.push(a);
+      }
+    }
+    return { enabled: true, max_rows: lim, checks: out, anomalies };
+  }
+
+  /** The anomaly list for the board (C5-9): a settings viewer only (the door enforces it). */
+  async anomalies(q: Query): Promise<{ items: DataQualityAnomaly[]; counts: Record<string, number> }> {
+    const check = oneParam(q, 'check');
+    if (check !== undefined && !(DQ_CHECKS as readonly string[]).includes(check) && check !== 'register_stale') {
+      throw problems.validation([{ path: '/check', code: 'invalid', message: `check is one of ${DQ_CHECKS.join(', ')}, register_stale.` }]);
+    }
+    const status = oneParam(q, 'status');
+    if (status !== undefined && !['open', 'acknowledged', 'muted'].includes(status)) {
+      throw problems.validation([{ path: '/status', code: 'invalid', message: 'status is open, acknowledged or muted.' }]);
+    }
+    const rawLimit = oneParam(q, 'limit');
+    const limit = rawLimit === undefined ? 50 : Number(rawLimit);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw problems.validation([{ path: '/limit', code: 'invalid', message: 'limit is a whole number from 1 to 200.' }]);
+    const r = (await this.db.tx.$queryRaw<{ r: { items: DataQualityAnomaly[]; counts: Record<string, number> | null } }[]>(
+      Prisma.sql`SELECT data_quality_anomalies_json(${check ?? null}, ${status ?? null}, ${limit}) AS r`))[0]!.r;
+    return { items: r.items ?? [], counts: r.counts ?? {} };
+  }
+
+  /** Acknowledge one open anomaly (C5-9): a settings editor only, audited. */
+  async acknowledgeAnomaly(auth: AuthContext, id: string): Promise<DataQualityAnomaly> {
+    const uuid = parse(uuidSchema, id);
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    return (await this.db.tx.$queryRaw<{ r: DataQualityAnomaly }[]>(
+      Prisma.sql`SELECT data_quality_anomaly_acknowledge(${uuid}) AS r`))[0]!.r;
   }
 
   private async run(check: Check, cfg: DataQualitySettingsDto, scope: (a: string) => Prisma.Sql, lim: number): Promise<DataQualityCheckResult> {
