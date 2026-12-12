@@ -341,5 +341,27 @@ export class PmoBaselineService {
       ),
     );
   }
-}
 
+  // --- EVM control accounts (9923) ---
+  async evmSettings() {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT pmo_evm_settings_state() AS j`);
+  }
+  async saveEvmSettings(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(z.object({ settings: z.record(z.string(), z.unknown()),
+      reason: z.string().trim().min(3).max(1000), version: z.number().int().optional() }).strict(), raw);
+    return this.call(Prisma.sql`SELECT admin_set_pmo_evm_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+  }
+  async evm() {
+    await this.adminRead();
+    return this.call(Prisma.sql`SELECT pmo_evm_json() AS j`);
+  }
+  async saveEvm(kind: string, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(z.object({ record: z.record(z.string(), z.unknown()),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.call(Prisma.sql`SELECT pmo_evm_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
+  }
+
+}

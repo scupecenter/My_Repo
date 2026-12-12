@@ -144,4 +144,20 @@ export class PmoBaselineController {
   rollup(@Body() body: unknown) {
     return this.svc.rollup(body);
   }
+
+  // --- EVM control accounts (9923) ---
+  @Get("evm/settings")
+  evmSettings() { return this.svc.evmSettings(); }
+
+  @Post("evm/settings")
+  @HttpCode(200)
+  saveEvmSettings(@Body() body: unknown) { return this.svc.saveEvmSettings(body); }
+
+  @Get("evm")
+  evm() { return this.svc.evm(); }
+
+  @Post("evm/:kind")
+  @HttpCode(200)
+  saveEvm(@Param("kind") kind: string, @Body() body: unknown) { return this.svc.saveEvm(kind, body); }
+
 }

@@ -4,38 +4,33 @@
  */
 
 export interface paths {
-    "/pmo-baseline/status": {
+    "/pmo-baseline/evm/settings": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * The baseline and measurement status
-         * @description 0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines.
-         */
-        get: operations["getPmoBaselineStatus"];
+        /** EVM control account settings */
+        get: operations["pmoEvmSettings"];
         put?: never;
-        post?: never;
+        /** Save EVM settings (audited) */
+        post: operations["pmoEvmSettingsSave"];
         delete?: never;
         options?: never;
         head?: never;
         patch?: never;
         trace?: never;
     };
-    "/pmo-baseline/versions": {
+    "/pmo-baseline/evm": {
         parameters: {
             query?: never;
             header?: never;
             path?: never;
             cookie?: never;
         };
-        /**
-         * The baseline versions
-         * @description 0.15.9680. The baseline versions, newest first, with their entries and planned costs, region-filtered by the `sites` view scope.
-         */
-        get: operations["listBaselineVersions"];
+        /** Control accounts with period variance analysis */
+        get: operations["pmoEvm"];
         put?: never;
         post?: never;
         delete?: never;
@@ -44,29 +39,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo-baseline/versions/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * One baseline version
-         * @description 0.15.9680. One baseline version with its entries and planned costs, region-filtered by the `sites` view scope.
-         */
-        get: operations["getBaselineVersion"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/versions/draft": {
+    "/pmo-baseline/evm/{kind}": {
         parameters: {
             query?: never;
             header?: never;
@@ -75,406 +48,8 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /**
-         * Create a baseline draft
-         * @description 0.15.9680. Creates a draft baseline version (`baseline_create_draft`; label; optional cut-off date; optional project id; seed `latest_approved` or `proposal`; reason 3 to 500 characters, audited `baseline_version_create`).
-         */
-        post: operations["createBaselineDraft"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/versions/{id}/entries": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save one baseline entry
-         * @description 0.15.9680. Saves one baseline entry of a draft version (`baseline_entry_save`; the site; the milestone MS1 to MS10; the baseline date, which may be null; reason 3 to 500 characters, audited `baseline_entry_save`).
-         */
-        post: operations["saveBaselineEntry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/versions/{id}/approve": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Approve a baseline version
-         * @description 0.15.9680. Approves a draft baseline version (`baseline_version_approve`; optional cut-off date; reason 3 to 500 characters, audited `baseline_version_approve`). The cut-off date is required while `pmo_baseline.require_cut_off` is on.
-         */
-        post: operations["approveBaselineVersion"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/versions/{id}/costs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save a planned cost
-         * @description 0.15.9681. Saves the planned cost of one site in one currency on a draft version (`baseline_cost_save`; the site; the currency; the planned cost; reason 3 to 500 characters, audited `baseline_cost_save`).
-         */
-        post: operations["saveBaselineCost"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/versions/{id}/match-costs": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Match actual costs to a baseline
-         * @description 0.15.9681. Matches actual costs to the approved baseline version (`pmo_baseline_cost_match`; reason 3 to 500 characters, audited `baseline_cost_match`). Only an approved version can be matched, and it needs a cut-off date.
-         */
-        post: operations["matchBaselineCosts"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/evm/{site_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * The earned value of one site
-         * @description 0.15.9681. The earned value of one site (`pmo_evm_status`). Earned value is only `valid` with an approved baseline and a matching; otherwise it is `unavailable` with reasons and every money value is null, never a misleading zero.
-         */
-        get: operations["getPmoEvmStatus"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/evm/{site_id}/availability": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * The earned-value availability of one site
-         * @description 0.15.9683. Whether earned value is available for one site (`pmo_evm_availability`), the same source as the earned-value status.
-         */
-        get: operations["getPmoEvmAvailability"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/progress/{site_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * The operational progress of one site
-         * @description 0.15.9683. The operational progress of one site (`pmo_task_progress`): the share of approved milestone-counting tasks, with no baseline, cost or period in its path.
-         */
-        get: operations["getPmoTaskProgress"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/actuals/{site_id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                site_id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * The actuals of one site
-         * @description 0.15.9684. The timesheet actuals of one site (`pmo_actuals_summary`): task completion, hours, hours without a rate, labour cost per currency, and whether the cost is available.
-         */
-        get: operations["getPmoActualsSummary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/periods": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The financial periods
-         * @description 0.15.9682. The financial periods, newest first. Period matching never consults ERP permissions.
-         */
-        get: operations["listFinancialPeriods"];
-        put?: never;
-        /**
-         * Save a financial period
-         * @description 0.15.9682. Saves a financial period (`pmo_financial_period_save`; code; label; start and end dates; currency; reason 3 to 500 characters, audited `financial_period_save`).
-         */
-        post: operations["saveFinancialPeriod"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/periods/match": {
-        parameters: {
-            query: {
-                date: string;
-                currency: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The financial period of a date
-         * @description 0.15.9682. The open financial period that covers a date in a currency (`pmo_financial_period_match`); null when no period covers it.
-         */
-        get: operations["matchFinancialPeriod"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/periods/{id}/close": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Close a financial period
-         * @description 0.15.9682. Closes a financial period (`pmo_financial_period_close`; reason 3 to 500 characters, audited `financial_period_close`). Close freezes, never deletes.
-         */
-        post: operations["closeFinancialPeriod"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/person-rates": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Save a person hourly rate
-         * @description 0.15.9684. Saves one person's hourly rate in the currency they are paid in (`pmo_person_rate_save`; the person; the hourly rate; the currency; reason 3 to 500 characters, audited `person_rate_save`).
-         */
-        post: operations["savePersonRate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/scenarios": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The scenarios
-         * @description 0.15.9685. The scenarios, newest first, each with its linked sources.
-         */
-        get: operations["listPmoScenarios"];
-        put?: never;
-        /**
-         * Create a scenario
-         * @description 0.15.9685. Creates a scenario (`pmo_scenario_create`; code; kind `funding`, `capacity`, `schedule` or `combined`; label; reason 3 to 500 characters, audited `scenario_create`).
-         */
-        post: operations["createPmoScenario"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/scenarios/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        /**
-         * One scenario
-         * @description 0.15.9685. One scenario with its linked sources.
-         */
-        get: operations["getPmoScenario"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/scenarios/{id}/links": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Link a source to a scenario
-         * @description 0.15.9685. Links a source to a scenario (`pmo_scenario_link`; the source kind `funding`, `capacity`, `schedule` or `simulation`; the source id; reason 3 to 500 characters, audited `scenario_link`).
-         */
-        post: operations["linkPmoScenario"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/scenarios/{id}/status": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Move a scenario
-         * @description 0.15.9685. Moves a scenario along the allowed path (`pmo_scenario_set_status`; draft to active, active to archived, archived is final; reason 3 to 500 characters, audited `scenario_set_status`).
-         */
-        post: operations["setPmoScenarioStatus"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/counters": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The baseline counters
-         * @description 0.15.9686. The baseline counters (`pmo_baseline_counters`): versions by status, sites with an approved baseline, cost matches, periods by status, scenarios by status, scenario references, person rates.
-         */
-        get: operations["getPmoBaselineCounters"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/pmo-baseline/rollup": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * The baseline rollup
-         * @description 0.15.9686. The baseline rollup over any number of project ids (`pmo_baseline_rollup`; the project ids, or null for all projects). One row per project plus totals; `j1_pending` is true until the project object of bundle J-1 exists.
-         */
-        post: operations["getPmoBaselineRollup"];
+        /** Save a control account or a period (audited) */
+        post: operations["pmoEvmSave"];
         delete?: never;
         options?: never;
         head?: never;
@@ -6850,7 +6425,7 @@ export interface paths {
         };
         /**
          * List and search the staff registry (admin view, full rows)
-         * @description Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
          */
         get: operations["listStaffRegistry"];
         put?: never;
@@ -6935,6 +6510,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-registry/bulk-deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate selected rows (admin only, one step-up)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
+         */
+        post: operations["bulkDeactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-registry/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the issued TPL-STAFF template (admin only)
+         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+         */
+        get: operations["downloadStaffTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -6945,8 +6560,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload the TPL-STAFF template (creates an import batch)
-         * @description Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
+         * Upload the TPL-STAFF template (preview, then apply)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.
          */
         post: operations["importStaffRegistry"];
         delete?: never;
@@ -12410,6 +12025,483 @@ export interface paths {
          *     no-op that reports `deleted` false and writes no audit row. One audit row `scoped_setting_delete` with the reason when a row is deleted.
          */
         delete: operations["deleteScopedSetting"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The baseline and measurement status (0.15.9686)
+         * @description 0.15.9686. One read of the whole baseline and measurement page: the counters, the five `pmo_baseline` settings, and whether the caller can write baselines. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getPmoBaselineStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The baseline versions (0.15.9680)
+         * @description 0.15.9680. The baseline versions, newest first, with their entries and planned costs, region-filtered by the `sites` view scope. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`).
+         */
+        get: operations["listBaselineVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/versions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One baseline version (0.15.9680)
+         * @description 0.15.9680. One baseline version with its entries and planned costs, region-filtered by the `sites` view scope. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown version.
+         */
+        get: operations["getBaselineVersion"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/versions/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a baseline draft (0.15.9680)
+         * @description 0.15.9680. Creates a draft baseline version (`baseline_create_draft`; label; optional cut-off date; optional project id; seed `latest_approved` or `proposal`; reason 3 to 500 characters, audited `baseline_version_create`). The seed `latest_approved` copies the entries of the latest approved version; `proposal` builds the entries from `baseline_proposal`. A project-scoped draft is refused 422 `precondition_failed` naming bundle J-1 until the project object exists. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["createBaselineDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/versions/{id}/entries": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save one baseline entry (0.15.9680)
+         * @description 0.15.9680. Saves one baseline entry of a draft version (`baseline_entry_save`; the site; the milestone MS1 to MS10; the baseline date, which may be null; reason 3 to 500 characters, audited `baseline_entry_save`). Only a draft version can be edited; a dated milestone must not be earlier than the previous dated milestone of the same site. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+         */
+        post: operations["saveBaselineEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/versions/{id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve a baseline version (0.15.9680)
+         * @description 0.15.9680. Approves a draft baseline version (`baseline_version_approve`; optional cut-off date; reason 3 to 500 characters, audited `baseline_version_approve`). The cut-off date is required while `pmo_baseline.require_cut_off` is on; approval supersedes every other approved version. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+         */
+        post: operations["approveBaselineVersion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/versions/{id}/costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a planned cost (0.15.9681)
+         * @description 0.15.9681. Saves the planned cost of one site in one currency on a draft version (`baseline_cost_save`; the site; the currency; the planned cost; reason 3 to 500 characters, audited `baseline_cost_save`). Only a draft version can be edited. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+         */
+        post: operations["saveBaselineCost"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/versions/{id}/match-costs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Match actual costs to a baseline (0.15.9681)
+         * @description 0.15.9681. Matches actual costs to the approved baseline version (`pmo_baseline_cost_match`; reason 3 to 500 characters, audited `baseline_cost_match`). Only an approved version can be matched, and it needs a cut-off date. Invoices follow the register rule of 0.15.594/0.15.673 (latest version only, never Cancelled); labour follows approved timesheet weeks up to the cut-off, at the person's rate or the default rate, and a match with labour hours but no rate is incomplete. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown version; field errors (422 `validation_failed`).
+         */
+        post: operations["matchBaselineCosts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/evm/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The earned value of one site (0.15.9681)
+         * @description 0.15.9681. The earned value of one site (`pmo_evm_status`). Earned value is only `valid` with an approved baseline and a matching; otherwise it is `unavailable` with reasons and every money value is null, never a misleading zero. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+         */
+        get: operations["getPmoEvmStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/evm/{site_id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The earned-value availability of one site (0.15.9683)
+         * @description 0.15.9683. Whether earned value is available for one site (`pmo_evm_availability`), the same source as the earned-value status. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+         */
+        get: operations["getPmoEvmAvailability"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/progress/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The operational progress of one site (0.15.9683)
+         * @description 0.15.9683. The operational progress of one site (`pmo_task_progress`): the share of approved milestone-counting tasks, with no baseline, cost or period in its path. The progress is null, never zero, with no milestone-counting tasks. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+         */
+        get: operations["getPmoTaskProgress"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/actuals/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The actuals of one site (0.15.9684)
+         * @description 0.15.9684. The timesheet actuals of one site (`pmo_actuals_summary`): task completion, hours, hours without a rate, labour cost per currency, and whether the cost is available. Only approved weeks count while `pmo_baseline.require_approved_weeks` is on. Needs `admin.settings` view or a `sites` view scope (403 `action_forbidden`). 404 `not_found` for an unknown or out-of-scope site.
+         */
+        get: operations["getPmoActualsSummary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/periods": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The financial periods (0.15.9682)
+         * @description 0.15.9682. The financial periods, newest first. Period matching never consults ERP permissions. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listFinancialPeriods"];
+        put?: never;
+        /**
+         * Save a financial period (0.15.9682)
+         * @description 0.15.9682. Saves a financial period (`pmo_financial_period_save`; code; label; start and end dates; currency; reason 3 to 500 characters, audited `financial_period_save`). Periods overlap per currency only; the code is unique. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["saveFinancialPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/periods/match": {
+        parameters: {
+            query: {
+                date: string;
+                currency: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The financial period of a date (0.15.9682)
+         * @description 0.15.9682. The open financial period that covers a date in a currency (`pmo_financial_period_match`); null when no period covers it. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["matchFinancialPeriod"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/periods/{id}/close": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Close a financial period (0.15.9682)
+         * @description 0.15.9682. Closes a financial period (`pmo_financial_period_close`; reason 3 to 500 characters, audited `financial_period_close`). Close freezes, never deletes: matches that already point at the period stay readable. Needs a fresh re-authentication (401 `step_up_required` otherwise) and `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown period; field errors (422 `validation_failed`).
+         */
+        post: operations["closeFinancialPeriod"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/person-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Save a person hourly rate (0.15.9684)
+         * @description 0.15.9684. Saves one person's hourly rate in the currency they are paid in (`pmo_person_rate_save`; the person; the hourly rate; the currency; reason 3 to 500 characters, audited `person_rate_save`). One rate per person; matching in another currency falls back to the default rate. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["savePersonRate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The scenarios (0.15.9685)
+         * @description 0.15.9685. The scenarios, newest first, each with its linked sources. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["listPmoScenarios"];
+        put?: never;
+        /**
+         * Create a scenario (0.15.9685)
+         * @description 0.15.9685. Creates a scenario (`pmo_scenario_create`; code; kind `funding`, `capacity`, `schedule` or `combined`; label; reason 3 to 500 characters, audited `scenario_create`). The code is unique and lowercase. Needs `admin.settings` edit (403 `action_forbidden`). Field errors (422 `validation_failed`).
+         */
+        post: operations["createPmoScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/scenarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One scenario (0.15.9685)
+         * @description 0.15.9685. One scenario with its linked sources. Needs `admin.settings` view (403 `action_forbidden`). 404 `not_found` for an unknown scenario.
+         */
+        get: operations["getPmoScenario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/scenarios/{id}/links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a source to a scenario (0.15.9685)
+         * @description 0.15.9685. Links a source to a scenario (`pmo_scenario_link`; the source kind `funding`, `capacity`, `schedule` or `simulation`; the source id; reason 3 to 500 characters, audited `scenario_link`). An archived scenario cannot be linked. Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown scenario; field errors (422 `validation_failed`).
+         */
+        post: operations["linkPmoScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/scenarios/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Move a scenario (0.15.9685)
+         * @description 0.15.9685. Moves a scenario along the allowed path (`pmo_scenario_set_status`; draft to active, active to archived, archived is final; reason 3 to 500 characters, audited `scenario_set_status`). Needs `admin.settings` edit (403 `action_forbidden`). 404 `not_found` for an unknown scenario; field errors (422 `validation_failed`).
+         */
+        post: operations["setPmoScenarioStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/counters": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The baseline counters (0.15.9686)
+         * @description 0.15.9686. The baseline counters (`pmo_baseline_counters`): versions by status, sites with an approved baseline, cost matches, periods by status, scenarios by status, scenario references, person rates. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        get: operations["getPmoBaselineCounters"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-baseline/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The baseline rollup (0.15.9686)
+         * @description 0.15.9686. The baseline rollup over any number of project ids (`pmo_baseline_rollup`; the project ids, or null for all projects). One row per project plus totals; `j1_pending` is true until the project object of bundle J-1 exists. Needs `admin.settings` view (403 `action_forbidden`).
+         */
+        post: operations["getPmoBaselineRollup"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -24797,6 +24889,53 @@ export interface components {
             /** @description Fields hidden for this one employee from everyone except admins. */
             hidden_fields?: components["schemas"]["StaffField"][];
         };
+        StaffBulkResult: {
+            /** Format: uuid */
+            bulk_action_id?: string;
+            summary?: {
+                requested?: number;
+                done?: number;
+                skipped?: number;
+                failed?: number;
+            };
+            done?: {
+                employee_id?: string;
+                version?: number;
+                already_inactive?: boolean;
+                sessions_revoked?: number;
+            }[];
+            skipped?: components["schemas"]["StaffBulkIssues"];
+            failed?: components["schemas"]["StaffBulkIssues"];
+        };
+        StaffBulkIssues: {
+            employee_id?: string;
+            code?: string;
+            message?: string;
+        }[];
+        StaffImportResult: {
+            /** Format: uuid */
+            batch_id?: string | null;
+            applied?: boolean;
+            template_id?: string;
+            template_version?: number;
+            summary?: {
+                new?: number;
+                changed?: number;
+                unchanged?: number;
+                error?: number;
+            };
+            rows?: {
+                row_no?: number;
+                employee_id?: string;
+                /** @enum {string} */
+                action?: "new" | "changed" | "unchanged" | "error";
+                errors?: {
+                    field?: string;
+                    code?: string;
+                    message?: string;
+                }[];
+            }[];
+        };
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
             employee_id: components["schemas"]["EmployeeId"];
@@ -31266,19 +31405,17 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
-        /** @description 0.15.9686. One baseline setting item. */
         PmoBaselineSettingItem: {
             key: string;
+            /** @description The value: boolean, integer, or string. */
             value: unknown;
             type?: string;
             description?: string;
         };
-        /** @description 0.15.9686. The baseline settings of one installation. */
         PmoBaselineSettings: {
             version: number;
             items: components["schemas"]["PmoBaselineSettingItem"][];
         };
-        /** @description 0.15.9686. The baseline counters. */
         PmoBaselineCounters: {
             versions: {
                 total: number;
@@ -31302,29 +31439,25 @@ export interface components {
             scenario_refs: number;
             person_rates: number;
         };
-        /** @description 0.15.9686. The baseline and measurement status of one on-prem installation. */
         PmoBaselineStatus: {
             counters: components["schemas"]["PmoBaselineCounters"];
             pmo_baseline_settings: components["schemas"]["PmoBaselineSettings"];
             can_write: boolean;
         };
-        /** @description 0.15.9680. One baseline entry: a milestone date for one site. */
         BaselineEntry: {
             /** Format: uuid */
             site_id: string;
             /** @enum {string} */
             milestone_code: "MS1" | "MS2" | "MS3" | "MS4" | "MS5" | "MS6" | "MS7" | "MS8" | "MS9" | "MS10";
             /** Format: date */
-            baseline_date?: string | null;
+            baseline_date: string | null;
         };
-        /** @description 0.15.9681. One planned cost: one site in one currency. */
         BaselineCost: {
             /** Format: uuid */
             site_id: string;
             currency: string;
             planned_cost: number;
         };
-        /** @description 0.15.9680. One baseline version with its entries and planned costs. */
         BaselineVersion: {
             /** Format: uuid */
             id: string;
@@ -31333,32 +31466,29 @@ export interface components {
             /** @enum {string} */
             status: "draft" | "approved" | "superseded";
             /** Format: date */
-            cut_off_date?: string | null;
+            cut_off_date: string | null;
             /** Format: uuid */
-            project_id?: string | null;
+            project_id: string | null;
             /** Format: date-time */
-            approved_at?: string | null;
+            approved_at: string | null;
             /** Format: uuid */
-            approved_by?: string | null;
+            approved_by: string | null;
             entries: components["schemas"]["BaselineEntry"][];
             costs: components["schemas"]["BaselineCost"][];
         };
-        /** @description 0.15.9680. The baseline versions. */
         BaselineVersions: {
             versions: components["schemas"]["BaselineVersion"][];
         };
-        /** @description 0.15.9681. The earned value of one currency. */
         PmoEvmCurrency: {
             currency: string;
-            planned?: number | null;
-            earned?: number | null;
-            actual?: number | null;
-            cpi?: number | null;
-            spi?: number | null;
-            eac?: number | null;
-            vac?: number | null;
+            planned: number | null;
+            earned: number | null;
+            actual: number | null;
+            cpi: number | null;
+            spi: number | null;
+            eac: number | null;
+            vac: number | null;
         };
-        /** @description 0.15.9681. The earned value of one site: valid only with an approved baseline and a matching. */
         EvmStatus: {
             /** Format: uuid */
             site_id: string;
@@ -31367,25 +31497,24 @@ export interface components {
             reasons: string[];
             warnings: string[];
             /** Format: uuid */
-            baseline_version_id?: string | null;
+            baseline_version_id: string | null;
             /** Format: date */
-            cut_off_date?: string | null;
+            cut_off_date: string | null;
             /** Format: uuid */
-            period_id?: string | null;
-            currency?: string | null;
-            planned?: number | null;
-            earned?: number | null;
-            actual?: number | null;
-            cpi?: number | null;
-            spi?: number | null;
-            eac?: number | null;
-            vac?: number | null;
-            progress_pct?: number | null;
+            period_id: string | null;
+            currency: string | null;
+            planned: number | null;
+            earned: number | null;
+            actual: number | null;
+            cpi: number | null;
+            spi: number | null;
+            eac: number | null;
+            vac: number | null;
+            progress_pct: number | null;
             /** Format: date */
             as_of: string;
             currencies: components["schemas"]["PmoEvmCurrency"][];
         };
-        /** @description 0.15.9683. Whether earned value is available for one site. */
         EvmAvailability: {
             /** Format: uuid */
             site_id: string;
@@ -31393,43 +31522,39 @@ export interface components {
             reasons: string[];
             warnings: string[];
         };
-        /** @description 0.15.9683. The operational progress of one site. */
         TaskProgress: {
             /** Format: uuid */
             site_id: string;
             total: number;
             done: number;
-            progress_pct?: number | null;
+            progress_pct: number | null;
             /** Format: date */
             as_of: string;
         };
-        /** @description 0.15.9684. The actuals of one task. */
         ActualsTask: {
             /** Format: uuid */
             task_id: string;
             task_code: string;
             hours: number;
-            cost?: number | null;
-            currency?: string | null;
+            cost: number | null;
+            currency: string | null;
         };
-        /** @description 0.15.9684. Labour actuals of one currency. */
         ActualsLabour: {
             currency: string;
             hours: number;
-            cost?: number | null;
+            cost: number | null;
         };
-        /** @description 0.15.9684. The timesheet actuals of one site. */
         ActualsSummary: {
             /** Format: uuid */
             site_id: string;
-            completion_pct?: number | null;
+            completion_pct: number | null;
             tasks_total: number;
             tasks_done: number;
             hours_total: number;
             hours_without_rate: number;
             labour_by_currency: components["schemas"]["ActualsLabour"][];
             default_rate_hours: number;
-            default_rate_cost?: number | null;
+            default_rate_cost: number | null;
             cost_available: boolean;
             weeks_approved: number;
             weeks_submitted_not_approved: number;
@@ -31437,7 +31562,6 @@ export interface components {
             /** Format: date */
             as_of: string;
         };
-        /** @description 0.15.9682. One financial period. */
         FinancialPeriod: {
             /** Format: uuid */
             id: string;
@@ -31453,15 +31577,12 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
-        /** @description 0.15.9682. The financial periods. */
         FinancialPeriods: {
             periods: components["schemas"]["FinancialPeriod"][];
         };
-        /** @description 0.15.9682. The financial period of a date, or null. */
         FinancialPeriodMatch: {
-            period?: components["schemas"]["FinancialPeriod"] | null;
+            period: components["schemas"]["FinancialPeriod"] | null;
         };
-        /** @description 0.15.9684. One person's hourly rate. */
         PersonRate: {
             /** Format: uuid */
             person_id: string;
@@ -31470,23 +31591,21 @@ export interface components {
             /** Format: date-time */
             updated_at: string;
         };
-        /** @description 0.15.9685. One linked source of a scenario. */
         PmoScenarioRef: {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            source_kind: "funding" | "capacity" | "schedule" | "simulation" | "monte_carlo" | "portfolio" | "roadmap";
+            source_kind: "funding" | "capacity" | "schedule" | "simulation";
             source_id: string;
             /** Format: date-time */
             created_at: string;
         };
-        /** @description 0.15.9685. One scenario with its linked sources. */
         PmoScenario: {
             /** Format: uuid */
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "funding" | "capacity" | "schedule" | "combined" | "monte_carlo";
+            kind: "funding" | "capacity" | "schedule" | "combined";
             label: string;
             /** @enum {string} */
             status: "draft" | "active" | "archived";
@@ -31494,14 +31613,12 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
-        /** @description 0.15.9685. The scenarios. */
         PmoScenarios: {
             scenarios: components["schemas"]["PmoScenario"][];
         };
-        /** @description 0.15.9686. One row of the baseline rollup. */
         PmoBaselineRollupProject: {
             /** Format: uuid */
-            project_id?: string | null;
+            project_id: string | null;
             versions: number;
             sites: number;
             sites_with_approved_baseline: number;
@@ -31510,25 +31627,22 @@ export interface components {
             planned_cost: number;
             actual_cost: number;
         };
-        /** @description 0.15.9686. The totals of the baseline rollup. */
         PmoBaselineRollupTotals: {
             projects: number;
             sites: number;
             evm_valid: number;
             evm_unavailable: number;
         };
-        /** @description 0.15.9686. The baseline rollup over any number of project ids. */
         PmoBaselineRollup: {
             projects: components["schemas"]["PmoBaselineRollupProject"][];
             j1_pending: boolean;
             totals: components["schemas"]["PmoBaselineRollupTotals"];
         };
-        /** @description 0.15.9681. The result of matching actual costs to a baseline version. */
         PmoBaselineMatchResult: {
             /** Format: uuid */
             version_id: string;
             /** Format: date */
-            cut_off_date?: string | null;
+            cut_off_date: string | null;
             matched: number;
         };
         PmoBaselineCreateDraftInput: {
@@ -31558,8 +31672,7 @@ export interface components {
             currency: string;
             planned_cost: number;
         };
-        /** @description 0.15.9681. A reason only (3 to 500 characters). */
-        PmoBaselineReasonInput: components["schemas"]["WithReason"];
+        PmoBaselineReasonInput: Record<string, never>;
         FinancialPeriodInput: {
             /** Format: uuid */
             id?: string | null;
@@ -31580,12 +31693,12 @@ export interface components {
         PmoScenarioInput: {
             code: string;
             /** @enum {string} */
-            kind: "funding" | "capacity" | "schedule" | "combined" | "monte_carlo";
+            kind: "funding" | "capacity" | "schedule" | "combined";
             label: string;
         };
         PmoScenarioLinkInput: {
             /** @enum {string} */
-            source_kind: "funding" | "capacity" | "schedule" | "simulation" | "monte_carlo" | "portfolio" | "roadmap";
+            source_kind: "funding" | "capacity" | "schedule" | "simulation";
             source_id: string;
         };
         PmoScenarioStatusInput: {
@@ -31593,7 +31706,7 @@ export interface components {
             status: "draft" | "active" | "archived";
         };
         PmoBaselineRollupInput: {
-            project_ids?: string[] | null;
+            project_ids: string[] | null;
         };
         WarrantyDefaultMonthsInput: {
             rows: {
@@ -32787,7 +32900,7 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
-            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server, not the client. Always present: null for a photo with no stamp. */
             stamp?: {
                 [key: string]: unknown;
             } | null;
@@ -36278,6 +36391,124 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    pmoEvmSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoEvmSettingsSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoEvm: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pmoEvmSave: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "control_account" | "period";
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description Done. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getExternalIntegrations: {
         parameters: {
             query?: never;
@@ -47480,12 +47711,63 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    bulkDeactivateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    employee_ids: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, skipped and failed rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffBulkResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadStaffTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The TPL-STAFF workbook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     importStaffRegistry: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -47494,22 +47776,23 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /**
+                     * @default preview
+                     * @enum {string}
+                     */
+                    mode?: "preview" | "apply";
+                    reason?: string;
                 };
             };
         };
         responses: {
-            /** @description Batch accepted; parsing runs as a job. */
-            202: {
+            /** @description The preview diff, or the applied batch with its counts. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportBatch"] & {
-                        /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
-                        parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
-                        warnings?: components["schemas"]["UploadWarning"][];
-                    };
+                    "application/json": components["schemas"]["StaffImportResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -57338,68 +57621,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    getSystemValues: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                group: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The group. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SystemValues"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    setSystemValues: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path: {
-                group: string;
-            };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SystemValuesInput"];
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SystemValues"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
     getPmoBaselineStatus: {
         parameters: {
             query?: never;
@@ -57738,31 +57959,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    matchFinancialPeriod: {
-        parameters: {
-            query: {
-                date: string;
-                currency: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The matched period, or null. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinancialPeriodMatch"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     saveFinancialPeriod: {
         parameters: {
             query?: never;
@@ -57788,6 +57984,31 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    matchFinancialPeriod: {
+        parameters: {
+            query: {
+                date: string;
+                currency: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matched period, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinancialPeriodMatch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     closeFinancialPeriod: {
@@ -57869,31 +58090,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getPmoScenario: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The scenario. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PmoScenario"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
     createPmoScenario: {
         parameters: {
             query?: never;
@@ -57919,6 +58115,31 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scenario. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoScenario"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     linkPmoScenario: {
@@ -58027,6 +58248,68 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getSystemValues: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The group. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setSystemValues: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                group: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SystemValuesInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SystemValues"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getWeatherConfig: {
