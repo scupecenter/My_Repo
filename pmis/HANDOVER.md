@@ -407,6 +407,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 
 - 2026-12-04 (F3-151 fix, on #940): ui-features.test.ts listed the same section keys twice inside one toEqual object (merge artifact; identical values, different order). Removed the duplicate line; the expectation is unchanged.
 
+- 2026-12-03 (contract 0.15.4639): seeded real-DB behaviour tests for the merged-without-tests PRs #249 (the Procurement contractor on GECOL / HLC records), #266 (the car dispatcher / financial advance), #287 and #459. Tests only.
 - 2026-12-03 (DAY1-12): the unified Layout panel reaches the last two screens: Dashboard (the separate View menu removed; LayoutPanel carries the dashboard density and hint texts, storage unchanged) and Capacity (panel in the toolbar with the heat grid density, browser-only). LayoutPanel gained a generic Display source for non-table screens; unused dashView.* i18n keys removed.
 - 2026-12-03 (DAY1-16, migration 4682, contract 0.15.4682): Settings > Dashboard gains the switch for the site-complexity weighting (dashboard.site_complexity_weighting exists since 0593, default on; off pins every derived site coefficient to 1, exactly the previous behaviour) - writable from the UI, no longer SQL only. Migration 4682 (mirror byte-identical).
 - 2026-12-04 (PR #1080, feat(web): one shared No access state for hidden dashboard data (displ; no migration; no contract change; en and ar strings): tests NoAccess.test.tsx ; row added in the verification pass because the PR carried no HANDOVER line of its own.
