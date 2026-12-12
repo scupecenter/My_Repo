@@ -132,7 +132,6 @@ import { OpenRecordSettings } from './OpenRecordSettings';
 import { BiFeed } from './BiFeed';
 import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
-import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
 
