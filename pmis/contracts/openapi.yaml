@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9905 (2026-12-11): cross-project risk response, aggregation and exposure trend (migration 9794, mirror `db/sql/9794_pmo_cross_project_risk.sql`). Portfolio roll-up of the Risks register, portfolio-level responses, weekly exposure snapshots and trend, `pmo.risk` settings; the PMO type is read and reported only.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -26629,6 +26630,157 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/risks/aggregation:
+    get:
+      tags: [pmo-risk]
+      operationId: getPmoRiskAggregation
+      summary: Portfolio roll-up of the Risks register
+      parameters:
+        - { name: portfolio_id, in: query, schema: { type: string, format: uuid } }
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
+        - { name: top, in: query, schema: { type: integer, minimum: 1, maximum: 25, default: 10 } }
+      responses:
+        '200':
+          description: The portfolio roll-up.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoRiskAggregation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/risks/exposure-trend:
+    get:
+      tags: [pmo-risk]
+      operationId: getPmoRiskExposureTrend
+      summary: Weekly exposure trend from snapshots plus the live reading
+      parameters:
+        - { name: portfolio_id, in: query, schema: { type: string, format: uuid } }
+        - { name: site_id, in: query, schema: { type: string, format: uuid } }
+        - { name: weeks, in: query, schema: { type: integer, minimum: 4, maximum: 52, default: 12 } }
+      responses:
+        '200':
+          description: One row per ISO week, plus the live reading.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoRiskExposureTrend' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/risks/exposure-snapshots:
+    post:
+      tags: [pmo-risk]
+      operationId: capturePmoRiskExposureSnapshot
+      summary: Freeze today's exposure as one snapshot row
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoRiskExposureCapture' }
+      responses:
+        '201':
+          description: The captured (or refreshed) snapshot row.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoRiskExposureSnapshot' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/risks/settings:
+    get:
+      tags: [pmo-risk]
+      operationId: getPmoRiskSettings
+      summary: Effective pmo.risk settings plus the PMO type
+      responses:
+        '200':
+          description: The effective settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoRiskSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [pmo-risk]
+      operationId: savePmoRiskSettings
+      summary: Save the pmo.risk settings (admin.settings, reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoRiskSettingsSave' }
+      responses:
+        '200':
+          description: The saved effective settings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoRiskSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/risks/{risk_id}/responses:
+    get:
+      tags: [pmo-risk]
+      operationId: listPmoRiskResponses
+      summary: Responses of one risk, newest first
+      parameters:
+        - { name: risk_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The responses of the risk.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoRiskResponses' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [pmo-risk]
+      operationId: createPmoRiskResponse
+      summary: Create one response to a risk
+      parameters:
+        - { name: risk_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoRiskResponseCreate' }
+      responses:
+        '201':
+          description: The id of the created response.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id]
+                properties:
+                  id: { type: string, format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo/risk-responses/{response_id}:
+    patch:
+      tags: [pmo-risk]
+      operationId: updatePmoRiskResponse
+      summary: Update one response (If-Match via row_version in the body)
+      parameters:
+        - { name: response_id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoRiskResponsePatch' }
+      responses:
+        '200':
+          description: The updated response.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoRiskResponse' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /project-status:
     get:
       tags: [project-status]
@@ -40803,6 +40955,231 @@ components:
               opened: { type: integer, minimum: 0 }
               closed: { type: integer, minimum: 0 }
               open_end: { type: integer, minimum: 0 }
+    PmoRiskTopRisk:
+      type: object
+      required: [entity_id, risk_id, score, band, status]
+      properties:
+        entity_id: { type: string, format: uuid }
+        record_id: { type: [string, 'null'], format: uuid }
+        risk_id: { type: string }
+        statement: { type: [string, 'null'] }
+        score: { type: [integer, 'null'] }
+        band: { type: [string, 'null'], enum: [low, medium, high, critical, null] }
+        status: { type: string }
+        site_ids:
+          type: array
+          items: { type: string, format: uuid }
+    PmoRiskBandCounts:
+      type: object
+      required: [low, medium, high, critical, unrated]
+      properties:
+        low: { type: integer, minimum: 0 }
+        medium: { type: integer, minimum: 0 }
+        high: { type: integer, minimum: 0 }
+        critical: { type: integer, minimum: 0 }
+        unrated: { type: integer, minimum: 0 }
+    PmoRiskSiteRow:
+      type: object
+      required: [site_id, site_code, risk_total, open_total, total_exposure, by_band]
+      properties:
+        site_id: { type: string, format: uuid }
+        site_code: { type: string }
+        risk_total: { type: integer, minimum: 0 }
+        open_total: { type: integer, minimum: 0 }
+        total_exposure: { type: integer, minimum: 0 }
+        by_band: { $ref: '#/components/schemas/PmoRiskBandCounts' }
+        top_risks:
+          type: array
+          items: { $ref: '#/components/schemas/PmoRiskTopRisk' }
+    PmoRiskAggregation:
+      type: object
+      required: [available, as_of, portfolio, sites, top_risks, responses]
+      properties:
+        available: { type: boolean }
+        as_of: { type: string, format: date }
+        scope:
+          type: object
+          properties:
+            portfolio_id: { type: [string, 'null'], format: uuid }
+            site_id: { type: [string, 'null'], format: uuid }
+        portfolio_membership_applied: { type: boolean }
+        pmo_type: { type: string, enum: [supportive, controlling, directive, strategic] }
+        portfolio:
+          type: object
+          required: [risk_total, open_total, unassigned_total, total_exposure, by_band, by_status]
+          properties:
+            risk_total: { type: integer, minimum: 0 }
+            open_total: { type: integer, minimum: 0 }
+            unassigned_total: { type: integer, minimum: 0 }
+            total_exposure: { type: integer, minimum: 0 }
+            by_band: { $ref: '#/components/schemas/PmoRiskBandCounts' }
+            by_status:
+              type: array
+              items:
+                type: object
+                required: [status, count]
+                properties:
+                  status: { type: string }
+                  count: { type: integer, minimum: 0 }
+        sites:
+          type: array
+          items: { $ref: '#/components/schemas/PmoRiskSiteRow' }
+        top_risks:
+          type: array
+          items: { $ref: '#/components/schemas/PmoRiskTopRisk' }
+        responses:
+          type: object
+          required: [open_total, overdue_total, by_strategy, by_status]
+          properties:
+            open_total: { type: integer, minimum: 0 }
+            overdue_total: { type: integer, minimum: 0 }
+            by_strategy:
+              type: array
+              items:
+                type: object
+                required: [strategy, count]
+                properties:
+                  strategy: { type: string, enum: [avoid, mitigate, transfer, accept, escalate] }
+                  count: { type: integer, minimum: 0 }
+            by_status:
+              type: array
+              items:
+                type: object
+                required: [status, count]
+                properties:
+                  status: { type: string, enum: [planned, in_progress, done, cancelled] }
+                  count: { type: integer, minimum: 0 }
+    PmoRiskExposureTrend:
+      type: object
+      required: [available, as_of, weeks, live, items]
+      properties:
+        available: { type: boolean }
+        as_of: { type: string, format: date }
+        weeks: { type: integer, minimum: 4, maximum: 52 }
+        scope:
+          type: object
+          properties:
+            portfolio_id: { type: [string, 'null'], format: uuid }
+            site_id: { type: [string, 'null'], format: uuid }
+        live:
+          type: object
+          required: [total_exposure, risk_total, open_total]
+          properties:
+            total_exposure: { type: integer, minimum: 0 }
+            risk_total: { type: integer, minimum: 0 }
+            open_total: { type: integer, minimum: 0 }
+        items:
+          type: array
+          items:
+            type: object
+            required: [week_start, week_end, exposure]
+            properties:
+              week_start: { type: string, format: date }
+              week_end: { type: string, format: date }
+              exposure: { type: [integer, 'null'], minimum: 0 }
+              risk_count: { type: [integer, 'null'], minimum: 0 }
+              open_count: { type: [integer, 'null'], minimum: 0 }
+              critical: { type: [integer, 'null'], minimum: 0 }
+              high: { type: [integer, 'null'], minimum: 0 }
+              medium: { type: [integer, 'null'], minimum: 0 }
+              low: { type: [integer, 'null'], minimum: 0 }
+              snapshot_date: { type: [string, 'null'], format: date }
+    PmoRiskResponse:
+      type: object
+      required: [id, risk_entity_id, strategy, status, row_version]
+      properties:
+        id: { type: string, format: uuid }
+        risk_entity_id: { type: string, format: uuid }
+        strategy: { type: string, enum: [avoid, mitigate, transfer, accept, escalate] }
+        status: { type: string, enum: [planned, in_progress, done, cancelled] }
+        owner: { type: [string, 'null'] }
+        due_date: { type: [string, 'null'], format: date }
+        notes: { type: [string, 'null'] }
+        portfolio_id: { type: [string, 'null'], format: uuid }
+        site_id: { type: [string, 'null'], format: uuid }
+        site_code: { type: [string, 'null'] }
+        overdue: { type: boolean }
+        created_by: { type: [string, 'null'], format: uuid }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        completed_at: { type: [string, 'null'], format: date-time }
+        row_version: { type: integer, minimum: 1 }
+    PmoRiskResponses:
+      type: object
+      required: [risk_id, items]
+      properties:
+        risk_id: { type: string, format: uuid }
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/PmoRiskResponse' }
+    PmoRiskResponseCreate:
+      type: object
+      required: [strategy]
+      properties:
+        strategy: { type: string, enum: [avoid, mitigate, transfer, accept, escalate] }
+        status: { type: string, enum: [planned, in_progress, done, cancelled] }
+        owner: { type: [string, 'null'], maxLength: 200 }
+        due_date: { type: [string, 'null'], format: date }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+        portfolio_id: { type: [string, 'null'], format: uuid }
+        site_id: { type: [string, 'null'], format: uuid }
+    PmoRiskResponsePatch:
+      type: object
+      properties:
+        strategy: { type: string, enum: [avoid, mitigate, transfer, accept, escalate] }
+        status: { type: string, enum: [planned, in_progress, done, cancelled] }
+        owner: { type: [string, 'null'], maxLength: 200 }
+        due_date: { type: [string, 'null'], format: date }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+        row_version: { type: [integer, 'null'], minimum: 1 }
+    PmoRiskExposureSnapshot:
+      type: object
+      required: [id, snapshot_date, scope, risk_total, open_total, total_exposure]
+      properties:
+        id: { type: string, format: uuid }
+        snapshot_date: { type: string, format: date }
+        scope: { type: string, enum: [portfolio, site] }
+        site_id: { type: [string, 'null'], format: uuid }
+        portfolio_id: { type: [string, 'null'], format: uuid }
+        risk_total: { type: integer, minimum: 0 }
+        open_total: { type: integer, minimum: 0 }
+        total_exposure: { type: integer, minimum: 0 }
+        critical: { type: integer, minimum: 0 }
+        high: { type: integer, minimum: 0 }
+        medium: { type: integer, minimum: 0 }
+        low: { type: integer, minimum: 0 }
+        top_risks:
+          type: array
+          items: { $ref: '#/components/schemas/PmoRiskTopRisk' }
+        captured_at: { type: string, format: date-time }
+    PmoRiskExposureCapture:
+      type: object
+      required: [scope]
+      properties:
+        scope: { type: string, enum: [portfolio, site] }
+        site_id: { type: [string, 'null'], format: uuid }
+        portfolio_id: { type: [string, 'null'], format: uuid }
+    PmoRiskSettings:
+      type: object
+      required: [trend_weeks, snapshot_weekday, top_risks, include_closed, pmo_type]
+      properties:
+        trend_weeks: { type: integer, minimum: 4, maximum: 52 }
+        snapshot_weekday: { type: integer, minimum: 0, maximum: 6 }
+        top_risks: { type: integer, minimum: 1, maximum: 25 }
+        include_closed: { type: boolean }
+        pmo_type: { type: string, enum: [supportive, controlling, directive, strategic] }
+    PmoRiskSettingsSave:
+      type: object
+      required: [settings, reason]
+      properties:
+        settings:
+          type: object
+          properties:
+            trend_weeks: { type: integer, minimum: 4, maximum: 52 }
+            snapshot_weekday: { type: integer, minimum: 0, maximum: 6 }
+            top_risks: { type: integer, minimum: 1, maximum: 25 }
+            include_closed: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
     SnapshotScheduleInput:
       type: object
       required: [weekday]

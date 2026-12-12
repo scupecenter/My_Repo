@@ -127,6 +127,8 @@ import { DashboardSharesService } from './dashboard/dashboard-shares.service';
 import { DashboardSettingsController } from './dashboard/dashboard-settings.controller';
 import { DashboardSettingsService } from './dashboard/dashboard-settings.service';
 import { IssuesTrendController } from './dashboard/issues-trend.controller';
+import { PmoRiskController, PmoRiskResponseController } from './pmo-risk/pmo-risk.controller';
+import { PmoRiskService } from './pmo-risk/pmo-risk.service';
 import { OnAirBoardController } from './dashboard/on-air-board.controller';
 import { DashboardUserWidgetsController } from './dashboard/dashboard-user-widgets.controller';
 import { DashboardUserWidgetsService } from './dashboard/dashboard-user-widgets.service';
@@ -412,6 +414,8 @@ GuestAccessController,
       SigninBlockController, // sign-in block (own line)
       DashboardFinanceController, // 0.15.206 (own line: the restricted financial summary)
       IssuesTrendController, // 0.15.869 (own line)
+      PmoRiskController, // 0.15.9905 PMO-05 (own line)
+      PmoRiskResponseController, // 0.15.9905 PMO-05 (own line)
       TaskChecklistController, // 0.15.887 (own line)
       TimeController, // 0.15.1452 (own line)
       WarehouseStockCardController, // 0.15.593 (own line)
@@ -492,6 +496,7 @@ GuestAccessController,
 TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService,
 OpsLimitsService, 
 StartChecklistService,
+      PmoRiskService, // 0.15.9905 PMO-05 (own line)
       JobRegistryService, LinkFillsService,
       WeeklyDraftService, 
 LinkTriggersService, 

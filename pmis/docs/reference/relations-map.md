@@ -6,6 +6,7 @@ The state of the GECOL and HLC links is the state on main when this was written;
 
 2026-11-28 (0.15.824, migration 0593): the progress engine also reads (derived, no constraint) `sites` × `task_instances` × the weight set in force to build the per-site complexity coefficient `_dscf`, which scales the cross-site Project Status figures; see `docs/spec/rules.md` §6.2.
 2026-11-28 (0.15.825): the weekly status draft endpoint reads (derived, no constraint, nothing stored) `sites` × `stage_definitions` × `task_instances` × `task_definitions` × `issues` × `issue_task_map` plus the SLA colour of 0.15.87 to assemble the per-site weekly status draft; see `docs/specs/b5-weekly-site-status-draft.md`.
+2026-12-11 (0.15.9905, migration 9794): the cross-project risk layer reads (derived, no constraint) `register_records` (Risks) × `sites` × `pmo_risk_responses` × `pmo_risk_exposure_snapshots` to build the portfolio roll-up, the per-site rows and the weekly exposure trend; see `docs/specs/pmo-05-cross-project-risk.md`.
 
 ## 1. Two kinds of link
 
@@ -337,6 +338,12 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **Dashboard empty state (Settings > Screens > Dashboard, migration 1072).** No table or column. `ui.features.dash_empty_state` {`na_label`, `empty_actions`} is display only. `na()` replaces the dash in `dashboardBits`, `dashboardPsTable`, `dashboardScurve` and `Dashboard.tsx`; the zero-sites state of the dashboard offers Clear filters when filters are active.
 | Snags, inspections, orders, SLA tasks, access permits, issue delay days | Company score custom factors (K8, 1180) | measure of a closed list, computed on read | setting `company_score_custom` through definer functions | derived |
 | Company score (K5) as computed at month end | Company score history (K7, 1181) | frozen once per company and month, append only | `company_score_history` through definer functions | derived (frozen) |
+| Portfolio risk response | Risks register record | register link, many (`pmo_risk_responses.risk_entity_id`) | `risk_entity_id`, checked by `pmo_risk_response_create` / `pmo_risk_response_update` | chosen |
+| Portfolio risk response | Site | foreign key | `pmo_risk_responses.site_id` | chosen |
+| Portfolio risk response | Portfolio (PMO-01) | id column, no constraint yet | `pmo_risk_responses.portfolio_id`, the PMO-01 portfolio key | chosen |
+| Exposure snapshot | Site / portfolio | foreign key to the site; id column to the portfolio | `pmo_risk_exposure_snapshots.site_id` / `.portfolio_id` | derived (captured) |
+| Portfolio roll-up | Risks register records and their sites | derived, no constraint | `pmo_risk_aggregation` reads the Risks register and `affected_site_list` / `site_id` | derived |
+| Exposure trend | Exposure snapshots | derived, no constraint | `pmo_risk_exposure_trend` reads one snapshot per week plus the live reading | derived |
 
 **Dashboard default filter (Settings > Screens > Dashboard, migration 1073).** No table or column. `ui.features.dash_default_filter` {`enabled`, `banner`} is display only. The saved filter is a view choice of the browser (like the personal card layout) and the dashboard endpoints still apply the person's row security to it.
 **Dashboard card width and no-access line (1290, DB-R, DB-N).** `dash_user_layouts.half` sits beside `card_order` and `hidden` (0717), with the same row level security, version check and Reset; `dash_my_layout_save` gets a form with `half` and `dash_my_layouts()` returns it. Card codes come from the same catalogue as the F20 layout and the personal widgets. No-access is display only: it reads the `available` flags the dashboard already returns and adds nothing to who can read what.
