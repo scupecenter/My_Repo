@@ -52,3 +52,6 @@ No PMO-specific load evidence exists: main carries a real load run (`docs/ops/lo
 - **PR #950**: the variance hook still fires on approval (plain status UPDATE).
 - **#3863 / #3873 / #1933**: scenario refs stay text until those land.
 - **JOBS/SMTP/VAPID**: wiring and settings only; runtime activation happens only in the isolated test environment later.
+
+
+Engine unification (package D): `pmo_scenarios`/`pmo_scenario_refs` (9685) is the ONE scenario identity. Monte Carlo (#3915 survivor), portfolio optimization and roadmap scenarios are consumers: they link via `source_kind` monte_carlo/portfolio/roadmap and create no second scenario identity store. Merge order: J-1 (#3913) → J-3 (#3914) → J-4 (#3915).

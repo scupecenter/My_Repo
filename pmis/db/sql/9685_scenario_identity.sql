@@ -23,7 +23,7 @@ SELECT set_config('app.region_ids', '*', true);
 CREATE TABLE public.pmo_scenarios (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL UNIQUE CHECK (code ~ '^[a-z0-9][a-z0-9_-]{0,39}$'),
-  kind text NOT NULL CHECK (kind IN ('funding', 'capacity', 'schedule', 'combined')),
+  kind text NOT NULL CHECK (kind IN ('funding', 'capacity', 'schedule', 'combined', 'monte_carlo')),
   label text NOT NULL CHECK (char_length(btrim(label)) BETWEEN 1 AND 120),
   status text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'archived')),
   created_by uuid,
@@ -33,7 +33,7 @@ CREATE TABLE public.pmo_scenarios (
 CREATE TABLE public.pmo_scenario_refs (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   scenario_id uuid NOT NULL REFERENCES public.pmo_scenarios (id),
-  source_kind text NOT NULL CHECK (source_kind IN ('funding', 'capacity', 'schedule', 'simulation')),
+  source_kind text NOT NULL CHECK (source_kind IN ('funding', 'capacity', 'schedule', 'simulation', 'monte_carlo', 'portfolio', 'roadmap')),
   source_id text NOT NULL CHECK (char_length(btrim(source_id)) BETWEEN 1 AND 200),
   created_by uuid,
   created_at timestamptz NOT NULL DEFAULT now(),
@@ -88,7 +88,7 @@ BEGIN
   IF pcode !~ '^[a-z0-9][a-z0-9_-]{0,39}$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/code', 'code', 'invalid', 'message', 'A code of 1 to 40 lowercase letters, digits, dashes or underscores.'))));
   END IF;
-  IF p_kind NOT IN ('funding', 'capacity', 'schedule', 'combined') THEN
+  IF p_kind NOT IN ('funding', 'capacity', 'schedule', 'combined', 'monte_carlo') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/kind', 'code', 'invalid', 'message', 'Kind is funding, capacity, schedule or combined.'))));
   END IF;
   IF char_length(lbl) NOT BETWEEN 1 AND 120 THEN
@@ -117,7 +117,7 @@ BEGIN
   SELECT * INTO s FROM public.pmo_scenarios WHERE id = p_scenario_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF s.status = 'archived' THEN PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'An archived scenario takes no new links.')); END IF;
-  IF p_source_kind NOT IN ('funding', 'capacity', 'schedule', 'simulation') THEN
+  IF p_source_kind NOT IN ('funding', 'capacity', 'schedule', 'simulation', 'monte_carlo', 'portfolio', 'roadmap') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/source_kind', 'code', 'invalid', 'message', 'Source kind is funding, capacity, schedule or simulation.'))));
   END IF;
   IF char_length(sid) NOT BETWEEN 1 AND 200 THEN

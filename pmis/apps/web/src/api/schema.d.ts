@@ -31475,7 +31475,7 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            source_kind: "funding" | "capacity" | "schedule" | "simulation";
+            source_kind: "funding" | "capacity" | "schedule" | "simulation" | "monte_carlo" | "portfolio" | "roadmap";
             source_id: string;
             /** Format: date-time */
             created_at: string;
@@ -31486,7 +31486,7 @@ export interface components {
             id: string;
             code: string;
             /** @enum {string} */
-            kind: "funding" | "capacity" | "schedule" | "combined";
+            kind: "funding" | "capacity" | "schedule" | "combined" | "monte_carlo";
             label: string;
             /** @enum {string} */
             status: "draft" | "active" | "archived";
@@ -31580,12 +31580,12 @@ export interface components {
         PmoScenarioInput: {
             code: string;
             /** @enum {string} */
-            kind: "funding" | "capacity" | "schedule" | "combined";
+            kind: "funding" | "capacity" | "schedule" | "combined" | "monte_carlo";
             label: string;
         };
         PmoScenarioLinkInput: {
             /** @enum {string} */
-            source_kind: "funding" | "capacity" | "schedule" | "simulation";
+            source_kind: "funding" | "capacity" | "schedule" | "simulation" | "monte_carlo" | "portfolio" | "roadmap";
             source_id: string;
         };
         PmoScenarioStatusInput: {

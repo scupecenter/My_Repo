@@ -787,8 +787,8 @@ interface PmoBaselineEntry { site_id: string; milestone_code: string; baseline_d
 interface PmoBaselineCostRow { site_id: string; currency: string; planned_cost: number }
 interface PmoBaselineVersionRow { id: string; version: number; label: string; status: 'draft' | 'approved' | 'superseded'; cut_off_date: string | null; approved_at: string | null; approved_by: string | null; project_id: string | null; entries: PmoBaselineEntry[]; costs: PmoBaselineCostRow[] }
 interface PmoFinancialPeriodRow { id: string; code: string; label: string; start_date: string; end_date: string; currency: string; status: 'open' | 'closed'; created_at: string }
-interface PmoScenarioRefRow { id: string; source_kind: 'funding' | 'capacity' | 'schedule' | 'simulation'; source_id: string; created_at: string }
-interface PmoScenarioRow { id: string; code: string; kind: 'funding' | 'capacity' | 'schedule' | 'combined'; label: string; status: 'draft' | 'active' | 'archived'; refs: PmoScenarioRefRow[]; created_at: string }
+interface PmoScenarioRefRow { id: string; source_kind: 'funding' | 'capacity' | 'schedule' | 'simulation' | 'monte_carlo' | 'portfolio' | 'roadmap'; source_id: string; created_at: string }
+interface PmoScenarioRow { id: string; code: string; kind: 'funding' | 'capacity' | 'schedule' | 'combined' | 'monte_carlo'; label: string; status: 'draft' | 'active' | 'archived'; refs: PmoScenarioRefRow[]; created_at: string }
 interface PmoPersonRateRow { person_id: string; hourly_rate: number; currency: string; updated_at: string }
 interface PmoCostMatchRow { version_id: string; site_id: string; currency: string; planned_cost: number; actual_invoices: number; actual_labour: number | null; labour_hours: number; labour_cost_complete: boolean; actual_cost: number | null; variance: number | null; period_id: string | null }
 const PB = () => (C() as ReturnType<typeof C> & { pmoBaseline?: {

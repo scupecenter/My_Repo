@@ -77,7 +77,7 @@ export const scenarioCreateSchema = z
   .object({
     reason: reasonSchema,
     code: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/),
-    kind: z.enum(["funding", "capacity", "schedule", "combined"]),
+    kind: z.enum(["funding", "capacity", "schedule", "combined", "monte_carlo"]),
     label: z.string().trim().min(1).max(120),
   })
   .strict();
@@ -85,7 +85,7 @@ export const scenarioCreateSchema = z
 export const scenarioLinkSchema = z
   .object({
     reason: reasonSchema,
-    source_kind: z.enum(["funding", "capacity", "schedule", "simulation"]),
+    source_kind: z.enum(["funding", "capacity", "schedule", "simulation", "monte_carlo", "portfolio", "roadmap"]),
     source_id: z.string().trim().min(1).max(200),
   })
   .strict();
@@ -301,7 +301,7 @@ export const scenarioSchema = z
   .object({
     id: z.string(),
     code: z.string(),
-    kind: z.enum(["funding", "capacity", "schedule", "combined"]),
+    kind: z.enum(["funding", "capacity", "schedule", "combined", "monte_carlo"]),
     label: z.string(),
     status: z.enum(["draft", "active", "archived"]),
     created_at: z.string(),

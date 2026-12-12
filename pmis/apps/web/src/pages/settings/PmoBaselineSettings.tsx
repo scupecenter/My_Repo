@@ -432,7 +432,7 @@ export function PmoBaselineSettings() {
             createScenario.mutate(
               {
                 code: values.code,
-                kind: values.kind as "funding" | "capacity" | "schedule" | "combined",
+                kind: values.kind as "funding" | "capacity" | "schedule" | "combined" | "monte_carlo",
                 label: values.label,
                 reason: values.reason,
               },
@@ -443,7 +443,7 @@ export function PmoBaselineSettings() {
           <label className={labelCls}>{t("pmoBaseline.code")}<input name="code" required maxLength={40} className={inputCls} dir="ltr" placeholder={t("pmoBaseline.code_ph")} /></label>
           <label className={labelCls}>{t("pmoBaseline.kind")}
             <select name="kind" className={inputCls} defaultValue="combined">
-              {(["funding", "capacity", "schedule", "combined"] as const).map((k) => (
+              {(["funding", "capacity", "schedule", "combined", "monte_carlo"] as const).map((k) => (
                 <option key={k} value={k}>{t(`pmoBaseline.kind_${k}`)}</option>
               ))}
             </select>
@@ -461,7 +461,7 @@ export function PmoBaselineSettings() {
             const { values, form } = formValues(e);
             linkScenario.mutate(
               {
-                source_kind: values.source_kind as "funding" | "capacity" | "schedule" | "simulation",
+                source_kind: values.source_kind as "funding" | "capacity" | "schedule" | "simulation" | "monte_carlo" | "portfolio" | "roadmap",
                 source_id: values.source_id,
                 reason: values.reason,
               },
@@ -471,7 +471,7 @@ export function PmoBaselineSettings() {
         >
           <label className={labelCls}>{t("pmoBaseline.source_kind")}
             <select name="source_kind" className={inputCls} defaultValue="funding">
-              {(["funding", "capacity", "schedule", "simulation"] as const).map((k) => (
+              {(["funding", "capacity", "schedule", "simulation", "monte_carlo", "portfolio", "roadmap"] as const).map((k) => (
                 <option key={k} value={k}>{t(`pmoBaseline.source_${k}`)}</option>
               ))}
             </select>
