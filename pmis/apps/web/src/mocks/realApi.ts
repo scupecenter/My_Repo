@@ -550,6 +550,12 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  // Contract 0.15.1113: reports to company contacts
+  ['get', '/settings/report-contacts'],
+  ['put', '/settings/report-contacts'],
+  ['get', '/reports/company-contacts/options'],
+  ['post', '/reports/company-contacts/preview'],
+  ['post', '/reports/company-contacts/send'],
   // Contract 0.15.660: project start checklist
   ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],

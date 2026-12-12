@@ -792,6 +792,7 @@
   },
   "errors": {
     "cancelled": "Not saved.",
+    "feature_off": "This is switched off in Settings.",
     "export_locked": "Export is switched off by a System Admin (Settings > Security > Lock keys).",
     "download_locked": "This download is switched off by a System Admin (Settings > Security > Lock keys).",
     "system_field": "This column is protected: only its name, section, order and visibility can change.",
@@ -11982,6 +11983,25 @@
     "save_hint": "Save the changes, then leave",
     "reason_note": "Saving a setting needs a reason (3 characters at least).",
     "save_failed": "The changes could not be saved, so you are still here."
+  },
+  "reportContacts": {
+    "title": "Reports to company contacts",
+    "note": "Let users with the right send the text of a report to a company's own contacts by mail. Off by default. The mail policy still decides whether outside addresses are mailed.",
+    "enabled": "Allow sending reports to company contacts",
+    "report_company_score": "Company score and performance",
+    "confirm_note": "Saving changes who may receive reports by mail. The change is recorded with your reason.",
+    "send": "Send to company contact",
+    "preview": "Preview",
+    "pick_note": "Choose the contacts. You will see the exact text and the addresses before anything is sent.",
+    "confirm_title": "Confirm sending",
+    "to": "To",
+    "external_note": "This goes to outside addresses as plain text, with no attachment. Nothing is sent until you confirm.",
+    "send_now": "Send now",
+    "sent_one": "Sent to {{count}} contact",
+    "sent_other": "Sent to {{count}} contacts",
+    "result_title": "Result",
+    "result_queued": "queued",
+    "result_suppressed": "not sent (blocked by the mail policy)"
   },
   "mailPolicy": {
     "title": "Mail policy",

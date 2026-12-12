@@ -1,0 +1,127 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { beginAs, startApp, superDb } from './helpers';
+import { G } from './reg-helpers';
+import { actor, plainAdmin, type Actor } from './wf-helpers';
+
+/**
+ * m166 (migration 1113): reports to company contacts. The switch is off by default; both the switch and the Mail policy must allow a send; recipients are
+ * active contacts of the company chosen by id; the right is the view and edit of Contractors (or System Admin); every send is audited.
+ */
+let app: NestExpressApplication;
+let db: PgClient;
+let admin: Actor;
+let savedPolicy: unknown;
+let savedSetting: unknown;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  admin = await plainAdmin(app, db);
+  savedPolicy = (await db.query(`SELECT value FROM settings WHERE key = 'mail.policy'`)).rows[0]?.value;
+  savedSetting = (await db.query(`SELECT value FROM settings WHERE key = 'reports.company_contacts'`)).rows[0]?.value;
+});
+afterAll(async () => {
+  if (savedPolicy) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'mail.policy'`, [JSON.stringify(savedPolicy)]);
+  if (savedSetting) await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'reports.company_contacts'`, [JSON.stringify(savedSetting)]);
+  await db.end();
+  await app.close();
+});
+
+const party = async () => (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor'::"ExternalPartyType", true) RETURNING id`, [`M166 ${Date.now()}${Math.random()}`])).rows[0].id as string;
+const contact = async (p: string, name: string, email: string | null) => {
+  const r = await admin.api.call('post', `/companies/${p}/contacts`, email ? { name, email } : { name });
+  expect(r.status).toBe(201);
+  return r.body.id as string;
+};
+const setSwitch = async (enabled: boolean) => {
+  const cur = await admin.api.call('get', '/settings/report-contacts');
+  const r = await admin.api.call('put', '/settings/report-contacts', { reason: 'm166 test', enabled, reports: ['company_score'] }, { 'If-Match': String(cur.headers.etag) });
+  expect(r.status).toBe(200);
+};
+const policy = (kinds: object, mode = 'internal_only') => db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'mail.policy'`, [JSON.stringify({ version: 1, enabled: true, mode, internal_domains: [], kinds })]);
+
+describe('reports to company contacts', () => {
+  it('is off by default: no contacts offered, preview and send answer 409 feature_off', async () => {
+    await db.query(`UPDATE settings SET value = '{"version": 0, "enabled": false, "reports": ["company_score"]}'::jsonb WHERE key = 'reports.company_contacts'`);
+    const p = await party();
+    const o = await admin.api.call('get', `/reports/company-contacts/options?party_id=${p}`);
+    expect(o.body).toMatchObject({ enabled: false, contacts: [] });
+    const b = { party_id: p, report: 'company_score', contact_ids: ['5f0d2e0e-7d7e-4c0e-9a77-111111111111'] };
+    expect((await admin.api.call('post', '/reports/company-contacts/preview', b)).status).toBe(409);
+    expect((await admin.api.call('post', '/reports/company-contacts/send', { ...b, confirm: true })).status).toBe(409);
+  });
+
+  it('the setting reader refuses a call with no actor', async () => {
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null);
+      await expect(db.query(`SELECT report_contacts_json()`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('only a System Admin reads and saves the setting; the save is audited', async () => {
+    const a = await actor(app, db, { grants: G('contractors', 'view', 'edit') });
+    expect((await a.api.call('get', '/settings/report-contacts')).status).toBe(403);
+    await setSwitch(true);
+    const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'report_contacts_update' AND entity_id = 'reports.company_contacts'`);
+    expect(au.rows[0].n).toBeGreaterThan(0);
+  });
+
+  it('the right is view and edit of Contractors (or System Admin)', async () => {
+    await setSwitch(true);
+    const p = await party();
+    const viewOnly = await actor(app, db, { grants: G('contractors', 'view') });
+    expect((await viewOnly.api.call('get', `/reports/company-contacts/options?party_id=${p}`)).status).toBe(403);
+    const editor = await actor(app, db, { grants: G('contractors', 'view', 'edit') });
+    expect((await editor.api.call('get', `/reports/company-contacts/options?party_id=${p}`)).status).toBe(200);
+  });
+
+  it('offers only active contacts with an email, previews the exact text, and a bad id, a contact of another company or a typed address is refused', async () => {
+    await setSwitch(true);
+    const p = await party();
+    const other = await party();
+    const ok = await contact(p, 'Sara', 'sara@contractor.example');
+    await contact(p, 'No mail', null);
+    const gone = await contact(p, 'Hidden', 'hidden@contractor.example');
+    await admin.api.call('patch', `/companies/${p}/contacts/${gone}`, { is_active: false }, { 'If-Match': '"1"' });
+    const foreign = await contact(other, 'Other', 'other@contractor.example');
+    const o = await admin.api.call('get', `/reports/company-contacts/options?party_id=${p}`);
+    expect((o.body.contacts as { email: string }[]).map((c) => c.email)).toEqual(['sara@contractor.example']);
+    const pv = await admin.api.call('post', '/reports/company-contacts/preview', { party_id: p, report: 'company_score', contact_ids: [ok] });
+    expect(pv.status).toBe(200);
+    expect(pv.body.recipients).toEqual([{ id: ok, name: 'Sara', email: 'sara@contractor.example' }]);
+    expect(pv.body.body).toContain('Performance report for');
+    const bad = { party_id: p, report: 'company_score', confirm: true };
+    expect((await admin.api.call('post', '/reports/company-contacts/send', { ...bad, contact_ids: [foreign] })).status).toBe(422);
+    expect((await admin.api.call('post', '/reports/company-contacts/send', { ...bad, contact_ids: [gone] })).status).toBe(422);
+    expect((await admin.api.call('post', '/reports/company-contacts/send', { ...bad, contact_ids: [ok], to: 'x@y.example' })).status).toBe(422);
+    expect((await admin.api.call('post', '/reports/company-contacts/send', { party_id: p, report: 'company_score', contact_ids: [ok] })).status).toBe(422);
+    expect((await admin.api.call('post', '/reports/company-contacts/send', { ...bad, report: 'weekly_pack', contact_ids: [ok] })).status).toBe(422);
+  });
+
+  it('with the switch on but the Mail policy internal only, the mail is suppressed as external_not_allowed; with the kind set to internal_external it is queued; each send is audited', async () => {
+    await setSwitch(true);
+    const p = await party();
+    const ok = await contact(p, 'Sara', `sara${Date.now()}@contractor.example`);
+    const body = { party_id: p, report: 'company_score', contact_ids: [ok], confirm: true };
+    await policy({});
+    const s1 = await admin.api.call('post', '/reports/company-contacts/send', body);
+    expect(s1.status).toBe(200);
+    expect(s1.body.results[0]).toMatchObject({ result: 'suppressed', reason: 'external_not_allowed' });
+    await policy({ report_company_contact: { enabled: true, mode: 'internal_external' } });
+    const s2 = await admin.api.call('post', '/reports/company-contacts/send', body);
+    expect(s2.body.results[0]).toMatchObject({ result: 'queued' });
+    const mail = await db.query(`SELECT status::text AS s, kind FROM mail_outbox WHERE kind = 'report_company_contact' AND to_address LIKE 'sara%@contractor.example' ORDER BY created_at DESC LIMIT 2`);
+    expect(mail.rows.map((r) => r.s).sort()).toEqual(['queued', 'suppressed']);
+    const au = await db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'report_company_contact_send' AND entity_id = $1`, [p]);
+    expect(au.rows[0].n).toBe(2);
+  });
+
+  it('the catalogue of mail kinds lists the new kind', async () => {
+    const r = await db.query(`SELECT k ->> 'kind' AS kind FROM jsonb_array_elements(mail_kind_catalogue()) k`);
+    expect(r.rows.map((x) => x.kind)).toContain('report_company_contact');
+  });
+});

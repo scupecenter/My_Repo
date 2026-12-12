@@ -23,6 +23,7 @@ import { ReadyNotifyRulesScreen } from './ReadyNotifyRules';
 import { GecolOrderWarnings } from './GecolOrderWarnings';
 import { MailKinds } from './MailKinds';
 import { MailPolicy } from './MailPolicy';
+import { ReportContactsSettings } from './ReportContactsSettings';
 import { MarketplaceApprovals } from './MarketplaceApprovals';
 import { MailAccountSettings, MailModuleSettings, MailSharedSettings } from './MailSettings';
 import { OutboundSettings } from './OutboundSettings';
@@ -365,7 +366,7 @@ export function SettingsRoutes() {
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
-          <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
+          <Route path="mail" element={<><MailPolicy /><MailKinds /><ReportContactsSettings /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
           <Route path="outbound" element={<OutboundSettings />} />

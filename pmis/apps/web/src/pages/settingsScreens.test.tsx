@@ -158,6 +158,28 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     expect(await errCode(api.get('/settings/mail-policy'))).toBe('403:action_forbidden');
   });
 
+  it('reports to company contacts: off by default, saved by an admin with step-up, then preview shows the exact text and sending needs the confirm', async () => {
+    await signIn('pm');
+    const party = '5a3d0c10-0000-4000-8000-0000000000aa';
+    const off = await api.get<{ enabled: boolean; contacts: { id: string }[] }>('/reports/company-contacts/options', { query: { party_id: party } });
+    expect(off).toMatchObject({ enabled: false, contacts: [] });
+    expect(await errCode(api.post('/reports/company-contacts/preview', { body: { party_id: party, report: 'company_score', contact_ids: ['x'] } }))).toBe('409:feature_off');
+    const cur = await api.get<{ enabled: boolean; version: number }>('/settings/report-contacts');
+    expect(cur.enabled).toBe(false);
+    expect(await errCode(api.put('/settings/report-contacts', { version: cur.version, body: { enabled: true, reports: ['company_score'], reason: 'No step-up yet' } }))).toBe('401:step_up_required');
+    await stepUpDone();
+    await api.put('/settings/report-contacts', { version: cur.version, body: { enabled: true, reports: ['company_score'], reason: 'Share scores with contractors' } });
+    const on = await api.get<{ enabled: boolean; contacts: { id: string; email: string }[] }>('/reports/company-contacts/options', { query: { party_id: party } });
+    expect(on.enabled).toBe(true);
+    const req = { party_id: party, report: 'company_score', contact_ids: on.contacts.map((c) => c.id) };
+    const pv = await api.post<{ body: string; recipients: { email: string }[] }>('/reports/company-contacts/preview', { body: req });
+    expect(pv.recipients.map((r) => r.email)).toEqual(on.contacts.map((c) => c.email));
+    expect(await errBody(api.post('/reports/company-contacts/send', { body: req }))).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/confirm' })]));
+    expect(await api.post('/reports/company-contacts/send', { body: { ...req, confirm: true } })).toMatchObject({ sent: 1 });
+    await signIn('engineer');
+    expect(await errCode(api.get('/settings/report-contacts'))).toBe('403:action_forbidden');
+  });
+
   it('the tab is hidden from a user who is not a System Admin', async () => {
     await signIn('engineer');
     settings('calendar');
