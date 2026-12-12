@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
@@ -203,11 +205,9 @@ export function TemplateNoticeCard() {
   return (
     <section className="card mt-4 space-y-3 p-4" data-testid="page-tplnotice-settings">
       <h2 className="font-bold">{t('tplNoticeSettings.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('tplNoticeSettings.note')}</p>
-      <label className="flex items-center gap-2 text-sm font-semibold">
-        <input type="checkbox" data-testid="tplnotice-enabled" checked={enabled} disabled={!cur.can_edit} onChange={(e) => setOn(e.target.checked)} />
-        {t('tplNoticeSettings.enabled')}
-      </label>
+      <SwitchRow label={t('tplNoticeSettings.enabled')} checked={enabled} disabled={!cur.can_edit} testid="tplnotice-enabled" onChange={(on) => setOn(on)} />
       <div>
         <label htmlFor="tplnotice-days" className="text-sm font-semibold">{t('tplNoticeSettings.days')}</label>
         <div className="mt-1 flex items-center gap-2">

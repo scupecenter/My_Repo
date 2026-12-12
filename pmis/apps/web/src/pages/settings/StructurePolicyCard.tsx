@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Info } from 'lucide-react';
@@ -33,6 +35,7 @@ export function StructurePolicyCard() {
   return (
     <section className="card space-y-2 p-4" data-testid="structp-policy">
       <h3 className="font-bold">{t('structp.policy_title')}</h3>
+      <SaveModelNote model="button" />
       <p className="text-xs text-mute"><Info size={12} aria-hidden className="inline" /> {t('structp.policy_note')}</p>
       <div className="grid gap-2 sm:grid-cols-2">
         <label className="flex items-center justify-between gap-2 text-sm" htmlFor="structp-who_proposes">{t('structp.who_proposes')}{sel('who_proposes', ['fields_editors', 'admins'])}</label>
@@ -42,8 +45,8 @@ export function StructurePolicyCard() {
           <input id="structp-max" className="input w-24" type="number" min={1} max={500} dir="ltr" data-testid="structp-max" value={String(v.max_items)} disabled={!cur.can_edit} aria-invalid={invalid}
             onChange={(e) => setD({ ...d, max_items: Number(e.target.value) })} />
         </label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="structp-notify_approvers" checked={v.notify_approvers} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_approvers: e.target.checked })} />{t('structp.notify_approvers')}</label>
-        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="structp-notify_proposer" checked={v.notify_proposer} disabled={!cur.can_edit} onChange={(e) => setD({ ...d, notify_proposer: e.target.checked })} />{t('structp.notify_proposer')}</label>
+        <SwitchRow label={t('structp.notify_approvers')} checked={v.notify_approvers} disabled={!cur.can_edit} testid="structp-notify_approvers" onChange={(on) => setD({ ...d, notify_approvers: on })} />
+        <SwitchRow label={t('structp.notify_proposer')} checked={v.notify_proposer} disabled={!cur.can_edit} testid="structp-notify_proposer" onChange={(on) => setD({ ...d, notify_proposer: on })} />
       </div>
       <p className="text-xs text-mute">{t('structp.always_note')}</p>
       {invalid && <p role="alert" className="text-sm text-lateInk">{t('importsSettings.range', { min: 1, max: 500 })}</p>}

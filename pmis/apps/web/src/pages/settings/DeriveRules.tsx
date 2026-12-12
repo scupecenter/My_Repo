@@ -1,3 +1,5 @@
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { Plus, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -29,6 +31,7 @@ export function DeriveRulesScreen() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-derive">
       <h2 className="font-bold">{t('deriveRules.title')}</h2>
+      <SaveModelNote model="button" />
       <p className="text-sm text-mute">{t('deriveRules.note')}</p>
       <p className="mono text-xs text-mute" data-testid="derive-version">{t('scopeMatch.version', { version: q.data.version })}{draft && <span className="chip ms-2">{t('scopeMatch.unsaved')}</span>}</p>
       {cur.map((r, i) => (
@@ -63,9 +66,7 @@ export function DeriveRulesScreen() {
             </select>
           </label>
           {r.link_field && (
-            <label className="flex items-center gap-2 text-sm">
-              <input type="checkbox" data-testid={`derive-fallback-${i}`} checked={r.site_fallback === true} onChange={(e) => edit(i, { site_fallback: e.target.checked })} />{t('deriveRules.site_fallback')}
-            </label>
+            <SwitchRow label={t('deriveRules.site_fallback')} checked={r.site_fallback === true} testid={`derive-fallback-${i}`} onChange={(on) => edit(i, { site_fallback: on })} />
           )}
           <button type="button" className="btn btn-ghost text-sm" data-testid={`derive-remove-${i}`} onClick={() => setDraft(cur.filter((_, j) => j !== i))}><X size={14} />{t('deriveRules.remove')}</button>
         </fieldset>

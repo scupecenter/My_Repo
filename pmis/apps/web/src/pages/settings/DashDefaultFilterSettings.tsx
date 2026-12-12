@@ -5,6 +5,8 @@ import { DASH_DEFAULT_FILTER_SEED, type UiDashDefaultFilter } from '@/api/dashDe
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -29,14 +31,9 @@ export function DashDefaultFilterSettings() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-ddf">
       <div><h2 className="font-bold">{t('ddf.title')}</h2><p className="text-sm text-mute">{t('ddf.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="ddf-enabled" checked={v.enabled} onChange={(e) => setF({ ...v, enabled: e.target.checked })} />
-        {t('ddf.enabled')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="ddf-banner" checked={v.banner} onChange={(e) => setF({ ...v, banner: e.target.checked })} />
-        {t('ddf.banner')}
-      </label>
+      <SaveModelNote model="button" />
+      <SwitchRow label={t('ddf.enabled')} checked={v.enabled} disabled={!can} testid="ddf-enabled" def={DASH_DEFAULT_FILTER_SEED.enabled} onChange={(on) => setF({ ...v, enabled: on })} />
+      <SwitchRow label={t('ddf.banner')} checked={v.banner} disabled={!can} testid="ddf-banner" def={DASH_DEFAULT_FILTER_SEED.banner} onChange={(on) => setF({ ...v, banner: on })} />
       <FieldErr errs={errs} path="/sections/dash_default_filter/enabled" />
       {can ? (
         <div className="flex gap-2">

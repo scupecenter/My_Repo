@@ -589,6 +589,7 @@
     "incidents": "Incidents & Security",
     "mail": "Mail"
   },
+  "sui": {"locked_reason": "Your administrator set this for everyone", "changed": "Changed", "reset": "Reset", "reset_hint": "Put the default value back", "default_is": "Default: {{value}}", "enabled": "{{name}} enabled", "disabled": "{{name}} disabled", "locked": "{{name}} is locked"},
   "toast": {
     "done": "Done",
     "close": "Close the message"
@@ -1737,6 +1738,8 @@
     "6": "Saturday"
   },
   "settings": {
+    "save_model_button": "Saves with the Save button — applies as soon as it is saved.",
+    "save_model_instant": "Saves immediately — applies right away.",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",

@@ -6,6 +6,8 @@ import { FINANCE_HUB_SEED, FINANCE_WIDGETS, type FinanceWidget, type UiFinanceHu
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -37,11 +39,9 @@ export function FinanceHubSettings() {
     <div className="space-y-4" data-testid="page-fh-settings">
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('fhs.widgets_title')}</h2><p className="text-sm text-mute">{t('fhs.widgets_note')}</p></div>
+        <SaveModelNote model="button" />
         {FINANCE_WIDGETS.map((k: FinanceWidget) => (
-          <label key={k} className="flex items-center gap-2 text-sm">
-            <input type="checkbox" disabled={!can} data-testid={`fh-widget-${k}`} checked={v.widgets[k]} onChange={(e) => setF({ ...v, widgets: { ...v.widgets, [k]: e.target.checked } })} />
-            {t(`fhs.widget_${k}`)}
-          </label>
+          <SwitchRow key={k} label={t(`fhs.widget_${k}`)} checked={v.widgets[k]} disabled={!can} testid={`fh-widget-${k}`} def={FINANCE_HUB_SEED.widgets[k]} onChange={(on) => setF({ ...v, widgets: { ...v.widgets, [k]: on } })} />
         ))}
       </section>
       <section className="card space-y-3 p-4">

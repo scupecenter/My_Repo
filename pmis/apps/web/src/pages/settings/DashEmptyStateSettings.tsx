@@ -5,6 +5,8 @@ import { DASH_EMPTY_STATE_SEED, type UiDashEmptyState } from '@/api/dashEmptySta
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { SwitchRow } from '@/components/SwitchRow';
+import { SaveModelNote } from '@/components/SaveModelNote';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
@@ -29,14 +31,9 @@ export function DashEmptyStateSettings() {
   return (
     <section className="card space-y-3 p-4" data-testid="page-des">
       <div><h2 className="font-bold">{t('des.title')}</h2><p className="text-sm text-mute">{t('des.note')}</p></div>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="des-na-label" checked={v.na_label} onChange={(e) => setF({ ...v, na_label: e.target.checked })} />
-        {t('des.na_label')}
-      </label>
-      <label className="flex items-center gap-2 text-sm">
-        <input type="checkbox" disabled={!can} data-testid="des-empty-actions" checked={v.empty_actions} onChange={(e) => setF({ ...v, empty_actions: e.target.checked })} />
-        {t('des.empty_actions')}
-      </label>
+      <SaveModelNote model="button" />
+      <SwitchRow label={t('des.na_label')} checked={v.na_label} disabled={!can} testid="des-na-label" def={DASH_EMPTY_STATE_SEED.na_label} onChange={(on) => setF({ ...v, na_label: on })} />
+      <SwitchRow label={t('des.empty_actions')} checked={v.empty_actions} disabled={!can} testid="des-empty-actions" def={DASH_EMPTY_STATE_SEED.empty_actions} onChange={(on) => setF({ ...v, empty_actions: on })} />
       <FieldErr errs={errs} path="/sections/dash_empty_state/na_label" />
       {can ? (
         <div className="flex gap-2">
