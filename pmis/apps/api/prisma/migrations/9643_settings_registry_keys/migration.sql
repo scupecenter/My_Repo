@@ -1,0 +1,73 @@
+-- 9643_settings_registry_keys (contract 0.15.9643): the remaining seeded settings keys registered.
+-- Mirror: db/sql/9643_settings_registry_keys.sql (kept byte-identical).
+--
+-- The completeness check of 9639/9642 still flagged seeded keys that live in the settings table (or are
+-- read with a code default) but had no registry declaration, so an admin could not see or edit them in one
+-- place. Each key below is declared once with the default its seed/reader carries today, the validation
+-- its reader or door enforces, global scope only (every reader reads the settings table: calc_setting,
+-- log_setting or a direct settings read, so a value at another layer would never apply), an editor with
+-- Arabic and English labels, its owner door, its screen (the dedicated screen where one edits it, else
+-- the Settings Registry screen, which is now the truthful editing path through admin_save_setting), its
+-- audit policy and its where-used consumers. No default value changes: a registered default is the value
+-- already in force, and an admin-set value in the settings table is never touched.
+--   calc.baseline_include_d1 (bool, true; baseline_proposal), calc.gate_lock_exempt_tasks (array, the
+--   merged seed of 0043; gate_lock_exempt), calc.milestone_ge_gate (array, empty since Q76;
+--   ms_evaluate), calendar.holiday_import_existing (text reject|skip, default reject, no seed row;
+--   admin_import_holidays), dashboard.pipeline_variant (text A|B, default A, owner
+--   dash_set_pipeline_variant), integrations.gate_passed_enabled (bool, false, off by default;
+--   gate_passed_scan), logs.audit.full_reader_roles / logs.audit.team_lead_roles (arrays, the seeded
+--   role codes, fallback only while no role carries the capability since 0055; log_capability_roles),
+--   logs.retention (object, 365/730 days version 1, owner log_set_retention on its retention screen),
+--   qc.snag_severities_version (int, 1, the If-Match version owner admin_save_snag_severities bumps),
+--   two_factor.enrol_code_hours (int 1 to 720, default 72; idm_enrol_code_hours),
+--   warehouse.central_name (text, "Central Warehouse"; lib_cw_form_data prints it on the CW DN/RN forms).
+-- Two flagged names are not live settings keys and are excluded, like library.archive in 9639:
+--   calc.ptw_hse_check_keys was seeded in 0017 and removed in 0018 (Q78: the PTW HSE checks are
+--   information only, permit_start no longer reads them, and the settings row was deleted there);
+--   dashboard.snapshot_every_days is unused since 0046 (Q127: the weekly snapshot follows
+--   dashboard.snapshot_weekday plus a month-end snapshot; 0570 records it is not exposed because a
+--   field that changes nothing would be inert). Their dead rows are removed below so the completeness
+--   check stops flagging them; nothing reads either name today.
+-- No permission, role or grant change; RLS on settings_registry is unchanged (9639).
+
+SELECT set_config('app.region_ids', '*', true);
+
+-- The dead keys: no reader, no screen, no value in force. Removed from every layer so completeness is clean.
+DELETE FROM public.settings_scoped WHERE key IN ('calc.ptw_hse_check_keys', 'dashboard.snapshot_every_days');
+DELETE FROM public.settings WHERE key IN ('calc.ptw_hse_check_keys', 'dashboard.snapshot_every_days');
+DELETE FROM public.settings_registry WHERE key IN ('calc.ptw_hse_check_keys', 'dashboard.snapshot_every_days');
+
+-- The twelve live keys, declared once. ON CONFLICT DO NOTHING, so an administrator's own registration or
+-- attribution edit is never overwritten by re-running this migration.
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('calc.baseline_include_d1', 'calc', 'bool', 'true'::jsonb, 'admin_save_setting', '/settings/registry', 'Baseline proposal: add D-1 (TE Access) to the TE Completion proposal (Q48). The parallel run tags the difference "D-1 added".',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"data/registry","label_en":"Baseline: include D-1 (TE Access)","label_ar":"الخط الأساسي: تضمين D-1 (نفاذ TE)","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/sla/rules","en":"Baseline proposal calculation","ar":"حساب مقترح الخط الأساسي"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('calc.gate_lock_exempt_tasks', 'calc', 'array', '["C1","C2","C3","C4","D1","B14","B15","D18","E2","E3"]'::jsonb, 'admin_save_setting', '/settings/registry', 'Task codes that a closed gate does not lock: GECOL and HLC (C1 to C4, in parallel with civil works), D1 (TE access permission), the DLP / FAC tasks B14, B15 and D18, and the dismantle tasks E2 and E3 (owner decision 2026-11-02). An entry ending in * is a prefix, for example "C*".',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"data/registry","label_en":"Gate-lock exempt task codes","label_ar":"رموز المهام المستثناة من قفل البوابة","order":101}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/sla/rules","en":"Gate locking of site tasks","ar":"قفل البوابات لمهام الموقع"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('calc.milestone_ge_gate', 'calc', 'array', '[]'::jsonb, 'admin_save_setting', '/settings/registry', 'Milestones that stay uncalculated when their latest condition date is earlier than their gate. Empty since owner answer Q76: every milestone takes the later of the two dates.',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"data/registry","label_en":"Milestones held before their gate","label_ar":"المعالم المحتجزة قبل بوابتها","order":102}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/sla/rules","en":"Milestone calculation","ar":"حساب المعالم"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('calendar.holiday_import_existing', 'calendar', 'text', '"reject"'::jsonb, 'admin_save_setting', '/settings/registry', 'Holiday import: a date the calendar already holds with other values is refused (reject, the default) or left as it is (skip), Q602.',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{"enum":["reject","skip"]}'::jsonb, '{"control":"select","section":"data/registry","label_en":"Holiday import: existing dates","label_ar":"استيراد العطل: التواريخ الموجودة","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/sla/calendar","en":"Holiday import","ar":"استيراد العطل"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('dashboard.pipeline_variant', 'dashboard', 'text', '"A"'::jsonb, 'dash_set_pipeline_variant', '/settings/registry', 'Q116: the pipeline style of the dashboard: A = progress rings (default), B = flat segmented track. Changed by a System Admin or a dashboard administer holder.',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{"enum":["A","B"]}'::jsonb, '{"control":"select","section":"data/registry","label_en":"Dashboard pipeline style","label_ar":"نمط خط أنابيب لوحة المعلومات","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb, '[{"surface":"dashboard","route":"/dashboard","en":"Dashboard and site pipeline","ar":"خط أنابيب لوحة المعلومات والموقع"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('integrations.gate_passed_enabled', 'integrations', 'bool', 'false'::jsonb, 'admin_save_setting', '/settings/registry', 'Emit the gate_passed outbound event when a site gate first opens. Off by default; outbound sending must also be on.',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"data/registry","label_en":"Emit gate_passed outbound event","label_ar":"إرسال حدث gate_passed الصادر","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/alerts/outbound","en":"Outbound gate_passed event","ar":"حدث gate_passed الصادر"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('logs.audit.full_reader_roles', 'logs', 'array', '["PM"]'::jsonb, 'admin_save_setting', '/settings/registry', 'Role codes that read the whole Audit Log (B4: the Project Manager). Fallback only: used while no role carries the capability audit_full_reader (migration 0055).',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"data/registry","label_en":"Audit Log full-reader role codes (fallback)","label_ar":"رموز أدوار قراءة سجل التدقيق كاملاً (احتياطي)","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/audit","en":"Audit Log read scope","ar":"نطاق قراءة سجل التدقيق"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('logs.audit.team_lead_roles', 'logs', 'array', '["RFD_ACQ_TL","CW_TL","TE_TL"]'::jsonb, 'admin_save_setting', '/settings/registry', 'Role codes of the Team Leads (B4: their own modules and regions). Fallback only: used while no role carries the capability team_lead (migration 0055).',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"data/registry","label_en":"Audit Log team-lead role codes (fallback)","label_ar":"رموز أدوار قادة الفرق في سجل التدقيق (احتياطي)","order":101}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/audit","en":"Audit Log read scope","ar":"نطاق قراءة سجل التدقيق"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('logs.retention', 'logs', 'object', '{"system_log_days":365,"security_log_days":730,"version":1}'::jsonb, 'log_set_retention', '/settings/log-retention', 'Retention of the System Log and the security log (minimum 90 and 365 days). The Audit Log is kept 10 years and is not settable.',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{"required_keys":["system_log_days","security_log_days","version"]}'::jsonb, '{"control":"json","section":"security/retention","label_en":"Log retention (days)","label_ar":"مدة حفظ السجلات (أيام)","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/security/retention","en":"Log retention and purge","ar":"حفظ السجلات ومسحها"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('qc.snag_severities_version', 'qc', 'int', '1'::jsonb, 'admin_save_snag_severities', '/snag-severities', 'Version (If-Match) of the snag severity catalogue (Q233).',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{"min":1}'::jsonb, '{"control":"number","section":"registers/acceptance","label_en":"Snag severity catalogue version","label_ar":"إصدار كتالوج خطورة الملاحظات","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registers/acceptance","en":"Snag severity catalogue","ar":"كتالوج خطورة الملاحظات"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('two_factor.enrol_code_hours', 'two_factor', 'int', '72'::jsonb, 'admin_save_setting', '/settings/registry', 'Hours a one-time two-factor enrolment code stays valid after an admin issues it (1 to 720).',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{"min":1,"max":720}'::jsonb, '{"control":"number","section":"data/registry","label_en":"Two-factor enrolment code hours","label_ar":"ساعات صلاحية رمز تسجيل التحقق بخطوتين","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/users","en":"Two-factor enrolment codes","ar":"رموز تسجيل التحقق بخطوتين"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('warehouse.central_name', 'warehouse', 'text', '"Central Warehouse"'::jsonb, 'admin_save_setting', '/settings/registry', 'The warehouse name printed on the CW DN and RN forms (one central store, Q104).',
+   'settings registry keys (9643): seeded key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{}'::jsonb, '{"control":"text","section":"data/registry","label_en":"Central warehouse name","label_ar":"اسم المستودع المركزي","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb, '[{"surface":"web","route":"/warehouse","en":"CW DN and RN forms","ar":"نماذج CW DN وRN"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('settings_registry_keys_applied', 'workflow', NULL,
+        jsonb_build_object('migration', 9643, 'registered', 12, 'excluded_dead', 2),
+        'The remaining seeded settings keys registered; two dead keys excluded (migration 9643, contract 0.15.9643).');

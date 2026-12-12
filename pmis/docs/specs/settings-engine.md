@@ -15,7 +15,7 @@ settings search are generated from the registry, never kept as a second catalogu
   `system_values_catalogue()` or in `settings_scoped` but missing from the registry, and rows
   missing an owner door or a screen. A key with no screen is declared `no screen` explicitly;
   nothing is guessed.
-- Confirmation preferences (`ui.show_confirmations`, `ui.confirm_countdown`, 10180) and appearance
+- Confirmation preferences (`ui.show_confirmations`, `ui.confirm_countdown`, 9641) and appearance
   are registry keys like every other key, edited on the Interface section, resolved per
   user/device over the organisation default.
 - Settings of settings: who may change settings is the `admin.settings` permission (view/edit),
@@ -27,7 +27,7 @@ settings search are generated from the registry, never kept as a second catalogu
 - Consumers read through the resolver/engine doors; a consumer keeping its own fallback default
   or its own key list is a defect, not a shortcut.
 
-## Screens (10181)
+## Screens (9642)
 
 - The three keys once declared `no screen` have admin cards in context: `require_mfa` in
   Settings > Security > Passkeys (off by default, step-up + confirmation), `notify_admins.cooldown_minutes`
@@ -40,7 +40,7 @@ settings search are generated from the registry, never kept as a second catalogu
   consumers, edit or clear a layer through the one write/delete door with reason, If-Match, declared
   validation/confirmation/step-up, and sensitive values masked. `GET /settings/registry` carries the full
   declaration, the global `value_version` and the layers for this screen.
-- Seed declarations were verified against the live files (10181): a key with a dedicated door/screen in
+- Seed declarations were verified against the live files (9642): a key with a dedicated door/screen in
   code is declared with it; a key with none is declared with the engine door and the registry screen,
   which is its truthful editing path, and its source records that. The phantom `sections` row is removed
   while nothing carries it, and the missing `system_values_catalogue()` keys are registered with their

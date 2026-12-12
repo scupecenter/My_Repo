@@ -55,7 +55,7 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
-  /** The declared audit policy of one key, read through its door (10181): the registry table itself is closed to the app role. */
+  /** The declared audit policy of one key, read through its door (9642): the registry table itself is closed to the app role. */
   private async requireStepUpIfDeclared(auth: AuthContext, key: string) {
     const pol = await this.db.tx.$queryRaw<{ j: Json }[]>(
       Prisma.sql`SELECT settings_key_policy_json(${key}::text) AS j`,

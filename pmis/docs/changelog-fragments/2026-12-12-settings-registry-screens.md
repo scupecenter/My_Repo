@@ -1,4 +1,4 @@
-# 0.15.10181 — Settings registry screens
+# 0.15.9642 — Settings registry screens
 
 The three keys declared `no screen` (`require_mfa`, `notify_admins.cooldown_minutes`,
 `imports.master_order_status_derived`) get admin cards in Security > Passkeys, Alerts > Policy and

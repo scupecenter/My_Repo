@@ -1,5 +1,5 @@
--- 10180: confirmation preferences as personal appearance dimensions (item 1362; contract 0.15.10180).
--- Renumbered from 1390 (stale: main is at 9611; see must-have م-3). Mirror: db/sql/10180_confirm_prefs.sql (kept byte-identical).
+-- 9641: confirmation preferences as personal appearance dimensions (item 1362; contract 0.15.9641).
+-- Renumbered from 1390 (stale: main is at 9611; see must-have م-3). Mirror: db/sql/9641_confirm_prefs.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS. `show_confirmations` ('on', 'off'; default 'on') and `confirm_countdown` ('0', '3', '5', '8', '10', '15', '30'
 -- seconds; default '5') in ui_pref_options() and ui_pref_defaults().
@@ -49,13 +49,13 @@ BEGIN
     VALUES
       ('ui.show_confirmations', 'ui', 'text', '"on"'::jsonb, NULL, '/settings/interface',
        'Whether confirmation dialogs are shown; off skips the bulk-action confirmation, destructive confirmations still show.',
-       'confirmation preferences (10180)', ARRAY['user'], '{"enum":["on","off"]}'::jsonb,
+       'confirmation preferences (9641)', ARRAY['user'], '{"enum":["on","off"]}'::jsonb,
        '{"control":"switch","section":"screens/interface","label_en":"Show confirmations","label_ar":"إظهار التأكيدات","order":0}'::jsonb,
        '{"reason_required":false,"step_up":false,"confirm":false}'::jsonb,
        '[{"surface":"web","route":"/settings/interface","en":"Confirmation dialogs on the web","ar":"حوارات التأكيد في الويب"},{"surface":"mobile","route":null,"en":"Confirmation dialogs on mobile","ar":"حوارات التأكيد في الموبايل"},{"surface":"connect","route":null,"en":"Confirmation dialogs in Connect","ar":"حوارات التأكيد في Connect"}]'::jsonb),
       ('ui.confirm_countdown', 'ui', 'text', '"5"'::jsonb, NULL, '/settings/interface',
        'Seconds a destructive confirmation waits before its submit button enables; 0 is no delay.',
-       'confirmation preferences (10180)', ARRAY['user'], '{"enum":["0","3","5","8","10","15","30"]}'::jsonb,
+       'confirmation preferences (9641)', ARRAY['user'], '{"enum":["0","3","5","8","10","15","30"]}'::jsonb,
        '{"control":"select","section":"screens/interface","label_en":"Confirmation countdown","label_ar":"العد التنازلي للتأكيد","order":1}'::jsonb,
        '{"reason_required":false,"step_up":false,"confirm":false}'::jsonb,
        '[{"surface":"web","route":"/settings/interface","en":"Destructive confirmation countdown on the web","ar":"العد التنازلي لتأكيد الحذف في الويب"},{"surface":"mobile","route":null,"en":"Destructive confirmation countdown on mobile","ar":"العد التنازلي لتأكيد الحذف في الموبايل"}]'::jsonb)

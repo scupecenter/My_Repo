@@ -156,7 +156,7 @@ const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match')
 const SC_SCOPES = ['system', 'global', 'project', 'user', 'device'];
 const scRows: { key: string; scope: string; owner: string | null; value: unknown; updated_at: string }[] = [];
 
-/** Settings registry mock (10181): the three cards' keys with their declarations, defaults unchanged. */
+/** Settings registry mock (9642): the three cards' keys with their declarations, defaults unchanged. */
 interface RegItem { key: string; group: string; kind: string; default: unknown; value: string; current_value: unknown; is_set: boolean; value_version: number; owner_door: string; screen: string; description: string; scopes: string[]; validation: Record<string, unknown>; editor: { control: string; section: string; label_en: string; label_ar: string; order: number }; audit_policy: { reason_required: boolean; step_up: boolean; confirm: boolean }; consumers: { surface: string; route: string; en: string; ar: string }[]; sensitive: boolean; layers: unknown[]; updated_at: string | null; updated_by_name: string | null }
 const regSeed = (): RegItem[] => [
   { key: 'require_mfa', group: 'security', kind: 'bool', default: false, value: 'false', current_value: false, is_set: false, value_version: 0, owner_door: 'auth_mfa_required', screen: '/settings/passkeys', description: 'MFA is required at sign-in and step-up. Off until IT enables MFA.', scopes: ['global'], validation: {}, editor: { control: 'switch', section: 'security/passkeys', label_en: 'Require MFA at sign-in', label_ar: 'اشتراط التحقق بخطوتين عند تسجيل الدخول', order: 90 }, audit_policy: { reason_required: true, step_up: true, confirm: true }, consumers: [{ surface: 'web', route: '/admin/settings/security/passkeys', en: 'Sign-in MFA requirement', ar: 'اشتراط التحقق بخطوتين عند الدخول' }], sensitive: false, layers: [], updated_at: null, updated_by_name: null },
@@ -2358,7 +2358,7 @@ export const settingsHandlers = [
     const hit = (me && pick('user', me)) || pick('device', u.searchParams.get('device')) || pick('project', u.searchParams.get('project')) || pick('system', null);
     return HttpResponse.json(hit ? { key, found: true, value: hit.value, scope: hit.scope } : { key, found: false, value: null, scope: null });
   }),
-  // ------------------------------------------------------------------ settings registry + engine (contracts 0.15.9639, 0.15.9640, 0.15.10181)
+  // ------------------------------------------------------------------ settings registry + engine (contracts 0.15.9639, 0.15.9640, 0.15.9642)
   http.get(`${B}/settings/registry`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(regBody()); }),
   http.get(`${B}/settings/registry/completeness`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ complete: true, total_registered: regItems.length, in_settings_missing: [], in_system_values_missing: [], in_scoped_missing: [], rows_missing_owner: [], rows_missing_screen: [], no_screen: [] }); }),
   http.post(`${B}/settings/registry`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(regBody(), { status: 201 }); }),

@@ -7,7 +7,7 @@ import { Actor, actor, plainAdmin } from './wf-helpers';
 import { putUiFeatures } from './ui-features-write';
 
 /**
- * Migrations 9640 and 10180, contract 0.15.9640: GET /settings/engine/defaults — the shipped value of every declared
+ * Migrations 9640 and 9641, contract 0.15.9640: GET /settings/engine/defaults — the shipped value of every declared
  * and audited setting key, the value it holds now, whether it changed, and the section declared once in the settings
  * registry (must-have م-4: the shipped basis, its source column and its retention limit; the Changed dots are
  * generated from the registry, with no key-to-section catalogue in code).

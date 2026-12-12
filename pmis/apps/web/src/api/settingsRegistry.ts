@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
-/** One scoped layer row of a registry key (migration 10181): the value set at that layer and its If-Match version. */
+/** One scoped layer row of a registry key (migration 9642): the value set at that layer and its If-Match version. */
 export interface SettingLayer {
   scope: 'system' | 'project' | 'user' | 'device';
   project: string | null;
@@ -13,7 +13,7 @@ export interface SettingLayer {
 }
 
 /**
- * One row of GET /settings/registry (9639, declaration fields and layers added by 10181): the key declared
+ * One row of GET /settings/registry (9639, declaration fields and layers added by 9642): the key declared
  * once in the registry — group, kind, default, scopes, validation, editor, audit policy, consumers,
  * sensitivity — with the value in force. Sensitive values arrive masked (null); the admin types a new
  * value to change one, the stored value is never shown.

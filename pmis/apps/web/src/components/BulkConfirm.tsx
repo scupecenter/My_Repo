@@ -4,7 +4,7 @@ import { FormDialog } from '@/components/FormDialog';
 import { useUiFeatures } from '@/api/uiFeatures';
 import { useConfirmPrefs } from '@/lib/confirmPrefs';
 
-/** UX-2: a bulk action on more items than the Settings threshold (Interface > Inbox triage) asks first; at or below it runs at once. With show_confirmations off (10180) the guard runs at once. The action itself, and what it is allowed to do, is the caller's own. */
+/** UX-2: a bulk action on more items than the Settings threshold (Interface > Inbox triage) asks first; at or below it runs at once. With show_confirmations off (9641) the guard runs at once. The action itself, and what it is allowed to do, is the caller's own. */
 export function useBulkConfirm(): { guard: (count: number, run: () => void, what: string) => void; dialog: ReactNode } {
   const { t } = useTranslation();
   const limit = useUiFeatures().triage?.bulk_confirm ?? 20;

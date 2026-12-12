@@ -28795,12 +28795,12 @@ export interface components {
              */
             settings_mode?: "basic" | "advanced";
             /**
-             * @description 0.15.10180 (10180): confirmation dialogs shown (on, default) or skipped for bulk actions (off).
+             * @description 0.15.9641 (9641): confirmation dialogs shown (on, default) or skipped for bulk actions (off).
              * @enum {string}
              */
             show_confirmations?: "on" | "off";
             /**
-             * @description 0.15.10180 (10180): seconds a destructive confirmation waits before its button works (0 = no wait, default 5).
+             * @description 0.15.9641 (9641): seconds a destructive confirmation waits before its button works (0 = no wait, default 5).
              * @enum {string}
              */
             confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
@@ -30123,7 +30123,7 @@ export interface components {
             kind: "bool" | "int" | "text" | "int_list" | "array" | "object";
             /** @description The default value of the key. */
             default: unknown;
-            /** @description The value in force as text (the stored value when set, else the default); null when sensitive (masked, 0.15.10181). */
+            /** @description The value in force as text (the stored value when set, else the default); null when sensitive (masked, 0.15.9642). */
             value: string | null;
             /** @description The value in force (the stored value when set, else the default). */
             current_value: unknown;
@@ -30137,21 +30137,21 @@ export interface components {
             /** Format: date-time */
             updated_at: string | null;
             updated_by_name: string | null;
-            /** @description 0.15.10181: the layers this key may be set at. */
+            /** @description 0.15.9642: the layers this key may be set at. */
             scopes?: ("system" | "global" | "project" | "user" | "device")[];
-            /** @description 0.15.10181: the declared value rule {enum, min, max, pattern, max_length, required_keys}. */
+            /** @description 0.15.9642: the declared value rule {enum, min, max, pattern, max_length, required_keys}. */
             validation?: Record<string, never>;
-            /** @description 0.15.10181: the editor declaration {control, section, label_en, label_ar, order}. */
+            /** @description 0.15.9642: the editor declaration {control, section, label_en, label_ar, order}. */
             editor?: Record<string, never>;
-            /** @description 0.15.10181: {reason_required, step_up, confirm} for writes of this key. */
+            /** @description 0.15.9642: {reason_required, step_up, confirm} for writes of this key. */
             audit_policy?: Record<string, never>;
-            /** @description 0.15.10181: where-used consumers [{surface, route, en, ar}]. */
+            /** @description 0.15.9642: where-used consumers [{surface, route, en, ar}]. */
             consumers?: Record<string, never>[];
-            /** @description 0.15.10181: true when default/current/layer values are masked (null). */
+            /** @description 0.15.9642: true when default/current/layer values are masked (null). */
             sensitive?: boolean;
-            /** @description 0.15.10181: the If-Match version of the global row; 0 when unset. */
+            /** @description 0.15.9642: the If-Match version of the global row; 0 when unset. */
             value_version?: number;
-            /** @description 0.15.10181: scoped layer rows [{scope, project, user, device, value, version, updated_at}]. */
+            /** @description 0.15.9642: scoped layer rows [{scope, project, user, device, value, version, updated_at}]. */
             layers?: Record<string, never>[];
         };
         /** @description 0.15.9639. The completeness check of the settings catalogue. */

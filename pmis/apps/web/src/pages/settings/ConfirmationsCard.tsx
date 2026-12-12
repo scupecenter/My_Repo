@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 const COUNTDOWNS = ['0', '3', '5', '8', '10', '15', '30'] as const;
 
 /**
- * The user's own confirmation preferences (migration 10180, item 1362): whether confirmation dialogs appear and how
+ * The user's own confirmation preferences (migration 9641, item 1362): whether confirmation dialogs appear and how
  * long a destructive confirmation waits. Saved at once, like the Settings mode toggle; the values are personal
  * (ui_prefs), the organization defaults for them are set in Settings > Identity. With show_confirmations off, bulk
  * confirmations are skipped; destructive confirmations still ask, after the countdown.

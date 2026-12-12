@@ -1,5 +1,5 @@
 /**
- * Migration 10181: the settings registry screens and seed declarations. Proves the mirror is identical,
+ * Migration 9642: the settings registry screens and seed declarations. Proves the mirror is identical,
  * the three once screen-less keys are declared on their admin cards with global scope, validation and
  * audit policy (defaults unchanged), the registry read carries the full declaration with layers and the
  * global If-Match version, sensitive values are masked, writes through the one door are validated, and
@@ -14,8 +14,8 @@ import { startApp, superDb } from './helpers';
 import { plainAdmin, type Actor } from './wf-helpers';
 
 const root = join(__dirname, '..', '..', '..');
-const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '10181_settings_registry_screens', 'migration.sql'), 'utf8');
-const mirror = readFileSync(join(root, 'db', 'sql', '10181_settings_registry_screens.sql'), 'utf8');
+const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9642_settings_registry_screens', 'migration.sql'), 'utf8');
+const mirror = readFileSync(join(root, 'db', 'sql', '9642_settings_registry_screens.sql'), 'utf8');
 const SENSITIVE_KEY = 'registry.test.sensitive';
 type RegItem = Record<string, unknown> & {
   key: string;
@@ -25,7 +25,7 @@ type RegItem = Record<string, unknown> & {
   editor: { label_en?: string; label_ar?: string };
 };
 
-describe('settings registry screens (10181)', () => {
+describe('settings registry screens (9642)', () => {
   let app: NestExpressApplication;
   let db: PgClient;
   let admin: Actor;

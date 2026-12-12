@@ -1,5 +1,5 @@
--- 10181_settings_registry_screens (contract 0.15.10181): the settings registry screens and the seed declarations.
--- Mirror: db/sql/10181_settings_registry_screens.sql (kept byte-identical).
+-- 9642_settings_registry_screens (contract 0.15.9642): the settings registry screens and the seed declarations.
+-- Mirror: db/sql/9642_settings_registry_screens.sql (kept byte-identical).
 --
 -- The three keys that were declared 'no screen' in 9639 get their proper admin cards, wired to the one write
 -- door of 9640 (admin_save_setting, global layer, reason, If-Match, audit; step-up and confirmation from the
@@ -43,7 +43,7 @@ UPDATE public.settings_registry SET
   editor = '{"control":"number","section":"alerts/policy","label_en":"Notify-admins cooldown (minutes)","label_ar":"فترة انتظار إشعار المسؤولين (دقائق)","order":90}'::jsonb,
   audit_policy = '{"reason_required":true,"step_up":false,"confirm":false}'::jsonb,
   consumers = '[{"surface":"web","route":"/admin/settings/alerts/policy","en":"Notify the System Admins cooldown","ar":"فترة انتظار إشعار مديري النظام"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb,
-  source = 'settings registry screens (10181): card in Settings > Alerts > Policy, written through admin_save_setting'
+  source = 'settings registry screens (9642): card in Settings > Alerts > Policy, written through admin_save_setting'
  WHERE key = 'notify_admins.cooldown_minutes';
 
 UPDATE public.settings_registry SET
@@ -53,7 +53,7 @@ UPDATE public.settings_registry SET
   editor = '{"control":"switch","section":"security/passkeys","label_en":"Require MFA at sign-in","label_ar":"اشتراط التحقق بخطوتين عند تسجيل الدخول","order":90}'::jsonb,
   audit_policy = '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
   consumers = '[{"surface":"web","route":"/admin/settings/security/passkeys","en":"Sign-in and step-up MFA requirement","ar":"اشتراط التحقق بخطوتين عند الدخول والتأكيد الإضافي"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb,
-  source = 'settings registry screens (10181): card in Settings > Security > Passkeys, written through admin_save_setting'
+  source = 'settings registry screens (9642): card in Settings > Security > Passkeys, written through admin_save_setting'
  WHERE key = 'require_mfa';
 
 UPDATE public.settings_registry SET
@@ -63,7 +63,7 @@ UPDATE public.settings_registry SET
   editor = '{"control":"json","section":"data/imports","label_en":"Master import derived order status","label_ar":"حالة الطلب المشتقة في استيراد الماستر","order":90}'::jsonb,
   audit_policy = '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb,
   consumers = '[{"surface":"web","route":"/admin/settings/data/imports","en":"Master import order-status derivation","ar":"اشتقاق حالة الطلب في استيراد الماستر"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb,
-  source = 'settings registry screens (10181): card in Settings > Data > Imports, written through admin_save_setting'
+  source = 'settings registry screens (9642): card in Settings > Data > Imports, written through admin_save_setting'
  WHERE key = 'imports.master_order_status_derived';
 
 -- Verified owner doors (the function in code that writes the key), filled only where unverified.
@@ -166,12 +166,12 @@ UPDATE public.settings_registry r SET screen = m.screen
 -- system_values_catalogue() (2785 timing, 8603 knowledge, 8860 backup).
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, consumers) VALUES
-  ('invitations.expiry_hours', 'timing', 'int', '72'::jsonb, 'admin_save_system_values', '/settings/system-values/timing', 'Hours an invitation link stays valid after it is sent or resent (1 to 720).', 'settings registry screens (10181): system_values_catalogue timing', now(), ARRAY['global'], '{"min":1,"max":720}'::jsonb, '{"control":"number","section":"data/values","label_en":"Invitation link hours","label_ar":"ساعات صلاحية رابط الدعوة","order":0}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: timing","ar":"قيم النظام: التوقيت"}]'::jsonb),
-  ('dashboard.snapshot_catchup_days', 'timing', 'int', '7'::jsonb, 'admin_save_system_values', '/settings/system-values/timing', 'Days back a missed dashboard snapshot is caught up (1 to 31).', 'settings registry screens (10181): system_values_catalogue timing', now(), ARRAY['global'], '{"min":1,"max":31}'::jsonb, '{"control":"number","section":"data/values","label_en":"Dashboard snapshot catch-up days","label_ar":"أيام استدراك لقطة لوحة المعلومات","order":1}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: timing","ar":"قيم النظام: التوقيت"}]'::jsonb),
-  ('knowledge.page_size', 'knowledge', 'int', '20'::jsonb, 'admin_save_system_values', '/settings/system-values/knowledge', 'Lessons in one page of the Knowledge screen (5 to 50).', 'settings registry screens (10181): system_values_catalogue knowledge', now(), ARRAY['global'], '{"min":5,"max":50}'::jsonb, '{"control":"number","section":"data/values","label_en":"Knowledge page size","label_ar":"عدد الدروس في الصفحة","order":2}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: knowledge","ar":"قيم النظام: المعرفة"}]'::jsonb),
-  ('knowledge.only_approved', 'knowledge', 'bool', 'true'::jsonb, 'admin_save_system_values', '/settings/system-values/knowledge', 'Show only approved lessons; off also shows lessons still in entry or review.', 'settings registry screens (10181): system_values_catalogue knowledge', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"data/values","label_en":"Knowledge: approved lessons only","label_ar":"المعرفة: الدروس المعتمدة فقط","order":3}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: knowledge","ar":"قيم النظام: المعرفة"}]'::jsonb),
-  ('backup.drive_upload_enabled', 'backup', 'bool', 'false'::jsonb, 'admin_save_system_values', '/settings/system-values/backup', 'The optional Drive copy of the database backup; off by default.', 'settings registry screens (10181): system_values_catalogue backup', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"data/values","label_en":"Backup Drive copy","label_ar":"نسخة الاحتياطي على Drive","order":4}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: backup","ar":"قيم النظام: الاحتياطي"}]'::jsonb),
-  ('backup.drive_keep_copies', 'backup', 'int', '7'::jsonb, 'admin_save_system_values', '/settings/system-values/backup', 'Copies kept in the Drive folder; older ones are removed by the script after a successful upload (1 to 60).', 'settings registry screens (10181): system_values_catalogue backup', now(), ARRAY['global'], '{"min":1,"max":60}'::jsonb, '{"control":"number","section":"data/values","label_en":"Backup Drive copies kept","label_ar":"عدد نسخ الاحتياطي المحفوظة","order":5}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: backup","ar":"قيم النظام: الاحتياطي"}]'::jsonb)
+  ('invitations.expiry_hours', 'timing', 'int', '72'::jsonb, 'admin_save_system_values', '/settings/system-values/timing', 'Hours an invitation link stays valid after it is sent or resent (1 to 720).', 'settings registry screens (9642): system_values_catalogue timing', now(), ARRAY['global'], '{"min":1,"max":720}'::jsonb, '{"control":"number","section":"data/values","label_en":"Invitation link hours","label_ar":"ساعات صلاحية رابط الدعوة","order":0}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: timing","ar":"قيم النظام: التوقيت"}]'::jsonb),
+  ('dashboard.snapshot_catchup_days', 'timing', 'int', '7'::jsonb, 'admin_save_system_values', '/settings/system-values/timing', 'Days back a missed dashboard snapshot is caught up (1 to 31).', 'settings registry screens (9642): system_values_catalogue timing', now(), ARRAY['global'], '{"min":1,"max":31}'::jsonb, '{"control":"number","section":"data/values","label_en":"Dashboard snapshot catch-up days","label_ar":"أيام استدراك لقطة لوحة المعلومات","order":1}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: timing","ar":"قيم النظام: التوقيت"}]'::jsonb),
+  ('knowledge.page_size', 'knowledge', 'int', '20'::jsonb, 'admin_save_system_values', '/settings/system-values/knowledge', 'Lessons in one page of the Knowledge screen (5 to 50).', 'settings registry screens (9642): system_values_catalogue knowledge', now(), ARRAY['global'], '{"min":5,"max":50}'::jsonb, '{"control":"number","section":"data/values","label_en":"Knowledge page size","label_ar":"عدد الدروس في الصفحة","order":2}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: knowledge","ar":"قيم النظام: المعرفة"}]'::jsonb),
+  ('knowledge.only_approved', 'knowledge', 'bool', 'true'::jsonb, 'admin_save_system_values', '/settings/system-values/knowledge', 'Show only approved lessons; off also shows lessons still in entry or review.', 'settings registry screens (9642): system_values_catalogue knowledge', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"data/values","label_en":"Knowledge: approved lessons only","label_ar":"المعرفة: الدروس المعتمدة فقط","order":3}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: knowledge","ar":"قيم النظام: المعرفة"}]'::jsonb),
+  ('backup.drive_upload_enabled', 'backup', 'bool', 'false'::jsonb, 'admin_save_system_values', '/settings/system-values/backup', 'The optional Drive copy of the database backup; off by default.', 'settings registry screens (9642): system_values_catalogue backup', now(), ARRAY['global'], '{}'::jsonb, '{"control":"switch","section":"data/values","label_en":"Backup Drive copy","label_ar":"نسخة الاحتياطي على Drive","order":4}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: backup","ar":"قيم النظام: الاحتياطي"}]'::jsonb),
+  ('backup.drive_keep_copies', 'backup', 'int', '7'::jsonb, 'admin_save_system_values', '/settings/system-values/backup', 'Copies kept in the Drive folder; older ones are removed by the script after a successful upload (1 to 60).', 'settings registry screens (9642): system_values_catalogue backup', now(), ARRAY['global'], '{"min":1,"max":60}'::jsonb, '{"control":"number","section":"data/values","label_en":"Backup Drive copies kept","label_ar":"عدد نسخ الاحتياطي المحفوظة","order":5}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/values","en":"System values: backup","ar":"قيم النظام: الاحتياطي"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 -- Whatever is still unverified has no dedicated door or screen in the live files: the engine door and the
@@ -185,7 +185,7 @@ UPDATE public.settings_registry SET
   consumers = CASE WHEN coalesce(consumers, '[]'::jsonb) = '[]'::jsonb
     THEN '[{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb
     ELSE consumers END,
-  source = source || '; unverified declaration completed by the engine door + registry screen (10181)'
+  source = source || '; unverified declaration completed by the engine door + registry screen (9642)'
  WHERE owner_door IS NULL OR screen IS NULL;
 
 -- The catalogue read, extended for the registry screen: the full declaration, the global row version for
@@ -291,5 +291,5 @@ END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_registry_screens_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 10181, 'no_screen', 0),
-        'The settings registry screens and seed declarations (migration 10181, contract 0.15.10181).');
+        jsonb_build_object('migration', 9642, 'no_screen', 0),
+        'The settings registry screens and seed declarations (migration 9642, contract 0.15.9642).');

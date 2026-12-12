@@ -1,4 +1,4 @@
-# 0.15.10183 — Settings registry: the last unregistered keys
+# 0.15.9644 — Settings registry: the last unregistered keys
 
 A full re-scan of the code corpus (settings seeds, `calc_setting` / `log_setting` readers, direct
 settings reads in SQL and TypeScript, guarded-key triggers, `system_values_catalogue()`, dynamic key

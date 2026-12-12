@@ -6,7 +6,7 @@
  * What it proves:
  *   - the migration and its mirror are identical, and the table is behind forced row-level security;
  *   - the catalogue lists the seeded keys, including the three once screen-less keys (require_mfa, notify_admins.cooldown_minutes,
- *     imports.master_order_status_derived) on their admin cards (10181) with their defaults, and the value in force when an admin set one;
+ *     imports.master_order_status_derived) on their admin cards (9642) with their defaults, and the value in force when an admin set one;
  *   - the completeness check flags a key found in the settings table or in settings_scoped but missing from the catalogue,
  *     and stops flagging it once it is registered;
  *   - the register and update doors work (audited, 201 on register), and a bad key, a missing reason, a duplicate key, a
@@ -27,7 +27,7 @@ const SCOPED_KEY = 'registry.test.scoped';
 const root = join(__dirname, '..', '..', '..');
 const mig = readFileSync(join(__dirname, '..', 'prisma', 'migrations', '9639_settings_registry', 'migration.sql'), 'utf8');
 const mirror = readFileSync(join(root, 'db', 'sql', '9639_settings_registry.sql'), 'utf8');
-const mig10181 = readFileSync(join(root, 'db', 'sql', '10181_settings_registry_screens.sql'), 'utf8');
+const mig9642 = readFileSync(join(root, 'db', 'sql', '9642_settings_registry_screens.sql'), 'utf8');
 
 function codeFiles(dir: string, out: string[] = []): string[] {
   for (const e of readdirSync(dir)) {
@@ -64,7 +64,7 @@ describe('settings registry (audit P17)', () => {
     expect(mig).toBe(mirror);
     expect(mig).not.toMatch(/CREATE POLICY .* FOR (INSERT|UPDATE|DELETE)/i);
     for (const fn of ['settings_registry_json', 'settings_registry_completeness_json']) {
-      const body = mig10181.slice(mig10181.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`), mig10181.indexOf('$$;', mig10181.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`)));
+      const body = mig9642.slice(mig9642.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`), mig9642.indexOf('$$;', mig9642.indexOf(`CREATE OR REPLACE FUNCTION ${fn}(`)));
       expect(body).toContain("app_actor_is_admin('admin.settings', 'view')");
     }
     expect(mig).not.toMatch(/GRANT (INSERT|UPDATE|DELETE) ON (TABLE )?settings_registry/i);

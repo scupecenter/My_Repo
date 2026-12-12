@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 
 /**
  * The three keys that were declared 'no screen' in the registry (9639) get their proper admin cards here
- * (10181), each in the section where an admin looks for it. Every card reads the declared row from
+ * (9642), each in the section where an admin looks for it. Every card reads the declared row from
  * GET /settings/registry (default, current value, audit policy) and writes the global layer through the
  * one write door (PUT /settings/engine/value) with a reason and If-Match; the database validates against
  * the declaration, audits the change, and a declared step-up is answered by the client's step-up handler.

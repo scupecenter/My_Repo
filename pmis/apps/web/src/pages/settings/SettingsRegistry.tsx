@@ -72,7 +72,7 @@ function initialText(item: SettingsRegistryItem, scope: string): string {
 }
 
 /**
- * Settings > Data > Registry (10181): the dedicated screen over the generated registry doors. Every key
+ * Settings > Data > Registry (9642): the dedicated screen over the generated registry doors. Every key
  * declared once in settings_registry is listed and searchable (key, group, description, Arabic/English
  * labels, consumers) with its scopes, default, current value, scoped layers and where-used consumers.
  * Editing a layer goes through the one write door (admin_save_setting) with a reason and If-Match; the

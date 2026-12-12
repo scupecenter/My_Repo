@@ -1,7 +1,7 @@
 import { useMyProfile } from '@/api/profile';
 
 /**
- * The user's confirmation preferences (migration 10180): whether confirmations are shown, and how long a destructive
+ * The user's confirmation preferences (migration 9641): whether confirmations are shown, and how long a destructive
  * confirmation waits. One reader for every confirmation surface — the bulk guard, the destructive dialogs and, when it
  * lands, S2-3's CountdownConfirm — so there is no second implementation and no second default (5 seconds).
  */

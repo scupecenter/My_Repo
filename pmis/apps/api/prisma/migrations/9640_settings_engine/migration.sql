@@ -75,7 +75,7 @@ INSERT INTO public.settings_registry (key, group_name, kind, default_value, owne
   ('scope_flags', 'scope_flags', 'object', '{}'::jsonb, NULL, NULL, NULL, 'settings engine section declaration (9640)', now(), ARRAY['system','global'], '{}'::jsonb, jsonb_build_object('control','json','section','sla/scope-flags','label_en',NULL,'label_ar',NULL,'order',0), jsonb_build_array(jsonb_build_object('surface','web','route','/admin/settings/sla/scope-flags','en',NULL,'ar',NULL)))
 ON CONFLICT (key) DO NOTHING;
 
--- Confirmation preferences (10180) declared once like every other key: personal dimensions, user layer over the
+-- Confirmation preferences (9641) declared once like every other key: personal dimensions, user layer over the
 -- organisation default, enum-validated, edited on the Interface section.
 INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, consumers) VALUES
   ('ui.show_confirmations', 'ui', 'text', '"on"'::jsonb, NULL, '/settings/ui-features', 'Confirmation dialogs shown (on) or skipped for bulk actions (off).', 'settings engine declaration (9640)', now(), ARRAY['global','user','device'], '{"enum":["on","off"]}'::jsonb, '{"control":"select","section":"screens/interface","label_en":"Confirmation dialogs","label_ar":"حوارات التأكيد","order":0}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/interface","en":"Bulk-action confirmation","ar":"تأكيد إجراءات المجموعة"}]'::jsonb),

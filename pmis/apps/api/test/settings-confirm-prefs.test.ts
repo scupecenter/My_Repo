@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, loggedIn, makeUser, startApp, superDb, TestUser } from './helpers';
 
 /**
- * Migration 10180, contract 0.15.10180: the confirmation preferences are personal appearance dimensions
+ * Migration 9641, contract 0.15.9641: the confirmation preferences are personal appearance dimensions
  * (show_confirmations on/off, confirm_countdown 0/3/5/8/10/15/30 seconds) on PATCH /me/profile ui_prefs — the same
  * door, validation and audit as every other ui_pref dimension, no new endpoint and no new permission.
  */
@@ -26,7 +26,7 @@ const etagOf = async (api: Api): Promise<string> => {
   return r.headers.etag as string;
 };
 
-describe('profile: confirmation preferences (10180)', () => {
+describe('profile: confirmation preferences (9641)', () => {
   it('a new user reads the shipped defaults (confirmations on, 5-second countdown)', async () => {
     const u: TestUser = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);

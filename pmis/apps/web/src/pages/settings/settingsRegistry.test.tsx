@@ -7,7 +7,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
 /**
- * Settings registry screens (10181): the three once screen-less keys on their admin cards and the
+ * Settings registry screens (9642): the three once screen-less keys on their admin cards and the
  * dedicated registry screen, all reading GET /settings/registry and writing through the one write door
  * with a reason. Defaults are off/safe and unchanged until an admin saves.
  */
