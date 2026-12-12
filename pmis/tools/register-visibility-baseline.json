@@ -13,6 +13,7 @@
   "meeting-carry/meeting-carry.service.ts#meeting",
   "meeting-carry/meeting-carry.service.ts#previous",
   "meeting-carry/meeting-carry.service.ts#state",
+  "pmo-integration/pmo-integration.service.ts#(top level)",
   "qc/snags.service.ts#(top level)",
   "registers/registers.service.ts#baseSelect",
   "registers/registers.service.ts#comments",
