@@ -68,3 +68,41 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('my_day_bulk_applied', 'workflow', NULL,
         jsonb_build_object('ui_features', 'section my_day gains bulk_max_items'),
         'Bulk actions from inside the My Day page (migration 10561, C5-14, contract 0.15.10561).');
+
+-- One notifications engine: My Day bulk is a consumer. The write lives in this door of the
+-- notifications engine (own in-app rows of one kind, module/region visibility passed by the API
+-- access layer, one audit row); the My Day service never updates notifications directly.
+-- p_modules: [{"module":"sites","regions":null|[1,2]}] — null regions means all regions.
+CREATE OR REPLACE FUNCTION public.notifications_bulk_mark(p_kind text, p_ids uuid[], p_action text, p_until timestamptz, p_modules jsonb)
+RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE me uuid := public.app_actor(); n integer;
+BEGIN
+  IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_action NOT IN ('mark_read', 'snooze') THEN PERFORM public.wfe_err1('/action', 'invalid', 'action is mark_read or snooze.'); END IF;
+  IF p_action = 'snooze' AND (p_until IS NULL OR p_until <= now() OR p_until > now() + interval '1 year') THEN
+    PERFORM public.wfe_err1('/until', 'out_of_range', 'Choose a later date, within one year.');
+  END IF;
+  UPDATE public.notifications x
+     SET read_at = CASE WHEN p_action = 'mark_read' THEN coalesce(x.read_at, now()) ELSE x.read_at END,
+         snoozed_until = CASE WHEN p_action = 'snooze' THEN p_until ELSE x.snoozed_until END
+   WHERE x.user_id = me AND x.channel = 'in_app' AND x.kind = p_kind AND x.id = ANY(p_ids)
+     AND (x.module_key IS NULL OR EXISTS (
+       SELECT 1 FROM jsonb_array_elements(coalesce(p_modules, '[]'::jsonb)) m
+        WHERE m ->> 'module' = x.module_key
+          AND (m -> 'regions' = 'null'::jsonb OR x.region_id IS NULL
+               OR x.region_id = ANY (SELECT (e)::integer FROM jsonb_array_elements_text(m -> 'regions') e))));
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM public.log_audit_write('my_day_bulk', 'notification', NULL,
+    NULL, jsonb_build_object('kind', p_kind, 'action', p_action, 'requested', coalesce(array_length(p_ids,1),0), 'applied', n), NULL);
+  RETURN coalesce(n, 0);
+END $$;
+DO $$
+BEGIN
+  ALTER FUNCTION public.notifications_bulk_mark(text, uuid[], text, timestamptz, jsonb) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION public.notifications_bulk_mark(text, uuid[], text, timestamptz, jsonb) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.notifications_bulk_mark(text, uuid[], text, timestamptz, jsonb) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.notifications_bulk_mark(text, uuid[], text, timestamptz, jsonb) TO pmis_app;
+  END IF;
+END $$;

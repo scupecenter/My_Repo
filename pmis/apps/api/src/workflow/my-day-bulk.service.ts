@@ -48,21 +48,15 @@ export class MyDayBulkService {
     private readonly access: AccessService,
   ) {}
 
-  /** The same visibility as the notifications inbox: own rows, and a module/region taken away later hides the row. */
-  private async visible(me: string): Promise<Prisma.Sql> {
+  /** The same visibility as the notifications inbox, as data for the engine door: own rows, and a module/region taken away later hides the row. */
+  private async visibleModules(me: string): Promise<{ module: string; regions: number[] | null }[]> {
     const mods = await this.db.tx.$queryRaw<{ m: string }[]>(Prisma.sql`SELECT DISTINCT n.module_key AS m FROM notifications n WHERE n.user_id = ${me}::uuid AND n.module_key IS NOT NULL`);
-    const parts: Prisma.Sql[] = [Prisma.sql`n.module_key IS NULL`];
+    const out: { module: string; regions: number[] | null }[] = [];
     for (const { m } of mods) {
       const regs = await this.access.regions(m, 'view');
-      if (regs === null) parts.push(Prisma.sql`n.module_key = ${m}`);
-      else if (regs.length > 0) parts.push(Prisma.sql`(n.module_key = ${m} AND (n.region_id IS NULL OR n.region_id = ANY(${regs}::int[])))`);
+      if (regs === null || regs.length > 0) out.push({ module: m, regions: regs });
     }
-    return Prisma.sql`(${Prisma.join(parts, ' OR ')})`;
-  }
-
-  private async audit(auth: AuthContext, after: unknown): Promise<void> {
-    void auth;
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write('my_day_bulk'::text, 'notification', NULL::text, NULL::jsonb, ${JSON.stringify(after)}::jsonb, NULL)`);
+    return out;
   }
 
   async bulk(auth: AuthContext, raw: unknown): Promise<MyDayBulkResult> {
@@ -72,25 +66,24 @@ export class MyDayBulkService {
     const capRaw = Number(j[0]?.j?.sections?.my_day?.bulk_max_items);
     const cap = Number.isInteger(capRaw) && capRaw >= 1 && capRaw <= 200 ? capRaw : 50;
     if (b.ids.length > cap) throw problems.validation([{ path: '/ids', code: 'too_many', message: `At most ${cap} items in one bulk action.` }]);
-    const seen = await this.visible(me);
+    const modules = await this.visibleModules(me);
     const kind = KIND[b.box];
-    let set: Prisma.Sql;
-    if (b.action === 'mark_read') {
-      set = Prisma.sql`read_at = coalesce(read_at, now())`;
-    } else {
+    let until: string | null = null;
+    if (b.action === 'snooze') {
       // The snooze rule of the single-item call: a datetime, or a plain date (the start of that day in
-      // Tripoli time); it must be in the future and within a year.
+      // Tripoli time); the notifications door enforces future/within-a-year.
       const at = /^\d{4}-\d{2}-\d{2}$/.test(b.until as string)
         ? Prisma.sql`(${b.until as string}::date)::timestamp AT TIME ZONE 'Africa/Tripoli'`
         : Prisma.sql`${b.until as string}::timestamptz`;
-      const ok = await this.db.tx.$queryRaw<{ ok: boolean }[]>(Prisma.sql`SELECT (${at} > now() AND ${at} <= now() + interval '1 year') AS ok`);
+      const ok = await this.db.tx.$queryRaw<{ at: string; ok: boolean }[]>(Prisma.sql`SELECT ${at} AS at, (${at} > now() AND ${at} <= now() + interval '1 year') AS ok`);
       if (!ok[0]?.ok) throw new ProblemException(422, 'validation_failed', { detail: 'The snooze date must be in the future and within one year.', errors: [{ path: '/until', code: 'invalid', message: 'Choose a later date, within one year.' }] });
-      set = Prisma.sql`snoozed_until = ${at}`;
+      until = ok[0].at;
     }
-    const applied = await this.db.tx.$executeRaw(Prisma.sql`UPDATE notifications n SET ${set}
-      WHERE n.user_id = ${me}::uuid AND n.channel = 'in_app' AND n.kind = ${kind} AND n.id = ANY(${b.ids}::uuid[]) AND ${seen}`);
+    // One notifications engine: the write + audit live in notifications_bulk_mark; My Day only consumes it.
+    const rows = await this.db.tx.$queryRaw<{ n: number }[]>(
+      Prisma.sql`SELECT notifications_bulk_mark(${kind}::text, ${b.ids}::uuid[], ${b.action}::text, ${until}::timestamptz, ${JSON.stringify(modules)}::jsonb) AS n`);
+    const applied = rows[0]?.n ?? 0;
     const result: MyDayBulkResult = { box: b.box, action: b.action, requested: b.ids.length, applied, skipped: b.ids.length - applied };
-    await this.audit(auth, { ...result, ids: b.ids });
     return result;
   }
 }
