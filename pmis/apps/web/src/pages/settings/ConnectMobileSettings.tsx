@@ -730,7 +730,7 @@ function MobileReleaseCards({ settings }: { settings: ConnectMobileSettings }) {
         {release ? (
           <>
             <p className="mt-1 text-sm">{t('cmset.release_version')}: {release.version}</p>
-            <p className="mt-1 text-sm">{t('cmset.release_status')}: {release.status}</p>
+            <p className="mt-1 text-sm">{t('cmset.release_status')}: {release.scan_status}</p>
             {url ? (
               <a className="btn btn-accent mt-3 inline-block" href={url} target="_blank" rel="noreferrer">
                 {file === 'ios' ? t('cmset.release_appstore') : t('cmset.release_download')}
