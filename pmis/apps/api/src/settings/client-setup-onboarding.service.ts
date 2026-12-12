@@ -7,6 +7,8 @@ import { ProblemException } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { parseDelimited, parseJsonRows, parseXlsxRows } from './client-setup-onboarding.parse';
+import { runStagedImport } from '../imports/import-runner';
+import { clientSetupImportProfile, type ClientSetupRunJson } from './client-setup-import.profile';
 
 const reason = z.string().trim().min(3).max(1000);
 const entity = z.enum(['sites', 'users', 'companies', 'document_types']);
@@ -82,11 +84,6 @@ interface RunJson {
   version: number;
   [key: string]: unknown;
 }
-
-const csvCell = (v: unknown): string => {
-  const s = v === null || v === undefined ? '' : String(v);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 /**
  * Settings > Client Setup (contract 0.15.10870, migration 10870): migration/import of the starting data of a new
@@ -209,10 +206,14 @@ export class ClientSetupOnboardingService {
       : b.format === 'json'
         ? parseJsonRows(buf.toString('utf8'))
         : parseDelimited(buf.toString('utf8'), b.format === 'tsv' ? '\t' : ',');
-    const r = await this.db.tx.$queryRaw<{ j: RunJson }[]>(Prisma.sql`
-      SELECT client_setup_preview_run(${b.entity}::text, ${b.source_name}::text, ${b.file_name}::text, ${b.format}::text,
-        ${JSON.stringify(b.mapping)}::jsonb, ${JSON.stringify(parsed.rows)}::jsonb, ${b.reason ?? null}::text) AS j`);
-    return this.runDto(r[0]!.j);
+    // Engine unification G (10900): the preview runs through the one import runner as the client_setup_migration
+    // staging profile over the client_import_runs/rows staging tables; the door, rights and audit are unchanged.
+    const profile = clientSetupImportProfile(this.db, {
+      entity: b.entity, source_name: b.source_name, file_name: b.file_name, format: b.format,
+      mapping: b.mapping, reason: b.reason ?? null, max_rows: maxRows,
+    });
+    const { run } = await runStagedImport(profile, parsed.rows, { apply: false });
+    return this.runDto(run as RunJson);
   }
 
   /** GET /settings/client-setup/migration-import/runs */
@@ -244,9 +245,12 @@ export class ClientSetupOnboardingService {
     const runId = parse(uuidSchema, id);
     const version = parseIfMatch(ifMatch);
     const b = parse(reasonSchema, raw ?? {});
-    const r = await this.db.tx.$queryRaw<{ j: RunJson }[]>(Prisma.sql`
-      SELECT client_setup_apply_run(${runId}::uuid, ${version}::int, ${b.reason ?? null}::text) AS j`);
-    return this.runDto(r[0]!.j);
+    const run: ClientSetupRunJson = { id: runId, version };
+    const profile = clientSetupImportProfile(this.db,
+      { entity: '', source_name: '', file_name: '', format: '', mapping: {}, reason: b.reason ?? null, max_rows: 0 },
+      { version, reason: b.reason ?? null });
+    await profile.apply(run);
+    return this.runDto(run as RunJson);
   }
 
   /** POST /settings/client-setup/migration-import/runs/{id}/undo */
@@ -254,22 +258,21 @@ export class ClientSetupOnboardingService {
     await this.access.requireAdmin('settings', 'edit');
     const runId = parse(uuidSchema, id);
     const b = parse(reasonSchema, raw ?? {});
-    const r = await this.db.tx.$queryRaw<{ j: RunJson }[]>(Prisma.sql`
-      SELECT client_setup_undo_run(${runId}::uuid, ${b.reason ?? null}::text) AS j`);
-    return this.runDto(r[0]!.j);
+    const run: ClientSetupRunJson = { id: runId, version: 0 };
+    const profile = clientSetupImportProfile(this.db,
+      { entity: '', source_name: '', file_name: '', format: '', mapping: {}, reason: b.reason ?? null, max_rows: 0 },
+      { reason: b.reason ?? null });
+    await profile.undo!(run);
+    return this.runDto(run as RunJson);
   }
 
   /** GET /settings/client-setup/migration-import/runs/{id}/report.csv */
   async reportCsv(id: string): Promise<{ name: string; body: string }> {
     await this.access.requireAdmin('settings', 'view');
     const runId = parse(uuidSchema, id);
-    const r = await this.db.tx.$queryRaw<{ j: { row_no: number; source_key: string | null; action: string; status: string; errors: unknown; target_id: string | null }[] }[]>(
-      Prisma.sql`SELECT client_setup_report_rows(${runId}::uuid) AS j`);
-    const lines = ['row_no,source_key,action,status,errors,target_id'];
-    for (const row of r[0]!.j) {
-      lines.push([row.row_no, row.source_key, row.action, row.status, JSON.stringify(row.errors ?? []), row.target_id].map(csvCell).join(','));
-    }
-    return { name: `client-import-${runId}.csv`, body: `${lines.join('\r\n')}\r\n` };
+    const profile = clientSetupImportProfile(this.db,
+      { entity: '', source_name: '', file_name: '', format: '', mapping: {}, reason: null, max_rows: 0 });
+    return profile.report({ id: runId, version: 0 });
   }
 
   /** GET /settings/client-setup/commercial-checklist */
