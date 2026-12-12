@@ -3,16 +3,18 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { useContractorCompanies } from '@/api/registers';
 import { useContractorPerformance } from '@/api/settings';
+import { CompanyScoreCard } from '@/components/CompanyScoreCard';
 import { Chip, pctText } from './ContractorPerformance';
 import { CompanyRecordsBody } from './CompanyRecords';
 
-const TABS = ['overview', 'performance', 'record', 'records'] as const;
+const TABS = ['overview', 'performance', 'score', 'record', 'records'] as const;
 type Tab = (typeof TABS)[number];
 
 /**
  * One company (Companies K2): /companies/:id. Everything shown is read from records that exist: the company in the register, and its performance row (delay
  * days, snags, quality, orders, contract end) worked out by the server. Tabs are in the URL (`?tab=`). The register record (edit, drafts, approval, history)
- * stays the place to change data; the Record tab links to it. Contacts and Documents (K3) and the score, status and orders tabs (K5, K2b) mount as tabs here.
+ * stays the place to change data; the Record tab links to it. Contacts and Documents (K3) and the score (K5) mount as tabs here; the overview and
+ * performance tabs already show the contract and the orders figures, so there is no separate status or orders tab.
  */
 export function CompanyPage() {
   const { t } = useTranslation();
@@ -72,6 +74,7 @@ export function CompanyPage() {
         </section>
       )}
       {tab === 'records' && <CompanyRecordsBody id={id} />}
+      {tab === 'score' && <CompanyScoreCard partyId={id} />}
       {tab === 'record' && (
         <section className="card space-y-2 p-4" data-testid="company-record">
           <p className="text-sm">{t('company.record_note')}</p>
