@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { createHash } from 'node:crypto';
-import { DbService } from '../db/db.service';
+import { DbService, type Tx } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { limit } from '../ops/ops-limits';
 import { ProblemException, problems } from './problem';
 
@@ -63,31 +64,38 @@ export class IdempotencyService {
     }
   }
 
+  /** The store doors (migration 9461) need the signed 'idempotency' context: each call runs in its own short transaction on the plain client that opens it. */
+  private door<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('idempotency'));
+      return fn(tx);
+    });
+  }
+
   private async begin(id: string, hash: string): Promise<State> {
-    const rows = await this.db.client.$queryRaw<{ r: State }[]>`SELECT idem_begin(${id}, ${hash}, ${Date.now()}::bigint, ${ttlMs()}::bigint, ${PENDING_STALE_MS}::bigint) AS r`;
+    const rows = await this.door((tx) => tx.$queryRaw<{ r: State }[]>`SELECT idem_begin(${id}, ${hash}, ${Date.now()}::bigint, ${ttlMs()}::bigint, ${PENDING_STALE_MS}::bigint) AS r`);
     return rows[0]!.r;
   }
 
   private async get(id: string, hash: string): Promise<State> {
-    const rows = await this.db.client.$queryRaw<{ r: State }[]>`SELECT idem_get(${id}, ${hash}) AS r`;
+    const rows = await this.door((tx) => tx.$queryRaw<{ r: State }[]>`SELECT idem_get(${id}, ${hash}) AS r`);
     return rows[0]!.r;
   }
 
   private async runFirst<T>(id: string, fn: () => Promise<T>): Promise<T> {
-    const client = this.db.client;
     let result: T;
     try {
       result = await fn();
     } catch (e) {
-      await client.$executeRaw`SELECT idem_release(${id})`;
+      await this.door((tx) => tx.$executeRaw`SELECT idem_release(${id})`);
       throw e;
     }
     try {
       const json = JSON.stringify({ v: result });
-      await client.$executeRaw`SELECT idem_finish(${id}, ${json}::jsonb)`;
+      await this.door((tx) => tx.$executeRaw`SELECT idem_finish(${id}, ${json}::jsonb)`);
     } catch {
       // A result that cannot be stored is not remembered: the caller still gets it, and a replay runs again.
-      await client.$executeRaw`SELECT idem_release(${id})`;
+      await this.door((tx) => tx.$executeRaw`SELECT idem_release(${id})`);
     }
     return result;
   }
@@ -96,6 +104,6 @@ export class IdempotencyService {
   private async sweep(now: number): Promise<void> {
     if (now - this.lastSweep < 60_000) return;
     this.lastSweep = now;
-    await this.db.client.$queryRaw`SELECT idem_sweep(${now}::bigint, ${ttlMs()}::bigint, ${PENDING_STALE_MS}::bigint, ${limit('idempotency.max_entries')}::int)`;
+    await this.door((tx) => tx.$queryRaw`SELECT idem_sweep(${now}::bigint, ${ttlMs()}::bigint, ${PENDING_STALE_MS}::bigint, ${limit('idempotency.max_entries')}::int)`);
   }
 }

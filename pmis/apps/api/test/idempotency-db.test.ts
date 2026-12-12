@@ -105,6 +105,7 @@ describe('Idempotency-Key in the database', () => {
       for (let i = 0; i < 5; i++) {
         await solo.query(`INSERT INTO idempotency_keys (id, body_hash, at_ms, state, result) VALUES ($1, $2, $3, 'done', '{"v":1}'::jsonb)`, [`${user}|sweep|k${i}-${TAG}-0000`, 'a'.repeat(64), base - i * 1000]);
       }
+      await solo.query(`SELECT set_config('app.job_name', 'idempotency', false)`);
       await solo.query(`SELECT idem_sweep($1::bigint, $2::bigint, $3::bigint, 2)`, [base, 24 * 3600_000, 600_000]);
       const left = await solo.query(`SELECT id FROM idempotency_keys WHERE id LIKE $1 ORDER BY at_ms DESC`, [`${user}|sweep|%`]);
       expect(left.rows.map((r) => r.id.split('|')[2].slice(0, 2))).toContain('k0');
@@ -113,5 +114,10 @@ describe('Idempotency-Key in the database', () => {
     } finally {
       await solo.end();
     }
+  });
+  it('9461: a session without the signed idempotency context cannot reach the store doors', async () => {
+    const client = db.client;
+    await expect(client.$queryRaw`SELECT idem_get(${'z'.repeat(12)}, ${'a'.repeat(64)})`).rejects.toThrow(/idempotency context is required/);
+    await expect(client.$executeRaw`SELECT idem_release(${'z'.repeat(12)})`).rejects.toThrow(/idempotency context is required/);
   });
 });
