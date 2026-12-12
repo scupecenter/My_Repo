@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveAsk } from '../src/ask/ask-intents';
-import { citationsOf, loadAiInterface, recordHref, verifyCitations } from '../src/ask/ai-interface';
+import { citationsOf, loadAiInterface, recordHref, redactSensitive, verifyCitations } from '../src/ask/ai-interface';
 
 describe('Ask unification (AI/Ask independence)', () => {
   it('remainder strips every engine keyword occurrence, including digest (ISO-DEEP-E-PROB-14 carry)', () => {
@@ -19,6 +19,14 @@ describe('Ask unification (AI/Ask independence)', () => {
     expect(v.text).toContain('[company:c1]');
     expect(v.text).not.toContain('secret');
     expect(v.removed).toEqual(['[company:secret]']);
+  });
+  it('redaction masks emails, phones, IBANs, card runs and long tokens by pattern', () => {
+    const out = redactSensitive('mail a.b@example.com call +218 91 234 5678 iban LY83 0020 1234 5678 9012 3456 card 4111 1111 1111 1111 tok abcdefghijklmnopqrstuvwxyz0123456789 site GM117');
+    expect(out).not.toContain('example.com');
+    expect(out).not.toContain('234 5678');
+    expect(out).not.toContain('4111');
+    expect(out).not.toContain('abcdefghijklmnopqrstuvwxyz');
+    expect(out).toContain('GM117');
   });
   it('the AiInterface is graceful while the AI carrier is absent', async () => {
     await expect(loadAiInterface(null)).resolves.toBeNull();

@@ -16,7 +16,7 @@ import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
 import { callModel, modelPayload, type GeneratedQuery } from './ask-model';
-import { citationsOf, loadAiInterface, sourcesOf, verifyCitations, type AskSource } from './ai-interface';
+import { citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AskSource } from './ai-interface';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
@@ -346,10 +346,10 @@ export class AskService {
     if (cfg.answer_language === 'en') lines.push('Answer in English.');
     if (cfg.system_prompt_extra.trim()) lines.push(cfg.system_prompt_extra.trim());
     for (const r of read.records) {
-      lines.push(`Record ${r.kind} "${r.display}" (id ${r.id}):`);
-      for (const field of r.fields) lines.push(`- ${field.code}: ${field.value ?? ''}`);
+      lines.push(`Record ${r.kind} "${redactSensitive(r.display)}" (id ${r.id}):`);
+      for (const field of r.fields) lines.push(`- ${field.code}: ${redactSensitive(String(field.value ?? ''))}`);
     }
-    lines.push(`Question: ${question}`);
+    lines.push(`Question: ${redactSensitive(question)}`);
     const reply = await ai.runFeature('ask', lines.join('\n'));
     const verified = requireCitations ? verifyCitations(reply.text, sources).text : reply.text;
     await audit('ai', sources.length);

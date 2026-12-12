@@ -120,3 +120,17 @@ export function verifyCitations(
     .trim();
   return { text: cleaned, removed };
 }
+
+/**
+ * Pattern redaction before any record text reaches a model prompt: emails, phone numbers,
+ * IBANs, payment-card-like digit runs and long opaque tokens are masked server-side, so a
+ * field value can never carry them into the prompt verbatim. Deterministic and pure.
+ */
+export function redactSensitive(text: string): string {
+  return text
+    .replace(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/g, '[email]')
+    .replace(/\b[A-Z]{2}\d{2}(?:[ ]?[A-Z0-9]{4}){3,7}(?:[ ]?[A-Z0-9]{1,3})?\b/g, '[iban]')
+    .replace(/\b(?:\d[ -]?){13,19}\b/g, '[number]')
+    .replace(/\b(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b/g, '[token]')
+    .replace(/(?:\+?\d[\d ()-]{7,}\d)/g, (m) => (m.replace(/\D/g, '').length >= 9 ? '[phone]' : m));
+}
