@@ -3,7 +3,7 @@ import { randomBytes } from 'node:crypto';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { adminApi, startApp, superDbDocs } from './helpers';
-import { PDF, PNG, jpegWithExif } from './doc-helpers';
+import { PDF, PNG, jpegWithExif, slots, upload } from './doc-helpers';
 import { G, PROC, post, recPath, regCell } from './reg-helpers';
 import { Actor, actor, makeSite, makeTask, setCell } from './wf-helpers';
 
@@ -491,5 +491,35 @@ describe('Q132: QC snag photos', () => {
     expect(up.body.photo_rules.formats).toEqual(['JPG', 'HEIC']);
     expect((await adminApiCall.call('patch', `/snag-types/${snagType}`, { is_active: true, reason: 'stale' }, { 'If-Match': `"${cur.version}"` })).status).toBe(412);
     expect((await q(`SELECT 1 FROM audit_log WHERE action = 'snag_type_update' AND entity_id = $1`, [snagType]))).toHaveLength(1);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------------------------- DL-10
+describe('DL-10: acceptance documents and QC photos stay apart', () => {
+  it('an acceptance document uploaded to the PAC task never closes the open snag, and QC photos on the snag never move the PAC task', async () => {
+    const { e, a, site } = await snagTeam();
+    const pac = await makeTask(db, site, 'B13', 'entry', { actualDate: '2026-01-05' });
+    await setCell(db, 'B13', R, 'entry', { user: [e.user.id] });
+    const inspector = await actor(app, db, { level: 'entry', regions: [R], grants: G('quality', 'view', 'create') });
+    const id = (await inspector.api.call('post', `/sites/${site.id}/snags`, { snag_type_id: snagType, task_id: pac, title: 'Guard: paint missing', severity: 'MAJOR' })).body.id as string;
+    const taskState = async () => (await q<{ state: string }>(`SELECT state::text AS state FROM task_instances WHERE id = $1`, [pac]))[0]!.state;
+    expect(await taskState()).toBe('entry');
+
+    // the acceptance document goes through the task slot (the task workflow); the snag stays open and still blocks
+    const slot = (await slots(e.api, pac))[0];
+    expect(slot).toBeDefined();
+    const up = await upload(e.api, pac, slot!.id, PDF, 'acceptance.pdf', { type: 'application/pdf' });
+    expect(up.status).toBe(201);
+    expect((await snag(a, id)).state).toBe('open');
+    expect((await e.api.call('get', `/sites/${site.id}`)).body.counts.open_snags).toBe(1);
+    expect((await e.api.call('get', `/tasks/${pac}`)).body.lock_reasons).toEqual([expect.objectContaining({ kind: 'open_snags', ref_code: 'CW', count: 1 })]);
+
+    // QC photos go through the snag, and the task keeps its state: photos never close a task
+    expect((await photo(e, id, jpegWithExif(null), 'wide')).status).toBe(201);
+    expect((await photo(e, id, jpegWithExif(null), 'close')).status).toBe(201);
+    expect(await taskState()).toBe('entry');
+    expect((await snag(e, id)).state).toBe('open');
+    // a QC photo cannot be sent to the task slot path and a task file cannot be sent to the snag path as a closure: the snag closes only by its own submit and L2 approval
+    expect((await q(`SELECT 1 FROM snag_photos WHERE snag_id = $1`, [id])).length).toBe(2);
   });
 });
