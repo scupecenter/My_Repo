@@ -128,8 +128,7 @@ BEGIN
   VALUES (p_driver, ep, bk, rg, ld, why, uid) RETURNING id INTO rid;
   FOR adm IN SELECT DISTINCT x.id FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
              JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' AND x.deleted_at IS NULL WHERE x.id <> uid ORDER BY x.id LOOP
-    INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-    VALUES (adm, 'in_app', 'assignment_request', left('Storage driver: ' || p_driver || ' requested', 200),
+    PERFORM public.notify_emit(ARRAY[adm], 'assignment_request', left('Storage driver: ' || p_driver || ' requested', 200),
       left(u.display_name || ' asks to switch file storage to ' || p_driver || E'.\n' || why, 2000), '/admin/settings/documents/storage');
   END LOOP;
   PERFORM public.log_audit_write('storage_driver_requested', 'storage_driver_change_request', rid::text, NULL,
@@ -176,8 +175,7 @@ BEGIN
   IF r.status <> 'pending' THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'Only a pending request can be marked applied.')); END IF;
   IF r.requested_by = a THEN PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The requester may not mark an own request applied.')); END IF;
   UPDATE public.storage_driver_change_requests SET status = 'applied', applied_by = a, applied_at = now(), decision_reason = why, row_version = row_version + 1 WHERE id = p_id;
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-  VALUES (r.requested_by, 'in_app', 'assignment_request', left('Storage driver: request applied', 200),
+  PERFORM public.notify_emit(ARRAY[r.requested_by], 'assignment_request', left('Storage driver: request applied', 200),
     left('Your request to switch file storage to ' || r.requested_driver || ' was applied by the installer.', 2000), '/admin/settings/documents/storage');
   PERFORM public.log_audit_write('storage_driver_applied', 'storage_driver_change_request', p_id::text,
     jsonb_build_object('status', 'pending'), jsonb_build_object('status', 'applied', 'requested_driver', r.requested_driver), why);
