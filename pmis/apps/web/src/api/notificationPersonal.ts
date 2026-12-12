@@ -2,7 +2,10 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
 /** Contract 0.15.531: personal notification settings. Own row only; the database re-checks everything. */
-export interface NotificationTypePref { code: string; label_en: string; label_ar: string; kind: string; category: string; mandatory: boolean; in_app: boolean; email: boolean }
+export const NOTIFICATION_CHANNELS = ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat'] as const;
+export type NotificationChannelKey = (typeof NOTIFICATION_CHANNELS)[number];
+export interface NotificationTypePref { code: string; label_en: string; label_ar: string; kind: string; category: string; mandatory: boolean; in_app: boolean; email: boolean; channels?: Record<string, boolean> }
+export interface CustomChannelPref { key: string; label_en: string; label_ar: string; enabled: boolean }
 export interface NotificationDnd { enabled: boolean; start: number; end: number; days: number[]; timezone: string | null; effective_timezone: string }
 export type PersonalChannel = 'whatsapp' | 'sms';
 export type DigestFrequency = 'default' | 'daily' | 'weekly' | 'off';
@@ -10,6 +13,8 @@ export interface NotificationPrefs {
   version: number; digest_frequency?: DigestFrequency; types: NotificationTypePref[]; dnd: NotificationDnd; snooze_until: string | null; quiet_now: boolean;
   /** 0.15.4039: the messenger channels this person does not want on their own phone, and the channels the organisation sends to the recipient on. */
   channel_optout?: PersonalChannel[]; recipient_channels?: PersonalChannel[];
+  /** 0.15.9630: admin-defined channels, extra personal-choice columns. */
+  custom_channels?: CustomChannelPref[];
   org: { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number };
 }
 export interface NotificationDecision { id: number; kind: string; channel: string; reason: 'type_off' | 'duplicate' | 'quiet_mail'; title: string | null; link: string | null; created_at: string }
@@ -17,7 +22,7 @@ export interface NotificationPersonalSettings { allow_personal: boolean; allow_d
 export interface NotificationPrefsInput {
   digest_frequency?: DigestFrequency;
   channel_optout?: PersonalChannel[];
-  types?: Record<string, { in_app?: boolean; email?: boolean }>;
+  types?: Record<string, Record<string, boolean>>;
   dnd?: { enabled?: boolean; start?: number; end?: number; days?: number[]; timezone?: string | null };
 }
 

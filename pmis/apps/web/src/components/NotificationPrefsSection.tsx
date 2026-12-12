@@ -2,7 +2,7 @@ import { BellOff } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
-  type DigestFrequency, type NotificationPrefs, type PersonalChannel, useMyNotificationDecisions, useMyNotificationPrefs, useSaveNotificationPrefs, useSnoozeNotifications, useTestNotification,
+  NOTIFICATION_CHANNELS, type DigestFrequency, type NotificationPrefs, type PersonalChannel, useMyNotificationDecisions, useMyNotificationPrefs, useSaveNotificationPrefs, useSnoozeNotifications, useTestNotification,
 } from '@/api/notificationPersonal';
 import { errText } from '@/components/FormDialog';
 import { ErrorState, LoadingSkeleton } from '@/components/States';
@@ -15,15 +15,17 @@ const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0
 const minutes = (v: string): number => { const [h, m] = v.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
 const dayName = (d: number, lang: string): string => new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + d)));
 
-type Draft = { optout: string[]; types: Record<string, { in_app: boolean; email: boolean }>; dnd: { enabled: boolean; start: string; end: string; days: number[]; timezone: string } };
+type Draft = { optout: string[]; types: Record<string, Record<string, boolean>>; dnd: { enabled: boolean; start: string; end: string; days: number[]; timezone: string } };
+const channelKeys = (p: NotificationPrefs): string[] => [...NOTIFICATION_CHANNELS, ...(p.custom_channels ?? []).map((x) => x.key)];
 const fromPrefs = (p: NotificationPrefs): Draft => ({
   optout: [...(p.channel_optout ?? [])].sort(),
-  types: Object.fromEntries(p.types.map((x) => [x.code, { in_app: x.in_app, email: x.email }])),
+  types: Object.fromEntries(p.types.map((x) => [x.code, Object.fromEntries(channelKeys(p).map((ch) => [ch, x.channels?.[ch] ?? (ch === 'in_app' ? x.in_app : ch === 'email' ? x.email : true)]))])),
   dnd: { enabled: p.dnd.enabled, start: hhmm(p.dnd.start), end: hhmm(p.dnd.end), days: p.dnd.days, timezone: p.dnd.timezone ?? '' },
 });
 
 /**
- * Profile > Notifications (item 4 and item 7 of the 2026-11-27 batch, contract 0.15.531): which notification types reach my bell and my e-mail, a scheduled
+ * Profile > Notifications (item 4 and item 7 of the 2026-11-27 batch, contract 0.15.531; every channel since 0.15.9630): which notification types reach me on
+ * each channel (bell, e-mail, SMS, WhatsApp, Telegram, web push, webhook, chat and admin-defined channels), a scheduled
  * do-not-disturb, a snooze, a test button and the notices my own settings held back. A mandatory type is always on. Quiet time holds e-mail and device alerts,
  * never the bell. The administrator's switches (Settings > Alerts > Policy) can turn the personal layer off.
  */
@@ -51,11 +53,16 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
   const recipientCh = p.recipient_channels ?? [];
   const body = () => ({
     ...(recipientCh.length || (p.channel_optout ?? []).length ? { channel_optout: draft.optout.filter((c): c is PersonalChannel => c === 'whatsapp' || c === 'sms') } : {}),
-    types: Object.fromEntries(p.types.filter((x) => !x.mandatory).map((x) => [x.code, draft.types[x.code] ?? { in_app: true, email: true }])),
+    types: Object.fromEntries(p.types.filter((x) => !x.mandatory).map((x) => [x.code, draft.types[x.code] ?? {}])),
     dnd: { enabled: draft.dnd.enabled, start: minutes(draft.dnd.start), end: minutes(draft.dnd.end), days: draft.dnd.days, timezone: draft.dnd.timezone === '' ? null : draft.dnd.timezone },
   });
   const doSave = (done?: (ok: boolean) => void) => save.mutate({ version: p.version, body: body() }, { onSuccess: () => { toast(t('profile.saved')); done?.(true); }, onError: () => done?.(false) });
-  const setCh = (code: string, ch: 'in_app' | 'email', v: boolean) => setDraft({ ...draft, types: { ...draft.types, [code]: { ...(draft.types[code] ?? { in_app: true, email: true }), [ch]: v } } });
+  const cols = channelKeys(p);
+  const colLabel = (ch: string): string => {
+    const custom = (p.custom_channels ?? []).find((x) => x.key === ch);
+    return custom ? (ar ? custom.label_ar : custom.label_en) : t(`np.ch_${ch}`);
+  };
+  const setCh = (code: string, ch: string, v: boolean) => setDraft({ ...draft, types: { ...draft.types, [code]: { ...(draft.types[code] ?? {}), [ch]: v } } });
   const setDnd = (patch: Partial<Draft['dnd']>) => setDraft({ ...draft, dnd: { ...draft.dnd, ...patch } });
   const hold = (hours: number | 'tomorrow') => {
     const d = new Date();
@@ -74,16 +81,16 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="npp-types">
-          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th><th className="p-2">{t('np.ch_in_app')}</th><th className="p-2">{t('np.ch_email')}</th></tr></thead>
+          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th>{cols.map((ch) => <th key={ch} className="p-2">{colLabel(ch)}</th>)}</tr></thead>
           <tbody>
             {groups.map((g) => (
-              <PrefGroup key={g} title={t(`np.cat_${g}`)}>
+              <PrefGroup key={g} title={t(`np.cat_${g}`)} span={cols.length + 1}>
                 {p.types.filter((x) => x.category === g).map((x) => (
                   <tr key={x.code} className="border-t border-line" data-testid={`npp-row-${x.code}`}>
                     <td className="p-2">{ar ? x.label_ar : x.label_en}{x.mandatory && <span className="ms-2 text-xs text-mute">{t('np.locked')}</span>}</td>
-                    {(['in_app', 'email'] as const).map((ch) => (
+                    {cols.map((ch) => (
                       <td key={ch} className="p-2 text-center">
-                        <input type="checkbox" aria-label={`${ar ? x.label_ar : x.label_en} ${t(`np.ch_${ch}`)}`} data-testid={`npp-ch-${x.code}-${ch}`} disabled={off || x.mandatory}
+                        <input type="checkbox" aria-label={`${ar ? x.label_ar : x.label_en} ${colLabel(ch)}`} data-testid={`npp-ch-${x.code}-${ch}`} disabled={off || x.mandatory}
                           checked={x.mandatory ? true : (draft.types[x.code]?.[ch] ?? true)} onChange={(e) => setCh(x.code, ch, e.target.checked)} />
                       </td>))}
                   </tr>))}
@@ -166,6 +173,6 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
   );
 }
 
-function PrefGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (<><tr className="bg-card2"><td colSpan={3} className="p-2 text-xs font-bold text-mute">{title}</td></tr>{children}</>);
+function PrefGroup({ title, span, children }: { title: string; span: number; children: React.ReactNode }) {
+  return (<><tr className="bg-card2"><td colSpan={span} className="p-2 text-xs font-bold text-mute">{title}</td></tr>{children}</>);
 }

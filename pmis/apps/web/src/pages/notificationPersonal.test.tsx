@@ -18,6 +18,13 @@ describe('Profile > Notifications (personal layer)', () => {
       const sec1 = await screen.findByTestId('npp-ch-security_alert-email', {}, { timeout: 10000 });
       expect((sec1 as HTMLInputElement).checked).toBe(true);
       expect((sec1 as HTMLInputElement).disabled).toBe(true);
+      // every channel has its own column (9630), and a mandatory type is locked on all of them
+      for (const ch of ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat']) {
+        const box = screen.getByTestId(`npp-ch-security_alert-${ch}`) as HTMLInputElement;
+        expect(box.checked).toBe(true);
+        expect(box.disabled).toBe(true);
+        expect(screen.getByTestId(`npp-ch-task_assigned-${ch}`)).toBeTruthy();
+      }
       // turn one type's e-mail off, switch the schedule on, save
       // The mock keeps its state between the two runs, so nothing here depends on the order: read each box first, flip it, and expect the opposite once saved.
       const ch = locale === 'en' ? 'email' : 'in_app';
@@ -45,6 +52,20 @@ describe('Profile > Notifications (personal layer)', () => {
       expect(screen.getByTestId('npp-held-none')).toBeTruthy();
     }, 45_000);
   }
+
+  it('a per-type choice on a channel beyond bell/e-mail is saved and read back (9630)', async () => {
+    await signIn('pm');
+    const user = userEvent.setup();
+    renderApp(<App />, { route: '/profile', locale: 'en' });
+    const box = await screen.findByTestId('npp-ch-approval_due-whatsapp', {}, { timeout: 10000 }) as HTMLInputElement;
+    const before = box.checked;
+    await user.click(box);
+    await user.click(screen.getByTestId('npp-save'));
+    await waitFor(() => expect((screen.getByTestId('npp-save') as HTMLButtonElement).disabled).toBe(true), { timeout: 10000 });
+    expect((screen.getByTestId('npp-ch-approval_due-whatsapp') as HTMLInputElement).checked).toBe(!before);
+    const prefs = await api.get<{ types: { code: string; channels: Record<string, boolean> }[] }>('/me/notification-prefs');
+    expect(prefs.types.find((x) => x.code === 'approval_due')!.channels.whatsapp).toBe(!before);
+  }, 45_000);
 
   it('my phone: the opt-out shows only when the organisation sends to the recipient, and is saved for me', async () => {
     await signIn('pm');

@@ -9,7 +9,11 @@ import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
 
-const typeChoice = z.object({ in_app: z.boolean().optional(), email: z.boolean().optional() }).strict();
+// 9630: the per-type choice covers every channel (the eight of the matrix plus admin-defined custom_*).
+const typeChoice = z.record(
+  z.string().regex(/^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$/),
+  z.boolean(),
+);
 const prefsSchema = z
   .object({
     types: z.record(z.string().min(1).max(80), typeChoice).optional(),

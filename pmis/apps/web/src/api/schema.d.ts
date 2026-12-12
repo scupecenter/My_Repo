@@ -19840,6 +19840,10 @@ export interface components {
                 mandatory: boolean;
                 in_app: boolean;
                 email: boolean;
+                /** @description The choice for every channel (0.15.9630), custom_* included; default on. */
+                channels?: {
+                    [key: string]: boolean;
+                };
             }[];
             dnd: {
                 enabled: boolean;
@@ -19853,6 +19857,13 @@ export interface components {
             snooze_until: string | null;
             quiet_now: boolean;
             channel_optout?: ("whatsapp" | "sms")[];
+            /** @description Admin-defined channels (0.15.9630), extra personal-choice columns with their labels. */
+            custom_channels?: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+                enabled: boolean;
+            }[];
             /** @description Channels the organisation sends to the recipient on. */
             recipient_channels?: ("whatsapp" | "sms")[];
             org: {
@@ -36162,10 +36173,10 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     digest_frequency?: "default" | "daily" | "weekly" | "off";
+                    /** @description Per type code, the caller's choice per channel (0.15.9630): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused. */
                     types?: {
                         [key: string]: {
-                            in_app?: boolean;
-                            email?: boolean;
+                            [key: string]: boolean;
                         };
                     };
                     /** @description Channels the person does not want on their own phone (0.15.4039). */

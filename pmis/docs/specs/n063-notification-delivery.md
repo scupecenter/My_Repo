@@ -92,3 +92,23 @@ store of the central notifications unit, read through its registry and governed 
 matrix, personal preferences and the one quiet test (`notif_user_quiet`). No module keeps a second
 channel, opt-in, preference or delivery store, and every notice enters through `notify_emit` /
 `notify()`. Notifications are a separate central unit, not part of Connect.
+
+
+## Personal choice for every channel (2026-12-12, migration 9630, contract 0.15.9630)
+
+The per-type personal choice (0583, bell and e-mail only) now covers every channel: in_app, email,
+sms, whatsapp, telegram, web_push, webhook, chat and every admin-defined custom_* channel, stored
+in the same `notification_user_prefs.types` object (no second store). Profile > Notifications shows
+one column per channel (custom columns carry the administrator's ar/en labels from the definition);
+the administrator still only chooses, activates and adds data in settings, the person chooses for
+themselves. A mandatory type is locked on every channel and never stored; quiet hours, snooze and
+digest are unchanged; the whole-channel phone opt-out (4039) still applies on top.
+
+Enforcement where delivery is to the person: the bell/e-mail gate (0583, already generic per channel
+key), WhatsApp/SMS to the recipient at enqueue and again at claim, and web push in `push_due`, all
+through the one test `notif_personal_channel_on`. Telegram, webhook, chat and custom_* are
+organisation destinations governed by the admin matrix; a personal value for them is stored and
+shown but never blocks an organisation destination. The claim door again claims recipient rows
+(`destination_id IS NULL`), which the 9627 claim lost, keeping the custom definition column.
+Tests: `apps/api/test/notification-personal-channels.test.ts`, web personal test (all columns,
+mandatory locked, WhatsApp choice saved and read back).
