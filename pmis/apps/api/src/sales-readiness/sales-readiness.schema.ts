@@ -72,6 +72,7 @@ export const salesReadinessStatusSchema = z
       completed_at: z.string().nullable(),
       required_done: z.boolean(),
       required_steps: z.array(z.string()),
+      consumed_settings: z.record(z.string(), z.unknown().nullable()).optional(),
       project_limit: z.null(),
     }),
     backups: z.object({

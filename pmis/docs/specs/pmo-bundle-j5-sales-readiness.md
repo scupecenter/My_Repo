@@ -153,3 +153,6 @@ in `docs/ops/data-reset.md`; `log_audit_chain_seq` in `logs.service.ts`). The se
 kinds are int, int_list and bool only (`admin_save_system_values` rejects the rest), which is why
 the default SLA plan lives on the installation row. The M365 SSO/SCIM preset is migration 8109 on
 main. GitHub code search returned 403 during the review and was not retried.
+
+
+Engine unification (package D): the wizard is a consumer only — branding/trial values live in #4024 (`client.branding`, `client.trial`), checklist/import in #4025 (`client_setup.commercial_checklist`, `client_setup.migration_import`), backup drive settings in 8860 (`backup.*`). `setup_status()` reads them as `consumed_settings` (null until the owner merges); branding/backup steps store status only, never a choice copy. Merge after #4024/#4025 for those reads to populate; no duplicate store is created here.

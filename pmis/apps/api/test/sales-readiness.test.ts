@@ -75,7 +75,7 @@ const statusSample = {
   setup: {
     steps: [
       { step: "domain", status: "done", choice: "pmis.acme.example", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
-      { step: "branding", status: "done", choice: "Acme PMIS", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
+      { step: "branding", status: "done", choice: null, detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
       { step: "identity", status: "done", choice: "m365_sso", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
       { step: "mfa", status: "done", choice: "enforced", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
       { step: "license", status: "done", choice: "activated", detail: null, updated_at: "2026-12-11T00:00:00.000Z" },
@@ -84,6 +84,7 @@ const statusSample = {
     completed_at: null,
     required_done: true,
     required_steps: ["domain", "branding", "identity", "mfa"],
+    consumed_settings: { client_branding: null, client_trial: null, commercial_checklist: null, migration_import: null, backup_drive_upload_enabled: null, backup_drive_keep_copies: null },
     project_limit: null,
   },
   backups: {
@@ -177,6 +178,9 @@ describe("sales readiness (PMO bundle J-5)", () => {
     expect(sql).toContain("setup_complete(");
     expect(svc).toContain("setup_record_step(");
     expect(svc).toContain("setup_complete(");
+    expect(sql).toContain("client.branding");
+    expect(sql).toContain("client_setup.commercial_checklist");
+    expect(sql).toContain("backup.drive_upload_enabled");
   });
 
   it("backup/restore builds on the existing server backup and the restore needs a fresh backup first", () => {

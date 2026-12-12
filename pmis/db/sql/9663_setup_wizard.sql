@@ -61,6 +61,17 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'required_done', (SELECT count(*) = 4 FROM public.installation_setup_steps
       WHERE step IN ('domain', 'branding', 'identity', 'mfa') AND status = 'done'),
     'required_steps', '["domain", "branding", "identity", "mfa"]'::jsonb,
+    -- Consumer boundary (engine unification D): branding/trial/checklist/import/backup values live
+    -- only in their owner settings (#4024 client.branding/client.trial, #4025
+    -- client_setup.commercial_checklist/client_setup.migration_import, 8860 backup.*); the wizard
+    -- reads them here and stores no copy (null = owner not merged yet, never invented).
+    'consumed_settings', jsonb_build_object(
+      'client_branding', (SELECT value FROM public.settings WHERE key = 'client.branding'),
+      'client_trial', (SELECT value FROM public.settings WHERE key = 'client.trial'),
+      'commercial_checklist', (SELECT value FROM public.settings WHERE key = 'client_setup.commercial_checklist'),
+      'migration_import', (SELECT value FROM public.settings WHERE key = 'client_setup.migration_import'),
+      'backup_drive_upload_enabled', (SELECT value FROM public.settings WHERE key = 'backup.drive_upload_enabled'),
+      'backup_drive_keep_copies', (SELECT value FROM public.settings WHERE key = 'backup.drive_keep_copies')),
     'project_limit', NULL)
   FROM public.installation i WHERE i.id = 1
 $$;
@@ -81,6 +92,8 @@ BEGIN
     PERFORM public.wf_err('validation', jsonb_build_object('detail', 'A reason is needed.'));
   END IF;
   PERFORM public.calc_require_admin('admin.settings', true);
+  -- Branding/backup choices are owned by Client Setup / backup settings; store status only.
+  IF p_step IN ('branding', 'backup') THEN p_choice := NULL; END IF;
   INSERT INTO public.installation_setup_steps (step, status, choice, detail, updated_by)
   VALUES (p_step, p_status, nullif(btrim(coalesce(p_choice, '')), ''), nullif(btrim(coalesce(p_detail, '')), ''), public.app_actor())
   ON CONFLICT (step) DO UPDATE SET status = EXCLUDED.status, choice = EXCLUDED.choice,
