@@ -28,7 +28,7 @@
 --      convention): benefit_reviews.benefit_id, source field next_review_date, target field next_review_date, so an approved review
 --      proposes the benefit's next review date once an admin enables it in Settings > Link triggers. The link_triggers schema permits
 --      the seed: its foreign key points at the register_links row written in point 6 and enabled defaults to false.
---   5. The PMO type is a setting, not a hard-coded type and not a feature gate: system_values group `pmo`, key pmo.type, kind `enum`
+--   5. The PMO type is a setting, not a hard-coded type and not a feature gate: owned solely by #3865; no copy here
 --      (Supportive, Controlling, Directive, Strategic; default Controlling). Every feature and every setting stays available in every type.
 --      The guarded writer admin_save_system_values gains the `enum` kind (membership in the listed values); the catalogue is patched in place
 --      from its own live body (the 8860 pattern). The same group carries the two consumed BRM plan settings, read by
@@ -351,9 +351,9 @@ SELECT 'benefit_reviews', 'benefit_id', 'next_review_date', 'next_review_date', 
 ON CONFLICT (register_key, field_code, target_field) DO NOTHING;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 7. The PMO type setting: system_values group `pmo`, key pmo.type, kind `enum`. The default (Controlling) is the value in
---    force before, so nothing changes until an admin saves. The writer gains the `enum` kind (membership in the listed
---    values); the catalogue is patched in place from its own live body (the 8860 pattern).
+-- 7. BRM settings only (cadence, plan required). The PMO type is owned solely by #3865 (9629: seed + pmo_type_set);
+--    this branch neither seeds, stores, enumerates nor writes it, and benefit governance reads it there. The catalogue
+--    is patched in place from its own live body (the 8860 pattern).
 -- ---------------------------------------------------------------------------------------------------------------------
 DO $$
 DECLARE def text; add_rows text;
@@ -361,7 +361,6 @@ BEGIN
   def := pg_get_functiondef('public.system_values_catalogue()'::regprocedure);
   IF position('"group": "pmo"' IN def) > 0 THEN RETURN; END IF;
   add_rows := '
-    {"group": "pmo", "key": "pmo.type", "kind": "enum", "values": ["Supportive", "Controlling", "Directive", "Strategic"], "default": "Controlling"},
     {"group": "pmo", "key": "pmo.benefit_review_cadence_months", "kind": "int", "min": 1, "max": 36, "default": 3},
     {"group": "pmo", "key": "pmo.benefit_plan_required", "kind": "bool", "default": false}
   ]';

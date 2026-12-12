@@ -66,26 +66,10 @@ describe('System values, timing (Settings > Data)', () => {
   });
 });
 
-describe('System values, PMO type (Settings > Data)', () => {
-  it('starts at Controlling and saves a change with a reason', async () => {
-    await signIn('pm');
-    const u = userEvent.setup();
-    open();
-    const f = await screen.findByTestId('sv-pmo_type');
-    expect(f).toHaveValue('Controlling');
-    await u.selectOptions(f, 'Strategic');
-    expect(screen.getByTestId('sv-pmo-save')).toBeEnabled();
-    await u.click(screen.getByTestId('sv-pmo-save'));
-    await u.type(await screen.findByTestId('sv-pmo-dialog-reason'), 'Strategic PMO');
-    await u.click(screen.getByTestId('sv-pmo-dialog-submit'));
-    await waitFor(() => expect(screen.getByTestId('sv-pmo_type')).toHaveValue('Strategic'));
-    const cfg = await api.get<{ version: number; items: { key: string; value: unknown; is_set: boolean }[] }>('/settings/system-values/pmo');
-    expect(cfg.items.find((i) => i.key === 'pmo.type')).toMatchObject({ value: 'Strategic', is_set: true });
-  }, T);
-
-  it('checks the PMO type against the listed values', () => {
-    const it = { key: 'pmo.type', kind: 'enum' as const, values: ['Supportive', 'Controlling', 'Directive', 'Strategic'], default: 'Controlling', value: 'Controlling', is_set: false };
-    expect(itemInvalid(it, 'Strategic')).toBe(false);
-    expect(itemInvalid(it, 'Bogus')).toBe(true);
+describe('System values enum kind', () => {
+  it('checks an enum value against the listed values', () => {
+    const it = { key: 'example.choice', kind: 'enum' as const, values: ['alpha', 'beta'], default: 'alpha', value: 'alpha', is_set: false };
+    expect(itemInvalid(it, 'beta')).toBe(false);
+    expect(itemInvalid(it, 'gamma')).toBe(true);
   });
 });

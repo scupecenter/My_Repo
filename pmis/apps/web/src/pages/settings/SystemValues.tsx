@@ -63,7 +63,7 @@ function Group({ group }: { group: string }) {
               ) : it.kind === "enum" ? (
                 <select dir="ltr" className="input mt-1 w-56" aria-invalid={invalid || undefined} data-testid={`sv-${k}`}
                   value={typeof cur === "string" ? cur : ""} onChange={(e) => setDraft({ ...draft, [it.key]: e.target.value })}>
-                  {(it.values ?? []).map((v) => <option key={v} value={v}>{t(`systemValues.pmo_type_${v}`)}</option>)}
+                  {(it.values ?? []).map((v) => <option key={v} value={v}>{v}</option>)}
                 </select>
               ) : (
                 <input type="number" dir="ltr" className="input mt-1 w-32" min={it.min} max={it.max} step={1} aria-invalid={invalid || undefined} data-testid={`sv-${k}`}

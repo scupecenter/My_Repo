@@ -142,7 +142,6 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
   { group: 'backup', key: 'backup.drive_upload_enabled', kind: 'bool', default: false },
   { group: 'backup', key: 'backup.drive_keep_copies', kind: 'int', min: 1, max: 60, default: 7 },
-  { group: 'pmo', key: 'pmo.type', kind: 'enum', values: ['Supportive', 'Controlling', 'Directive', 'Strategic'], default: 'Controlling' },
   { group: 'pmo', key: 'pmo.benefit_review_cadence_months', kind: 'int', min: 1, max: 36, default: 3 },
   { group: 'pmo', key: 'pmo.benefit_plan_required', kind: 'bool', default: false },
 ];

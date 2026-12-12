@@ -72,7 +72,7 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
   chain.
 
 ### 4. Settings — the PMO type
-- System values group `pmo`, key `pmo.type`, kind `enum` (Supportive, Controlling, Directive, Strategic; default Controlling). The
+- PMO type: consumer only — #3865 (9629) is the sole seed/write/enum owner; BRM exposes no type copy. The
   default is the value in force before, so nothing changes until an admin saves. Edited in Settings > Data > System values
   (System Admin or a delegate of `admin.settings` edit for all regions, reason, If-Match, audit `system_values_update`).
 - The guarded writer `admin_save_system_values` gains the `enum` kind (the value must be one of the listed values); the catalogue is

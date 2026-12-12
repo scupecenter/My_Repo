@@ -27,7 +27,7 @@ import { actor } from "./wf-helpers";
  * Migration 9628 (PMO-11): Benefits Realization Management. Two registers on the generic framework (contractors/quality pattern of
  * registers-catalog.test.ts): benefits_realization (owner, baseline, target, plan, status, portfolio code, closure follow-up) and
  * benefit_reviews (post-closure follow-up reviews linked to a benefit). The dependency map is three declared register_links; the PMO
- * type is the pmo.type system value (enum, default Controlling). Region 2, same advisory lock as the catalog suite.
+ * PMO type is owned by #3865; BRM is a consumer with no type copy. Region 2, same advisory lock as the catalog suite.
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -446,34 +446,12 @@ describe("benefit review uniqueness and the seeded link trigger", () => {
   });
 });
 
-describe("pmo.type system value", () => {
-  it("defaults to Controlling, saves Strategic, and refuses an unknown value", async () => {
+describe("pmo settings (type owned by #3865)", () => {
+  it("does not expose a writable PMO type copy", async () => {
     const admin = await loggedIn(app, await makeAdmin(db));
     const cur = await admin.call("get", "/settings/system-values/pmo");
     expect(cur.status).toBe(200);
-    expect(cur.body.items.find((i: { key: string }) => i.key === "pmo.type")).toMatchObject({
-      value: "Controlling",
-      is_set: false,
-    });
-    const saved = await admin.call(
-      "put",
-      "/settings/system-values/pmo",
-      { values: { "pmo.type": "Strategic" }, reason: "Strategic PMO" },
-      { "If-Match": `"${cur.body.version}"` },
-    );
-    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
-    expect(saved.body.items.find((i: { key: string }) => i.key === "pmo.type")).toMatchObject({
-      value: "Strategic",
-      is_set: true,
-    });
-    const bad = await admin.call(
-      "put",
-      "/settings/system-values/pmo",
-      { values: { "pmo.type": "Bogus" }, reason: "bad type" },
-      { "If-Match": `"${saved.body.version}"` },
-    );
-    expect(bad.status).toBe(422);
-    expect(JSON.stringify(bad.body)).toContain("pmo.type");
+    expect(cur.body.items.find((i: { key: string }) => i.key === "pmo.type")).toBeUndefined();
     expect((await admin.call("get", "/settings/system-values/nope")).status).toBe(404);
   });
 
