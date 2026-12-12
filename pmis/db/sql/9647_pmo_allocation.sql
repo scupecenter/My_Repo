@@ -856,3 +856,11 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_allocation_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'pmo.allocation', 'read', 'pmo_allocation_state', 'write', 'admin_set_pmo_allocation', 'audit', jsonb_build_array('pmo_allocation_update')),
         'PMO allocation: dated allocations by hours or percentages, skills matching, request-and-commit, conflict resolution and simulation (migration 9647).');
+
+-- Engine F (10920): one decision record. Guarded so this carrier also applies before 10920 merges;
+-- merge order is 10920 first, then this carrier attaches its area trigger.
+DO $$ BEGIN
+  IF to_regprocedure('public.approval_engine_attach(text)') IS NOT NULL THEN
+    PERFORM public.approval_engine_attach('allocation');
+  END IF;
+END $$;
