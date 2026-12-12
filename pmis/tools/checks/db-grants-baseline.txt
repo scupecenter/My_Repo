@@ -108,7 +108,6 @@ function:p4a_apply_site_change
 function:p4a_feed_acquisition
 function:p4a_feed_as_built
 function:p4a_feed_change
-function:p4a_feed_issue_risk
 function:p4a_feed_readiness
 function:p4a_feed_rf
 function:plan_freeze_hide
@@ -156,6 +155,7 @@ function:wfe_bump
 function:wh_sync_site_installed
 table:register_column_locks
 table:register_record_locks
+function:p4a_feed_issue_risk
 # Historical single-role REVOKE statements in migrations already on main at #3490 (rule 5, SWEEP-3490-DUAL-REVOKE); app_grants.sql covers each table dual.
 revoke_single_role:0002_audit_append_only:c0026581
 revoke_single_role:0010_local_sign_in:a47d7f05
@@ -254,3 +254,4 @@ revoke_single_role:3822_warehouse_lots:1728128a
 revoke_single_role:4245_goals_record_pages:3ce577c1
 revoke_single_role:9152_settings_inheritance:009dac4e
 revoke_single_role:9178_rls_ext_integrations:05d0c22b
+revoke_single_role:9311_github_tables_rls:5a7cf101
