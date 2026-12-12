@@ -164,7 +164,7 @@ describe('the retention sweep (1662)', () => {
     await db.query('COMMIT');
     expect(Number(n.rows[0]!.n)).toBe(1);
     const left = await q<{ created_at: string }>(db, `SELECT created_at FROM ai_calls WHERE user_id = $1 AND status = 'ok' AND model = 'm'`, [aiUser.user.id]);
-    expect(left.length).toBe(1);
+    expect(left.length).toBe(2); // the recent row above plus the earlier finished call of this user
     const reg = await q<{ code: string; cadence: string }>(db, `SELECT code, cadence FROM job_registry WHERE code = 'ai_retention'`);
     expect(reg).toEqual([{ code: 'ai_retention', cadence: 'daily' }]);
   });
