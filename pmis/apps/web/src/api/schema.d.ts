@@ -13812,6 +13812,34 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/records/{record_id}/rename": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Rename a record (change its record code) as an explicit, audited action (0.15.8003)
+         * @description 0.15.8003 (AH-55, migration 8003). The database decides: the record is in entry, the register has an active `record_code` field, the caller holds
+         *     `edit`, and the new code is unique in the register. `If-Match` is the record's version; the version bumps. Step-up required. Audited
+         *     `register_record_rename`. `allowed_actions` gains `rename` while the record is in entry and the caller may edit it. Link titles follow live (the
+         *     Related panel reads the code from the record), so no stored copy is updated.
+         */
+        post: operations["renameRegisterRecord"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/records/{record_id}/triage": {
         parameters: {
             query?: never;
@@ -60160,6 +60188,49 @@ export interface operations {
         };
         responses: {
             /** @description Unlocked. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegisterRecord"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    renameRegisterRecord: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    new_code: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Renamed; the record with its new code and bumped version. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];

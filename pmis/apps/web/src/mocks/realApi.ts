@@ -397,6 +397,7 @@ export const REAL_API_AUTH_USERS = [
   ['patch', '/sites/:id'],
   ['get', '/registers/:key/records/:id/slots'],
   ['post', '/registers/:key/records/:id/slots'],
+  ['post', '/registers/:key/records/:id/rename'],
   ['post', '/registers/:key/records/:id/slots/:slotId/files'],
   ['delete', '/registers/:key/records/:id/slots/:slotId/files/:fileId'],
   ['get', '/snag-types'],

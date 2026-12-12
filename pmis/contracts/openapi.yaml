@@ -75,6 +75,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.8003 (2026-12-05): AH-55, rename a record as an explicit action (migration 8003, mirror `db/sql/8003_record_rename.sql`). Additive. `POST /registers/{key}/records/{id}/rename` (If-Match = record version; body `{ new_code, reason }`; step-up required): the database decides (entry state, an active `record_code` field, the `edit` grant, uniqueness in the register) and audits `register_record_rename`; the version bumps. The record's `allowed_actions` gains `rename` when the record is in `entry` and the caller may edit it. Link titles follow live (the Related panel reads the code from the record), so no stored copy is updated. No table, no permission change.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -21272,6 +21273,49 @@ paths:
       responses:
         '200':
           description: Unlocked.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegisterRecord'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /registers/{register_key}/records/{record_id}/rename:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    post:
+      tags: [registers]
+      operationId: renameRegisterRecord
+      summary: Rename a record (change its record code) as an explicit, audited action (0.15.8003)
+      description: |
+        0.15.8003 (AH-55, migration 8003). The database decides: the record is in entry, the register has an active `record_code` field, the caller holds
+        `edit`, and the new code is unique in the register. `If-Match` is the record's version; the version bumps. Step-up required. Audited
+        `register_record_rename`. `allowed_actions` gains `rename` while the record is in entry and the caller may edit it. Link titles follow live (the
+        Related panel reads the code from the record), so no stored copy is updated.
+      x-step-up: true
+      x-db-path: reg_rename_record
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_code, reason]
+              additionalProperties: false
+              properties:
+                new_code: {type: string, minLength: 1, maxLength: 2000}
+                reason: {type: string, minLength: 1, maxLength: 2000}
+      responses:
+        '200':
+          description: Renamed; the record with its new code and bumped version.
           headers:
             ETag: {$ref: '#/components/headers/ETag'}
           content:

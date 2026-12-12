@@ -1,6 +1,6 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { RequiredMark } from './RequiredMark';
-import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2 } from 'lucide-react';
+import { AlertTriangle, Copy, ArrowRightLeft, Ban, Check, FilePlus2, GitMerge, HandMetal, Inbox, Save, Undo2, UserMinus, X, Clock, Link2, Pencil } from 'lucide-react';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useUiFeatures } from '@/api/uiFeatures';
@@ -44,6 +44,7 @@ import { LabelPicker } from './LabelPicker';
 import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
 import { RecordTemplateBar } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
+import { FormDialog } from './FormDialog';
 import { useToast } from './Toast';
 import { LoadingSkeleton } from './States';
 
@@ -146,6 +147,23 @@ function TriageDialog({ open, op, registerKey, selfId, onClose, onSend }: { open
   );
 }
 
+/** AH-55: rename a record — the new record code plus the reason (both required). Built on the standard FormDialog frame; the reason field is the frame's own. */
+function RenameDialog({ open, title, current, onClose, onSend }: { open: boolean; title: string; current: string; onClose: () => void; onSend: (newCode: string, reason: string) => void }) {
+  const { t } = useTranslation();
+  const [code, setCode] = useState(current);
+  const [err, setErr] = useState(false);
+  // reset the field each time the dialog opens or the current code changes (adjusting state during render, not in an effect)
+  const [seen, setSeen] = useState({ open, current });
+  if (seen.open !== open || seen.current !== current) { setSeen({ open, current }); if (open) { setCode(current); setErr(false); } }
+  return (
+    <FormDialog open={open} onClose={onClose} title={title} description={t('registers.rename_hint')} testid="rename-dialog" withReason submitTestid="rename-submit" errorTestid="rename-error"
+      submitLabel={t('registers.rename')} error={err ? t('registers.rename_code_required') : null} disabled={code.trim() === ''} onSubmit={(reason) => (code.trim() ? onSend(code.trim(), reason) : setErr(true))}>
+      <label htmlFor="rename-code" className="block text-sm font-semibold">{t('registers.rename_new_code')}<RequiredMark /></label>
+      <input id="rename-code" data-testid="rename-code" className="input" value={code} onChange={(e) => { setCode(e.target.value); setErr(false); }} />
+    </FormDialog>
+  );
+}
+
 /** The record form, tabs and actions of a register record: the body of the drawer, and (decision V5) the body of the full record page. */
 export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = null }: { def: RegisterDefinition; record: RegisterRecord | null; onCreated: (id: string) => void; /** a new record opened as a copy of this one */ copyOf?: RegisterRecord | null }) {
   const { t, i18n } = useTranslation();
@@ -226,6 +244,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [rejecting, setRejecting] = useState(false);
   const [triaging, setTriaging] = useState<TriageOp | null>(null);
   const [voiding, setVoiding] = useState(false);
+  const [renaming, setRenaming] = useState(false);
   const [cancelling, setCancelling] = useState(false);
   const [tab, setTab] = useState('data');
   useReportDirty(dirty);
@@ -322,6 +341,11 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const run = (o: RecordOp, r: RegisterRecord, note?: string) => op.mutate({ record: r, op: o, note }, {
     onSuccess: () => { toast(t(o === 'void' ? 'registers.voided' : 'approvals.done')); setRejecting(false); setVoiding(false); },
     onError: (e) => { setRejecting(false); setVoiding(false); fail(e); },
+  });
+  /** AH-55: rename a record — the new code plus the reason; the server decides (entry state, edit grant, uniqueness) and audits it. */
+  const runRename = (r: RegisterRecord, newCode: string, reason: string) => op.mutate({ record: r, op: 'rename', note: reason, newCode }, {
+    onSuccess: () => { toast(t('registers.renamed')); setRenaming(false); },
+    onError: (e) => { setRenaming(false); fail(e); },
   });
   /** A8: the readiness handover asks for a confirmation when snags, issues or quality records are still open on the site (a warning, never a block). */
   const handover = useHandoverOpenCounts(site?.id, key === 'readiness_handover' && (!record || record.state === 'entry'));
@@ -591,6 +615,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
           {record && act('new_version') && <button className="btn" data-testid="reg-new-version" disabled={busy} onClick={() => newVersion.mutate(record, { onSuccess: (r) => { toast(t('registers.version_created')); onCreated(r.id); }, onError: fail })}><FilePlus2 size={16} />{t('registers.new_version')}</button>}
           {record && act('transfer') && <button className="btn" data-testid="reg-transfer" disabled={busy} onClick={() => transfer.mutate({ record }, { onSuccess: () => toast(t('registers.transferred')), onError: fail })}><ArrowRightLeft size={16} />{t('registers.transfer')}</button>}
           {record && act('void') && <button className="btn" data-testid="reg-void" disabled={busy} onClick={() => setVoiding(true)}><Ban size={16} />{t('registers.void')}</button>}
+          {record && act('rename') && <button className="btn" data-testid="reg-rename" disabled={busy} onClick={() => setRenaming(true)}><Pencil size={16} />{t('registers.rename')}</button>}
           {record && act('cancel_snag') && <button className="btn btn-danger" data-testid="reg-cancel-snag" disabled={busy} onClick={() => setCancelling(true)}><Ban size={16} />{t('registers.cancel_snag')}</button>}
           {record && canClaim && <button className="btn" data-testid="reg-claim" disabled={busy} onClick={() => claim.mutate({ record, op: 'claim' }, { onError: fail })}><HandMetal size={16} />{t('drawer.claim')}</button>}
           {record && mine && <button className="btn" data-testid="reg-release" disabled={busy} onClick={() => claim.mutate({ record, op: 'release' }, { onError: fail })}><UserMinus size={16} />{t('drawer.release')}</button>}
@@ -604,6 +629,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
       {record && <RejectDialog open={rejecting} title={t('approvals.reject_title', { site: record.site_code ?? name })} onClose={() => setRejecting(false)} onSend={(note) => run('reject', record, note)} />}
       {record && <TriageDialog open={!!triaging} op={triaging} registerKey={key} selfId={record.id} onClose={() => setTriaging(null)} onSend={(note, dup) => triaging && triageRun(triaging, note, dup)} />}
       {record && <RejectDialog open={voiding} title={t('registers.void_title')} onClose={() => setVoiding(false)} onSend={(note) => run('void', record, note)} />}
+      {record && <RenameDialog open={renaming} title={t('registers.rename_title')} current={String((record.data as Record<string, unknown>)?.record_code ?? '')} onClose={() => setRenaming(false)} onSend={(newCode, reason) => runRename(record, newCode, reason)} />}
       {record && <RejectDialog open={cancelling} title={t('registers.cancel_snag_title')} onClose={() => setCancelling(false)}
         onSend={(reason) => cancelSnag.mutate({ record, reason }, { onSuccess: () => { toast(t('registers.cancel_snag_done')); setCancelling(false); }, onError: (e) => { setCancelling(false); fail(e); } })} />}
     </div>
