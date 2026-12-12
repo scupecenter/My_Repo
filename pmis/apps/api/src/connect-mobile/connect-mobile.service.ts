@@ -11,6 +11,9 @@ import { ProblemException } from '../common/problem';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { normalisePem, parseFcmServiceAccount, sealPushKey } from './push-crypto';
+import {
+  generateAndroidKeystore, inspectKeystore, openSigningKeystore, sealSigningKeystore,
+} from './signing-key';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -174,6 +177,22 @@ const settingsContract = z.object({
       signingEnabled: z.boolean(),
       keystoreAlias: z.string().trim().min(1).max(200),
       signingCertSha256: z.string().trim().max(200),
+      // The one persisted Android signing key (Settings > Connect > Mobile): the admin enters it once —
+      // generated here (off by default until enabled) or an existing keystore imported — and it persists
+      // sealed so the same key signs every build and update. Only the public facts below are in settings;
+      // replacing the key needs explicit confirmation, as a change breaks updates.
+      keyGeneration: z.object({
+        enabled: z.boolean(),
+        keySizeBits: z.union([z.literal(2048), z.literal(3072), z.literal(4096)]),
+        validityYears: z.number().int().min(1).max(50),
+        notifyOnGenerate: z.boolean(),
+        lastGeneratedAt: z.string().trim().max(64),
+        lastFingerprint: z.string().trim().max(200),
+        lastSerial: z.string().trim().max(64),
+        source: z.enum(['', 'generated', 'imported']),
+        persisted: z.boolean(),
+        persistedAt: z.string().trim().max(64),
+      }).strict(),
       playTrack: z.enum(['internal', 'closed', 'open', 'production']),
       playListingEnabled: z.boolean(),
     }).strict(),
@@ -253,6 +272,30 @@ const syncBody = z.object({
     group_id: z.string().trim().max(128).optional(),
     payload: z.record(z.string(), z.unknown()).optional(),
   }).strict()).min(1).max(50),
+}).strict();
+
+const signingKeyBody = z.object({
+  /** The keystore password the admin chooses now. Persisted only inside the sealed envelope; never logged. */
+  password: z.string().min(12).max(200),
+  reason: z.string().trim().min(3).max(500),
+  /** Explicit confirmation to replace a different persisted key, after the breaks-updates warning. */
+  confirmChange: z.boolean().optional(),
+}).strict();
+
+const signingKeyImportBody = z.object({
+  /** The existing PKCS#12 (.p12) keystore file, base64. Sealed before storage; never logged or returned. */
+  keystoreBase64: z.string().min(100).max(500000),
+  /** The keystore's own password. Persisted only inside the sealed envelope; never logged. */
+  password: z.string().min(1).max(200),
+  /** Alias override; blank/absent uses the alias inside the keystore, then the release settings alias. */
+  alias: z.string().trim().max(100).optional(),
+  reason: z.string().trim().min(3).max(500),
+  /** Explicit confirmation to replace a different persisted key, after the breaks-updates warning. */
+  confirmChange: z.boolean().optional(),
+}).strict();
+
+const signingKeyExportBody = z.object({
+  reason: z.string().trim().min(3).max(500),
 }).strict();
 
 const pushKeyBody = z.object({
@@ -411,5 +454,127 @@ export class ConnectMobileService {
     await this.call<Record<string, unknown>>(
       Prisma.sql`SELECT mobile_push_key_set(${b.provider}::text, ${sealed}::text, ${b.reason}::text) AS r`);
     return this.pushKeysState();
+  }
+
+  /**
+   * Generate the Android release signing keystore from the settings screen, persist it sealed (the same key
+   * signs every build and update) and hand it back as a download, for the system's own App Marketplace
+   * distribution. The store door runs BEFORE the file is returned — a refused store (including replacing a
+   * different persisted key without confirmChange) means no file leaves. Refused while key generation is
+   * switched off in the release settings.
+   */
+  async generateSigningKey(auth: AuthContext, raw: unknown): Promise<{
+    fileName: string; contentType: string; buffer: Buffer; fingerprint: string; serialNumber: string; alias: string;
+  }> {
+    const b = parse(signingKeyBody, raw);
+    await this.stepUp.require(auth);
+    const state = await this.featuresState();
+    const settings = (state.settings ?? {}) as Record<string, unknown>;
+    const release = (settings.release ?? {}) as Record<string, unknown>;
+    const android = (release.android ?? {}) as Record<string, unknown>;
+    const keyGeneration = (android.keyGeneration ?? {}) as Record<string, unknown>;
+    if (keyGeneration.enabled !== true) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: 'Android signing-key generation is switched off. Turn it on in the release settings first.',
+        errors: [{ path: '/release/android/keyGeneration/enabled', code: 'invalid', message: 'Android signing-key generation is switched off.' }],
+      });
+    }
+    const alias = typeof android.keystoreAlias === 'string' && android.keystoreAlias.trim() !== ''
+      ? android.keystoreAlias.trim() : 'connect-mobile';
+    const keySizeBits = [2048, 3072, 4096].includes(keyGeneration.keySizeBits as number)
+      ? (keyGeneration.keySizeBits as 2048 | 3072 | 4096) : 2048;
+    const validityYears = Number.isInteger(keyGeneration.validityYears)
+      && (keyGeneration.validityYears as number) >= 1 && (keyGeneration.validityYears as number) <= 50
+      ? (keyGeneration.validityYears as number) : 25;
+    const store = (release.store ?? {}) as Record<string, unknown>;
+    const commonName = typeof store.nameEn === 'string' && store.nameEn.trim() !== '' ? store.nameEn.trim() : 'Connect Mobile';
+    const generated = await generateAndroidKeystore({
+      alias, password: b.password, keySizeBits, validityYears, commonName,
+    });
+    // Persist sealed first (audit + public facts in settings); only then does the file leave.
+    const sealed = sealSigningKeystore(this.config.totpEncKey, {
+      buffer: generated.buffer, password: b.password, alias: generated.alias,
+    });
+    await this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT mobile_signing_key_store(${sealed}::text, ${generated.alias}::text, ${generated.fingerprint}::text,
+        ${generated.serialNumber}::text, ${'generated'}::text, ${b.reason}::text,
+        ${b.confirmChange ?? false}::boolean) AS r`);
+    return {
+      fileName: 'connect-mobile-release.p12',
+      contentType: 'application/x-pkcs12',
+      buffer: generated.buffer,
+      fingerprint: generated.fingerprint,
+      serialNumber: generated.serialNumber,
+      alias: generated.alias,
+    };
+  }
+
+  /**
+   * Import the admin's existing PKCS#12 keystore as the one persisted signing key: inspected with its
+   * password (fingerprint, serial, alias read from the certificate), sealed, and stored through the same
+   * door as generation — so a different key than the persisted one needs confirmChange after the warning.
+   */
+  async importSigningKey(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(signingKeyImportBody, raw);
+    await this.stepUp.require(auth);
+    const buffer = Buffer.from(b.keystoreBase64, 'base64');
+    let inspected;
+    try {
+      inspected = await inspectKeystore(buffer, b.password);
+    } catch (e) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: e instanceof Error ? e.message : 'The keystore could not be opened.',
+        errors: [{ path: '/keystoreBase64', code: 'invalid', message: 'The keystore could not be opened with that password.' }],
+      });
+    }
+    let alias = b.alias?.trim() || inspected.alias || '';
+    if (alias === '') {
+      const state = await this.featuresState();
+      const settings = (state.settings ?? {}) as Record<string, unknown>;
+      const release = (settings.release ?? {}) as Record<string, unknown>;
+      const android = (release.android ?? {}) as Record<string, unknown>;
+      alias = typeof android.keystoreAlias === 'string' && android.keystoreAlias.trim() !== ''
+        ? android.keystoreAlias.trim() : 'connect-mobile';
+    }
+    const sealed = sealSigningKeystore(this.config.totpEncKey, { buffer, password: b.password, alias });
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT mobile_signing_key_store(${sealed}::text, ${alias}::text, ${inspected.fingerprint}::text,
+        ${inspected.serialNumber}::text, ${'imported'}::text, ${b.reason}::text,
+        ${b.confirmChange ?? false}::boolean) AS r`);
+  }
+
+  /** The persisted signing key's public state (alias, fingerprint, serial, source) — never the key itself. */
+  async signingKeyState(): Promise<Record<string, unknown>> {
+    return this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_signing_key_state() AS r`);
+  }
+
+  /**
+   * Re-download the persisted keystore exactly as entered, for export to the build secrets. Step-up plus a
+   * reason; the password rides back with the file so the build secrets can be sealed from this one export.
+   */
+  async exportSigningKey(auth: AuthContext, raw: unknown): Promise<{
+    fileName: string; contentType: string; buffer: Buffer; fingerprint: string; serialNumber: string;
+    alias: string; password: string;
+  }> {
+    // The reason is required by the contract; the sealed door itself is admin-only and step-up gated.
+    parse(signingKeyExportBody, raw);
+    await this.stepUp.require(auth);
+    const r = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_signing_key_sealed() AS r`);
+    if (r.persisted !== true || typeof r.sealed !== 'string') {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: 'No Android signing key is entered yet. Generate or import one first.',
+        errors: [{ path: '/signingKey', code: 'invalid', message: 'No Android signing key is entered yet.' }],
+      });
+    }
+    const env = openSigningKeystore(this.config.totpEncKey, r.sealed);
+    return {
+      fileName: 'connect-mobile-release.p12',
+      contentType: 'application/x-pkcs12',
+      buffer: env.buffer,
+      fingerprint: typeof r.fingerprint === 'string' ? r.fingerprint : '',
+      serialNumber: typeof r.serial === 'string' ? r.serial : '',
+      alias: env.alias,
+      password: env.password,
+    };
   }
 }

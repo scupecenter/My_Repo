@@ -10,7 +10,10 @@ describe('connect mobile doors (no signed-in actor)', () => {
         "mobile_device_register('dev-1', 'ios', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', NULL, NULL)",
         "mobile_device_unregister('dev-1')", 'mobile_my_devices()', 'mobile_push_keys_state()', 'mobile_app_releases()',
         "mobile_push_key_set('apns', NULL, 'test reason')",
-        "mobile_sync_action('act-1', 'device_heartbeat', NULL, '{}'::jsonb)"]) {
+        "mobile_sync_action('act-1', 'device_heartbeat', NULL, '{}'::jsonb)",
+        "mobile_signing_key_record('connect-mobile', 'AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA', 'test reason')",
+        "mobile_signing_key_store('sealed-placeholder-value', 'connect-mobile', 'AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA:AA', 'AABBCC', 'generated', 'test reason', false)",
+        'mobile_signing_key_state()', 'mobile_signing_key_sealed()']) {
         await expect(bare.query(`SELECT ${call}`), call).rejects.toThrow(/no signed-in actor/);
       }
     } finally {

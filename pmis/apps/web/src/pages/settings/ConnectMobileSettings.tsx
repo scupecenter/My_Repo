@@ -1,3 +1,4 @@
+import { useQueryClient } from '@tanstack/react-query';
 import { Smartphone } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -5,6 +6,9 @@ import { NavLink } from 'react-router-dom';
 import { downloadUrl, useMobileAppReleases, type MobileAppFile } from '@/api/mobileApp';
 import {
   connectMobileValue,
+  exportConnectMobileSigningKey,
+  generateConnectMobileSigningKey,
+  importConnectMobileSigningKey,
   resolveConnectMobileSettings,
   useConnectMobileFeatures,
   useSaveConnectMobileFeatures,
@@ -625,6 +629,49 @@ const SECTIONS: SectionDef[] = [
         "kind": "bool"
       },
       {
+        "path": "release.android.keyGeneration.enabled",
+        "kind": "bool"
+      },
+      {
+        "path": "release.android.keyGeneration.keySizeBits",
+        "kind": "sel",
+        "options": [
+          "2048",
+          "3072",
+          "4096"
+        ]
+      },
+      {
+        "path": "release.android.keyGeneration.validityYears",
+        "kind": "num",
+        "min": 1,
+        "max": 50
+      },
+      {
+        "path": "release.android.keyGeneration.notifyOnGenerate",
+        "kind": "bool"
+      },
+      {
+        "path": "release.android.keyGeneration.lastGeneratedAt",
+        "kind": "locked-text"
+      },
+      {
+        "path": "release.android.keyGeneration.lastFingerprint",
+        "kind": "locked-text"
+      },
+      {
+        "path": "release.android.keyGeneration.lastSerial",
+        "kind": "locked-text"
+      },
+      {
+        "path": "release.android.keyGeneration.source",
+        "kind": "locked-text"
+      },
+      {
+        "path": "release.android.keyGeneration.persisted",
+        "kind": "locked-bool"
+      },
+      {
         "path": "release.ios.signingEnabled",
         "kind": "bool"
       },
@@ -914,6 +961,7 @@ export function ConnectMobileSettings() {
         ? <p className="text-sm text-mute" data-testid="cmset-readonly">{t('threads.readonly')}</p>
         : <button className="btn btn-accent" data-testid="cmset-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
 
+      {base.release.android.keyGeneration.enabled && !ro && <SigningKeyGeneratePanel settings={base} />}
       <MobileReleaseCards settings={v} />
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('cmset.title')}
         onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
@@ -924,6 +972,199 @@ export function ConnectMobileSettings() {
         </FormDialog>
       )}
     </section>
+  );
+}
+
+/**
+ * The Android release signing key, entered once from this screen: generate a
+ * new keystore or import an existing .p12, and the server stores it sealed
+ * and reuses it for every build distributed through the system's own App
+ * Marketplace — the admin never enters it again. Export downloads a backup
+ * copy. Shown only when the saved `release.android.keyGeneration.enabled`
+ * switch is on and the caller can edit. Replacing a stored key breaks
+ * updates for installed apps, so it needs the explicit confirmation below.
+ */
+function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const qc = useQueryClient();
+  const kg = settings.release.android.keyGeneration;
+  const hasStoredKey = kg.persisted && kg.lastFingerprint !== '';
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [importPassword, setImportPassword] = useState('');
+  const [importAlias, setImportAlias] = useState(settings.release.android.keystoreAlias);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [fileInputKey, setFileInputKey] = useState(0);
+  const [reason, setReason] = useState('');
+  const [confirmChange, setConfirmChange] = useState(false);
+  const [busy, setBusy] = useState<'generate' | 'import' | 'export' | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [fingerprint, setFingerprint] = useState('');
+  const refresh = () => qc.invalidateQueries({ queryKey: ['connect-mobile-features'] });
+  // Shared guards: every action takes a reason; replacing a stored key takes the explicit confirmation.
+  const guard = (replacesStoredKey: boolean): boolean => {
+    setError(null);
+    if (reason.trim().length < 3) { setError(t('cmset.keygen.reason_required')); return false; }
+    if (replacesStoredKey && hasStoredKey && !confirmChange) { setError(t('cmset.keygen.confirm_required')); return false; }
+    return true;
+  };
+  const generate = async () => {
+    if (!password || !confirm) { setError(t('cmset.keygen.required')); return; }
+    if (password !== confirm) { setError(t('cmset.keygen.mismatch')); return; }
+    if (!guard(true)) return;
+    setBusy('generate');
+    try {
+      const res = await generateConnectMobileSigningKey(password, reason.trim(), confirmChange);
+      setFingerprint(res.fingerprint);
+      setPassword('');
+      setConfirm('');
+      setConfirmChange(false);
+      toast(t('cmset.keygen.success'));
+      await refresh();
+    } catch (e) {
+      setError(errText(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const importKey = async () => {
+    if (!importFile || !importPassword || !importAlias.trim()) { setError(t('cmset.keygen.import_required')); return; }
+    if (!guard(true)) return;
+    setBusy('import');
+    try {
+      const keystoreBase64 = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(String(reader.result ?? '').split(',')[1] ?? '');
+        reader.onerror = () => reject(reader.error);
+        reader.readAsDataURL(importFile);
+      });
+      const res = await importConnectMobileSigningKey({
+        keystoreBase64, password: importPassword, alias: importAlias.trim(),
+        reason: reason.trim(), confirmChange,
+      });
+      setFingerprint(res?.fingerprint ?? '');
+      setImportPassword('');
+      setImportFile(null);
+      setFileInputKey((k) => k + 1);
+      setConfirmChange(false);
+      toast(t('cmset.keygen.import_success'));
+      await refresh();
+    } catch (e) {
+      setError(errText(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const exportKey = async () => {
+    if (!guard(false)) return;
+    setBusy('export');
+    try {
+      const res = await exportConnectMobileSigningKey(reason.trim());
+      setFingerprint(res.fingerprint);
+      toast(t('cmset.keygen.export_success'));
+    } catch (e) {
+      setError(errText(e, t));
+    } finally {
+      setBusy(null);
+    }
+  };
+  const stateRow = (testid: string, label: string, value: string) => (
+    <p className="text-sm" data-testid={testid}>
+      <span className="font-semibold">{label}:</span> <span className="break-all">{value || t('cmset.keygen.state_none')}</span>
+    </p>
+  );
+  return (
+    <fieldset className="space-y-3" data-testid="cmset-keygen">
+      <legend className="font-bold">{t('cmset.keygen.title')}</legend>
+      <p className="text-sm text-mute" data-testid="cmset-keygen-warning">{t('cmset.keygen.warning')}</p>
+      <div className="grid gap-1 md:grid-cols-2" data-testid="cmset-keygen-state">
+        {stateRow('cmset-keygen-state-alias', t('cmset.keygen.state_alias'), settings.release.android.keystoreAlias)}
+        {stateRow('cmset-keygen-state-fingerprint', t('cmset.keygen.fingerprint'), kg.lastFingerprint)}
+        {stateRow('cmset-keygen-state-serial', t('cmset.keygen.state_serial'), kg.lastSerial)}
+        {stateRow('cmset-keygen-state-source', t('cmset.keygen.state_source'),
+          kg.source ? t(`cmset.keygen.source_${kg.source}`) : '')}
+        {stateRow('cmset-keygen-state-persisted', t('cmset.keygen.state_persisted'),
+          t(kg.persisted ? 'cmset.keygen.persisted_yes' : 'cmset.keygen.persisted_no'))}
+      </div>
+      {hasStoredKey && (
+        <div className="space-y-2">
+          <p className="text-sm" role="alert" data-testid="cmset-keygen-change-warning">{t('cmset.keygen.change_warning')}</p>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" data-testid="cmset-keygen-confirm-change"
+              disabled={busy !== null} checked={confirmChange}
+              onChange={(e) => setConfirmChange(e.target.checked)} />
+            <span className="font-semibold">{t('cmset.keygen.confirm_change')}</span>
+          </label>
+        </div>
+      )}
+      <label className="block text-sm">
+        <span className="font-semibold">{t('cmset.keygen.reason')}</span>
+        <input type="text" className="input ms-2 w-72 max-w-full" data-testid="cmset-keygen-reason"
+          disabled={busy !== null} value={reason} onChange={(e) => setReason(e.target.value)} />
+      </label>
+      <div className="space-y-2">
+        <h3 className="font-bold">{t('cmset.keygen.generate_title')}</h3>
+        <div className="grid gap-2 md:grid-cols-2">
+          <label className="block text-sm">
+            <span className="font-semibold">{t('cmset.keygen.password')}</span>
+            <input type="password" className="input ms-2 w-72 max-w-full" data-testid="cmset-keygen-password"
+              autoComplete="new-password" disabled={busy !== null} value={password}
+              onChange={(e) => setPassword(e.target.value)} />
+          </label>
+          <label className="block text-sm">
+            <span className="font-semibold">{t('cmset.keygen.confirm')}</span>
+            <input type="password" className="input ms-2 w-72 max-w-full" data-testid="cmset-keygen-confirm"
+              autoComplete="new-password" disabled={busy !== null} value={confirm}
+              onChange={(e) => setConfirm(e.target.value)} />
+          </label>
+        </div>
+        <button type="button" className="btn btn-accent" data-testid="cmset-keygen-generate"
+          disabled={busy !== null} onClick={() => void generate()}>
+          {busy === 'generate' ? t('cmset.keygen.generating') : t('cmset.keygen.generate')}
+        </button>
+      </div>
+      <div className="space-y-2">
+        <h3 className="font-bold">{t('cmset.keygen.import_title')}</h3>
+        <div className="grid gap-2 md:grid-cols-2">
+          <label className="block text-sm">
+            <span className="font-semibold">{t('cmset.keygen.import_file')}</span>
+            <input key={fileInputKey} type="file" className="input ms-2 w-72 max-w-full"
+              data-testid="cmset-keygen-import-file" accept=".p12,application/x-pkcs12"
+              disabled={busy !== null} onChange={(e) => setImportFile(e.target.files?.[0] ?? null)} />
+          </label>
+          <label className="block text-sm">
+            <span className="font-semibold">{t('cmset.keygen.import_alias')}</span>
+            <input type="text" className="input ms-2 w-72 max-w-full" data-testid="cmset-keygen-import-alias"
+              disabled={busy !== null} value={importAlias}
+              onChange={(e) => setImportAlias(e.target.value)} />
+          </label>
+          <label className="block text-sm">
+            <span className="font-semibold">{t('cmset.keygen.import_password')}</span>
+            <input type="password" className="input ms-2 w-72 max-w-full" data-testid="cmset-keygen-import-password"
+              autoComplete="current-password" disabled={busy !== null} value={importPassword}
+              onChange={(e) => setImportPassword(e.target.value)} />
+          </label>
+        </div>
+        <button type="button" className="btn btn-accent" data-testid="cmset-keygen-import"
+          disabled={busy !== null} onClick={() => void importKey()}>
+          {busy === 'import' ? t('cmset.keygen.importing') : t('cmset.keygen.import_button')}
+        </button>
+      </div>
+      <div className="space-y-2">
+        <button type="button" className="btn" data-testid="cmset-keygen-export"
+          disabled={busy !== null || !kg.persisted} onClick={() => void exportKey()}>
+          {busy === 'export' ? t('cmset.keygen.exporting') : t('cmset.keygen.export_button')}
+        </button>
+      </div>
+      {error && <p className="text-sm" role="alert" data-testid="cmset-keygen-error">{error}</p>}
+      {fingerprint && (
+        <p className="text-sm" data-testid="cmset-keygen-fingerprint">
+          <span className="font-semibold">{t('cmset.keygen.fingerprint')}:</span>{' '}
+          <span className="break-all font-mono">{fingerprint}</span>
+        </p>
+      )}
+    </fieldset>
   );
 }
 

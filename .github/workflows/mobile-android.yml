@@ -2,10 +2,17 @@
 # Builds the Capacitor Android app from pmis/apps/web and uploads the
 # installable debug-signed APK and AAB as a workflow artifact, listed for
 # download in the in-system App Marketplace (mobile:connect-mobile-android).
-# Release signing: the keystore is never committed. When the admin seals the
-# CI secrets CONNECT_KEYSTORE_BASE64, CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS
-# and CONNECT_KEY_PASSWORD, this workflow builds the official signed release
-# APK/AAB; without them it builds the debug-signed test APK/AAB. The
+# Release signing: the keystore is never committed. The admin enters the one
+# signing key once in Settings > Connect > Mobile (generated there or an
+# existing PKCS#12 keystore imported), it persists sealed in the system, and
+# its export is sealed into the CI secrets CONNECT_KEYSTORE_BASE64,
+# CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS and CONNECT_KEY_PASSWORD. Every
+# build then signs with that same key, so updates install over earlier
+# builds. When CONNECT_SIGNING_CERT_SHA256 (secret or variable) carries the
+# persisted certificate fingerprint, this workflow prints the decoded
+# keystore's fingerprint and fails the build on any mismatch, so a swapped
+# keystore can never silently sign a build. Without the keystore secret it
+# builds the debug-signed test APK/AAB, clearly logged as such. The
 # mobile.features release settings hold only the non-secret state/metadata.
 name: Connect Mobile Android
 
@@ -94,7 +101,37 @@ jobs:
             echo "CONNECT_KEYSTORE_PATH=$RUNNER_TEMP/connect-release.keystore" >> "$GITHUB_ENV"
             echo "release signing: official keystore present"
           else
-            echo "release signing: no keystore secret, debug-signed test build"
+            echo "release signing: WARNING no CONNECT_KEYSTORE_BASE64 secret, debug-signed TEST build only (not an update for installed apps)"
+          fi
+
+      - name: Verify the persisted signing certificate fingerprint
+        env:
+          CONNECT_STORE_PASSWORD: ${{ secrets.CONNECT_STORE_PASSWORD }}
+          EXPECTED_SECRET: ${{ secrets.CONNECT_SIGNING_CERT_SHA256 }}
+          EXPECTED_VAR: ${{ vars.CONNECT_SIGNING_CERT_SHA256 }}
+        run: |
+          if [ -z "$CONNECT_KEYSTORE_PATH" ]; then
+            echo "signing fingerprint: no release keystore, debug-signed test build, nothing to verify"
+            exit 0
+          fi
+          [ -n "$CONNECT_STORE_PASSWORD" ] || { echo "signing fingerprint: CONNECT_STORE_PASSWORD must be sealed with the keystore"; exit 1; }
+          # Public certificate only (-nokeys); the password reaches openssl through the environment
+          # reference, never printed. The fingerprint itself is public and safe to log.
+          ACTUAL="$(openssl pkcs12 -in "$CONNECT_KEYSTORE_PATH" -passin env:CONNECT_STORE_PASSWORD -nokeys -clcerts 2>/dev/null \
+            | openssl x509 -noout -fingerprint -sha256 | sed 's/^[^=]*=//')"
+          [ -n "$ACTUAL" ] || { echo "signing fingerprint: could not read the keystore certificate (PKCS#12 keystore and matching store password required)"; exit 1; }
+          echo "signing certificate SHA-256: $ACTUAL"
+          EXPECTED="${EXPECTED_SECRET:-$EXPECTED_VAR}"
+          if [ -n "$EXPECTED" ]; then
+            NORM_ACTUAL="$(printf '%s' "$ACTUAL" | tr -d ': ' | tr '[:lower:]' '[:upper:]')"
+            NORM_EXPECTED="$(printf '%s' "$EXPECTED" | tr -d ': ' | tr '[:lower:]' '[:upper:]')"
+            if [ "$NORM_ACTUAL" != "$NORM_EXPECTED" ]; then
+              echo "signing fingerprint MISMATCH: keystore certificate $ACTUAL does not match the persisted CONNECT_SIGNING_CERT_SHA256; refusing to build, a different signing key breaks updates"
+              exit 1
+            fi
+            echo "signing fingerprint: matches the persisted CONNECT_SIGNING_CERT_SHA256"
+          else
+            echo "signing fingerprint: CONNECT_SIGNING_CERT_SHA256 not set, fingerprint printed above is not enforced"
           fi
 
       - name: Build APK and AAB

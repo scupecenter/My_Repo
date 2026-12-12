@@ -198,3 +198,38 @@ test('offline conflict rule: admin-enabled auto rules settle, ties stay manual',
   assert.equal(quiet.keepBothVersions, false);
   assert.equal(quiet.notify, false);
 });
+
+test('release key generation: off by default, resolver whitelists and clamps', () => {
+  const s = resolveConnectMobileSettings(null);
+  assert.deepEqual(s.release.android.keyGeneration, {
+    enabled: false, keySizeBits: 4096, validityYears: 25,
+    notifyOnGenerate: false, lastGeneratedAt: '', lastFingerprint: '',
+    lastSerial: '', source: '', persisted: false,
+  });
+  const on = resolveConnectMobileSettings({
+    release: { android: { keyGeneration: {
+      enabled: true, keySizeBits: '3072', validityYears: 99, notifyOnGenerate: true,
+      lastGeneratedAt: ' 2026-12-12T10:00:00Z ', lastFingerprint: ' AA:BB ',
+      lastSerial: ' 01:02 ', source: 'imported', persisted: true,
+    } } },
+  });
+  assert.deepEqual(on.release.android.keyGeneration, {
+    enabled: true, keySizeBits: 3072, validityYears: 50,
+    notifyOnGenerate: true, lastGeneratedAt: '2026-12-12T10:00:00Z', lastFingerprint: 'AA:BB',
+    lastSerial: '01:02', source: 'imported', persisted: true,
+  });
+  const bad = resolveConnectMobileSettings({
+    release: { android: { keyGeneration: {
+      enabled: 'yes', keySizeBits: 1024, validityYears: 0, notifyOnGenerate: 1,
+      lastGeneratedAt: 42, lastFingerprint: null,
+      lastSerial: 7, source: 'copied', persisted: 'yes',
+    } } },
+  });
+  assert.deepEqual(bad.release.android.keyGeneration, {
+    enabled: false, keySizeBits: 4096, validityYears: 1,
+    notifyOnGenerate: false, lastGeneratedAt: '', lastFingerprint: '',
+    lastSerial: '', source: '', persisted: false,
+  });
+  const junk = resolveConnectMobileSettings({ release: { android: { keyGeneration: 'on' } } });
+  assert.deepEqual(junk.release.android.keyGeneration, s.release.android.keyGeneration);
+});

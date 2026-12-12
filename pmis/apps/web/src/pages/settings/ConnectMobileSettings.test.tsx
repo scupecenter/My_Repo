@@ -28,6 +28,22 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-bearer-writeScopeEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-android-signingEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-ios-signingEnabled')).not.toBeChecked();
+    // Signing-key generation is off by default and its panel stays hidden until saved on.
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-keySizeBits')).toHaveValue('4096');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-validityYears')).toHaveValue(25);
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-notifyOnGenerate')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastGeneratedAt')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastGeneratedAt')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastFingerprint')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastFingerprint')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastSerial')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastSerial')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-source')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-source')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-persisted')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-persisted')).toBeDisabled();
+    expect(screen.queryByTestId('cmset-keygen')).not.toBeInTheDocument();
     expect(screen.getByTestId('cmset-f-release-marketplace-androidState')).toHaveValue('test');
     expect(screen.getByTestId('cmset-f-release-marketplace-iosState')).toHaveValue('built');
     expect(screen.getByTestId('cmset-f-location-trackingMode')).toHaveValue('off');
@@ -84,6 +100,8 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-enabled')).toBeDisabled();
     expect(screen.getByTestId('cmset-f-connect-chatEnabled')).toBeDisabled();
     expect(screen.getByTestId('cmset-f-auth-maxDevicesPerUser')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-enabled')).toBeDisabled();
+    expect(screen.queryByTestId('cmset-keygen')).not.toBeInTheDocument();
     expect(screen.getByTestId('cmset-readonly')).toBeInTheDocument();
   });
 });

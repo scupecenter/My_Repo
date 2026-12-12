@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, type ApiError } from './client';
+import { api, postBlobDownload, type ApiError } from './client';
 
 /**
  * Contract 0.15.9732 (migration 9732): Connect Mobile, governed from the one
@@ -210,6 +210,33 @@ export interface ConnectMobileSettings {
       playTrack: 'internal' | 'closed' | 'open' | 'production';
       /** Publish to Google Play. OFF by default; needs the Play Console account (external). */
       playListingEnabled: boolean;
+      /** Signing key entered once from Settings > Connect > Mobile, then persisted
+       * (sealed server-side, never in these settings) and reused for every build, so
+       * the admin never enters it again. OFF by default. Only the non-secret metadata
+       * below lives here. It signs builds distributed only through the system's own
+       * App Marketplace. Changing the stored key breaks updates for installed apps. */
+      keyGeneration: {
+        /** Allow an admin to generate the release signing keystore from this screen. OFF by default. */
+        enabled: boolean;
+        /** RSA key size in bits for a generated key: 2048, 3072 or 4096. */
+        keySizeBits: 2048 | 3072 | 4096;
+        /** Generated certificate validity in years (1-50). */
+        validityYears: number;
+        /** Notify admins through the central notifications unit when a key is generated. OFF by default. */
+        notifyOnGenerate: boolean;
+        /** When a signing key was last generated (ISO timestamp, server-recorded metadata only). Empty = never. */
+        lastGeneratedAt: string;
+        /** SHA-256 fingerprint of the stored signing certificate (metadata only, never the key). Empty = none stored. */
+        lastFingerprint: string;
+        /** Serial number of the stored signing certificate (metadata only). Empty = none stored. */
+        lastSerial: string;
+        /** How the stored signing key entered the system. Empty = none stored. */
+        source: '' | 'generated' | 'imported';
+        /** A signing keystore is stored sealed on the server and reused for every build. */
+        persisted: boolean;
+        /** When the signing key was persisted (ISO, server-recorded). Empty = none. */
+        persistedAt: string;
+      };
     };
     ios: {
       /** Official signing with the Apple distribution certificate. OFF: unsigned build only. */
@@ -412,6 +439,18 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
       signingCertSha256: '',
       playTrack: 'internal',
       playListingEnabled: false,
+      keyGeneration: {
+        enabled: false,
+        keySizeBits: 4096,
+        validityYears: 25,
+        notifyOnGenerate: false,
+        lastGeneratedAt: '',
+        lastFingerprint: '',
+        lastSerial: '',
+        source: '',
+        persisted: false,
+        persistedAt: '',
+      },
     },
     ios: {
       signingEnabled: false,
@@ -490,6 +529,11 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const attendance = section('attendance');
   const release = section('release');
   const relAndroid = (release.android ?? {}) as Record<string, unknown>;
+  const relKeyGen = (
+    relAndroid.keyGeneration !== null && typeof relAndroid.keyGeneration === 'object'
+      ? (relAndroid.keyGeneration as Record<string, unknown>)
+      : {}
+  );
   const relIos = (release.ios ?? {}) as Record<string, unknown>;
   const relVersion = (release.version ?? {}) as Record<string, unknown>;
   const relMarket = (release.marketplace ?? {}) as Record<string, unknown>;
@@ -687,6 +731,21 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
             ? relAndroid.playTrack
             : 'internal',
         playListingEnabled: bool(relAndroid.playListingEnabled, d.release.android.playListingEnabled),
+        keyGeneration: {
+          enabled: bool(relKeyGen.enabled, d.release.android.keyGeneration.enabled),
+          // The settings screen's select stores a string; accept it and the numeric form alike.
+          keySizeBits: [2048, 3072, 4096].includes(Number(relKeyGen.keySizeBits))
+            ? (Number(relKeyGen.keySizeBits) as 2048 | 3072 | 4096)
+            : d.release.android.keyGeneration.keySizeBits,
+          validityYears: clamp(Number(relKeyGen.validityYears), 1, 50, d.release.android.keyGeneration.validityYears),
+          notifyOnGenerate: bool(relKeyGen.notifyOnGenerate, d.release.android.keyGeneration.notifyOnGenerate),
+          lastGeneratedAt: optText(relKeyGen.lastGeneratedAt),
+          lastFingerprint: optText(relKeyGen.lastFingerprint),
+          lastSerial: optText(relKeyGen.lastSerial),
+          source: relKeyGen.source === 'generated' || relKeyGen.source === 'imported' ? relKeyGen.source : '',
+          persisted: bool(relKeyGen.persisted, d.release.android.keyGeneration.persisted),
+          persistedAt: optText(relKeyGen.persistedAt),
+        },
       },
       ios: {
         signingEnabled: bool(relIos.signingEnabled, d.release.ios.signingEnabled),
@@ -857,3 +916,57 @@ export interface ConnectMobileSyncAnswer {
 export const sendConnectMobileSyncActions = (actions: Array<{
   id: string; kind: string; group_id?: string; payload?: Record<string, unknown>;
 }>) => api.post<{ items: ConnectMobileSyncAnswer[] }>('/connect-mobile/sync/actions', { body: { actions } });
+
+/** A signing keystore file handed to the browser as a download, with its certificate fingerprint. */
+export interface ConnectMobileSigningKey {
+  filename: string;
+  /** SHA-256 fingerprint of the signing certificate, from the response header. */
+  fingerprint: string;
+}
+
+/**
+ * Generate the Android release signing keystore (Settings > Connect > Mobile,
+ * `release.android.keyGeneration`). Entered once: the server stores it sealed
+ * and reuses it for every build, and also answers with the .p12 file as a
+ * download plus the certificate fingerprint in `X-Signing-Cert-Sha256`.
+ * Replacing a stored key needs `confirmChange` — changing the signing key
+ * breaks updates for installed apps. Distribution is through the system's
+ * own App Marketplace only.
+ */
+export async function generateConnectMobileSigningKey(
+  password: string, reason: string, confirmChange = false,
+): Promise<ConnectMobileSigningKey> {
+  const { filename, headers } = await postBlobDownload('/settings/connect-mobile-signing-key/generate', {
+    body: { password, reason, confirmChange },
+    fallbackFilename: 'connect-mobile-release.p12',
+  });
+  return { filename, fingerprint: headers.get('X-Signing-Cert-Sha256') ?? '' };
+}
+
+/** The stored signing-key state the server reports after an import. */
+export interface ConnectMobileSigningKeyImport {
+  fingerprint?: string;
+  serial?: string;
+  alias?: string;
+  source?: 'generated' | 'imported';
+  persisted?: boolean;
+  lastGeneratedAt?: string;
+}
+
+/**
+ * Import an existing .p12 signing keystore once (base64 file content, its
+ * password and key alias); the server stores it sealed and reuses it for
+ * every build. Replacing a stored key needs `confirmChange`.
+ */
+export const importConnectMobileSigningKey = (body: {
+  keystoreBase64: string; password: string; alias: string; reason: string; confirmChange: boolean;
+}) => api.post<ConnectMobileSigningKeyImport>('/settings/connect-mobile-signing-key/import', { body });
+
+/** Export the stored signing keystore as a .p12 download (backup copy), audited with the reason. */
+export async function exportConnectMobileSigningKey(reason: string): Promise<ConnectMobileSigningKey> {
+  const { filename, headers } = await postBlobDownload('/settings/connect-mobile-signing-key/export', {
+    body: { reason },
+    fallbackFilename: 'connect-mobile-release.p12',
+  });
+  return { filename, fingerprint: headers.get('X-Signing-Cert-Sha256') ?? '' };
+}

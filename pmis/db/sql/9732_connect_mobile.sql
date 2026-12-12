@@ -619,3 +619,246 @@ BEGIN
     $sql$;
   END IF;
 END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 3. Android signing-key generation record (Settings > Connect > Mobile, release settings)
+-- The admin generates the Android release keystore from the settings screen and downloads it once, for
+-- distribution through the system's own App Marketplace. The keystore and its password are never stored: the
+-- API generates the file in memory and calls this door BEFORE returning it, and the door keeps only the
+-- certificate SHA-256 fingerprint, the alias and the generation time in the release settings, with an audit
+-- row. Generation is refused unless release.android.keyGeneration.enabled is on in the stored contract
+-- (settings.release.android.keyGeneration), so the switch the admin sees is the switch that gates it.
+-- When keyGeneration.notifyOnGenerate is on and the central notifications engine (4919: notify_emit +
+-- notify_admin_ids) is present, the System Admins get one central notification carrying the fingerprint only;
+-- when the engine is absent the record still succeeds and the notice is skipped.
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.mobile_signing_key_record(p_alias text, p_fingerprint text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; after jsonb; v_generated_at text; v_fingerprint text;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (coalesce(public.app_actor_is_admin('admin.settings', 'edit'), false)
+          AND (public.app_actor_is_system_admin() OR public.app_actor_region_filter('admin.settings', 'edit') IS NULL)) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions delegate of admin.settings generates the Android signing key.'));
+  END IF;
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    PERFORM public.wf_err('reason_required', jsonb_build_object('detail', 'A reason is required.'));
+  END IF;
+  IF p_alias IS NULL OR p_alias !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/alias', 'code', 'invalid', 'message', 'The keystore alias is letters, digits, dot, dash and underscore, up to 100 characters.'))));
+  END IF;
+  v_fingerprint := upper(btrim(coalesce(p_fingerprint, '')));
+  IF v_fingerprint !~ '^([0-9A-F]{2}:){31}[0-9A-F]{2}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/fingerprint', 'code', 'invalid', 'message', 'The signing certificate fingerprint is a SHA-256 fingerprint (32 colon-separated hex bytes).'))));
+  END IF;
+  SELECT s.value INTO cur FROM public.settings s WHERE s.key = 'mobile.features' FOR UPDATE;
+  IF jsonb_typeof(cur) <> 'object' THEN cur := '{}'::jsonb; END IF;
+  IF coalesce((cur -> 'settings' -> 'release' -> 'android' -> 'keyGeneration' ->> 'enabled')::boolean, false) IS NOT TRUE THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/release/android/keyGeneration/enabled', 'code', 'invalid', 'message', 'Android signing-key generation is switched off.'))));
+  END IF;
+  v_generated_at := to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  after := cur;
+  after := jsonb_set(after, '{settings,release,android,signingCertSha256}', to_jsonb(v_fingerprint), true);
+  after := jsonb_set(after, '{settings,release,android,keystoreAlias}', to_jsonb(p_alias), true);
+  after := jsonb_set(after, '{settings,release,android,keyGeneration,lastGeneratedAt}', to_jsonb(v_generated_at), true);
+  after := jsonb_set(after, '{settings,release,android,keyGeneration,lastFingerprint}', to_jsonb(v_fingerprint), true);
+  UPDATE public.settings SET value = after, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'mobile.features';
+  -- Audit carries the fingerprint and alias only; the keystore and its password never reach the database.
+  PERFORM public.log_audit_write('connect_mobile_signing_key_generated', 'setting', 'mobile.features', cur, after, btrim(p_reason));
+  IF coalesce((cur -> 'settings' -> 'release' -> 'android' -> 'keyGeneration' ->> 'notifyOnGenerate')::boolean, false)
+     AND to_regprocedure('public.notify_emit(uuid[],text,text,text,text,uuid,integer,text,text,interval)') IS NOT NULL
+     AND to_regprocedure('public.notify_admin_ids()') IS NOT NULL THEN
+    EXECUTE 'SELECT public.notify_emit(ARRAY(SELECT public.notify_admin_ids()), $1, $2, $3, $4, NULL, NULL, NULL, ''none'', NULL)'
+      USING 'connect_mobile_signing_key_generated',
+            'Android signing key generated',
+            'A new Android release signing key was generated from the Connect Mobile settings. Certificate SHA-256: ' || v_fingerprint,
+            '/settings/connect/mobile';
+  END IF;
+  RETURN jsonb_build_object('alias', p_alias, 'fingerprint', v_fingerprint, 'generated_at', v_generated_at);
+END $$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION public.mobile_signing_key_record(text,text,text) OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION public.mobile_signing_key_record(text,text,text) FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.mobile_signing_key_record(text,text,text) TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.mobile_signing_key_record(text,text,text) TO pmis_app;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 4. The one persisted Android signing key (Settings > Connect > Mobile, release settings)
+-- The admin enters the signing key ONCE — generated in-system or an existing PKCS#12 keystore imported — and
+-- it persists here, sealed by the API with AES-256-GCM (the push-secrets pattern), so the same key signs
+-- every build and every update. Only the public alias, certificate SHA-256 fingerprint, serial and source
+-- are readable (mobile_signing_key_state); the sealed envelope leaves only through the admin-only
+-- mobile_signing_key_sealed door, for re-download / export to the build secrets. Replacing the key with a
+-- different fingerprint is an explicit admin action: without p_confirm_change the store door refuses with a
+-- warning, because a different signing key breaks updates for installed apps. The store door also mirrors
+-- the public facts into the release settings (signingCertSha256, keystoreAlias,
+-- keyGeneration.lastFingerprint/lastSerial/source/persisted/persistedAt); the audit row carries fingerprint
+-- and serial only. mobile_signing_key_record above stays for compatibility; the service stores through
+-- mobile_signing_key_store.
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS public.connect_mobile_signing_secret (
+  id          boolean PRIMARY KEY CHECK (id),
+  sealed      text NOT NULL CHECK (char_length(sealed) BETWEEN 20 AND 200000),
+  alias       text NOT NULL CHECK (alias ~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$'),
+  fingerprint text NOT NULL CHECK (fingerprint ~ '^([0-9A-F]{2}:){31}[0-9A-F]{2}$'),
+  serial      text NOT NULL CHECK (serial ~ '^[0-9A-F]{2,64}$'),
+  source      text NOT NULL CHECK (source IN ('generated', 'imported')),
+  updated_by  uuid REFERENCES public.users (id) ON DELETE SET NULL,
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.connect_mobile_signing_secret ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.connect_mobile_signing_secret FORCE ROW LEVEL SECURITY;
+
+-- The persisted signing key's public state: alias, fingerprint, serial, source and when it was entered.
+-- Never the sealed envelope.
+CREATE OR REPLACE FUNCTION public.mobile_signing_key_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.connect_mobile_signing_secret%ROWTYPE;
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  SELECT * INTO r FROM public.connect_mobile_signing_secret WHERE id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('persisted', false, 'alias', NULL, 'fingerprint', NULL, 'serial', NULL,
+      'source', NULL, 'updated_at', NULL, 'can_edit', true);
+  END IF;
+  RETURN jsonb_build_object('persisted', true, 'alias', r.alias, 'fingerprint', r.fingerprint,
+    'serial', r.serial, 'source', r.source, 'updated_at', r.updated_at, 'can_edit', true);
+END $$;
+
+-- Enter (or explicitly replace) the one signing key. The API seals the keystore before this door. A
+-- different fingerprint than the persisted one needs p_confirm_change, after the admin is warned that
+-- changing the signing key breaks updates.
+CREATE OR REPLACE FUNCTION public.mobile_signing_key_store(
+  p_sealed text, p_alias text, p_fingerprint text, p_serial text, p_source text, p_reason text,
+  p_confirm_change boolean DEFAULT false) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cur jsonb; after jsonb; v_now text; v_fingerprint text; v_serial text;
+  v_before_fingerprint text; v_before_serial text;
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  IF p_reason IS NULL OR char_length(btrim(p_reason)) < 3 THEN
+    PERFORM public.wf_err('reason_required', jsonb_build_object('detail', 'A reason is required.'));
+  END IF;
+  IF p_alias IS NULL OR p_alias !~ '^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/alias', 'code', 'invalid', 'message', 'The keystore alias is letters, digits, dot, dash and underscore, up to 100 characters.'))));
+  END IF;
+  v_fingerprint := upper(btrim(coalesce(p_fingerprint, '')));
+  IF v_fingerprint !~ '^([0-9A-F]{2}:){31}[0-9A-F]{2}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/fingerprint', 'code', 'invalid', 'message', 'The signing certificate fingerprint is a SHA-256 fingerprint (32 colon-separated hex bytes).'))));
+  END IF;
+  v_serial := upper(btrim(coalesce(p_serial, '')));
+  IF v_serial !~ '^[0-9A-F]{2,64}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/serial', 'code', 'invalid', 'message', 'The signing certificate serial is hex.'))));
+  END IF;
+  IF p_source NOT IN ('generated', 'imported') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/source', 'code', 'invalid', 'message', 'source is generated or imported.'))));
+  END IF;
+  IF p_sealed IS NULL OR char_length(p_sealed) NOT BETWEEN 20 AND 200000 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/sealed', 'code', 'invalid', 'message', 'The sealed signing key is missing.'))));
+  END IF;
+  SELECT fingerprint, serial INTO v_before_fingerprint, v_before_serial
+    FROM public.connect_mobile_signing_secret WHERE id FOR UPDATE;
+  IF v_before_fingerprint IS NOT NULL AND v_before_fingerprint <> v_fingerprint
+     AND coalesce(p_confirm_change, false) IS NOT TRUE THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object(
+      'detail', 'signing key change breaks updates: installed apps only accept updates signed with the current key. Explicit confirmation is required to replace it.',
+      'errors', jsonb_build_array(jsonb_build_object('path', '/confirmChange', 'code', 'invalid',
+        'message', 'signing key change breaks updates; explicit confirmation required'))));
+  END IF;
+  INSERT INTO public.connect_mobile_signing_secret (id, sealed, alias, fingerprint, serial, source, updated_by, updated_at)
+  VALUES (true, p_sealed, p_alias, v_fingerprint, v_serial, p_source, public.app_actor(), clock_timestamp())
+  ON CONFLICT (id) DO UPDATE SET sealed = EXCLUDED.sealed, alias = EXCLUDED.alias,
+    fingerprint = EXCLUDED.fingerprint, serial = EXCLUDED.serial, source = EXCLUDED.source,
+    updated_by = EXCLUDED.updated_by, updated_at = clock_timestamp();
+  -- Mirror the public facts into the release settings, creating the nested objects when absent.
+  SELECT s.value INTO cur FROM public.settings s WHERE s.key = 'mobile.features' FOR UPDATE;
+  IF jsonb_typeof(cur) <> 'object' THEN cur := '{}'::jsonb; END IF;
+  after := cur;
+  after := jsonb_set(after, '{settings}', coalesce(after -> 'settings', '{}'::jsonb), true);
+  after := jsonb_set(after, '{settings,release}', coalesce(after -> 'settings' -> 'release', '{}'::jsonb), true);
+  after := jsonb_set(after, '{settings,release,android}', coalesce(after -> 'settings' -> 'release' -> 'android', '{}'::jsonb), true);
+  after := jsonb_set(after, '{settings,release,android,keyGeneration}',
+    coalesce(after -> 'settings' -> 'release' -> 'android' -> 'keyGeneration', '{}'::jsonb), true);
+  v_now := to_char(clock_timestamp() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"');
+  after := jsonb_set(after, '{settings,release,android,signingCertSha256}', to_jsonb(v_fingerprint), true);
+  after := jsonb_set(after, '{settings,release,android,keystoreAlias}', to_jsonb(p_alias), true);
+  after := jsonb_set(after, '{settings,release,android,keyGeneration,lastFingerprint}', to_jsonb(v_fingerprint), true);
+  after := jsonb_set(after, '{settings,release,android,keyGeneration,lastSerial}', to_jsonb(v_serial), true);
+  after := jsonb_set(after, '{settings,release,android,keyGeneration,source}', to_jsonb(p_source), true);
+  after := jsonb_set(after, '{settings,release,android,keyGeneration,persisted}', 'true'::jsonb, true);
+  after := jsonb_set(after, '{settings,release,android,keyGeneration,persistedAt}', to_jsonb(v_now), true);
+  IF p_source = 'generated' THEN
+    after := jsonb_set(after, '{settings,release,android,keyGeneration,lastGeneratedAt}', to_jsonb(v_now), true);
+  END IF;
+  UPDATE public.settings SET value = after, updated_by = public.app_actor(), updated_at = clock_timestamp()
+    WHERE key = 'mobile.features';
+  -- Audit carries fingerprint and serial only; the sealed keystore never enters the audit row.
+  PERFORM public.log_audit_write('connect_mobile_signing_key_stored', 'setting', 'mobile.features',
+    jsonb_build_object('fingerprint', v_before_fingerprint, 'serial', v_before_serial),
+    jsonb_build_object('fingerprint', v_fingerprint, 'serial', v_serial), btrim(p_reason));
+  IF coalesce((cur -> 'settings' -> 'release' -> 'android' -> 'keyGeneration' ->> 'notifyOnGenerate')::boolean, false)
+     AND to_regprocedure('public.notify_emit(uuid[],text,text,text,text,uuid,integer,text,text,interval)') IS NOT NULL
+     AND to_regprocedure('public.notify_admin_ids()') IS NOT NULL THEN
+    EXECUTE 'SELECT public.notify_emit(ARRAY(SELECT public.notify_admin_ids()), $1, $2, $3, $4, NULL, NULL, NULL, ''none'', NULL)'
+      USING 'connect_mobile_signing_key_stored',
+            'Android signing key entered',
+            'The Android release signing key was entered (' || p_source || ') in the Connect Mobile settings and persists for every build. Certificate SHA-256: ' || v_fingerprint,
+            '/settings/connect/mobile';
+  END IF;
+  RETURN public.mobile_signing_key_state();
+END $$;
+
+-- Admin-only: the sealed envelope, for re-download / export to the build secrets. The API unseals it after
+-- a step-up; no other door returns it.
+CREATE OR REPLACE FUNCTION public.mobile_signing_key_sealed() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE r public.connect_mobile_signing_secret%ROWTYPE;
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  SELECT * INTO r FROM public.connect_mobile_signing_secret WHERE id;
+  IF NOT FOUND THEN
+    RETURN jsonb_build_object('persisted', false, 'sealed', NULL, 'alias', NULL, 'fingerprint', NULL,
+      'serial', NULL, 'source', NULL);
+  END IF;
+  RETURN jsonb_build_object('persisted', true, 'sealed', r.sealed, 'alias', r.alias,
+    'fingerprint', r.fingerprint, 'serial', r.serial, 'source', r.source);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['mobile_signing_key_store(text,text,text,text,text,text,boolean)',
+    'mobile_signing_key_state()', 'mobile_signing_key_sealed()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+  END LOOP;
+  ALTER TABLE public.connect_mobile_signing_secret OWNER TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE ALL ON public.connect_mobile_signing_secret FROM pmis_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.connect_mobile_signing_secret TO pmis_reset_owner';
+  END IF;
+END $$;
+
+-- Data reset coverage: the persisted signing key is identity/configuration state, so KEEP it like the sealed
+-- provider keys (the 0256 pattern, patched in place).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('connect_mobile_signing_secret' IN def) = 0 THEN
+    IF position($q$'local_credentials',$q$ IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no local_credentials row to patch'; END IF;
+    def := replace(def, $q$'local_credentials',$q$, $q$'local_credentials', 'connect_mobile_signing_secret',$q$);
+    EXECUTE def;
+  END IF;
+END $$;
