@@ -6,6 +6,7 @@ import {
   useAddMeetingDecision, useCancelMeeting, useCreateMeeting, useLinkDecisionTask, useMeeting, useMeetings, useMeetingsFeatures,
   usePresenceOf, useRespondMeeting, useSetMeetingMinutes, type MeetingUpsert,
 } from '@/api/mt';
+import { usePresenceFeatures } from '@/api/msg';
 import type { Meeting, MeetingSummary, UserPickerItem } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { CallButton } from '@/components/CallButton';
@@ -16,7 +17,7 @@ import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 
 /**
- * Connect > Meetings (M3 of the 2026-12-02 communication program; migration 8059, contract 0.15.8059). The module is off by default
+ * Connect > Meetings (M3 of the 2026-12-02 communication program; migration 2120, contract 0.15.2120). The module is off by default
  * (Settings > Connect > Meetings); while off, the tab stays hidden. A meeting has an optional site, a join link (Zoom, Google Meet,
  * Teams or other), participants with an RSVP, minutes and decisions that can be linked to an existing task.
  */
@@ -68,7 +69,9 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const [taskId, setTaskId] = useState<Record<string, string>>({});
   const m = q.data;
   const ids = (m?.participants ?? []).map((p) => p.user.id);
-  const presence = usePresenceOf(ids);
+  // 8072: the dots serve the connect presence doors; hidden while the master is off.
+  const presOn = usePresenceFeatures().data?.enabled === true;
+  const presence = usePresenceOf(presOn ? ids : []);
   if (!m) return <QueryFallback queries={[q]} testid="meet-detail-loading" />;
   const mine = m.mine_role;
   const isOrganizer = mine === 'organizer';
@@ -108,7 +111,7 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
         <ul className="space-y-1" data-testid="meet-participants">
           {m.participants.map((p) => (
             <li key={p.user.id} className="flex items-center gap-2 text-sm" data-testid={`meet-part-${p.user.id}`}>
-              <PresenceDot status={presence.data?.[p.user.id]?.status} title={presence.data?.[p.user.id]?.message ?? undefined} />
+              {presOn && <PresenceDot status={presence.data?.[p.user.id]?.status} title={presence.data?.[p.user.id]?.message ?? undefined} />}
               <span className="min-w-0 flex-1 truncate">{p.user.display_name}{p.user.employee_id && <span className="text-mute"> ({p.user.employee_id})</span>}</span>
               <span className="text-xs text-mute">{t(`meet.role_${p.role}`)}</span>
               <RsvpBadge rsvp={p.rsvp} />

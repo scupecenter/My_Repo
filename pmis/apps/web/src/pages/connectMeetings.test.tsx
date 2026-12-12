@@ -7,12 +7,21 @@ import { renderApp, signIn } from '@/test/utils';
 import { Connect } from './Connect';
 import { MeetingsSettings } from './settings/MeetingsSettings';
 
-// M3 (0.15.8059): meetings in Connect. The mock module is OFF by default; a test turns it on through the real mock door.
+// M3 (0.15.2120): meetings in Connect. The mock module is OFF by default; a test turns it on through the real mock door.
 const meetingsOn = async (over: Record<string, unknown> = {}) => {
   await api.post('/__mock/step-up'); // the settings door asks for a recent step-up
   const put = await fetch(`${API_BASE}/settings/meetings-features`, {
     method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
     body: JSON.stringify({ reason: 'The test turns meetings on', value: { enabled: true, ...over } }),
+  });
+  expect(put.status).toBe(200);
+};
+// 8072 base repair: the availability doors now sit behind the connect presence master (off by default); the test turns it on.
+const presenceOn = async () => {
+  await api.post('/__mock/step-up');
+  const put = await fetch(`${API_BASE}/settings/connect-presence`, {
+    method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
+    body: JSON.stringify({ reason: 'The test turns presence on', value: { enabled: true } }),
   });
   expect(put.status).toBe(200);
 };
@@ -116,6 +125,7 @@ describe('connect meetings (M3)', () => {
   it('sets my availability status from the Connect header', async () => {
     await signIn('pm');
     await meetingsOn();
+    await presenceOn();
     const u = userEvent.setup();
     at();
     await u.click(await screen.findByTestId('presence-open'));

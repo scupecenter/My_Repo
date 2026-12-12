@@ -1,4 +1,4 @@
--- M2 channels (migration 8057). Channel rows follow the same rule as the direct threads of 0011: only current members read
+-- M2 channels (migration 2110). Channel rows follow the same rule as the direct threads of 0011: only current members read
 -- them, and the application role never writes the tables directly (only the msg_* doors may). Thread T_ALICE_BOB is Alice
 -- and Bob; Carol is not part of it.
 

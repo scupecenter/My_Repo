@@ -1,4 +1,4 @@
-// Meetings in Connect (M3 of the 2026-12-02 communication program, migration 8059, contract 0.15.8059) and the availability status (the M7 picker).
+// Meetings in Connect (M3 of the 2026-12-02 communication program, migration 2120, contract 0.15.2120) and the availability status (the M7 picker).
 import { useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError } from './client';
 import type { Meeting, MeetingFeatures, MeetingFeaturesState, MeetingSummary, Page, PresenceEntry } from './types';
@@ -14,7 +14,7 @@ const refreshMeetings = (qc: QueryClient) => { void qc.invalidateQueries({ query
 
 export const useMeetingsFeatures = (enabled = true) => useQuery({ queryKey: ['meetings-features'], enabled, queryFn: () => api.get<MeetingFeatures>('/meetings/features') });
 
-/** 8063: the site-level minutes list for the Site page (any site viewer; every read is audited server-side). */
+/** 2121: the site-level minutes list for the Site page (any site viewer; every read is audited server-side). */
 export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
 export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
 export const useSiteMinutes = (siteId: string, enabled = true) =>

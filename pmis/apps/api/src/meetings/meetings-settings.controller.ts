@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { MeetingsService } from './meetings.service';
 
-/** Settings > Connect > Meetings (M3, 8059): the meetings switch and every option of it. */
+/** Settings > Connect > Meetings (M3, 2120): the meetings switch and every option of it. */
 @Controller()
 export class MeetingsSettingsController {
   constructor(private readonly meetings: MeetingsService) {}

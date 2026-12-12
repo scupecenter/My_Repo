@@ -10,7 +10,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings > Connect > Channels (M2 of the 2026-12-02 communication program; migration 8057, contract 0.15.8057). OFF by default: while off, no channel can
+ * Settings > Connect > Channels (M2 of the 2026-12-02 communication program; migration 2110, contract 0.15.2110). OFF by default: while off, no channel can
  * be created or changed and existing channels stay replyable until archived. Every option of the shape is editable here; a change takes a reason and a step-up
  * and is audited (who, when, old and new value). Read-only without the admin.settings right.
  */
