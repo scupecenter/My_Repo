@@ -74,7 +74,7 @@ BEGIN
 END $$;
 
 
--- One rules/automation engine: automation flows (#3916 automation_flows) are a kind of this
+-- One rules/automation engine: automation flows (#3471 automation_flows, the one execution registry; this catalogue is read-only) are a kind of this
 -- registry, not a second catalogue. Guarded: before that carrier lands the kind is simply absent.
 CREATE OR REPLACE FUNCTION public.rules_automation_flows()
 RETURNS TABLE (kind text, ref text, rule_key text, title_en text, title_ar text, scope text, enabled boolean, last_fired_at timestamptz, last_edited_at timestamptz, edited_by text, editor_path text, has_fire_log boolean)
