@@ -1,5 +1,5 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req } from '@nestjs/common';
-import type { Request } from 'express';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Query, Req, Res } from '@nestjs/common';
+import type { Request, Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import type { AssignmentDto } from '../users/users.repo';
@@ -26,20 +26,26 @@ export class AssignmentsController {
 
   @Post('assignments/bulk-assign')
   @HttpCode(200)
-  bulkAssign(@Auth() auth: AuthContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown, @Req() req: Request): Promise<BulkResultDto> {
-    return this.assignments.bulkAssign(auth, key, body, req.id);
+  async bulkAssign(@Auth() auth: AuthContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<BulkResultDto> {
+    const r = await this.assignments.bulkAssign(auth, key, body, req.id);
+    if (r.failed.length > 0) res.status(207); // ISO-DEEP-F-NEG-06: partial failure is not a plain 200
+    return r;
   }
 
   @Post('assignments/bulk-update')
   @HttpCode(200)
-  bulkUpdate(@Auth() auth: AuthContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown, @Req() req: Request): Promise<BulkResultDto> {
-    return this.assignments.bulkUpdate(auth, key, body, req.id);
+  async bulkUpdate(@Auth() auth: AuthContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<BulkResultDto> {
+    const r = await this.assignments.bulkUpdate(auth, key, body, req.id);
+    if (r.failed.length > 0) res.status(207);
+    return r;
   }
 
   @Post('assignments/bulk-end')
   @HttpCode(200)
-  bulkEnd(@Auth() auth: AuthContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown, @Req() req: Request): Promise<BulkResultDto> {
-    return this.assignments.bulkEnd(auth, key, body, req.id);
+  async bulkEnd(@Auth() auth: AuthContext, @Headers('idempotency-key') key: string | undefined, @Body() body: unknown, @Req() req: Request, @Res({ passthrough: true }) res: Response): Promise<BulkResultDto> {
+    const r = await this.assignments.bulkEnd(auth, key, body, req.id);
+    if (r.failed.length > 0) res.status(207);
+    return r;
   }
 
   @Post('assignments/copy')

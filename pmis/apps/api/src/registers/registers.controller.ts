@@ -42,6 +42,17 @@ export class RegistersController {
     return this.tag(res, await this.registers.create(auth, key, body));
   }
 
+  /**
+   * C3-1: one bulk patch for many cells (paste / fill / cut) in one transaction under one bulk_action_id,
+   * instead of N PATCH requests. The per-cell checks are those of the single PATCH; see bulk-patch.schema.ts
+   * for the modes (all_or_nothing by default, or partial with a per-cell reason) and the idempotent replay.
+   */
+  @Post(':key/records/bulk-patch')
+  @HttpCode(200)
+  async bulkPatch(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.registers.bulkPatch(auth, key, body);
+  }
+
   @Get(':key/records/:id')
   async get(@Auth() auth: AuthContext, @Param('key') key: string, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.registers.get(auth, key, id));

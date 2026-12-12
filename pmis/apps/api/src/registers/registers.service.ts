@@ -1,6 +1,8 @@
+import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
+import { bulkPatchSchema } from './bulk-patch.schema';
 import { AccessService, DbAction } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
@@ -983,6 +985,41 @@ export class RegistersService {
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
+  }
+
+  /**
+   * C3-1: one bulk patch for many cells of many records of one register (paste / fill / cut), in one transaction
+   * under one bulk_action_id. The database door reg_bulk_patch (migration 10381) does the work by calling the
+   * existing reg_save_record once per cell, so per-cell validation, locks, computed-field refusal, the entry-state
+   * rule, the edit grant and the entry-holder rule are exactly those of the single PATCH. This method only
+   * pre-checks that every record exists, is current and is visible to the caller, so a bad id is a 404 before
+   * anything is written; the door checks everything again on every cell. The returned `versions` map holds the
+   * new optimistic-lock version of every record that was written, so the grid can keep editing without re-reading.
+   */
+  async bulkPatch(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const body = parse(bulkPatchSchema, rawBody);
+    const def = await this.definition(key);
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const ids = [...new Set(body.cells.map((c) => c.record_id))];
+    const found = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT r.id::text AS id FROM register_records r
+      WHERE r.register_key = ${key} AND r.id = ANY(${ids}::uuid[]) AND r.is_current AND ${this.visibility(regs)}`);
+    const have = new Set(found.map((r) => r.id));
+    if (ids.some((id) => !have.has(id))) throw problems.notFound('A record does not exist or is not visible to you.');
+    const bulkActionId = body.bulk_action_id ?? randomUUID();
+    const result = await this.call<Record<string, unknown>>(
+      auth,
+      Prisma.sql`SELECT reg_bulk_patch(${key}::text, ${bulkActionId}::uuid, ${JSON.stringify(body.cells)}::jsonb, ${body.mode}::text, ${body.reason ?? null}::text) AS r`,
+    );
+    const appliedIds = ((result.cells as { status?: string; record_id?: string }[] | undefined) ?? [])
+      .filter((c) => c.status === 'applied' && typeof c.record_id === 'string')
+      .map((c) => c.record_id!)
+      .filter((v, i, a) => a.indexOf(v) === i);
+    const versions: Record<string, number> = {};
+    if (appliedIds.length) {
+      const rows = await this.db.tx.$queryRaw<{ id: string; version: number }[]>(Prisma.sql`SELECT id::text AS id, version FROM register_records WHERE id = ANY(${appliedIds}::uuid[])`);
+      for (const r of rows) versions[r.id] = r.version;
+    }
+    return { ...result, versions };
   }
 
   /**
