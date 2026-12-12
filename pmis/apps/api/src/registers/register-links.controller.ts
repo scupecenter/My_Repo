@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { RegisterLinksService } from './register-links.service';
@@ -15,6 +15,11 @@ export class RegisterLinksController {
     const r = await this.links.list();
     if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
     return r;
+  }
+
+  @Get('check')
+  check(@Query('register') register: string | undefined, @Query('field') field: string | undefined): Promise<Json> {
+    return this.links.check(register, field);
   }
 
   @Put()

@@ -5971,6 +5971,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-links/check": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What the existing records would do under Enforce (0.15.4081)
+         * @description Read only, needs the settings view. Counts the current, not voided records of the register that hold a value in the link field (`rows_with_value`), those whose value would not pass Enforce on save (`orphan_rows`: no current record of the target register in the link's target state and record type, passing its data filters) and those whose target is in another site (`other_site_rows`). Counts only, never a value. 404 when no such link is declared.
+         */
+        get: operations["checkRegisterLinkData"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/register-links": {
         parameters: {
             query?: never;
@@ -46225,6 +46245,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    checkRegisterLinkData: {
+        parameters: {
+            query: {
+                register: string;
+                field: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        register: string;
+                        field: string;
+                        target_register: string;
+                        rows_with_value: number;
+                        orphan_rows: number;
+                        other_site_rows: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listRegisterLinkCatalogue: {

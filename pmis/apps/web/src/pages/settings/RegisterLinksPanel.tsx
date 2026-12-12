@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
-import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue, type RegisterLinkEntry } from '@/api/registerLinks';
+import { checkRegisterLink, useRegisterLinkCatalogue, type RegisterLinkCheck, useSaveRegisterLinkCatalogue, type RegisterLinkEntry } from '@/api/registerLinks';
 import { useRegisterDefs } from '@/api/registers';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -21,6 +21,7 @@ export function RegisterLinksPanel() {
   const save = useSaveRegisterLinkCatalogue();
   const [dlg, setDlg] = useState<Dlg>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [checks, setChecks] = useState<Record<string, RegisterLinkCheck>>({});
   const [add, setAdd] = useState({ from: '', field: '', to: '' });
   const ar = i18n.language === 'ar';
   const links = q.data?.links ?? [];
@@ -32,17 +33,23 @@ export function RegisterLinksPanel() {
     setErr(null);
     try { await save.mutateAsync({ version: q.data?.version, links: next, reason }); toast(t('links.saved')); close(); } catch (e) { setErr(errText(e, t)); }
   };
+  /** One pass over every link: the existing-data counts of each, shown in the Existing data column (read only; nothing is switched). */
+  const checkAll = async () => {
+    const res = await Promise.allSettled(links.map((l) => checkRegisterLink(l.from_register, l.field)));
+    setChecks((c) => { const n = { ...c }; res.forEach((r, i) => { if (r.status === 'fulfilled') n[`${links[i]!.from_register}.${links[i]!.field}`] = r.value; }); return n; });
+  };
   if (q.isError || !q.data) return <QueryFallback queries={[q]} testid="links-loading" />;
   return (
     <div className="card space-y-3 p-4" data-testid="register-links-panel">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-bold">{t('links.title')}</h2>
-        {q.data?.can_edit && <button type="button" className="btn ms-auto" data-testid="links-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</button>}
+        {q.data?.can_edit && links.length > 0 && <button type="button" className="btn ms-auto" data-testid="links-check-all" onClick={() => void checkAll()}>{t('links.data_check_all')}</button>}
+        {q.data?.can_edit && <button type="button" className="btn" data-testid="links-add" onClick={() => { setAdd({ from: '', field: '', to: '' }); setDlg({ k: 'add' }); }}>{t('links.add')}</button>}
       </div>
       <p className="text-sm text-mute">{t('links.note')}</p>
       <div className="overflow-x-auto">
         <table className="w-full text-sm">
-          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}</tr></thead>
+          <thead><tr>{(['from', 'field', 'to', 'state', 'enabled', 'enforce', 'same_site', 'data_check'] as const).map((h) => <th key={h} className="p-2 text-start text-mute">{t(`links.${h}`)}</th>)}</tr></thead>
           <tbody>
             {links.map((l, i) => (
               <tr key={`${l.from_register}.${l.field}`} className="border-t border-line" data-testid={`link-row-${l.from_register}-${l.field}`}>
@@ -56,6 +63,12 @@ export function RegisterLinksPanel() {
                       checked={l[f] === true} onChange={() => setDlg({ k: 'flag', i, flag: f })} />
                   </td>
                 ))}
+                <td className="p-2">
+                  <button type="button" className="btn" data-testid={`link-check-${l.from_register}-${l.field}`}
+                    onClick={() => { const id = `${l.from_register}.${l.field}`; void checkRegisterLink(l.from_register, l.field).then((r) => setChecks((c) => ({ ...c, [id]: r })), () => setChecks((c) => { const { [id]: _x, ...rest } = c; void _x; return rest; })); }}>{t('links.data_check_run')}</button>
+                  {checks[`${l.from_register}.${l.field}`] && (() => { const c = checks[`${l.from_register}.${l.field}`]!; return (
+                    <span className="ms-2 text-xs" data-testid={`link-check-result-${l.from_register}-${l.field}`}>{t('links.data_check_result', { rows: c.rows_with_value, orphan: c.orphan_rows, other: c.other_site_rows })}</span>); })()}
+                </td>
               </tr>
             ))}
           </tbody>
