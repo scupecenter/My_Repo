@@ -190,13 +190,90 @@ function mailFrom(v: z.infer<typeof schema>): MailConfig {
   return { ...base, enabled: true, user, pass, fromAddress: (from as { address: string }).address, fromHeader: (from as { header: string }).header };
 }
 
+/** One problem of a storage target, with the field it belongs to (the API answers these as 422 field errors). */
+export interface StorageDriverProblem { path: string; message: string }
+
+const S3_BUCKET_RE = /^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/;
+const S3_REGION_RE = /^[a-z]{2}-[a-z]+-[0-9]+$/;
+
+/** The half-set refusal of the start-up guard, shared so the Settings validation can never drift from it. */
+export const STORAGE_HALF_SET_MESSAGE =
+  'S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY must all be set to use S3 storage (or none, for local disk)';
+
+/**
+ * A storage target an admin asks the installer to switch to (Settings > Documents > Storage, migration 9637).
+ * The keys are never part of it: the installer holds them, and the app never stores or returns them.
+ */
+export interface StorageDriverTarget {
+  driver: 'local' | 's3';
+  endpoint?: string | null;
+  bucket?: string | null;
+  region?: string | null;
+  localDir?: string | null;
+}
+
+/**
+ * Validates a storage target the way the start-up guard validates the environment: an S3 target needs its endpoint and
+ * bucket (all of it, never half of it); a local target takes no S3 fields. Returns the problems, empty when valid.
+ * The API service, the SQL door of migration 9637 and the web form check the same rules.
+ */
+export function storageDriverProblems(t: StorageDriverTarget): StorageDriverProblem[] {
+  const problems: StorageDriverProblem[] = [];
+  const trim = (x: string | null | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
+  const endpoint = trim(t.endpoint), bucket = trim(t.bucket), region = trim(t.region), localDir = trim(t.localDir);
+  if (t.driver !== 'local' && t.driver !== 's3') {
+    problems.push({ path: '/driver', message: 'driver must be local or s3' });
+    return problems;
+  }
+  if (t.driver === 's3') {
+    if (!endpoint && !bucket) {
+      problems.push({ path: '/endpoint', message: 'An S3 target needs an endpoint and a bucket (both or neither) — a half-set S3 target is refused, as a half-set S3 environment stops the API at start-up' });
+    } else {
+      if (!endpoint) {
+        problems.push({ path: '/endpoint', message: 'An S3 target needs an endpoint' });
+      } else {
+        try {
+          const u = new URL(endpoint);
+          if (u.protocol !== 'http:' && u.protocol !== 'https:') problems.push({ path: '/endpoint', message: 'endpoint must be an http(s) URL' });
+        } catch {
+          problems.push({ path: '/endpoint', message: 'endpoint must be an http(s) URL' });
+        }
+      }
+      if (!bucket) problems.push({ path: '/bucket', message: 'An S3 target needs a bucket' });
+      else if (!S3_BUCKET_RE.test(bucket) || bucket.includes('..')) problems.push({ path: '/bucket', message: 'bucket must be 3 to 63 lower-case letters, digits, dots and hyphens' });
+    }
+    if (region !== undefined && !S3_REGION_RE.test(region)) problems.push({ path: '/region', message: 'region must look like us-east-1' });
+    if (localDir !== undefined) problems.push({ path: '/local_dir', message: 'local_dir does not apply to S3 storage' });
+  } else {
+    if (endpoint !== undefined) problems.push({ path: '/endpoint', message: 'endpoint does not apply to local storage' });
+    if (bucket !== undefined) problems.push({ path: '/bucket', message: 'bucket does not apply to local storage' });
+    if (region !== undefined) problems.push({ path: '/region', message: 'region does not apply to local storage' });
+    if (localDir !== undefined && (localDir.length > 500 || /[\u0000-\u001f\u007f]/.test(localDir))) {
+      problems.push({ path: '/local_dir', message: 'local_dir must be at most 500 characters of plain text' });
+    }
+  }
+  return problems;
+}
+
+/**
+ * Display-only flavour of an S3 endpoint (MinIO on-prem, Amazon S3, or another S3-compatible server). The driver the
+ * API runs is only 's3' or 'local'; this never changes what the storage does.
+ */
+export function resolveStorageVariant(endpoint: string | null | undefined): 'local' | 'minio' | 'aws-s3' | 's3-compatible' {
+  if (!endpoint || endpoint.trim() === '') return 'local';
+  const host = (() => { try { return new URL(endpoint.trim()).hostname.toLowerCase(); } catch { return endpoint.trim().toLowerCase(); } })();
+  if (host.includes('minio')) return 'minio';
+  if (host.endsWith('.amazonaws.com')) return 'aws-s3';
+  return 's3-compatible';
+}
+
 function storageFrom(v: z.infer<typeof schema>): StorageConfig {
   const localDir = v.STORAGE_DIR && v.STORAGE_DIR.trim() !== '' ? v.STORAGE_DIR : './storage';
   const e = (x: string | undefined): string | undefined => (x && x.trim() !== '' ? x.trim() : undefined);
   const endpoint = e(v.S3_ENDPOINT), bucket = e(v.S3_BUCKET), accessKey = e(v.S3_ACCESS_KEY), secretKey = e(v.S3_SECRET_KEY);
   const some = [endpoint, bucket, accessKey, secretKey].filter((x) => x !== undefined).length;
   if (some > 0 && some < 4) {
-    throw new Error('Invalid configuration:\n  S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY and S3_SECRET_KEY must all be set to use S3 storage (or none, for local disk)');
+    throw new Error(`Invalid configuration:\n  ${STORAGE_HALF_SET_MESSAGE}`);
   }
   if (endpoint && bucket && accessKey && secretKey) return { driver: 's3', localDir, s3: { endpoint, bucket, accessKey, secretKey, region: v.S3_REGION } };
   return { driver: 'local', localDir };
@@ -258,3 +335,4 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
 }
 
 export const APP_CONFIG = Symbol('APP_CONFIG');
+

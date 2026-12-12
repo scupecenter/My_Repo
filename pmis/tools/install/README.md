@@ -54,6 +54,10 @@ After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh 
 migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
 not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
 
+## File storage driver
+
+The document storage driver comes from the environment: `S3_ENDPOINT`, `S3_BUCKET`, `S3_ACCESS_KEY`, `S3_SECRET_KEY` and `S3_REGION` for an S3-compatible store (MinIO on-prem), or `STORAGE_DIR` for the local disk (all four S3 values, or none — a half-set S3 environment stops the API at start-up). Settings > Documents > Storage shows the live driver, bucket and key status (set or not set, never the values). Switching the driver is install-time-only: an admin files a change request there, the installer sets the environment, mirrors the store (`mc mirror <dir> <alias>/<bucket>`), restarts `sham-api`, and a System Admin marks the request applied.
+
 ## Database backup (pgBackRest, optional, Q196)
 
 - `install-db-backup.sh` (asked at the end of `install-ubuntu.sh`, or run on its own): installs pgbackrest, writes `/etc/pgbackrest/`
@@ -230,3 +234,4 @@ nginx site `sham`. The environment variables are `SHAM_DEMO`, `SHAM_SKIP_PRE_UPD
 - Test of the layout update on a fake root (no root needed): `tools/install/test-migrate-layout.sh`.
 - Before updating a live server: full backup first (the installer already takes the pre-update database copy), then run the update on a copy of the server
   (dry run), then `health-gate.sh` and a backup and restore drill after the real update.
+

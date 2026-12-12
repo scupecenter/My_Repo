@@ -77,6 +77,28 @@ const scoreOf = () => {
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
+/** Storage driver change requests (P15 gap #13, migration 9637): the mock keeps the local-disk status and the requests in memory. */
+const sdStatus = { driver: 'local', variant: 'local', endpoint: null, bucket: null, region: null, local_dir: './storage', access_key_set: false, secret_key_set: false, configured_from: 'environment', switchable_at_runtime: false, valid: true, problems: [] };
+interface SdReq { id: string; requested_driver: 'local' | 's3'; endpoint: string | null; bucket: string | null; region: string | null; local_dir: string | null; reason: string; status: 'pending' | 'applied' | 'withdrawn'; created_at: string; requested_by: string; requester_name: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number }
+let sdRequests: SdReq[] = [];
+let sdSeq = 0;
+const sdTargetErrs = (b: Record<string, unknown>): { path: string; code: string }[] => {
+  const errs: { path: string; code: string }[] = [];
+  const str = (k: string) => (typeof b[k] === 'string' && (b[k] as string).trim() !== '' ? (b[k] as string).trim() : null);
+  const driver = b.driver, endpoint = str('endpoint'), bucket = str('bucket'), region = str('region'), localDir = str('local_dir');
+  if (driver !== 'local' && driver !== 's3') errs.push({ path: '/driver', code: 'invalid' });
+  else if (driver === 's3') {
+    if (!endpoint || !/^https?:\/\//.test(endpoint)) errs.push({ path: '/endpoint', code: 'invalid' });
+    if (!bucket || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) errs.push({ path: '/bucket', code: 'invalid' });
+    if (region && !/^[a-z]{2}-[a-z]+-[0-9]+$/.test(region)) errs.push({ path: '/region', code: 'invalid' });
+    if (localDir) errs.push({ path: '/local_dir', code: 'invalid' });
+  } else {
+    if (endpoint) errs.push({ path: '/endpoint', code: 'invalid' });
+    if (bucket) errs.push({ path: '/bucket', code: 'invalid' });
+    if (region) errs.push({ path: '/region', code: 'invalid' });
+  }
+  return errs;
+};
 let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
 const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
@@ -2300,6 +2322,57 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+  }),
+  // ------------------------------------------------------------------ file storage driver (P15 gap #13, migration 9637)
+  http.get(`${B}/settings/storage-driver`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(sdStatus); }),
+  http.get(`${B}/settings/storage-driver/requests`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const status = new URL(request.url).searchParams.get('status');
+    return HttpResponse.json(sdRequests.filter((r) => !status || r.status === status));
+  }),
+  http.post(`${B}/settings/storage-driver/requests`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(typeof b.reason === 'string' ? b.reason : undefined); if (r) return r;
+    const errs = sdTargetErrs(b); if (errs.length) return fields(...errs);
+    if (sdRequests.some((x) => x.status === 'pending')) return fields({ path: '/driver', code: 'invalid' });
+    const v = viewer()!;
+    const row: SdReq = { id: `sd-req-${++sdSeq}`, requested_driver: b.driver as 'local' | 's3',
+      endpoint: typeof b.endpoint === 'string' && b.endpoint.trim() !== '' ? b.endpoint.trim() : null,
+      bucket: typeof b.bucket === 'string' && b.bucket.trim() !== '' ? b.bucket.trim() : null,
+      region: typeof b.region === 'string' && b.region.trim() !== '' ? b.region.trim() : null,
+      local_dir: typeof b.local_dir === 'string' && b.local_dir.trim() !== '' ? b.local_dir.trim() : null,
+      reason: (b.reason as string).trim(), status: 'pending', created_at: new Date().toISOString(),
+      requested_by: uid(v.employee_id ?? '9999'), requester_name: v.name,
+      decided_by: null, decider_name: null, decided_at: null, decision_reason: null,
+      applied_by: null, applier_name: null, applied_at: null, row_version: 1 };
+    sdRequests.unshift(row);
+    return HttpResponse.json({ id: row.id }, { status: 201 });
+  }),
+  http.post(`${B}/settings/storage-driver/requests/:id/withdraw`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = sdRequests.find((x) => x.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'The request does not exist.');
+    if (row.status !== 'pending') return problem(409, 'invalid_transition', 'Only a pending request can be withdrawn.');
+    const b = await body<{ reason?: string }>(request);
+    if (typeof b.reason === 'string' && b.reason.trim() !== '') { const r = reasonErr(b.reason); if (r) return r; row.decision_reason = b.reason.trim(); }
+    const v = viewer()!;
+    row.status = 'withdrawn'; row.decided_by = uid(v.employee_id ?? '9999'); row.decider_name = v.name; row.decided_at = new Date().toISOString(); row.row_version += 1;
+    return HttpResponse.json({ ok: true });
+  }),
+  http.post(`${B}/settings/storage-driver/requests/:id/mark-applied`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = sdRequests.find((x) => x.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'The request does not exist.');
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, row.row_version); if (p) return p;
+    const v = viewer()!;
+    if (row.requested_by === uid(v.employee_id ?? '9999')) return problem(409, 'invalid_transition', 'The requester may not mark an own request applied.');
+    if (row.status !== 'pending') return problem(409, 'invalid_transition', 'Only a pending request can be marked applied.');
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(typeof b.reason === 'string' ? b.reason : undefined); if (r) return r;
+    row.status = 'applied'; row.applied_by = uid(v.employee_id ?? '9999'); row.applier_name = v.name; row.applied_at = new Date().toISOString(); row.decision_reason = (b.reason as string).trim(); row.row_version += 1;
+    return HttpResponse.json({ id: row.id, status: 'applied', row_version: row.row_version }, tag(row.row_version));
   }),
   // ------------------------------------------------------------------ settings lists and inheritance (contract 0.15.9152, P-18)
   http.get(`${B}/settings/scoped`, ({ request }) => {
