@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as Pg } from 'pg';
+import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, loggedIn, makeUser, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeUser, startApp } from './helpers';
 import { LogsService } from '../src/logs/logs.service';
 import { JobRunsService } from '../src/logs/job-runs.service';
 import { plainAdmin } from './wf-helpers';
@@ -12,11 +12,14 @@ import { plainAdmin } from './wf-helpers';
  * purge. The archive is append-only, definer-written, and read by a System Admin through audit_archive_read.
  */
 let app: NestExpressApplication;
-let db: Pg;
+let db: PgClient;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  // Own database (TEST_DATABASE_URL_AUDRET, see global-setup): the purge takes the expired chain prefix, so no
+  // parallel suite may seal younger audit rows into it, and the retention/context key are this suite's alone.
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AUDRET as string });
+  db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AUDRET });
+  await db.connect();
 });
 afterAll(async () => {
   await db.end();
