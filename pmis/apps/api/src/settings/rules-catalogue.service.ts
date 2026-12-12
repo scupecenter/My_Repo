@@ -14,6 +14,11 @@ const listQuery = z.object({
   limit: z.coerce.number().int().min(1).max(500).default(200),
   offset: z.coerce.number().int().min(0).max(1000000).default(0),
 }).strict();
+const writeBody = z.object({
+  kind: z.enum(RULE_KINDS), ref: z.string().trim().min(1).max(300),
+  action: z.enum(['enable', 'disable']), reason: z.string().trim().min(3).max(1000),
+  dry_run: z.boolean().default(true),
+}).strict();
 const firesQuery = z.object({ limit: z.coerce.number().int().min(1).max(100).default(20) }).strict();
 
 interface RuleRow { kind: string; ref: string; rule_key: string; title_en: string; title_ar: string | null; scope: string | null; enabled: boolean; last_fired_at: Date | null; last_edited_at: Date | null; edited_by: string | null; editor_path: string | null; has_fire_log: boolean; total: bigint }
@@ -68,5 +73,12 @@ export class RulesCatalogueService {
     const q = parse(firesQuery, raw);
     const rows = await this.guard(() => this.db.tx.$queryRaw<FireRow[]>`SELECT * FROM rules_fire_log(${k}::text, ${ref}::uuid, ${q.limit}::int)`);
     return { kind: k, ref, items: rows.map((r) => ({ fired_at: r.fired_at.toISOString(), detail: r.detail })) };
+  }
+
+  /** Step 2 (10950): enable/disable through the one door; dry-run by default, write off in Settings by default. */
+  async write(raw: unknown) {
+    const b = parse(writeBody, raw);
+    const rows = await this.guard(() => this.db.tx.$queryRaw<{ j: unknown }[]>`SELECT rules_write(${b.kind}::text, ${b.ref}::text, ${b.action}::text, ${b.reason}::text, ${b.dry_run}::boolean) AS j`);
+    return rows[0]!.j;
   }
 }

@@ -1,4 +1,4 @@
-import { Controller, Get, Param, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { RulesCatalogueService } from './rules-catalogue.service';
 
 /** U-12 step 1 (migration 3950): the Rules registry. Read only; System Admin or admin.settings, checked again by each database function. */
@@ -9,6 +9,13 @@ export class RulesCatalogueController {
   @Get()
   list(@Query() q: unknown) {
     return this.svc.list(q);
+  }
+
+  /** Step 2 (10950): the one write/dry-run door, off by default in Settings. */
+  @Post('write')
+  @HttpCode(200)
+  write(@Body() body: unknown) {
+    return this.svc.write(body);
   }
 
   @Get('kinds')
