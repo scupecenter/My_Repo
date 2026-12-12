@@ -24176,6 +24176,10 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# Contract 0.15.10463 (migration 10463, C4-7) — the If-Match rule, stated once for every write path (insert under paths or in the conventions section).
+# Every PATCH/PUT on a versioned record sends the ETag it last read in If-Match.
+# Missing If-Match: 428 precondition_required. Stale version: 412 precondition_failed with the current version.
+# Responses: 412 carries `current_version`; the 412 is audited (version_conflict).
   /entity-locks:
     get:
       tags: [warehouse]
