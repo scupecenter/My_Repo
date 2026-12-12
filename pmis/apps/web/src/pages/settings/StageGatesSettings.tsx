@@ -39,7 +39,7 @@ export function StageGatesSettings() {
       </div>
       <p className="text-sm" data-testid="stage-gates-type">
         <span className="font-semibold">{t('stageGates.type')} </span>
-        {t(`stageGates.type_${cur.type}`)}
+        {cur.type ? t(`stageGates.type_${cur.type}`) : '—'}
       </p>
       <label className="block text-sm">
         {t('stageGates.maturity_target')}
