@@ -20,6 +20,11 @@ slowest five.
 save may spend in triggers. The test fails when a migration adds a trigger past the cap. To add one, fold its rule into an existing trigger function (the links and the
 state rules are the usual homes), or raise the cap in the same PR and say why. The cap only goes down by itself: when a PR removes triggers, lower the numbers.
 
+Raised 49 → 50 (insert 31 → 32, update 43 → 44, data_save 32 → 33) by PR #2939 (migration 8011, F1): the new AFTER trigger `z_link_trigger_on_change` on
+`register_records` evaluates the enabled link triggers of a register for the record whose link field, state or current flag just changed, so a proposal fires at
+change time instead of waiting for the daily run. It is the only addition — verified with `node scripts/trigger-inventory.mjs` (total 50, no other trigger
+added or removed) — and the save-time cap is untouched: one real save still spends ~7 ms in triggers, far under the 250 ms cap.
+
 The replay does not see triggers made by a loop with `format()` (the `custom_validate_<key>` family and the audit trigger); the database test allows for them.
 
 ## Real-server run (not scheduled yet)
