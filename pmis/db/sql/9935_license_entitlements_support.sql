@@ -361,6 +361,37 @@ BEGIN
 END $$;
 
 
+-- Data reset coverage (0152): the new tables are classified delete/sites in data_reset_plan()
+-- and placed in the delete order of data_reset_core() (children before parents, before the sites).
+-- Both patches are idempotent: a table already classified is left alone.
+DO $$
+DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''diagnostics_packages''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the baseline_entries anchor was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ', (''diagnostics_packages'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''offline_packages'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''vendor_support_contracts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    hit := hit + 1;
+    IF position('''diagnostics_packages''' IN def) = 0 THEN
+    IF position('''support_cases''' IN def) > 0 THEN
+      EXECUTE replace(def, '''support_cases''', '''diagnostics_packages'', ''offline_packages'', ''vendor_support_contracts'', ''support_cases''');
+    ELSIF position('''baseline_entries''' IN def) > 0 THEN
+      EXECUTE replace(def, '''baseline_entries''', '''diagnostics_packages'', ''offline_packages'', ''vendor_support_contracts'', ''baseline_entries''');
+    ELSE
+      RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found';
+    END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('license_entitlements_support_applied', 'workflow', NULL, jsonb_build_object('migration', 9935, 'note', 'Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.'),
         'Global-comparison gaps (migration 9935): Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.');

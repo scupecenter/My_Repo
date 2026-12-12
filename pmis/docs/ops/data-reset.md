@@ -569,6 +569,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| vendor_support_contracts | Deleted with the sites part | The vendor support contracts (9935). |
+| diagnostics_packages | Deleted with the sites part | The diagnostics package manifests (9935). |
+| offline_packages | Deleted with the sites part | The signed offline install/upgrade packages (9935). |
 | installation | KEEP | The installation record (one row): the installed version and the default SLA plan. |
 | installer_runs | Deleted with the sites part | The journal of upgrades and rollbacks. |
 | installation_licenses | KEEP | The license fingerprint and state (the key itself is never stored). |
