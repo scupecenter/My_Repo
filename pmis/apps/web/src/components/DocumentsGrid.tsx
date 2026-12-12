@@ -5,11 +5,12 @@ import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { GRID_STATUSES, useDocsGrid, useDocsGridView, useMarkNotRequired, useSaveDocsGridView, type GridColumn, type GridRow, type GridStatus } from '@/api/docsGrid';
 import { useToast } from './Toast';
+import { useVirtualRows } from './useVirtual';
+import { pin, rowPad } from './TableKit';
+import { useTableDisplayDefaults } from '@/api/display';
 import { gxRow, pin, rowPad, totalWidth, tracks } from './TableKit';
 import { WideTotalCell, type WideTotals } from './WideTable';
 import { useExtra } from '@/lib/uiExtras';
-import { useTableDisplayDefaults } from '@/api/display';
-import { useVirtualRows } from './useVirtual';
 import { DateInput } from '@/components/DateInput';
 
 /** Status colour, icon and label of a grid cell: the icon carries the meaning too, so the colour is never the only cue. */
@@ -106,6 +107,18 @@ export function DocumentsGrid() {
       {g.isError && <p role="alert" className="text-lateInk" data-testid="docs-grid-error">{g.error instanceof ApiError && g.error.status === 403 ? t('docsGrid.forbidden') : t('docsGrid.error')}</p>}
       {g.isLoading ? <p className="text-mute">{t('docsGrid.loading')}</p> : (
         <div className="card overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: '70vh' }} onScroll={vr.onScroll} tabIndex={0} aria-label={t('docsGrid.title')}>
+          <table className="w-full border-collapse text-sm" data-testid="docs-grid-table">
+            <thead className="sticky top-0 bg-card">
+              <tr className="text-start text-mute">
+                <th scope="col" className={`sticky start-0 bg-card px-2 ${pad} text-start`} style={frozen.style}>{t('docsGrid.site')}</th>
+                {visible.map((c) => <th key={c.doc_code} scope="col" className={`whitespace-nowrap px-2 ${pad} text-start`} title={c.group_label}>{name(c)}</th>)}
+              </tr>
+            </thead>
+            <tbody>
+              {vr.padTop > 0 && <tr aria-hidden="true" style={{ height: vr.padTop }}><td colSpan={visible.length + 1} className="p-0" /></tr>}
+              {rows.slice(vr.start, vr.end).map((r) => (
+                <tr key={r.site_id} data-ctx style={vr.on ? { height: vr.rowH } : undefined} className="border-t border-line" data-testid={`docs-grid-row-${r.site_code}`}>
+                  <th scope="row" className={`sticky start-0 bg-card px-2 ${pad} text-start font-mono`} style={frozen.style}>{r.site_code}{r.site_name ? <span className="ms-2 font-sans text-mute">{r.site_name}</span> : null}</th>
           {/* N-019: the grid is laid out by TableKit's tracks (one column track per document type), the site column is pinned */}
           <div role="table" aria-label={t('docsGrid.title')} aria-rowcount={rows.length + 1} className="text-sm" style={{ minWidth: totalWidth(cols, false) }} data-testid="docs-grid-table">
             <div role="row" className="gx-head sticky top-0 z-sticky-hi grid items-center text-mute" style={{ gridTemplateColumns: tracks(cols, false) }}>
