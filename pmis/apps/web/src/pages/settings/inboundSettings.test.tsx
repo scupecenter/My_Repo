@@ -33,6 +33,27 @@ describe('inbound integrations', () => {
     await waitFor(() => expect(screen.queryByTestId('inbound-secret-value')).toBeNull());
   }, 30_000);
 
+  it('switches a source to stage changes to existing records, with a match field from its map', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    await u.click(await screen.findByTestId('inbound-add'));
+    await u.type(await screen.findByTestId('inbound-code'), 'erp-upd');
+    await u.type(screen.getByTestId('inbound-label'), 'ERP updates');
+    await u.selectOptions(screen.getByTestId('inbound-register'), 'issues');
+    await u.type(screen.getByTestId('inbound-map'), 'po.number=reference');
+    await u.type(await screen.findByTestId('inbound-source-dialog-reason'), 'Connect the ERP');
+    await u.click(screen.getByTestId('inbound-source-dialog-submit'));
+    await u.click(await screen.findByTestId('inbound-mode-erp-upd'));
+    await u.selectOptions(await screen.findByTestId('inbound-mode-select'), 'propose_change');
+    await u.selectOptions(screen.getByTestId('inbound-match-field'), 'reference');
+    await u.type(await screen.findByTestId('inbound-mode-dialog-reason'), 'Update by reference');
+    await u.click(screen.getByTestId('inbound-mode-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('inbound-mode-dialog')).toBeNull());
+    await u.click(screen.getByTestId('inbound-mode-erp-upd'));
+    expect(await screen.findByTestId('inbound-mode-select')).toHaveValue('propose_change');
+  }, 30_000);
+
   it('the server refuses a bad code and a missing reason', async () => {
     await signIn('pm');
     const body = { code: 'X', label: 'a', register_key: 'issues', field_map: [], enabled: false, dry_run: true, daily_cap: 10, rate_per_min: 10, ip_allowlist: [], reason: 'Test source' };
