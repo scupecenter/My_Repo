@@ -28,7 +28,7 @@ const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.
  * with a reason and a step-up (audited). Switching the mode back to off is the instant kill switch.
  */
 export function AiSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey();
   const calls = useAiCalls(!!q.data?.can_edit);
@@ -160,7 +160,7 @@ export function AiSettings() {
             <thead><tr><th>{t('aiset.c_when')}</th><th>{t('aiset.c_user')}</th><th>{t('aiset.c_feature')}</th><th>{t('aiset.c_provider')}</th><th>{t('aiset.c_status')}</th><th>{t('aiset.c_bytes')}</th></tr></thead>
             <tbody>
               {calls.data.items.map((c) => (
-                <tr key={c.id}><td>{fmtDateTime(c.created_at)}</td><td>{c.user?.display_name ?? ''}</td><td>{t(`aiset.f_${c.feature}`, { defaultValue: c.feature })}</td><td>{t(`aiset.prov_${c.provider}`, { defaultValue: c.provider })}</td><td>{c.status}{c.error_code ? ` (${c.error_code})` : ''}</td><td dir="ltr">{c.request_bytes}/{c.response_bytes}</td></tr>
+                <tr key={c.id}><td>{fmtDateTime(c.created_at, i18n.language)}</td><td>{c.user?.display_name ?? ''}</td><td>{t(`aiset.f_${c.feature}`, { defaultValue: c.feature })}</td><td>{t(`aiset.prov_${c.provider}`, { defaultValue: c.provider })}</td><td>{c.status}{c.error_code ? ` (${c.error_code})` : ''}</td><td dir="ltr">{c.request_bytes}/{c.response_bytes}</td></tr>
               ))}
             </tbody>
           </table>
