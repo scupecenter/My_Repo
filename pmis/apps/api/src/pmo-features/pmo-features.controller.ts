@@ -1,0 +1,516 @@
+import { Body, Controller, Get, Headers, Param, Post, Put, Query, Res } from "@nestjs/common";
+import type { Response } from "express";
+import type { AuthContext } from "../auth/auth.types";
+import { Auth } from "../auth/decorators";
+import { etagHeader } from "../common/etag";
+import { PmoFeaturesService } from "./pmo-features.service";
+
+/** The PMO missing-features API (contract 0.15.9690, migrations 9690-9699, H-01..H-16). Reads are gated in SQL by portfolio membership. */
+@Controller("pmo-features")
+export class PmoFeaturesController {
+  constructor(private readonly svc: PmoFeaturesService) {}
+
+  private tag(res: Response, r: Record<string, unknown>) {
+    if (typeof r.row_version === "number") res.setHeader("ETag", etagHeader(r.row_version));
+  }
+
+  @Get("refs")
+  async refs(@Auth() auth: AuthContext) {
+    return this.svc.refs(auth);
+  }
+
+  @Get("programmes")
+  async programmes(@Auth() auth: AuthContext) {
+    return this.svc.programmes(auth);
+  }
+
+  @Post("programmes")
+  async createProgramme(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createProgramme(auth, body);
+  }
+
+  @Get("programmes/:id")
+  async programme(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.programme(auth, id);
+  }
+
+  @Put("programmes/:id")
+  async updateProgramme(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateProgramme(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Post("programmes/:id/projects")
+  async addProgrammeProject(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.addProgrammeProject(auth, id, body);
+  }
+
+  @Post("programmes/:id/projects/remove")
+  async removeProgrammeProject(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.removeProgrammeProject(auth, id, body);
+  }
+
+  @Get("programmes/:id/rollup")
+  async programmeRollup(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.programmeRollup(auth, id);
+  }
+
+  @Get("dependencies")
+  async dependencies(@Auth() auth: AuthContext, @Query("project_id") projectId: string | undefined) {
+    return this.svc.dependencies(auth, projectId);
+  }
+
+  @Post("dependencies")
+  async createDependency(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createDependency(auth, body);
+  }
+
+  @Get("dependencies/board")
+  async dependencyBoard(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.dependencyBoard(auth, portfolio);
+  }
+
+  @Get("dependencies/:id")
+  async dependency(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.dependency(auth, id);
+  }
+
+  @Put("dependencies/:id")
+  async updateDependency(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateDependency(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Post("dependencies/:id/propagate")
+  async propagateDependency(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.propagateDependency(auth, id, body);
+  }
+
+  @Get("dependencies/:id/closure")
+  async dependencyClosure(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.dependencyClosure(auth, id);
+  }
+
+  @Get("change-boards")
+  async changeBoards(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.changeBoards(auth, portfolio);
+  }
+
+  @Post("change-boards")
+  async createChangeBoard(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createChangeBoard(auth, body);
+  }
+
+  @Post("change-boards/:id/members")
+  async saveCcbMember(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.saveCcbMember(auth, id, body);
+  }
+
+  @Get("changes")
+  async changes(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.changes(auth, q);
+  }
+
+  @Post("changes")
+  async createChange(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createChange(auth, body);
+  }
+
+  @Get("changes/:id")
+  async change(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.change(auth, id);
+  }
+
+  @Put("changes/:id")
+  async updateChange(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateChange(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Post("changes/:id/decide")
+  async decideChange(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.decideChange(auth, id, body);
+  }
+
+  @Post("changes/enforce")
+  async enforceGate(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.enforceGate(auth, body);
+  }
+
+  @Post("changes/refreeze")
+  async refreezeBaseline(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.refreezeBaseline(auth, body);
+  }
+
+  @Get("change-log")
+  async changeLog(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.changeLog(auth, portfolio);
+  }
+
+  @Post("monte-carlo/runs")
+  async createMonteCarloRun(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createMonteCarloRun(auth, body);
+  }
+
+  @Get("monte-carlo/runs")
+  async monteCarloRuns(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.monteCarloRuns(auth, portfolio);
+  }
+
+  @Get("monte-carlo/runs/:id")
+  async monteCarloRun(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.monteCarloRun(auth, id);
+  }
+
+  @Get("scenarios")
+  async scenarios(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.scenarios(auth, portfolio);
+  }
+
+  @Post("scenarios")
+  async createScenario(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createScenario(auth, body);
+  }
+
+  @Get("scenarios/:id")
+  async scenario(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.scenario(auth, id);
+  }
+
+  @Put("scenarios/:id")
+  async updateScenario(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateScenario(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Post("scenarios/:id/projects")
+  async saveScenarioProject(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.saveScenarioProject(auth, id, body);
+  }
+
+  @Post("scenarios/:id/optimize")
+  async optimizeScenario(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.optimizeScenario(auth, id, body);
+  }
+
+  @Get("optimization-runs/:id")
+  async optimizationRun(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.optimizationRun(auth, id);
+  }
+
+  @Post("capacity/allocations")
+  async saveCapacityAllocation(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveCapacityAllocation(auth, body);
+  }
+
+  @Get("capacity/heatmap")
+  async capacityHeatmaps(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.capacityHeatmaps(auth, portfolio);
+  }
+
+  @Post("capacity/heatmap/compute")
+  async computeCapacityHeatmap(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.computeCapacityHeatmap(auth, body);
+  }
+
+  @Post("capacity/forecast")
+  async createCapacityForecast(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createCapacityForecast(auth, body);
+  }
+
+  @Get("capacity/forecasts")
+  async capacityForecasts(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.capacityForecasts(auth, portfolio);
+  }
+
+  @Post("ai/forecasts/compute")
+  async computeAiForecast(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.computeAiForecast(auth, body);
+  }
+
+  @Post("ai/forecasts")
+  async saveAiForecast(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveAiForecast(auth, body);
+  }
+
+  @Get("ai/forecasts")
+  async aiForecasts(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.aiForecasts(auth, q);
+  }
+
+  @Post("ai/next-actions")
+  async createAiNextAction(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createAiNextAction(auth, body);
+  }
+
+  @Get("ai/next-actions")
+  async aiNextActions(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.aiNextActions(auth, q);
+  }
+
+  @Put("ai/next-actions/:id")
+  async updateAiNextAction(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateAiNextAction(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Post("ai/assistant")
+  async aiAssistant(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.aiAssistant(auth, body);
+  }
+
+  @Post("ai/assist-links")
+  async linkAiAssist(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.linkAiAssist(auth, body);
+  }
+
+  @Get("stakeholders")
+  async stakeholders(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.stakeholders(auth, q);
+  }
+
+  @Post("stakeholders")
+  async createStakeholder(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createStakeholder(auth, body);
+  }
+
+  @Put("stakeholders/:id")
+  async updateStakeholder(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateStakeholder(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Get("stakeholder-map")
+  async stakeholderMap(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.stakeholderMap(auth, portfolio);
+  }
+
+  @Get("communication-plans")
+  async commsPlans(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.commsPlans(auth, portfolio);
+  }
+
+  @Post("communication-plans")
+  async createCommsPlan(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createCommsPlan(auth, body);
+  }
+
+  @Put("communication-plans/:id")
+  async updateCommsPlan(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateCommsPlan(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Post("communication-plans/:id/items")
+  async createCommsItem(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.createCommsItem(auth, id, body);
+  }
+
+  @Get("audit-packages")
+  async auditPackages(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.auditPackages(auth, q);
+  }
+
+  @Post("audit-packages")
+  async buildAuditPackage(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.buildAuditPackage(auth, body);
+  }
+
+  @Get("audit-packages/:id")
+  async auditPackage(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.auditPackage(auth, id);
+  }
+
+  @Post("audit-packages/:id/seal")
+  async sealAuditPackage(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.sealAuditPackage(auth, id, body);
+  }
+
+  @Get("gate-evidence")
+  async gateEvidence(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.gateEvidence(auth, q);
+  }
+
+  @Post("gate-evidence")
+  async saveGateEvidence(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveGateEvidence(auth, body);
+  }
+
+  @Get("controlled-documents")
+  async controlledDocuments(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.controlledDocuments(auth, q);
+  }
+
+  @Post("controlled-documents")
+  async createControlledDocument(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createControlledDocument(auth, body);
+  }
+
+  @Put("controlled-documents/:id")
+  async updateControlledDocument(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateControlledDocument(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Get("roadmap")
+  async roadmap(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.roadmap(auth, portfolio);
+  }
+
+  @Post("roadmap/items")
+  async createRoadmapItem(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createRoadmapItem(auth, body);
+  }
+
+  @Put("roadmap/items/:id")
+  async updateRoadmapItem(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateRoadmapItem(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Post("roadmap/scenarios")
+  async createRoadmapScenario(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createRoadmapScenario(auth, body);
+  }
+
+  @Post("roadmap/scenarios/:id/moves")
+  async saveRoadmapMove(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.saveRoadmapMove(auth, id, body);
+  }
+
+  @Post("roadmap/scenarios/:id/apply")
+  async applyRoadmapScenario(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.applyRoadmapScenario(auth, id, body);
+  }
+
+  @Get("lessons")
+  async lessons(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.lessons(auth, q);
+  }
+
+  @Post("lessons")
+  async createLesson(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.createLesson(auth, body);
+  }
+
+  @Put("lessons/:id")
+  async updateLesson(
+    @Auth() auth: AuthContext,
+    @Param("id") id: string,
+    @Headers("if-match") ifMatch: string | undefined,
+    @Body() body: unknown,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const r = await this.svc.updateLesson(auth, id, ifMatch, body);
+    this.tag(res, r);
+    return r;
+  }
+
+  @Post("lessons/:id/suggest")
+  async suggestLesson(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.suggestLesson(auth, id, body);
+  }
+
+  @Post("lessons/suggestions/:id/status")
+  async setLessonSuggestionStatus(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.setLessonSuggestionStatus(auth, id, body);
+  }
+
+  @Get("lessons/required")
+  async lessonRequired(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.lessonRequired(auth, q);
+  }
+
+  @Post("benefits/rollup")
+  async computeBenefitsRollup(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.computeBenefitsRollup(auth, body);
+  }
+
+  @Get("benefits/rollup")
+  async benefitsRollup(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.benefitsRollup(auth, q);
+  }
+
+  @Post("comments")
+  async linkComment(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.linkComment(auth, body);
+  }
+
+  @Get("comments")
+  async comments(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.svc.comments(auth, q);
+  }
+
+  @Post("portal/grants")
+  async savePortalGrant(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.savePortalGrant(auth, body);
+  }
+
+  @Get("portal/view")
+  async portalView(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
+    return this.svc.portalView(auth, portfolio);
+  }
+}

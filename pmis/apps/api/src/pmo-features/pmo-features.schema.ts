@@ -1,0 +1,515 @@
+import { z } from "zod";
+import { uuidSchema } from "../common/zod";
+
+/** PMO missing features (contract 0.15.9690, migrations 9690-9699, H-01..H-16). The database checks the same rules again, so a delegate gets exactly what was delegated. */
+
+const reason = z.string().trim().min(3).max(1000);
+const nameEn = z.string().trim().min(1).max(200);
+const nameAr = z.string().trim().min(1).max(200).nullable().optional();
+const code = z.string().trim().min(1).max(40);
+const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const optUuid = uuidSchema.nullable().optional();
+
+export const programmeCreateSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    code,
+    name_en: nameEn,
+    name_ar: nameAr,
+    manager_id: optUuid,
+    status: z.enum(["draft", "active", "on_hold", "closed"]).optional(),
+    lifecycle_stage: z.enum(["initiating", "planning", "executing", "closing", "closed"]).optional(),
+  })
+  .strict();
+
+export const programmePutSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    code,
+    name_en: nameEn,
+    name_ar: nameAr,
+    manager_id: optUuid,
+    status: z.enum(["draft", "active", "on_hold", "closed"]),
+    lifecycle_stage: z.enum(["initiating", "planning", "executing", "closing", "closed"]),
+  })
+  .strict();
+
+export const programmeProjectSchema = z.object({ reason, project_id: uuidSchema }).strict();
+
+export const dependencyCreateSchema = z
+  .object({
+    reason,
+    source_project_id: uuidSchema,
+    target_project_id: uuidSchema,
+    link_type: z.enum(["FS", "SS", "FF", "SF"]),
+    lag_days: z.number().int().min(-365).max(365).optional(),
+    status: z.enum(["active", "resolved"]).optional(),
+  })
+  .strict();
+
+export const dependencyPutSchema = z
+  .object({
+    reason,
+    source_project_id: uuidSchema,
+    target_project_id: uuidSchema,
+    link_type: z.enum(["FS", "SS", "FF", "SF"]),
+    lag_days: z.number().int().min(-365).max(365),
+    status: z.enum(["active", "resolved"]),
+  })
+  .strict();
+
+export const boardCreateSchema = z
+  .object({ reason, portfolio_id: uuidSchema, code, name_en: nameEn, name_ar: nameAr, status: z.enum(["active", "archived"]).optional() })
+  .strict();
+
+export const boardPutSchema = z
+  .object({ reason, portfolio_id: uuidSchema, code, name_en: nameEn, name_ar: nameAr, status: z.enum(["active", "archived"]) })
+  .strict();
+
+export const ccbMemberSchema = z
+  .object({ reason, user_id: uuidSchema, role: z.enum(["chair", "member", "secretary"]) })
+  .strict();
+
+export const changeCreateSchema = z
+  .object({
+    reason,
+    board_id: uuidSchema,
+    portfolio_id: uuidSchema,
+    programme_id: optUuid,
+    project_id: optUuid,
+    gate_code: z.string().trim().min(1).max(40).nullable().optional(),
+    baseline_version_id: optUuid,
+    title: z.string().trim().min(1).max(300),
+    kind: z.enum(["scope", "schedule", "cost", "quality", "other"]),
+    description: z.string().trim().min(1).max(2000),
+    impact_jsonb: z.array(z.unknown()).optional(),
+    status: z.enum(["draft", "submitted", "under_review", "approved", "rejected", "withdrawn", "implemented"]).optional(),
+  })
+  .strict();
+
+export const changePutSchema = z
+  .object({
+    reason,
+    board_id: uuidSchema,
+    portfolio_id: uuidSchema,
+    programme_id: optUuid,
+    project_id: optUuid,
+    gate_code: z.string().trim().min(1).max(40).nullable().optional(),
+    baseline_version_id: optUuid,
+    title: z.string().trim().min(1).max(300),
+    kind: z.enum(["scope", "schedule", "cost", "quality", "other"]),
+    description: z.string().trim().min(1).max(2000),
+    impact_jsonb: z.array(z.unknown()).optional(),
+    status: z.enum(["draft", "submitted", "under_review", "approved", "rejected", "withdrawn", "implemented"]),
+  })
+  .strict();
+
+export const changeDecideSchema = z
+  .object({ reason, decision: z.enum(["approve", "reject", "hold", "kill"]) })
+  .strict();
+
+export const gateEnforceSchema = z
+  .object({
+    reason,
+    project_id: uuidSchema,
+    gate_code: z.string().trim().min(1).max(40),
+    decision: z.enum(["hold", "kill"]),
+    change_id: uuidSchema,
+  })
+  .strict();
+
+export const baselineRefreezeSchema = z
+  .object({ reason, baseline_version_id: uuidSchema, change_id: uuidSchema })
+  .strict();
+
+const monteCarloInputSchema = z
+  .object({
+    project_id: uuidSchema,
+    optimistic_days: z.number().min(0),
+    likely_days: z.number().min(0),
+    pessimistic_days: z.number().min(0),
+    cost_low: z.number().min(0),
+    cost_likely: z.number().min(0),
+    cost_high: z.number().min(0),
+    correlation_group: z.string().trim().min(1).max(100).optional(),
+    actuals_jsonb: z.record(z.unknown()).optional(),
+    source: z.enum(["manual", "schedule_risk_3393"]).optional(),
+  })
+  .strict();
+
+export const monteCarloRunSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    iterations: z.number().int().min(100).max(20000).optional(),
+    confidence_pct: z.number().int().min(50).max(99).optional(),
+    seed: z.number().int().optional(),
+    correlation: z.record(z.unknown()).optional(),
+    inputs: z.array(monteCarloInputSchema).min(1),
+  })
+  .strict();
+
+export const scenarioCreateSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    name_en: nameEn,
+    name_ar: nameAr,
+    status: z.enum(["draft", "approved"]).optional(),
+    what_if_scenario_id: optUuid,
+  })
+  .strict();
+
+export const scenarioPutSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    name_en: nameEn,
+    name_ar: nameAr,
+    status: z.enum(["draft", "approved"]),
+    what_if_scenario_id: optUuid,
+  })
+  .strict();
+
+export const scenarioProjectSchema = z
+  .object({
+    reason,
+    project_id: uuidSchema,
+    funded: z.boolean().optional(),
+    funding_amount: z.number().min(0),
+    value_score: z.number().min(0).max(100),
+    note: z.string().trim().min(1).max(500).nullable().optional(),
+  })
+  .strict();
+
+export const optimizationStoreSchema = z
+  .object({
+    reason,
+    method: z.enum(["efficient_frontier", "constrained"]),
+    budget_cap: z.number().min(0).nullable().optional(),
+  })
+  .strict();
+
+export const capacityAllocationSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: uuidSchema,
+    user_id: uuidSchema,
+    week_start: dateString,
+    hours: z.number().min(0).max(168),
+  })
+  .strict();
+
+export const capacityForecastSchema = z
+  .object({ reason, portfolio_id: uuidSchema, horizon_weeks: z.number().int().min(1).max(52).optional() })
+  .strict();
+
+export const aiForecastComputeSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    forecast_kind: z.enum(["delay", "cost"]),
+    horizon_date: dateString,
+    planned_duration_days: z.number().min(0).nullable().optional(),
+    elapsed_days: z.number().min(0).nullable().optional(),
+    progress_pct: z.number().min(0).max(100).nullable().optional(),
+  })
+  .strict();
+
+export const aiForecastSaveSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    forecast_kind: z.enum(["delay", "cost"]),
+    horizon_date: dateString,
+    predicted_value: z.number().nullable(),
+    confidence_pct: z.number().int().min(0).max(100),
+    basis: z.string().trim().min(1).max(100),
+    method: z.enum(["rules", "ask_linked"]).optional(),
+  })
+  .strict();
+
+export const aiNextActionCreateSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    action: z.string().trim().min(1).max(500),
+    priority: z.enum(["high", "medium", "low"]),
+    rationale: z.string().trim().min(1).max(1000),
+  })
+  .strict();
+
+export const aiNextActionPutSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    action: z.string().trim().min(1).max(500),
+    priority: z.enum(["high", "medium", "low"]),
+    rationale: z.string().trim().min(1).max(1000),
+    status: z.enum(["open", "done", "dismissed"]),
+  })
+  .strict();
+
+export const aiAssistLinkSchema = z
+  .object({
+    reason,
+    ask_call_id: uuidSchema.nullable().optional(),
+    feature: z.enum(["forecast", "next_action", "assistant"]),
+    prompt_ref: z.string().trim().min(1).max(200),
+  })
+  .strict();
+
+export const aiAssistantSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    question: z.string().trim().min(1).max(1000),
+    ask_call_id: uuidSchema.nullable().optional(),
+  })
+  .strict();
+
+export const stakeholderCreateSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    name: z.string().trim().min(1).max(200),
+    role: z.string().trim().min(1).max(200),
+    influence: z.number().int().min(1).max(5),
+    interest: z.number().int().min(1).max(5),
+    contact_note: z.string().trim().min(1).max(500).nullable().optional(),
+  })
+  .strict();
+
+export const stakeholderPutSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    name: z.string().trim().min(1).max(200),
+    role: z.string().trim().min(1).max(200),
+    influence: z.number().int().min(1).max(5),
+    interest: z.number().int().min(1).max(5),
+    contact_note: z.string().trim().min(1).max(500).nullable().optional(),
+  })
+  .strict();
+
+export const commsPlanCreateSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    name_en: nameEn,
+    name_ar: nameAr,
+    status: z.enum(["draft", "active"]).optional(),
+  })
+  .strict();
+
+export const commsPlanPutSchema = z
+  .object({ reason, portfolio_id: uuidSchema, name_en: nameEn, name_ar: nameAr, status: z.enum(["draft", "active"]) })
+  .strict();
+
+export const commsItemSchema = z
+  .object({
+    reason,
+    audience: z.string().trim().min(1).max(200),
+    channel: z.enum(["in_app", "email", "sms", "whatsapp"]),
+    cadence: z.enum(["daily", "weekly", "monthly", "on_event"]),
+    report_ref: z.string().trim().min(1).max(200).nullable().optional(),
+    next_due: dateString.nullable().optional(),
+  })
+  .strict();
+
+export const auditPackageBuildSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    kind: z.enum(["gate", "approval", "audit_log", "retention"]),
+    period_start: dateString,
+    period_end: dateString,
+  })
+  .strict();
+
+export const gateEvidenceSchema = z
+  .object({
+    reason,
+    gate_code: z.string().trim().min(1).max(40),
+    site_id: optUuid,
+    project_id: optUuid,
+    document_file_id: uuidSchema,
+    kind: z.enum(["evidence", "approval", "minutes"]).optional(),
+  })
+  .strict();
+
+export const controlledDocumentCreateSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    document_file_id: uuidSchema,
+    control_status: z.enum(["draft", "controlled", "superseded"]).optional(),
+    gate_code: z.string().trim().min(1).max(40).nullable().optional(),
+  })
+  .strict();
+
+export const controlledDocumentPutSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    document_file_id: uuidSchema,
+    control_status: z.enum(["draft", "controlled", "superseded"]),
+    gate_code: z.string().trim().min(1).max(40).nullable().optional(),
+  })
+  .strict();
+
+export const roadmapItemCreateSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    milestone: z.string().trim().min(1).max(300),
+    planned_date: dateString,
+    kind: z.enum(["milestone", "phase"]).optional(),
+    sort_order: z.number().int().optional(),
+  })
+  .strict();
+
+export const roadmapItemPutSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    milestone: z.string().trim().min(1).max(300),
+    planned_date: dateString,
+    kind: z.enum(["milestone", "phase"]),
+    sort_order: z.number().int().optional(),
+  })
+  .strict();
+
+export const roadmapScenarioSchema = z
+  .object({ reason, portfolio_id: uuidSchema, name_en: nameEn })
+  .strict();
+
+export const roadmapMoveSchema = z
+  .object({
+    reason,
+    roadmap_item_id: uuidSchema,
+    new_date: dateString,
+    move_reason: z.string().trim().min(3).max(500),
+  })
+  .strict();
+
+export const lessonCreateSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    source_kind: z.enum(["gate", "closure", "other"]),
+    source_ref: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1).max(300),
+    body: z.string().trim().min(1).max(5000),
+    category: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();
+
+export const lessonPutSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    project_id: optUuid,
+    source_kind: z.enum(["gate", "closure", "other"]),
+    source_ref: z.string().trim().min(1).max(200),
+    title: z.string().trim().min(1).max(300),
+    body: z.string().trim().min(1).max(5000),
+    category: z.string().trim().min(1).max(100).optional(),
+  })
+  .strict();
+
+export const lessonSuggestSchema = z
+  .object({
+    reason,
+    project_id: uuidSchema,
+    suggestion: z.string().trim().min(1).max(1000),
+  })
+  .strict();
+
+export const lessonSuggestionStatusSchema = z
+  .object({ reason, status: z.enum(["open", "applied", "dismissed"]) })
+  .strict();
+
+export const benefitsRollupComputeSchema = z
+  .object({ reason, portfolio_id: uuidSchema, goal_id: optUuid })
+  .strict();
+
+export const commentLinkSchema = z
+  .object({
+    reason,
+    comment_id: uuidSchema,
+    record_type: z.enum([
+      "programme",
+      "dependency",
+      "change",
+      "roadmap_item",
+      "lesson",
+      "scenario",
+      "forecast",
+      "stakeholder",
+      "audit_package",
+      "controlled_document",
+      "benefit",
+    ]),
+    record_id: uuidSchema,
+  })
+  .strict();
+
+export const portalGrantSchema = z
+  .object({
+    reason,
+    portfolio_id: uuidSchema,
+    user_id: uuidSchema,
+    role: z.enum(["executive", "funder"]),
+    scope_jsonb: z.record(z.unknown()).optional(),
+    expires_at: z.string().nullable().optional(),
+  })
+  .strict();
+
+const featuresSection = (shape: Record<string, z.ZodTypeAny>) =>
+  z.object(shape).strict().partial().optional();
+
+export const pmoFeaturesSettingsPutSchema = z
+  .object({
+    reason,
+    programmes: featuresSection({ rollup_enabled: z.boolean() }),
+    dependencies: featuresSection({ board_enabled: z.boolean() }),
+    change_control: featuresSection({ enforcement_enabled: z.boolean(), require_ccb_decision: z.boolean() }),
+    monte_carlo: featuresSection({
+      enabled: z.boolean(),
+      iterations: z.number().int().min(100).max(20000),
+      confidence_pct: z.number().int().min(50).max(99),
+    }),
+    optimization: featuresSection({ enabled: z.boolean() }),
+    capacity: featuresSection({
+      heatmap_enabled: z.boolean(),
+      forecast_horizon_weeks: z.number().int().min(1).max(52),
+    }),
+    ai: featuresSection({ forecast_enabled: z.boolean(), assistant_enabled: z.boolean() }),
+    stakeholders: featuresSection({ enabled: z.boolean() }),
+    audit: featuresSection({ packages_enabled: z.boolean() }),
+    roadmap: featuresSection({ enabled: z.boolean() }),
+    lessons: featuresSection({
+      mandatory_at_gate: z.boolean(),
+      mandatory_at_closure: z.boolean(),
+      auto_suggest_enabled: z.boolean(),
+    }),
+    benefits: featuresSection({ rollup_enabled: z.boolean() }),
+    comments: featuresSection({ enabled: z.boolean() }),
+    documents: featuresSection({ controlled_enabled: z.boolean() }),
+    portal: featuresSection({ enabled: z.boolean() }),
+  })
+  .strict();

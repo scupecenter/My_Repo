@@ -3026,3 +3026,502 @@ model IntakeStaged {
   @@index([batch])
   @@map("intake_staged")
 }
+
+// PMO bundle J-4 (migration 9690): pmo_programmes.
+model PmoProgrammes {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id     String    @db.Uuid
+  code             String    @unique
+  name_en          String  
+  name_ar          String? 
+  manager_id       String?   @db.Uuid
+  status           String    @default("draft")
+  lifecycle_stage  String    @default("initiating")
+  created_by       String?   @db.Uuid
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime  @updatedAt @db.Timestamptz(6)
+  row_version      Int       @default(1)
+
+  @@map("pmo_programmes")
+}
+
+// PMO bundle J-4 (migration 9690): pmo_programme_projects.
+model PmoProgrammeProjects {
+  programme_id  String    @db.Uuid
+  project_id    String    @db.Uuid
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([project_id])
+  @@id([programme_id, project_id])
+  @@map("pmo_programme_projects")
+}
+
+// PMO bundle J-4 (migration 9691): pmo_project_dependencies.
+model PmoProjectDependencies {
+  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  source_project_id  String    @db.Uuid
+  target_project_id  String    @db.Uuid
+  link_type          String  
+  lag_days           Int       @default(0)
+  status             String    @default("active")
+  created_by         String?   @db.Uuid
+  created_at         DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime  @updatedAt @db.Timestamptz(6)
+  row_version        Int       @default(1)
+
+  @@map("pmo_project_dependencies")
+}
+
+// PMO bundle J-4 (migration 9691): pmo_dependency_impacts.
+model PmoDependencyImpacts {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  dependency_id        String    @db.Uuid
+  impacted_project_id  String    @db.Uuid
+  impact_kind          String  
+  depth                Int       @default(1)
+  note                 String  
+  computed_by          String?   @db.Uuid
+  computed_at          DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_dependency_impacts")
+}
+
+// PMO bundle J-4 (migration 9692): pmo_change_control_boards.
+model PmoChangeControlBoards {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String    @db.Uuid
+  code          String    @unique
+  name_en       String  
+  name_ar       String? 
+  status        String    @default("active")
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+  row_version   Int       @default(1)
+
+  @@map("pmo_change_control_boards")
+}
+
+// PMO bundle J-4 (migration 9692): pmo_ccb_members.
+model PmoCcbMembers {
+  board_id    String    @db.Uuid
+  user_id     String    @db.Uuid
+  role        String  
+  created_by  String?   @db.Uuid
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@id([board_id, user_id])
+  @@map("pmo_ccb_members")
+}
+
+// PMO bundle J-4 (migration 9692): pmo_change_requests.
+model PmoChangeRequests {
+  id                   String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code                 String     @unique
+  board_id             String     @db.Uuid
+  portfolio_id         String     @db.Uuid
+  programme_id         String?    @db.Uuid
+  project_id           String?    @db.Uuid
+  gate_code            String?  
+  baseline_version_id  String?    @db.Uuid
+  title                String   
+  kind                 String   
+  description          String   
+  impact_jsonb         Json       @default("[]")
+  status               String     @default("draft")
+  requested_by         String?    @db.Uuid
+  decided_by           String?    @db.Uuid
+  decided_at           DateTime?  @db.Timestamptz(6)
+  created_at           DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime   @updatedAt @db.Timestamptz(6)
+  row_version          Int        @default(1)
+
+  @@map("pmo_change_requests")
+}
+
+// PMO bundle J-4 (migration 9692): pmo_change_decisions.
+model PmoChangeDecisions {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  change_id   String    @db.Uuid
+  decision    String  
+  decided_by  String?   @db.Uuid
+  reason      String  
+  decided_at  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_change_decisions")
+}
+
+// PMO bundle J-4 (migration 9692): pmo_portfolio_change_log.
+model PmoPortfolioChangeLog {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String    @db.Uuid
+  change_id     String?   @db.Uuid
+  action        String  
+  actor_id      String?   @db.Uuid
+  detail        Json      @default("{}")
+  at            DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_portfolio_change_log")
+}
+
+// PMO bundle J-4 (migration 9693): pmo_monte_carlo_runs.
+model PmoMonteCarloRuns {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id    String    @db.Uuid
+  status          String    @default("complete")
+  iterations      Int     
+  confidence_pct  Int     
+  seed            BigInt  
+  correlation     Json      @default("{}")
+  feed_basis      String    @default("manual")
+  created_by      String?   @db.Uuid
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_monte_carlo_runs")
+}
+
+// PMO bundle J-4 (migration 9693): pmo_monte_carlo_inputs.
+model PmoMonteCarloInputs {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id             String   @db.Uuid
+  project_id         String   @db.Uuid
+  optimistic_days    Decimal
+  likely_days        Decimal
+  pessimistic_days   Decimal
+  cost_low           Decimal
+  cost_likely        Decimal
+  cost_high          Decimal
+  correlation_group  String   @default("default")
+  actuals_jsonb      Json     @default("{}")
+  source             String   @default("manual")
+
+  @@map("pmo_monte_carlo_inputs")
+}
+
+// PMO bundle J-4 (migration 9693): pmo_monte_carlo_results.
+model PmoMonteCarloResults {
+  run_id           String     @id @db.Uuid
+  p50_finish_days  Decimal  
+  p80_finish_days  Decimal  
+  p95_finish_days  Decimal  
+  p50_cost         Decimal  
+  p80_cost         Decimal  
+  p95_cost         Decimal  
+  finish_date_p80  DateTime?  @db.Date
+  basis            String     @default("seeded_simulation")
+  stored_by        String?    @db.Uuid
+  stored_at        DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_monte_carlo_results")
+}
+
+// PMO bundle J-4 (migration 9694): pmo_portfolio_scenarios.
+model PmoPortfolioScenarios {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id         String    @db.Uuid
+  name_en              String  
+  name_ar              String? 
+  status               String    @default("draft")
+  what_if_scenario_id  String?   @db.Uuid
+  created_by           String?   @db.Uuid
+  created_at           DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at           DateTime  @updatedAt @db.Timestamptz(6)
+  row_version          Int       @default(1)
+
+  @@map("pmo_portfolio_scenarios")
+}
+
+// PMO bundle J-4 (migration 9694): pmo_scenario_projects.
+model PmoScenarioProjects {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scenario_id     String    @db.Uuid
+  project_id      String    @db.Uuid
+  funded          Boolean   @default(true)
+  funding_amount  Decimal   @default(0)
+  value_score     Decimal   @default(0)
+  note            String? 
+  created_by      String?   @db.Uuid
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([scenario_id, project_id])
+  @@map("pmo_scenario_projects")
+}
+
+// PMO bundle J-4 (migration 9694): pmo_optimization_runs.
+model PmoOptimizationRuns {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scenario_id   String    @db.Uuid
+  method        String  
+  budget_cap    Decimal?
+  status        String    @default("complete")
+  result_jsonb  Json      @default("{}")
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_optimization_runs")
+}
+
+
+// PMO bundle J-4 (migration 9695): pmo_capacity_heatmaps.
+model PmoCapacityHeatmaps {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String    @db.Uuid
+  ref_date      DateTime  @db.Date
+  bucket_jsonb  Json      @default("{}")
+  basis         String    @default("capacity_plan_0666")
+  computed_by   String?   @db.Uuid
+  computed_at   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_capacity_heatmaps")
+}
+
+// PMO bundle J-4 (migration 9695): pmo_resource_forecasts.
+model PmoResourceForecasts {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id    String    @db.Uuid
+  horizon_weeks   Int     
+  forecast_jsonb  Json      @default("{}")
+  basis           String    @default("allocations_only")
+  created_by      String?   @db.Uuid
+  created_at      DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_resource_forecasts")
+}
+
+// PMO bundle J-4 (migration 9696): pmo_ai_forecasts.
+model PmoAiForecasts {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id     String    @db.Uuid
+  project_id       String?   @db.Uuid
+  forecast_kind    String  
+  horizon_date     DateTime  @db.Date
+  predicted_value  Decimal?
+  confidence_pct   Int     
+  basis            String  
+  method           String    @default("rules")
+  created_by       String?   @db.Uuid
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_ai_forecasts")
+}
+
+// PMO bundle J-4 (migration 9696): pmo_ai_next_actions.
+model PmoAiNextActions {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String    @db.Uuid
+  project_id    String?   @db.Uuid
+  action        String  
+  priority      String  
+  rationale     String  
+  status        String    @default("open")
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+  row_version   Int       @default(1)
+
+  @@map("pmo_ai_next_actions")
+}
+
+// PMO bundle J-4 (migration 9696): pmo_ai_assist_calls.
+model PmoAiAssistCalls {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ask_call_id  String?   @db.Uuid
+  feature      String  
+  prompt_ref   String  
+  basis        String    @default("unlinked_until_3799")
+  created_by   String?   @db.Uuid
+  created_at   DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_ai_assist_calls")
+}
+
+// PMO bundle J-4 (migration 9697): pmo_stakeholders.
+model PmoStakeholders {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String    @db.Uuid
+  project_id    String?   @db.Uuid
+  name          String  
+  role          String  
+  influence     Int     
+  interest      Int     
+  contact_note  String? 
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+  row_version   Int       @default(1)
+
+  @@map("pmo_stakeholders")
+}
+
+// PMO bundle J-4 (migration 9697): pmo_communication_plans.
+model PmoCommunicationPlans {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String    @db.Uuid
+  name_en       String  
+  name_ar       String? 
+  status        String    @default("draft")
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+  row_version   Int       @default(1)
+
+  @@map("pmo_communication_plans")
+}
+
+// PMO bundle J-4 (migration 9697): pmo_communication_items.
+model PmoCommunicationItems {
+  id           String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  plan_id      String     @db.Uuid
+  audience     String   
+  channel      String   
+  cadence      String   
+  report_ref   String?  
+  next_due     DateTime?  @db.Date
+  created_by   String?    @db.Uuid
+  created_at   DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime   @updatedAt @db.Timestamptz(6)
+  row_version  Int        @default(1)
+
+  @@map("pmo_communication_items")
+}
+
+// PMO bundle J-4 (migration 9698): pmo_audit_packages.
+model PmoAuditPackages {
+  id               String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id     String     @db.Uuid
+  kind             String   
+  status           String     @default("draft")
+  period_start     DateTime   @db.Date
+  period_end       DateTime   @db.Date
+  evidence_jsonb   Json       @default("{}")
+  retention_basis  String     @default("not_applicable")
+  sealed_by        String?    @db.Uuid
+  sealed_at        DateTime?  @db.Timestamptz(6)
+  created_by       String?    @db.Uuid
+  created_at       DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_audit_packages")
+}
+
+// PMO bundle J-4 (migration 9698): pmo_audit_package_items.
+model PmoAuditPackageItems {
+  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  package_id     String    @db.Uuid
+  evidence_kind  String  
+  ref_id         String  
+  detail         Json      @default("{}")
+  created_at     DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_audit_package_items")
+}
+
+// PMO bundle J-4 (migration 9698): pmo_gate_evidence.
+model PmoGateEvidence {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  gate_code         String  
+  site_id           String?   @db.Uuid
+  project_id        String?   @db.Uuid
+  document_file_id  String    @db.Uuid
+  kind              String    @default("evidence")
+  added_by          String?   @db.Uuid
+  added_at          DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_gate_evidence")
+}
+
+
+// PMO bundle J-4 (migration 9699): pmo_roadmap_items.
+model PmoRoadmapItems {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String    @db.Uuid
+  project_id    String?   @db.Uuid
+  milestone     String  
+  planned_date  DateTime  @db.Date
+  kind          String    @default("milestone")
+  sort_order    Int       @default(0)
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+  row_version   Int       @default(1)
+
+  @@map("pmo_roadmap_items")
+}
+
+// PMO bundle J-4 (migration 9699): pmo_roadmap_scenarios.
+model PmoRoadmapScenarios {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String    @db.Uuid
+  name_en       String  
+  status        String    @default("draft")
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+  row_version   Int       @default(1)
+
+  @@map("pmo_roadmap_scenarios")
+}
+
+// PMO bundle J-4 (migration 9699): pmo_roadmap_moves.
+model PmoRoadmapMoves {
+  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scenario_id      String    @db.Uuid
+  roadmap_item_id  String    @db.Uuid
+  new_date         DateTime  @db.Date
+  reason           String  
+  created_by       String?   @db.Uuid
+  created_at       DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@unique([scenario_id, roadmap_item_id])
+  @@map("pmo_roadmap_moves")
+}
+
+// PMO bundle J-4 (migration 9699): pmo_lessons.
+model PmoLessons {
+  id            String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String    @db.Uuid
+  project_id    String?   @db.Uuid
+  source_kind   String  
+  source_ref    String  
+  title         String  
+  body          String  
+  category      String    @default("general")
+  created_by    String?   @db.Uuid
+  created_at    DateTime  @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime  @updatedAt @db.Timestamptz(6)
+  row_version   Int       @default(1)
+
+  @@map("pmo_lessons")
+}
+
+// PMO bundle J-4 (migration 9699): pmo_lesson_suggestions.
+model PmoLessonSuggestions {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  lesson_id   String    @db.Uuid
+  project_id  String    @db.Uuid
+  suggestion  String  
+  status      String    @default("open")
+  created_by  String?   @db.Uuid
+  created_at  DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_lesson_suggestions")
+}
+
+
+
+// PMO bundle J-4 (migration 9699): pmo_portal_grants.
+model PmoPortalGrants {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  portfolio_id  String     @db.Uuid
+  user_id       String     @db.Uuid
+  role          String   
+  scope_jsonb   Json       @default("{}")
+  expires_at    DateTime?  @db.Timestamptz(6)
+  created_by    String?    @db.Uuid
+  created_at    DateTime   @default(now()) @db.Timestamptz(6)
+  updated_at    DateTime   @updatedAt @db.Timestamptz(6)
+  row_version   Int        @default(1)
+
+  @@unique([portfolio_id, user_id, role])
+  @@map("pmo_portal_grants")
+}

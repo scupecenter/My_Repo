@@ -4,6 +4,1390 @@
  */
 
 export interface paths {
+    "/settings/pmo-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO features settings document (0.15.9690)
+         * @description 0.15.9690. One versioned document over the `pmo.features.*` settings sections. Reads need `dashboard.view`. The ETag is the version.
+         */
+        get: operations["getPmoFeaturesSettings"];
+        /**
+         * Save the PMO features settings document (reason, If-Match, audited, versioned)
+         * @description 0.15.9690. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each section merges with the stored one, so a section left out keeps its values. Reason 3 to 1000 characters, audited as `pmo_features_settings_update`.
+         */
+        put: operations["setPmoFeaturesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/refs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO features dependency record (0.15.9690)
+         * @description 0.15.9690. Which carriers this bundle builds on (J-1, #3722, #3393, #1550, #3799, #2928/#3829, #1933, #3864, J-2, J-3) and whether each one is present in the running database. The record is probed live, not hard-coded.
+         */
+        get: operations["getPmoFeaturesRefs"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The programmes the caller may view (0.15.9690)
+         * @description 0.15.9690. A System Admin sees every programme; anyone else sees only the programmes of portfolios they belong to.
+         */
+        get: operations["getPmoProgrammes"];
+        /**
+         * Create a programme (reason, audited)
+         * @description 0.15.9690. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_programme_create`. A programme holds any number of projects; the portfolio link stays unresolved until J-1 merges.
+         */
+        post: operations["createPmoProgramme"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One programme with its projects (0.15.9690)
+         * @description 0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise). Project codes resolve only once J-1 merges.
+         */
+        get: operations["getPmoProgramme"];
+        /**
+         * Save a programme (reason, If-Match, audited)
+         * @description 0.15.9690. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_programme_update`.
+         */
+        put: operations["setPmoProgramme"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/{id}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Add a project to a programme (reason, audited)
+         * @description 0.15.9690. A project sits in at most one programme (409 `duplicate` otherwise). Reason 3 to 1000 characters, audited as `pmo_programme_project_add`.
+         */
+        post: operations["addPmoProgrammeProject"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/{id}/projects/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Remove a project from a programme (reason, audited)
+         * @description 0.15.9690. Reason 3 to 1000 characters, audited as `pmo_programme_project_remove`.
+         */
+        post: operations["removePmoProgrammeProject"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/programmes/{id}/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * A programme rollup (0.15.9690)
+         * @description 0.15.9690. Project and site counts, the status split and the benefits basis. Before J-1 merges the site count is null and the benefits basis is `unavailable_until_j1` — no number is invented.
+         */
+        get: operations["getPmoProgrammeRollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/dependencies": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The cross-project dependencies the caller may view (0.15.9690)
+         * @description 0.15.9690. A dependency is listed only when both ends are viewable. `project_id` narrows to the links of one project.
+         */
+        get: operations["getPmoDependencies"];
+        /**
+         * Create a cross-project dependency (reason, audited)
+         * @description 0.15.9690. Link types reuse the #3722 vocabulary (FS/SS/FF/SF). A link from a project to itself is refused (422 `validation_failed`); the same source, target and link type cannot be active twice (409 `duplicate`).
+         */
+        post: operations["createPmoDependency"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/dependencies/board": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The dependencies board (0.15.9690)
+         * @description 0.15.9690. Every viewable project with its outgoing and incoming counts, plus the rows. `portfolio` narrows to the projects of that portfolio once J-1 merges; before that it narrows to nothing the caller may not view.
+         */
+        get: operations["getPmoDependencyBoard"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/dependencies/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One dependency with its impacts (0.15.9690)
+         * @description 0.15.9690. A System Admin or a caller who may view both ends (404 `not_found` otherwise).
+         */
+        get: operations["getPmoDependency"];
+        /**
+         * Save a dependency (reason, If-Match, audited)
+         * @description 0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_dependency_update`.
+         */
+        put: operations["setPmoDependency"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/dependencies/{id}/propagate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Propagate a dependency impact (reason, audited)
+         * @description 0.15.9690. Walks the chain from the dependency target (recursive, cycles cut, depth at most 50) and records one impact row per reached project. Needs `dependencies.board_enabled` on (422 `validation_failed` otherwise).
+         */
+        post: operations["propagatePmoDependency"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/dependencies/{id}/closure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The transitive closure of a dependency (0.15.9690)
+         * @description 0.15.9690. Every project reached from the dependency source through active dependencies, with depth and path.
+         */
+        get: operations["getPmoDependencyClosure"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/change-boards": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The change control boards (0.15.9690)
+         * @description 0.15.9690. Boards with their named members and open-change counts. `portfolio` narrows to one portfolio.
+         */
+        get: operations["getPmoChangeBoards"];
+        /**
+         * Create a change control board (reason, audited)
+         * @description 0.15.9690. Reason 3 to 1000 characters, audited as `pmo_change_board_create`.
+         */
+        post: operations["createPmoChangeBoard"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/change-boards/{id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a CCB member (reason, audited)
+         * @description 0.15.9690. A board member is a chair, a member or a secretary. Reason 3 to 1000 characters, audited as `pmo_ccb_member_save`.
+         */
+        post: operations["savePmoCcbMember"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/changes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The change requests (0.15.9690)
+         * @description 0.15.9690. `portfolio`, `board`, `project` and `status` narrow the list.
+         */
+        get: operations["getPmoChanges"];
+        /**
+         * Create a change request (reason, audited)
+         * @description 0.15.9690. The code is automatic (`PCC-0001`, …). Reason 3 to 1000 characters, audited as `pmo_change_create`.
+         */
+        post: operations["createPmoChange"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/changes/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One change request with its decisions (0.15.9690)
+         * @description 0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+         */
+        get: operations["getPmoChange"];
+        /**
+         * Save a change request (reason, If-Match, audited)
+         * @description 0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_change_update`.
+         */
+        put: operations["setPmoChange"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/changes/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Decide a change request (reason, audited)
+         * @description 0.15.9690. A decision is a will, not an enforcement (D-05): approve, reject, hold or kill. A change that answers a gate refuses the decision while a mandatory gate lesson is missing (422 `validation_failed`).
+         */
+        post: operations["decidePmoChange"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/changes/enforce": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Enforce a Kill/Hold decision (reason, audited)
+         * @description 0.15.9690. The CCB decision becomes a project state: Kill terminates, Hold holds. Needs a CCB decision record when `change_control.require_ccb_decision` is on and `change_control.enforcement_enabled` on. Before J-1 merges there is no project row to move: the call still writes the decision and the log and answers `enforced: false` with basis `blocked_until_j1`.
+         */
+        post: operations["enforcePmoGate"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/changes/refreeze": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Re-freeze a baseline (reason, audited)
+         * @description 0.15.9690. The approved baseline is superseded and a new draft version opens (version max + 1). Only an approved baseline can be re-frozen; the change must be approved.
+         */
+        post: operations["refreezePmoBaseline"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/change-log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio change log (0.15.9690)
+         * @description 0.15.9690. The decided, enforced and re-frozen actions of one portfolio, newest first.
+         */
+        get: operations["getPmoChangeLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/monte-carlo/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Create a portfolio Monte Carlo run (reason, audited)
+         * @description 0.15.9690. Seeded and deterministic: the same seed and the same inputs give the same percentiles. Correlated inputs share one draw per iteration per correlation group. Actuals shrink the remaining likely days. Needs `monte_carlo.enabled` on.
+         */
+        post: operations["createPmoMonteCarloRun"];
+        /**
+         * The Monte Carlo runs of a portfolio (0.15.9690)
+         * @description 0.15.9690. `portfolio` narrows to one portfolio.
+         */
+        get: operations["getPmoMonteCarloRuns"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/monte-carlo/runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One Monte Carlo run with its inputs and results (0.15.9690)
+         * @description 0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+         */
+        get: operations["getPmoMonteCarloRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio scenarios (0.15.9690)
+         * @description 0.15.9690. `portfolio` narrows to one portfolio.
+         */
+        get: operations["getPmoScenarios"];
+        /**
+         * Create a portfolio scenario (reason, audited)
+         * @description 0.15.9690. A scenario may link to a #1933 what-if scenario; the link stays `unresolved_until_1933` until #1933 merges.
+         */
+        post: operations["createPmoScenario"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/scenarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One portfolio scenario with its projects and runs (0.15.9690)
+         * @description 0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+         */
+        get: operations["getPmoScenario"];
+        /**
+         * Save a portfolio scenario (reason, If-Match, audited)
+         * @description 0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_scenario_update`.
+         */
+        put: operations["setPmoScenario"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/scenarios/{id}/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a scenario project (reason, audited)
+         * @description 0.15.9690. Funded, funding amount and value score of one project inside a scenario. Reason 3 to 1000 characters, audited as `pmo_scenario_project_save`.
+         */
+        post: operations["savePmoScenarioProject"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/scenarios/{id}/optimize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Optimize a portfolio scenario (reason, audited)
+         * @description 0.15.9690. The efficient frontier, greedy by value per funding unit under the cap; the stored chosen funding never exceeds the cap. Needs `optimization.enabled` on.
+         */
+        post: operations["optimizePmoScenario"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/optimization-runs/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One optimization run (0.15.9690)
+         * @description 0.15.9690. The stored result of one optimization run.
+         */
+        get: operations["getPmoOptimizationRun"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/capacity/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a capacity allocation (reason, audited)
+         * @description 0.15.9690. One person, one project, one week, 0 to 168 hours. Reason 3 to 1000 characters, audited as `pmo_capacity_allocation_save`.
+         */
+        post: operations["savePmoCapacityAllocation"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/capacity/heatmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The capacity heatmaps of a portfolio (0.15.9690)
+         * @description 0.15.9690. `portfolio` narrows to one portfolio.
+         */
+        get: operations["getPmoCapacityHeatmaps"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/capacity/heatmap/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compute a capacity heatmap (reason, audited)
+         * @description 0.15.9690. Four weeks from the reference date, one bucket per person and week. Person capacity is read from the #1550 people list when it answers, else the plan default, else 40 hours; when the plan is absent the heatmap records `basis: unavailable_capacity_plan` with empty buckets. Needs `capacity.heatmap_enabled` on.
+         */
+        post: operations["computePmoCapacityHeatmap"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/capacity/forecast": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Create a resource forecast (reason, audited)
+         * @description 0.15.9690. The average weekly allocated hours per person over the last four weeks, carried forward over the horizon. No allocations means an empty forecast, never a zero presented as a plan.
+         */
+        post: operations["createPmoResourceForecast"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/capacity/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The resource forecasts of a portfolio (0.15.9690)
+         * @description 0.15.9690. `portfolio` narrows to one portfolio.
+         */
+        get: operations["getPmoCapacityForecasts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/ai/forecasts/compute": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compute an AI forecast (reason, audited)
+         * @description 0.15.9690. The delay forecast extrapolates progress (elapsed days over progress); with no progress there is no forecast. The cost forecast is always unavailable until the finance carrier lands — no finance data to forecast from. Needs `ai.forecast_enabled` on.
+         */
+        post: operations["computePmoAiForecast"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/ai/forecasts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save an AI forecast (reason, audited)
+         * @description 0.15.9690. A forecast computed elsewhere, stored with its basis. An unavailable forecast carries no value, and a forecast with a value carries a real basis. A cost forecast is always unavailable until the finance carrier lands.
+         */
+        post: operations["savePmoAiForecast"];
+        /**
+         * The AI forecasts (0.15.9690)
+         * @description 0.15.9690. `portfolio`, `project` and `kind` narrow the list.
+         */
+        get: operations["getPmoAiForecasts"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/ai/next-actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Create a next-best action (reason, audited)
+         * @description 0.15.9690. Reason 3 to 1000 characters, audited as `pmo_ai_next_action_create`.
+         */
+        post: operations["createPmoAiNextAction"];
+        /**
+         * The next-best actions (0.15.9690)
+         * @description 0.15.9690. `portfolio` and `status` narrow the list; open actions come first by priority.
+         */
+        get: operations["getPmoAiNextActions"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/ai/next-actions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a next-best action (reason, If-Match, audited)
+         * @description 0.15.9690. Send `If-Match`. Only open actions move to done or dismissed. Reason 3 to 1000 characters, audited as `pmo_ai_next_action_update`.
+         */
+        put: operations["setPmoAiNextAction"];
+        get?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/ai/assistant": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Ask the PMO assistant (reason, audited)
+         * @description 0.15.9690. The assistant composes its answer from live portfolio data (programmes, open next actions, stored forecasts) and records the turn as an assist link. No live AI call is made here. Needs `ai.assistant_enabled` on; the link stays `unlinked_until_3799` until #3799 merges.
+         */
+        post: operations["runPmoAiAssistant"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/ai/assist-links": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Link an assistant turn to an ask call (reason, audited)
+         * @description 0.15.9690. Records the link between a PMO assistant turn and a #3799 ask call. Needs `ai.assistant_enabled` on.
+         */
+        post: operations["linkPmoAiAssist"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/stakeholders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The stakeholders (0.15.9690)
+         * @description 0.15.9690. `portfolio` and `project` narrow the list, ordered by influence then interest.
+         */
+        get: operations["getPmoStakeholders"];
+        /**
+         * Create a stakeholder (reason, audited)
+         * @description 0.15.9690. Influence and interest are 1 to 5; only a contact note is stored, no e-mails or phone numbers. Reason 3 to 1000 characters, audited as `pmo_stakeholder_create`.
+         */
+        post: operations["createPmoStakeholder"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/stakeholders/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a stakeholder (reason, If-Match, audited)
+         * @description 0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_stakeholder_update`.
+         */
+        put: operations["setPmoStakeholder"];
+        get?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/stakeholder-map": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The stakeholder influence/interest map (0.15.9690)
+         * @description 0.15.9690. The 25-cell influence/interest grid with the manage-closely / keep-satisfied / keep-informed / monitor counts of one portfolio.
+         */
+        get: operations["getPmoStakeholderMap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/communication-plans": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The communication plans (0.15.9690)
+         * @description 0.15.9690. Plans with their items. `portfolio` narrows to one portfolio.
+         */
+        get: operations["getPmoCommunicationPlans"];
+        /**
+         * Create a communication plan (reason, audited)
+         * @description 0.15.9690. Reason 3 to 1000 characters, audited as `pmo_communication_plan_create`.
+         */
+        post: operations["createPmoCommunicationPlan"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/communication-plans/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a communication plan (reason, If-Match, audited)
+         * @description 0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_communication_plan_update`.
+         */
+        put: operations["setPmoCommunicationPlan"];
+        get?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/communication-plans/{id}/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Create a communication item (reason, audited)
+         * @description 0.15.9690. Planning only: sending stays with the notification system. Reason 3 to 1000 characters, audited as `pmo_communication_item_create`.
+         */
+        post: operations["createPmoCommunicationItem"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/audit-packages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The audit packages (0.15.9690)
+         * @description 0.15.9690. `portfolio` and `kind` narrow the list.
+         */
+        get: operations["getPmoAuditPackages"];
+        /**
+         * Build an audit package (reason, audited)
+         * @description 0.15.9690. One summary item per evidence kind with counts and id ranges, never per-row copies. An audit-log package covers at most 31 days and 5000 rows. A retention package cites the #2928 archive when it exists, otherwise `retention_basis: unavailable_until_2928`. Needs `audit.packages_enabled` on.
+         */
+        post: operations["buildPmoAuditPackage"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/audit-packages/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One audit package with its items (0.15.9690)
+         * @description 0.15.9690. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+         */
+        get: operations["getPmoAuditPackage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/audit-packages/{id}/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Seal an audit package (reason, audited)
+         * @description 0.15.9690. The seal is the SHA-256 over the package items. A sealed package cannot be sealed again.
+         */
+        post: operations["sealPmoAuditPackage"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/gate-evidence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The gate evidence (0.15.9690)
+         * @description 0.15.9690. `gate_code`, `project` and `site` narrow the list.
+         */
+        get: operations["getPmoGateEvidence"];
+        /**
+         * Save gate evidence (reason, audited)
+         * @description 0.15.9690. Links a document file to a gate as evidence, approval or minutes. Reason 3 to 1000 characters, audited as `pmo_gate_evidence_save`.
+         */
+        post: operations["savePmoGateEvidence"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/controlled-documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The controlled documents (0.15.9690)
+         * @description 0.15.9690. `portfolio`, `gate_code` and `status` narrow the list.
+         */
+        get: operations["getPmoControlledDocuments"];
+        /**
+         * Create a controlled document (reason, audited)
+         * @description 0.15.9690. Needs `documents.controlled_enabled` on. Reason 3 to 1000 characters, audited as `pmo_controlled_document_create`.
+         */
+        post: operations["createPmoControlledDocument"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/controlled-documents/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a controlled document (reason, If-Match, audited)
+         * @description 0.15.9690. Send `If-Match`. A controlled document only moves forward: draft to controlled to superseded (422 `validation_failed` otherwise).
+         */
+        put: operations["setPmoControlledDocument"];
+        get?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/roadmap": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The portfolio roadmap (0.15.9690)
+         * @description 0.15.9690. The roadmap items and scenarios of one portfolio, items ordered by planned date.
+         */
+        get: operations["getPmoRoadmap"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/roadmap/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Create a roadmap item (reason, audited)
+         * @description 0.15.9690. Reason 3 to 1000 characters, audited as `pmo_roadmap_item_create`.
+         */
+        post: operations["createPmoRoadmapItem"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/roadmap/items/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a roadmap item (reason, If-Match, audited)
+         * @description 0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_roadmap_item_update`.
+         */
+        put: operations["setPmoRoadmapItem"];
+        get?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/roadmap/scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Create a roadmap scenario (reason, audited)
+         * @description 0.15.9690. Reason 3 to 1000 characters, audited as `pmo_roadmap_scenario_create`.
+         */
+        post: operations["createPmoRoadmapScenario"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/roadmap/scenarios/{id}/moves": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a roadmap move (reason, audited)
+         * @description 0.15.9690. Dragging a date is a move inside a scenario; nothing moves until the scenario is applied. Reason 3 to 1000 characters, audited as `pmo_roadmap_move_save`.
+         */
+        post: operations["savePmoRoadmapMove"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/roadmap/scenarios/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Apply a roadmap scenario (reason, audited)
+         * @description 0.15.9690. Moves the planned dates of the scenario items. Needs `roadmap.enabled` on.
+         */
+        post: operations["applyPmoRoadmapScenario"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/lessons": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The lessons learned (0.15.9690)
+         * @description 0.15.9690. `portfolio`, `project` and `source_kind` narrow the list; each lesson carries its suggestions.
+         */
+        get: operations["getPmoLessons"];
+        /**
+         * Create a lesson (reason, audited)
+         * @description 0.15.9690. A lesson from a gate, a closure or elsewhere. Reason 3 to 1000 characters, audited as `pmo_lesson_create`.
+         */
+        post: operations["createPmoLesson"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/lessons/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a lesson (reason, If-Match, audited)
+         * @description 0.15.9690. Send `If-Match`. Reason 3 to 1000 characters, audited as `pmo_lesson_update`.
+         */
+        put: operations["setPmoLesson"];
+        get?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/lessons/{id}/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Suggest a lesson for a project (reason, audited)
+         * @description 0.15.9690. An auto-suggested lesson for another project, drawn from a lesson already recorded. Reason 3 to 1000 characters, audited as `pmo_lesson_suggest`.
+         */
+        post: operations["suggestPmoLesson"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/lessons/suggestions/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Set a lesson suggestion status (reason, audited)
+         * @description 0.15.9690. A suggestion is open, applied or dismissed. Reason 3 to 1000 characters, audited as `pmo_lesson_suggestion_set_status`.
+         */
+        post: operations["setPmoLessonSuggestionStatus"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/lessons/required": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Whether a lesson is mandatory (0.15.9690)
+         * @description 0.15.9690. Answers from the `lessons.mandatory_at_gate` / `mandatory_at_closure` switches (both default off) and whether a lesson is missing for the project (and the gate, for a gate lesson).
+         */
+        get: operations["getPmoLessonRequired"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/benefits/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Compute a benefits rollup (reason, audited)
+         * @description 0.15.9690. Aggregates the J-1 benefit reviews through the benefit-goal links, with the goal target from the goal key results. Before J-1 merges it stores `basis: unavailable_until_j1` with null totals — never zero. Needs `benefits.rollup_enabled` on.
+         */
+        post: operations["computePmoBenefitsRollup"];
+        /**
+         * The benefits rollups (0.15.9690)
+         * @description 0.15.9690. `portfolio` and `goal` narrow the list, newest first.
+         */
+        get: operations["getPmoBenefitsRollup"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/comments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Link a comment to a PMO record (reason, audited)
+         * @description 0.15.9690. Attaches a `comments` row to one of the eleven PMO record types. Mentions stay in `comment_mentions`. Needs `comments.enabled` on.
+         */
+        post: operations["linkPmoComment"];
+        /**
+         * The comments linked to a PMO record (0.15.9690)
+         * @description 0.15.9690. `record_type` and `record_id` select the record; each comment carries its @-mentions.
+         */
+        get: operations["getPmoComments"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/portal/grants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Save a portal grant (reason, audited)
+         * @description 0.15.9690. A grant admits reads only; one grant per portfolio, user and role. Needs `portal.enabled` on. Reason 3 to 1000 characters, audited as `pmo_portal_grant_save`.
+         */
+        post: operations["savePmoPortalGrant"];
+        get?: never;
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-features/portal/view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The executive/funder portal view (0.15.9690)
+         * @description 0.15.9690. Read-only: programme and project counts, the next ten milestones, the latest benefits rollup and the open next-action count. A grant admits reads only; an expired grant admits nothing; a System Admin needs no grant. There is no write route for the portal.
+         */
+        get: operations["getPmoPortalView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -30789,6 +32173,1574 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        /** @description 0.15.9690. The whole pmo.features.settings document: every toggle and number of bundle J-4, with its version. */
+        PmoFeaturesSettings: {
+            version: number;
+            programmes: {
+                rollup_enabled: boolean;
+            };
+            dependencies: {
+                board_enabled: boolean;
+            };
+            change_control: {
+                require_ccb_decision: boolean;
+                enforcement_enabled: boolean;
+            };
+            monte_carlo: {
+                enabled: boolean;
+                iterations: number;
+                confidence_pct: number;
+            };
+            optimization: {
+                enabled: boolean;
+            };
+            capacity: {
+                heatmap_enabled: boolean;
+                forecast_horizon_weeks: number;
+            };
+            ai: {
+                forecast_enabled: boolean;
+                assistant_enabled: boolean;
+            };
+            stakeholders: {
+                enabled: boolean;
+            };
+            audit: {
+                packages_enabled: boolean;
+            };
+            roadmap: {
+                enabled: boolean;
+            };
+            lessons: {
+                mandatory_at_gate: boolean;
+                mandatory_at_closure: boolean;
+                auto_suggest_enabled: boolean;
+            };
+            benefits: {
+                rollup_enabled: boolean;
+            };
+            comments: {
+                enabled: boolean;
+            };
+            documents: {
+                controlled_enabled: boolean;
+            };
+            portal: {
+                enabled: boolean;
+            };
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | string;
+        };
+        /** @description 0.15.9690. A partial update of the pmo.features.settings document; missing sections keep their values. */
+        PmoFeaturesSettingsPutInput: {
+            reason: string;
+            programmes: {
+                rollup_enabled: boolean;
+            };
+            dependencies: {
+                board_enabled: boolean;
+            };
+            change_control: {
+                require_ccb_decision: boolean;
+                enforcement_enabled: boolean;
+            };
+            monte_carlo: {
+                enabled: boolean;
+                iterations: number;
+                confidence_pct: number;
+            };
+            optimization: {
+                enabled: boolean;
+            };
+            capacity: {
+                heatmap_enabled: boolean;
+                forecast_horizon_weeks: number;
+            };
+            ai: {
+                forecast_enabled: boolean;
+                assistant_enabled: boolean;
+            };
+            stakeholders: {
+                enabled: boolean;
+            };
+            audit: {
+                packages_enabled: boolean;
+            };
+            roadmap: {
+                enabled: boolean;
+            };
+            lessons: {
+                mandatory_at_gate: boolean;
+                mandatory_at_closure: boolean;
+                auto_suggest_enabled: boolean;
+            };
+            benefits: {
+                rollup_enabled: boolean;
+            };
+            comments: {
+                enabled: boolean;
+            };
+            documents: {
+                controlled_enabled: boolean;
+            };
+            portal: {
+                enabled: boolean;
+            };
+        };
+        /** @description 0.15.9690. The live dependency record of bundle J-4. */
+        PmoFeaturesRefs: {
+            dependencies: {
+                key: string;
+                carrier: string;
+                present: boolean;
+                note: string;
+            }[];
+        };
+        /** @description 0.15.9690. A saved record id. */
+        PmoIdResult: {
+            /** Format: uuid */
+            id: string;
+        };
+        /** @description 0.15.9690. One programme (H-01), with its projects and its rollup. */
+        PmoProgramme: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            /** Format: uuid */
+            manager_id: string | null;
+            /** @enum {string} */
+            status: "draft" | "active" | "on_hold" | "closed";
+            /** @enum {string} */
+            lifecycle_stage: "initiating" | "planning" | "executing" | "closing" | "closed";
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            portfolio_basis: string;
+            projects: {
+                /** Format: uuid */
+                project_id: string;
+                code: string | null;
+                name_en: string | null;
+                status: string | null;
+            }[];
+            project_count: number;
+        };
+        /** @description 0.15.9690. The programmes of a portfolio. */
+        PmoProgrammesList: {
+            programmes: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                /** Format: uuid */
+                manager_id: string | null;
+                /** @enum {string} */
+                status: "draft" | "active" | "on_hold" | "closed";
+                /** @enum {string} */
+                lifecycle_stage: "initiating" | "planning" | "executing" | "closing" | "closed";
+                row_version: number;
+                /** Format: date-time */
+                created_at: string | null;
+                /** Format: date-time */
+                updated_at: string | null;
+                project_count: number;
+            }[];
+            total: number;
+        };
+        /** @description 0.15.9690. The fields of one programme. */
+        PmoProgrammeInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            code: string;
+            name_en: string;
+            name_ar?: string;
+            /** Format: uuid */
+            manager_id?: string;
+            /** @enum {string} */
+            status?: "draft" | "active" | "on_hold" | "closed";
+            /** @enum {string} */
+            lifecycle_stage?: "initiating" | "planning" | "executing" | "closing" | "closed";
+        };
+        /** @description 0.15.9690. One project added to a programme. */
+        PmoProgrammeProjectInput: {
+            reason: string;
+            /** Format: uuid */
+            project_id: string;
+        };
+        /** @description 0.15.9690. The rollup of one programme: projects, sites and benefits, with the basis of each number. */
+        PmoProgrammeRollup: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            code: string;
+            name_en: string;
+            /** @enum {string} */
+            status: "draft" | "active" | "on_hold" | "closed";
+            project_count: number;
+            site_count: number | null;
+            site_basis: string;
+            by_status: {
+                status: string;
+                projects: number;
+            }[];
+            benefits: {
+                basis: string;
+                realized_total: number | null;
+            };
+        };
+        /** @description 0.15.9691. One cross-project dependency (H-03). */
+        PmoDependency: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            source_project_id: string;
+            /** Format: uuid */
+            target_project_id: string;
+            /** @enum {string} */
+            link_type: "FS" | "SS" | "FF" | "SF";
+            lag_days: number;
+            /** @enum {string} */
+            status: "active" | "resolved";
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            impacts?: {
+                /** Format: uuid */
+                impacted_project_id: string;
+                impact_kind: string;
+                depth: number;
+                note: string;
+                /** Format: date-time */
+                computed_at: string;
+            }[];
+        };
+        /** @description 0.15.9691. The dependencies of a portfolio or a project. */
+        PmoDependenciesList: {
+            dependencies: components["schemas"]["PmoDependency"][];
+            total: number;
+        };
+        /** @description 0.15.9691. The fields of one cross-project dependency. */
+        PmoDependencyInput: {
+            reason: string;
+            /** Format: uuid */
+            source_project_id: string;
+            /** Format: uuid */
+            target_project_id: string;
+            /** @enum {string} */
+            link_type: "FS" | "SS" | "FF" | "SF";
+            lag_days?: number;
+            /** @enum {string} */
+            status?: "active" | "resolved";
+        };
+        /** @description 0.15.9691. The dependencies board (H-03): the projects, their links, and the basis. */
+        PmoDependencyBoard: {
+            projects: {
+                /** Format: uuid */
+                project_id: string;
+                code: string | null;
+                name_en: string | null;
+                status: string | null;
+                outgoing: number;
+                incoming: number;
+            }[];
+            dependencies: components["schemas"]["PmoDependency"][];
+            total: number;
+            board_basis: string;
+        };
+        /** @description 0.15.9691. The transitive closure from one project: every project it reaches. */
+        PmoDependencyClosure: {
+            /** Format: uuid */
+            project_id: string;
+            reached: {
+                /** Format: uuid */
+                project_id: string;
+                depth: number;
+                path: string[];
+            }[];
+            total: number;
+        };
+        /** @description 0.15.9691. The result of propagating one dependency: the impacted projects. */
+        PmoDependencyPropagateResult: {
+            /** Format: uuid */
+            dependency_id: string;
+            impacted: number;
+            impacts: {
+                /** Format: uuid */
+                impacted_project_id: string;
+                impact_kind: string;
+                depth: number;
+                note: string;
+                /** Format: date-time */
+                computed_at: string;
+            }[];
+        };
+        /** @description 0.15.9692. One change control board (H-07), with its named members and its open changes. */
+        PmoChangeBoard: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            /** @enum {string} */
+            status: "active" | "archived";
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            members: {
+                /** Format: uuid */
+                user_id: string;
+                /** @enum {string} */
+                role: "chair" | "member" | "secretary";
+            }[];
+            open_changes: number;
+        };
+        /** @description 0.15.9692. The change control boards of a portfolio. */
+        PmoChangeBoardsList: {
+            boards: components["schemas"]["PmoChangeBoard"][];
+            total: number;
+        };
+        /** @description 0.15.9692. The fields of one change control board. */
+        PmoChangeBoardInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            code: string;
+            name_en: string;
+            name_ar?: string;
+            /** @enum {string} */
+            status?: "active" | "archived";
+        };
+        /** @description 0.15.9692. One named member of a change control board. */
+        PmoCcbMemberInput: {
+            reason: string;
+            /** Format: uuid */
+            user_id: string;
+            /** @enum {string} */
+            role: "chair" | "member" | "secretary";
+        };
+        /** @description 0.15.9692. One named member of a change control board, with its role. */
+        PmoCcbMember: {
+            /** Format: uuid */
+            board_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** @enum {string} */
+            role: "chair" | "member" | "secretary";
+        };
+        /** @description 0.15.9692. One change request (H-07), with its decisions. */
+        PmoChange: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            /** Format: uuid */
+            board_id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            programme_id: string | null;
+            /** Format: uuid */
+            project_id: string | null;
+            gate_code: string | null;
+            /** Format: uuid */
+            baseline_version_id: string | null;
+            title: string;
+            /** @enum {string} */
+            kind: "scope" | "schedule" | "cost" | "quality" | "other";
+            description: string | null;
+            impact_jsonb: { [key: string]: unknown; }[];
+            /** @enum {string} */
+            status: "draft" | "submitted" | "under_review" | "approved" | "rejected" | "withdrawn" | "implemented";
+            /** Format: uuid */
+            requested_by: string | null;
+            /** Format: uuid */
+            decided_by: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            decisions: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                decision: "approve" | "reject" | "hold" | "kill";
+                /** Format: uuid */
+                decided_by: string | null;
+                reason: string | null;
+                /** Format: date-time */
+                decided_at: string | null;
+            }[];
+        };
+        /** @description 0.15.9692. The change requests of a portfolio. */
+        PmoChangesList: {
+            changes: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                /** Format: uuid */
+                board_id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                /** Format: uuid */
+                programme_id: string | null;
+                /** Format: uuid */
+                project_id: string | null;
+                gate_code: string | null;
+                /** Format: uuid */
+                baseline_version_id: string | null;
+                title: string;
+                /** @enum {string} */
+                kind: "scope" | "schedule" | "cost" | "quality" | "other";
+                /** @enum {string} */
+                status: "draft" | "submitted" | "under_review" | "approved" | "rejected" | "withdrawn" | "implemented";
+                row_version: number;
+                /** Format: date-time */
+                created_at: string | null;
+                /** Format: date-time */
+                updated_at: string | null;
+            }[];
+            total: number;
+        };
+        /** @description 0.15.9692. The fields of one change request. */
+        PmoChangeInput: {
+            reason: string;
+            /** Format: uuid */
+            board_id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            programme_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            gate_code?: string;
+            /** Format: uuid */
+            baseline_version_id?: string;
+            title: string;
+            /** @enum {string} */
+            kind: "scope" | "schedule" | "cost" | "quality" | "other";
+            description: string;
+            impact_jsonb?: { [key: string]: unknown; }[];
+            /** @enum {string} */
+            status?: "draft" | "submitted" | "under_review" | "approved" | "rejected" | "withdrawn" | "implemented";
+        };
+        /** @description 0.15.9692. One decision on a change request: approve, reject, hold or kill. */
+        PmoChangeDecideInput: {
+            reason: string;
+            /** @enum {string} */
+            decision: "approve" | "reject" | "hold" | "kill";
+        };
+        /** @description 0.15.9692. One Kill/Hold enforcement at a gate: the change that decided it. */
+        PmoGateEnforceInput: {
+            reason: string;
+            /** Format: uuid */
+            project_id: string;
+            gate_code: string;
+            /** @enum {string} */
+            decision: "kill" | "hold";
+            /** Format: uuid */
+            change_id: string;
+        };
+        /** @description 0.15.9692. The result of a Kill/Hold enforcement: whether it was enforced, and on what basis. */
+        PmoGateEnforceResult: {
+            /** Format: uuid */
+            project_id: string;
+            gate_code: string;
+            /** @enum {string} */
+            decision: "kill" | "hold";
+            enforced: boolean;
+            basis: string;
+            project_status: string | null;
+            /** Format: uuid */
+            change_id: string;
+        };
+        /** @description 0.15.9692. One baseline re-freeze: the approved change and the baseline it supersedes. */
+        PmoBaselineRefreezeInput: {
+            reason: string;
+            /** Format: uuid */
+            baseline_version_id: string;
+            /** Format: uuid */
+            change_id: string;
+        };
+        /** @description 0.15.9692. The result of a baseline re-freeze: the old and the new baseline version. */
+        PmoBaselineRefreezeResult: {
+            /** Format: uuid */
+            old_baseline_version_id: string;
+            /** Format: uuid */
+            new_baseline_version_id: string;
+            new_version: number;
+            /** @enum {string} */
+            status: "draft";
+            /** Format: uuid */
+            change_id: string;
+        };
+        /** @description 0.15.9692. The portfolio change log. */
+        PmoChangeLog: {
+            log: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                /** Format: uuid */
+                change_id: string | null;
+                action: string;
+                /** Format: uuid */
+                actor_id: string | null;
+                detail: { [key: string]: unknown; };
+                /** Format: date-time */
+                at: string;
+            }[];
+            total: number;
+        };
+        /** @description 0.15.9693. One Monte Carlo input (H-04): the optimistic, likely and pessimistic days and costs of one item. */
+        PmoMonteCarloInputItem: {
+            /** Format: uuid */
+            project_id: string;
+            optimistic_days: number;
+            likely_days: number;
+            pessimistic_days: number;
+            cost_low: number;
+            cost_likely: number;
+            cost_high: number;
+            correlation_group?: string;
+            actuals_jsonb?: { [key: string]: unknown; };
+            /** @enum {string} */
+            source?: "manual" | "schedule_risk_3393";
+        };
+        /** @description 0.15.9693. The fields of one Monte Carlo run. */
+        PmoMonteCarloRunInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            iterations?: number;
+            confidence_pct?: number;
+            seed?: number;
+            correlation?: { [key: string]: unknown; };
+            inputs: components["schemas"]["PmoMonteCarloInputItem"][];
+        };
+        /** @description 0.15.9693. One portfolio-level Monte Carlo run (H-04), with its inputs and results. */
+        PmoMonteCarloRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            status: string;
+            iterations: number;
+            confidence_pct: number;
+            seed: number;
+            correlation: { [key: string]: unknown; };
+            feed_basis: string;
+            /** Format: date-time */
+            created_at: string | null;
+            inputs: {
+                /** Format: uuid */
+                project_id: string;
+                optimistic_days: number;
+                likely_days: number;
+                pessimistic_days: number;
+                cost_low: number;
+                cost_likely: number;
+                cost_high: number;
+                correlation_group: string;
+                actuals_jsonb: { [key: string]: unknown; };
+                /** @enum {string} */
+                source: "manual" | "schedule_risk_3393";
+            }[];
+            results: {
+                p50_finish_days: number;
+                p80_finish_days: number;
+                p95_finish_days: number;
+                p50_cost: number;
+                p80_cost: number;
+                p95_cost: number;
+                /** Format: date */
+                finish_date_p80: string | null;
+                basis: string;
+                /** Format: date-time */
+                stored_at: string | null;
+            };
+        };
+        /** @description 0.15.9693. The Monte Carlo runs of a portfolio. */
+        PmoMonteCarloRunsList: {
+            runs: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                status: string;
+                iterations: number;
+                confidence_pct: number;
+                seed: number;
+                feed_basis: string;
+                /** Format: date-time */
+                created_at: string | null;
+                input_count: number;
+                has_results: boolean;
+            }[];
+            total: number;
+        };
+        /** @description 0.15.9694. One portfolio scenario (H-05), with its projects and its optimization runs. */
+        PmoPortfolioScenario: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            name_en: string;
+            name_ar: string | null;
+            /** @enum {string} */
+            status: "draft" | "approved";
+            /** Format: uuid */
+            what_if_scenario_id: string | null;
+            what_if_basis: string;
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            projects: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                project_id: string;
+                funded: boolean;
+                funding_amount: number;
+                value_score: number;
+                note: string | null;
+            }[];
+            runs: {
+                /** Format: uuid */
+                id: string;
+                /** @enum {string} */
+                method: "efficient_frontier" | "constrained";
+                budget_cap: number;
+                /** @enum {string} */
+                status: "complete";
+                result_jsonb: { [key: string]: unknown; };
+                /** Format: date-time */
+                created_at: string | null;
+            }[];
+        };
+        /** @description 0.15.9694. The portfolio scenarios of a portfolio. */
+        PmoPortfolioScenariosList: {
+            scenarios: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                name_en: string;
+                name_ar: string | null;
+                /** @enum {string} */
+                status: "draft" | "approved";
+                /** Format: uuid */
+                what_if_scenario_id: string | null;
+                row_version: number;
+                /** Format: date-time */
+                created_at: string | null;
+                /** Format: date-time */
+                updated_at: string | null;
+                project_count: number;
+                funded_total: number;
+            }[];
+            total: number;
+        };
+        /** @description 0.15.9694. The fields of one portfolio scenario. */
+        PmoPortfolioScenarioInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            name_en: string;
+            name_ar?: string;
+            /** @enum {string} */
+            status?: "draft" | "approved";
+            /** Format: uuid */
+            what_if_scenario_id?: string;
+        };
+        /** @description 0.15.9694. One project inside a portfolio scenario: funded or not, with its funding and value score. */
+        PmoScenarioProjectInput: {
+            reason: string;
+            /** Format: uuid */
+            project_id: string;
+            funded: boolean;
+            funding_amount: number;
+            value_score: number;
+            note?: string;
+        };
+        /** @description 0.15.9694. The fields of one optimization run. */
+        PmoOptimizationRunInput: {
+            reason: string;
+            /** @enum {string} */
+            method: "efficient_frontier" | "constrained";
+            budget_cap?: number;
+        };
+        /** @description 0.15.9694. One optimization run (H-05): the method, the budget cap and the chosen funding. */
+        PmoOptimizationRun: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scenario_id: string;
+            /** @enum {string} */
+            method: "efficient_frontier" | "constrained";
+            budget_cap: number;
+            /** @enum {string} */
+            status: "complete";
+            result_jsonb: {
+                frontier: {
+                cost: number;
+                value: number;
+            }[];
+                chosen: string[];
+                chosen_funding: number;
+                chosen_value?: number;
+                budget_cap?: number | null;
+                excluded?: string[];
+            };
+            chosen_funding?: number;
+            /** Format: date-time */
+            created_at: string | null;
+        };
+        /** @description 0.15.9695. The fields of one weekly capacity allocation. */
+        PmoCapacityAllocationInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: date */
+            week_start: string;
+            hours: number;
+        };
+        /** @description 0.15.9695. One weekly capacity allocation (H-06). */
+        PmoCapacityAllocation: {
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** Format: date */
+            week_start: string;
+            hours: number;
+        };
+        /** @description 0.15.9695. One four-week capacity heatmap (H-06): the buckets and their basis. */
+        PmoCapacityHeatmap: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: date */
+            ref_date: string;
+            bucket_jsonb: {
+                /** Format: date */
+                weeks_from: string;
+                buckets: {
+                /** Format: uuid */
+                user_id: string;
+                /** Format: date */
+                week_start: string;
+                allocated_hours: number;
+                capacity_hours: number;
+                utilization: number | null;
+                overloaded: boolean;
+            }[];
+            };
+            basis: string;
+        };
+        /** @description 0.15.9695. The capacity heatmaps of a portfolio. */
+        PmoCapacityHeatmapsList: {
+            heatmaps: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                /** Format: date */
+                ref_date: string;
+                bucket_jsonb: { [key: string]: unknown; };
+                basis: string;
+                /** Format: date-time */
+                computed_at: string | null;
+            }[];
+            total: number;
+        };
+        /** @description 0.15.9695. The fields of one capacity heatmap computation. */
+        PmoCapacityHeatmapComputeInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: date */
+            ref_date?: string;
+        };
+        /** @description 0.15.9695. The fields of one resource forecast. */
+        PmoResourceForecastInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            horizon_weeks?: number;
+        };
+        /** @description 0.15.9695. One future resource forecast (H-06): the expected hours and their basis. */
+        PmoResourceForecast: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            horizon_weeks: number;
+            forecast_jsonb: {
+                weeks: {
+                /** Format: date */
+                week_start: string;
+                expected_hours: number;
+            }[];
+                average_weekly_hours: number;
+            };
+            basis: string;
+        };
+        /** @description 0.15.9695. The resource forecasts of a portfolio. */
+        PmoResourceForecastsList: {
+            forecasts: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                horizon_weeks: number;
+                forecast_jsonb: { [key: string]: unknown; };
+                basis: string;
+                /** Format: date-time */
+                created_at: string | null;
+            }[];
+            total: number;
+        };
+        /** @description 0.15.9696. The fields of one AI forecast computation. */
+        PmoAiForecastComputeInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** @enum {string} */
+            forecast_kind: "delay" | "cost";
+            /** Format: date */
+            horizon_date: string;
+            planned_duration_days?: number;
+            elapsed_days?: number;
+            progress_pct?: number;
+        };
+        /** @description 0.15.9696. The fields of one AI forecast. */
+        PmoAiForecastInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** @enum {string} */
+            forecast_kind: "delay" | "cost";
+            /** Format: date */
+            horizon_date: string;
+            predicted_value: number | null;
+            confidence_pct: number;
+            basis: string;
+            /** @enum {string} */
+            method?: "rules" | "ask_linked";
+        };
+        /** @description 0.15.9696. One AI forecast (H-09): a delay or cost forecast, with its basis. */
+        PmoAiForecast: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id: string | null;
+            /** @enum {string} */
+            forecast_kind: "delay" | "cost";
+            /** Format: date */
+            horizon_date: string;
+            predicted_value: number | null;
+            confidence_pct: number;
+            basis: string;
+            method: string;
+            /** Format: date-time */
+            created_at: string | null;
+        };
+        /** @description 0.15.9696. The AI forecasts of a portfolio. */
+        PmoAiForecastsList: {
+            forecasts: components["schemas"]["PmoAiForecast"][];
+            total: number;
+        };
+        /** @description 0.15.9696. The fields of one AI next-best action. */
+        PmoAiNextActionInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id?: string;
+            action: string;
+            /** @enum {string} */
+            priority: "high" | "medium" | "low";
+            rationale: string;
+            /** @enum {string} */
+            status?: "open" | "done" | "dismissed";
+        };
+        /** @description 0.15.9696. One AI next-best action (H-09). */
+        PmoAiNextAction: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id: string | null;
+            action: string;
+            /** @enum {string} */
+            priority: "high" | "medium" | "low";
+            rationale: string | null;
+            /** @enum {string} */
+            status: "open" | "done" | "dismissed";
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        /** @description 0.15.9696. A saved AI next-best action: its id and status. */
+        PmoAiNextActionSaved: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "open" | "done" | "dismissed";
+        };
+        /** @description 0.15.9696. The AI next-best actions of a portfolio. */
+        PmoAiNextActionsList: {
+            next_actions: components["schemas"]["PmoAiNextAction"][];
+            total: number;
+        };
+        /** @description 0.15.9696. One PMO assistant call: the feature and the portfolio it asks about. */
+        PmoAiAssistantInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id?: string;
+            question: string;
+            /** Format: uuid */
+            ask_call_id?: string;
+        };
+        /** @description 0.15.9696. The PMO assistant (H-09): a summary, its prompt reference and its link. */
+        PmoAiAssistant: {
+            summary: string;
+            prompt_ref: string;
+            link: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                ask_call_id: string | null;
+                /** @enum {string} */
+                feature: "forecast" | "next_action" | "assistant";
+                prompt_ref: string;
+                basis: string;
+            };
+        };
+        /** @description 0.15.9696. One AI assist link: the ask call it links to. */
+        PmoAiAssistLinkInput: {
+            reason: string;
+            /** Format: uuid */
+            ask_call_id?: string;
+            /** @enum {string} */
+            feature: "forecast" | "next_action" | "assistant";
+            prompt_ref: string;
+        };
+        /** @description 0.15.9696. One AI assist link (H-09): the ask call, the feature and the basis. */
+        PmoAiAssistLink: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            ask_call_id: string | null;
+            /** @enum {string} */
+            feature: "forecast" | "next_action" | "assistant";
+            prompt_ref: string;
+            basis: string;
+        };
+        /** @description 0.15.9697. The fields of one stakeholder. */
+        PmoStakeholderInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id?: string;
+            name: string;
+            role: string;
+            influence: number;
+            interest: number;
+            contact_note?: string;
+        };
+        /** @description 0.15.9697. One stakeholder (H-02). */
+        PmoStakeholder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id: string | null;
+            name: string;
+            role: string | null;
+            influence: number;
+            interest: number;
+            contact_note: string | null;
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+        };
+        /** @description 0.15.9697. A saved stakeholder: its id, name, influence and interest. */
+        PmoStakeholderSaved: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            influence: number;
+            interest: number;
+        };
+        /** @description 0.15.9697. The stakeholders of a portfolio. */
+        PmoStakeholdersList: {
+            stakeholders: components["schemas"]["PmoStakeholder"][];
+            total: number;
+        };
+        /** @description 0.15.9697. The 25-cell influence/interest map (H-02). */
+        PmoStakeholderMap: {
+            /** Format: uuid */
+            portfolio_id: string;
+            cells: {
+                influence: number;
+                interest: number;
+                count: number;
+            }[];
+            total: number;
+            manage_closely: number;
+            keep_satisfied: number;
+            keep_informed: number;
+            monitor: number;
+        };
+        /** @description 0.15.9697. The fields of one communication plan. */
+        PmoCommunicationPlanInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            name_en: string;
+            name_ar?: string;
+            /** @enum {string} */
+            status?: "draft" | "active";
+        };
+        /** @description 0.15.9697. One communication plan (H-02). */
+        PmoCommunicationPlan: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            name_en: string;
+            name_ar: string | null;
+            /** @enum {string} */
+            status: "draft" | "active";
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            items: components["schemas"]["PmoCommunicationItem"][];
+        };
+        /** @description 0.15.9697. The communication plans of a portfolio. */
+        PmoCommunicationPlansList: {
+            plans: components["schemas"]["PmoCommunicationPlan"][];
+            total: number;
+        };
+        /** @description 0.15.9697. The fields of one communication item. */
+        PmoCommunicationItemInput: {
+            reason: string;
+            audience: string;
+            /** @enum {string} */
+            channel: "in_app" | "email" | "sms" | "whatsapp";
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly" | "on_event";
+            report_ref?: string;
+            /** Format: date */
+            next_due?: string;
+        };
+        /** @description 0.15.9697. One communication item (H-02): a channel, a cadence and its next due date. */
+        PmoCommunicationItem: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            plan_id: string;
+            audience: string;
+            /** @enum {string} */
+            channel: "in_app" | "email" | "sms" | "whatsapp";
+            /** @enum {string} */
+            cadence: "daily" | "weekly" | "monthly" | "on_event";
+            report_ref: string | null;
+            /** Format: date */
+            next_due: string | null;
+        };
+        /** @description 0.15.9698. The fields of one audit package. */
+        PmoAuditPackageInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** @enum {string} */
+            kind: "gate" | "approval" | "audit_log" | "retention";
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+        };
+        /** @description 0.15.9698. One scheduled audit/compliance report package (H-10), with its evidence items. */
+        PmoAuditPackage: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** @enum {string} */
+            kind: "gate" | "approval" | "audit_log" | "retention";
+            /** @enum {string} */
+            status: "draft" | "sealed";
+            /** Format: date */
+            period_start: string;
+            /** Format: date */
+            period_end: string;
+            evidence_jsonb: { [key: string]: unknown; };
+            retention_basis: string | null;
+            /** Format: uuid */
+            sealed_by: string | null;
+            /** Format: date-time */
+            sealed_at: string | null;
+            /** Format: date-time */
+            created_at: string | null;
+            items: {
+                /** Format: uuid */
+                id: string;
+                evidence_kind: string;
+                ref_id: string;
+                detail: { [key: string]: unknown; };
+                /** Format: date-time */
+                created_at: string | null;
+            }[];
+        };
+        /** @description 0.15.9698. The audit packages of a portfolio. */
+        PmoAuditPackagesList: {
+            packages: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                /** @enum {string} */
+                kind: "gate" | "approval" | "audit_log" | "retention";
+                /** @enum {string} */
+                status: "draft" | "sealed";
+                /** Format: date */
+                period_start: string;
+                /** Format: date */
+                period_end: string;
+                evidence_jsonb: { [key: string]: unknown; };
+                retention_basis: string | null;
+                /** Format: date-time */
+                sealed_at: string | null;
+                /** Format: date-time */
+                created_at: string | null;
+                item_count: number;
+            }[];
+            total: number;
+        };
+        /** @description 0.15.9698. The fields of one piece of gate evidence. */
+        PmoGateEvidenceInput: {
+            reason: string;
+            gate_code: string;
+            /** Format: uuid */
+            site_id?: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** Format: uuid */
+            document_file_id: string;
+            /** @enum {string} */
+            kind?: "evidence" | "approval" | "minutes";
+        };
+        /** @description 0.15.9698. One piece of gate evidence (H-14). */
+        PmoGateEvidence: {
+            /** Format: uuid */
+            id: string;
+            gate_code: string;
+            /** Format: uuid */
+            site_id: string | null;
+            /** Format: uuid */
+            project_id: string | null;
+            /** Format: uuid */
+            document_file_id: string;
+            /** @enum {string} */
+            kind: "evidence" | "approval" | "minutes";
+            /** Format: date-time */
+            added_at?: string | null;
+        };
+        /** @description 0.15.9698. The gate evidence of a gate. */
+        PmoGateEvidenceList: {
+            evidence: components["schemas"]["PmoGateEvidence"][];
+            total: number;
+        };
+        /** @description 0.15.9698. The fields of one controlled document. */
+        PmoControlledDocumentInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            document_file_id: string;
+            /** @enum {string} */
+            control_status?: "draft" | "controlled" | "superseded";
+            gate_code?: string;
+        };
+        /** @description 0.15.9698. One controlled document (H-14). */
+        PmoControlledDocument: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            document_file_id: string;
+            /** @enum {string} */
+            control_status: "draft" | "controlled" | "superseded";
+            gate_code: string | null;
+            row_version?: number;
+            /** Format: date-time */
+            added_at?: string | null;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        /** @description 0.15.9698. The controlled documents of a portfolio. */
+        PmoControlledDocumentsList: {
+            documents: components["schemas"]["PmoControlledDocument"][];
+            total: number;
+        };
+        /** @description 0.15.9699. The fields of one roadmap item. */
+        PmoRoadmapItemInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id?: string;
+            milestone: string;
+            /** Format: date */
+            planned_date: string;
+            /** @enum {string} */
+            kind?: "milestone" | "phase";
+            sort_order?: number;
+        };
+        /** @description 0.15.9699. The fields of one roadmap scenario. */
+        PmoRoadmapScenarioInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            name_en: string;
+        };
+        /** @description 0.15.9699. The fields of one roadmap move. */
+        PmoRoadmapMoveInput: {
+            reason: string;
+            /** Format: uuid */
+            roadmap_item_id: string;
+            /** Format: date */
+            new_date: string;
+            move_reason: string;
+        };
+        /** @description 0.15.9699. One roadmap move (H-11): a date moved inside a scenario. */
+        PmoRoadmapMove: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            scenario_id: string;
+            /** Format: uuid */
+            roadmap_item_id: string;
+            /** Format: date */
+            new_date: string;
+        };
+        /** @description 0.15.9699. The result of applying a roadmap scenario: the moved items. */
+        PmoRoadmapApplyResult: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "applied";
+            moved_items: number;
+        };
+        /** @description 0.15.9699. The portfolio roadmap (H-11): its items and its scenarios. */
+        PmoRoadmap: {
+            /** Format: uuid */
+            portfolio_id: string;
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                /** Format: uuid */
+                project_id: string | null;
+                milestone: string;
+                /** Format: date */
+                planned_date: string;
+                /** @enum {string} */
+                kind: "milestone" | "phase";
+                sort_order: number;
+                row_version: number;
+                /** Format: date-time */
+                created_at: string | null;
+                /** Format: date-time */
+                updated_at: string | null;
+            }[];
+            item_count: number;
+            scenarios: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                portfolio_id: string;
+                name_en: string;
+                status: string;
+                row_version: number;
+                /** Format: date-time */
+                created_at: string | null;
+                moves: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                roadmap_item_id: string;
+                /** Format: date */
+                new_date: string;
+                reason: string | null;
+                /** Format: date-time */
+                created_at: string | null;
+            }[];
+            }[];
+        };
+        /** @description 0.15.9699. The fields of one lesson. */
+        PmoLessonInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id?: string;
+            /** @enum {string} */
+            source_kind: "gate" | "closure" | "other";
+            source_ref: string;
+            title: string;
+            body: string;
+            category?: string;
+        };
+        /** @description 0.15.9699. One lesson learned (H-13). */
+        PmoLesson: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            project_id: string | null;
+            /** @enum {string} */
+            source_kind: "gate" | "closure" | "other";
+            source_ref: string | null;
+            title: string;
+            body: string;
+            category: string | null;
+            row_version: number;
+            /** Format: date-time */
+            created_at: string | null;
+            suggestions: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                project_id: string | null;
+                suggestion: string;
+                /** @enum {string} */
+                status: "open" | "applied" | "dismissed";
+                /** Format: date-time */
+                created_at: string | null;
+            }[];
+        };
+        /** @description 0.15.9699. The lessons of a portfolio. */
+        PmoLessonsList: {
+            lessons: components["schemas"]["PmoLesson"][];
+            total: number;
+        };
+        /** @description 0.15.9699. One lesson auto-suggest request: the project and the source it learns from. */
+        PmoLessonSuggestInput: {
+            reason: string;
+            /** Format: uuid */
+            project_id: string;
+            suggestion: string;
+        };
+        /** @description 0.15.9699. One auto-suggested lesson (H-13). */
+        PmoLessonSuggestion: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            lesson_id: string;
+            /** Format: uuid */
+            project_id: string | null;
+            /** @enum {string} */
+            status: "open" | "applied" | "dismissed";
+        };
+        /** @description 0.15.9699. One status change of a lesson suggestion. */
+        PmoLessonSuggestionStatusInput: {
+            reason: string;
+            /** @enum {string} */
+            status: "open" | "applied" | "dismissed";
+        };
+        /** @description 0.15.9699. Whether a lesson is required at a gate or a closure (H-13), and whether one is missing. */
+        PmoLessonRequired: {
+            /** Format: uuid */
+            project_id: string;
+            /** @enum {string} */
+            kind: "gate" | "closure";
+            gate_code: string | null;
+            required: boolean;
+            missing: boolean;
+        };
+        /** @description 0.15.9699. The fields of one benefits rollup computation. */
+        PmoBenefitsRollupInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            goal_id?: string;
+        };
+        /** @description 0.15.9699. One portfolio-level benefits realization rollup (H-15). */
+        PmoBenefitsRollup: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            goal_id: string | null;
+            realized_total: number | null;
+            target_total: number | null;
+            variance: number | null;
+            basis: string;
+            /** Format: date-time */
+            computed_at?: string | null;
+        };
+        /** @description 0.15.9699. The benefits rollups of a portfolio. */
+        PmoBenefitsRollupsList: {
+            rollups: components["schemas"]["PmoBenefitsRollup"][];
+            total: number;
+        };
+        /** @description 0.15.9699. The fields of one comment link. */
+        PmoCommentLinkInput: {
+            reason: string;
+            /** Format: uuid */
+            comment_id: string;
+            /** @enum {string} */
+            record_type: "programme" | "dependency" | "change" | "scenario" | "forecast" | "stakeholder" | "audit_package" | "roadmap_item" | "lesson" | "controlled_document" | "benefit";
+            /** Format: uuid */
+            record_id: string;
+        };
+        /** @description 0.15.9699. One comment linked to a PMO record (H-12). */
+        PmoCommentLink: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            comment_id: string;
+            record_type: string;
+            /** Format: uuid */
+            record_id: string;
+        };
+        /** @description 0.15.9699. The comments of one PMO record. */
+        PmoCommentLinks: {
+            record_type: string;
+            /** Format: uuid */
+            record_id: string;
+            total: number;
+            comments: {
+                /** Format: uuid */
+                id: string;
+                body: string;
+                /** Format: uuid */
+                author_id: string | null;
+                /** Format: date-time */
+                created_at: string;
+                mentions: string[];
+            }[];
+        };
+        /** @description 0.15.9699. The fields of one portal grant. */
+        PmoPortalGrantInput: {
+            reason: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** @enum {string} */
+            role: "executive" | "funder";
+            scope_jsonb?: { [key: string]: unknown; };
+            /** Format: date-time */
+            expires_at?: string;
+        };
+        /** @description 0.15.9699. The read-only executive/funder portal view (H-16). */
+        PmoPortalView: {
+            /** Format: uuid */
+            portfolio_id: string;
+            /** @enum {string} */
+            role: "read_only";
+            programme_count: number;
+            project_count: number;
+            next_milestones: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                project_id: string;
+                milestone: string;
+                /** Format: date */
+                planned_date: string;
+                /** @enum {string} */
+                kind: "milestone" | "phase";
+            }[];
+            latest_benefits_rollup: {
+                basis: string;
+                realized_total: number | null;
+                target_total: number | null;
+                variance: number | null;
+                /** Format: date-time */
+                computed_at?: string | null;
+                /** Format: uuid */
+                goal_id?: string | null;
+            };
+            open_next_actions: number;
+        };
+        /** @description 0.15.9690. A reason only (3 to 500 characters). */
+        PmoReasonInput: {
+            reason: string;
+        };
+        /** @description 0.15.9699. A lesson suggestion: its id and status. */
+        PmoLessonSuggestionStatus: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            status: "open" | "applied" | "dismissed";
+        };
+        /** @description 0.15.9699. One executive/funder portal grant (H-16). */
+        PmoPortalGrant: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            portfolio_id: string;
+            /** Format: uuid */
+            user_id: string;
+            /** @enum {string} */
+            role: "executive" | "funder";
+        };
         WarrantyDefaultMonthsInput: {
             rows: {
                 /** Format: uuid */
@@ -56592,6 +59544,2118 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFeaturesSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoFeaturesSettingsPutInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFeaturesSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoFeaturesRefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoFeaturesRefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoProgrammes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoProgrammesList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoProgramme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoProgrammeInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoProgramme"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoProgramme: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoProgramme"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setPmoProgramme: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoProgrammeInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoProgramme"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    addPmoProgrammeProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoProgrammeProjectInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoProgramme"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removePmoProgrammeProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoProgrammeProjectInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoProgramme"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoProgrammeRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoProgrammeRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoDependencies: {
+        parameters: {
+            query: {
+                project_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDependenciesList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoDependency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoDependencyInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDependency"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoDependencyBoard: {
+        parameters: {
+            query: {
+                portfolio?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDependencyBoard"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoDependency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDependency"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setPmoDependency: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoDependencyInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDependency"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    propagatePmoDependency: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoReasonInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDependencyPropagateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoDependencyClosure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDependencyClosure"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoChangeBoards: {
+        parameters: {
+            query: {
+                portfolio?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoChangeBoardsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoChangeBoard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoChangeBoardInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoIdResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoCcbMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoCcbMemberInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCcbMember"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoChanges: {
+        parameters: {
+            query: {
+                portfolio?: string;
+                board?: string;
+                project?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoChangesList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoChangeInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoChange"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoChange"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setPmoChange: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoChangeInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoChange"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    decidePmoChange: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoChangeDecideInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoChange"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    enforcePmoGate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoGateEnforceInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGateEnforceResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    refreezePmoBaseline: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoBaselineRefreezeInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBaselineRefreezeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoChangeLog: {
+        parameters: {
+            query: {
+                portfolio: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoChangeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoMonteCarloRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoMonteCarloRunInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoMonteCarloRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoMonteCarloRuns: {
+        parameters: {
+            query: {
+                portfolio?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoMonteCarloRunsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoMonteCarloRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoMonteCarloRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoScenarios: {
+        parameters: {
+            query: {
+                portfolio?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioScenariosList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoPortfolioScenarioInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioScenario"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioScenario"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    setPmoScenario: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoPortfolioScenarioInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioScenario"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    savePmoScenarioProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoScenarioProjectInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortfolioScenario"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    optimizePmoScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoOptimizationRunInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoOptimizationRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoOptimizationRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoOptimizationRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    savePmoCapacityAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoCapacityAllocationInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCapacityAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoCapacityHeatmaps: {
+        parameters: {
+            query: {
+                portfolio?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCapacityHeatmapsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    computePmoCapacityHeatmap: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoCapacityHeatmapComputeInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCapacityHeatmap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createPmoResourceForecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoResourceForecastInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoResourceForecast"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoCapacityForecasts: {
+        parameters: {
+            query: {
+                portfolio?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoResourceForecastsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    computePmoAiForecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoAiForecastComputeInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAiForecast"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoAiForecast: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoAiForecastInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAiForecast"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAiForecasts: {
+        parameters: {
+            query: {
+                portfolio?: string;
+                project?: string;
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAiForecastsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoAiNextAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoAiNextActionInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAiNextActionSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAiNextActions: {
+        parameters: {
+            query: {
+                portfolio?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAiNextActionsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoAiNextAction: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoAiNextActionInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAiNextActionSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    runPmoAiAssistant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoAiAssistantInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAiAssistant"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    linkPmoAiAssist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoAiAssistLinkInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAiAssistLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoStakeholders: {
+        parameters: {
+            query: {
+                portfolio?: string;
+                project?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoStakeholdersList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoStakeholder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoStakeholderInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoStakeholderSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setPmoStakeholder: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoStakeholderInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoStakeholderSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoStakeholderMap: {
+        parameters: {
+            query: {
+                portfolio: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoStakeholderMap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPmoCommunicationPlans: {
+        parameters: {
+            query: {
+                portfolio?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCommunicationPlansList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoCommunicationPlan: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoCommunicationPlanInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoIdResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setPmoCommunicationPlan: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoCommunicationPlanInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoIdResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    createPmoCommunicationItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoCommunicationItemInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCommunicationItem"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAuditPackages: {
+        parameters: {
+            query: {
+                portfolio?: string;
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAuditPackagesList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    buildPmoAuditPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoAuditPackageInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAuditPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAuditPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAuditPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    sealPmoAuditPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoReasonInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAuditPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoGateEvidence: {
+        parameters: {
+            query: {
+                gate_code?: string;
+                project?: string;
+                site?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGateEvidenceList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    savePmoGateEvidence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoGateEvidenceInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoGateEvidence"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoControlledDocuments: {
+        parameters: {
+            query: {
+                portfolio?: string;
+                gate_code?: string;
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoControlledDocumentsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoControlledDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoControlledDocumentInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoControlledDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setPmoControlledDocument: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoControlledDocumentInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoControlledDocument"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoRoadmap: {
+        parameters: {
+            query: {
+                portfolio: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRoadmap"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoRoadmapItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoRoadmapItemInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoIdResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setPmoRoadmapItem: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoRoadmapItemInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoIdResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    createPmoRoadmapScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoRoadmapScenarioInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoIdResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoRoadmapMove: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoRoadmapMoveInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRoadmapMove"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyPmoRoadmapScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoReasonInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRoadmapApplyResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoLessons: {
+        parameters: {
+            query: {
+                portfolio?: string;
+                project?: string;
+                source_kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoLessonsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createPmoLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoLessonInput"]; }; };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoIdResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setPmoLesson: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match"?: string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoLessonInput"]; }; };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoIdResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    suggestPmoLesson: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoLessonSuggestInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoLessonSuggestion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setPmoLessonSuggestionStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoLessonSuggestionStatusInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoLessonSuggestionStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoLessonRequired: {
+        parameters: {
+            query: {
+                project: string;
+                gate_code?: string;
+                kind?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoLessonRequired"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    computePmoBenefitsRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoBenefitsRollupInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBenefitsRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoBenefitsRollup: {
+        parameters: {
+            query: {
+                portfolio?: string;
+                goal?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoBenefitsRollupsList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    linkPmoComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoCommentLinkInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCommentLink"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoComments: {
+        parameters: {
+            query: {
+                record_type: string;
+                record_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoCommentLinks"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    savePmoPortalGrant: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: { content: { "application/json": components["schemas"]["PmoPortalGrantInput"]; }; };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortalGrant"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoPortalView: {
+        parameters: {
+            query: {
+                portfolio: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoPortalView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
         };
     };
     getWeatherConfig: {

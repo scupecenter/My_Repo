@@ -782,6 +782,56 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+/**
+ * PMO bundle J-4 (contracts 0.15.9690-0.15.9699): the PMO-features mock state.
+ * The settings document, the live dependency record, and the programmes.
+ */
+const PF = () => (C() as ReturnType<typeof C> & { pmoFeatures?: {
+  settings: {
+    version: number; programmes: { rollup_enabled: boolean }; dependencies: { board_enabled: boolean };
+    change_control: { require_ccb_decision: boolean; enforcement_enabled: boolean };
+    monte_carlo: { enabled: boolean; iterations: number; confidence_pct: number };
+    optimization: { enabled: boolean }; capacity: { heatmap_enabled: boolean; forecast_horizon_weeks: number };
+    ai: { forecast_enabled: boolean; assistant_enabled: boolean }; stakeholders: { enabled: boolean };
+    audit: { packages_enabled: boolean }; roadmap: { enabled: boolean };
+    lessons: { mandatory_at_gate: boolean; mandatory_at_closure: boolean; auto_suggest_enabled: boolean };
+    benefits: { rollup_enabled: boolean }; comments: { enabled: boolean };
+    documents: { controlled_enabled: boolean }; portal: { enabled: boolean };
+    updated_at: string | null; updated_by: string | null;
+  };
+  refs: { key: string; carrier: string; present: boolean; note: string }[];
+  programmes: { id: string; portfolio_id: string; code: string; name_en: string; name_ar: string | null; status: string; project_count: number; created_at: string }[];
+} }).pmoFeatures ??= {
+  settings: {
+    version: 0, programmes: { rollup_enabled: false }, dependencies: { board_enabled: false },
+    change_control: { require_ccb_decision: true, enforcement_enabled: false },
+    monte_carlo: { enabled: false, iterations: 2000, confidence_pct: 80 },
+    optimization: { enabled: false }, capacity: { heatmap_enabled: false, forecast_horizon_weeks: 8 },
+    ai: { forecast_enabled: false, assistant_enabled: false }, stakeholders: { enabled: false },
+    audit: { packages_enabled: false }, roadmap: { enabled: false },
+    lessons: { mandatory_at_gate: false, mandatory_at_closure: false, auto_suggest_enabled: true },
+    benefits: { rollup_enabled: false }, comments: { enabled: false },
+    documents: { controlled_enabled: false }, portal: { enabled: false },
+    updated_at: null, updated_by: null,
+  },
+  refs: [
+    { key: "j1_projects", carrier: "J-1 projects", present: false, note: "The project object lives in bundle J-1; before it merges, programme rollups record unavailable_until_j1." },
+    { key: "j1_portfolios", carrier: "J-1 portfolios", present: false, note: "The portfolio object lives in bundle J-1." },
+    { key: "j1_benefit_reviews", carrier: "J-1 benefit reviews", present: false, note: "Benefit reviews live in bundle J-1; the benefits rollup aggregates them." },
+    { key: "j1_benefit_goal_links", carrier: "J-1 benefit-goal links", present: false, note: "Benefit-to-goal links live in bundle J-1." },
+    { key: "dep_links_3722", carrier: "PR #3722 task links", present: false, note: "Typed task links; the dependency vocabulary (FS/SS/FF/SF) reuses it." },
+    { key: "schedule_risk_3393", carrier: "PR #3393 per-site Monte Carlo", present: false, note: "The per-site Monte Carlo feed for portfolio-level runs." },
+    { key: "capacity_plan_1550", carrier: "PR #1550 person capacity", present: false, note: "The capacity plan that feeds heatmaps and forecasts." },
+    { key: "ai_ask_3799", carrier: "PR #3799 AI ask", present: false, note: "The AI ask endpoint the PMO assistant links to." },
+    { key: "retention_2928", carrier: "PR #2928 retention", present: false, note: "The audit-log archive that retention packages cite." },
+    { key: "what_if_1933", carrier: "PR #1933 what-if", present: false, note: "What-if scenarios that portfolio scenarios link to." },
+    { key: "benefits_register_3864", carrier: "PR #3864 benefits register", present: false, note: "The benefits register the rollup reads." },
+    { key: "bundle_j2", carrier: "Bundle J-2", present: false, note: "Audit and gates, built in parallel." },
+    { key: "bundle_j3", carrier: "Bundle J-3", present: false, note: "Baselines and actuals (H-08), built in parallel." }
+  ],
+  programmes: [],
+};
+
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -3597,6 +3647,34 @@ export const settingsHandlers = [
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
   }),
+  // ------------------------------------------------------------------ PMO features (bundle J-4, contracts 0.15.9690-0.15.9699)
+  http.get(`${B}/settings/pmo-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PF().settings); }),
+  http.put(`${B}/settings/pmo-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; version?: number; programmes?: object; dependencies?: object; change_control?: object; monte_carlo?: object; optimization?: object; capacity?: object; ai?: object; stakeholders?: object; audit?: object; roadmap?: object; lessons?: object; benefits?: object; comments?: object; documents?: object; portal?: object }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = PF();
+    if (typeof b.version === 'number' && b.version !== s.settings.version) return problem(412, 'precondition_failed', 'The settings changed since you loaded them');
+    for (const sec of ['programmes', 'dependencies', 'change_control', 'monte_carlo', 'optimization', 'capacity', 'ai', 'stakeholders', 'audit', 'roadmap', 'lessons', 'benefits', 'comments', 'documents', 'portal'] as const) {
+      if (b[sec]) s.settings[sec] = { ...s.settings[sec], ...(b[sec] as object) };
+    }
+    s.settings.version += 1;
+    s.settings.updated_at = new Date().toISOString();
+    return HttpResponse.json(s.settings);
+  }),
+  http.get(`${B}/pmo-features/refs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ dependencies: PF().refs }); }),
+  http.get(`${B}/pmo-features/programmes`, () => { const g = guard(); if (g) return g; const s = PF(); return HttpResponse.json({ programmes: s.programmes, total: s.programmes.length }); }),
+  http.post(`${B}/pmo-features/programmes`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ portfolio_id?: string; code?: string; name_en?: string; name_ar?: string | null; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    if (!b.portfolio_id || !(b.code ?? '').trim() || !(b.name_en ?? '').trim()) return problem(422, 'validation_failed', 'Portfolio, code and name are required');
+    const s = PF();
+    const row = { id: crypto.randomUUID(), portfolio_id: b.portfolio_id, code: b.code.trim(), name_en: b.name_en.trim(), name_ar: b.name_ar ?? null, status: 'draft', project_count: 0, created_at: new Date().toISOString() };
+    s.programmes.push(row);
+    return HttpResponse.json(row, { status: 201 });
+  }),
+
 ];
 
 import { SEC_LOG } from './settingsData';
