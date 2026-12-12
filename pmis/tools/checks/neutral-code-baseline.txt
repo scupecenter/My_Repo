@@ -121,13 +121,11 @@ tests/db-security/cases/E3_gate_moved_past_no_microwave.sql
 tests/db-security/cases/E6_moved_past_site_rfi.sql
 tests/db-security/run.mjs
 tests/ops/reset-project-data.test.mjs
-tools/install/README.md
 tools/install/check-secrets.sh
 tools/install/health-gate.sh
 tools/install/install-clamav.sh
 tools/install/install-db-backup.sh
 tools/install/install-file-backup.sh
-tools/install/install-ubuntu.sh
 tools/install/pre-update-backup.sh
 tools/install/reset-two-factor.sh
 tools/install/restore-drill.sh
