@@ -200,8 +200,8 @@ BEGIN
     END IF;
     validated := validated || jsonb_build_object(k, btrim(p_body ->> k));
   END LOOP;
-  IF (p_body ->> 'kind') IS NULL OR (p_body ->> 'kind') NOT IN ('direct', 'weighted') THEN
-    PERFORM public.wfe_err1('/kind', 'invalid', 'kind is direct or weighted.');
+  IF (p_body ->> 'kind') IS NULL OR (p_body ->> 'kind') NOT IN ('direct', 'weighted', 'derived') THEN
+    PERFORM public.wfe_err1('/kind', 'invalid', 'kind is direct, weighted or derived (a stored-value metric).');
   END IF;
   validated := validated || jsonb_build_object('kind', p_body ->> 'kind');
   IF jsonb_typeof(p_body -> 'formula') <> 'string' OR char_length(btrim(p_body ->> 'formula')) < 1 OR char_length(btrim(p_body ->> 'formula')) > 500 THEN
@@ -248,8 +248,9 @@ BEGIN
   IF (p_body ->> 'active')::boolean AND jsonb_array_length(p_body -> 'inputs') = 0 THEN
     PERFORM public.wfe_err1('/inputs', 'invalid', 'An active metric names at least one input.');
   END IF;
-  IF (p_body ->> 'active')::boolean AND p_key NOT IN ('sites_active','sites_cancelled','sites_with_phase','sites_without_progress','portfolio_progress','portfolio_planned','portfolio_ahead','metrics_coverage') THEN
-    PERFORM public.wfe_err1('/active', 'invalid', 'This metric has no computation yet; save it inactive until its computation lands.');
+  IF (p_body ->> 'active')::boolean AND (p_body ->> 'kind') <> 'derived'
+     AND p_key NOT IN ('sites_active','sites_cancelled','sites_with_phase','sites_without_progress','portfolio_progress','portfolio_planned','portfolio_ahead','metrics_coverage') THEN
+    PERFORM public.wfe_err1('/active', 'invalid', 'This metric has no computation yet; save it inactive, or as kind derived when a contributor records its stored values.');
   END IF;
   
   nxt := jsonb_build_object('key', p_key) || validated;
@@ -287,6 +288,9 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('pmo.metrics_dictionary') THEN PERFORM public.wf_err('precondition_failed'); END IF;
   items := coalesce(cur -> 'items', '[]'::jsonb);
   SELECT x INTO old FROM jsonb_array_elements(items) x WHERE x ->> 'key' = p_key;
+  IF old IS NULL THEN
+    SELECT x INTO old FROM jsonb_array_elements(coalesce(cur -> 'stored_items', '[]'::jsonb)) x WHERE x ->> 'key' = p_key;
+  END IF;
   IF old IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   IF EXISTS (SELECT 1 FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
              WHERE s.key = 'pmo.report_schedules' AND (x -> 'spec' -> 'metrics') ? p_key) THEN
@@ -706,7 +710,7 @@ BEGIN
     ) q), '[]'::jsonb);
 END $$;
 
-CREATE OR REPLACE FUNCTION pmo_portfolio_json(p_region integer, p_as_of date) RETURNS jsonb
+CREATE OR REPLACE FUNCTION pmo_reports_portfolio_json(p_region integer, p_as_of date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_max int; v_rows jsonb := '[]'::jsonb;
   v_n int := 0; v_m int := 0; v_psum numeric := 0; v_plsum numeric := 0; v_pln int := 0; v_ahead int := 0;
@@ -727,10 +731,10 @@ BEGIN
     IF jsonb_array_length(v_rows) < v_max THEN v_rows := v_rows || jsonb_build_array(v_p); END IF;
   END LOOP;
   RETURN jsonb_build_object('as_of', v_as_of, 'region_id', p_region, 'site_count', v_n, 'measured_count', v_m,
-    'coverage_ratio', CASE WHEN v_n > 0 THEN round(v_m::numeric / v_n, 6) ELSE 0 END,
-    'progress_pct', CASE WHEN v_m > 0 THEN round(v_psum / v_m, 3) ELSE 0 END,
-    'planned_pct', CASE WHEN v_pln > 0 THEN round(v_plsum / v_pln, 3) ELSE 0 END,
-    'ahead_pct', CASE WHEN v_pln > 0 THEN round(v_ahead::numeric / v_pln, 6) ELSE 0 END,
+    'coverage_ratio', CASE WHEN v_n > 0 THEN round(v_m::numeric / v_n, 6) ELSE NULL END,
+    'progress_pct', CASE WHEN v_m > 0 THEN round(v_psum / v_m, 3) ELSE NULL END,
+    'planned_pct', CASE WHEN v_pln > 0 THEN round(v_plsum / v_pln, 3) ELSE NULL END,
+    'ahead_pct', CASE WHEN v_pln > 0 THEN round(v_ahead::numeric / v_pln, 6) ELSE NULL END,
     'sites', v_rows,
     'progress_sum', round(v_psum, 3), 'planned_sum', round(v_plsum, 3), 'planned_count', v_pln, 'ahead_count', v_ahead);
 END $$;
@@ -776,7 +780,7 @@ BEGIN
     v_cov := CASE WHEN v_den > 0 THEN round(v_num / v_den, 6) ELSE NULL END;
     v_drill := v_val::int;
   ELSE
-    v_pf := public.pmo_portfolio_json(p_region, v_as_of);
+    v_pf := public.pmo_reports_portfolio_json(p_region, v_as_of);
     IF p_key = 'portfolio_progress' THEN
       v_val := (v_pf ->> 'progress_pct')::numeric; v_num := (v_pf ->> 'progress_sum')::numeric;
       v_den := (v_pf ->> 'measured_count')::numeric; v_drill := (v_pf ->> 'measured_count')::int;
@@ -790,9 +794,9 @@ BEGIN
       v_val := (v_pf ->> 'coverage_ratio')::numeric; v_num := (v_pf ->> 'measured_count')::numeric;
       v_den := (v_pf ->> 'site_count')::numeric; v_drill := (v_pf ->> 'site_count')::int;
     END IF;
-    v_cov := CASE WHEN (v_pf ->> 'site_count')::int > 0 THEN (v_pf ->> 'coverage_ratio')::numeric ELSE 0 END;
+    v_cov := CASE WHEN (v_pf ->> 'site_count')::int > 0 THEN (v_pf ->> 'coverage_ratio')::numeric ELSE NULL END;
     IF p_key = 'portfolio_planned' OR p_key = 'portfolio_ahead' THEN
-      v_cov := CASE WHEN (v_pf ->> 'measured_count')::int > 0 THEN round((v_pf ->> 'planned_count')::numeric / (v_pf ->> 'measured_count')::numeric, 6) ELSE 0 END;
+      v_cov := CASE WHEN (v_pf ->> 'measured_count')::int > 0 THEN round((v_pf ->> 'planned_count')::numeric / (v_pf ->> 'measured_count')::numeric, 6) ELSE NULL END;
     END IF;
   END IF;
   IF coalesce(v_den, 0) = 0 THEN v_val := NULL; v_cov := NULL; END IF;
@@ -886,7 +890,7 @@ BEGIN
       'pmo_report_schedules_json()', 'pmo_report_schedule_save(jsonb)', 'pmo_report_schedule_delete(uuid)', 'pmo_report_schedule_mark(uuid,uuid,text)',
       'pmo_report_schedules_due_unattended()', 'pmo_report_run_record(uuid,uuid,text,jsonb,text)', 'pmo_report_run_finish(uuid,text,jsonb,text)',
       'pmo_report_runs_json()', 'pmo_report_run_get(uuid)', 'pmo_in_scope_site(uuid,integer)', 'pmo_site_progress(uuid,date)', 'pmo_progress_rows(integer,date)',
-      'pmo_metric_value(text,integer,date)', 'pmo_metric_drill(text,integer,date,integer)', 'pmo_portfolio_json(integer,date)', 'pmo_odata_allowed(text)'] LOOP
+      'pmo_metric_value(text,integer,date)', 'pmo_metric_drill(text,integer,date,integer)', 'pmo_reports_portfolio_json(integer,date)', 'pmo_odata_allowed(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -899,7 +903,7 @@ BEGIN
       pmo_report_run_record(uuid, uuid, text, jsonb, text), pmo_report_run_finish(uuid, text, jsonb, text),
       pmo_report_runs_json(), pmo_report_run_get(uuid),
       pmo_metric_value(text, integer, date), pmo_metric_drill(text, integer, date, integer),
-      pmo_portfolio_json(integer, date), pmo_odata_allowed(text) TO pmis_app;
+      pmo_reports_portfolio_json(integer, date), pmo_odata_allowed(text) TO pmis_app;
     REVOKE ALL ON FUNCTION pmo_reports_normalize(jsonb, boolean), pmo_reports_cfg(), pmo_in_scope_site(uuid, integer),
       pmo_site_progress(uuid, date), pmo_progress_rows(integer, date) FROM pmis_app;
   END IF;
@@ -909,7 +913,7 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_reports_applied', 'workflow', NULL,
         jsonb_build_object('setting', jsonb_build_array('pmo.reports', 'pmo.metrics_dictionary', 'pmo.report_schedules'),
           'table', 'pmo_report_runs',
-          'read', jsonb_build_array('pmo_metrics_json', 'pmo_metric_value', 'pmo_metric_drill', 'pmo_portfolio_json', 'pmo_report_schedules_json', 'pmo_report_runs_json', 'pmo_report_run_get'),
+          'read', jsonb_build_array('pmo_metrics_json', 'pmo_metric_value', 'pmo_metric_drill', 'pmo_reports_portfolio_json', 'pmo_report_schedules_json', 'pmo_report_runs_json', 'pmo_report_run_get'),
           'write', jsonb_build_array('admin_set_pmo_reports', 'admin_set_pmo_metric', 'admin_delete_pmo_metric', 'pmo_report_schedule_save', 'pmo_report_schedule_delete', 'pmo_report_schedule_mark', 'pmo_report_run_record', 'pmo_report_run_finish'),
           'audit', jsonb_build_array('pmo_reports_update', 'pmo_metric_save', 'pmo_metric_delete', 'pmo_report_schedule_save', 'pmo_report_schedule_delete')),
         'PMO-09 reports (migration 9649): metrics dictionary, OData v4 datasets and scheduled reports; outputs only.');
@@ -1012,8 +1016,9 @@ BEGIN
       updated_at = now(), updated_by = public.app_actor() $q$;
   EXECUTE $q$
     UPDATE public.pmo_metric_definitions d SET active = false, updated_at = now(), updated_by = public.app_actor()
-     WHERE d.definition_en IS NOT NULL AND d.kind IN ('direct','weighted') AND d.active
-       AND (current_setting('pmis.pmo_sync_key', true) = '' OR d.key = current_setting('pmis.pmo_sync_key', true))
+     WHERE d.active
+       AND ((current_setting('pmis.pmo_sync_key', true) = '' AND d.definition_en IS NOT NULL AND d.kind IN ('direct','weighted'))
+            OR d.key = current_setting('pmis.pmo_sync_key', true))
        AND NOT EXISTS (SELECT 1 FROM public.settings s,
                               jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
                         WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = d.key) $q$;
@@ -1093,3 +1098,143 @@ BEGIN
     EXECUTE 'GRANT EXECUTE ON FUNCTION pmo_reports_require(text), pmo_report_runs_purge() TO pmis_app';
   END IF;
 END $$;
+
+-- Value-path unification: ONE value door for every consumer (dashboard/API,
+-- BI/OData, scheduled runs, Report Center). Computable metrics compute live
+-- (pmo_metric_value); every other active definition reads its stored value
+-- from the dictionary tables (pmo_metric_values, contributed through
+-- pmo_metric_value_record / pmo_metrics_compute) when those tables are
+-- present. The answer always names its source (value_source live_compute or
+-- stored) and an unavailable value is NULL with a reason, never a fake 0.
+-- The portfolio aggregation of this migration is pmo_reports_portfolio_json
+-- (region, as_of); the name pmo_portfolio_json belongs to the portfolio
+-- record door (uuid, uuid) of the foundation bundle, so the two never
+-- overload-collide at merge time.
+CREATE OR REPLACE FUNCTION public.pmo_dictionary_stored_items() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE items jsonb := '[]'::jsonb;
+BEGIN
+  IF to_regclass('public.pmo_metric_definitions') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'pmo_metric_definitions'
+                    AND column_name = 'definition_en') THEN
+    EXECUTE $q$
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'key', d.key, 'title_en', d.name_en, 'title_ar', coalesce(d.name_ar, d.name_en),
+        'definition_en', coalesce(d.definition_en, d.formula),
+        'definition_ar', coalesce(d.definition_ar, d.definition_en, d.formula),
+        'kind', d.kind, 'formula', d.formula, 'source', d.source, 'drill', d.drill,
+        'unit', d.unit, 'active', d.active, 'row_version', d.row_version,
+        'value_source', 'stored',
+        'inputs', coalesce((SELECT jsonb_agg(jsonb_build_object('name', i.name, 'source', i.source) ORDER BY i.name)
+                              FROM public.pmo_metric_inputs i WHERE i.metric_key = d.key), '[]'::jsonb))
+        ORDER BY d.key), '[]'::jsonb)
+      FROM public.pmo_metric_definitions d
+      WHERE d.kind NOT IN ('direct', 'weighted') OR d.definition_en IS NULL $q$ INTO items;
+  END IF;
+  RETURN coalesce(items, '[]'::jsonb);
+END $$;
+-- The dictionary read now also carries the stored-value definitions, so the
+-- admin screen lists the whole dictionary while `items` stays the reportable
+-- (live-computable) subset existing consumers iterate.
+CREATE OR REPLACE FUNCTION public.pmo_metrics_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'pmo.metrics_dictionary';
+  RETURN jsonb_build_object('items', public.pmo_dictionary_items(),
+    'stored_items', public.pmo_dictionary_stored_items(),
+    'value_door', 'pmo_metric_value_unified',
+    'source', CASE WHEN to_regclass('public.pmo_metric_definitions') IS NULL THEN 'setting' ELSE 'dictionary_tables' END,
+    'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
+    'updated_by', coalesce(public.wfe_user_ref(s.updated_by), 'null'::jsonb),
+    'version', public.settings_etag('pmo.metrics_dictionary'),
+    'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
+END $$;
+CREATE OR REPLACE FUNCTION public.pmo_metric_value_unified(p_key text, p_region integer, p_as_of date) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_entry jsonb; v_live jsonb; v_def jsonb; v_row jsonb;
+BEGIN
+  PERFORM public.pmo_reports_require('enabled');
+  IF p_key IN ('sites_active','sites_cancelled','sites_with_phase','sites_without_progress',
+               'portfolio_progress','portfolio_planned','portfolio_ahead','metrics_coverage') THEN
+    v_live := public.pmo_metric_value(p_key, p_region, v_as_of);
+    RETURN v_live || jsonb_build_object(
+      'value_source', 'live_compute',
+      'status', CASE WHEN v_live -> 'value' = 'null'::jsonb THEN 'unavailable' ELSE 'available' END,
+      'unavailable_reason', CASE WHEN v_live -> 'value' = 'null'::jsonb
+        THEN 'No measured denominator in scope for this metric.' ELSE NULL END,
+      'ref_date', v_as_of);
+  END IF;
+  SELECT x INTO v_entry FROM jsonb_array_elements(public.pmo_dictionary_items()) x
+   WHERE x ->> 'key' = p_key AND coalesce((x ->> 'active')::boolean, false);
+  IF to_regclass('public.pmo_metric_definitions') IS NOT NULL
+     AND to_regclass('public.pmo_metric_values') IS NOT NULL THEN
+    EXECUTE $q$ SELECT to_jsonb(d) FROM public.pmo_metric_definitions d WHERE d.key = $1 $q$
+      INTO v_def USING p_key;
+    IF v_def IS NOT NULL AND NOT coalesce((v_def ->> 'active')::boolean, true) AND v_entry IS NULL THEN
+      PERFORM public.wf_err('not_found');
+    END IF;
+    IF v_def IS NOT NULL THEN
+      EXECUTE $q$
+        SELECT jsonb_build_object('value', mv.value, 'status', mv.status,
+                 'unavailable_reason', mv.unavailable_reason,
+                 'coverage_num', mv.coverage_num, 'coverage_den', mv.coverage_den,
+                 'ref_date', mv.ref_date, 'computed_at', mv.computed_at,
+                 'contributor', mv.contributor, 'definition_version', mv.definition_version)
+          FROM public.pmo_metric_values mv
+         WHERE mv.scope_key = 'all' AND mv.metric_key = $1 AND mv.ref_date <= $2
+           AND (mv.region_id IS NULL OR mv.region_id = $3)
+         ORDER BY mv.ref_date DESC, (mv.region_id IS NOT NULL) DESC, mv.computed_at DESC
+         LIMIT 1 $q$ INTO v_row USING p_key, v_as_of, p_region;
+      RETURN jsonb_build_object(
+        'key', p_key, 'kind', coalesce(v_def ->> 'kind', 'derived'),
+        'value', CASE WHEN v_row IS NULL OR v_row ->> 'status' = 'unavailable' THEN NULL
+                      ELSE (v_row ->> 'value')::numeric END,
+        'numerator', (v_row ->> 'coverage_num')::numeric,
+        'denominator', (v_row ->> 'coverage_den')::numeric,
+        'coverage_ratio', CASE WHEN (v_row ->> 'coverage_den')::numeric > 0
+          THEN round((v_row ->> 'coverage_num')::numeric / (v_row ->> 'coverage_den')::numeric, 6) ELSE NULL END,
+        'formula', v_def ->> 'formula',
+        'inputs', coalesce((SELECT jsonb_agg(jsonb_build_object('name', i ->> 'name', 'source', i ->> 'source'))
+                              FROM jsonb_array_elements(coalesce(
+                                (SELECT x -> 'inputs' FROM jsonb_array_elements(public.pmo_dictionary_stored_items()) x
+                                  WHERE x ->> 'key' = p_key), '[]'::jsonb)) i), '[]'::jsonb),
+        'unit', v_def ->> 'unit', 'as_of', v_as_of,
+        'ref_date', v_row -> 'ref_date', 'drill_count', 0,
+        'value_source', 'stored',
+        'status', CASE WHEN v_row IS NULL THEN 'unavailable' ELSE v_row ->> 'status' END,
+        'unavailable_reason', CASE WHEN v_row IS NULL THEN 'No stored value for this metric yet.'
+                                   ELSE v_row ->> 'unavailable_reason' END,
+        'contributor', v_row -> 'contributor', 'computed_at', v_row -> 'computed_at');
+    END IF;
+  END IF;
+  IF v_entry IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  RETURN jsonb_build_object(
+    'key', p_key, 'kind', v_entry ->> 'kind', 'value', NULL,
+    'numerator', NULL, 'denominator', NULL, 'coverage_ratio', NULL,
+    'formula', v_entry ->> 'formula', 'inputs', v_entry -> 'inputs',
+    'unit', v_entry ->> 'unit', 'as_of', v_as_of, 'ref_date', NULL, 'drill_count', 0,
+    'value_source', 'stored', 'status', 'unavailable',
+    'unavailable_reason', 'No stored value for this metric yet.');
+END $$;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['pmo_dictionary_stored_items()', 'pmo_metric_value_unified(text,integer,date)'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION pmo_dictionary_stored_items(), pmo_metric_value_unified(text,integer,date) TO pmis_app';
+  END IF;
+END $$;
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('pmo_metric_value_unified_applied', 'workflow', NULL,
+  jsonb_build_object('value_door', 'pmo_metric_value_unified',
+    'live_compute', jsonb_build_array('sites_active','sites_cancelled','sites_with_phase','sites_without_progress','portfolio_progress','portfolio_planned','portfolio_ahead','metrics_coverage'),
+    'stored', 'pmo_metric_values (scope all, latest ref_date on or before as_of)',
+    'portfolio_aggregation', 'pmo_reports_portfolio_json(integer,date)'),
+  'One value door for every consumer; source named, unavailable is NULL with a reason (migration 9649).');

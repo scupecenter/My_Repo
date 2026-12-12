@@ -54,6 +54,8 @@ describe('PMO metrics dictionary', () => {
     const weighted = await a.api.call('get', '/pmo-reports/metrics/portfolio_progress/value');
     expect(weighted.status).toBe(200);
     expect(weighted.body.kind).toBe('weighted');
+    expect(weighted.body.value_source).toBe('live_compute');
+    expect(weighted.body.status).toBe(weighted.body.value === null ? 'unavailable' : 'available');
     expect(weighted.body.formula).toBeTruthy();
     expect((weighted.body.inputs as unknown[]).length).toBeGreaterThan(0);
     expect(weighted.body.coverage_ratio).toBeGreaterThanOrEqual(0);
@@ -242,5 +244,47 @@ describe('full settings + metric integrity', () => {
     expect(got.body.drill_limit).toBe(100);
     expect(got.body.run_retention_days).toBe(365);
     expect(got.body.notify_on_failure).toBe(true);
+  });
+});
+
+describe('unified value door + admin dictionary', () => {
+  it('a derived stored-value metric saves active, reads unavailable (null, named source) and deletes; the dictionary names its source', async () => {
+    const a = await plainAdmin(app, db);
+    const dict = await a.api.call('get', '/pmo-reports/metrics');
+    expect(dict.body.value_door).toBe('pmo_metric_value_unified');
+    expect(['dictionary_tables', 'setting']).toContain(dict.body.source);
+    expect(Array.isArray(dict.body.stored_items)).toBe(true);
+    const v = await dictVersion(a.api);
+    const body = {
+      title_en: 'Stored probe', title_ar: 'مقياس مخزن', definition_en: 'A stored-value probe.',
+      definition_ar: 'مقياس قيمة مخزنة.', kind: 'derived', formula: 'recorded by a contributor',
+      inputs: [{ name: 'probe', source: 'dictionary' }], source: 'dictionary', drill: 'values',
+      unit: 'score', active: true, reason: 'Stored-value probe',
+    };
+    expect((await a.api.call('put', '/pmo-reports/metrics/stored_probe', body, { 'If-Match': `"${v}"` })).status).toBe(200);
+    const value = await a.api.call('get', '/pmo-reports/metrics/stored_probe/value');
+    expect(value.status).toBe(200);
+    expect(value.body.value_source).toBe('stored');
+    expect(value.body.value).toBeNull();
+    expect(value.body.status).toBe('unavailable');
+    expect(value.body.unavailable_reason).toBeTruthy();
+    const v2 = await dictVersion(a.api);
+    expect((await a.api.call('delete', `/pmo-reports/metrics/stored_probe?reason=${encodeURIComponent('Remove probe')}`, undefined, { 'If-Match': `"${v2}"` })).status).toBe(200);
+    expect((await a.api.call('get', '/pmo-reports/metrics/stored_probe/value')).status).toBe(404);
+  });
+
+  it('a scheduled run records the default_window_days window when the schedule names none', async () => {
+    const a = await plainAdmin(app, db);
+    const made = await a.api.call('put', '/pmo-reports/schedules', { name: 'Window probe', cadence: 'daily', spec: { metrics: ['sites_active'] } });
+    const id = (made.body.items as Item[]).find((i) => i.name === 'Window probe')?.id as string;
+    const run = await a.api.call('post', `/pmo-reports/schedules/${id}/run`);
+    expect(run.status).toBe(200);
+    const window = (run.body as Run & { result: { window?: { from: string; to: string; days: number; source: string } } }).result?.window;
+    expect(window?.source).toBe('default_window_days');
+    expect(window?.days).toBeGreaterThanOrEqual(1);
+    const span = (new Date(window?.to as string).getTime() - new Date(window?.from as string).getTime()) / 86_400_000 + 1;
+    expect(span).toBe(window?.days);
+    expect((run.body as Run).result?.metrics).toHaveLength(1);
+    await a.api.call('delete', `/pmo-reports/schedules/${id}`);
   });
 });

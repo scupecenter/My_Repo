@@ -90,8 +90,8 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
     const item = ((await this.list()).items as ScheduleRow[]).find((i) => i.id === u);
     if (!item) throw problems.notFound('Schedule');
     // a manual run is its own instant: keying it by the next due instant would replay the same run on every press
-    const run = await this.runOne(auth.user.id, item, new Date());
-    await this.notifyRun(auth.user.id, item, run);
+    const { run, fresh } = await this.runOne(auth.user.id, item, new Date());
+    if (fresh) await this.notifyRun(auth.user.id, item, run);
     await this.markQuiet(item.id, run.id, run.status === 'failed' ? (run.error ?? 'failed') : null);
     return run;
   }
@@ -103,7 +103,8 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
     if (!items.length) return;
     for (const s of items) {
       try {
-        const run = await this.runOne(auth.user.id, s, new Date(s.next_due_at));
+        const { run, fresh } = await this.runOne(auth.user.id, s, new Date(s.next_due_at));
+        if (fresh) await this.notifyRun(auth.user.id, s, run);
         await this.markQuiet(s.id, run.id, run.status === 'failed' ? (run.error ?? 'failed') : null);
       } catch (e) {
         await this.markQuiet(s.id, null, e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed');
@@ -151,7 +152,8 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
           await applyContext(tx, { ...jobContext('pmo_report_schedules'), userId: s.owner_id });
           return this.db.runIn(tx, async () => {
             const item: ScheduleRow = { id: s.id, name: s.name, spec: s.spec, due: true, next_due_at: s.next_due_at, enabled: true, unattended: true };
-            const run = await this.runOne(s.owner_id, item, new Date(s.next_due_at));
+            const { run, fresh } = await this.runOne(s.owner_id, item, new Date(s.next_due_at));
+            if (fresh) await this.notifyRun(s.owner_id, item, run);
             await this.markQuiet(s.id, run.id, run.status === 'failed' ? (run.error ?? 'failed') : null);
             return true;
           });
@@ -165,7 +167,7 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
   }
 
   /** One run of one schedule for one due instant, as the owner. A replay of the same due instant returns the row that is already there. */
-  private async runOne(ownerId: string, item: ScheduleRow, due: Date): Promise<RunRow> {
+  private async runOne(ownerId: string, item: ScheduleRow, due: Date): Promise<{ run: RunRow; fresh: boolean }> {
     const key = `sched-${item.id}-${due.toISOString()}`;
     const region = item.spec?.regions?.[0] ?? null;
     const asOf = item.spec?.to ?? new Date().toISOString().slice(0, 10);
@@ -173,30 +175,44 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
     const run = await this.one<RunRow>(
       Prisma.sql`SELECT pmo_report_run_record(${item.id}::uuid, ${ownerId}::uuid, 'portfolio'::text, ${JSON.stringify(scope)}::jsonb, ${key}::text) AS r`,
     );
-    if (run.status !== 'running') return run;
+    if (run.status !== 'running') return { run, fresh: false };
     try {
       const result = await this.compute(item, region, asOf);
-      return await this.one<RunRow>(
+      const done = await this.one<RunRow>(
         Prisma.sql`SELECT pmo_report_run_finish(${run.id}::uuid, 'succeeded'::text, ${JSON.stringify(result)}::jsonb, NULL) AS r`,
       );
+      return { run: done, fresh: true };
     } catch (e) {
       const msg = e instanceof ProblemException ? ((e.getResponse() as { detail?: string }).detail ?? e.message) : (e instanceof Error ? e.message : 'failed');
-      return await this.one<RunRow>(
+      const done = await this.one<RunRow>(
         Prisma.sql`SELECT pmo_report_run_finish(${run.id}::uuid, 'failed'::text, NULL, ${String(msg).slice(0, 1000)}::text) AS r`,
       );
+      return { run: done, fresh: true };
     }
   }
 
   /** The snapshot of a run: the portfolio aggregation for the schedule's region and as-of, and every metric it names. */
   private async compute(item: ScheduleRow, region: number | null, asOf: string): Promise<Record<string, unknown>> {
     const portfolio = await this.one<Record<string, unknown>>(
-      Prisma.sql`SELECT pmo_portfolio_json(${region}::int, ${asOf}::date) AS r`,
+      Prisma.sql`SELECT pmo_reports_portfolio_json(${region}::int, ${asOf}::date) AS r`,
     );
     const metrics: Record<string, unknown>[] = [];
     for (const k of item.spec?.metrics ?? []) {
-      metrics.push(await this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_metric_value(${k}::text, ${region}::int, ${asOf}::date) AS r`));
+      metrics.push(await this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_metric_value_unified(${k}::text, ${region}::int, ${asOf}::date) AS r`));
     }
-    return { portfolio, metrics };
+    // default_window_days (Settings) is the report period when the schedule
+    // names no from/to of its own; the window used is recorded with the run.
+    let windowDays = 30;
+    try {
+      const cfg = await this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_reports_state() AS r`);
+      if (typeof cfg.default_window_days === 'number') windowDays = cfg.default_window_days;
+    } catch { /* the seeded default stands */ }
+    const to = item.spec?.to ?? asOf;
+    const fromDate = new Date(`${to}T00:00:00Z`);
+    fromDate.setUTCDate(fromDate.getUTCDate() - (windowDays - 1));
+    const from = item.spec?.from ?? fromDate.toISOString().slice(0, 10);
+    const window = { from, to, days: windowDays, source: item.spec?.from || item.spec?.to ? 'schedule' : 'default_window_days' };
+    return { portfolio, metrics, window };
   }
 
   /** Retention: delete runs older than run_retention_days (job-only door). Never throws. */
@@ -212,7 +228,7 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
   /** Central notification (notify pipeline governs channels/policy): owner + recipients on run/failure per Settings. Never throws. */
   private async notifyRun(ownerId: string, item: ScheduleRow, run: RunRow): Promise<void> {
     try {
-      const cfg = (await this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_reports_cfg() AS r`)) as { notify_on_run?: boolean; notify_on_failure?: boolean };
+      const cfg = (await this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_reports_state() AS r`)) as { notify_on_run?: boolean; notify_on_failure?: boolean };
       const failed = run.status === 'failed';
       if (failed ? cfg.notify_on_failure === false : cfg.notify_on_run !== true) return;
       const recipients = [...new Set([ownerId, ...(item.spec?.recipients ?? [])])];

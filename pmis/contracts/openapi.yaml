@@ -68,7 +68,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
-    - 0.15.9649 (2026-12-11): PMO reports (migration 9649, mirror `db/sql/9649_pmo_reports.sql`). Additive. The metrics dictionary (8 seeded metrics, each with definition, formula, inputs and coverage ratio; a direct count matches its drill-down count), the portfolio aggregation over the shared report scope (region, as-of and row security applied before aggregation), three OData v4 datasets (`pmo_metrics`, `pmo_portfolio`, `pmo_report_runs`) over the BI feed gate and the `odata.datasets` allowlist seam, and scheduled reports (due schedules run when the owner opens them; an hourly unattended pass runs while the `pmo.reports` switch is on). New paths: `GET/PUT/DELETE /pmo-reports/metrics/{key}`, `GET /pmo-reports/metrics/{key}/value`, `GET /pmo-reports/metrics/{key}/drill`, `GET /pmo-reports/portfolio`, `GET/PUT /pmo-reports/settings`, `GET/PUT /pmo-reports/schedules`, `DELETE /pmo-reports/schedules/{id}`, `POST /pmo-reports/schedules/{id}/run`, `GET /pmo-reports/runs/{id}`, `GET /bi/odata`, `GET /bi/odata/$metadata`, `GET /bi/odata/{key}`. New schemas PmoMetric, PmoMetricInputRef, PmoMetricInput, PmoDictionary, PmoMetricValue, PmoDrill, PmoPortfolio, PmoReportSettings, PmoReportSettingsInput, PmoReportSchedule, PmoReportScheduleInput, PmoReportRun. Report outputs only; no mail, no file, no export format. Spec `docs/specs/pmo-09-reports.md`.
+    - 0.15.9649 (2026-12-11): PMO reports (migration 9649, mirror `db/sql/9649_pmo_reports.sql`). Additive. The metrics dictionary (8 seeded metrics, each with definition, formula, inputs and coverage ratio; a direct count matches its drill-down count), the portfolio aggregation over the shared report scope (region, as-of and row security applied before aggregation), three OData v4 datasets (`pmo_metrics`, `pmo_portfolio`, `pmo_report_runs`) over the BI feed gate and the `odata.datasets` allowlist seam, and scheduled reports (due schedules run when the owner opens them; an hourly unattended pass runs while the `pmo.reports` switch is on). New paths: `GET/PUT/DELETE /pmo-reports/metrics/{key}`, `GET /pmo-reports/metrics/{key}/value`, `GET /pmo-reports/metrics/{key}/drill`, `GET /pmo-reports/portfolio`, `GET/PUT /pmo-reports/settings`, `GET/PUT /pmo-reports/schedules`, `DELETE /pmo-reports/schedules/{id}`, `POST /pmo-reports/schedules/{id}/run`, `GET /pmo-reports/runs/{id}`, `GET /bi/odata`, `GET /bi/odata/$metadata`, `GET /bi/odata/{key}`. New schemas PmoMetric, PmoMetricInputRef, PmoMetricInput, PmoDictionary, PmoMetricValue, PmoDrill, PmoPortfolio, PmoReportSettings, PmoReportSettingsInput, PmoReportSchedule, PmoReportScheduleInput, PmoReportRun. Report outputs only; no mail, no file, no export format. Spec `docs/specs/pmo-09-reports.md`. The dictionary and the full `pmo.reports` settings are administered at Settings > Data > PMO metrics; one value door (`pmo_metric_value_unified`) serves live-computable metrics live and stored-value metrics from the dictionary tables, naming `value_source` and answering unavailable as null with a reason; `PmoDictionary` gains `stored_items`, `source` and `value_door`, `PmoMetricValue` gains `value_source`, `status`, `unavailable_reason` and `ref_date`, and kind gains `derived`.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -36049,7 +36049,7 @@ components:
         title_ar: {type: string}
         definition_en: {type: string}
         definition_ar: {type: string}
-        kind: {type: string, enum: [direct, weighted]}
+        kind: {type: string, enum: [direct, weighted, derived]}
         formula: {type: string}
         inputs:
           type: array
@@ -36072,7 +36072,7 @@ components:
         title_ar: {type: string, maxLength: 120}
         definition_en: {type: string, maxLength: 1000}
         definition_ar: {type: string, maxLength: 1000}
-        kind: {type: string, enum: [direct, weighted]}
+        kind: {type: string, enum: [direct, weighted, derived]}
         formula: {type: string, maxLength: 500}
         inputs:
           type: array
@@ -36088,14 +36088,22 @@ components:
       properties:
         items:
           type: array
+          description: The reportable (live-computable) subset.
           items: {$ref: '#/components/schemas/PmoMetric'}
+        stored_items:
+          type: array
+          description: Stored-value definitions from the dictionary tables (the single source when present).
+          items: {$ref: '#/components/schemas/PmoMetric'}
+        source: {type: string, enum: [dictionary_tables, setting]}
+        value_door: {type: string}
+        can_edit: {type: boolean}
         version: {type: integer}
     PmoMetricValue:
       type: object
       required: [key, kind, value, numerator, denominator, coverage_ratio, formula, inputs, unit, as_of, drill_count]
       properties:
         key: {type: string}
-        kind: {type: string, enum: [direct, weighted]}
+        kind: {type: string, enum: [direct, weighted, derived]}
         value: {type: [number, 'null']}
         numerator: {type: [number, 'null']}
         denominator: {type: [number, 'null']}
@@ -36107,6 +36115,10 @@ components:
         unit: {type: string}
         as_of: {type: string, format: date}
         drill_count: {type: integer}
+        value_source: {type: string, enum: [live_compute, stored]}
+        status: {type: string, enum: [available, unavailable]}
+        unavailable_reason: {type: [string, 'null']}
+        ref_date: {type: [string, 'null'], format: date}
     PmoDrill:
       type: object
       required: [key, count, rows]
@@ -36124,10 +36136,10 @@ components:
         region_id: {type: [integer, 'null']}
         site_count: {type: integer}
         measured_count: {type: integer}
-        coverage_ratio: {type: number}
-        progress_pct: {type: number}
-        planned_pct: {type: number}
-        ahead_pct: {type: number}
+        coverage_ratio: {type: [number, 'null']}
+        progress_pct: {type: [number, 'null']}
+        planned_pct: {type: [number, 'null']}
+        ahead_pct: {type: [number, 'null']}
         sites:
           type: array
           items:

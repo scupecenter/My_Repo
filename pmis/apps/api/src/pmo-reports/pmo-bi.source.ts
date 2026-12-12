@@ -21,6 +21,8 @@ const COLUMNS: Record<string, BiColumn[]> = {
     { code: 'value', label_en: 'Value', kind: 'number' },
     { code: 'unit', label_en: 'Unit', kind: 'text' },
     { code: 'coverage_ratio', label_en: 'Coverage', kind: 'number' },
+    { code: 'value_source', label_en: 'Value source', kind: 'text' },
+    { code: 'status', label_en: 'Status', kind: 'text' },
     { code: 'as_of', label_en: 'As of', kind: 'date' },
   ],
   pmo_portfolio: [
@@ -75,21 +77,22 @@ export class PmoBiSource implements BiDatasetSource {
     const region = params.region_id ?? null;
     const asOf = params.to ?? new Date().toISOString().slice(0, 10);
     if (key === 'pmo_metrics') {
-      const dict = await this.one<{ items: { key: string; title_en: string; title_ar: string; kind: string; unit: string; active: boolean }[] }>(
+      const dict = await this.one<{ items: { key: string; title_en: string; title_ar: string; kind: string; unit: string; active: boolean }[]; stored_items?: { key: string; title_en: string; title_ar: string; kind: string; unit: string; active: boolean }[] }>(
         Prisma.sql`SELECT pmo_metrics_json() AS r`,
       );
       const rows: Record<string, unknown>[] = [];
-      for (const m of dict.items.filter((i) => i.active !== false)) {
-        const v = await this.one<{ key: string; kind: string; value: number | null; unit: string; coverage_ratio: number | null; as_of: string }>(
-          Prisma.sql`SELECT pmo_metric_value(${m.key}::text, ${region}::int, ${asOf}::date) AS r`,
+      // one value door for live-computable and stored-value metrics alike; the source is named per row
+      for (const m of [...dict.items, ...(dict.stored_items ?? [])].filter((i) => i.active !== false)) {
+        const v = await this.one<{ key: string; kind: string; value: number | null; unit: string; coverage_ratio: number | null; as_of: string; value_source: string; status: string }>(
+          Prisma.sql`SELECT pmo_metric_value_unified(${m.key}::text, ${region}::int, ${asOf}::date) AS r`,
         );
-        rows.push({ key: v.key, title_en: m.title_en, title_ar: m.title_ar, kind: v.kind, value: v.value, unit: v.unit, coverage_ratio: v.coverage_ratio, as_of: v.as_of });
+        rows.push({ key: v.key, title_en: m.title_en, title_ar: m.title_ar, kind: v.kind, value: v.value, unit: v.unit, coverage_ratio: v.coverage_ratio, value_source: v.value_source, status: v.status, as_of: v.as_of });
       }
       return { as_of: asOf, truncated: false, columns: COLUMNS.pmo_metrics as BiColumn[], rows };
     }
     if (key === 'pmo_portfolio') {
       const pf = await this.one<{ sites: { site_id: string; site_code: string; site_name: string; site_name_ar: string | null; region_id: number; project_phase: string | null; progress_pct: number | null; planned_pct: number | null; measured: boolean }[]; as_of: string }>(
-        Prisma.sql`SELECT pmo_portfolio_json(${region}::int, ${asOf}::date) AS r`,
+        Prisma.sql`SELECT pmo_reports_portfolio_json(${region}::int, ${asOf}::date) AS r`,
       );
       return {
         as_of: pf.as_of, truncated: false, columns: COLUMNS.pmo_portfolio as BiColumn[],
