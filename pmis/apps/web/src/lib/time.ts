@@ -1,9 +1,11 @@
-/** Date and time as the project sees it (Africa/Tripoli), in the language of the screen. */
+import { formatDay, formatInstant } from './format';
+
+/** Date and time as the project sees it (the organisation time zone, calc.timezone), in the language of the screen. */
 export function fmtDateTime(iso: string | null | undefined, locale: string): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: 'Africa/Tripoli' }).format(d);
+  return formatInstant(d, locale);
 }
 
 /** Codes of `errors[]` of a failed call (for example `no_recipients`, `manager_loop`). */
@@ -18,5 +20,5 @@ export function fmtDate(v: string | null | undefined, locale: string): string {
   if (!/^\d{4}-\d{2}-\d{2}(?:[T ].*)?$/.test(v)) return v;
   const d = new Date(`${v.slice(0, 10)}T00:00:00Z`);
   if (Number.isNaN(d.getTime())) return v;
-  return new Intl.DateTimeFormat(locale === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB', { dateStyle: 'medium', timeZone: 'UTC' }).format(d);
+  return formatDay(d, locale);
 }

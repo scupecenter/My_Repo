@@ -1,3 +1,4 @@
+import { formatDay } from '@/lib/format';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
@@ -14,7 +15,7 @@ import { DENSITIES, type Density } from '@/lib/tablePrefs';
 const TONE: Record<CapacityCell['status'], string> = { none: 'bg-card2 text-mute', ok: 'bg-openBg text-openInk', tight: 'bg-waitBg text-waitInk', over: 'bg-lateBg text-lateInk' };
 
 /** Short date of a week's Monday, in the language of the page. */
-const weekLabel = (d: string, lang: string) => new Intl.DateTimeFormat(lang === 'ar' ? 'ar-LY' : 'en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+const weekLabel = (d: string, lang: string) => formatDay(new Date(`${d}T00:00:00Z`), lang);
 
 /**
  * Capacity planning (migration 0666, contract 0.15.595): per region and skill, the days the crews can work each week against the days the open tasks

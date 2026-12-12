@@ -139,6 +139,7 @@ import {
 } from "@/components/States";
 import { registerErrorMessage } from "@/lib/registerErrors";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
+import { numLocale } from '@/lib/format';
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
 // W2: a saved view also keeps the layout (list, wide, board, map) and the board's grouping and swimlane, as #185 does for Site Master
@@ -1153,7 +1154,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               {history.map((h) => (
                 <li key={h.id} className="flex items-center gap-2 py-1.5 text-sm" data-testid={`register-history-${h.id}`}>
                   <span className="min-w-0 flex-1 truncate">{h.text}</span>
-                  <span className="shrink-0 text-xs text-mute">{new Date(h.at).toLocaleTimeString(i18n.language === "ar" ? "ar" : "en-GB", { hour: "2-digit", minute: "2-digit" })}</span>
+                  <span className="shrink-0 text-xs text-mute">{new Date(h.at).toLocaleTimeString(numLocale(i18n.language === "ar" ? "ar" : "en-GB"), { hour: "2-digit", minute: "2-digit" })}</span>
                   {h.used ? (
                     <span className="chip bg-doneBg text-doneInk" data-testid={`register-history-used-${h.id}`}>{t("registers.history_undone")}</span>
                   ) : (

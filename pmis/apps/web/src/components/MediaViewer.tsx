@@ -10,6 +10,7 @@ import { MediaProofing } from './MediaProofing';
 import { PanoramaView } from './PanoramaView';
 import { Tip } from './Tip';
 import { LoadingSkeleton } from './States';
+import { fmtDateTime } from '@/lib/time';
 
 /** Distance as people read it: metres under a kilometre, else kilometres with one decimal. */
 export const fmtDistance = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
@@ -56,7 +57,7 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
             <div className="space-y-3 text-sm">
               <dl className="space-y-1" data-testid="viewer-facts">
                 {row(t('media.f_site'), site?.code ?? null, 'viewer-site', true)}
-                {row(t('media.taken_at'), g?.taken_at ? new Date(g.taken_at).toLocaleString(ar ? 'ar-LY' : 'en-GB') : null, 'viewer-taken')}
+                {row(t('media.taken_at'), g?.taken_at ? fmtDateTime(g.taken_at, ar ? 'ar' : 'en') : null, 'viewer-taken')}
                 {g && g.lat !== null && g.lon !== null && row(t('media.coords'), `${fmtCoord(g.lat)}, ${fmtCoord(g.lon!)}`, 'viewer-coords', true)}
                 {row(t('media.altitude'), g?.altitude_m != null ? `${g.altitude_m} m` : null, 'viewer-alt')}
                 {row(t('media.camera'), [g?.make, g?.model].filter(Boolean).join(' ') || null, 'viewer-camera')}

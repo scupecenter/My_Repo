@@ -6,6 +6,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { QueryFallback } from '@/components/States';
+import { fmtDateTime } from '@/lib/time';
 
 const MIN = 10;
 const MAX = 500;
@@ -151,7 +152,7 @@ function ImportsThreshold() {
   const invalid = !/^[0-9]+$/.test(text.trim()) || n < MIN || n > MAX;
   const dirty = draft !== null && !invalid && n !== cur.async_rows;
   const server = fieldErrors(set.error)['/async_rows'];
-  const when = cur.updated_at ? new Date(cur.updated_at).toLocaleString(i18n.language === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB') : null;
+  const when = cur.updated_at ? fmtDateTime(cur.updated_at, i18n.language) : null;
   return (
     <section className="card space-y-3 p-4" data-testid="page-imports-settings">
       <h2 className="font-bold">{t('importsSettings.title')}</h2>

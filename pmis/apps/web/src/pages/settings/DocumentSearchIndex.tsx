@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useDocumentSearchIndex, useSetDocumentSearchOcr } from '@/api/documentSearchIndex';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
+import { fmtDateTime } from '@/lib/time';
 import { useToast } from '@/components/Toast';
 
 const KEYS = ['indexed', 'pending', 'empty', 'unsupported', 'too_large', 'failed'] as const;
@@ -27,6 +28,7 @@ export function DocumentSearchIndex() {
             <dd className="text-xl font-bold">{d[k]}</dd>
           </div>))}
       </dl>
+      <p className="text-sm text-mute" data-testid="dsi-last">{d.last_extracted_at ? t('dsi.last', { at: fmtDateTime(d.last_extracted_at, i18n.language) }) : t('dsi.never')}</p>
       <p className="text-sm text-mute" data-testid="dsi-last">{d.last_extracted_at ? t('dsi.last', { at: new Date(d.last_extracted_at).toLocaleString(i18n.language) }) : t('dsi.never')}</p>
       <OcrCard enabled={d.ocr_enabled} version={d.ocr_version} done={d.ocr_done} pending={d.ocr_pending} />
     </div>

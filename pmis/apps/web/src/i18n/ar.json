@@ -1766,7 +1766,7 @@
     "section_sla_calendar": "التقويم",
     "section_sla_holidays": "العطل",
     "section_sla_weights": "الأوزان",
-      "section_sla_scope-flags": "أعلام النطاق",
+    "section_sla_scope-flags": "أعلام النطاق",
     "section_registers_lists": "القوائم",
     "section_registers_intake": "نماذج الاستلام العامة",
     "section_alerts_overview": "نظرة عامة",
@@ -1865,6 +1865,7 @@
     "section_screens_time-tracking": "تتبع الوقت",
     "section_screens_field-forms": "نماذج الميدان",
     "section_screens_map": "الخريطة",
+    "section_screens_regional": "إقليمي",
     "section_screens_weather": "الطقس",
     "section_screens_data-hub": "مركز البيانات",
     "section_screens_finance-hub": "المركز المالي",
@@ -4170,7 +4171,6 @@
     "t_your_assignment_letter_is_issued_open_it_and_see_the_copy": "صدر خطاب تكليفك: افتحه واطّلع على النسخة",
     "t_the_assignment_letter_of_the_field_trip_is_issued": "صدر خطاب تكليف الزيارة الميدانية",
     "p_field_trip_needs_attention": "طلب زيارة ميدانية يحتاج إلى انتباه: {{x}}",
-
     "p_site_moved_region": "انتقل موقع إلى منطقتك: {{x}}",
     "p_absence_recorded": "سُجّل غياب: {{x}}",
     "p_module_no_grants": "وحدة بلا صلاحيات: {{x}}",
@@ -5424,7 +5424,10 @@
       "inbox_panel": "لوحة الإشعارات",
       "inbox_anchor": "ركن اللوحة العائمة",
       "more_menu": "قائمة المزيد",
-      "settings_mode": "وضع الإعدادات"
+      "settings_mode": "وضع الإعدادات",
+      "date_style": "شكل التاريخ",
+      "digits": "الأرقام",
+      "week_start": "أول يوم في الأسبوع"
     },
     "opt": {
       "density": {
@@ -5488,6 +5491,22 @@
       "settings_mode": {
         "basic": "أساسي (إخفاء التبويبات النادرة)",
         "advanced": "متقدم (كل التبويبات)"
+      },
+      "date_style": {
+        "medium": "2 ديسمبر 2026 (الافتراضي)",
+        "numeric": "02/12/2026",
+        "iso": "2026-12-02"
+      },
+      "digits": {
+        "auto": "كما تعرضها كل شاشة اليوم (الافتراضي)",
+        "latin": "لاتينية (0 1 2 3)",
+        "arabic": "هندية عربية (٠ ١ ٢ ٣)"
+      },
+      "week_start": {
+        "default": "كما تعرضها كل شاشة اليوم (الافتراضي)",
+        "sat": "السبت",
+        "sun": "الأحد",
+        "mon": "الاثنين"
       }
     }
   },
@@ -6948,7 +6967,6 @@
     "review_decision_match": "مطابقة",
     "review_decision_review": "يحتاج مراجعة",
     "review_decision_none": "لا مطابقة",
-
     "source_learned": "مُتعلَّم",
     "status_mapped": "مربوط",
     "status_ambiguous": "ملتبس",
@@ -9704,6 +9722,14 @@
     "readonly": "يستطيع مدير النظام فقط تغيير هذا.",
     "confirm": "حفظ إعدادات سلاسل التعليقات؟"
   },
+  "orgTz": {
+    "title": "المنطقة الزمنية للمؤسسة",
+    "note": "المنطقة الزمنية للمؤسسة. تحدد تاريخ اليوم وتاريخ العمل لكل سجل والتواريخ المعروضة. التواريخ المحفوظة لا تتحرك: قد يتغير اليوم الذي تقع فيه وطريقة عرضها فقط.",
+    "zone": "المنطقة الزمنية",
+    "hint": "الافتراضي {{def}}.",
+    "now": "الآن في هذه المنطقة:",
+    "updated": "آخر تغيير {{at}}"
+  },
   "schedules": {
     "title": "الجدولة",
     "note": "ساعة بدء كل مهمة ليلية بتوقيت المؤسسة. تبدأ كل مهمة بالساعة المستخدمة سابقا، فلا يتغير شيء حتى تحفظ. الفواصل تبقى في الشيفرة. مفاتيح التشغيل في السجلات، تشغيل المهام.",
@@ -10698,7 +10724,6 @@
     "critical_late": "بعد تاريخ الانتهاء المخطط الأصلي بـ {{days}} يوم.",
     "critical_ontime": "قبل تاريخ الانتهاء المخطط الأصلي أو في موعده، بفارق {{days}} يوم.",
     "critical_driver": "أكبر تأخير أضافته {{name}} ({{days}} يوم).",
-
     "whatif": "ماذا لو",
     "whatif_tip": "حرّك مرحلة بعدد من الأيام لترى أثر ذلك على تاريخ الانتهاء. صورة فقط: لا يُحفظ شيء ولا يتغير أي تاريخ.",
     "whatif_stage": "المرحلة",
@@ -10708,7 +10733,6 @@
     "whatif_conflicts": "ستصبح {{count}} مرحلة قبل المرحلة التي تنتظرها.",
     "whatif_note": "غير محفوظ.",
     "whatif_ghost": "موضع هذه المرحلة المتوقع",
-
     "view": "العرض",
     "view_timeline": "الجدول الزمني",
     "view_network": "الشبكة",

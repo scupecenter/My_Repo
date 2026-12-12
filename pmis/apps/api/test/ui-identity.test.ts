@@ -407,6 +407,20 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
     expect((await patchPrefs(api, { settings_mode: 'expert' })).status).toBe(422);
   });
 
+  // 2774 (settings review item 2): date style, digits and the first day of the week are three more dimensions of the same framework.
+  it('date_style, digits, week_start: options, former defaults, chosen personally, validated', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const p = await api.call('get', '/me/profile');
+    expect(p.body.identity.pref_options.date_style).toEqual(['medium', 'numeric', 'iso']);
+    expect(p.body.identity.pref_options.week_start).toEqual(['default', 'sat', 'sun', 'mon']);
+    expect(p.body.appearance).toMatchObject({ date_style: 'medium', digits: 'auto', week_start: 'default' });
+    const r = await patchPrefs(api, { date_style: 'iso', week_start: 'mon' });
+    expect(r.status).toBe(200);
+    expect(r.body.appearance).toMatchObject({ date_style: 'iso', week_start: 'mon' });
+    expect((await patchPrefs(api, { digits: 'roman' })).status).toBe(422);
+  });
+
   // 0347 (item 19 of the 2026-11-27 batch): `contrast` is an appearance dimension of the same framework - personal choice,
   // organization default and the admin lock all reach it through the same doors, with no parallel path.
   it('contrast: in the options, chosen personally, defaulted by the organization and locked with the rest', async () => {

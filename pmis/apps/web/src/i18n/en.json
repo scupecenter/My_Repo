@@ -1766,7 +1766,7 @@
     "section_sla_calendar": "Calendar",
     "section_sla_holidays": "Holidays",
     "section_sla_weights": "Weights",
-      "section_sla_scope-flags": "Scope flags",
+    "section_sla_scope-flags": "Scope flags",
     "section_registers_lists": "Lists",
     "section_registers_intake": "Public intake forms",
     "section_alerts_overview": "Overview",
@@ -1865,6 +1865,7 @@
     "section_screens_time-tracking": "Time tracking",
     "section_screens_field-forms": "Field forms",
     "section_screens_map": "Map",
+    "section_screens_regional": "Regional",
     "section_screens_weather": "Weather",
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
@@ -4154,7 +4155,6 @@
     "t_your_assignment_letter_is_issued_open_it_and_see_the_copy": "Your assignment letter is issued: open it and see the copy",
     "t_the_assignment_letter_of_the_field_trip_is_issued": "The assignment letter of the field trip is issued",
     "p_field_trip_needs_attention": "A field trip request needs attention: {{x}}",
-
     "p_site_moved_region": "A site moved to your region: {{x}}",
     "p_absence_recorded": "Absence recorded: {{x}}",
     "p_module_no_grants": "Module without permissions: {{x}}",
@@ -5392,7 +5392,10 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "date_style": "Date style",
+      "digits": "Digits",
+      "week_start": "First day of the week"
     },
     "opt": {
       "density": {
@@ -5456,6 +5459,22 @@
       "settings_mode": {
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
+      },
+      "date_style": {
+        "medium": "2 Dec 2026 (default)",
+        "numeric": "02/12/2026",
+        "iso": "2026-12-02"
+      },
+      "digits": {
+        "auto": "As each screen shows today (default)",
+        "latin": "Latin (0 1 2 3)",
+        "arabic": "Arabic-Indic (٠ ١ ٢ ٣)"
+      },
+      "week_start": {
+        "default": "As each screen shows today (default)",
+        "sat": "Saturday",
+        "sun": "Sunday",
+        "mon": "Monday"
       }
     }
   },
@@ -6904,7 +6923,6 @@
     "review_decision_match": "Match",
     "review_decision_review": "Needs review",
     "review_decision_none": "No match",
-
     "source_learned": "Learned",
     "status_mapped": "Mapped",
     "status_ambiguous": "Ambiguous",
@@ -9604,6 +9622,14 @@
     "readonly": "Only a System Admin can change this.",
     "confirm": "Save the comment thread settings?"
   },
+  "orgTz": {
+    "title": "Organisation time zone",
+    "note": "The time zone of the organisation. It decides today, the business date of every record and the dates the screens show. Dates already saved do not move: only the day they fall on and how they are shown can change.",
+    "zone": "Time zone",
+    "hint": "Default {{def}}.",
+    "now": "Now in this zone:",
+    "updated": "Last changed {{at}}"
+  },
   "schedules": {
     "title": "Schedules",
     "note": "The hour each nightly job starts, in the organisation time zone. Each starts at the hour used before, so nothing changes until you save. Intervals stay in the code. The on/off switches are in Logs > Job runs.",
@@ -10597,7 +10623,6 @@
     "critical_late": "{{days}} day(s) after the baseline finish.",
     "critical_ontime": "{{days}} day(s) ahead of or on the baseline finish.",
     "critical_driver": "Most delay added by {{name}} ({{days}} day(s)).",
-
     "whatif": "What if",
     "whatif_tip": "Move a stage by some days to see the effect on the finish date. A picture only: nothing is saved and no date changes.",
     "whatif_stage": "Stage",
@@ -10607,7 +10632,6 @@
     "whatif_conflicts": "{{count}} stage(s) would be dated before the one they wait for.",
     "whatif_note": "Not saved.",
     "whatif_ghost": "Where this stage would be",
-
     "view": "Layout",
     "view_timeline": "Timeline",
     "view_network": "Network",

@@ -4,6 +4,8 @@ import { useTranslation } from "react-i18next";
 import { useDeleteVersion, useRestoreVersion, useVersionArchive, useWorkflowVersion, useWorkflowVersions, type ArchivedVersion, type WorkflowVersionSummary } from "@/api/workflowEditor";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
+import { fmtDate } from '@/lib/time';
+import i18n from 'i18next';
 
 /**
  * Workflow Studio, old versions (contract 0.15.436): a small isolated card under the Studio. It lists the published versions that are not the one in force and lets a
@@ -50,7 +52,7 @@ export function OldVersions() {
             {archived.map((a) => (
               <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`archived-version-${a.version}`}>
                 <span className="mono">v{a.version}</span>
-                <span className="text-mute">{new Date(a.archived_at).toLocaleDateString()}{a.reason ? ` · ${a.reason}` : ""}</span>
+                <span className="text-mute">{fmtDate(a.archived_at, i18n.language)}{a.reason ? ` · ${a.reason}` : ""}</span>
                 <button type="button" className="btn ms-auto min-h-11" data-testid={`archived-restore-${a.version}`} aria-label={t("oldVersions.restore_aria", { version: a.version })} onClick={() => setRestore(a)}>
                   <Undo2 size={14} aria-hidden />
                   {t("oldVersions.restore")}

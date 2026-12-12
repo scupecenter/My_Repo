@@ -4,6 +4,7 @@ import { JobRunsService } from '../logs/job-runs.service';
 import { DbService } from '../db/db.service';
 import { gated } from '../jobs/job-gate';
 import { JOB_TIME_ZONE, nextRunAt } from '../jobs/jobs.service';
+import { orgZone } from '../org-zone/org-zone';
 import { jobHour, onJobHoursChange, type JobHourKey } from '../schedules/job-hours';
 import { purgeExpiredExports, rescanPending } from './storage-maintenance';
 import { StorageService } from './storage.service';
@@ -49,7 +50,7 @@ export class StorageJobsService implements OnApplicationBootstrap, OnModuleDestr
   private schedule(name: Extract<JobHourKey, 'storage_purge' | 'malware_rescan'>, fn: () => Promise<unknown>): void {
     const old = this.timers.get(name);
     if (old) clearTimeout(old);
-    const at = nextRunAt(new Date(), JOB_TIME_ZONE, jobHour(name));
+    const at = nextRunAt(new Date(), orgZone(), jobHour(name));
     const t = setTimeout(() => {
       void gated(this.db, name, fn).catch((e: unknown) => this.log.warn(`${name} failed: ${e instanceof Error ? e.message : 'error'}`)).finally(() => {
         if (!this.stopped) this.schedule(name, fn);

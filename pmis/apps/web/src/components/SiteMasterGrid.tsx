@@ -6,6 +6,7 @@ import { DateInput } from "@/components/DateInput";
 import { parseTsv, toTsv } from "@/lib/rangeClip";
 import { useExtra } from "@/lib/uiExtras";
 import { applySort, compareRows, removeSort, sortRank, type SortKey } from "@/lib/multiSort";
+import { numLocale } from '@/lib/format';
 
 export interface SiteMasterGridRow {
   id: string;
@@ -901,7 +902,7 @@ export function SiteMasterGrid({
                   {t("siteMaster.selection", {
                     count: selCells,
                     numbers: selNumbers,
-                    sum: selSum.toLocaleString(ar ? "ar" : "en", {
+                    sum: selSum.toLocaleString(numLocale(ar ? "ar" : "en"), {
                       maximumFractionDigits: 2,
                     }),
                   })}

@@ -6,6 +6,7 @@ import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRm
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { hasGrant, isAdmin } from '@/lib/perm';
+import { numLocale } from '@/lib/format';
 
 /** Warehouse > Reorder limits (contract 0.15.342): the level under which an item is flagged, and the quantity to reorder. Admins edit; everyone with the Warehouse view reads. */
 export function ReorderLimits() {
@@ -53,9 +54,9 @@ export function ReorderLimits() {
             {rows.map((r) => (
               <tr key={r.item_id} data-testid={`wh-rl-${r.item_code}`} className="border-b border-line">
                 <td className="px-3 py-2"><b className="mono">{r.item_code}</b> {r.item_name}</td>
-                <td className="px-3 py-2">{r.reorder_level.toLocaleString(i18n.language)}</td>
-                <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}</td>
-                <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
+                <td className="px-3 py-2">{r.reorder_level.toLocaleString(numLocale(i18n.language))}</td>
+                <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(numLocale(i18n.language)) ?? '-'}</td>
+                <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(numLocale(i18n.language))}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
                 <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}

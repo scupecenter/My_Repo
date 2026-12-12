@@ -44,6 +44,8 @@ info:
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.5139 (2026-12-04): additive (migration 5139, mirror `db/sql/5139_risk_create_issues.sql`). `POST /registers/risks/{entity_id}/create-issues` (Create issue on a Materialized risk): one Issue draft per affected site that has none, made as the caller through the normal register save; the issue names the risk. Errors `risk_not_materialized`, `no_affected_site`. A second call creates nothing.
     - 0.15.4637 (2026-12-03): behaviour tests for the merged security fixes (no migration). `import-batch-counts-region.test.ts` pins #147/#148/#149 (migrations 0114/0115): the import batches list counts the rows of the page only, scoped by the caller's region (`region_id IS NULL OR app_region_check(region_id)`; a System Admin sees all rows), an out-of-region team does not see the batch, and `imp_batch_counts` of an unknown id is NULL. Case (h) of `historical-gates-dates.test.ts` pins #164 (migration 0128): a stop work in force is never lifted by a `historical_gate_open` override, at the load and on an already-opened gate. Tests only; no contract, table, grant, role or permission change.
+    - 0.15.2773 (2026-12-02): settings review item 1, the organisation time zone (migration 2773, mirror `db/sql/2773_org_timezone.sql`). Additive. No new key: the existing setting `calc.timezone` gets an editor. Paths `GET` and `PUT /settings/org-timezone`. Functions `org_timezone_json` and `admin_save_org_timezone`. No table, permission key or role.
+    - 0.15.4913 (2026-12-02): settings review item 2, date style, digits and first day of the week (migration 4913, mirror `db/sql/4913_format_prefs.sql`). Additive. `UiPrefs` gains three dimensions: `date_style` (`medium` default), `digits` (`auto` default) and `week_start` (`default` default). Each default keeps the screen as it was. The organization default (Settings > Identity) and the personal choice (My profile > Appearance) use the existing doors. No table, endpoint, permission key or role.
     - 0.15.4636 (2026-12-03): DAY1-1 step 2, documentation only: the description of `POST /exports/master` names the system (`master_columns`) as the reference of the Master layout, not a workbook file. No path, schema or behaviour change.
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
@@ -16432,6 +16434,58 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/org-timezone:
+    get:
+      tags: [settings]
+      operationId: getOrgTimezone
+      summary: The organisation time zone (0.15.2773)
+      description: |
+        0.15.2773. The setting `calc.timezone` (an IANA name, default `Africa/Tripoli`): the zone of "today", of business dates and of the dates the screens show. Every signed-in user reads it.
+        `version` is 0 until the first save and moves on every save (the ETag).
+      responses:
+        '200':
+          description: The zone.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgTimezone'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setOrgTimezone
+      summary: Save the organisation time zone (reason, If-Match, audited)
+      description: |
+        0.15.2773. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The name must exist in the database zone list (422 `validation_failed`,
+        path `/timezone`). One audit row `org_timezone_update` with the old and new zone and the reason. The server code takes the new zone within 30 seconds; SQL date rules take it at once.
+      x-db-path: admin_save_org_timezone
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [timezone]
+                additionalProperties: false
+                properties:
+                  timezone: {type: string, minLength: 1, maxLength: 64}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrgTimezone'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
@@ -38796,6 +38850,9 @@ components:
         inbox_anchor: { type: string, enum: [end-top, end-bottom, start-top, start-bottom], description: '0.15.369 (0526): the corner of the floating panel (inline sides, so it mirrors in RTL).' }
         more_menu: { type: string, enum: [list, grid], description: '0.15.530 (0581): the More menu of the table screens as a list (default) or an icon grid with a search box.' }
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
+        date_style: { type: string, enum: [medium, numeric, iso], description: '0.15.4913 (2774): how dates read: 2 Dec 2026 (medium, default), 02/12/2026 or 2026-12-02.' }
+        digits: { type: string, enum: [auto, latin, arabic], description: '0.15.4913 (2774): auto (default) keeps the digits each screen showed before.' }
+        week_start: { type: string, enum: [default, sat, sun, mon], description: '0.15.4913 (2774): default keeps the first day each screen used before.' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
@@ -39885,6 +39942,14 @@ components:
           properties:
             user_id: { type: string, format: uuid }
             minutes: { type: integer, minimum: 1, maximum: 60 }
+    OrgTimezone:
+      type: object
+      required: [timezone, default, version, updated_at]
+      properties:
+        timezone: {type: string}
+        default: {type: string}
+        version: {type: integer, minimum: 0}
+        updated_at: {type: [string, 'null'], format: date-time}
     SchedulesInput:
       type: object
       required: [daily, storage_purge, malware_rescan, integrity]

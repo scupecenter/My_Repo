@@ -26,7 +26,7 @@ describe('Dashboard progress curve card (dashboard proposals item 2)', () => {
     expect(screen.getByTestId('dash-scurve-spi')).toHaveTextContent('0.850');
     expect(screen.getByTestId('dash-scurve-velocity')).toHaveTextContent('+3.1%/week');
     // (100 - 76.5) at 3.125 %/week = 52.64 -> 53 days after the 2026-11-19 snapshot
-    expect(screen.getByTestId('dash-scurve-forecast')).toHaveTextContent('Jan 11, 2027');
+    expect(screen.getByTestId('dash-scurve-forecast')).toHaveTextContent('11 Jan 2027');
     expect(screen.getByTestId('dash-scurve-basis')).toHaveTextContent('14 saved weekly snapshots');
     expect(screen.getByTestId('dash-scurve-chart')).toHaveAttribute('role', 'img');
     // the card link opens the weight sets screen (a real route), not an empty Settings page

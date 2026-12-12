@@ -1,3 +1,4 @@
+import { formatDay, numLocale } from '@/lib/format';
 import { useQueries } from '@tanstack/react-query';
 import { ArrowRightLeft, ChevronLeft, ChevronRight, Lock } from 'lucide-react';
 import { useState } from 'react';
@@ -67,7 +68,7 @@ export function WeekCycle({ date, regions, onDate }: { date: string; regions: nu
   const today = results.find((r) => r.data)?.data?.today ?? date;
   const rows = buildWeek(dates, days, regions, today);
   const [carry, setCarry] = useState<DailyPlanDay | null>(null);
-  const fmt = (d: string) => new Intl.DateTimeFormat(i18n.language.startsWith('ar') ? 'ar-LY-u-nu-latn' : 'en-GB', { weekday: 'short', day: '2-digit', month: '2-digit', timeZone: 'UTC' }).format(new Date(`${d}T00:00:00Z`));
+  const fmt = (d: string) => { const x = new Date(`${d}T00:00:00Z`); return `${new Intl.DateTimeFormat(numLocale(i18n.language.startsWith('ar') ? 'ar-LY-u-nu-latn' : 'en-GB'), { weekday: 'short', timeZone: 'UTC' }).format(x)} ${formatDay(x, i18n.language)}`; };
   const loading = results.some((r) => r.isLoading);
   return (
     <section className="card space-y-3 p-3" data-testid="week-cycle" aria-label={t('week.title')}>

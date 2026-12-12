@@ -6,6 +6,7 @@ import { Check, Copy, Link2, Share2, Trash2 } from 'lucide-react';
 import { useCreateShareLink, useResolveShareLink, useRevokeShareLink, useShareLinks, type DashboardShareLink } from '@/api/dashboardShares';
 import { Dashboard } from '@/pages/Dashboard';
 import { useToast } from '@/components/Toast';
+import { fmtDateTime } from '@/lib/time';
 
 /** The GET /dashboard parameters a share link may carry (contract 0.15.402). */
 const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream', 'view', 'exclude_overrides'] as const;
@@ -123,7 +124,7 @@ export function SharedDashboard() {
   );
 }
 
-const fmt = (iso: string | null | undefined, locale: string) => (iso ? new Date(iso).toLocaleString(locale) : '—');
+const fmt = (iso: string | null | undefined, locale: string) => (iso ? fmtDateTime(iso, locale) : '—');
 
 /** Settings > Dashboard > Share links: every link of the caller (all of them for a System Admin), with revoke. */
 export function ShareLinksCard() {

@@ -25,6 +25,7 @@ import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivo
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
 import type { FilterTree } from '@/api/views';
 import type { Display, CardSize } from '@/lib/tablePrefs';
+import { numLocale } from '@/lib/format';
 
 /**
  * W2 of plan 2026-11-23-next-ui-cleanup: the view options of Site Master on every register and log. The list stays the default; the wide table,
@@ -659,7 +660,7 @@ export function RegisterPivot({ def, records, rowAxis, colAxis, measure, regionN
   const cA = colAxis === PIVOT_NONE ? null : axisOf(colAxis);
   const p = buildPivot(records, rA.of, cA ? cA.of : null, (r) => (mf ? (Number(r.data[mf.code]) || 0) : 1), t('analytics.other'));
   const measureLabel = mf ? t('chartv.sum_of', { field: fieldLabel(mf, lang) }) : t('chartv.count');
-  const fmt = (n: number) => n.toLocaleString(lang);
+  const fmt = (n: number) => n.toLocaleString(numLocale(lang));
   const max = Math.max(1, ...[...p.cells.values()].map(Math.abs));
   const drill = (rk: string | null, ck: string | null) => {
     const conds: { field: string; value: unknown }[] = [];

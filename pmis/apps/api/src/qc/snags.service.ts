@@ -17,6 +17,7 @@ import { TS_TEXT, boolParam, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { exifWallToInstant, readExifDate } from '../documents/exif';
+import { orgZone } from '../org-zone/org-zone';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/task-view.service';
@@ -273,6 +274,7 @@ export class SnagsService {
     return {
       new_version_inherit: j.new_version_inherit,
       exif_tolerance_hours: j.exif_tolerance_hours,
+      exif_time_zone: orgZone(),
       geofence_radius_m: j.geofence_radius_m,
       require_in_app_camera: j.require_in_app_camera,
       exif_time_zone: 'Africa/Tripoli',
@@ -518,7 +520,7 @@ export class SnagsService {
     const ext = sn.ext === 'jpeg' ? 'jpg' : sn.ext;
     if ((!sn.image && !sn.video) || !rules.formats.map((f) => f.toLowerCase()).includes(ext)) reject('format_not_allowed', `Photos of this snag type are ${rules.formats.join(', ')}.`, { allowed: rules.formats });
     const wall = ['jpg', 'tiff', 'heic'].includes(ext) ? readExifDate(file.buffer) : null;
-    // Q232: the EXIF wall clock is read in Africa/Tripoli; the tolerance is the setting qc.exif_tolerance_hours (the database checks again)
+    // Q232: the EXIF wall clock is read in the organisation time zone (calc.timezone); the tolerance is the setting qc.exif_tolerance_hours (the database checks again)
     const capture = wall ? exifWallToInstant(wall) : null;
     const tolMs = Number((await this.db.tx.$queryRaw<{ h: number }[]>`SELECT extract(epoch FROM qc_exif_tolerance())::float8 / 3600 AS h`)[0]?.h ?? EXIF_TOLERANCE_HOURS_DEFAULT) * 3600 * 1000;
     const raised = new Date(snag.raised_at as Date);

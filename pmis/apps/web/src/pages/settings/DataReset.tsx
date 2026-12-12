@@ -1,7 +1,7 @@
 import { AlertOctagon, Archive, DatabaseBackup, Download, ShieldCheck, X } from 'lucide-react';
 import { useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { fmtDateTime } from '@/lib/time';
+import { fmtDate, fmtDateTime } from '@/lib/time';
 import { useQueryClient } from '@tanstack/react-query';
 import { ApiError } from '@/api/client';
 import {
@@ -529,7 +529,7 @@ function BackupView({ r, hours, testid = 'dr-request-backup' }: { r: DataResetRe
   );
 }
 
-const dayText = (d: string | undefined, lang: string) => (d ? new Date(`${d}T00:00:00`).toLocaleDateString(lang === 'ar' ? 'ar' : 'en-GB', { dateStyle: 'medium' }) : '');
+const dayText = (d: string | undefined, lang: string) => (d ? fmtDate(d, lang) : '');
 
 /**
  * Contract 0.15.265 (migration 0370): narrow the chosen register parts to regions, import batches and a first-created period (every given filter must match).

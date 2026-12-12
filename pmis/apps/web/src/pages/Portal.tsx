@@ -1,3 +1,4 @@
+import { formatInstantDay } from '@/lib/format';
 import { useQuery } from '@tanstack/react-query';
 import { LogOut } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
@@ -26,7 +27,7 @@ export function Portal({ me }: { me: Me }) {
   const regionIds = a && a.region_ids !== 'all' ? a.region_ids : [];
   const moduleKeys = a && a.module_keys !== 'all' ? a.module_keys : [];
   const until = a?.valid_to ? new Date(a.valid_to) : null;
-  const dateFmt = new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-LY' : 'en-GB', { dateStyle: 'long' });
+  const dateFmt = { format: (d: Date) => formatInstantDay(d, i18n.language) };
   const regions = useQuery({ queryKey: ['regions'], queryFn: () => api.get<{ items: Region[] }>('/regions') });
   const sites = useQuery({
     queryKey: ['portal-sites', ...regionIds],

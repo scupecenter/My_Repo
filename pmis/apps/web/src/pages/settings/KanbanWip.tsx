@@ -5,6 +5,7 @@ import { useKanbanWip, useSetKanbanWip } from '@/api/boards';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { QueryFallback } from '@/components/States';
+import { fmtDateTime } from '@/lib/time';
 
 const MIN = 1;
 const MAX = 10000;
@@ -27,7 +28,7 @@ export function KanbanWip() {
   const invalid = Object.values(values).some(bad);
   const next: Record<string, number | null> = Object.fromEntries(Object.entries(values).map(([k, v]) => [k, v.trim() ? Number(v) : null]));
   const dirty = draft !== null && !invalid && cur.columns.some((c) => (cur.limits[c.code] ?? null) !== next[c.code]);
-  const when = cur.updated_at ? new Date(cur.updated_at).toLocaleString(i18n.language === 'ar' ? 'ar-LY-u-nu-latn' : 'en-GB') : null;
+  const when = cur.updated_at ? fmtDateTime(cur.updated_at, i18n.language) : null;
   const name = (c: (typeof cur.columns)[number]) => (i18n.language === 'ar' && c.name_ar) || t(`stage.${c.code}`, { defaultValue: c.name_en });
   return (
     <section className="card space-y-3 p-4" data-testid="page-kanban-wip">
