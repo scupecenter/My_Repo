@@ -108,3 +108,18 @@ BEGIN
   n := (length(d) - length(replace(d, 'calc_require_admin(''admin.settings'', true)', ''))) / length('calc_require_admin(''admin.settings'', true)');
   IF n <> 1 THEN RAISE EXCEPTION '9421: inbound_overview_json admin-check count %', n; END IF;
 END $$;
+
+-- The receiver doors are called by the API as the application role (inbound.service.ts), and the overview reader
+-- behind its admin check: grant EXECUTE to both app roles. The gates above are the protection (the signed
+-- inbound_receive job context for receive/reject, the System Admin right for the overview), not the grant.
+DO $$
+DECLARE f text; r text;
+BEGIN
+  FOREACH r IN ARRAY ARRAY['sham_app', 'pmis_app'] LOOP
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) THEN
+      FOREACH f IN ARRAY ARRAY['inbound_receive(uuid,text,text,text,text,jsonb)', 'inbound_reject(uuid,text,text,text)', 'inbound_overview_json()'] LOOP
+        EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO %I', f, r);
+      END LOOP;
+    END IF;
+  END LOOP;
+END $$;

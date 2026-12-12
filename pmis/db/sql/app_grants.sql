@@ -189,7 +189,7 @@ REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_annotations, annotation_rounds FROM sham_app, pmis_app;  -- 4266: pins and approval rounds are written only through media_annotation_add / _decide / _resolve / _link_task (owner pmis_definer); reads stay row-scoped
 REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)
-REVOKE ALL ON entity_kinds, link_types, record_links, file_sources FROM sham_app, pmis_app;  -- 0921-0923: catalogues and the derived link mirror are reached only through their definer doors (owner pmis_definer) and the reset; no direct SELECT for the app roles
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON entity_kinds, link_types, record_links, file_sources FROM sham_app, pmis_app;  -- 0921-0923: writes only through the definer doors (owner pmis_definer); SELECT stays for the invoker readers (entity_ref, record_links_of, files_of run as the caller) under row-level security: the catalogues are global, a record_links row shows only when both ends are readable
 
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_records, register_steps, register_level_actors, register_level_voters, register_definitions, register_fields, register_sections, register_task_sources FROM sham_app, pmis_app; -- 0019: register records and their approved projections only through reg_* functions

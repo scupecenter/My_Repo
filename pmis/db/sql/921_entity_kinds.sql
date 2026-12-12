@@ -33,7 +33,7 @@ CREATE TABLE entity_kinds (
 COMMENT ON TABLE entity_kinds IS '0921 (FR-1): the kinds of record that links, watches, labels and the related panel point at. Seeded by migration; labels, active flag and order are edited in Settings > System > Entity kinds through admin_save_entity_kind.';
 -- Review audit batch 6: row-level security on, like every other table (tools/check-rls.mjs). entity_kinds is a global catalogue with no site data:
 -- the app role reads it (the related-record readers run as the caller), nothing else changes. The writes run as pmis_definer, whose BYPASSRLS attribute (not ownership) exempts them from the policies
--- (admin_save_entity_kind, 5111); the data reset (app_is_seeding()) may write it. No grant is added.
+-- (admin_save_entity_kind, 5111); the data reset (app_is_seeding()) may write it. SELECT is granted to the app roles below; writes stay revoked.
 ALTER TABLE entity_kinds ENABLE ROW LEVEL SECURITY;
 ALTER TABLE entity_kinds FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON entity_kinds FOR SELECT USING (true);
@@ -53,8 +53,14 @@ INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where
 REVOKE ALL ON entity_kinds FROM PUBLIC;
 GRANT SELECT ON entity_kinds TO pmis_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.entity_kinds FROM sham_app; END IF;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN REVOKE ALL ON public.entity_kinds FROM pmis_app; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.entity_kinds FROM sham_app;
+    GRANT SELECT ON public.entity_kinds TO sham_app;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.entity_kinds FROM pmis_app;
+    GRANT SELECT ON public.entity_kinds TO pmis_app;
+  END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.entity_kinds TO pmis_reset_owner; END IF;
 END $$;
 
