@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
 // M1 (migration 8056, contract 0.15.8056): open 1:1 messaging behind the messaging.features switch - attachments with the scan
 // pipeline, record links, edit/delete with history, forwarding, per-message read state and comms search. OFF by default.
@@ -77,6 +77,20 @@ describe('the messaging.features switch (M1)', () => {
   });
 });
 
+describe('the messaging switch readers need an actor (8056)', () => {
+  it('messaging_features() and messaging_open() refuse a call with no actor', async () => {
+    for (const q of ['SELECT messaging_features()', 'SELECT messaging_open()']) {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, null);
+        await expect(db.query(q)).rejects.toMatchObject({ code: '42501' });
+      } finally {
+        await db.query('ROLLBACK');
+      }
+    }
+  });
+});
+
 describe('open messaging behaviors (module on)', () => {
   it('edit keeps the old text in message_versions and shows edited_at; only the author edits; the window is enforced', async () => {
     await featuresOn();
@@ -115,7 +129,7 @@ describe('open messaging behaviors (module on)', () => {
     await featuresOn();
     const t = await trio();
     const th = await openThread(t.aApi, t.b, 'Worth passing on');
-    const fwd = await t.bApi.call('post', `/messages/${th.original.id}/forward`, { to_user_id: t.c.id });
+    const fwd = await t.bApi.call('post', `/messages/actions/${th.original.id}/forward`, { to_user_id: t.c.id });
     expect(fwd.status).toBe(201);
     expect(fwd.body.original.body).toBe('Worth passing on');
     expect(fwd.body.original.forwarded_from).toBe(th.original.id);

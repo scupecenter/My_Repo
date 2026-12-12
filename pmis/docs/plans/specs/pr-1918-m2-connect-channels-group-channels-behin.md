@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `m1-open-messaging`
 - Size: 28 files changed, 2632 insertions(+), 29 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 8081_msg_channels.sql, app_grants.sql
+- Migration: 2110_msg_channels.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -87,7 +87,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/8081_msg_channels/migration.sql`
+- `apps/api/prisma/migrations/2110_msg_channels/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/messages/channels-settings.controller.ts`
 - `apps/api/src/messages/messages.controller.ts`
@@ -104,7 +104,7 @@ Code:
 - `apps/web/src/pages/settings/ChannelsSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/8081_msg_channels.sql`
+- `db/sql/2110_msg_channels.sql`
 - `db/sql/app_grants.sql`
 Tests:
 - `apps/api/test/messages-channels.test.ts`
