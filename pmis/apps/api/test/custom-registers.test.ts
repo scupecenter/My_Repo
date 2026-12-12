@@ -2,7 +2,7 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { startApp, superDb } from './helpers';
+import { startApp, superDb, lockSharedMasterTemplate } from './helpers';
 import { approveAll, createRec, recPath, team, type Team } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -19,13 +19,23 @@ let key = '';
 const REASON = 'Custom register test';
 
 beforeAll(async () => {
-  app = await startApp();
   db = await superDb();
+  await lockSharedMasterTemplate(db); // SUP-64: never run beside upload-policy.test (this file's template changes bump TPL-MASTER)
+  app = await startApp();
   admin = await plainAdmin(app, db, true);
   noStep = await plainAdmin(app, db, false);
   plain = await actor(app, db, { level: 'entry' });
-});
+}, 900_000);
 afterAll(async () => {
+  // Migration 2030 (SUP-64): remove the registers this file made through the delete door, so the shared test database keeps no
+  // leftover template (its enable bumps TPL-MASTER and races the upload tests). Grants are never touched by the door.
+  if (key) {
+    await q(db, `SELECT set_config('app.region_ids', '*', false), set_config('app.user_id', $1, false), set_config('app.stepup', 'true', false)`, [admin.user.id]);
+    const made = await q<{ register_key: string }>(db, `SELECT register_key FROM register_definitions WHERE register_key = ANY($1) AND is_custom`, [[key, `${key}_aa`]]);
+    for (const r of made) {
+      await q(db, `SELECT admin_register_delete($1, $2, NULL)`, [r.register_key, REASON]);
+    }
+  }
   await db.end();
   await app.close();
 });
