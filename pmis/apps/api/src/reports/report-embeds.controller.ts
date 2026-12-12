@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Header, HttpCode, Param, Post, Req } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Header, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -30,6 +30,25 @@ export class ReportEmbedsController {
   @ExportAction()
   create(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.embeds.create(auth, body);
+  }
+
+  /** Set/rotate the optional password; opening then needs the x-embed-password header as well as a session. */
+  @Post('reports/embeds/:id/password')
+  @HttpCode(200)
+  setPassword(@Param('id') id: string, @Body() body: unknown) {
+    return this.embeds.setPassword(id, body);
+  }
+
+  @Delete('reports/embeds/:id/password')
+  @HttpCode(200)
+  removePassword(@Param('id') id: string, @Body() body: unknown) {
+    return this.embeds.removePassword(id, body);
+  }
+
+  /** Set/clear the view limit. */
+  @Put('reports/embeds/:id/limit')
+  setLimit(@Param('id') id: string, @Body() body: unknown) {
+    return this.embeds.setLimit(id, body);
   }
 
   /** The creator (or a System Admin) revokes an embed; opening it afterwards answers 410. */

@@ -36,7 +36,7 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('reports.embed',
-        '{"enabled": false, "default_days": 90, "max_days": 365, "max_embeds_per_user": 20, "max_views_default": 1000, "roles_allowed_to_create": [], "notify_admin_on_create": true, "notify_creator_on_first_open": true}'::jsonb,
+        '{"enabled": false, "default_days": 90, "max_days": 365, "max_embeds_per_user": 20, "max_views_default": 1000, "roles_allowed_to_create": [], "notify_admin_on_create": true, "notify_creator_on_first_open": true, "min_password_length": 8, "max_failed_attempts": 5, "lock_minutes": 30}'::jsonb,
         'Signed embeds for the executive portal (10144, P1-12): the switch and defaults. Changed only through admin_set_report_embed_config.',
         now())
 ON CONFLICT (key) DO NOTHING;
@@ -68,6 +68,11 @@ CREATE TABLE report_embeds (
   revoked_at      timestamptz,
   revoked_reason  text CHECK (revoked_reason IS NULL OR length(btrim(revoked_reason)) BETWEEN 3 AND 500),
   revoked_by      uuid REFERENCES users(id) ON DELETE RESTRICT,
+  password_hash   text CHECK (password_hash IS NULL OR length(password_hash) = 128),
+  password_salt   text CHECK (password_salt IS NULL OR length(password_salt) = 32),
+  failed_attempts integer NOT NULL DEFAULT 0 CHECK (failed_attempts >= 0),
+  locked_until    timestamptz,
+  CONSTRAINT report_embeds_password_pair CHECK ((password_hash IS NULL) = (password_salt IS NULL))
   CONSTRAINT report_embeds_revoked_stamp CHECK ((revoked_at IS NULL) = (revoked_reason IS NULL)),
   CONSTRAINT report_embeds_expiry CHECK (expires_at > created_at)
 );
@@ -105,7 +110,7 @@ END $$;
 -- The effective configuration: the stored value over the defaults (a missing key behaves as the defaults).
 CREATE OR REPLACE FUNCTION report_embed_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT '{"enabled": false, "default_days": 90, "max_days": 365, "max_embeds_per_user": 20, "max_views_default": 1000, "roles_allowed_to_create": [], "notify_admin_on_create": true, "notify_creator_on_first_open": true}'::jsonb
+  SELECT '{"enabled": false, "default_days": 90, "max_days": 365, "max_embeds_per_user": 20, "max_views_default": 1000, "roles_allowed_to_create": [], "notify_admin_on_create": true, "notify_creator_on_first_open": true, "min_password_length": 8, "max_failed_attempts": 5, "lock_minutes": 30}'::jsonb
     || coalesce((SELECT value FROM public.settings WHERE key = 'reports.embed'), '{}'::jsonb)
 $$;
 REVOKE ALL ON FUNCTION report_embed_cfg() FROM PUBLIC;
@@ -120,7 +125,7 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
-     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled','default_days','max_days','max_embeds_per_user','max_views_default','roles_allowed_to_create','notify_admin_on_create','notify_creator_on_first_open'))
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN ('enabled','default_days','max_days','max_embeds_per_user','max_views_default','roles_allowed_to_create','notify_admin_on_create','notify_creator_on_first_open','min_password_length','max_failed_attempts','lock_minutes'))
      OR jsonb_typeof(p_body -> 'enabled') <> 'boolean'
      OR jsonb_typeof(p_body -> 'notify_admin_on_create') <> 'boolean'
      OR jsonb_typeof(p_body -> 'notify_creator_on_first_open') <> 'boolean'
@@ -208,9 +213,10 @@ BEGIN
   days := coalesce((p_body ->> 'days')::int, (cfg ->> 'default_days')::int);
   maxv := CASE WHEN (p_body -> 'max_views') IS NULL THEN (cfg ->> 'max_views_default')::int
                WHEN (p_body -> 'max_views')::text = 'null' THEN NULL ELSE (p_body ->> 'max_views')::int END;
-  INSERT INTO public.report_embeds (report_view_id, label, params, row_scope, token, secret, created_by, expires_at, max_views)
+  INSERT INTO public.report_embeds (report_view_id, label, params, row_scope, token, secret, created_by, expires_at, max_views, password_hash, password_salt)
   VALUES (v.id, coalesce(p_body ->> 'label', ''), coalesce(p_body -> 'params', '{}'::jsonb), coalesce(p_body -> 'row_scope', '{}'::jsonb),
-          p_body ->> 'token', p_body ->> 'secret', a, now() + make_interval(days => days), maxv)
+          p_body ->> 'token', p_body ->> 'secret', a, now() + make_interval(days => days), maxv,
+          nullif(p_body ->> 'password_hash', ''), nullif(p_body ->> 'password_salt', ''))
   RETURNING report_embeds.id, report_embeds.expires_at INTO id, exp;
   PERFORM public.log_audit_write('report_embed_created', 'report_embed', id, NULL,
     jsonb_build_object('report_view_id', v.id, 'label', coalesce(p_body ->> 'label', ''), 'expires_at', exp, 'max_views', maxv), btrim(p_reason));
@@ -245,7 +251,7 @@ CREATE OR REPLACE FUNCTION report_embed_list() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.created_at DESC), '[]'::jsonb)
     FROM (SELECT e.id, e.report_view_id, sv.name AS report_name, e.label, e.row_scope, e.created_by, u.display_name AS created_by_name,
-                 e.created_at, e.expires_at, e.max_views, e.view_count, e.last_opened_at, e.revoked_at, e.revoked_reason,
+                 e.created_at, e.expires_at, e.max_views, e.view_count, e.last_opened_at, e.revoked_at, e.revoked_reason, (e.password_hash IS NOT NULL) AS has_password,
                  (e.created_by = public.app_actor()) AS mine
             FROM public.report_embeds e JOIN public.saved_views sv ON sv.id = e.report_view_id
             JOIN public.users u ON u.id = e.created_by
@@ -267,12 +273,14 @@ BEGIN
   IF v.revoked_at IS NOT NULL THEN PERFORM public.wf_err('gone', jsonb_build_object('detail', 'The embed was revoked.')); END IF;
   IF v.expires_at <= now() THEN PERFORM public.wf_err('gone', jsonb_build_object('detail', 'The embed expired.')); END IF;
   IF v.max_views IS NOT NULL AND v.view_count >= v.max_views THEN PERFORM public.wf_err('gone', jsonb_build_object('detail', 'The embed reached its view limit.')); END IF;
+  IF v.locked_until IS NOT NULL AND v.locked_until > now() THEN PERFORM public.wf_err('gone', jsonb_build_object('detail', 'The embed is locked after failed password attempts.')); END IF;
   IF NOT public.app_has_permission(v.created_by, 'reports', 'view') THEN
     PERFORM public.wf_err('gone', jsonb_build_object('detail', 'The embed creator no longer holds the report right.'));
   END IF;
   RETURN jsonb_build_object('id', v.id, 'report_view_id', v.report_view_id, 'label', v.label, 'params', v.params,
     'row_scope', v.row_scope, 'secret', v.secret, 'expires_at', v.expires_at, 'max_views', v.max_views,
-    'view_count', v.view_count, 'created_by', v.created_by);
+    'view_count', v.view_count, 'created_by', v.created_by, 'has_password', v.password_hash IS NOT NULL,
+    'password_hash', v.password_hash, 'password_salt', v.password_salt);
 END $$;
 REVOKE ALL ON FUNCTION report_embed_resolve(text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_embed_resolve(text) TO pmis_app;
@@ -306,6 +314,89 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION report_embed_open(uuid, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_embed_open(uuid, text, text) TO pmis_app;
+
+-- Optional password + view-limit management (creator or System Admin). Rotating the password invalidates the old
+-- one at once (one hash on the row) and clears the lockout. Plaintext never reaches the database.
+CREATE OR REPLACE FUNCTION report_embed_set_password(p_id uuid, p_hash text, p_salt text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); v record;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF length(coalesce(p_hash, '')) <> 128 OR length(coalesce(p_salt, '')) <> 32 THEN
+    PERFORM public.wfe_err1('/password', 'invalid', 'A password hash and salt are required.');
+  END IF;
+  SELECT * INTO v FROM public.report_embeds WHERE id = p_id FOR UPDATE;
+  IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  IF v.created_by <> a AND NOT public.app_actor_is_system_admin() THEN PERFORM public.wf_err('action_forbidden'); END IF;
+  UPDATE public.report_embeds SET password_hash = p_hash, password_salt = p_salt, failed_attempts = 0, locked_until = NULL WHERE id = p_id;
+  PERFORM public.log_audit_write('report_embed_password_set', 'report_embed', p_id, NULL, jsonb_build_object('has_password', true), btrim(p_reason));
+  RETURN jsonb_build_object('id', p_id, 'has_password', true);
+END $$;
+REVOKE ALL ON FUNCTION report_embed_set_password(uuid, text, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION report_embed_set_password(uuid, text, text, text) TO pmis_app;
+
+CREATE OR REPLACE FUNCTION report_embed_remove_password(p_id uuid, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); v record;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  SELECT * INTO v FROM public.report_embeds WHERE id = p_id FOR UPDATE;
+  IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  IF v.created_by <> a AND NOT public.app_actor_is_system_admin() THEN PERFORM public.wf_err('action_forbidden'); END IF;
+  UPDATE public.report_embeds SET password_hash = NULL, password_salt = NULL, failed_attempts = 0, locked_until = NULL WHERE id = p_id;
+  PERFORM public.log_audit_write('report_embed_password_removed', 'report_embed', p_id, NULL, jsonb_build_object('has_password', false), btrim(p_reason));
+  RETURN jsonb_build_object('id', p_id, 'has_password', false);
+END $$;
+REVOKE ALL ON FUNCTION report_embed_remove_password(uuid, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION report_embed_remove_password(uuid, text) TO pmis_app;
+
+CREATE OR REPLACE FUNCTION report_embed_set_limit(p_id uuid, p_max_views integer, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); v record;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_max_views IS NOT NULL AND p_max_views NOT BETWEEN 1 AND 100000 THEN
+    PERFORM public.wfe_err1('/max_views', 'invalid', 'The view limit is 1 to 100000 or null.');
+  END IF;
+  SELECT * INTO v FROM public.report_embeds WHERE id = p_id FOR UPDATE;
+  IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  IF v.created_by <> a AND NOT public.app_actor_is_system_admin() THEN PERFORM public.wf_err('action_forbidden'); END IF;
+  IF p_max_views IS NOT NULL AND p_max_views < v.view_count THEN
+    PERFORM public.wfe_err1('/max_views', 'invalid', 'The view limit is not below the opens already counted.');
+  END IF;
+  UPDATE public.report_embeds SET max_views = p_max_views WHERE id = p_id;
+  PERFORM public.log_audit_write('report_embed_limit_set', 'report_embed', p_id, jsonb_build_object('max_views', v.max_views), jsonb_build_object('max_views', p_max_views), btrim(p_reason));
+  RETURN jsonb_build_object('id', p_id, 'max_views', p_max_views, 'view_count', v.view_count);
+END $$;
+REVOKE ALL ON FUNCTION report_embed_set_limit(uuid, integer, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION report_embed_set_limit(uuid, integer, text) TO pmis_app;
+
+-- Password attempt bookkeeping: a failure counts towards the lockout in reports.embed; a success clears it.
+CREATE OR REPLACE FUNCTION report_embed_password_attempt(p_id uuid, p_ok boolean) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.report_embed_cfg(); v record; n int;
+BEGIN
+  SELECT * INTO v FROM public.report_embeds WHERE id = p_id FOR UPDATE;
+  IF v.id IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_ok THEN
+    UPDATE public.report_embeds SET failed_attempts = 0, locked_until = NULL WHERE id = p_id;
+    RETURN jsonb_build_object('locked', false, 'failed_attempts', 0);
+  END IF;
+  n := v.failed_attempts + 1;
+  IF n >= coalesce((cfg ->> 'max_failed_attempts')::int, 5) THEN
+    UPDATE public.report_embeds SET failed_attempts = n,
+      locked_until = now() + make_interval(mins => coalesce((cfg ->> 'lock_minutes')::int, 30)) WHERE id = p_id;
+    PERFORM public.log_audit_write('report_embed_locked', 'report_embed', p_id, NULL, jsonb_build_object('failed_attempts', n), 'Embed locked after failed password attempts.');
+    RETURN jsonb_build_object('locked', true, 'failed_attempts', n);
+  END IF;
+  UPDATE public.report_embeds SET failed_attempts = n WHERE id = p_id;
+  RETURN jsonb_build_object('locked', false, 'failed_attempts', n);
+END $$;
+REVOKE ALL ON FUNCTION report_embed_password_attempt(uuid, boolean) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION report_embed_password_attempt(uuid, boolean) TO pmis_app;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('report_signed_embed_applied', 'workflow', NULL,

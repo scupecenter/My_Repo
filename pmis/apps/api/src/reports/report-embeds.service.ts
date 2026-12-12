@@ -10,6 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { SecurityLocksService } from '../security/security-locks.service';
+import { hashEmbedPassword, verifyEmbedPassword } from './report-embed.password';
 
 type Json = Record<string, unknown>;
 
@@ -29,10 +30,13 @@ const createBody = z
     row_scope: rowScopeBody.optional(),
     days: z.number().int().min(1).max(365).optional(),
     max_views: z.number().int().min(1).max(100000).nullable().optional(),
+    password: z.string().min(8).max(128).optional(),
     reason,
   })
   .strict();
 const revokeBody = z.object({ reason }).strict();
+const passwordBody = z.object({ password: z.string().min(8).max(128), reason }).strict();
+const limitBody = z.object({ max_views: z.number().int().min(1).max(100000).nullable(), reason }).strict();
 
 /** The 64-hex-character hash of the opener's network address, for the open log. The address itself is never stored. */
 export function hashAddress(address: string | undefined): string {
@@ -104,9 +108,31 @@ export class ReportEmbedsService {
       max_views: b.max_views ?? null,
       token,
       secret,
+      ...(b.password ? (() => { const h = hashEmbedPassword(b.password); return { password_hash: h.hash, password_salt: h.salt }; })() : {}),
     };
     const r = await this.door(Prisma.sql`SELECT report_embed_create(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
     return { ...r, path: `/embed/reports/${token}` };
+  }
+
+  /** Set/rotate the optional password (creator or System Admin; rotation invalidates the old one at once). */
+  async setPassword(id: string, raw: unknown): Promise<Json> {
+    const b = parse(passwordBody, raw);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    const h = hashEmbedPassword(b.password);
+    return this.door(Prisma.sql`SELECT report_embed_set_password(${id}::uuid, ${h.hash}::text, ${h.salt}::text, ${b.reason}::text) AS r`);
+  }
+
+  async removePassword(id: string, raw: unknown): Promise<Json> {
+    const b = parse(revokeBody, raw);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    return this.door(Prisma.sql`SELECT report_embed_remove_password(${id}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /** Set/clear the view limit (never below the opens already counted). */
+  async setLimit(id: string, raw: unknown): Promise<Json> {
+    const b = parse(limitBody, raw);
+    if (!/^[0-9a-f-]{36}$/i.test(id)) throw problems.notFound();
+    return this.door(Prisma.sql`SELECT report_embed_set_limit(${id}::uuid, ${b.max_views}::int, ${b.reason}::text) AS r`);
   }
 
   async revoke(auth: AuthContext, id: string, raw: unknown): Promise<Json> {
@@ -128,6 +154,12 @@ export class ReportEmbedsService {
     const [handle, sig] = token.split('.');
     const expect = createHmac('sha256', Buffer.from(secret, 'hex')).update(handle).digest('hex');
     if (!secret || sig !== expect) throw problems.notFound();
+    if (env.has_password) {
+      const supplied = String(req.headers['x-embed-password'] ?? '');
+      const ok = supplied.length > 0 && verifyEmbedPassword(supplied, String(env.password_hash ?? ''), String(env.password_salt ?? ''));
+      await this.door(Prisma.sql`SELECT report_embed_password_attempt(${String(env.id)}::uuid, ${ok}::boolean) AS r`);
+      if (!ok) throw problems.notFound();
+    }
     const scope = (env.row_scope ?? {}) as Record<string, unknown>;
     if (typeof scope.region_id === 'number' && regions !== null && !regions.includes(scope.region_id)) {
       throw problems.notFound();
