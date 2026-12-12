@@ -160,8 +160,8 @@ Run the tools by hand from a checkout:
 
 ```sh
 node pmis/tools/checks/identity-census.mjs --repo . --out /tmp/identity-census.md
-pmis/tools/checks/check-commit-identities.sh --range origin/main..HEAD
-pmis/tools/checks/check-commit-identities.sh --since "7 days ago"
+sh pmis/tools/checks/check-commit-identities.sh --range origin/main..HEAD
+sh pmis/tools/checks/check-commit-identities.sh --since "7 days ago"
 ```
 
 The generator groups by author and committer email and takes each row's
