@@ -20,7 +20,9 @@ pmis/tools/capacity-sizer/screenshot-*.png
 
 # a node_modules symlink or dir anywhere (a trailing slash would not match a symlink)
 node_modules
-
+# local assistant tooling is not part of the repository
+/.mcp.json
+/.claude/
 # Local environment files (never commit real values; see .env.example)
 .env
 .env.*
