@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Layout } from './navLayout';
-import { applySidebarOverlay, isHideable, sanitizeUiNav, withoutHidden } from './sidebarPrefs';
+import { applySidebarOverlay, isHideable, isMovable, sanitizeUiNav, withoutHidden } from './sidebarPrefs';
 
 /** 0242 (owner approval 2026-11-27, the improvement proposal item 4): the personal sidebar overlay. */
 
@@ -64,5 +64,34 @@ describe('Dashboard is never hideable, and the search follows the personal hide'
     const items = [{ key: 'dashboard' }, { key: 'warehouse' }];
     expect(withoutHidden(items, { hidden: ['warehouse', 'dashboard'] }).map((i) => i.key)).toEqual(['dashboard']);
     expect(withoutHidden(items, null)).toHaveLength(2);
+  });
+});
+
+describe('N6 part 2: the personal menu layout (moves and heading order)', () => {
+  it('moves a screen under another heading and keeps the rest', () => {
+    const out = applySidebarOverlay(layout(), { moves: { inbox: 'home' } });
+    expect(out.headings[0]!.children).toEqual(['my_work', { id: 'sub', name_en: 'S', name_ar: 'س', icon: null, children: ['messages', 'approvals'] }]);
+    expect(out.headings[1]!.children).toEqual(['dashboard', 'inbox']);
+  });
+  it('ignores a move to a heading that does not exist', () => {
+    expect(applySidebarOverlay(layout(), { moves: { inbox: 'nowhere' } })).toEqual(layout());
+  });
+  it('never moves an admin-only screen, nor anything into the Admin heading', () => {
+    expect(isMovable('admin.users')).toBe(false);
+    expect(isMovable('data_reset')).toBe(false);
+    expect(isMovable('inbox')).toBe(true);
+    expect(sanitizeUiNav({ moves: { 'admin.users': 'work', data_reset: 'work', inbox: 'admin', messages: 'home' } }).moves).toEqual({ messages: 'home' });
+  });
+  it('orders the main headings and keeps Admin last', () => {
+    const l = layout();
+    l.headings.push({ id: 'admin', name_en: 'Admin', name_ar: 'الإدارة', icon: null, children: ['admin.users'] });
+    const out = applySidebarOverlay(l, { heading_order: ['home', 'work', 'admin'] });
+    expect(out.headings.map((h) => h.id)).toEqual(['home', 'work', 'admin']);
+    const out2 = applySidebarOverlay(l, { heading_order: ['admin', 'home'] });
+    expect(out2.headings.map((h) => h.id)).toEqual(['home', 'work', 'admin']);
+  });
+  it('hiding still only hides a moved screen', () => {
+    const out = applySidebarOverlay(layout(), { moves: { inbox: 'home' }, hidden: ['inbox'] });
+    expect(out.headings[1]!.children).toEqual(['dashboard']);
   });
 });
