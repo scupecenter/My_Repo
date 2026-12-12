@@ -249,3 +249,32 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
   END LOOP;
 END $$;
+
+-- Data reset coverage (0152): the new tables are classified in data_reset_plan() (delete/sites, or keep
+-- for configuration/evidence) and the deleted ones are placed in the delete order of data_reset_core()
+-- (children before parents, before the sites). Both patches are idempotent: a table already classified is left alone.
+DO $$
+DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''support_case_events''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the baseline_entries anchor was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ', (''support_case_events'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_cases'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''support_sla_policies'', ''keep'', NULL, ''''''{}''''::text[]'')');
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    hit := hit + 1;
+    IF position('''support_case_events''' IN def) = 0 THEN
+    IF position('''baseline_entries''' IN def) > 0 THEN
+      EXECUTE replace(def, '''baseline_entries''', '''support_case_events'', ''support_cases'', ''baseline_entries''');
+    ELSE
+      RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found';
+    END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
+END $$;
