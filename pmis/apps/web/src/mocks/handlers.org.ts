@@ -32,21 +32,43 @@ const isActive = (id: string) => A().users.some((x) => uref(x).id === id && x.st
 const activeIds = () => A().users.filter((x) => x.status === 'active').map((x) => uref(x).id);
 
 // ------------------------------------------------------------------ messages
-const msgBody = (x: MockMsg) => ({ id: x.id, author: refOf(x.author), body: x.body, created_at: x.created_at });
+const memberIdsOf = (t: MockThreadRow) => t.members ?? [t.a, t.b];
+const msgBody = (x: MockMsg, t: MockThreadRow) => ({
+  id: x.id, author: refOf(x.author), body: x.deleted_at ? '' : x.body, created_at: x.created_at,
+  edited_at: x.edited_at ?? null, deleted: !!x.deleted_at, forwarded_from: x.forwarded_from ?? null,
+  attachments: x.atts ?? [], links: x.links ?? [],
+  read_by: memberIdsOf(t).filter((u) => u !== x.author && t.read[u] && t.read[u]! >= x.created_at).map((u) => ({ user: refOf(u), read_at: t.read[u]! })),
+});
+/** M2 (0.15.8057): channels are OFF until a System Admin turns them on; tests enable them with server.use. */
+const channelsFeaturesDefault = { enabled: false, max_members: 50, member_add: 'creator_admin' as const, allow_rename: true, allow_archive: true };
+const channelsFeaturesState = () => ({ ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), version: O().channelsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().channelsFeaturesUpdated?.at ?? null, updated_by: O().channelsFeaturesUpdated ? refOf(O().channelsFeaturesUpdated.by) : null });
+/** M1 default: the module is OFF until a System Admin turns it on; tests enable it with server.use. */
+const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true, max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'docx', 'txt'], allow_record_links: true, max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id' as const };
+const msgFeaturesState = () => {
+  const o = O();
+  const u = o.msgFeaturesUpdated;
+  return { ...msgFeaturesDefault, ...(o.msgFeatures ?? {}), version: o.msgFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: u?.at ?? null, updated_by: u?.by ? refOf(u.by) : null };
+};
 const lastOf = (t: MockThreadRow) => [t.original, ...t.replies].reduce((a, b) => (b.created_at >= a.created_at ? b : a));
 function threadBody(t: MockThreadRow, me: string): MessageThread {
   // Original first, replies newest first.
-  return { id: t.id, subject: t.subject, participants: [refOf(t.a), refOf(t.b)], original: msgBody(t.original), replies: [...t.replies].reverse().map(msgBody), last_read_at: t.read[me] ?? null };
+  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, muted: (t.mutedBy ?? []).includes(me), notify: (t.notifyBy ?? {})[me] ?? 'all', subject: t.subject, participants: memberIdsOf(t).map(refOf), original: msgBody(t.original, t), replies: [...t.replies].reverse().map((x) => msgBody(x, t)), last_read_at: t.read[me] ?? null };
 }
 const unreadIn = (t: MockThreadRow, me: string) => [t.original, ...t.replies].some((x) => x.author !== me && (!t.read[me] || x.created_at > t.read[me]!));
 function summary(t: MockThreadRow, me: string) {
-  const last = lastOf(t), other = t.a === me ? t.b : t.a;
-  return { id: t.id, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me) };
+  const last = lastOf(t), other = t.kind === 'channel' ? t.started_by : t.a === me ? t.b : t.a;
+  return { id: t.id, kind: t.kind ?? 'direct', archived: !!t.archived, member_count: memberIdsOf(t).length, subject: t.subject, other: refOf(other), started_by_me: t.started_by === me, last_message_at: last.created_at, last_message_preview: last.deleted_at ? '' : last.body.replace(/\s+/g, ' ').slice(0, 140), last_author: refOf(last.author), reply_count: t.replies.length, unread: unreadIn(t, me), last_deleted: !!last.deleted_at };
 }
-const mine = (me: string) => O().threads.filter((t) => t.a === me || t.b === me);
+const mine = (me: string) => O().threads.filter((t) => t.a === me || t.b === me || (t.members ?? []).includes(me));
 const thread = (id: string, me: string) => mine(me).find((t) => t.id === id);
 const lenOk = (s: unknown, max: number): s is string => typeof s === 'string' && s.trim().length >= 1 && s.length <= max;
-const canStart = (me: string, to: string) => isAdmin() || O().managers[me] === to || O().managers[to] === me;
+const canStart = (me: string, to: string) => isAdmin() || O().managers[me] === to || O().managers[to] === me || msgFeaturesState().enabled === true;
+const findMsg = (me: string, id: string) => { for (const t of mine(me)) { if (t.original.id === id) return { t, x: t.original }; const r = t.replies.find((y) => y.id === id); if (r) return { t, x: r }; } return null; };
+const takeExtras = (b: { attachment_ids?: string[]; links?: MockMsg['links'] }) => {
+  const atts = O().pendingAtts.filter((a) => (b.attachment_ids ?? []).includes(a.id));
+  O().pendingAtts = O().pendingAtts.filter((a) => !(b.attachment_ids ?? []).includes(a.id));
+  return { atts, links: b.links ?? [] };
+};
 
 // ------------------------------------------------------------------ announcements
 function resolve(a: AnnouncementAudience, sender: string): string[] {
@@ -147,7 +169,7 @@ export const orgHandlers = [
     return HttpResponse.json({
       manager: mgr && isActive(mgr) ? refOf(mgr) : null,
       reports: Object.entries(O().managers).filter(([id, m]) => m === me && isActive(id)).map(([id]) => refOf(id)).sort((a, b) => a.display_name.localeCompare(b.display_name)),
-      can_message_anyone: isAdmin(),
+      can_message_anyone: isAdmin(), open: msgFeaturesState().enabled === true,
     });
   }),
   http.get(`${B}/messages/threads`, ({ request }) => {
@@ -160,14 +182,14 @@ export const orgHandlers = [
   http.post(`${B}/messages/threads`, async ({ request }) => {
     const g = guard(); if (g) return g;
     const me = meId();
-    const b = (await request.json()) as { to_user_id?: string; subject?: string; body?: string };
+    const b = (await request.json()) as { to_user_id?: string; subject?: string; body?: string; attachment_ids?: string[]; links?: MockMsg['links'] };
     if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     if (!b.to_user_id || b.to_user_id === me || !isActive(b.to_user_id)) return bad('/to_user_id', 'invalid');
     if (!canStart(me, b.to_user_id)) return problem(403, 'action_forbidden', 'You may write to your manager and your reports only');
     const at = now(), t: MockThreadRow = {
       id: crypto.randomUUID(), subject: b.subject.trim(), a: me, b: b.to_user_id, started_by: me,
-      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at }, replies: [], read: { [me]: at, [b.to_user_id]: null },
+      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b) }, replies: [], read: { [me]: at, [b.to_user_id]: null },
     };
     O().threads.push(t); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
@@ -181,10 +203,11 @@ export const orgHandlers = [
     const g = guard(); if (g) return g;
     const me = meId(), t = thread(params.id as string, me);
     if (!t) return problem(404, 'not_found', 'Thread not found');
-    const b = (await request.json()) as { body?: string };
+    if (t.archived) return problem(422, 'archived', 'The channel is archived');
+    const b = (await request.json()) as { body?: string; attachment_ids?: string[]; links?: MockMsg['links'] };
     if (!lenOk(b.body, 5000)) return bad('/body', 'required');
     const at = now();
-    t.replies.push({ id: crypto.randomUUID(), author: me, body: b.body, created_at: at }); t.read[me] = at; save();
+    t.replies.push({ id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b) }); t.read[me] = at; save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
   }),
   http.post(`${B}/messages/threads/:id/read`, ({ params }) => {
@@ -193,6 +216,197 @@ export const orgHandlers = [
     if (!t) return problem(404, 'not_found', 'Thread not found');
     t.read[me] = now(); save();
     return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ---- M1 (0.15.8056): features, search, attachments, edit/delete/forward, per-message read
+  http.get(`${B}/messages/features`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(msgFeaturesState());
+  }),
+  http.get(`${B}/settings/messaging-features`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(msgFeaturesState());
+  }),
+  http.put(`${B}/settings/messaging-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().msgFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().msgFeatures = { ...msgFeaturesDefault, ...(O().msgFeatures ?? {}), ...(b.value ?? {}) };
+    O().msgFeaturesVersion = (O().msgFeaturesVersion ?? 1) + 1;
+    O().msgFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(msgFeaturesState());
+  }),
+  http.get(`${B}/messages/search`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), q = (new URL(request.url).searchParams.get('q') ?? '').trim().toLowerCase();
+    if (q.length < 2) return HttpResponse.json({ items: [] });
+    const items = mine(me).flatMap((t) => [t.original, ...t.replies].filter((x) => !x.deleted_at && x.body.toLowerCase().includes(q))
+      .map((x) => ({ message_id: x.id, thread_id: t.id, subject: t.subject, snippet: x.body.replace(/\s+/g, ' ').slice(0, 160), created_at: x.created_at, author: refOf(x.author) })))
+      .sort((a, b) => b.created_at.localeCompare(a.created_at)).slice(0, 50);
+    return HttpResponse.json({ items });
+  }),
+  http.post(`${B}/messages/uploads`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const fd = await request.formData(); const f = fd.get('file') as { name?: string; type?: string; size?: number } | null;
+    if (!f || typeof f.name !== 'string') return bad('/file', 'required');
+    const name = f.name || 'file', ext = name.includes('.') ? name.split('.').pop()!.toLowerCase() : '';
+    const a = { id: crypto.randomUUID(), original_name: name, ext, mime_type: f.type || 'application/octet-stream', size_bytes: f.size ?? 0 };
+    O().pendingAtts.push(a); save();
+    return HttpResponse.json(a, { status: 201 });
+  }),
+  http.get(`${B}/messages/attachments/:id/download`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const id = params.id as string;
+    const found = O().pendingAtts.find((a) => a.id === id) || mine(meId()).flatMap((t) => [t.original, ...t.replies]).flatMap((x) => x.atts ?? []).find((a) => a.id === id);
+    if (!found) return problem(404, 'not_found', 'Attachment not found');
+    return new HttpResponse('mock file bytes', { headers: { 'Content-Type': found.mime_type } });
+  }),
+  http.patch(`${B}/messages/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit) return problem(404, 'not_found', 'Message not found');
+    const b = (await request.json()) as { body?: string };
+    if (hit.x.author !== me || hit.x.deleted_at) return problem(403, 'action_forbidden', 'Not your message');
+    if (!lenOk(b.body, 5000)) return bad('/body', 'required');
+    hit.x.body = b.body; hit.x.edited_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.delete(`${B}/messages/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit) return problem(404, 'not_found', 'Message not found');
+    if (hit.x.author !== me) return problem(403, 'action_forbidden', 'Not your message');
+    hit.x.deleted_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/messages/:id/forward`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit) return problem(404, 'not_found', 'Message not found');
+    const b = (await request.json()) as { to_user_id?: string };
+    if (!b.to_user_id || b.to_user_id === me || !isActive(b.to_user_id)) return bad('/to_user_id', 'invalid');
+    const at = now(), t: MockThreadRow = {
+      id: crypto.randomUUID(), subject: `Fwd: ${hit.t.subject}`, a: me, b: b.to_user_id, started_by: me,
+      original: { id: crypto.randomUUID(), author: me, body: hit.x.body, created_at: at, forwarded_from: hit.x.id, atts: hit.x.atts, links: hit.x.links },
+      replies: [], read: { [me]: at, [b.to_user_id]: null },
+    };
+    O().threads.push(t); save();
+    return HttpResponse.json(threadBody(t, me), { status: 201 });
+  }),
+  http.post(`${B}/messages/:id/read`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit) return problem(404, 'not_found', 'Message not found');
+    hit.t.read[me] = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+
+  // ---- M2 (0.15.8057): channels
+  http.get(`${B}/messages/channels/features`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(channelsFeaturesState());
+  }),
+  http.get(`${B}/settings/channels-features`, () => {
+    const g = guard(); if (g) return g; // any signed-in user reads it; can_edit marks the admin right
+    return HttpResponse.json(channelsFeaturesState());
+  }),
+  http.put(`${B}/settings/channels-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().channelsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().channelsFeatures = { ...channelsFeaturesDefault, ...(O().channelsFeatures ?? {}), ...(b.value ?? {}) };
+    O().channelsFeaturesVersion = (O().channelsFeaturesVersion ?? 1) + 1;
+    O().channelsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(channelsFeaturesState());
+  }),
+  http.post(`${B}/messages/channels`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    if (!channelsFeaturesState().enabled) return problem(403, 'action_forbidden', 'Channels are off');
+    const b = (await request.json()) as { member_ids?: string[]; subject?: string; body?: string };
+    if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
+    if (!lenOk(b.body, 5000)) return bad('/body', 'required');
+    const ids = [...new Set(b.member_ids ?? [])].filter((id) => id !== me);
+    if (ids.length < 2) return bad('/member_ids', 'too_few', 'Pick at least two people');
+    if (ids.some((id) => !isActive(id))) return bad('/member_ids', 'invalid');
+    if (ids.length + 1 > (channelsFeaturesState().max_members ?? 50)) return bad('/member_ids', 'too_many');
+    const at = now(), members = [me, ...ids], t: MockThreadRow = {
+      id: crypto.randomUUID(), kind: 'channel', members, subject: b.subject.trim(), a: me, b: ids[0]!, started_by: me,
+      original: { id: crypto.randomUUID(), author: me, body: b.body, created_at: at, ...takeExtras(b) }, replies: [],
+      read: Object.fromEntries(members.map((m) => [m, m === me ? at : null])),
+    };
+    O().threads.push(t); save();
+    return HttpResponse.json(threadBody(t, me), { status: 201 });
+  }),
+  http.post(`${B}/messages/threads/:id/members`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(404, 'not_found', 'Channel not found');
+    if (!channelsFeaturesState().enabled) return problem(403, 'action_forbidden', 'Channels are off');
+    if (t.archived) return problem(422, 'archived', 'The channel is archived');
+    const b = (await request.json()) as { user_id?: string };
+    if (!b.user_id || !isActive(b.user_id)) return bad('/user_id', 'invalid');
+    if (memberIdsOf(t).includes(b.user_id)) return bad('/user_id', 'already_member');
+    if (memberIdsOf(t).length + 1 > (channelsFeaturesState().max_members ?? 50)) return bad('/user_id', 'too_many');
+    if (channelsFeaturesState().member_add !== 'any_member' && t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Only the creator and channels administrators may add members');
+    t.members = [...memberIdsOf(t), b.user_id]; t.read[b.user_id] = null; save();
+    return HttpResponse.json(threadBody(t, me), { status: 201 });
+  }),
+  http.delete(`${B}/messages/threads/:id/members/:userId`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(404, 'not_found', 'Channel not found');
+    if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Only the creator and channels administrators may remove members');
+    const uid = params.userId as string;
+    if (uid === t.started_by) return problem(422, 'creator_locked', 'The creator cannot be removed');
+    if (!memberIdsOf(t).includes(uid)) return problem(404, 'not_found', 'Not a member');
+    t.members = memberIdsOf(t).filter((m) => m !== uid); save();
+    return HttpResponse.json(threadBody(t, me));
+  }),
+  http.post(`${B}/messages/threads/:id/leave`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(422, 'not_a_channel', 'Not a channel');
+    t.members = memberIdsOf(t).filter((m) => m !== me); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.patch(`${B}/messages/threads/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(404, 'not_found', 'Channel not found');
+    if (!channelsFeaturesState().enabled || channelsFeaturesState().allow_rename === false) return problem(403, 'action_forbidden', 'Renaming is off');
+    if (t.archived) return problem(422, 'archived', 'The channel is archived');
+    if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Only the creator and channels administrators may rename');
+    const b = (await request.json()) as { subject?: string };
+    if (!lenOk(b.subject, 200)) return bad('/subject', 'required');
+    t.subject = b.subject.trim(); save();
+    return HttpResponse.json(threadBody(t, me));
+  }),
+  http.post(`${B}/messages/threads/:id/archive`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t || t.kind !== 'channel') return problem(404, 'not_found', 'Channel not found');
+    if (!channelsFeaturesState().enabled || channelsFeaturesState().allow_archive === false) return problem(403, 'action_forbidden', 'Archiving is off');
+    if (t.started_by !== me && !isAdmin()) return problem(403, 'action_forbidden', 'Only the creator and channels administrators may archive');
+    const b = (await request.json()) as { archived?: boolean };
+    t.archived = b.archived === true; save();
+    return HttpResponse.json(threadBody(t, me));
+  }),
+  http.put(`${B}/messages/threads/:id/prefs`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    const b = (await request.json()) as { muted?: boolean; notify?: 'all' | 'first_unread' };
+    t.mutedBy = b.muted ? [...new Set([...(t.mutedBy ?? []), me])] : (t.mutedBy ?? []).filter((m) => m !== me);
+    if (b.notify) t.notifyBy = { ...(t.notifyBy ?? {}), [me]: b.notify };
+    save();
+    return HttpResponse.json(threadBody(t, me));
   }),
 
   // ---- announcements

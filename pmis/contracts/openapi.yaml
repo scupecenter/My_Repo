@@ -26,6 +26,7 @@ info:
     - 0.15.8073 (2026-12-05): Media gallery thumbnail rate override (AH-1, migration 8073, mirror `db/sql/8073_media_thumb_rate_override.sql`). Additive. `GET`/`PUT /media/settings` thumbnails take `rate_per_min` (0 to 2000, default 0): 0 keeps the system limit `media.thumbnails_per_minute`, 1 to 2000 replaces it for this gallery. No new settings key.
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
+    - 0.15.4256 (2026-12-05): FT-10, @mentions and file attachments in Connect Chat (migration 4256, mirror `db/sql/4256_chat_mentions_attachments.sql`; plan `docs/plans/2026-12-05-ft10-chat-mentions-attachments.md`). Additive. A message carries `mention_user_ids` (at most 20) and `attachment_ids` (at most 10) on start and reply: `@1234` employee-ID tokens in the body plus explicit ids resolve through the comment mention machinery to the thread's participants only, are stored on the message row, and notify each mentioned participant with the existing kind `mention` and a link to the thread. Files upload first (`POST /messages/attachments` staged, or `POST /messages/threads/{thread_id}/attachments` for a thread) through the object store — clamd scan before storing, magic-bytes sniff, 25 MB per file — and are linked to the message atomically inside `msg_start` / `msg_reply`; `GET /messages/threads/{thread_id}/attachments/{attachment_id}` downloads a linked file for participants. Messages stay append-only; the old `msg_start` / `msg_reply` signatures stay as wrappers. Voice notes are NOT built here: open PR #2003 already covers them. New table `message_attachments` (participant-only RLS).
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
     - 0.15.4216 (2026-12-05, G10): generic ready notices (migration 4216, mirror `db/sql/4216_ready_notify_generic.sql`). Additive. New `GET`/`PUT /settings/ready-notify` (the setting `registers.ready_notify`: source register, optional field condition, target register; If-Match, reason, audited). The hard-coded Procurement-HLC notice is the seeded first rule (on); proposals for warehouse, quality, dismantle and issues are seeded off. The notices go to the Matrix entry holders of the target register with the kind `register_assigned`; no new trigger, table, grant, role or permission. Five derive rules for invoices, meetings and contract_boq are proposed and seeded off.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
@@ -81,6 +82,11 @@ info:
     - 0.15.1502 (2026-11-29): Offline register entry in Field mode (migration 1502, mirror `db/sql/1502_field_registers.sql`). Additive. `ui.features` gains the section `field_registers` {keys} (default none). No endpoint change, no permission change: a queued entry is sent through the normal register record endpoints.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
+    - 0.15.2893 (2026-12-02): MSG-1 GAP-4, per-thread notify level (migration 2893, mirror `db/sql/2893_msg_notify_level.sql`; plan `docs/plans/2026-12-02-msg1-gap4-notify-level.md`). Additive, personal. `message_thread_prefs` gains `notify` (all default, or first_unread); `PUT /messages/threads/{thread_id}/prefs` takes an optional `notify` (not sent = the current level is kept) and `MessageThread` gains `notify`. With first_unread, `msg_reply` skips the reply notification to a member who already has an unread notification that links the thread. No new table, permission key, role or grant; the existing door `msg_set_thread_pref` takes a fourth, optional argument.
+    - 0.15.2110 (2026-12-02): M2 of the communication program, channels in Connect (migration 2110, mirror `db/sql/2110_msg_channels.sql`; plan `docs/plans/2026-12-02-m2-connect-channels.md`). Additive and OFF by default: the guarded setting `channels.features` (Settings > Connect > Channels) turns it on; while off, no channel can be created or changed and existing channels stay replyable until archived. A channel is a `message_thread` with `kind` = channel (3 to `max_members` members; the same messages, attachments, links, edit/delete, read state and search as a direct thread). New: `POST /messages/channels` (`startMessageChannel`: me plus at least 2 other active users; every member is notified), `POST`/`DELETE /messages/threads/{thread_id}/members[/{user_id}]` (`addChannelMember`/`removeChannelMember`: the creator or a holder of `channels.admin`; with `member_add` = any_member every member may add; a removed or left member loses access at once and the creator cannot be removed), `POST /messages/threads/{thread_id}/leave` (`leaveChannel`), `PATCH /messages/threads/{thread_id}` (`renameChannel`, while `allow_rename`), `POST /messages/threads/{thread_id}/archive` (`archiveChannel`, while `allow_archive`; an archived channel is read only), `PUT /messages/threads/{thread_id}/prefs` (`setThreadPrefs`: mute a thread for me, `message_thread_prefs`, skipped by reply notifications), `GET /messages/channels/features` (the switches) and `GET`/`PUT /settings/channels-features` (same door shape as messaging: reason, If-Match, step-up, audited `channels_features_update`; the PUT merges the sent keys). `MessageThread` gains `kind`, `archived` and `muted`; `MessageThreadSummary` gains `kind`, `archived` and `member_count`; the thread list shows channels once each with the creator as `other`. Membership changes are audited. One new permission key, seeded to System Admin only: `channels.admin` (owner decision 2026-12-02); no role and no other grant.
+    - 0.15.2100 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 2100, mirror `db/sql/2100_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
+    - 0.15.8057 (2026-12-02): M2 of the communication program, channels in Connect (migration 8057, mirror `db/sql/8057_msg_channels.sql`; plan `docs/plans/2026-12-02-m2-connect-channels.md`). Additive and OFF by default: the guarded setting `channels.features` (Settings > Connect > Channels) turns it on; while off, no channel can be created or changed and existing channels stay replyable until archived. A channel is a `message_thread` with `kind` = channel (3 to `max_members` members; the same messages, attachments, links, edit/delete, read state and search as a direct thread). New: `POST /messages/channels` (`startMessageChannel`: me plus at least 2 other active users; every member is notified), `POST`/`DELETE /messages/threads/{thread_id}/members[/{user_id}]` (`addChannelMember`/`removeChannelMember`: the creator or a holder of `channels.admin`; with `member_add` = any_member every member may add; a removed or left member loses access at once and the creator cannot be removed), `POST /messages/threads/{thread_id}/leave` (`leaveChannel`), `PATCH /messages/threads/{thread_id}` (`renameChannel`, while `allow_rename`), `POST /messages/threads/{thread_id}/archive` (`archiveChannel`, while `allow_archive`; an archived channel is read only), `PUT /messages/threads/{thread_id}/prefs` (`setThreadPrefs`: mute a thread for me, `message_thread_prefs`, skipped by reply notifications), `GET /messages/channels/features` (the switches) and `GET`/`PUT /settings/channels-features` (same door shape as messaging: reason, If-Match, step-up, audited `channels_features_update`; the PUT merges the sent keys). `MessageThread` gains `kind`, `archived` and `muted`; `MessageThreadSummary` gains `kind`, `archived` and `member_count`; the thread list shows channels once each with the creator as `other`. Membership changes are audited. One new permission key, seeded to System Admin only: `channels.admin` (owner decision 2026-12-02); no role and no other grant.
+    - 0.15.8056 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 8056, mirror `db/sql/8056_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
@@ -2296,6 +2302,30 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MessageContacts' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/attachments:
+    post:
+      tags: [messages]
+      operationId: uploadStagedChatAttachment
+      summary: Stage a file for the first message of a thread not yet started
+      description: Multipart `file` (25 MB at most; the magic-bytes sniff refuses executables, scripts, archives, macros and unknown types — and it knows no audio format, so a voice file cannot arrive here; voice notes are open PR #2003). The bytes go through the object store, which scans with clamd before storing. The file is linked when the thread starts with `attachment_ids`; until then it is visible to nobody.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Staged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageAttachment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/threads:
     get:
       tags: [messages]
@@ -2337,6 +2367,9 @@ paths:
                 to_user_id: { type: string, format: uuid }
                 subject: { type: string, minLength: 1, maxLength: 200 }
                 body: { type: string, minLength: 1, maxLength: 5000 }
+                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, description: 'Files staged by POST /messages/attachments, linked to the first message.', items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
         '201':
           description: Created.
@@ -2362,6 +2395,32 @@ paths:
               schema: { $ref: '#/components/schemas/MessageThread' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      tags: [messages]
+      operationId: renameChannel
+      summary: Rename a channel
+      description: '0.15.8057. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.'
+      x-db-path: msg_channel_rename
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [subject]
+              properties:
+                subject: { type: string, minLength: 1, maxLength: 200 }
+      responses:
+        '200':
+          description: The renamed channel.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /messages/threads/{thread_id}/replies:
     parameters:
       - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
@@ -2380,6 +2439,9 @@ paths:
               required: [body]
               properties:
                 body: { type: string, minLength: 1, maxLength: 5000 }
+                mention_user_ids: { type: array, maxItems: 20, description: 'Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept.', items: { type: string, format: uuid } }
+                attachment_ids: { type: array, maxItems: 10, description: 'Files uploaded by POST .../attachments, linked to this reply.', items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' }, description: '0.15.8056: record chips (open messaging only).' }
       responses:
         '201':
           description: The thread with the new reply first among the replies.
@@ -2401,8 +2463,458 @@ paths:
         '204': { description: 'Marked.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /messages/threads/{thread_id}/attachments:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: uploadChatAttachment
+      summary: Upload a file for this thread
+      description: Multipart `file` (25 MB at most; same sniff and clamd scan as the staged upload). The file is linked when the next message sends with `attachment_ids`.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Uploaded.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageAttachment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/attachments/{attachment_id}:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: attachment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: downloadChatAttachment
+      summary: Download a linked attachment of this thread
+      description: Participants only; a staged (unlinked) file is not downloadable.
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+  # ------------------------------------------------------------------ channels in Connect (0.15.8057, M2)
+  /messages/channels:
+    post:
+      tags: [messages]
+      operationId: startMessageChannel
+      summary: Start a channel with at least two other people
+      description: '0.15.8057. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.'
+      x-db-path: msg_start_channel
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [member_ids, subject, body]
+              properties:
+                member_ids: { type: array, minItems: 2, maxItems: 500, items: { type: string, format: uuid } }
+                subject: { type: string, minLength: 1, maxLength: 200 }
+                body: { type: string, minLength: 1, maxLength: 5000 }
+                attachment_ids: { type: array, maxItems: 10, items: { type: string, format: uuid } }
+                links: { type: array, maxItems: 10, items: { $ref: '#/components/schemas/MessageLinkInput' } }
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/channels/features:
+    get:
+      tags: [messages]
+      operationId: getChannelsFeatures
+      summary: The channels switch and its options
+      description: '0.15.8057. Any signed-in user reads it.'
+      x-db-path: channels_features
+      responses:
+        '200':
+          description: The options in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/threads/{thread_id}/members:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: addChannelMember
+      summary: Add a member to a channel
+      description: '0.15.8057. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.'
+      x-db-path: msg_channel_add
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [user_id]
+              properties:
+                user_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The channel with the member added.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/members/{user_id}:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+      - { name: user_id, in: path, required: true, schema: { type: string, format: uuid } }
+    delete:
+      tags: [messages]
+      operationId: removeChannelMember
+      summary: Remove a member from a channel
+      description: '0.15.8057. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.'
+      x-db-path: msg_channel_remove
+      responses:
+        '200':
+          description: The channel with the member removed.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/leave:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: leaveChannel
+      summary: Leave a channel myself
+      description: '0.15.8057. Access ends at once; a re-add restores the history.'
+      x-db-path: msg_leave_thread
+      responses:
+        '204': { description: 'Left.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/archive:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: archiveChannel
+      summary: Archive or restore a channel
+      description: '0.15.8057. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.'
+      x-db-path: msg_channel_archive
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [archived]
+              properties:
+                archived: { type: boolean }
+      responses:
+        '200':
+          description: The channel with the new archived state.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/threads/{thread_id}/prefs:
+    parameters:
+      - { name: thread_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messages]
+      operationId: setThreadPrefs
+      summary: Mute a thread for me (optionally until a time) and set my notify level
+      description: '0.15.2893. My own row in `message_thread_prefs`; muted members are skipped by reply notifications. `notify` = first_unread also skips reply notifications while an unread notification of the thread is already waiting; when `notify` is not sent the current level is kept.'
+      x-db-path: msg_set_thread_pref
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [muted]
+              properties:
+                muted: { type: boolean }
+                muted_until: { type: [string, 'null'], format: date-time }
+                notify: { type: string, enum: [all, first_unread], description: '0.15.2893: all (default) notifies on every reply; first_unread notifies only until an unread notification of the thread is waiting.' }
+      responses:
+        '200':
+          description: The thread with my new preference.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  # ------------------------------------------------------------------ open messaging "Connect" (0.15.8056, M1)
+  /messages/features:
+    get:
+      tags: [messages]
+      operationId: getMessagingFeatures
+      summary: The open-messaging switch and its options, for the composer
+      description: '0.15.8056. Any signed-in user reads it; `can_edit` says whether the caller may change it in Settings > Connect.'
+      x-db-path: messaging_features_state
+      responses:
+        '200':
+          description: The options in force (with version, updated_at, updated_by, can_edit).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagingFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/search:
+    get:
+      tags: [messages]
+      operationId: searchMessages
+      summary: Comms search over the messages of my threads
+      description: '0.15.8056. Row-level security keeps the result inside the caller''s threads; deleted messages never match. At least 2 characters; at most 50 hits, newest first.'
+      parameters:
+        - { name: q, in: query, required: true, schema: { type: string, minLength: 2 } }
+      responses:
+        '200':
+          description: Hits.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/MessageSearchHit' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /messages/uploads:
+    post:
+      tags: [messages]
+      operationId: uploadMessageAttachment
+      summary: Upload one file for a later message
+      description: '0.15.8056. Multipart field `file`. The file waits unclaimed until a send names it in `attachment_ids`; type and size come from the messaging settings. The encrypted store and its virus-scan quarantine apply.'
+      x-db-path: msg_attachment_register
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
+      responses:
+        '201':
+          description: Registered.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageAttachment' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '413': { $ref: '#/components/responses/PayloadTooLarge' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/attachments/{attachment_id}/download:
+    parameters:
+      - { name: attachment_id, in: path, required: true, schema: { type: string, format: uuid } }
+    get:
+      tags: [messages]
+      operationId: downloadMessageAttachment
+      summary: Download a message attachment (participants only, audited)
+      description: '0.15.8056. 409 `file_pending_scan` while the virus rescan runs; an infected file answers 404.'
+      x-db-path: msg_attachment_open
+      responses:
+        '200':
+          description: The file.
+          content:
+            application/octet-stream:
+              schema: { type: string, format: binary }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /messages/{message_id}:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    patch:
+      tags: [messages]
+      operationId: editMessage
+      summary: Edit my message inside the edit window
+      description: '0.15.8056. The author only, while `allow_edit` and inside `edit_window_minutes`; the replaced text is kept in `message_versions` and the edit is audited. 403 when off, not the author or not a participant; 422 when the window has closed or the message was deleted.'
+      x-db-path: msg_edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [body]
+              properties:
+                body: { type: string, minLength: 1, maxLength: 5000 }
+      responses:
+        '204': { description: 'Edited.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: deleteMessage
+      summary: Delete my message inside the delete window (a tombstone stays)
+      description: '0.15.8056. The author only, while `allow_delete` and inside `delete_window_minutes`; the text leaves the messages table, the last version stays in `message_versions`, attachments unlink from view and the delete is audited.'
+      x-db-path: msg_delete
+      responses:
+        '204': { description: 'Deleted (tombstone).' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/{message_id}/forward:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: forwardMessage
+      summary: Forward a message to another user
+      description: '0.15.8056. A participant copies the message (text, attachments) into the direct thread with `to_user_id`, started when needed; the copy is marked `forwarded_from`. While `allow_forward` is on.'
+      x-db-path: msg_forward
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [to_user_id]
+              properties:
+                to_user_id: { type: string, format: uuid }
+      responses:
+        '201':
+          description: The thread holding the forwarded copy.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageThread' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/{message_id}/read:
+    parameters:
+      - { name: message_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [messages]
+      operationId: markMessageRead
+      summary: Stamp one message read by me
+      x-db-path: msg_mark_message_read
+      responses:
+        '204': { description: 'Marked.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/messaging-features:
+    get:
+      tags: [settings]
+      operationId: getMessagingFeaturesSettings
+      summary: Settings > Connect - the messaging options
+      description: '0.15.8056. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`.'
+      x-db-path: messaging_features_state
+      responses:
+        '200':
+          description: The options in force. ETag carries the version for If-Match.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagingFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setMessagingFeaturesSettings
+      summary: Settings > Connect - change the messaging options
+      description: '0.15.8056. A System Admin or an all-regions delegate of `admin.settings`; step-up, a reason, If-Match; audited `messaging_features_update`. The body merges: only the sent keys change.'
+      x-db-path: admin_set_messaging_features
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                value: { $ref: '#/components/schemas/MessagingFeatures' }
+      responses:
+        '200':
+          description: The options in force after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessagingFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 
   # ------------------------------------------------------------------ announcements (0.4.0)
+  /settings/channels-features:
+    get:
+      tags: [settings]
+      operationId: getChannelsFeaturesSettings
+      summary: The channels switches (Settings > Connect > Channels)
+      description: '0.15.8057. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.'
+      x-db-path: channels_features_state
+      responses:
+        '200':
+          description: The channels switches in force, with version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setChannelsFeaturesSettings
+      summary: Change the channels switches
+      description: '0.15.8057. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_set_channels_features
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                value: { $ref: '#/components/schemas/ChannelFeatures' }
+      responses:
+        '200':
+          description: The channels switches in force after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChannelFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /announcements:
     get:
       tags: [announcements]
@@ -34069,11 +34581,12 @@ components:
         name_ar: { type: [string, 'null'] }
     MessageContacts:
       type: object
-      required: [manager, reports, can_message_anyone]
+      required: [manager, reports, can_message_anyone, open]
       properties:
         manager: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         reports: { type: array, items: { $ref: '#/components/schemas/UserRef' } }
         can_message_anyone: { type: boolean }
+        open: { type: boolean, description: '0.15.8056: open messaging is on (D1) - pick any registered user with `GET /users/picker`.' }
     MessageThreadSummary:
       type: object
       required: [id, subject, other, last_message_at, unread]
@@ -34087,14 +34600,112 @@ components:
         last_author: { $ref: '#/components/schemas/UserRef' }
         reply_count: { type: integer }
         unread: { type: boolean }
+        last_deleted: { type: boolean, description: '0.15.8056: the newest message was deleted (tombstone); the preview is empty.' }
+    MessageAttachment:
+      type: object
+      required: [id, original_name, ext, mime_type, size_bytes]
+      properties:
+        id: { type: string, format: uuid }
+        original_name: { type: string }
+        ext: { type: string }
+        mime_type: { type: string }
+        size_bytes: { type: integer }
+    MessageLink:
+      type: object
+      required: [kind, label]
+      properties:
+        kind: { type: string, enum: [site, register, record] }
+        label: { type: string, description: 'A snapshot taken at send time (a site code, register key or record id), not a live join.' }
+        site_id: { type: string, format: uuid }
+        register_key: { type: string }
+        entity_id: { type: string }
+    MessageLinkInput:
+      type: object
+      additionalProperties: false
+      required: [kind]
+      properties:
+        kind: { type: string, enum: [site, register, record] }
+        site_id: { type: string, format: uuid, description: 'kind site.' }
+        register_key: { type: string, description: 'kind register or record.' }
+        entity_id: { type: string, description: 'kind record.' }
+    MessageRead:
+      type: object
+      required: [user, read_at]
+      properties:
+        user: { $ref: '#/components/schemas/UserRef' }
+        read_at: { type: string, format: date-time }
     MessageItem:
       type: object
       required: [id, author, body, created_at]
       properties:
         id: { type: string, format: uuid }
         author: { $ref: '#/components/schemas/UserRef' }
-        body: { type: string }
+        body: { type: string, description: 'Empty when the message was deleted (0.15.8056).' }
         created_at: { type: string, format: date-time }
+        edited_at: { type: [string, 'null'], format: date-time, description: '0.15.8056.' }
+        deleted: { type: boolean, description: '0.15.8056: a tombstone.' }
+        forwarded_from: { type: [string, 'null'], format: uuid, description: '0.15.8056: the message this one forwards.' }
+        attachments: { type: array, items: { $ref: '#/components/schemas/MessageAttachment' }, description: '0.15.8056.' }
+        links: { type: array, items: { $ref: '#/components/schemas/MessageLink' }, description: '0.15.8056.' }
+        read_by: { type: array, items: { $ref: '#/components/schemas/MessageRead' }, description: '0.15.8056; only when the show_read_state option is on.' }
+        mentions: { type: array, description: 'The participants this message mentions, as user refs.', items: { $ref: '#/components/schemas/UserRef' } }
+    MessagingFeatures:
+      type: object
+      additionalProperties: false
+      description: '0.15.8056. Every key optional in a write (merged); all present in a read.'
+      properties:
+        enabled: { type: boolean, description: 'Master switch; off = the direct-manager messaging of 0.4.0.' }
+        allow_edit: { type: boolean }
+        edit_window_minutes: { type: integer, minimum: 1 }
+        allow_delete: { type: boolean }
+        delete_window_minutes: { type: integer, minimum: 1 }
+        allow_forward: { type: boolean }
+        max_body_length: { type: integer, minimum: 1 }
+        max_attachments_per_message: { type: integer, minimum: 1 }
+        max_attachment_size_mb: { type: integer, minimum: 1 }
+        allowed_attachment_types: { type: array, minItems: 1, maxItems: 40, items: { type: string, pattern: '^[a-z0-9]{1,10}$' } }
+        allow_record_links: { type: boolean }
+        max_record_links: { type: integer, minimum: 1 }
+        show_read_state: { type: boolean }
+        recipient_id_display: { type: string, enum: [employee_id, email], description: 'What the recipient picker shows next to the name (D1).' }
+    MessagingFeaturesState:
+      allOf:
+        - $ref: '#/components/schemas/MessagingFeatures'
+        - type: object
+          required: [version, can_edit]
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    ChannelFeatures:
+      type: object
+      description: '0.15.8057 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived.'
+      properties:
+        enabled: { type: boolean }
+        max_members: { type: integer, minimum: 3, maximum: 500, description: 'Including the creator.' }
+        member_add: { type: string, enum: [creator_admin, any_member], description: 'Who may add members: only the creator and `channels.admin` holders, or every member.' }
+        allow_rename: { type: boolean }
+        allow_archive: { type: boolean }
+    ChannelFeaturesState:
+      allOf:
+        - $ref: '#/components/schemas/ChannelFeatures'
+        - type: object
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean }
+    MessageSearchHit:
+      type: object
+      required: [message_id, thread_id, subject, snippet, created_at, author]
+      properties:
+        message_id: { type: string, format: uuid }
+        thread_id: { type: string, format: uuid }
+        subject: { type: string }
+        snippet: { type: string }
+        created_at: { type: string, format: date-time }
+        author: { $ref: '#/components/schemas/UserRef' }
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]
@@ -34105,6 +34716,7 @@ components:
         original: { $ref: '#/components/schemas/MessageItem' }
         replies: { type: array, description: 'Newest first.', items: { $ref: '#/components/schemas/MessageItem' } }
         last_read_at: { type: [string, 'null'], format: date-time, description: 'My last read time; replies after it are new.' }
+        notify: { type: string, enum: [all, first_unread], description: '0.15.2893: my notify level on the thread (default all).' }
     AnnouncementAudience:
       type: object
       additionalProperties: false
@@ -43130,7 +43742,7 @@ components:
     # ---------------------------------------------------------- notifications and logs
     NotificationKind:
       type: string
-      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule]
+      enum: [task_assigned, task_returned, task_approved, approval_due, reassigned, absence_alert, idle_task_alert, no_holder, holiday_tentative, delegation, mfa_exemption, template_updated, import_batch, system, mention, followed_change, task_rejected, no_eligible_holder, register_assigned, register_rejected, gate_closed_again, sla_negative_duration, email_change_requested, email_change_decided, security_alert, snag_raised, snag_review, snag_rejected, snag_closed, levels_converted, permit_transferred, phone_change_requested, phone_change_decided, security_notice, site_region_moved, assignment_request, data_reset_request, triage_decision, alert_rule, message_received]
     Notification:
       type: object
       required: [id, kind, title, created_at, read_at]
