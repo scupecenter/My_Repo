@@ -11606,7 +11606,7 @@
     "kind_state_changed": "Record state changed",
     "kind_date_reached": "A date field reached",
     "kind_record_idle": "Record idle",
-    "kind_weekly_status_missing": "Weekly status missing",
+    "kind_weekly_status_missing": "Weekly status missing", "kind_pmo_event": "Project event", "event": "Project event", "event_gate_decided": "Gate decided", "event_demand_accepted": "Demand accepted", "when_pmo": "When a project event happens: {{event}}", "aud_explicit": "The people the event names",
     "register": "Register",
     "to": "Changed to",
     "state_submitted": "submitted",

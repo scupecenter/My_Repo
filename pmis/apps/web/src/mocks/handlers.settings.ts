@@ -69,10 +69,11 @@ const AUTOMATION_FLOWS: AutomationFlowRow[] = [
   },
 ];
 const AUTOMATION_CATALOGUE = {
-  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }],
+  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event', 'project_id', 'portfolio_id'] }],
   states: ['submitted', 'in_review', 'approved', 'returned'],
   record_states: ['entry', 'in_review', 'in_approval', 'approved'],
-  audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder'],
+  audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
+  pmo_events: ['gate_decided', 'demand_accepted'],
   action_types: ['notify', 'link_proposal', 'pm_draft'],
   registers: [{ register_key: 'issues', name_en: 'Issue Log', name_ar: 'سجل البلاغات', module_key: 'sites' }],
   date_fields: [{ register_key: 'issues', code: 'target_date', label_en: 'Target Date', label_ar: 'التاريخ المستهدف' }],

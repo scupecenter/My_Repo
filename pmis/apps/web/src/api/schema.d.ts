@@ -26584,7 +26584,8 @@ export interface components {
                 }[];
                 states: ("submitted" | "in_review" | "approved" | "returned")[];
                 record_states: ("entry" | "in_review" | "in_approval" | "approved")[];
-                audiences: ("system_admin" | "module" | "group" | "role" | "ball_holder")[];
+                audiences: ("system_admin" | "module" | "group" | "role" | "ball_holder" | "explicit")[];
+            pmo_events: ("gate_decided" | "demand_accepted")[];
                 action_types: ("notify" | "link_proposal" | "pm_draft")[];
                 registers: {
                     register_key: string;

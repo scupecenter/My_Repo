@@ -11711,7 +11711,7 @@
     "kind_state_changed": "تغيّرت حالة سجل",
     "kind_date_reached": "بلغ حقل تاريخ موعده",
     "kind_record_idle": "سجل بلا حركة",
-    "kind_weekly_status_missing": "تحديث أسبوعي مفقود",
+    "kind_weekly_status_missing": "تحديث أسبوعي مفقود", "kind_pmo_event": "حدث مشروع", "event": "حدث المشروع", "event_gate_decided": "صدر قرار بوابة", "event_demand_accepted": "قُبل طلب", "when_pmo": "عند حدوث حدث مشروع: {{event}}", "aud_explicit": "الأشخاص الذين يسميهم الحدث",
     "register": "السجل",
     "to": "تغيّرت إلى",
     "state_submitted": "مُسلَّم",

@@ -29,6 +29,7 @@ interface Form {
   days_before: string;
   days_after: string;
   state: string;
+  event: string;
   days: string;
   conditions: string;
   notify: boolean;
@@ -49,7 +50,7 @@ interface Form {
 }
 
 const EMPTY: Form = {
-  id: null, version: 0, code: '', name_en: '', name_ar: '', kind: 'state_changed', register_key: '', to: ['approved'], date_field: '', days_before: '7', days_after: '', state: 'entry', days: '7', conditions: '',
+  id: null, version: 0, code: '', name_en: '', name_ar: '', kind: 'state_changed', register_key: '', to: ['approved'], date_field: '', days_before: '7', days_after: '', state: 'entry', days: '7', event: 'gate_decided', conditions: '',
   notify: true, audience: 'system_admin', module: '', group_id: '', role: '', n_title_en: '', n_title_ar: '', n_body_en: '', n_body_ar: '', n_link: '',
   linkProposal: false, link_trigger_id: '', pmDraft: false, schedule_id: '', enabled: false,
 };
@@ -68,7 +69,7 @@ const toForm = (r: AutomationFlow): Form => {
     kind: String(t.kind ?? 'state_changed'), register_key: String(t.register_key ?? ''),
     to: Array.isArray(t.to) ? (t.to as unknown[]).map(String) : [],
     date_field: String(t.date_field ?? ''), days_before: t.days_before === undefined ? '' : String(t.days_before), days_after: t.days_after === undefined ? '' : String(t.days_after),
-    state: String(t.state ?? 'entry'), days: String(t.days ?? '7'),
+    state: String(t.state ?? 'entry'), days: String(t.days ?? '7'), event: String(t.event ?? 'gate_decided'),
     conditions: r.conditions ? JSON.stringify(r.conditions, null, 2) : '',
     notify: n !== undefined, audience: String(au.type ?? 'system_admin'), module: String(au.module ?? ''), group_id: String(au.group_id ?? ''), role: String(au.role ?? ''),
     n_title_en: String(n?.title_en ?? ''), n_title_ar: String(n?.title_ar ?? ''), n_body_en: String(n?.body_en ?? ''), n_body_ar: String(n?.body_ar ?? ''), n_link: String(n?.link ?? ''),
@@ -89,6 +90,7 @@ const toBody = (f: Form): AutomationFlowInput | null => {
   const trigger: Record<string, unknown> = f.kind === 'state_changed' ? { kind: f.kind, register_key: f.register_key, to: f.to }
     : f.kind === 'date_reached' ? { kind: f.kind, register_key: f.register_key, date_field: f.date_field, ...(f.days_before.trim() !== '' ? { days_before: Number(f.days_before) } : {}), ...(f.days_after.trim() !== '' ? { days_after: Number(f.days_after) } : {}) }
     : f.kind === 'record_idle' ? { kind: f.kind, register_key: f.register_key, state: f.state, days: Number(f.days) }
+    : f.kind === 'pmo_event' ? { kind: f.kind, event: f.event }
     : { kind: f.kind };
   const actions: Record<string, unknown>[] = [];
   if (f.notify) {
@@ -160,6 +162,7 @@ export function AutomationFlows() {
     if (kind === 'state_changed') return t('automationFlows.when_state', { register: regName(String(p.register_key ?? '')), to: Array.isArray(p.to) ? (p.to as unknown[]).map((x) => t(`automationFlows.state_${String(x)}`)).join(', ') : '' });
     if (kind === 'date_reached') return t('automationFlows.when_date', { register: regName(String(p.register_key ?? '')), field: String(p.date_field ?? ''), before: String(p.days_before ?? ''), after: String(p.days_after ?? '') });
     if (kind === 'record_idle') return t('automationFlows.when_idle', { register: regName(String(p.register_key ?? '')), state: String(p.state ?? ''), days: String(p.days ?? '') });
+    if (kind === 'pmo_event') return t('automationFlows.when_pmo', { event: t(`automationFlows.event_${String(p.event ?? 'gate_decided')}`) });
     return t('automationFlows.when_weekly');
   };
   const then = (r: AutomationFlow) => (r.actions as Record<string, unknown>[]).map((a) => {
@@ -169,7 +172,7 @@ export function AutomationFlows() {
   }).join(' · ');
   const condBad = v !== null && parseConditions(v.conditions) === undefined;
   const bad = !v || v.code.trim().length < 2 || v.name_en.trim() === '' || v.name_ar.trim() === '' || condBad
-    || (v.kind !== 'weekly_status_missing' && v.register_key === '')
+    || (v.kind !== 'weekly_status_missing' && v.kind !== 'pmo_event' && v.register_key === '')
     || (v.kind === 'state_changed' && v.to.length === 0)
     || (v.kind === 'date_reached' && (v.date_field === '' || (v.days_before.trim() === '' && v.days_after.trim() === '') || (v.days_before.trim() !== '' && (!/^[0-9]+$/.test(v.days_before) || Number(v.days_before) > 365)) || (v.days_after.trim() !== '' && (!/^[0-9]+$/.test(v.days_after) || Number(v.days_after) > 365))))
     || (v.kind === 'record_idle' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 3650))
@@ -177,7 +180,8 @@ export function AutomationFlows() {
     || (v.notify && (v.n_title_en.trim() === '' || v.n_title_ar.trim() === '' || v.n_body_en.trim() === '' || v.n_body_ar.trim() === '' || (v.audience === 'module' && v.module === '') || (v.audience === 'group' && v.group_id === '') || (v.audience === 'role' && v.role === '')))
     || (v.linkProposal && v.link_trigger_id === '')
     || (v.pmDraft && v.schedule_id === '')
-    || (v.kind === 'weekly_status_missing' && (v.linkProposal || (v.notify && v.audience === 'ball_holder')));
+    || ((v.kind === 'weekly_status_missing' || v.kind === 'pmo_event') && (v.linkProposal || v.pmDraft || (v.notify && v.audience === 'ball_holder')))
+    || (v.kind !== 'pmo_event' && v.notify && v.audience === 'explicit');
   const fe = (p: string) => errs[p] ? <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p> : null;
   const save = (reason: string) => {
     if (!v) return;
@@ -254,7 +258,7 @@ export function AutomationFlows() {
                 {catalogue.triggers.map((k) => <option key={k.kind} value={k.kind}>{t(`automationFlows.kind_${k.kind}`)}</option>)}
               </select></label>
           </div>
-          {v.kind !== 'weekly_status_missing' && (
+          {v.kind !== 'weekly_status_missing' && v.kind !== 'pmo_event' && (
             <label className="block text-sm font-semibold">{t('automationFlows.register')}
               <select className="input mt-1 font-normal" data-testid="am-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, date_field: '' })}>
                 <option value="">{t('registers.choose')}</option>
@@ -295,7 +299,13 @@ export function AutomationFlows() {
                 <input type="number" min={1} max={3650} className="input mt-1 w-28 font-normal" data-testid="am-days" value={v.days} onChange={(e) => setF({ ...v, days: e.target.value })} /></label>
             </div>
           )}
-          {v.kind !== 'weekly_status_missing' && (
+          {v.kind === 'pmo_event' && (
+            <label className="block text-sm font-semibold">{t('automationFlows.event')}
+              <select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
+                {(catalogue.pmo_events ?? ['gate_decided', 'demand_accepted']).map((e) => <option key={e} value={e}>{t(`automationFlows.event_${e}`)}</option>)}
+              </select></label>
+          )}
+          {v.kind !== 'weekly_status_missing' && v.kind !== 'pmo_event' && (
             <label className="block text-sm font-semibold">{t('automationFlows.conditions')}
               <textarea className="input mt-1 font-mono text-xs font-normal" rows={3} data-testid="am-conditions" dir="ltr" placeholder='{"op":"and","items":[{"field":"state","op":"eq","value":"entry"}]}' value={v.conditions} onChange={(e) => setF({ ...v, conditions: e.target.value })} />
               <span className="block text-xs font-normal text-mute">{t('automationFlows.conditions_hint')}</span></label>

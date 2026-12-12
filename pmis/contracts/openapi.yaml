@@ -36821,7 +36821,7 @@ components:
           description: 'The link triggers, read through (links, triggers).'
         catalogue:
           type: object
-          required: [triggers, states, record_states, audiences, action_types, registers, date_fields, groups, roles, schedules, modules]
+          required: [triggers, states, record_states, audiences, pmo_events, action_types, registers, date_fields, groups, roles, schedules, modules]
           properties:
             triggers:
               type: array
@@ -36833,7 +36833,8 @@ components:
                   params: { type: array, items: { type: string } }
             states: { type: array, items: { type: string, enum: [submitted, in_review, approved, returned] } }
             record_states: { type: array, items: { type: string, enum: [entry, in_review, in_approval, approved] } }
-            audiences: { type: array, items: { type: string, enum: [system_admin, module, group, role, ball_holder] } }
+            audiences: { type: array, items: { type: string, enum: [system_admin, module, group, role, ball_holder, explicit] } }
+            pmo_events: { type: array, items: { type: string, enum: [gate_decided, demand_accepted] } }
             action_types: { type: array, items: { type: string, enum: [notify, link_proposal, pm_draft] } }
             registers:
               type: array

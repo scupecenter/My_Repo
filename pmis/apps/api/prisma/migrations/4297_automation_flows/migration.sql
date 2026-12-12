@@ -48,7 +48,7 @@
 --
 -- No new right, role, grant or mail kind. The notification kind stays alert_rule. No table, permission or grant change beyond the two new tables.
 
-CREATE TABLE public.automation_flows (
+CREATE TABLE IF NOT EXISTS public.automation_flows (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   code text NOT NULL UNIQUE CHECK (code ~ '^[a-z0-9][a-z0-9-]{1,60}$'),
   name_en text NOT NULL,
@@ -62,7 +62,7 @@ CREATE TABLE public.automation_flows (
   updated_at timestamptz NOT NULL DEFAULT now(), updated_by uuid NOT NULL REFERENCES public.users(id)
 );
 
-CREATE TABLE public.automation_flow_fires (
+CREATE TABLE IF NOT EXISTS public.automation_flow_fires (
   rule_id uuid NOT NULL REFERENCES public.automation_flows(id) ON DELETE CASCADE,
   period_key text NOT NULL,
   target text NOT NULL,
@@ -72,10 +72,10 @@ CREATE TABLE public.automation_flow_fires (
 
 ALTER TABLE public.automation_flows ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_flows FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.automation_flows FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'automation_flows' AND policyname = 'rls_seed_write') THEN CREATE POLICY rls_seed_write ON public.automation_flows FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding()); END IF; END $$;
 ALTER TABLE public.automation_flow_fires ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.automation_flow_fires FORCE ROW LEVEL SECURITY;
-CREATE POLICY rls_seed_write ON public.automation_flow_fires FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
+DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE schemaname = 'public' AND tablename = 'automation_flow_fires' AND policyname = 'rls_seed_write') THEN CREATE POLICY rls_seed_write ON public.automation_flow_fires FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding()); END IF; END $$;
 
 -- The live version of a record: the open version when one exists, else the approved version in force (is_current). A voided-only entity has none.
 CREATE OR REPLACE FUNCTION automation_flow_live_record(p_key text) RETURNS SETOF public.register_records
@@ -146,6 +146,21 @@ BEGIN
   ELSIF k = 'weekly_status_missing' THEN
     keys := ARRAY(SELECT jsonb_object_keys(p_trigger));
     IF NOT (keys <@ ARRAY['kind']) THEN errs := errs || jsonb_build_object('path', '/trigger', 'code', 'unknown_key', 'message', 'weekly_status_missing takes no params.'); END IF;
+  ELSIF k = 'pmo_event' THEN
+    -- PMO layer: a project event, fired by the emitting seam (gate decision / demand accepted),
+    -- never by the daily job. project_id / portfolio_id optionally scope the rule to one project
+    -- or one portfolio; absent means every project. The emitter matches the scope.
+    keys := ARRAY(SELECT jsonb_object_keys(p_trigger));
+    IF NOT (keys <@ ARRAY['kind', 'event', 'project_id', 'portfolio_id']) THEN errs := errs || jsonb_build_object('path', '/trigger', 'code', 'unknown_key', 'message', 'pmo_event takes kind, event, project_id and portfolio_id.'); END IF;
+    IF coalesce(p_trigger ->> 'event', '') NOT IN ('gate_decided', 'demand_accepted') THEN
+      errs := errs || jsonb_build_object('path', '/trigger/event', 'code', 'invalid', 'message', 'event is gate_decided or demand_accepted.');
+    END IF;
+    IF (p_trigger ? 'project_id') AND coalesce(p_trigger ->> 'project_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+      errs := errs || jsonb_build_object('path', '/trigger/project_id', 'code', 'invalid', 'message', 'A project id.');
+    END IF;
+    IF (p_trigger ? 'portfolio_id') AND coalesce(p_trigger ->> 'portfolio_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+      errs := errs || jsonb_build_object('path', '/trigger/portfolio_id', 'code', 'invalid', 'message', 'A portfolio id.');
+    END IF;
   ELSE
     errs := errs || jsonb_build_object('path', '/trigger/kind', 'code', 'invalid', 'message', 'Unknown automation trigger kind.');
   END IF;
@@ -189,11 +204,16 @@ BEGIN
         END IF;
       ELSIF au ->> 'type' = 'ball_holder' THEN
         IF NOT (ARRAY(SELECT jsonb_object_keys(au)) <@ ARRAY['type']) THEN errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience', 'code', 'unknown_key', 'message', 'ball_holder takes no other key.'); END IF;
-        IF p_trigger ->> 'kind' = 'weekly_status_missing' THEN
-          errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience/type', 'code', 'invalid', 'message', 'A weekly rule has no record, so no ball holder.');
+        IF p_trigger ->> 'kind' IN ('weekly_status_missing', 'pmo_event') THEN
+          errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience/type', 'code', 'invalid', 'message', 'This rule has no record, so no ball holder.');
+        END IF;
+      ELSIF au ->> 'type' = 'explicit' THEN
+        IF NOT (ARRAY(SELECT jsonb_object_keys(au)) <@ ARRAY['type']) THEN errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience', 'code', 'unknown_key', 'message', 'explicit takes no other key.'); END IF;
+        IF p_trigger ->> 'kind' <> 'pmo_event' THEN
+          errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience/type', 'code', 'invalid', 'message', 'explicit recipients come from a PMO event.');
         END IF;
       ELSE
-        errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience/type', 'code', 'invalid', 'message', 'audience is system_admin, module, group, role or ball_holder.');
+        errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience/type', 'code', 'invalid', 'message', 'audience is system_admin, module, group, role, ball_holder or explicit.');
       END IF;
       IF length(btrim(coalesce(a ->> 'title_en', ''))) NOT BETWEEN 1 AND 200 THEN errs := errs || jsonb_build_object('path', '/actions/' || i || '/title_en', 'code', 'invalid', 'message', '1 to 200 chars.'); END IF;
       IF length(btrim(coalesce(a ->> 'title_ar', ''))) NOT BETWEEN 1 AND 200 THEN errs := errs || jsonb_build_object('path', '/actions/' || i || '/title_ar', 'code', 'invalid', 'message', '1 to 200 chars.'); END IF;
@@ -205,13 +225,16 @@ BEGIN
     ELSIF t = 'link_proposal' THEN
       keys := ARRAY(SELECT jsonb_object_keys(a));
       IF NOT (keys <@ ARRAY['type', 'link_trigger_id']) THEN errs := errs || jsonb_build_object('path', '/actions/' || i, 'code', 'unknown_key', 'message', 'link_proposal takes type and link_trigger_id.'); END IF;
-      IF p_trigger ->> 'kind' = 'weekly_status_missing' THEN
-        errs := errs || jsonb_build_object('path', '/actions/' || i || '/type', 'code', 'invalid', 'message', 'A weekly rule has no record to propose from.');
+      IF p_trigger ->> 'kind' IN ('weekly_status_missing', 'pmo_event') THEN
+        errs := errs || jsonb_build_object('path', '/actions/' || i || '/type', 'code', 'invalid', 'message', 'This rule has no record to propose from.');
       ELSIF coalesce(a ->> 'link_trigger_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
          OR NOT EXISTS (SELECT 1 FROM public.link_triggers x WHERE x.id::text = a ->> 'link_trigger_id') THEN
         errs := errs || jsonb_build_object('path', '/actions/' || i || '/link_trigger_id', 'code', 'invalid', 'message', 'A link trigger.');
       END IF;
     ELSIF t = 'pm_draft' THEN
+      IF p_trigger ->> 'kind' = 'pmo_event' THEN
+        errs := errs || jsonb_build_object('path', '/actions/' || i || '/type', 'code', 'invalid', 'message', 'A PMO event rule notifies only.');
+      END IF;
       keys := ARRAY(SELECT jsonb_object_keys(a));
       IF NOT (keys <@ ARRAY['type', 'schedule_id']) THEN errs := errs || jsonb_build_object('path', '/actions/' || i, 'code', 'unknown_key', 'message', 'pm_draft takes type and schedule_id.'); END IF;
       SELECT s.value -> 'schedules' INTO sched FROM public.settings s WHERE s.key = 'pm.schedules';
@@ -349,6 +372,8 @@ BEGIN
       FROM public.automation_flow_live_record(key) rec
       WHERE rec.state = st AND rec.updated_at <= now() - make_interval(days => days)
       ORDER BY rec.id LIMIT 500;
+  ELSIF r.trigger ->> 'kind' = 'pmo_event' THEN
+    RETURN; -- event-driven: the PMO emitting seam fires it, the daily job never does
   ELSIF r.trigger ->> 'kind' = 'weekly_status_missing' THEN
     RETURN QUERY
       SELECT ('week:' || wk::text)::text, rg.id::text, 'region'::text
@@ -387,12 +412,13 @@ BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'automation_flows' AND NOT public.app_user_is_system_admin(public.app_actor()) THEN
     RAISE EXCEPTION '%: the automation job or a System Admin required', 'automation_flow_notify' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-  SELECT u.user_id, 'in_app', 'alert_rule',
+  -- Through the one notification door (notify_emit), once per locale so each recipient
+  -- reads their own language; the fire claim already dedupes, so dedupe stays 'none'.
+  SELECT coalesce(sum(public.notify_emit(u.ids, 'alert_rule',
          coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en'),
          coalesce(nullif(p_body ->> u.loc, ''), p_body ->> 'en'),
-         p_link, p_module
-  FROM (
+         p_link, NULL, p_region, p_module, 'none', NULL)), 0)::integer INTO n
+  FROM (SELECT array_agg(w.user_id) AS ids, w.loc FROM (
     SELECT x.user_id, CASE WHEN x.locale = 'ar' THEN 'ar' ELSE 'en' END AS loc
     FROM (
       SELECT gm.user_id, ux.locale FROM public.group_members gm
@@ -422,8 +448,7 @@ BEGIN
       SELECT ux.id, ux.locale FROM public.users ux
       WHERE au = 'ball_holder' AND p_ball IS NOT NULL AND ux.id = p_ball AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
     ) x
-  ) u;
-  GET DIAGNOSTICS n = ROW_COUNT;
+  ) w GROUP BY w.loc) u;
   RETURN n;
 END $$;
 
@@ -482,10 +507,10 @@ BEGIN
               FOR h IN SELECT DISTINCT e.user_id FROM public.reg_entry_holders(pend.target_register, pend.target_region) e LOOP
                 IF NOT EXISTS (SELECT 1 FROM public.notifications x WHERE x.user_id = h.user_id AND x.kind = 'alert_rule' AND x.link = '/link-proposals' AND x.read_at IS NULL
                                  AND x.title = 'Proposed update from a linked record') THEN
-                  INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-                  VALUES (h.user_id, 'in_app', 'alert_rule', 'Proposed update from a linked record',
+                  PERFORM public.notify_emit(ARRAY[h.user_id], 'alert_rule', 'Proposed update from a linked record',
                           'A linked record changed. Review the proposed new version of ' || coalesce(pend.target_code, pend.target_register) || ' (' || lt.target_field || ').', '/link-proposals',
-                          (SELECT d.module_key FROM public.register_definitions d WHERE d.register_key = pend.target_register));
+                          NULL, pend.target_region,
+                          (SELECT d.module_key FROM public.register_definitions d WHERE d.register_key = pend.target_register), 'none', NULL);
                 END IF;
               END LOOP;
             END IF;
