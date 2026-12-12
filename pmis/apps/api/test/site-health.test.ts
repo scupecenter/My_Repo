@@ -2,8 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { q } from "./calc-helpers";
-import { startApp, superDb } from "./helpers";
-import { team, type Team } from "./reg-helpers";
+import { loggedIn, makeUser, startApp, superDb } from "./helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
@@ -58,7 +57,8 @@ describe("site health score (contract 0.15.884)", () => {
 
   it("the weights: default, admin-only write, rules, version, audit, and the card is in the dashboard catalogue", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "grid", "grid", 7);
+    // A plain signed-in user without admin.settings: the write below must be refused. (No register fixture is needed.)
+    const plain = await loggedIn(app, await makeUser(db, { assigned: true }));
     const cur = await admin.api.call("get", "/settings/dashboard/site-health-weights");
     expect(cur.status).toBe(200);
     expect(cur.body).toMatchObject({ tasks: 40, docs: 20, snags: 25, delay: 15, version: 0 });
@@ -66,7 +66,7 @@ describe("site health score (contract 0.15.884)", () => {
     const put = (b: object, h: Record<string, string> = { "If-Match": etag }) => admin.api.call("put", "/settings/dashboard/site-health-weights", b, h);
     const ok = { tasks: 50, docs: 10, snags: 20, delay: 20, reason: "Owner weighs tasks higher" };
 
-    expect((await g.entry.api.call("put", "/settings/dashboard/site-health-weights", ok, { "If-Match": etag })).status).toBe(403);
+    expect((await plain.call("put", "/settings/dashboard/site-health-weights", ok, { "If-Match": etag })).status).toBe(403);
     expect((await admin.api.call("put", "/settings/dashboard/site-health-weights", ok)).status).toBe(428);
     expect((await put(ok, { "If-Match": '"999"' })).status).toBe(412);
     const zero = await put({ tasks: 0, docs: 0, snags: 0, delay: 0, reason: "All zero" });
