@@ -232,7 +232,7 @@ Keep an offline copy of each file, in a sealed envelope or a two-person safe. Ne
 | `/etc/pgbackrest/restic-db.password` | the pg_dump restic repository | Only when that copy is set up. |
 
 Rules: a copy in the offline safe on the day the installer runs; two named people (custodian and alternate, pending Q196/Q198); every use
-written in the operations record; a vault or KMS for production later (owner decision pending). Test the offline copy in the drill (8.7).
+written in the operations record; a vault or KMS for production later (recorded decision pending). Test the offline copy in the drill (8.7).
 A pgBackRest cipher key is not rotated in place: add a new repository with a new key, or keep the old key until its backups have expired.
 
 ### 8.5 Point-in-time restore (into a scratch cluster, never the live one)

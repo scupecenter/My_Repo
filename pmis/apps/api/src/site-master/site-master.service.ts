@@ -31,11 +31,11 @@ export class SiteMasterService {
     const rows = await this.db.tx.$queryRaw<SiteMasterColumnRow[]>`
       ${COLUMNS_SQL} WHERE mc.is_active ORDER BY mc.display_order`;
     const admin = await this.db.tx.$queryRaw<{ ok: boolean }[]>`
-      SELECT coalesce(site_master_col_can_admin(), false) AS ok`; // one right for every column change (owner decision 2026-11-22)
+      SELECT coalesce(site_master_col_can_admin(), false) AS ok`; // one right for every column change (recorded decision 2026-11-22)
     return { items: buildSiteMaster(rows), can_move: admin[0]?.ok ?? false };
   }
 
-  /** Replaces the set of menus of one column (owner decision 2026-11-15: a column may be in several menus). */
+  /** Replaces the set of menus of one column (recorded decision 2026-11-15: a column may be in several menus). */
   async setSections(auth: AuthContext, rawOrd: unknown, raw: unknown): Promise<SiteMasterColumnDto> {
     const ord = Number(rawOrd);
     if (!Number.isInteger(ord) || ord < 1 || ord > 1000) {
@@ -396,7 +396,7 @@ interface EditCell {
 export interface EvidenceDot { state: 'green' | 'yellow' | 'red'; need: number; approved: number; pending: number; missing: number; rejected: number; expired: number }
 
 /**
- * The colour of the evidence dot of a task-backed cell (owner decision 2026-11-26). No mandatory document: no dot. RED: a document still has to be uploaded
+ * The colour of the evidence dot of a task-backed cell (recorded decision 2026-11-26). No mandatory document: no dot. RED: a document still has to be uploaded
  * (missing, rejected or expired). YELLOW: all are uploaded but some wait for review or approval. GREEN: all are approved.
  */
 export function evidenceDot(c: { need: number; missing: number; rejected: number; expired: number; pending: number }): EvidenceDot | undefined {

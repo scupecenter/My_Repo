@@ -7,7 +7,7 @@ import { G, PERMIT_CW, patch, recPath, regCell } from './reg-helpers';
 import { Actor, actor, makeSite, makeTask, setCell } from './wf-helpers';
 
 /**
- * Migration 0050 (owner decisions 2026-11-02):
+ * Migration 0050 (recorded decisions 2026-11-02):
  *   1. Old 3-level paths become L1 / L2: the old final approver is L2, the old review level is dropped (levels_convert_two).
  *   2. Permits & HSE per stream: CW permits by the CW team, TE permits by the TE team, L2 = the Team Lead of the same stream (Q90), through the Matrix
  *      rows `permits_hse` (covers CW) and `permits_hse_te`.

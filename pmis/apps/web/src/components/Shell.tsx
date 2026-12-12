@@ -379,7 +379,7 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
 }
 
 /**
- * N-095 (0829, follow-up, owner decision as relayed by the coordinating agent): the training mode stays a banner only, with no separate database. So the banner says plainly that a training session is running
+ * N-095 (0829, follow-up, recorded decision as relayed by the coordinating agent): the training mode stays a banner only, with no separate database. So the banner says plainly that a training session is running
  * and that this is the live system. It is a full-width strip with a strong border at the top of every screen, and a small "Training" pill stays in the sticky top bar while the
  * strip is scrolled away. A System Admin also sees a link to the setting that switches it off. Shown to every signed-in user, in their language. It changes nothing else.
  */

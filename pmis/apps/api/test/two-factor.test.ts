@@ -819,7 +819,7 @@ describe('the database guard and the grants', () => {
 });
 
 // ---------------------------------------------------------------------------------------------------------------------------------
-// The one-time enrolment code (owner decision 2026-11-02): a password alone can never enrol a phone.
+// The one-time enrolment code (recorded decision 2026-11-02): a password alone can never enrol a phone.
 // ---------------------------------------------------------------------------------------------------------------------------------
 describe('the enrolment code: issuing', () => {
   const codeRow = async (id: string): Promise<{ enrol_code_hash: string | null; enrol_code_expires_at: Date | null }> =>

@@ -19,7 +19,7 @@ This folder holds the whole application. The product overview is in the root [`R
 ## Read first
 
 1. [`HANDOVER.md`](HANDOVER.md): current state and reading order.
-2. [`../CONTRIBUTING.md`](../CONTRIBUTING.md) and [`docs/adr/0018-delivery-process.md`](docs/adr/0018-delivery-process.md): binding rules, with the owner decisions in [`docs/spec/owner-answers-2026-11-04.md`](docs/spec/owner-answers-2026-11-04.md).
+2. [`../CONTRIBUTING.md`](../CONTRIBUTING.md) and [`docs/adr/0018-delivery-process.md`](docs/adr/0018-delivery-process.md): binding rules, with the recorded decisions in [`docs/spec/owner-answers-2026-11-04.md`](docs/spec/owner-answers-2026-11-04.md).
 3. [`docs/adr`](docs/adr): decisions behind the architecture.
 4. [`CHANGELOG.md`](CHANGELOG.md): what was built, newest first.
 

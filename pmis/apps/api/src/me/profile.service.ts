@@ -20,7 +20,7 @@ import { profileUiPrefsSchema, ProfileUiPrefs, UiPrefs } from '../settings/ui-pr
 import { DepartmentRef, UserRef, UsersRepo } from '../users/users.repo';
 
 /**
- * Fields a user changes on their own account (owner decision 2026-11-02). Everything else on the account is admin-owned. The phone left this
+ * Fields a user changes on their own account (recorded decision 2026-11-02). Everything else on the account is admin-owned. The phone left this
  * list in 0058 (D156): it is a sign-in identifier and changes through a request an admin approves (POST /me/phone-change). 0130: `ui_brand`, the personal
  * UI design (null = the organization default), refused while the admin does not allow a personal choice.
  */
@@ -39,7 +39,7 @@ const profilePatchSchema = z.object({
   locale: z.enum(['en', 'ar']).optional(),
   theme: z.enum(['light', 'dark']).optional(),
   ui_brand: z.enum(UI_BRANDS).nullable().optional(),
-  /** 0241: a subset of the appearance dimensions (owner approval 2026-11-27, proposal items 1-3); each with one of ui_pref_options(). 0197 (item 4): the key `sidebar` (the personal side menu) sits next to them. */
+  /** 0241: a subset of the appearance dimensions (recorded approval 2026-11-27, proposal items 1-3); each with one of ui_pref_options(). 0197 (item 4): the key `sidebar` (the personal side menu) sits next to them. */
   ui_prefs: profileUiPrefsSchema.optional(),
 }).strict();
 

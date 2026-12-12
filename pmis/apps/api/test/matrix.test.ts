@@ -8,7 +8,7 @@ import { Actor, actor, etag, groupWith, makeSite, makeTask } from './wf-helpers'
 
 /**
  * The Responsibility Matrix API (P1-BE-12): read shape, self-skip and self-approval preview, edit with step-up, If-Match, reason and audit,
- * empty_cell, the fixed two-level model (owner decision 2026-11-01, migration 0032: L1 = Data Entry = cell level 1, L2 = Data Reviewer & Approver = cell level 3, the
+ * empty_cell, the fixed two-level model (recorded decision 2026-11-01, migration 0032: L1 = Data Entry = cell level 1, L2 = Data Reviewer & Approver = cell level 3, the
  * middle cell level 2 is a leftover that serves only tasks already submitted on a 3-level snapshot), what B7 still means (a task keeps the path frozen at its first
  * submission; a task not yet submitted follows the live count), permissions per write.
  * No test depends on the weekday: dates are fixed past dates and the day count is never asserted.
@@ -44,7 +44,7 @@ const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'cont
  *  quality_te: the Matrix row of the TE stream of QC snags (migration 0056, Q230), seeded as a copy of the Quality row.
  *  permits_hse_te: the Matrix row of the TE stream of Permits & HSE (migration 0050, Q90), L1 Site Engineers (TE), L2 TE Team Lead.
  *  permits_hse_acq, permits_hse_om: the Acquisition / RF & Design and O&M stream rows of Permits & HSE (migration 0054, Q220); O&M has no default holder.
- *  procurement_hlc: the Matrix row of the Procurement scope HLC (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
+ *  procurement_hlc: the Matrix row of the Procurement scope HLC (migration 0042, recorded decision 2026-11-02), seeded on two levels from the start. */
 const BUILT = ['procurement', 'procurement_hlc', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
 /** car_dispatcher and financial_advances (migration 0076), incidents (migration 0183) and lessons_learned (migration 0184): built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). */
 const EMPTY_SEED = ['car_dispatcher', 'financial_advances', 'incidents', 'lessons_learned', 'invoices', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders'];

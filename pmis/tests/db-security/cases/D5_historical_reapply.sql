@@ -1,4 +1,4 @@
--- Re-apply a historical Master file with direct approval, and the overall status that follows the milestones (migration 0122, owner decision 2026-11-17;
+-- Re-apply a historical Master file with direct approval, and the overall status that follows the milestones (migration 0122, recorded decision 2026-11-17;
 -- contract 0.15.36). The discard of the open Master batches, the status derivation, its refresh and its trigger are internal (owner sham_definer, PUBLIC
 -- revoked, nothing granted to sham_app); the only door stays mi_apply_run, which accepts `reapply` only with the direct approval of the historical load (a
 -- System Admin, a step-up, the waiver open, a reason). Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.

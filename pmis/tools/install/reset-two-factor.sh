@@ -4,7 +4,7 @@
 #   sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com            reset: the user enrols again with a new one-time code
 #   sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com --disable   switch two-factor off for the user
 #
-# A reset also issues a one-time enrolment code (owner decision 2026-11-02): a password alone can never enrol a phone. The code is made here
+# A reset also issues a one-time enrolment code (recorded decision 2026-11-02): a password alone can never enrol a phone. The code is made here
 # with the API's own key (TOTP_ENC_KEY from sham.env), only its keyed hash goes to the database, and the code is printed once, below.
 # Hand it to the user in person or by phone. It expires after the setting two_factor.enrol_code_hours (default 72 hours).
 # Environment overrides for a non-standard installation: CONF_DIR (default /etc/sham), API_ROOT (default /opt/sham/api),

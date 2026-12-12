@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Quick pre-commit check (owner decision 2026-11-13): secrets in the STAGED changes only.
+# Quick pre-commit check (recorded decision 2026-11-13): secrets in the STAGED changes only.
 # The full scan (secrets, SAST, dependencies, IaC) runs on GitHub in .github/workflows/security.yml.
 # Usage: quick.sh <repo-or-worktree-path>. Prints PASS or FAIL; exit code 1 on findings.
 set -u

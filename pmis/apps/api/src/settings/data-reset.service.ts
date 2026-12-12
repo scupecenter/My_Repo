@@ -47,7 +47,7 @@ const settingsBody = z.object({ reason: z.string().max(2000), request_expiry_min
 const RUN_TIMEOUT_MS = 60 * 60 * 1000;
 
 /**
- * The project data reset in Settings (owner decisions 2026-11-24, migration 0146, contract 0.15.62). Every rule is decided by the database doors
+ * The project data reset in Settings (recorded decisions 2026-11-24, migration 0146, contract 0.15.62). Every rule is decided by the database doors
  * (`admin_data_reset_*`): a System Admin acting without delegation, step-up, reason, the typed phrase, four eyes, the expiry, the backup precondition
  * (since 0.15.72 a choice of each request, bound into its scope hash).
  * The API adds what only it can do: the document store (local disk only; the quarantine directory is made before the start), the run in a transaction of

@@ -11,7 +11,7 @@ import type { Actor } from './wf-helpers';
 import { regRow } from './legacy-rows';
 
 /**
- * Work package P4b (migration 0061): owner answers Q110 and Q142 to Q147 of 2026-11-04 and the owner decision D145b.
+ * Work package P4b (migration 0061): owner answers Q110 and Q142 to Q147 of 2026-11-04 and the recorded decision D145b.
  * The match table, the Contractors cells and the Procurement / GECOL cells of region 3 are shared with the other register suites: every test holds
  * the register lock (770101). The match table and the contractor rules are changed only inside this file and always put back.
  */

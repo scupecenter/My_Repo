@@ -142,7 +142,7 @@ function MapMode({ items, ar, onPick }: { items: MediaItem[]; ar: boolean; onPic
   );
 }
 
-/** Library > Media (owner decisions GAL-1 and LIB-1): the images of every enabled source in one gallery, read live from the owning records. */
+/** Library > Media (recorded decisions GAL-1 and LIB-1): the images of every enabled source in one gallery, read live from the owning records. */
 export function LibraryMedia() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';

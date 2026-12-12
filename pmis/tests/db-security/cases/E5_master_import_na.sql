@@ -1,5 +1,5 @@
 -- The Master import reads "Pending" and "N/A" as the owner means them, skips placeholder rows, routes the GECOL requests of PR-PO to GECOL, derives an empty
--- Order Status and selects the one candidate with a contract sign-off (migration 0144, owner decisions 2026-11-22, contract 0.15.58). The rules live only in
+-- Order Status and selects the one candidate with a contract sign-off (migration 0144, recorded decisions 2026-11-22, contract 0.15.58). The rules live only in
 -- definer code: mina_* and the wrapped staging functions are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); the flag
 -- task_instances.master_na is written only under the definer AND its definer-only marker row (guard mina_guard_task; a GUC alone never passes); the batch notes
 -- (import_batches.import_notes) and the rule setting (imports.master_order_status_derived, guarded by settings_guarded_keys) are not writable by sham_app; the

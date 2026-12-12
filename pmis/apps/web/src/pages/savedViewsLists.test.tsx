@@ -8,7 +8,7 @@ import { Messages } from './Messages';
 import { Warehouse } from './Warehouse';
 import { LibraryForms } from './library/Forms';
 
-/** Review item 6 (owner decision 35): the saved-views bar (the standard SavedViews) is on the Warehouse lists, the Library forms, the Inbox and Messages. */
+/** Review item 6 (recorded decision 35): the saved-views bar (the standard SavedViews) is on the Warehouse lists, the Library forms, the Inbox and Messages. */
 const bar = async (screen_: string) => {
   const el = await screen.findByTestId('saved-views');
   expect(el).toHaveAttribute('data-screen', screen_);

@@ -727,7 +727,7 @@ export class ImportService {
       ORDER BY p.created_at DESC, p.id DESC`;
   }
 
-  /** The summary of an older file (owner decision 2026-11-14): what was removed (ignored), what is new (empty) and what was renamed since the file was made. */
+  /** The summary of an older file (recorded decision 2026-11-14): what was removed (ignored), what is new (empty) and what was renamed since the file was made. */
   private async olderTemplate(r: BatchRow): Promise<Record<string, unknown> | null> {
     if (r.file_template_version === null || r.file_template_version === undefined || r.file_template_version === r.template_version) return null;
     const c = await this.templates.compat(r.template_id, r.file_template_version);

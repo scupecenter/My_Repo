@@ -8,7 +8,7 @@ import { Actor, Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers
 import { regRow } from './legacy-rows';
 
 /**
- * Migration 0136 (owner decision 2026-11-22): on ANY site, a manual milestone (Site RFI, MS4) the site moved past (a later task approved with an actual date)
+ * Migration 0136 (recorded decision 2026-11-22): on ANY site, a manual milestone (Site RFI, MS4) the site moved past (a later task approved with an actual date)
  * is approved directly with its pre-filled date (else the date of the earliest later task approved, flagged inferred), as an admin override made by a rule
  * (kind manual_ms_moved_past, no acting person); never one a person touched, never a typed date, never while a gate holds it, never again once reverted
  * (this kind or 0129's historical_manual_ms_approved). It runs in the hook of the calculation path before the gate and D8 rules of 0134 (MS4 -> G5 -> MS5

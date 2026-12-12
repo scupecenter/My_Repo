@@ -66,7 +66,7 @@ export class SitesController {
     return this.locks.setOne(auth, id, body);
   }
 
-  /** Migration 0088 (owner decision 2026-11-12 (2)): a System Admin edits the site directly (identity, scenario, scope flags, custom fields): a reason and a step-up. */
+  /** Migration 0088 (recorded decision 2026-11-12 (2)): a System Admin edits the site directly (identity, scenario, scope flags, custom fields): a reason and a step-up. */
   @Post(':id/admin-edits')
   @HttpCode(200)
   async adminEdit(

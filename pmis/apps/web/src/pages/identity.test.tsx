@@ -13,7 +13,7 @@ import type { UiPublicIdentity } from '@/api/types';
 import { Profile } from './Profile';
 import { SettingsRoutes } from './settings/Settings';
 
-/** Switchable UI designs (owner decision 2026-11-19, migration 0130, contract 0.15.41): Settings > Identity & themes, the Appearance control of My profile, data-brand. */
+/** Switchable UI designs (recorded decision 2026-11-19, migration 0130, contract 0.15.41): Settings > Identity & themes, the Appearance control of My profile, data-brand. */
 const settings = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/identity' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 const html = () => document.documentElement;

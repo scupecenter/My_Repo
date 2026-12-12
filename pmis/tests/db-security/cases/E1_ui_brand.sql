@@ -1,4 +1,4 @@
--- Switchable UI designs (migration 0130, owner decision 2026-11-19, contract 0.15.41). The setting ui.identity (the organization default design and whether users
+-- Switchable UI designs (migration 0130, recorded decision 2026-11-19, contract 0.15.41). The setting ui.identity (the organization default design and whether users
 -- may choose their own) changes only through admin_set_ui_identity (a System Admin or a delegate of settings edit for all regions, a reason, the version, audited);
 -- a direct write, a delete and a rename are refused for every session (settings_guarded_keys of 0072). users.ui_brand is written only by idm_update_own_profile
 -- (no column right for sham_app; the users backstop of 0009), which refuses a personal design while the admin does not allow one. The helpers ui_brands and

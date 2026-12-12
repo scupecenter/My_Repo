@@ -1,4 +1,4 @@
--- Gates and milestone dates of the historical load (migration 0127, owner decisions 2026-11-19, contract 0.15.39): on a site of a historical Master load
+-- Gates and milestone dates of the historical load (migration 0127, recorded decisions 2026-11-19, contract 0.15.39): on a site of a historical Master load
 -- approved directly, a gate the site moved past is open and a milestone with no date takes the date of the earliest later task approved, both as admin
 -- overrides. The rule, the restores and the catch-up are decided only by definer code: hgd_* are internal (owner sham_definer, PUBLIC revoked, nothing granted
 -- to sham_app); the flags task_instances.historical_inferred_date and site_gate_state.historical_open_override are written only under the definer AND its

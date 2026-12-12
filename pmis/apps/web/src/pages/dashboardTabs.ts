@@ -1,5 +1,5 @@
 /**
- * The three tabs of the dashboard (F6, owner decisions 2026-11-15): PMO and management, CW follow-up, TE follow-up.
+ * The three tabs of the dashboard (F6, recorded decisions 2026-11-15): PMO and management, CW follow-up, TE follow-up.
  * A tab is the existing `view` filter of GET /dashboard: PMO has none, CW is `CW`, TE is `TE` (contract 0.15.16).
  * Pure functions, so the default tab and the storage key are unit tested without rendering.
  */

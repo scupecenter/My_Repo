@@ -121,7 +121,7 @@ Answered one by one by the product owner. "Default" means the proposed default i
 | Q97 | Default: Procurement checks that the contractor team's specialization matches the order scope, through a match table in Settings (editable by the admin); a mismatch is refused. |
 | Gate lock exempt list | **Owner decision:** add D1 (TE access permission), the DLP / FAC tasks B14, B15 and D18, and the dismantle tasks E2 and E3 to `calc.gate_lock_exempt_tasks`, beside C1–C4. (The owner also ticked "nothing"; read as adding the three groups, to be confirmed if wrong.) |
 
-## HLC fiber purchasing (owner decision 2026-11-02, replaces the HLC part of Q56 and Q54/Q91 for C3/C4)
+## HLC fiber purchasing (recorded decision 2026-11-02, replaces the HLC part of Q56 and Q54/Q91 for C3/C4)
 
 | Item | Decision |
 |---|---|
