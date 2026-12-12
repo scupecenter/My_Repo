@@ -4,8 +4,9 @@ import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
 import { applyContext, jobContext } from './context';
-import { gated } from '../jobs/job-gate';
+import { gated, type JobRegistryCode } from '../jobs/job-gate';
 
+/** Fallback defaults only: the health settings (9373) govern cadences and are re-read before every cycle. */
 export const ALERT_EVERY_MS = 5 * 60_000;
 /** 0240: the backup check runs every 6 hours (it raises at most one alert a calendar day). */
 export const BACKUP_CHECK_EVERY_MS = 6 * 60 * 60_000;
@@ -22,29 +23,50 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
+  /** One cadence cycle: run, then re-read the setting for the next delay (9373). */
+  private cycle(name: JobRegistryCode, fallbackMs: number, key: string, unitMs: number, fn: () => Promise<unknown>): void {
+    const tick = () => {
+      void gated(this.db, name, fn).finally(() => { void this.schedule(name, fallbackMs, key, unitMs, fn); });
+    };
+    void this.schedule(name, fallbackMs, key, unitMs, fn, tick);
+  }
+
+  private async schedule(name: JobRegistryCode, fallbackMs: number, key: string, unitMs: number,
+                         fn: () => Promise<unknown>, tick?: () => void): Promise<void> {
+    let delay = fallbackMs;
+    try {
+      const rows = await this.db.client.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`SELECT health_check_cfg() AS j`);
+      const v = rows[0]?.j?.[key];
+      if (typeof v === 'number' && v > 0) delay = v * unitMs;
+    } catch { /* the default cadence stands */ }
+    const run = tick ?? (() => {
+      void gated(this.db, name, fn).finally(() => { void this.schedule(name, fallbackMs, key, unitMs, fn); });
+    });
+    const t = setTimeout(run, delay);
+    t.unref();
+    this.timers.push(t);
+  }
+
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const a = setInterval(() => void gated(this.db, 'security_alerts', () => this.evaluateAlerts()), ALERT_EVERY_MS);
-    const p = setInterval(() => void gated(this.db, 'log_purge', () => this.purgeAll()), PURGE_EVERY_MS);
+    this.cycle('security_alerts', ALERT_EVERY_MS, 'alert_cadence_minutes', 60_000,
+      async () => { await this.evaluateAlerts(); await this.escalateClientErrors(); });
+    this.cycle('log_purge', PURGE_EVERY_MS, 'purge_interval_hours', 3600_000, () => this.purgeAll());
     const w = setInterval(() => void gated(this.db, 'historical_waiver_expire', () => this.expireHistoricalWaiver()), ALERT_EVERY_MS);
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
     const dp = setInterval(() => void gated(this.db, 'daily_plan', () => this.dailyPlanTick()), ALERT_EVERY_MS);
     // 0240: the backup check (alert `backup_missing`, one alert a day; the dedup key makes every run after the first of the day a no-op)
-    const bk = setInterval(() => void gated(this.db, 'backup_check', () => this.backupMissingCheck()), BACKUP_CHECK_EVERY_MS);
-    bk.unref();
-    this.timers.push(bk);
+    this.cycle('backup_check', BACKUP_CHECK_EVERY_MS, 'backup_check_hours', 3600_000, () => this.backupMissingCheck());
     setTimeout(() => void gated(this.db, 'backup_check', () => this.backupMissingCheck()), 120_000).unref();
     dp.unref();
     this.timers.push(dp);
-    a.unref();
-    p.unref();
     w.unref();
-    this.timers.push(a, p, w);
+    this.timers.push(w);
     setTimeout(() => void gated(this.db, 'log_purge', () => this.purgeAll()), 60_000).unref();
   }
 
   onModuleDestroy(): void {
-    for (const t of this.timers) clearInterval(t);
+    for (const t of this.timers) { clearInterval(t); clearTimeout(t); }
     this.timers = [];
   }
 
@@ -132,6 +154,11 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   async purgeAll(): Promise<void> {
     await this.purge();
     await this.purgeClientErrors();
+  }
+
+  /** 9373: open client-error alerts re-notify the admins while escalation is on (off by default). */
+  escalateClientErrors(): Promise<number | null> {
+    return this.run('client_error_escalation', async (tx) => Number((await tx.$queryRaw<{ n: bigint }[]>`SELECT client_error_escalate_due() AS n`)[0]?.n ?? 0));
   }
 
   purgeClientErrors(): Promise<number | null> {

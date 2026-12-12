@@ -1230,6 +1230,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/coverage'],
   ['get', '/settings/client-errors'],
   ['put', '/settings/client-errors'],
+  ['get', '/settings/health-checks'],
+  ['put', '/settings/health-checks'],
   ['get', '/settings/client-errors/alerts'],
   ['post', '/settings/client-errors/alerts/:x/ack'],
   ['post', '/settings/coverage/backend-doors'],

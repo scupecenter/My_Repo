@@ -15,6 +15,7 @@ export type PdfWord = 'ok' | 'missing';
 /** The binaries the PDF engine looks for, in order (the same list the Report Center uses). */
 export const PDF_CHROMIUM_CANDIDATES = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable'];
 
+/** Fallback only: the admin setting storage_timeout_ms (9373) governs; this is its default. */
 const S3_TIMEOUT_MS = 3000;
 
 /** The newest migration folder shipped with this code (names sort by their four digit number). Null when the folder cannot be read. */
@@ -52,7 +53,7 @@ export class HealthChecks {
   private s3?: S3Client;
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
-  async storage(): Promise<StorageWord> {
+  async storage(timeoutMs: number = S3_TIMEOUT_MS): Promise<StorageWord> {
     const st = this.config.storage;
     try {
       if (st.driver === 'local') {
@@ -64,7 +65,7 @@ export class HealthChecks {
       this.s3 ??= new S3Client({
         endpoint: cfg.endpoint, region: cfg.region, forcePathStyle: true,
         credentials: { accessKeyId: cfg.accessKey, secretAccessKey: cfg.secretKey },
-        maxAttempts: 1, requestHandler: { requestTimeout: S3_TIMEOUT_MS, connectionTimeout: S3_TIMEOUT_MS },
+        maxAttempts: 1, requestHandler: { requestTimeout: timeoutMs, connectionTimeout: timeoutMs },
       });
       await this.s3.send(new HeadBucketCommand({ Bucket: cfg.bucket }));
       return 'ok';

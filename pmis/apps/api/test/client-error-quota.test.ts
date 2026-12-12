@@ -111,3 +111,54 @@ describe('client error redaction and purge (9337)', () => {
     }
   });
 });
+
+describe('health check settings + escalation (9373)', () => {
+  it('defaults equal the former constants and the escalation pass is job-only and off by default', async () => {
+    const u = await makeUser(db, { status: 'active' });
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, u.id);
+      const cfg = (await db.query(`SELECT health_check_cfg() AS j`)).rows[0].j;
+      expect(cfg.storage_timeout_ms).toBe(3000);
+      expect(cfg.jobs_failed_window_hours).toBe(24);
+      expect(cfg.jobs_failed_threshold).toBe(1);
+      expect(cfg.alert_cadence_minutes).toBe(5);
+      expect(cfg.backup_check_hours).toBe(6);
+      expect(cfg.purge_interval_hours).toBe(24);
+      expect(cfg.check_storage).toBe(true);
+      const ce = (await db.query(`SELECT client_error_settings_json() AS j`)).rows[0].j;
+      expect(ce.escalation_enabled).toBe(false);
+      expect(ce.escalation_after_minutes).toBe(60);
+      expect(ce.escalation_repeat_minutes).toBe(240);
+      expect(ce.escalation_max_repeats).toBe(3);
+      // a signed-in session may not run the escalation pass
+      await db.query('SAVEPOINT esc_direct');
+      await expect(db.query(`SELECT client_error_escalate_due() AS n`)).rejects.toMatchObject({ code: '42501' });
+      await db.query('ROLLBACK TO SAVEPOINT esc_direct');
+      // off by default: even an old open alert does not escalate
+      await db.query(
+        `INSERT INTO client_error_alerts (fingerprint, message, route, report_count, window_minutes, dedup_key, created_at)
+         VALUES ('esc-probe', 'probe', '/esc', 9, 15, 'esc-probe:1', now() - interval '2 days')`,
+      );
+      await beginAs(db, null, { via: 'job', jobName: 'client_error_escalation' });
+      const off = await db.query(`SELECT client_error_escalate_due() AS n`);
+      expect(Number(off.rows[0].n)).toBe(0);
+      // switched on: the old open alert escalates once, then waits for the repeat interval
+      await db.query(
+        `UPDATE settings SET value = value || '{"escalation_enabled": true}'::jsonb WHERE key = 'observability.client_errors'`,
+      );
+      const on = await db.query(`SELECT client_error_escalate_due() AS n`);
+      expect(Number(on.rows[0].n)).toBe(1);
+      const again = await db.query(`SELECT client_error_escalate_due() AS n`);
+      expect(Number(again.rows[0].n)).toBe(0);
+      const row = (await db.query(
+        `SELECT escalation_count, last_escalated_at, next_escalation_at FROM client_error_alerts WHERE dedup_key = 'esc-probe:1'`,
+      )).rows[0];
+      expect(row.escalation_count).toBe(1);
+      expect(row.last_escalated_at).not.toBeNull();
+      expect(row.next_escalation_at).not.toBeNull();
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+});

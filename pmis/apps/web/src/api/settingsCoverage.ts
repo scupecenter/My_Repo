@@ -27,8 +27,26 @@ export interface ClientErrorSettings {
   enabled: boolean; alert_threshold: number; alert_window_minutes: number;
   daily_quota: number; per_user_per_minute: number; per_ip_per_minute: number;
   retention_days: number | null; notify_admins_on_alert: boolean; can_edit: boolean;
+  escalation_enabled: boolean; escalation_after_minutes: number;
+  escalation_repeat_minutes: number; escalation_max_repeats: number;
 }
-export interface ClientErrorAlert { id: string; created_at: string; message: string; route: string; report_count: number; window_minutes: number; status: string }
+export interface ClientErrorAlert { id: string; created_at: string; message: string; route: string; report_count: number; window_minutes: number; status: string; escalation_count?: number; last_escalated_at?: string | null; next_escalation_at?: string | null }
+export interface HealthCheckSettings {
+  check_storage: boolean; check_migrations: boolean; check_pdf: boolean; check_mail: boolean;
+  check_integrity: boolean; check_jobs: boolean; storage_timeout_ms: number;
+  jobs_failed_window_hours: number; jobs_failed_threshold: number; integrity_unknown_degraded: boolean;
+  alert_cadence_minutes: number; backup_check_hours: number; purge_interval_hours: number; can_edit: boolean;
+}
+export const useHealthCheckSettings = () =>
+  useQuery({ queryKey: ['health-check-settings'], retry: false, queryFn: () => api.get<HealthCheckSettings>('/settings/health-checks') });
+export function useSaveHealthCheckSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<HealthCheckSettings> & { reason: string }) =>
+      api.put<HealthCheckSettings>('/settings/health-checks', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['health-check-settings'] }); void qc.invalidateQueries({ queryKey: ['health'] }); },
+  });
+}
 export const useClientErrorSettings = () =>
   useQuery({ queryKey: ['client-error-settings'], retry: false, queryFn: () => api.get<ClientErrorSettings>('/settings/client-errors') });
 export function useSaveClientErrorSettings() {

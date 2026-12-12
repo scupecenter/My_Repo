@@ -92,6 +92,26 @@ export class ClientErrorsController {
     return rows[0]?.j ?? {};
   }
 
+  /** Health check settings (9373): switches, thresholds and cadences; the door checks settings view/edit + reason and audits. */
+  @Get('/settings/health-checks')
+  async healthSettings(@Auth() auth: AuthContext) {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT health_check_settings_json() AS j`;
+    return rows[0]?.j ?? {};
+  }
+
+  @Put('/settings/health-checks')
+  async saveHealthSettings(@Auth() auth: AuthContext, @Body() body: unknown) {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
+    const { reason, ...settings } = b;
+    if (typeof reason !== 'string' || reason.trim().length < 3)
+      throw problems.validation([{ path: '/reason', code: 'required', message: 'a reason of at least 3 characters is required.' }]);
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      SELECT admin_set_health_check_settings(${JSON.stringify(settings)}::jsonb, ${reason}::text) AS j`;
+    return rows[0]?.j ?? {};
+  }
+
   @Get('/settings/client-errors/alerts')
   async alerts(@Auth() auth: AuthContext) {
     if (auth.apiToken || auth.state.guest) throw problems.forbidden();

@@ -5,7 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
-const NUMS = ['alert_threshold', 'alert_window_minutes', 'daily_quota', 'per_user_per_minute', 'per_ip_per_minute'] as const;
+const NUMS = ['alert_threshold', 'alert_window_minutes', 'daily_quota', 'per_user_per_minute', 'per_ip_per_minute', 'escalation_after_minutes', 'escalation_repeat_minutes', 'escalation_max_repeats'] as const;
 
 /** Settings > Data > Client errors (9372): every receiver/alert setting, admin chooses only. */
 export function ClientErrorSettings() {
@@ -27,6 +27,7 @@ export function ClientErrorSettings() {
       <p className="text-sm text-mute">{t('clientErrors.note')}</p>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ce-enabled" checked={row.enabled} onChange={(e) => set({ enabled: e.target.checked })} />{t('clientErrors.enabled')}</label>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ce-notify" checked={row.notify_admins_on_alert} onChange={(e) => set({ notify_admins_on_alert: e.target.checked })} />{t('clientErrors.notify')}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="ce-escalation" checked={row.escalation_enabled} onChange={(e) => set({ escalation_enabled: e.target.checked })} />{t('clientErrors.escalation_enabled')}</label>
       {NUMS.map((k) => (
         <div key={k}>
           <label className="block text-sm font-semibold" htmlFor={`ce-${k}`}>{t(`clientErrors.${k}`)}</label>
@@ -42,7 +43,7 @@ export function ClientErrorSettings() {
       <ul className="space-y-2" data-testid="ce-alerts">
         {(alerts.data?.items ?? []).map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-2 text-sm">
-            <span>{a.created_at} · {a.route} · {a.report_count}/{a.window_minutes}m · {a.status}</span>
+            <span>{a.created_at} · {a.route} · {a.report_count}/{a.window_minutes}m · {a.status}{(a.escalation_count ?? 0) > 0 ? ` · ${t('clientErrors.escalated', { count: a.escalation_count })}` : ''}</span>
             {a.status === 'open' && <button type="button" className="btn" data-testid={`ce-ack-${a.id}`} onClick={() => setAckId(a.id)}>{t('clientErrors.ack')}</button>}
           </li>
         ))}

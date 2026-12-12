@@ -12601,7 +12601,24 @@
     "o_ok": "OK",
     "o_failed": "Failed",
     "o_running": "Running",
-    "o_skipped": "Skipped"
+    "o_skipped": "Skipped",
+    "settings_title": "Health check settings",
+    "settings_note": "Switches, thresholds and job cadences. Defaults equal the former constants; a disabled check answers disabled and never degrades. Cadences apply from the next cycle.",
+    "check_storage": "Storage check",
+    "check_migrations": "Migrations check",
+    "check_pdf": "PDF engine check",
+    "check_mail": "Mail check",
+    "check_integrity": "Log integrity check",
+    "check_jobs": "Jobs check",
+    "integrity_unknown_degraded": "Unknown integrity degrades the status",
+    "storage_timeout_ms": "Storage timeout (ms)",
+    "jobs_failed_window_hours": "Failed-jobs window (hours)",
+    "jobs_failed_threshold": "Failed jobs that degrade",
+    "alert_cadence_minutes": "Security alert cadence (minutes)",
+    "backup_check_hours": "Backup check every (hours)",
+    "purge_interval_hours": "Log purge every (hours)",
+    "settings_saved": "Saved",
+    "settings_confirm": "A reason is required and the change is audited."
   },
   "emailin": {
     "title": "Email-in",
@@ -12891,5 +12908,5 @@
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
   },
-  "clientErrors": {"title": "Client errors", "note": "Receiver, alert threshold, quotas, retention and admin notification. Channels follow the central notification policy.", "enabled": "Receiver enabled", "notify": "Notify admins on alert", "alert_threshold": "Alert threshold (reports)", "alert_window_minutes": "Alert window (minutes)", "daily_quota": "Daily quota per user", "per_user_per_minute": "Per user per minute", "per_ip_per_minute": "Per address per minute", "retention_days": "Retention days (empty = inherit System Log)", "retention_inherit": "inherit", "alerts": "Alerts", "ack": "Acknowledge", "saved": "Saved", "confirm": "A reason is required and the change is audited."}
+  "clientErrors": {"title": "Client errors", "note": "Receiver, alert threshold, quotas, retention and admin notification. Channels follow the central notification policy.", "enabled": "Receiver enabled", "notify": "Notify admins on alert", "alert_threshold": "Alert threshold (reports)", "alert_window_minutes": "Alert window (minutes)", "daily_quota": "Daily quota per user", "per_user_per_minute": "Per user per minute", "per_ip_per_minute": "Per address per minute", "retention_days": "Retention days (empty = inherit System Log)", "retention_inherit": "inherit", "alerts": "Alerts", "ack": "Acknowledge", "saved": "Saved", "confirm": "A reason is required and the change is audited.", "escalation_enabled": "Escalate open alerts to admins", "escalation_after_minutes": "Escalate after (minutes)", "escalation_repeat_minutes": "Repeat escalation every (minutes)", "escalation_max_repeats": "Maximum escalations", "escalated": "escalated {{count}}×"}
 }

@@ -16526,7 +16526,26 @@ paths:
       summary: Save client error settings (admin, reason, audited; omitted fields keep current values)
       requestBody:
         required: true
-        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, alert_threshold: {type: integer, minimum: 1, maximum: 1000}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, daily_quota: {type: integer, minimum: 1, maximum: 1000}, per_user_per_minute: {type: integer, minimum: 1, maximum: 600}, per_ip_per_minute: {type: integer, minimum: 1, maximum: 6000}, retention_days: {type: [integer, 'null'], minimum: 90, maximum: 3650}, notify_admins_on_alert: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, alert_threshold: {type: integer, minimum: 1, maximum: 1000}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, daily_quota: {type: integer, minimum: 1, maximum: 1000}, per_user_per_minute: {type: integer, minimum: 1, maximum: 600}, per_ip_per_minute: {type: integer, minimum: 1, maximum: 6000}, retention_days: {type: [integer, 'null'], minimum: 90, maximum: 3650}, notify_admins_on_alert: {type: boolean}, escalation_enabled: {type: boolean}, escalation_after_minutes: {type: integer, minimum: 5, maximum: 10080}, escalation_repeat_minutes: {type: integer, minimum: 15, maximum: 10080}, escalation_max_repeats: {type: integer, minimum: 0, maximum: 20}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/health-checks:
+    get:
+      tags: [settings]
+      operationId: getHealthCheckSettings
+      summary: Health check settings (9373)
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putHealthCheckSettings
+      summary: Save health check settings (admin, reason, audited; omitted fields keep current values; defaults equal the former constants)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {check_storage: {type: boolean}, check_migrations: {type: boolean}, check_pdf: {type: boolean}, check_mail: {type: boolean}, check_integrity: {type: boolean}, check_jobs: {type: boolean}, storage_timeout_ms: {type: integer, minimum: 100, maximum: 30000}, jobs_failed_window_hours: {type: integer, minimum: 1, maximum: 168}, jobs_failed_threshold: {type: integer, minimum: 1, maximum: 1000}, integrity_unknown_degraded: {type: boolean}, alert_cadence_minutes: {type: integer, minimum: 1, maximum: 60}, backup_check_hours: {type: integer, minimum: 1, maximum: 72}, purge_interval_hours: {type: integer, minimum: 1, maximum: 168}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
       responses:
         '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -42913,12 +42932,12 @@ components:
           required: [database, migrations, storage, mail, integrity, jobs, pdf]
           properties:
             database: { type: string, enum: [ok, down] }
-            migrations: { type: string, enum: [ok, behind, unmanaged, unknown], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
-            storage: { type: string, enum: [ok, failing, unknown], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
-            pdf: { type: string, enum: [ok, missing, unknown], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
+            migrations: { type: string, enum: [ok, behind, unmanaged, unknown, disabled], description: 'The migration level the installer recorded in the database against the newest migration shipped with the code. `unmanaged`: no level recorded (a development database).' }
+            storage: { type: string, enum: [ok, failing, unknown, disabled], description: 'The document store is writable (local disk) or the bucket answers (S3).' }
+            pdf: { type: string, enum: [ok, missing, unknown, disabled], description: 'A Chromium binary for the PDF engine was found. `missing` is not a fault: the engine is optional.' }
             mail: { type: string, enum: [ok, disabled, unverified, failing, unknown] }
-            integrity: { type: string, enum: [ok, broken, unknown] }
-            jobs: { type: string, enum: [ok, failing, unknown] }
+            integrity: { type: string, enum: [ok, broken, unknown, disabled] }
+            jobs: { type: string, enum: [ok, failing, unknown, disabled] }
     ActiveSession:
       type: object
       required: [session_id, user, status, last_activity_at, signed_in_at, client_type]
