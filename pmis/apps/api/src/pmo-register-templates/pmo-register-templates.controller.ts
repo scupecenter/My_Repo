@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -48,4 +48,15 @@ export class PmoRegisterTemplatesController {
   apply(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.apply(auth, id, body);
   }
+
+  // --- Content library (9928): AI prompts, letters, minutes, reports, common mistakes ---
+  @Get('content/settings')
+  contentSettings() { return this.svc.contentSettings(); }
+  @Put('content/settings')
+  saveContentSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveContentSettings(auth, body); }
+  @Get('content')
+  content(@Query() q: Record<string, unknown>) { return this.svc.content(q); }
+  @Post('content')
+  @HttpCode(200)
+  saveContent(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveContent(auth, body); }
 }

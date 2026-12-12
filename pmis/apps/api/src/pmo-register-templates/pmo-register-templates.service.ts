@@ -45,6 +45,9 @@ const updateSchema = z
 const reasonSchema = z.object({ reason: REASON }).strict();
 const applySchema = z.object({ site_id: uuidSchema.optional() }).strict();
 
+const contentSettingsSchema = z.object({ settings: z.record(z.string(), z.unknown()), reason: REASON, version: z.number().int().nullable().optional() }).strict();
+const contentSaveSchema = z.object({ record: z.record(z.string(), z.unknown()), reason: REASON }).strict();
+
 export interface PmoRegisterTemplateDto {
   id: string;
   register_key: string;
@@ -198,5 +201,21 @@ export class PmoRegisterTemplatesService {
       rejected_rows: rejected,
       bulk_action_id: bulkActionId,
     };
+  }
+
+  // --- Content library (9928) ---
+  async contentSettings() { return this.run(Prisma.sql`SELECT content_library_settings_state() AS r`); }
+  async saveContentSettings(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('fields', 'edit');
+    const b = parse(contentSettingsSchema, raw);
+    return this.run(Prisma.sql`SELECT admin_set_content_library_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS r`);
+  }
+  async content(q: Record<string, unknown>) {
+    return this.run(Prisma.sql`SELECT content_library_json(${typeof q.kind === 'string' ? q.kind : null}::text, ${typeof q.q === 'string' ? q.q : null}::text) AS r`);
+  }
+  async saveContent(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('fields', 'edit');
+    const b = parse(contentSaveSchema, raw);
+    return this.run(Prisma.sql`SELECT content_library_save(${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS r`);
   }
 }
