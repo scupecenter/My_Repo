@@ -35,7 +35,7 @@ afterAll(async () => {
   await db.query(`UPDATE settings SET value = '{"default_brand": "current", "allow_user_choice": true}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.identity'`);
   await db.query(`UPDATE settings SET value = '{"name": "Sham PMIS"}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ui.product_name'`);
   try {
-    await db.query('SET ROLE pmis_migrator');
+    await db.query('SET ROLE sham_migrator');
     await db.query(`DELETE FROM ui_assets WHERE key = 'logo'`);
     await db.query('RESET ROLE');
   } catch { /* the suite leaves at worst a disabled logo */ }
@@ -467,6 +467,17 @@ describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
     expect(a[1].after.via).toBe('self_service');
     // GET /me carries the sidebar too
     expect((await api.call('get', '/me')).body.user.ui_prefs.sidebar).toMatchObject({ pins: ['messages', 'inbox'] });
+  });
+
+  it('0995: saves the personal menu layout (moves, heading order) and rejects bad shapes', async () => {
+    const u = await makeUser(db, { assigned: true });
+    const api = await loggedIn(app, u);
+    const r = await patchPrefs(api, { sidebar: { moves: { inbox: 'home' }, heading_order: ['work', 'home', 'work'] } });
+    expect(r.status).toBe(200);
+    expect(r.body.ui_prefs.sidebar).toMatchObject({ moves: { inbox: 'home' }, heading_order: ['work', 'home'] });
+    expect((await patchPrefs(api, { sidebar: { moves: ['inbox'] } })).status).toBe(422);
+    expect((await patchPrefs(api, { sidebar: { moves: { inbox: 'Bad Heading' } } })).status).toBe(422);
+    expect((await patchPrefs(api, { sidebar: { heading_order: [1] } })).status).toBe(422);
   });
 
   it('checks the sidebar: an unknown key, a badge style outside the list, a bad entry, more than 20 pins are 422', async () => {
