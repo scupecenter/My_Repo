@@ -144,12 +144,23 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
     }
     try {
       const text = m.body_text.split('{{app_url}}').join(this.config.appBaseUrl ?? '');
-      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}` });
+      const attachment = m.kind === 'report_company_contact' ? await this.attachmentOf(m.id) : undefined;
+      const r = await smtpSend(this.cfg, { to: m.to_address, subject: m.subject, text, kind: m.kind, messageId: `${m.id}@${this.cfg.fromAddress.split('@')[1] ?? 'sham'}`, ...(attachment ? { attachment } : {}) });
       return { outcome: 'sent', error: null, messageId: r.messageId };
     } catch (e) {
       const msg = e instanceof Error ? e.message : 'failed';
       return { outcome: e instanceof SmtpError && e.permanent ? 'rejected' : 'failed', error: this.scrub(msg), messageId: null };
     }
+  }
+
+  /** The stored file of a mail (m166, migration 1874), if it has one. */
+  private async attachmentOf(id: string): Promise<{ filename: string; mime: string; content: Buffer } | undefined> {
+    const rows = await this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('mail_send'));
+      return tx.$queryRaw<{ filename: string; mime_type: string; content: Buffer }[]>(Prisma.sql`SELECT filename, mime_type, content FROM mail_attachment_of(${id}::uuid)`);
+    });
+    const a = rows[0];
+    return a ? { filename: a.filename, mime: a.mime_type, content: Buffer.from(a.content) } : undefined;
   }
 
   /** No secret in a stored error: the password and user name are blanked if a server ever echoed them. */
