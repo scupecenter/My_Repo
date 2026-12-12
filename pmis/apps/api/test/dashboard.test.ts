@@ -578,7 +578,7 @@ describe('site map (OV-12, 0.14.5)', () => {
     expect(item(m, 'B3')).toMatchObject({ milestone_code: 'MS1', behind_baseline: false, late: false });
     expect(typeof item(m, 'T1').task_progress_pct).toBe('number');
     // the names of the groups of the legend
-    expect(m.streams.map((s: J) => s.code)).toEqual(['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE']);
+    expect(m.streams.map((s: J) => s.code)).toEqual(['DESIGN_ACQ', 'CW', 'TE', 'CLOSURE', 'DISMANTLE']);
     expect(m.milestones.map((s: J) => s.code)).toEqual(['MS1', 'MS2', 'MS3', 'MS4', 'MS5', 'MS6', 'MS7', 'MS8', 'MS9', 'MS10']);
     expect(m.milestones.find((s: J) => s.code === 'MS6')).toMatchObject({ stream_code: 'TE' });
   });

@@ -22212,6 +22212,20 @@ export interface components {
             rail: components["schemas"]["RailNode"][];
             /** @description One entry per stream of the site's workflow version, in order. */
             streams?: components["schemas"]["StreamStatus"][];
+            /** @description 0.15.4150: the Dismantle register of the site (CW and TE parts). Absent when the site has no Dismantle record (or the caller cannot view the register). Drives the read-only dismantle badge on the CW and TE sub-sections (Q41). */
+            dismantle?: {
+                /**
+                 * @description closed only when every part that exists is closed.
+                 * @enum {string}
+                 */
+                state: "open" | "closed";
+                parts: {
+                    /** @enum {string} */
+                    cw?: "open" | "closed";
+                    /** @enum {string} */
+                    te?: "open" | "closed";
+                };
+            };
             /** @description 0.4.7. One entry per view of the site's workflow version, in order (the tabs). The stages and tasks of each view are in `GET /sites/{site_id}/tasks`. */
             views?: components["schemas"]["ViewRef"][];
             custom?: components["schemas"]["CustomValues"];
