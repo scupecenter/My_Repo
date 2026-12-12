@@ -4,6 +4,370 @@
  */
 
 export interface paths {
+    "/ai/ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
+         * @description The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question's significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.
+         */
+        post: operations["postAiAsk"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/data-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Data-quality suggestions for the visible sites (0.15.5060+, citations spec)
+         * @description Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
+         */
+        post: operations["postAiDataQuality"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/doc-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read one photo of a document with the vision model (0.15.5060+, citations spec)
+         * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
+         */
+        post: operations["postAiDocReading"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/draft-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft text for one site (0.15.5060+, citations spec)
+         * @description The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
+         */
+        post: operations["postAiDraftText"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/aggregate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Count records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsAggregate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/list": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * List records of one kind for the AI features (0.15.9587, citations spec)
+         * @description The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsList"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open several records at once for the AI features (0.15.9587, citations spec)
+         * @description Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right and a mode that is not off.
+         */
+        post: operations["aiRecordsOpen"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/records/{kind}/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read one record for the AI features (0.15.9586, citations spec)
+         * @description The single AI record read path. kind is register-record, task, document, company or warehouse-item. The read runs as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes listed in privacy.masked_fields (scope ai or both) are omitted from the answer. Needs the ai view right and a mode that is not off.
+         */
+        get: operations["getAiRecord"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Natural-language site search (0.15.5060+, citations spec)
+         * @description Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
+         */
+        post: operations["postAiSearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/summarize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize the task status of one site (0.15.5060+, citations spec)
+         * @description Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
+         */
+        post: operations["postAiSummarize"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/dictionary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The metric dictionary of the BI feed (0.15.5072)
+         * @description 0.15.5072. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+         */
+        get: operations["getBiDictionary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData v4 service document of the BI feed (0.15.5067)
+         * @description 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+         */
+        get: operations["getBiODataServiceDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/$metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData v4 CSDL metadata of the BI feed (0.15.1703)
+         * @description 0.15.1703. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
+         */
+        get: operations["getBiODataMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/{set}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One page of a BI OData entity set (0.15.5067)
+         * @description 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+         */
+        get: operations["getBiODataEntitySet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/{set}/$count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The count of a BI OData entity set after $filter (0.15.5067)
+         * @description 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
+         */
+        get: operations["getBiODataCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The AI configuration (0.15.5060)
+         * @description Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
+         */
+        get: operations["getAiSettings"];
+        /**
+         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.5060)
+         * @description A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
+         */
+        put: operations["putAiSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The per-use audit of AI calls of one day (admin) (0.15.5060)
+         * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
+         */
+        get: operations["getAiCalls"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace one provider key (write-only, encrypted at rest) (0.15.5060)
+         * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+         */
+        put: operations["putAiProviderKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -1144,6 +1508,30 @@ export interface paths {
          * @description Same rights as create. A department is never deleted; deactivating it keeps its members' link.
          */
         patch: operations["updateDepartment"];
+        trace?: never;
+    };
+    "/settings/masked-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The masking list (migration 1843)
+         * @description The one masking list the AI context and the BI feed share: a field whose scope covers a consumer is omitted from everything that consumer receives - never replaced by a placeholder. The known sensitive fields ship on this list. System Admin only.
+         */
+        get: operations["getMaskedFields"];
+        /**
+         * Replace the masking list (audited, ETag + step-up)
+         * @description System Admin only; a fresh step-up and a reason apply; the change rides the append-only audit log (action masked_fields_update) and an ETag refuses a stale write. Replaying the list already in force is refused.
+         */
+        put: operations["putMaskedFields"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/users/{user_id}/org": {
@@ -6373,7 +6761,7 @@ export interface paths {
         };
         /**
          * List and search the staff registry (admin view, full rows)
-         * @description Needs `view` on `admin.staff_registry`. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); anyone else gets 403. Personal data is returned in full to the people allowed to administer the registry. Everyone else uses the card endpoint.
          */
         get: operations["listStaffRegistry"];
         put?: never;
@@ -6458,6 +6846,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/staff-registry/bulk-deactivate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Deactivate selected rows (admin only, one step-up)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. Each row goes through `people_set_staff_status` with the sign-in cascade; already-inactive rows are skipped, unknown/self/break-glass/privileged/last-admin rows fail alone and are listed. Audited per row plus one `staff_registry.bulk_deactivated` summary.
+         */
+        post: operations["bulkDeactivateStaff"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/staff-registry/import/template": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download the issued TPL-STAFF template (admin only)
+         * @description Hidden `_tpl` sheet (`template_id` TPL-STAFF, version 1), locked headers, drop-downs for team, region and status, and an instructions sheet.
+         */
+        get: operations["downloadStaffTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/staff-registry/import": {
         parameters: {
             query?: never;
@@ -6468,8 +6896,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Upload the TPL-STAFF template (creates an import batch)
-         * @description Same rules as every template upload (ADR 0005 §4). Rows absent from the file are untouched. The valid rows can be approved while error rows stay listed. Follow with `/import-batches/{batch_id}`.
+         * Upload the TPL-STAFF template (preview, then apply)
+         * @description Administrator only (System Admin or an all-regions holder of `users.edit`); 403 before the step-up for anyone else. `mode=preview` returns the diff (new / changed / unchanged / error rows) and writes nothing; `mode=apply` with a reason imports the valid rows only, leaves rows absent from the file untouched, audits every applied row and one batch summary, and answers the batch ID. A status change of an existing row is an error row (use deactivate/reactivate). A missing or invalid `_tpl`, an unknown template or a retired version is 422 `template_rejected` and written to the System Log.
          */
         post: operations["importStaffRegistry"];
         delete?: never;
@@ -7298,26 +7726,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/bi/dictionary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The metric dictionary of the BI feed (0.15.5072)
-         * @description 0.15.5072. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
-         */
-        get: operations["getBiDictionary"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/bi/datasets/{key}": {
         parameters: {
             query?: never;
@@ -7330,86 +7738,6 @@ export interface paths {
          * @description 0.15.5066. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
          */
         get: operations["getBiDatasetRows"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The OData v4 service document of the BI feed (0.15.5067)
-         * @description 0.15.5067. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
-         */
-        get: operations["getBiODataServiceDocument"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata/$metadata": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The OData v4 CSDL metadata of the BI feed (0.15.1703)
-         * @description 0.15.1703. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
-         */
-        get: operations["getBiODataMetadata"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata/{set}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * One page of a BI OData entity set (0.15.5067)
-         * @description 0.15.5067. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
-         */
-        get: operations["getBiODataEntitySet"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/bi/odata/{set}/$count": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The count of a BI OData entity set after $filter (0.15.5067)
-         * @description 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
-         */
-        get: operations["getBiODataCount"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8182,30 +8510,6 @@ export interface paths {
          */
         get: operations["listNotificationTypes"];
         put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/masked-fields": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The masking list (migration 1843)
-         * @description The one masking list the AI context and the BI feed share: a field whose scope covers a consumer is omitted from everything that consumer receives - never replaced by a placeholder. The known sensitive fields ship on this list. System Admin only.
-         */
-        get: operations["getMaskedFields"];
-        /**
-         * Replace the masking list (audited, ETag + step-up)
-         * @description System Admin only; a fresh step-up and a reason apply; the change rides the append-only audit log (action masked_fields_update) and an ETag refuses a stale write. Replaying the list already in force is refused.
-         */
-        put: operations["putMaskedFields"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9079,270 +9383,6 @@ export interface paths {
          */
         put: operations["setNavLayout"];
         post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/ai": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The AI configuration (0.15.5060)
-         * @description Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
-         */
-        get: operations["getAiSettings"];
-        /**
-         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.5060)
-         * @description A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
-         */
-        put: operations["putAiSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/ai/key": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        /**
-         * Set or replace one provider key (write-only, encrypted at rest) (0.15.5060)
-         * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
-         */
-        put: operations["putAiProviderKey"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/ai/calls": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The per-use audit of AI calls of one day (admin) (0.15.5060)
-         * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
-         */
-        get: operations["getAiCalls"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/draft-text": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Draft text for one site (0.15.5060+, citations spec)
-         * @description The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
-         */
-        post: operations["postAiDraftText"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/records/{kind}/{id}": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Read one record for the AI features (0.15.9586, citations spec)
-         * @description The single AI record read path. kind is register-record, task, document, company or warehouse-item. The read runs as the caller (row security is the gate, no definer bypass); a record the caller may not see answers 404, the same shape as one that does not exist. Field codes listed in privacy.masked_fields (scope ai or both) are omitted from the answer. Needs the ai view right and a mode that is not off.
-         */
-        get: operations["getAiRecord"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/ask": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Ask a free-form question over records of the AI record reader (0.15.9588, citations spec)
-         * @description The free-form ask on the reader layer. With records (up to the record cap) the answer is about exactly those anchor records - the Ask about this record button sends them; without records the question's significant words (4+ letters, at most 5) are the text filter across the five kinds (a per-kind share of the cap). Every record is read as the caller through the reader: row security is the gate, masked field codes are omitted, a hidden or missing record is silently dropped, never revealed. The answer cites the records it read; an answer built on no records says so plainly. Audited as an ai_calls row (feature ask, its own switch in ai.config, default off). Needs the ai view right and a mode that is not off.
-         */
-        post: operations["postAiAsk"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/records/list": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * List records of one kind for the AI features (0.15.9587, citations spec)
-         * @description The multi-record read path over the same reader as GET /ai/records/{kind}/{id}: rows are listed as the caller (row security is the gate, no definer bypass), so the total and the items only ever cover records the caller may see. The page is at most the record cap kept in Settings (ai.reader.max_records); the answer carries the cap in force. Paginate with the returned next_cursor (an offset) until it is null. Needs the ai view right and a mode that is not off.
-         */
-        post: operations["aiRecordsList"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/records/open": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Open several records at once for the AI features (0.15.9587, citations spec)
-         * @description Reads up to the record cap (ai.reader.max_records) of records in one call through the same reader as GET /ai/records/{kind}/{id}: every read runs as the caller with masked fields omitted. A hidden or missing id is silently omitted from the answer, so the caller can never tell it apart from one that does not exist. More ids than the cap is 422 naming the cap. Needs the ai view right and a mode that is not off.
-         */
-        post: operations["aiRecordsOpen"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/records/aggregate": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Count records of one kind for the AI features (0.15.9587, citations spec)
-         * @description The aggregate over the same reader: counts the records of one kind the caller may see, optionally narrowed by a text filter. The count runs as the caller (row security is the gate, no definer bypass). Needs the ai view right and a mode that is not off.
-         */
-        post: operations["aiRecordsAggregate"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/summarize": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Summarize the task status of one site (0.15.5060+, citations spec)
-         * @description Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
-         */
-        post: operations["postAiSummarize"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/search": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Natural-language site search (0.15.5060+, citations spec)
-         * @description Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
-         */
-        post: operations["postAiSearch"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/data-quality": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Data-quality suggestions for the visible sites (0.15.5060+, citations spec)
-         * @description Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
-         */
-        post: operations["postAiDataQuality"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/ai/doc-reading": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Read one photo of a document with the vision model (0.15.5060+, citations spec)
-         * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
-         */
-        post: operations["postAiDocReading"];
         delete?: never;
         options?: never;
         head?: never;
@@ -19727,6 +19767,142 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description A feature answer: the audit row id, the draft text and the records it read. */
+        AiAnswer: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            sources: components["schemas"]["AiSource"][];
+        };
+        AiCallRow: {
+            /** Format: uuid */
+            id?: string;
+            feature?: string;
+            /** @enum {string} */
+            provider?: "local" | "external";
+            model?: string;
+            /** @enum {string} */
+            status?: "running" | "ok" | "error" | "refused";
+            error_code?: string | null;
+            request_bytes?: number;
+            response_bytes?: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            user?: components["schemas"]["UserRef"];
+            prompt_text?: string | null;
+            response_text?: string | null;
+        };
+        AiConfig: {
+            /**
+             * @description The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).
+             * @enum {string}
+             */
+            access: "off" | "read" | "read_write";
+            /**
+             * @description The active provider.
+             * @enum {string}
+             */
+            provider: "local" | "external";
+            providers: {
+                local: components["schemas"]["AiProviderCfg"];
+                external: components["schemas"]["AiProviderCfg"];
+            };
+            /** @description The lock that lets data leave the network: while off, every external call (primary or fallback) is refused. */
+            external_allowed: boolean;
+            /** @description On: a failed call retries once against the other provider (an external fallback still needs external_allowed). */
+            fallback: boolean;
+            features: {
+                draft_text?: boolean;
+                summarize?: boolean;
+                nl_search?: boolean;
+                data_quality?: boolean;
+                doc_reading?: boolean;
+                /** @description The free-form ask over the record reader (0.15.9588). */
+                ask?: boolean;
+            };
+            per_user_daily: number;
+            global_daily: number;
+            /** @description On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts. */
+            keep_text: boolean;
+            /** @description Literal texts never sent to the model. */
+            redact: string[];
+            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
+            retention_days: number;
+        };
+        AiProviderCfg: {
+            /** @description provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
+            endpoint_url: string;
+            /** @description The model list of this provider. */
+            models: string[];
+            /** @description Empty or one of models; the model a call uses (else the first of the list). */
+            default_model: string;
+            timeout_ms: number;
+        };
+        /** @description The caller-visible count of one record kind (0.15.9587) and the record cap in force. */
+        AiRecordAggregate: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            total: number;
+            max_records: number;
+        };
+        AiRecordField: {
+            code: string;
+            value: string | number | boolean | null;
+        };
+        /** @description One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force. */
+        AiRecordList: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            items: components["schemas"]["AiRecordListItem"][];
+            total: number;
+            next_cursor: number | null;
+            max_records: number;
+        };
+        AiRecordListItem: {
+            /** Format: uuid */
+            id: string;
+            display: string;
+        };
+        /** @description The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along. */
+        AiRecordOpenResult: {
+            records: components["schemas"]["AiRecordView"][];
+            max_records: number;
+        };
+        /** @description One record as the AI reader returns it (0.15.9586): the kind, the id, a display label and the fields the caller may use, masked field codes omitted. */
+        AiRecordView: {
+            /** @enum {string} */
+            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+            /** Format: uuid */
+            id: string;
+            display: string;
+            fields: components["schemas"]["AiRecordField"][];
+        };
+        /** @description One record an AI answer used (the citations spec); entity site links to /sites/:id. */
+        AiSource: {
+            entity: string;
+            id: string;
+            display: string;
+        };
+        /** @description 0.15.5060. Setting `ai.config` (migration 1661). */
+        AiState: components["schemas"]["AiConfig"] & {
+            /** @description access is not off. */
+            enabled?: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"];
+            version?: number;
+            can_edit?: boolean;
+            has_key?: {
+                local?: boolean;
+                external?: boolean;
+            };
+            usage?: {
+                today?: number;
+                mine_today?: number;
+            };
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -19933,6 +20109,30 @@ export interface components {
                 sort_order?: number;
                 is_active?: boolean;
             }[];
+        };
+        /** @description A field or column code such as national_id or salary. */
+        MaskedFieldCode: string;
+        MaskedFieldItem: {
+            field: components["schemas"]["MaskedFieldCode"];
+            scope: components["schemas"]["MaskedFieldScope"];
+            /** @description Why the field is masked (English). */
+            note_en: string;
+            /** @description Why the field is masked (Arabic). */
+            note_ar: string;
+        };
+        /**
+         * @description Which consumers the field is withheld from: ai (the AI context), feed (the BI feed) or both. Masked means omitted, never a placeholder.
+         * @enum {string}
+         */
+        MaskedFieldScope: "ai" | "feed" | "both";
+        MaskedFieldsSetting: {
+            fields: components["schemas"]["MaskedFieldItem"][];
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"];
+            version: number;
+            /** @description Whether the caller may write (a System Admin). */
+            can_edit: boolean;
         };
         StartChecklist: {
             done: number;
@@ -21981,142 +22181,6 @@ export interface components {
                 region_ids?: "all" | components["schemas"]["RegionId"][];
             }[];
             nav: components["schemas"]["ModuleKey"][];
-        };
-        AiProviderCfg: {
-            /** @description provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
-            endpoint_url: string;
-            /** @description The model list of this provider. */
-            models: string[];
-            /** @description Empty or one of models; the model a call uses (else the first of the list). */
-            default_model: string;
-            timeout_ms: number;
-        };
-        AiConfig: {
-            /**
-             * @description The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).
-             * @enum {string}
-             */
-            access: "off" | "read" | "read_write";
-            /**
-             * @description The active provider.
-             * @enum {string}
-             */
-            provider: "local" | "external";
-            providers: {
-                local: components["schemas"]["AiProviderCfg"];
-                external: components["schemas"]["AiProviderCfg"];
-            };
-            /** @description The lock that lets data leave the network: while off, every external call (primary or fallback) is refused. */
-            external_allowed: boolean;
-            /** @description On: a failed call retries once against the other provider (an external fallback still needs external_allowed). */
-            fallback: boolean;
-            features: {
-                draft_text?: boolean;
-                summarize?: boolean;
-                nl_search?: boolean;
-                data_quality?: boolean;
-                doc_reading?: boolean;
-                /** @description The free-form ask over the record reader (0.15.9588). */
-                ask?: boolean;
-            };
-            per_user_daily: number;
-            global_daily: number;
-            /** @description On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts. */
-            keep_text: boolean;
-            /** @description Literal texts never sent to the model. */
-            redact: string[];
-            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
-            retention_days: number;
-        };
-        /** @description One record an AI answer used (the citations spec); entity site links to /sites/:id. */
-        AiSource: {
-            entity: string;
-            id: string;
-            display: string;
-        };
-        /** @description One record as the AI reader returns it (0.15.9586): the kind, the id, a display label and the fields the caller may use, masked field codes omitted. */
-        AiRecordView: {
-            /** @enum {string} */
-            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-            /** Format: uuid */
-            id: string;
-            display: string;
-            fields: components["schemas"]["AiRecordField"][];
-        };
-        AiRecordField: {
-            code: string;
-            value: string | number | boolean | null;
-        };
-        AiRecordListItem: {
-            /** Format: uuid */
-            id: string;
-            display: string;
-        };
-        /** @description One page of the AI record list (0.15.9587): ids and display labels, the caller-visible total, the next offset cursor (null at the end) and the record cap in force. */
-        AiRecordList: {
-            /** @enum {string} */
-            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-            items: components["schemas"]["AiRecordListItem"][];
-            total: number;
-            next_cursor: number | null;
-            max_records: number;
-        };
-        /** @description The records one open call could read (0.15.9587): hidden or missing ids are omitted, never revealed; the cap in force comes along. */
-        AiRecordOpenResult: {
-            records: components["schemas"]["AiRecordView"][];
-            max_records: number;
-        };
-        /** @description The caller-visible count of one record kind (0.15.9587) and the record cap in force. */
-        AiRecordAggregate: {
-            /** @enum {string} */
-            kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-            total: number;
-            max_records: number;
-        };
-        /** @description A feature answer: the audit row id, the draft text and the records it read. */
-        AiAnswer: {
-            /** Format: uuid */
-            id: string;
-            text: string;
-            sources: components["schemas"]["AiSource"][];
-        };
-        /** @description 0.15.5060. Setting `ai.config` (migration 1661). */
-        AiState: components["schemas"]["AiConfig"] & {
-            /** @description access is not off. */
-            enabled?: boolean;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"];
-            version?: number;
-            can_edit?: boolean;
-            has_key?: {
-                local?: boolean;
-                external?: boolean;
-            };
-            usage?: {
-                today?: number;
-                mine_today?: number;
-            };
-        };
-        AiCallRow: {
-            /** Format: uuid */
-            id?: string;
-            feature?: string;
-            /** @enum {string} */
-            provider?: "local" | "external";
-            model?: string;
-            /** @enum {string} */
-            status?: "running" | "ok" | "error" | "refused";
-            error_code?: string | null;
-            request_bytes?: number;
-            response_bytes?: number;
-            /** Format: date-time */
-            created_at?: string;
-            /** Format: date-time */
-            finished_at?: string | null;
-            user?: components["schemas"]["UserRef"];
-            prompt_text?: string | null;
-            response_text?: string | null;
         };
         UserRef: {
             /** Format: uuid */
@@ -24844,6 +24908,53 @@ export interface components {
             /** @description Fields hidden for this one employee from everyone except admins. */
             hidden_fields?: components["schemas"]["StaffField"][];
         };
+        StaffBulkResult: {
+            /** Format: uuid */
+            bulk_action_id?: string;
+            summary?: {
+                requested?: number;
+                done?: number;
+                skipped?: number;
+                failed?: number;
+            };
+            done?: {
+                employee_id?: string;
+                version?: number;
+                already_inactive?: boolean;
+                sessions_revoked?: number;
+            }[];
+            skipped?: components["schemas"]["StaffBulkIssues"];
+            failed?: components["schemas"]["StaffBulkIssues"];
+        };
+        StaffBulkIssues: {
+            employee_id?: string;
+            code?: string;
+            message?: string;
+        }[];
+        StaffImportResult: {
+            /** Format: uuid */
+            batch_id?: string | null;
+            applied?: boolean;
+            template_id?: string;
+            template_version?: number;
+            summary?: {
+                new?: number;
+                changed?: number;
+                unchanged?: number;
+                error?: number;
+            };
+            rows?: {
+                row_no?: number;
+                employee_id?: string;
+                /** @enum {string} */
+                action?: "new" | "changed" | "unchanged" | "error";
+                errors?: {
+                    field?: string;
+                    code?: string;
+                    message?: string;
+                }[];
+            }[];
+        };
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
             employee_id: components["schemas"]["EmployeeId"];
@@ -26198,30 +26309,6 @@ export interface components {
         };
         /** @enum {string} */
         PerfLevel: "ok" | "amber" | "red" | "insufficient";
-        /** @description A field or column code such as national_id or salary. */
-        MaskedFieldCode: string;
-        /**
-         * @description Which consumers the field is withheld from: ai (the AI context), feed (the BI feed) or both. Masked means omitted, never a placeholder.
-         * @enum {string}
-         */
-        MaskedFieldScope: "ai" | "feed" | "both";
-        MaskedFieldItem: {
-            field: components["schemas"]["MaskedFieldCode"];
-            scope: components["schemas"]["MaskedFieldScope"];
-            /** @description Why the field is masked (English). */
-            note_en: string;
-            /** @description Why the field is masked (Arabic). */
-            note_ar: string;
-        };
-        MaskedFieldsSetting: {
-            fields: components["schemas"]["MaskedFieldItem"][];
-            /** Format: date-time */
-            updated_at: string | null;
-            updated_by: components["schemas"]["UserRef"];
-            version: number;
-            /** @description Whether the caller may write (a System Admin). */
-            can_edit: boolean;
-        };
         BiFeedSetting: {
             enabled: boolean;
             row_cap: number;
@@ -32531,7 +32618,7 @@ export interface components {
             /** @description No EXIF date: accepted with a flag for the reviewer. */
             unknown_capture_date?: boolean;
             in_app_camera?: boolean;
-            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server. Always present: null for a photo with no stamp. */
+            /** @description MB-02: the stamp stored with the photo, plus burned_in (true when it was drawn on the image). The site fields, engineer and task are written by the server, not the client. Always present: null for a photo with no stamp. */
             stamp?: {
                 [key: string]: unknown;
             } | null;
@@ -36022,6 +36109,628 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    postAiAsk: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                    /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
+                    records?: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The answer and the records it read. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiDataQuality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "sites";
+                };
+            };
+        };
+        responses: {
+            /** @description The suggestions and the flagged sites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiDocReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    filename: string;
+                    /** @enum {string} */
+                    mime: "image/jpeg" | "image/png" | "image/webp";
+                    content_base64: string;
+                    instruction?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The extracted fields; the upload is the source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The file is over 10 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiDraftText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    site_id: string;
+                    instruction?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft and its sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsAggregate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The caller-visible count and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordAggregate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsList: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                    /** @description Optional text filter on the display columns. */
+                    q?: string;
+                    /** @default 0 */
+                    cursor?: number;
+                    /** @description Requested page size; the answer is capped at the record cap in force. */
+                    limit?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    aiRecordsOpen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    items: {
+                        /** @enum {string} */
+                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                        id: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The records the caller may see, in request order, and the cap in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordOpenResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiRecord: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The record as the AI features may quote it: display label and the unmasked fields. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiRecordView"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer with the filter, the total and the sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"] & {
+                        filter: {
+                            /** @enum {string|null} */
+                            overall_status?: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled" | null;
+                            region_id?: number | null;
+                            overdue?: boolean | null;
+                            q?: string | null;
+                        };
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiSummarize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    site_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The summary and its sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBiDictionary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dictionary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entries: {
+                            key: string;
+                            group: string;
+                            title_en: string;
+                            title_ar: string;
+                            /** @description Whether a <key>__deletes companion dataset exists. */
+                            deletes: boolean;
+                            metrics: {
+                                code: string;
+                                description_en: string;
+                                description_ar: string;
+                                unit?: string;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiODataServiceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The service document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json;odata.metadata=minimal": {
+                        "@odata.context": string;
+                        value: {
+                            name: string;
+                            /** @enum {string} */
+                            kind: "EntitySet";
+                            url: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiODataMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSDL document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiODataEntitySet: {
+        parameters: {
+            query?: {
+                $top?: number;
+                $skip?: number;
+                $filter?: string;
+                $select?: string;
+                $orderby?: string;
+                $count?: "true" | "false";
+                $format?: "json";
+                region_id?: number;
+                from?: string;
+                to?: string;
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                set: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json;odata.metadata=minimal": {
+                        "@odata.context": string;
+                        "@odata.count"?: number;
+                        "@odata.nextLink"?: string;
+                        /**
+                         * Format: date-time
+                         * @description The incremental-read watermark of this run; pass it back as the since parameter.
+                         */
+                        "@sham.watermark"?: string;
+                        value: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getBiODataCount: {
+        parameters: {
+            query?: {
+                $filter?: string;
+                region_id?: number;
+                from?: string;
+                to?: string;
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                set: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": number;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiConfig"] & {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getAiCalls: {
+        parameters: {
+            query?: {
+                /** @description The day (default today). */
+                day?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["AiCallRow"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putAiProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                    key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     getExternalIntegrations: {
         parameters: {
             query?: never;
@@ -37849,6 +38558,71 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMaskedFields: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The masking list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaskedFieldsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putMaskedFields: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                } & {
+                    fields: {
+                        field: components["schemas"]["MaskedFieldCode"];
+                        scope: components["schemas"]["MaskedFieldScope"];
+                        note_en?: string;
+                        note_ar?: string;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The masking list as saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MaskedFieldsSetting"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     setUserOrg: {
@@ -47224,12 +47998,63 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    bulkDeactivateStaff: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    employee_ids: string[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Done, skipped and failed rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StaffBulkResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadStaffTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The TPL-STAFF workbook. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     importStaffRegistry: {
         parameters: {
             query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
+            header?: never;
             path?: never;
             cookie?: never;
         };
@@ -47238,22 +48063,23 @@ export interface operations {
                 "multipart/form-data": {
                     /** Format: binary */
                     file: string;
+                    /**
+                     * @default preview
+                     * @enum {string}
+                     */
+                    mode?: "preview" | "apply";
+                    reason?: string;
                 };
             };
         };
         responses: {
-            /** @description Batch accepted; parsing runs as a job. */
-            202: {
+            /** @description The preview diff, or the applied batch with its counts. */
+            200: {
                 headers: {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["ImportBatch"] & {
-                        /** @description TPL-MASTER only: every batch of the file (a stream batch per stream with a task cell, a register batch per register sheet with rows). */
-                        parts?: components["schemas"]["ImportBatch"][];
-                        /** @description TPL-MASTER only: what Sham PMIS ignored or skipped. */
-                        warnings?: components["schemas"]["UploadWarning"][];
-                    };
+                    "application/json": components["schemas"]["StaffImportResult"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -48974,43 +49800,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getBiDictionary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The dictionary. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        entries: {
-                            key: string;
-                            group: string;
-                            title_en: string;
-                            title_ar: string;
-                            /** @description Whether a <key>__deletes companion dataset exists. */
-                            deletes: boolean;
-                            metrics: {
-                                code: string;
-                                description_en: string;
-                                description_ar: string;
-                                unit?: string;
-                            }[];
-                        }[];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
     getBiDatasetRows: {
         parameters: {
             query?: {
@@ -49064,143 +49853,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getBiODataServiceDocument: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The service document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json;odata.metadata=minimal": {
-                        "@odata.context": string;
-                        value: {
-                            name: string;
-                            /** @enum {string} */
-                            kind: "EntitySet";
-                            url: string;
-                        }[];
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getBiODataMetadata: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The CSDL document. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/xml": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    getBiODataEntitySet: {
-        parameters: {
-            query?: {
-                $top?: number;
-                $skip?: number;
-                $filter?: string;
-                $select?: string;
-                $orderby?: string;
-                $count?: "true" | "false";
-                $format?: "json";
-                region_id?: number;
-                from?: string;
-                to?: string;
-                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
-                since?: string;
-            };
-            header?: never;
-            path: {
-                set: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The page. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json;odata.metadata=minimal": {
-                        "@odata.context": string;
-                        "@odata.count"?: number;
-                        "@odata.nextLink"?: string;
-                        /**
-                         * Format: date-time
-                         * @description The incremental-read watermark of this run; pass it back as the since parameter.
-                         */
-                        "@sham.watermark"?: string;
-                        value: {
-                            [key: string]: unknown;
-                        }[];
-                    };
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-        };
-    };
-    getBiODataCount: {
-        parameters: {
-            query?: {
-                $filter?: string;
-                region_id?: number;
-                from?: string;
-                to?: string;
-                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
-                since?: string;
-            };
-            header?: never;
-            path: {
-                set: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The count. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/plain": number;
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
         };
     };
     getBiFeedSetting: {
@@ -50559,71 +51211,6 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
-        };
-    };
-    getMaskedFields: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The masking list. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaskedFieldsSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    putMaskedFields: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: components["schemas"]["Reason"];
-                } & {
-                    fields: {
-                        field: components["schemas"]["MaskedFieldCode"];
-                        scope: components["schemas"]["MaskedFieldScope"];
-                        note_en?: string;
-                        note_ar?: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The masking list as saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["MaskedFieldsSetting"];
-                };
-            };
-            400: components["responses"]["BadRequest"];
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     getLogRetention: {
@@ -52247,454 +52834,6 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getAiSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The state. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    putAiSettings: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AiConfig"] & {
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            409: components["responses"]["Conflict"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    putAiProviderKey: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    provider: "local" | "external";
-                    key: string;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiState"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getAiCalls: {
-        parameters: {
-            query?: {
-                /** @description The day (default today). */
-                day?: string;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The calls. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": {
-                        items?: components["schemas"]["AiCallRow"][];
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    postAiDraftText: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    site_id: string;
-                    instruction?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The draft and its sources. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAnswer"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    getAiRecord: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The record as the AI features may quote it: display label and the unmasked fields. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordView"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postAiAsk: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    question: string;
-                    /** @description Anchor records; more than the record cap in force is 422 naming the cap. */
-                    records?: {
-                        /** @enum {string} */
-                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                        id: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The answer and the records it read. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAnswer"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiRecordsList: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                    /** @description Optional text filter on the display columns. */
-                    q?: string;
-                    /** @default 0 */
-                    cursor?: number;
-                    /** @description Requested page size; the answer is capped at the record cap in force. */
-                    limit?: number;
-                };
-            };
-        };
-        responses: {
-            /** @description One page of record ids and display labels, the caller-visible total and the cap in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordList"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiRecordsOpen: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    items: {
-                        /** @enum {string} */
-                        kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                        id: string;
-                    }[];
-                };
-            };
-        };
-        responses: {
-            /** @description The records the caller may see, in request order, and the cap in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordOpenResult"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    aiRecordsAggregate: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    kind: "register-record" | "task" | "document" | "company" | "warehouse-item";
-                    /** @description Optional text filter on the display columns. */
-                    q?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The caller-visible count and the cap in force. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiRecordAggregate"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postAiSummarize: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: uuid */
-                    site_id: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The summary and its sources. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAnswer"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            404: components["responses"]["NotFound"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postAiSearch: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    question: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The answer with the filter, the total and the sources. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAnswer"] & {
-                        filter: {
-                            /** @enum {string|null} */
-                            overall_status?: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled" | null;
-                            region_id?: number | null;
-                            overdue?: boolean | null;
-                            q?: string | null;
-                        };
-                        total: number;
-                    };
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postAiDataQuality: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** @enum {string} */
-                    scope: "sites";
-                };
-            };
-        };
-        responses: {
-            /** @description The suggestions and the flagged sites. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAnswer"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    postAiDocReading: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    filename: string;
-                    /** @enum {string} */
-                    mime: "image/jpeg" | "image/png" | "image/webp";
-                    content_base64: string;
-                    instruction?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description The extracted fields; the upload is the source. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["AiAnswer"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            /** @description The file is over 10 MB. */
-            413: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content?: never;
-            };
-            422: components["responses"]["Unprocessable"];
         };
     };
     getUiIdentity: {

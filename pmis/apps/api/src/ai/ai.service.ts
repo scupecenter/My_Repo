@@ -14,6 +14,14 @@ import { DbService } from "../db/db.service";
 import { callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
+
+/** The AI Ask settings defaults (9929): today's behaviour until an admin changes them in Settings > AI. */
+export const AI_ASK_DEFAULTS = {
+  max_records: 0, max_question_chars: 2000, max_answer_chars: 8000, require_citations: true,
+  answer_language: "auto" as const, allow_unanchored: true, scope_kinds: [] as string[],
+  per_user_daily: 0, temperature: 0.2, system_prompt_extra: "",
+};
+export type AiAskSettings = typeof AI_ASK_DEFAULTS;
 export type AiFeature = (typeof FEATURES)[number];
 
 const providerBody = z.object({
@@ -34,6 +42,18 @@ const configBody = z.object({
   keep_text: z.boolean(),
   redact: z.array(z.string().min(1).max(100)).max(50),
   retention_days: z.number().int().min(7).max(3650),
+  ask: z.object({
+    max_records: z.number().int().min(0).max(10000),
+    max_question_chars: z.number().int().min(50).max(20000),
+    max_answer_chars: z.number().int().min(200).max(100000),
+    require_citations: z.boolean(),
+    answer_language: z.enum(["auto", "ar", "en"]),
+    allow_unanchored: z.boolean(),
+    scope_kinds: z.array(z.string().min(1).max(60)).max(20),
+    per_user_daily: z.number().int().min(0).max(1000),
+    temperature: z.number().min(0).max(2),
+    system_prompt_extra: z.string().max(2000),
+  }).strict().optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 const keyBody = z.object({ provider: z.enum(["local", "external"]), key: z.string().min(8).max(500), reason: z.string().trim().min(3).max(1000) }).strict();
@@ -65,6 +85,12 @@ export class AiService {
     return rows[0]!.r;
   }
 
+  /** The AI Ask settings in force, read on every call so a change takes effect without a deploy. */
+  async askSettings(): Promise<AiAskSettings> {
+    const cfg = await this.one<{ ask?: Partial<AiAskSettings> }>(Prisma.sql`SELECT ai_cfg() AS r`);
+    return { ...AI_ASK_DEFAULTS, ...(cfg.ask ?? {}) };
+  }
+
   state(): Promise<AiState> {
     return this.one(Prisma.sql`SELECT ai_state() AS r`);
   }
@@ -80,7 +106,8 @@ export class AiService {
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
+    const full = { ...body, ask: body.ask ?? { ...AI_ASK_DEFAULTS } };
+    return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(full)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
   async setKey(auth: AuthContext, raw: unknown): Promise<AiState> {

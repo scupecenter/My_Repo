@@ -338,7 +338,25 @@ export interface AiConfig {
   keep_text: boolean;
   redact: string[];
   retention_days: number;
+  ask: AiAskSettings;
 }
+export interface AiAskSettings {
+  max_records: number;
+  max_question_chars: number;
+  max_answer_chars: number;
+  require_citations: boolean;
+  answer_language: 'auto' | 'ar' | 'en';
+  allow_unanchored: boolean;
+  scope_kinds: string[];
+  per_user_daily: number;
+  temperature: number;
+  system_prompt_extra: string;
+}
+export const AI_ASK_DEFAULTS: AiAskSettings = {
+  max_records: 0, max_question_chars: 2000, max_answer_chars: 8000, require_citations: true,
+  answer_language: 'auto', allow_unanchored: true, scope_kinds: [], per_user_daily: 0,
+  temperature: 0.2, system_prompt_extra: '',
+};
 export interface AiState extends AiConfig {
   enabled: boolean;
   updated_at: string | null;

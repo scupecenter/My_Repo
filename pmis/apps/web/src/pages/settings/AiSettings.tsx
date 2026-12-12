@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey } from '@/api/ai';
-import type { AiConfig, AiProviderKind } from '@/api/types';
+import { AI_ASK_DEFAULTS, type AiAskSettings, type AiConfig, type AiProviderKind } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -17,7 +17,7 @@ const trimCfg = (c: AiConfig): AiConfig => ({
   },
   redact: c.redact.map((r) => r.trim()).filter(Boolean),
 });
-const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days });
+const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])] } });
 
 /**
  * Settings > AI (migration 1661, contract 0.15.1661): the one place that connects the workspace to a model. The admin
@@ -55,6 +55,7 @@ export function AiSettings() {
   const ok = okProvider('local') && okProvider('external') && cfg.per_user_daily >= 1 && cfg.per_user_daily <= 1000 && cfg.global_daily >= 1 && cfg.global_daily <= 100000 && cfg.retention_days >= 7 && cfg.retention_days <= 3650;
   const setC = (p: Partial<AiConfig>) => setDraft({ ...cfg, ...p });
   const setP = (kind: AiProviderKind, p: Partial<AiConfig['providers']['local']>) => setDraft({ ...cfg, providers: { ...cfg.providers, [kind]: { ...cfg.providers[kind], ...p } } });
+  const setAsk = (p: Partial<AiAskSettings>) => setDraft({ ...cfg, ask: { ...cfg.ask, ...p } });
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
   const saveKey = (reason: string) => setKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
   const kill = (reason: string) => set.mutate({ version: cur.version, config: trimCfg({ ...cfg, access: 'off' }), reason }, { onSuccess: () => { toast(t('settings.audited')); setKillOpen(false); setDraft(null); } });
@@ -143,6 +144,45 @@ export function AiSettings() {
       <label className="block space-y-1 text-sm"><span>{t('aiset.redact')}</span>
         <textarea className="input" rows={2} data-testid="aiset-redact" value={cfg.redact.join('\n')} onChange={(e) => setC({ redact: e.target.value.split('\n') })} />
       </label>
+      <fieldset className="space-y-2 rounded border p-3">
+        <legend className="px-1 text-sm font-medium">{t('aiset.ask_title')}</legend>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>{t('aiset.ask_max_records')}</span>
+            <input className="input" dir="ltr" type="number" min={0} max={10000} data-testid="aiset-ask-max-records" value={cfg.ask.max_records} onChange={(e) => setAsk({ max_records: Number(e.target.value) })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.ask_per_user_daily')}</span>
+            <input className="input" dir="ltr" type="number" min={0} max={1000} data-testid="aiset-ask-per-user" value={cfg.ask.per_user_daily} onChange={(e) => setAsk({ per_user_daily: Number(e.target.value) })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.ask_max_question')}</span>
+            <input className="input" dir="ltr" type="number" min={50} max={20000} data-testid="aiset-ask-max-question" value={cfg.ask.max_question_chars} onChange={(e) => setAsk({ max_question_chars: Number(e.target.value) })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.ask_max_answer')}</span>
+            <input className="input" dir="ltr" type="number" min={200} max={100000} data-testid="aiset-ask-max-answer" value={cfg.ask.max_answer_chars} onChange={(e) => setAsk({ max_answer_chars: Number(e.target.value) })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.ask_language')}</span>
+            <select className="input" data-testid="aiset-ask-language" value={cfg.ask.answer_language} onChange={(e) => setAsk({ answer_language: e.target.value as AiAskSettings['answer_language'] })}>
+              <option value="auto">{t('aiset.ask_language_auto')}</option>
+              <option value="ar">{t('aiset.ask_language_ar')}</option>
+              <option value="en">{t('aiset.ask_language_en')}</option>
+            </select>
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.ask_temperature')}</span>
+            <input className="input" dir="ltr" type="number" min={0} max={2} step={0.1} data-testid="aiset-ask-temperature" value={cfg.ask.temperature} onChange={(e) => setAsk({ temperature: Number(e.target.value) })} />
+          </label>
+        </div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="aiset-ask-citations" checked={cfg.ask.require_citations} onChange={(e) => setAsk({ require_citations: e.target.checked })} />{t('aiset.ask_citations')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" data-testid="aiset-ask-unanchored" checked={cfg.ask.allow_unanchored} onChange={(e) => setAsk({ allow_unanchored: e.target.checked })} />{t('aiset.ask_unanchored')}
+        </label>
+        <label className="block space-y-1 text-sm"><span>{t('aiset.ask_scope_kinds')}</span>
+          <input className="input" dir="ltr" data-testid="aiset-ask-scope" value={cfg.ask.scope_kinds.join(', ')} onChange={(e) => setAsk({ scope_kinds: e.target.value.split(',').map((s) => s.trim()).filter(Boolean) })} />
+        </label>
+        <label className="block space-y-1 text-sm"><span>{t('aiset.ask_system_prompt')}</span>
+          <textarea className="input" rows={2} maxLength={2000} data-testid="aiset-ask-system-prompt" value={cfg.ask.system_prompt_extra} onChange={(e) => setAsk({ system_prompt_extra: e.target.value })} />
+        </label>
+      </fieldset>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>
