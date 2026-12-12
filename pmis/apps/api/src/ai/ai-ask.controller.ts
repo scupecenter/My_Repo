@@ -12,4 +12,11 @@ export class AiAskController {
   async ask(@Body() body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
     return this.svc.ask(body);
   }
+
+  /** POST /ai/ask/connect-thread: the Connect Ask surface is a consumer of this one engine; the answer is written through its answer door with citations. */
+  @Post("ai/ask/connect-thread")
+  @HttpCode(200)
+  async connectThread(@Body() body: unknown): Promise<{ written: boolean; reason?: string; id?: string }> {
+    return this.svc.answerConnectThread(body);
+  }
 }

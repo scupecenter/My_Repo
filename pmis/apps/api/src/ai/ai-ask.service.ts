@@ -3,6 +3,9 @@ import { z } from "zod";
 import { parse } from "../common/zod";
 import { problems } from "../common/problem";
 import { AiService } from "./ai.service";
+import { DbService } from "../db/db.service";
+import { Prisma } from "../generated/prisma/client";
+import { connectCitations, deterministicAnswer, resolveAsk, verifyCitations } from "./ai-deterministic";
 import { AiReaderService, kindParam } from "./ai-reader.service";
 import type { AiSource } from "./ai-features.service";
 
@@ -26,6 +29,7 @@ export class AiAskService {
   constructor(
     private readonly reader: AiReaderService,
     private readonly ai: AiService,
+    private readonly db: DbService,
   ) {}
 
   async ask(body: unknown): Promise<{ id: string; text: string; sources: AiSource[] }> {
@@ -54,7 +58,7 @@ export class AiAskService {
     const lines = [
       "You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.",
     ];
-    if (cfg.require_citations) lines.push("Cite every record you use by its kind and id.");
+    if (cfg.require_citations) lines.push("Cite every record you use exactly as [kind:id]; citations that do not name a record below are removed.");
     if (cfg.answer_language === "ar") lines.push("Answer in Arabic.");
     if (cfg.answer_language === "en") lines.push("Answer in English.");
     if (cfg.system_prompt_extra.trim()) lines.push(cfg.system_prompt_extra.trim());
@@ -64,7 +68,40 @@ export class AiAskService {
     }
     if (records.length === 0) lines.push("No records were read for this answer; say plainly that it is general wording, no records used.");
     lines.push(`Question: ${b.question}`);
+    const sources = records.map((x) => ({ entity: x.kind, id: x.id, display: x.display }));
+    // Tier 0 (one AI engine): explicit count/check/KPI/view/report intents are answered
+    // deterministically from the records read — no provider call, no key needed.
+    const tier0 = deterministicAnswer(resolveAsk(b.question), records, {
+      capped: cfg.max_records > 0 && read.records.length > cfg.max_records,
+      lang: cfg.answer_language === "ar" ? "ar" : "en",
+    });
+    if (tier0 !== null) return { id: "tier0", text: tier0.slice(0, cfg.max_answer_chars), sources };
     const r = await this.ai.runFeature("ask", lines.join("\n"));
-    return { id: r.id, text: r.text.slice(0, cfg.max_answer_chars), sources: records.map((x) => ({ entity: x.kind, id: x.id, display: x.display })) };
+    const verified = cfg.require_citations ? verifyCitations(r.text, sources).text : r.text;
+    return { id: r.id, text: verified.slice(0, cfg.max_answer_chars), sources };
+  }
+
+  /**
+   * Connect Ask surface bridge (one AI engine): answer a queued Connect Ask
+   * thread through this engine and write the answer through the surface's
+   * answer door (ask_answer_write) with labelled citations. Guarded: while
+   * the Connect Ask carrier has not merged this reports written:false instead
+   * of failing, and an answer with no record read is never written (the door
+   * refuses citation-less answers by design).
+   */
+  async answerConnectThread(body: unknown): Promise<{ written: boolean; reason?: string; id?: string }> {
+    const b = parse(
+      z.object({ thread_id: z.string().uuid(), question: z.string().trim().min(1).max(2000) }).strict(),
+      body,
+    );
+    const r = await this.ask({ question: b.question });
+    const citations = connectCitations(r.sources);
+    if (citations.length === 0) return { written: false, reason: "no_citations" };
+    const rows = await this.db.tx.$queryRaw<{ present: boolean }[]>(
+      Prisma.sql`SELECT to_regprocedure('public.ask_answer_write(uuid,text,jsonb)') IS NOT NULL AS present`);
+    if (!rows[0]?.present) return { written: false, reason: "connect_ask_surface_not_merged" };
+    const written = await this.db.tx.$queryRaw<{ id: string }[]>(
+      Prisma.sql`SELECT public.ask_answer_write(${b.thread_id}::uuid, ${r.text}::text, ${JSON.stringify(citations)}::jsonb) AS id`);
+    return { written: true, id: written[0]!.id };
   }
 }
