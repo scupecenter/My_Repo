@@ -90,14 +90,21 @@ INSERT INTO public.pmo_connectors (key, kind, display_name_en, display_name_ar, 
   ('odata_bi', 'odata', 'OData / BI feed', 'تغذية البيانات', 3849, 'PR #3849 (9789, odata.datasets); BI feed #1751 over the Report Center', 'pending', 'unknown', 'unmerged_dependency', 'OData setting PR #3849 is open and unmerged; the BI feed is not live yet.', 50)
 ON CONFLICT (key) DO NOTHING;
 
--- The registry as JSON, for the admin page and the wiring status.
+-- One integration engine (#3862): connector identity, config, secret and enablement live ONLY in
+-- the integration_connectors registry; pmo_connectors is PMO wiring health/state for its
+-- dependencies and never duplicates connector config or secrets. registry_kind links a PMO
+-- dependency to its registry kind where one exists (erp); dashboard/connect/mobile/odata_bi are
+-- PMO dependencies, not external connectors, so they carry no registry kind.
+-- The wiring status as JSON, for the admin page and the wiring status.
 CREATE OR REPLACE FUNCTION public.pmo_connectors_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce(jsonb_agg(jsonb_build_object(
     'key', c.key, 'kind', c.kind, 'display_name_en', c.display_name_en, 'display_name_ar', c.display_name_ar,
     'source_pr', c.source_pr, 'source_ref', c.source_ref, 'state', c.state, 'health', c.health,
     'error_code', c.error_code, 'error_message', c.error_message, 'error_since', c.error_since,
-    'last_seen_at', c.last_seen_at, 'sort_order', c.sort_order, 'updated_at', c.updated_at)
+    'last_seen_at', c.last_seen_at, 'sort_order', c.sort_order, 'updated_at', c.updated_at,
+    'registry_kind', CASE WHEN c.key = 'erp' THEN 'erp' ELSE NULL END,
+    'registry_owner', CASE WHEN c.key = 'erp' THEN 'integration' ELSE NULL END)
     ORDER BY c.sort_order), '[]'::jsonb)
   FROM public.pmo_connectors c
 $$;
