@@ -662,6 +662,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],
   ['get', '/media/exports/:id/download'],
+  // Contract 0.15.4266: image/PDF proofing pins (FT-13; apps/api: media; migration 4266).
+  ['get', '/media/annotations'],
+  ['get', '/media/annotations/:id'],
+  ['post', '/media/annotations'],
+  ['post', '/media/annotations/:id/decide'],
+  ['post', '/media/annotations/:id/resolve'],
+  ['post', '/media/annotations/:id/link-task'],
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],

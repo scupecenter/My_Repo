@@ -313,6 +313,7 @@ info:
     - 0.15.9655 (2026-12-05): AU-09, a deactivated user's open claimed tasks return to the group or cell, with an audit entry (migration 5087, mirror `db/sql/5087_return_claims_on_deactivation.sql`). Additive. The system setting key `users.return_claims_on_deactivation` is added to the settings key enum and the unit `switch` to the settings unit enum. No path change, no permission change.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
+    - 0.15.4266 (2026-12-05): image/PDF proofing (FT-13, migration 4266). Additive. `GET /media/annotations?media_kind=&media_id=` (pins of one stored item), `GET /media/annotations/{id}` (pin + approval rounds), `POST /media/annotations` (pin feedback; with `task_id` it also becomes a checklist item on that task), `POST /media/annotations/{id}/decide` (approve / request changes / reject; approve closes the pin, the other two open the next round), `POST /media/annotations/{id}/resolve`, `POST /media/annotations/{id}/link-task` (attach a task later). Video answers 422 (FT-44, not built). No grant change: the Library view gates the API, the media's region must be in the caller's Sites read scope.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
     - 0.15.804 (2026-11-28): dashboard item 10, sparklines next to the key numbers. Additive, no migration. `GET /dashboard/sparklines` (`getDashboardSparklines`, schema `Sparklines`): the last 12 weekly points of overall progress from `progress_snapshots`, whole project (callers with every region) and per region (the caller's `dashboard.view` regions).
     - 0.15.803 (2026-11-28): dashboard item 9, the activity heat calendar. Additive. `GET /dashboard/activity-calendar` (`getDashboardActivityCalendar`, schema `ActivityCalendar`): deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months, region and permission scoped, every count from a real record. No migration of tables (migration 0803 adds the card `activity_calendar` to the card catalogue, mirror `db/sql/802_dash_activity_calendar.sql`).
@@ -14346,6 +14347,151 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /media/annotations:
+    get:
+      tags: [media-annotations]
+      operationId: listMediaAnnotations
+      summary: The pins of one stored media item (0.15.4266)
+      parameters:
+        - {name: media_kind, in: query, required: true, schema: {type: string, enum: [document_file, snag_photo]}}
+        - {name: media_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Pins, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/MediaAnnotation'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [media-annotations]
+      operationId: addMediaAnnotation
+      summary: Pin feedback on a stored image or PDF (0.15.4266)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaAnnotationInput'}
+      responses:
+        '201':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /media/annotations/{id}:
+    get:
+      tags: [media-annotations]
+      operationId: getMediaAnnotation
+      summary: One pin with its approval rounds (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The pin and its rounds.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [annotation, rounds]
+                properties:
+                  annotation: {$ref: '#/components/schemas/MediaAnnotation'}
+                  rounds: {type: array, items: {$ref: '#/components/schemas/AnnotationRound'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /media/annotations/{id}/decide:
+    post:
+      tags: [media-annotations]
+      operationId: decideMediaAnnotation
+      summary: An approval-round decision on a pin (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              additionalProperties: false
+              properties:
+                decision: {type: string, enum: [approve, request_changes, reject]}
+                note: {type: [string, 'null'], maxLength: 1000}
+      responses:
+        '200':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /media/annotations/{id}/resolve:
+    post:
+      tags: [media-annotations]
+      operationId: resolveMediaAnnotation
+      summary: Close or reopen a pin without an approval decision (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolved]
+              additionalProperties: false
+              properties:
+                resolved: {type: boolean}
+      responses:
+        '200':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /media/annotations/{id}/link-task:
+    post:
+      tags: [media-annotations]
+      operationId: linkTaskMediaAnnotation
+      summary: Attach a task to a pin (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id]
+              additionalProperties: false
+              properties:
+                task_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /media/settings:
     get:
       tags: [media]
@@ -38928,6 +39074,50 @@ components:
         error: { $ref: '#/components/schemas/Problem' }
         created_at: { type: string, format: date-time }
         finished_at: { type: [string, 'null'], format: date-time }
+    MediaAnnotation:
+      type: object
+      required: [id, media_kind, media_id, page_no, x, y, body, author_id, status, task_id, checklist_item_id, round, region_id, created_at, resolved_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        media_kind: {type: string, enum: [document_file, snag_photo]}
+        media_id: {type: string, format: uuid}
+        page_no: {type: integer, minimum: 1}
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+        body: {type: string, minLength: 1, maxLength: 2000}
+        author_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [open, resolved, approved]}
+        task_id: {type: [string, 'null'], format: uuid}
+        checklist_item_id: {type: [string, 'null'], format: uuid}
+        round: {type: integer, minimum: 1}
+        region_id: {type: integer}
+        created_at: {type: string, format: date-time}
+        resolved_at: {type: [string, 'null'], format: date-time}
+    MediaAnnotationInput:
+      type: object
+      required: [media_kind, media_id, x, y, body]
+      additionalProperties: false
+      properties:
+        media_kind: {type: string, enum: [document_file, snag_photo]}
+        media_id: {type: string, format: uuid}
+        page_no: {type: integer, minimum: 1}
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+        body: {type: string, minLength: 1, maxLength: 2000}
+        task_id: {type: [string, 'null'], format: uuid}
+    AnnotationRound:
+      type: object
+      required: [id, annotation_id, round, decision, decided_by, note, decided_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        annotation_id: {type: string, format: uuid}
+        round: {type: integer, minimum: 1}
+        decision: {type: string, enum: [approve, request_changes, reject]}
+        decided_by: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null']}
+        decided_at: {type: string, format: date-time}
     MediaItem:
       type: object
       required: [kind, id, uploaded_at, state, mime_type, size_bytes, type, link, has_thumbnail, download_url]
