@@ -1,7 +1,7 @@
 # ENG-23 Approval flows: audit of current implementations (read only)
 
-Status: audit only. No code, migration or behavior change in this PR. Read at main as of this branch.
-Migration range reserved for ENG-23: 3000-3029 (prisma migration N, db/sql N-1, byte-identical).
+Status: audit only. No code, migration or behavior change in this PR (#3831, recut of the closed #1935 with docs carried from the closed #2299). The engine built from this audit is open PR #1948.
+Migration: none in this PR. The ENG-23 engine in #1948 uses migration 3000 with mirror `db/sql/3000_approval_engine.sql` (same number and name, not N-1). No 3000-3029 range is reserved for ENG-23: 3010 is already used on main by `3010_dash_delay_perf`.
 
 ## Implementations found
 
@@ -24,14 +24,14 @@ Migration range reserved for ENG-23: 3000-3029 (prisma migration N, db/sql N-1, 
 | 15 | Identity changes | db/sql/043, 057, 065 idm_decide_email_change, idm_decide_phone_change, idm_email_change_deciders | decide | Single decision | |
 | 16 | Direct and historical approval | db/sql/091 hda_approve_task, 092 and 122 hda_approve_record, 086 aap_approve_task | approve | Bypass of levels for admins and historical loads | Must stay as defined. |
 | 17 | Procurement guard | db/sql/062 hlc_approval_guard | trigger | Guard | |
-| 18 | Weight sets, and me/* decide routes | me/me.controller.ts (two :id/decide routes) | decide | Single decision | To be confirmed in the next audit pass. |
-| 19 | Notifications | db/sql/164, 713 approval_digest_notify; notification_decisions table | digest | n/a | Reads approvals, not a decision path. |
+| 18 | Profile change routes | me/me.controller.ts (email-change-requests and phone-change-requests :id/decide), same functions as row 15 | decide | Single decision | Second pass: same area as 15, not a separate system. |
+| 19 | Notifications | db/sql/361 approval_digest_notify; notification_decisions table (db/sql/582) | digest | n/a | Second pass: reads approvals and writes none, so it is not an engine area. |
 
 Web: Settings > Workflow > Approval levels (ApprovalLevels.tsx, read only), Approvals (approvals.service.ts feed), register and task detail screens.
 
 ## Open points for the owner of the work (to main)
-1. The shared engine needs new tables (stage definitions, decision log) and EXECUTE grants. New tables need a numbered question first.
+1. The shared engine's new tables (stage definitions, decision log) and EXECUTE grants are in open PR #1948 (`approval_stage_defs`, `approval_decisions`); nothing is added here.
 2. Rows 16 and 17 are bypass or guard paths. Plan: keep as is, route through the engine only for the audit trail.
-3. Rows 18 and 19 need a second audit pass before the final list.
+3. Rows 18 and 19 had their second audit pass (see the table).
 
 Nothing was run locally. CI is the gate.
