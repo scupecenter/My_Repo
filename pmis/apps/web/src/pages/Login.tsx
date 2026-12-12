@@ -26,7 +26,7 @@ export function loginUrl(identifier: string, returnTo = '/my-work') {
 
 export function Login() {
   const { t, i18n } = useTranslation();
-  const product = useProductNameText();
+  const product = useProductNameText('login');
   // 0658: render-only card settings (Settings > Screens > Login page); until they load, and when they cannot be read, everything shows.
   const card = useLoginPagePublic().data;
   // 0904: the sign-in block (N-108, block part). While it is on, the sign-in page says so; a System Admin still signs in.

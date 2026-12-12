@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10860 (2026-12-12): Client Setup (migration 10860, mirror `db/sql/10860_client_setup.sql`; spec `docs/plans/specs/client-setup.md`). Additive, off by default. Settings > Client Setup is the one section for everything client-related at installation. Client branding (white-label, setting `client.branding`): the client name, short name, primary and accent colours, footer, support email, website and the surfaces the client fingerprint shows on (sign-in page, app, reports, emails); the logo stays the workspace logo of the identity (0243) and the design themes stay `ui.identity` (0130). Display layer only; the internal identifier never changes and is never shown. Trial period (setting `client.trial`): enabled, duration in days, start, demo data choice, banner and its audience, warning window and expiry behaviour; settings only, nothing starts by itself. `GET /settings/client-setup` (`getClientSetup`), `PUT /settings/client-setup/branding` (`setClientBranding`) and `PUT /settings/client-setup/trial` (`setClientTrial`): System Admin or an all-regions delegate of `settings` edit, reason, step-up, If-Match, audited `client_branding_update` / `client_trial_update`. `GET /settings/client-setup/trial/status` (`getClientTrialStatus`) is the light read behind the trial banner. `GET /ui/public/client-branding` (`getClientBrandingPublic`, no session) serves the client fingerprint to the sign-in page while branding is on. No new table, permission key, role or grant change beyond the function EXECUTE grants.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
@@ -14217,6 +14218,117 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup:
+    get:
+      tags: [settings]
+      operationId: getClientSetup
+      summary: Client Setup, client branding and the trial period (0.15.10860)
+      description: Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions. Both settings are off by default.
+      x-db-path: client_setup_state
+      responses:
+        '200':
+          description: The Client Setup settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/client-setup/branding:
+    put:
+      tags: [settings]
+      operationId: setClientBranding
+      summary: Set the client branding (reason, step-up, If-Match, audited) (0.15.10860)
+      description: |
+        A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up
+        (401 `step_up_required`) and `If-Match` on the branding version (428 / 412) are required. The client name is required while branding is on;
+        colours are `#rrggbb` or empty; unknown keys and invalid values are 422. Saving the values in force is 409 `invalid_transition`.
+        Audited `client_branding_update` with before and after. Display layer only.
+      x-step-up: true
+      x-db-path: admin_set_client_branding
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientBrandingInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/trial:
+    put:
+      tags: [settings]
+      operationId: setClientTrial
+      summary: Set the trial period (reason, step-up, If-Match, audited) (0.15.10860)
+      description: |
+        A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). A reason (3+ characters), a step-up
+        (401 `step_up_required`) and `If-Match` on the trial version (428 / 412) are required. Enabling with no start date starts the trial now.
+        Unknown keys and invalid values are 422. Saving the values in force is 409 `invalid_transition`. Audited `client_trial_update` with before and after.
+      x-step-up: true
+      x-db-path: admin_set_client_trial
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientTrialInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/trial/status:
+    get:
+      tags: [settings]
+      operationId: getClientTrialStatus
+      summary: The trial status behind the trial banner (0.15.10860)
+      description: Every signed-in user may read it; the banner audience (`visible_to`) is applied by the client.
+      x-db-path: client_trial_status
+      responses:
+        '200':
+          description: The trial status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientTrial'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /ui/public/client-branding:
+    get:
+      tags: [settings]
+      operationId: getClientBrandingPublic
+      summary: The client branding for the sign-in page, no session (0.15.10860)
+      description: 'Only while branding is on; otherwise enabled false with the version. Rate limited per address.'
+      x-db-path: client_branding_public
+      security: []
+      responses:
+        '200':
+          description: The public client branding.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientBrandingPublic'}
   /settings/identity:
     get:
       tags: [settings]
@@ -38572,6 +38684,116 @@ components:
           additionalProperties: false
           properties:
             sidebar: { $ref: '#/components/schemas/UiNav', description: '0.15.231 (0242): the personal sidebar. Never an organization default; a `ui_prefs` body without it keeps the stored sidebar, and a body that names only `sidebar` keeps the stored appearance dimensions. While `identity.allow_user_choice` is false a sidebar-only change stays allowed.' }
+    ClientBranding:
+      type: object
+      description: '0.15.10860. Client branding of Settings > Client Setup (setting `client.branding`, migration 10860). Off by default; display layer only.'
+      required: [enabled, client_name, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, logo, version]
+      properties:
+        enabled: {type: boolean}
+        client_name: {type: string, maxLength: 80}
+        short_name: {type: string, maxLength: 24}
+        primary_color: {type: string, pattern: '^(#[0-9a-f]{6})?$'}
+        accent_color: {type: string, pattern: '^(#[0-9a-f]{6})?$'}
+        show_on_login: {type: boolean}
+        show_in_app: {type: boolean}
+        show_in_reports: {type: boolean}
+        show_in_emails: {type: boolean}
+        footer_text: {type: string, maxLength: 200}
+        support_email: {type: string, maxLength: 120}
+        website: {type: string, maxLength: 200}
+        logo:
+          oneOf:
+          - $ref: '#/components/schemas/UiAsset'
+          - type: 'null'
+          description: 'The workspace logo of the identity (0243); null when none was uploaded.'
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: The branding ETag value.}
+    ClientBrandingInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, client_name, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, reason]
+      properties:
+        enabled: {type: boolean}
+        client_name: {type: string, maxLength: 80}
+        short_name: {type: string, maxLength: 24}
+        primary_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        accent_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        show_on_login: {type: boolean}
+        show_in_app: {type: boolean}
+        show_in_reports: {type: boolean}
+        show_in_emails: {type: boolean}
+        footer_text: {type: string, maxLength: 200}
+        support_email: {type: string, maxLength: 120}
+        website: {type: string, maxLength: 200}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ClientTrial:
+      type: object
+      description: '0.15.10860. The trial period of Settings > Client Setup (setting `client.trial`, migration 10860). Off by default; settings only.'
+      required: [enabled, duration_days, started_at, ends_at, days_remaining, status, demo_data, demo_seeded_at, show_banner, banner_text, warn_days, expiry_behaviour, visible_to]
+      properties:
+        enabled: {type: boolean}
+        duration_days: {type: integer, minimum: 1, maximum: 365}
+        started_at: {type: [string, 'null'], format: date-time}
+        ends_at: {type: [string, 'null'], format: date-time}
+        days_remaining: {type: [integer, 'null']}
+        status: {type: string, enum: [disabled, not_started, active, expiring, expired]}
+        demo_data: {type: string, enum: [none, sample, full]}
+        demo_seeded_at: {type: [string, 'null'], format: date-time}
+        show_banner: {type: boolean}
+        banner_text: {type: string, maxLength: 200}
+        warn_days: {type: integer, minimum: 0, maximum: 90}
+        expiry_behaviour: {type: string, enum: [notify_only, read_only, block_signin]}
+        visible_to: {type: string, enum: [all, admins]}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: The trial ETag value.}
+    ClientTrialInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, duration_days, started_at, demo_data, demo_seeded_at, show_banner, banner_text, warn_days, expiry_behaviour, visible_to, reason]
+      properties:
+        enabled: {type: boolean}
+        duration_days: {type: integer, minimum: 1, maximum: 365}
+        started_at: {type: [string, 'null'], format: date-time}
+        demo_data: {type: string, enum: [none, sample, full]}
+        demo_seeded_at: {type: [string, 'null'], format: date-time}
+        show_banner: {type: boolean}
+        banner_text: {type: string, maxLength: 200}
+        warn_days: {type: integer, minimum: 0, maximum: 90}
+        expiry_behaviour: {type: string, enum: [notify_only, read_only, block_signin]}
+        visible_to: {type: string, enum: [all, admins]}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ClientSetup:
+      type: object
+      description: '0.15.10860. Settings > Client Setup: client branding and the trial period in one read.'
+      required: [branding, trial, can_edit]
+      properties:
+        branding: {$ref: '#/components/schemas/ClientBranding'}
+        trial: {$ref: '#/components/schemas/ClientTrial'}
+        can_edit: {type: boolean, description: 'A System Admin or a delegate of `settings` edit for all regions.'}
+    ClientBrandingPublic:
+      type: object
+      description: '0.15.10860. The public client branding for the sign-in page; only the fingerprint fields while branding is on.'
+      required: [enabled, version]
+      properties:
+        enabled: {type: boolean}
+        client_name: {type: string}
+        short_name: {type: string}
+        primary_color: {type: string}
+        accent_color: {type: string}
+        show_on_login: {type: boolean}
+        show_in_app: {type: boolean}
+        show_in_reports: {type: boolean}
+        show_in_emails: {type: boolean}
+        footer_text: {type: string}
+        support_email: {type: string}
+        website: {type: string}
+        logo:
+          oneOf:
+          - {$ref: '#/components/schemas/UiPublicLogo'}
+          - {type: 'null'}
+        version: {type: integer, description: The branding ETag value.}
     UiIdentity:
       type: object
       description: '0.15.41. Settings, Identity & themes (setting `ui.identity`, migration 0130).'
