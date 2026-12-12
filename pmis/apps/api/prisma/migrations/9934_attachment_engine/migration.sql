@@ -291,9 +291,9 @@ END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.attachment_profiles TO pmis_definer;
 GRANT SELECT, UPDATE ON public.attachment_profiles TO pmis_reset_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.attachments TO pmis_definer;
-GRANT SELECT, UPDATE ON public.attachments TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.attachments TO pmis_reset_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.attachment_downloads TO pmis_definer;
-GRANT SELECT, UPDATE ON public.attachment_downloads TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.attachment_downloads TO pmis_reset_owner;
 GRANT SELECT ON public.settings TO pmis_definer;
 
 DO $$

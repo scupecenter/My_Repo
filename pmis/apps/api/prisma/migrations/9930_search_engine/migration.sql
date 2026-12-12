@@ -286,7 +286,7 @@ END $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.search_corpora TO pmis_definer;
 GRANT SELECT, UPDATE ON public.search_corpora TO pmis_reset_owner;
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.search_index_entries TO pmis_definer;
-GRANT SELECT, UPDATE ON public.search_index_entries TO pmis_reset_owner;
+GRANT SELECT, DELETE ON public.search_index_entries TO pmis_reset_owner;
 GRANT SELECT ON public.settings TO pmis_definer;
 
 DO $$
