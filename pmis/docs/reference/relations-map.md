@@ -304,6 +304,13 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+**SPI/CPI reading (DB-B).** Display only: no table, no endpoint. `lib/indexReading.ts`, `pages/dashboardIndexReading.tsx`. Same SPI value as before (Project Status progress vs plan index).
+
+**SPI/CPI wording (DB-B2).** Setting `dashboard.index_texts` (migration 3818, `GET/PUT /settings/dashboard/index-texts`, admin.settings edit, reason, If-Match, audit). Read by `IndexReading` for every SPI/CPI value; the RAG colours still come from `dashboard.progress_rag`. No new table.
+
+**CPI reading in the Finance hub (DB-B3).** Display only: the CPI column of the budget table uses `IndexReading` (compact) with the DB-B2 edges and wording. No table, no endpoint.
+
+**CPI dashboard card (DB-B4).** Card code `ops_cpi` (migration 1052, catalogue patch). Reads `GET /finance-hub/budget` (site lines: earned value over actual cost) with the same reader rule; drawn by `IndexReading`. No table, no endpoint.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
 

@@ -4500,6 +4500,30 @@
       "view": "View",
       "all_views": "All views"
     },
+    "cpi": {
+      "title": "CPI: earned value against actual cost",
+      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
+      "open": "Open the Finance hub"
+    },
+    "index": {
+      "na": "not available",
+      "spi": {
+        "name": "SPI",
+        "ahead": "Ahead of plan",
+        "on": "On plan",
+        "behind": "Behind plan",
+        "explain": "Progress divided by planned progress at today's date (same items and weights). Above 1 = ahead of plan, below 1 = behind plan.",
+        "unavailable": "No plan is set for this scope, so the index cannot be worked out."
+      },
+      "cpi": {
+        "name": "CPI",
+        "ahead": "Under budget",
+        "on": "On budget",
+        "behind": "Over budget",
+        "explain": "Value earned (planned amount x progress) divided by the actual cost so far. Above 1 = under budget, below 1 = over budget.",
+        "unavailable": "No budget line with cost yet, so the index cannot be worked out."
+      }
+    },
     "kpi": {
       "progress": "Weighted progress (to HOTO)",
       "planned": "Planned",
@@ -7416,6 +7440,25 @@
     "title": "Weekly snapshot day",
     "note": "The weekday on which the nightly job takes the weekly dashboard snapshot (Tripoli dates). The month-end snapshot is taken on the last day of each month and has no setting. A change applies from the next snapshot; stored snapshots are never moved or rewritten. Own save, reason and audit row.",
     "weekday": "Day of the week"
+  },
+  "indexTexts": {
+    "title": "SPI and CPI wording",
+    "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",
+    "lower": "Behind plan or over budget below",
+    "upper": "Ahead of plan or under budget above",
+    "lang_en": "English wording",
+    "lang_ar": "Arabic wording",
+    "invalid": "Both edges are numbers above 0 up to 10, and the lower edge must be below the upper edge.",
+    "keys": {
+      "spi.ahead": "SPI, ahead of plan",
+      "spi.on": "SPI, on plan",
+      "spi.behind": "SPI, behind plan",
+      "spi.explain": "SPI, explanation",
+      "cpi.ahead": "CPI, under budget",
+      "cpi.on": "CPI, on budget",
+      "cpi.behind": "CPI, over budget",
+      "cpi.explain": "CPI, explanation"
+    }
   },
   "tabActivities": {
     "title": "Dashboard tab activities",

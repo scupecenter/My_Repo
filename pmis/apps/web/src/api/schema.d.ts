@@ -11837,6 +11837,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/index-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Band edges and wording of the SPI and CPI labels (0.15.3818)
+         * @description 0.15.3818. The setting `dashboard.index_texts`. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getIndexTexts"];
+        /**
+         * Save the band edges and wording of the SPI and CPI labels (reason, If-Match, audited)
+         * @description 0.15.3818. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors (422 `validation_failed`): `invalid` (an edge above 0 up to 10, a text up to 200 characters), `invalid_order` (lower below upper), `unknown_key`.
+         */
+        put: operations["setIndexTexts"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/dashboard/custom-widgets": {
         parameters: {
             query?: never;
@@ -27927,11 +27951,6 @@ export interface components {
             driver_user_id?: string | null;
             driver_name?: string | null;
         };
-        /** @description 1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked. */
-        FieldTripBlockers: {
-            procurement?: boolean;
-            access?: boolean;
-        };
         FieldTripKindStatus: {
             /** Format: uuid */
             record_id?: string;
@@ -28011,6 +28030,11 @@ export interface components {
             state: string;
             /** @description The advance balance; null for bookings and for a caller who may not see amounts. */
             amount: number | null;
+        };
+        /** @description 1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked. */
+        FieldTripBlockers: {
+            procurement?: boolean;
+            access?: boolean;
         };
         AssignmentReadiness: {
             /** Format: uuid */
@@ -30635,6 +30659,25 @@ export interface components {
         };
         /** @description 0.15.435. The setting dashboard.health_bands (default 85 and 70). */
         HealthBands: components["schemas"]["HealthBandsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        IndexTextsInput: {
+            /** @description Below this value the label says behind plan or over budget. */
+            lower: number;
+            /** @description Above this value the label says ahead of plan or under budget. */
+            upper: number;
+            texts_en: components["schemas"]["IndexTextMap"];
+            texts_ar: components["schemas"]["IndexTextMap"];
+        };
+        /** @description Keys spi.ahead, spi.on, spi.behind, spi.explain, cpi.ahead, cpi.on, cpi.behind, cpi.explain; an empty or missing text means the built-in wording. */
+        IndexTextMap: {
+            [key: string]: string;
+        };
+        /** @description 0.15.3818. The setting dashboard.index_texts. */
+        IndexTexts: components["schemas"]["IndexTextsInput"] & {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
@@ -56521,6 +56564,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthBands"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getIndexTexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edges and texts. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexTexts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setIndexTexts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["IndexTextsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexTexts"];
                 };
             };
             401: components["responses"]["Unauthorized"];

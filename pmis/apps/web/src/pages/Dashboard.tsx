@@ -1,3 +1,5 @@
+import { CpiCard } from "./dashboardCpi";
+import { IndexReading } from "./dashboardIndexReading";
 import { DashboardFlowPanel } from './dashboardFlow';
 import { useFlowSettings } from '@/api/dashboardFlow';
 import { CardToolsHost } from "@/components/CardTools";
@@ -1665,6 +1667,8 @@ export function Dashboard() {
                 </>
               ),
 
+              ops_cpi: <CpiCard />,
+
               ops_gecol_hlc: (
                 <>
                   {/* 0.15.201 (owner approval 2026-11-26, item 4): GECOL/HLC readiness, the waiting sites by age, civilly ready but not electrified */}
@@ -1792,17 +1796,7 @@ export function Dashboard() {
                             ? t("dash.kpi.na")
                             : pct(ps.planned_pct)}
                         </span>
-                        <span
-                          className={`chip border border-line ${spiTone ? RAG_CLASS[spiTone] : ""}`}
-                          data-testid="dash-spi"
-                          data-rag={spiTone ?? undefined}
-                          title={t("dash.kpi.not_evm")}
-                        >
-                          {t("dash.kpi.spi")}:{" "}
-                          {(ps?.progress_vs_plan_index ?? ps?.spi) == null
-                            ? t("dash.kpi.na")
-                            : (ps?.progress_vs_plan_index ?? ps?.spi)}
-                        </span>
+                        <IndexReading kind="spi" value={spiValue} tone={spiTone ? RAG_CLASS[spiTone] : ""} testid="dash-spi" />
                       </div>
                       <div className="my-3">
                         <Bar

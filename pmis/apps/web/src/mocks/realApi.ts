@@ -975,6 +975,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
+  ['get', '/settings/dashboard/index-texts'],
+  ['put', '/settings/dashboard/index-texts'],
   ['get', '/dashboard/flow'],
   ['get', '/settings/dashboard/flow'],
   ['put', '/settings/dashboard/flow'],

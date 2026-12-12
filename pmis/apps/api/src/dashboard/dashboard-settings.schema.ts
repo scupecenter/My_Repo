@@ -37,3 +37,17 @@ export const healthBandsPutSchema = z
     amber: z.number().int().min(0).max(99),
   })
   .strict();
+
+/** PUT /settings/dashboard/index-texts body (contract 0.15.3818): the band edges and the wording of the SPI and CPI labels. The database checks the same rules again. */
+const indexTextKeys = ["spi.ahead", "spi.on", "spi.behind", "spi.explain", "cpi.ahead", "cpi.on", "cpi.behind", "cpi.explain"] as const;
+const indexTexts = z.partialRecord(z.enum(indexTextKeys), z.string().max(200));
+export const indexTextsPutSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(1000),
+    lower: z.number().gt(0).max(10),
+    upper: z.number().gt(0).max(10),
+    texts_en: indexTexts,
+    texts_ar: indexTexts,
+  })
+  .strict()
+  .refine((b) => b.lower < b.upper, { path: ["lower"], message: "The lower edge must be below the upper edge." });
