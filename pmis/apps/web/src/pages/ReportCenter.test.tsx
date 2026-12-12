@@ -1,0 +1,68 @@
+import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { Route, Routes } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { renderApp, signIn } from '@/test/utils';
+import { ReportCenter, reportCsv } from './ReportCenter';
+
+/** Report Center: library, run, display modes, as-of stamp, download and print; saved designs; join with a second source. */
+const page = () => renderApp(<Routes><Route path="/reports/center" element={<ReportCenter />} /></Routes>, { route: '/reports/center' });
+
+describe('Report Center', () => {
+  it('runs a report, shows the as-of stamp and groups with totals, and switches display', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    expect(await screen.findByTestId('rc-asof')).toHaveTextContent(/As of/);
+    expect(screen.getByTestId('rc-total')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('rc-mode-chart'));
+    expect(screen.getByTestId('rc-chart')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('rc-mode-table'));
+    expect(screen.getByTestId('rc-table')).toBeInTheDocument();
+    expect(screen.getByTestId('rc-download')).toHaveAttribute('aria-label', 'Download');
+    expect(screen.getByTestId('rc-print')).toBeInTheDocument();
+  });
+
+  it('saves a design (display and period), lists it and opens it again', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await screen.findByTestId('rc-asof');
+    fireEvent.click(screen.getByTestId('rc-mode-table'));
+    fireEvent.change(screen.getByTestId('rc-design-name'), { target: { value: 'My table' } });
+    fireEvent.click(screen.getByTestId('rc-design-shared'));
+    fireEvent.click(screen.getByTestId('rc-design-save'));
+    const list = await screen.findByTestId('rc-design-list');
+    await waitFor(() => expect(list).toHaveTextContent('My table'));
+    expect(list).toHaveTextContent('Shared');
+    fireEvent.click(list.querySelector('button[data-testid^="rc-design-open-"]')!);
+    await waitFor(() => expect(screen.getByTestId('rc-mode-table')).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.click(list.querySelector('button[data-testid^="rc-design-remove-"]')!);
+    await waitFor(() => expect(screen.getByTestId('rc-design-list')).not.toHaveTextContent('My table'));
+  });
+
+  it('joins the report with a second source, sends the join with the run and shows the joined column', async () => {
+    await signIn('pm');
+    page();
+    await screen.findByTestId('rc-report');
+    await waitFor(() => expect((screen.getByTestId('rc-report') as HTMLSelectElement).value).not.toBe(''));
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await screen.findByTestId('rc-join');
+    fireEvent.click(screen.getByTestId('rc-join-add'));
+    expect(screen.getByTestId('rc-join-active')).toHaveTextContent('site_code = site_code');
+    fireEvent.click(screen.getByTestId('rc-view'));
+    fireEvent.click(await screen.findByTestId('rc-mode-table'));
+    await waitFor(() => expect(screen.getByTestId('rc-table')).toHaveTextContent('Joined: State'));
+    fireEvent.click(screen.getByTestId('rc-join-remove'));
+    expect(screen.queryByTestId('rc-join-active')).toBeNull();
+  });
+
+  it('the CSV starts with the as-of line and quotes cells', () => {
+    const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
+    expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');
+    expect(csv).toContain('"x""y"');
+  });
+});

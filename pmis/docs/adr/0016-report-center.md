@@ -2,6 +2,7 @@
 
 - Status: Accepted, 2026-11-28 (owner decision). The build is in progress; the pull requests are named in the plan `docs/plans/2026-11-28-companies-report-center-automation.md` once it is on `main`.
 - Update 2026-12-04 (checked against main): the Report Center is built: `ReportBuilder` and the `/reports` route exist in the web app. "The build is in progress" above is out of date.
+- Update 2026-12-12 (contract 0.15.10810): the ready report library, run API, page, join, saved designs and contractor ranking are built (migration 10810). "The build is in progress" above now means: the library, the page, the join, the designs and the ranking are done; send, schedule and Settings follow in later steps.
 - Related: ADR 0008 (file storage), ADR 0017 (Companies page), the `disable_export` lock, `docs/ops/licenses.md`.
 
 ## Context
