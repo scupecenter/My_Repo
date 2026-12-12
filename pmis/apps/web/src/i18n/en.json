@@ -3458,6 +3458,8 @@
     "rl_add": "Add a limit for an item",
     "rl_level": "Reorder level",
     "rl_qty": "Reorder quantity",
+    "rl_max": "Maximum level",
+    "rl_max_hint": "Optional. When set, the suggested order quantity is this level minus the available stock. Leave empty to use the reorder quantity.",
     "rl_available": "Available",
     "rl_below": "Below reorder",
     "rl_empty": "No reorder limits yet.",

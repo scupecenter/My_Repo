@@ -551,6 +551,7 @@ info:
     - 0.15.1293 (2026-12-01): spec only for the dashboard Compare with places left out of DB-P10 (DB-P10b; no migration, no path, no schema change). The planned optional `ref_date` of `GET /dashboard/ops` is not part of this label.
     - 0.15.1517 (2026-12-01): supplier link on the supplier return (RMA) and a prefill (WH-11; migration 1517, mirror `db/sql/1517_wh_rma_supplier_party.sql`). Additive. `POST /warehouse/rma` takes an optional `supplier_party_id` (active supplier party; the supplier text is filled from its name when empty, and is no longer required when a party is given); `WarehouseRma` gains `supplier_party_id`. New `GET /warehouse/rma/suppliers` (the picker list) and `GET /warehouse/rma/prefill?item_id` (the latest returned-to-supplier exit of the item and the last supplier; read only). New column `wh_rma.supplier_party_id`; the EXECUTE of `wh_rma_create` moves to its 7-argument form (same role, no new door); no permission change.
     - 0.15.1360 (2026-12-01): the dashboard calculation reads the setting partial credit once per call (migration 1360, mirror `db/sql/1360_dash_overview_perf.sql`). Additive and internal: no path, no schema change, same figures.
+    - 0.15.1518 (2026-12-01): optional maximum level and suggested order quantity on the reorder limit (WH-10 part 1; migration 1518, mirror `db/sql/1518_wh_reorder_max_level.sql`). Additive. `PUT /warehouse/reorder-limits/{item_id}` takes an optional `max_level`; `ReorderLimit` gains `max_level` and `suggested_qty`; the low-stock alert draft request suggests the same quantity. New admin function `admin_save_reorder_max` (same door and role as the reorder limit). No permission change.
     - 0.15.1368 (2026-12-01): the alert kind `result_failed` can raise the snag itself (FINAL-T4 part 2; migration 1368, mirror `db/sql/1368_alert_auto_snag.sql`; spec `docs/plans/specs/final-t4-auto-snag.md`). Additive and off by default. `params.auto_snag` {snag_type (an active snag type code), severity (an active severity), scope CW|TE} on `PUT /settings/alert-rules/{id}` and `POST /settings/alert-rules`: with it the daily run raises one snag per rule and record for the records the rule already selects, authored by the internal System actor (`users` row `00000000-0000-4000-a000-000000000001`, a purged tombstone: disabled, deleted, no sign-in, no role, group or grant, listed nowhere), audit reason `automatic, rule <code>`. No new endpoint, grant or permission.
     - 0.15.3822 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 3822, mirror `db/sql/3822_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
@@ -23445,6 +23446,7 @@ paths:
                 properties:
                   reorder_level: {type: [number, 'null'], minimum: 0}
                   reorder_qty: {type: [number, 'null'], exclusiveMinimum: 0}
+                  max_level: {type: [number, 'null'], exclusiveMinimum: 0, description: '1518 (WH-10): optional maximum level, not under `reorder_level` (422 `below_level`). When set, the suggested order quantity is the maximum minus the available stock. Omit to leave it as it is; null clears it.'}
       responses:
         '200':
           description: Saved.
@@ -42252,6 +42254,8 @@ components:
         uom: {type: [string, 'null']}
         reorder_level: {type: number}
         reorder_qty: {type: [number, 'null']}
+        max_level: {type: [number, 'null'], description: '1518. Optional maximum level.'}
+        suggested_qty: {type: [number, 'null'], description: '1518. Maximum minus available (not below zero) when a maximum is set, else the reorder quantity.'}
         available: {type: number}
         below_reorder: {type: boolean}
         version: {type: integer}

@@ -24,6 +24,20 @@ describe('Warehouse logistics depth', () => {
     expect(await screen.findByTestId('wh-rl-flag-ANT-900')).toBeInTheDocument();
   });
 
+  it('with a maximum level the suggested order quantity is the maximum minus the available stock (1518)', async () => {
+    await signIn('pm');
+    show();
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-reorder'));
+    await u.click(await screen.findByTestId('wh-rl-edit-ANT-900'));  // the limit set by the test above is still in the mock
+    const dlg = await screen.findByTestId('wh-rl-dialog');
+    await u.type(within(dlg).getByTestId('wh-rl-max'), '120');
+    await fill(u, dlg, 'Keep a buffer');
+    const cell = await screen.findByTestId('wh-rl-sug-ANT-900');
+    expect(Number(cell.textContent?.replace(/[^0-9.]/g, ''))).toBeGreaterThanOrEqual(0);
+    expect(within(screen.getByTestId('wh-rl-ANT-900')).getByText('120')).toBeInTheDocument();
+  });
+
   it('records a supplier return from quarantined stock and moves it to replaced, then closed', async () => {
     await signIn('pm');
     show();

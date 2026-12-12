@@ -31793,6 +31793,10 @@ export interface components {
             uom: string | null;
             reorder_level: number;
             reorder_qty: number | null;
+            /** @description 1518. Optional maximum level. */
+            max_level?: number | null;
+            /** @description 1518. Maximum minus available (not below zero) when a maximum is set, else the reorder quantity. */
+            suggested_qty?: number | null;
             available: number;
             below_reorder: boolean;
             version: number;
@@ -62727,6 +62731,8 @@ export interface operations {
                 "application/json": components["schemas"]["WithReason"] & {
                     reorder_level: number | null;
                     reorder_qty?: number | null;
+                    /** @description 1518 (WH-10): optional maximum level, not under `reorder_level` (422 `below_level`). When set, the suggested order quantity is the maximum minus the available stock. Omit to leave it as it is; null clears it. */
+                    max_level?: number | null;
                 };
             };
         };
