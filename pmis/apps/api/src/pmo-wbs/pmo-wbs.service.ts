@@ -108,6 +108,37 @@ export class PmoWbsService {
     return { ...preview, moves, levelled: true };
   }
 
+  // --- WBS structures (9921): dictionary, coding, OBS/CBS/RBS/RACI, control accounts ---
+  async structuresSettings(): Promise<unknown> {
+    return this.call(Prisma.sql`SELECT pmo_wbs_structures_settings_state() AS j`);
+  }
+  async saveStructuresSettings(body: unknown): Promise<unknown> {
+    const b = parse(z.object({ settings: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000),
+      version: z.number().int().optional() }).strict(), body ?? {});
+    return this.call(Prisma.sql`SELECT admin_set_pmo_wbs_structures_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::integer) AS j`);
+  }
+  async structures(site: string): Promise<unknown> {
+    return this.call(Prisma.sql`SELECT pmo_structure_nodes_json(${site}::uuid) AS j`);
+  }
+  async saveStructureNode(site: string, body: unknown): Promise<unknown> {
+    const b = parse(z.object({ node: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
+    return this.call(Prisma.sql`SELECT pmo_structure_node_save(${site}::uuid, ${JSON.stringify(b.node)}::jsonb, ${b.reason}::text) AS j`);
+  }
+  async dictionary(site: string): Promise<unknown> {
+    return this.call(Prisma.sql`SELECT pmo_wbs_dictionary_json(${site}::uuid) AS j`);
+  }
+  async saveNodeStructure(site: string, id: string, body: unknown): Promise<unknown> {
+    const b = parse(z.object({ structure: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
+    return this.call(Prisma.sql`SELECT pmo_wbs_node_structure_save(${site}::uuid, ${id}::uuid, ${JSON.stringify(b.structure)}::jsonb, ${b.reason}::text) AS j`);
+  }
+  async saveControlAccount(site: string, body: unknown): Promise<unknown> {
+    const b = parse(z.object({ account: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict(), body ?? {});
+    return this.call(Prisma.sql`SELECT pmo_control_account_save(${site}::uuid, ${JSON.stringify(b.account)}::jsonb, ${b.reason}::text) AS j`);
+  }
+  async codingNext(site: string, parent: string | undefined): Promise<unknown> {
+    return this.call(Prisma.sql`SELECT pmo_wbs_coding_next(${site}::uuid, ${parent ?? null}::uuid) AS j`);
+  }
+
   private async call(sql: Prisma.Sql): Promise<unknown> {
     try {
       const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);

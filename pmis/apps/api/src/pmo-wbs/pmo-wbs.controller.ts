@@ -58,4 +58,41 @@ export class PmoWbsController {
   level(@Auth() auth: AuthContext, @Param('site', new ParseUUIDPipe()) site: string, @Body() body: unknown) {
     return this.svc.level(auth, site, body);
   }
+
+  // --- WBS structures (9921) ---
+  @Get('structures/settings')
+  structuresSettings(@Param('site', new ParseUUIDPipe()) _site: string) { return this.svc.structuresSettings(); }
+
+  @Put('structures/settings')
+  saveStructuresSettings(@Param('site', new ParseUUIDPipe()) _site: string, @Body() body: unknown) {
+    return this.svc.saveStructuresSettings(body);
+  }
+
+  @Get('structures')
+  structures(@Param('site', new ParseUUIDPipe()) site: string) { return this.svc.structures(site); }
+
+  @Post('structures/nodes')
+  @HttpCode(201)
+  saveStructureNode(@Param('site', new ParseUUIDPipe()) site: string, @Body() body: unknown) {
+    return this.svc.saveStructureNode(site, body);
+  }
+
+  @Get('dictionary')
+  dictionary(@Param('site', new ParseUUIDPipe()) site: string) { return this.svc.dictionary(site); }
+
+  @Put('wbs/nodes/:id/structure')
+  saveNodeStructure(@Param('site', new ParseUUIDPipe()) site: string, @Param('id', new ParseUUIDPipe()) id: string, @Body() body: unknown) {
+    return this.svc.saveNodeStructure(site, id, body);
+  }
+
+  @Post('control-accounts')
+  @HttpCode(201)
+  saveControlAccount(@Param('site', new ParseUUIDPipe()) site: string, @Body() body: unknown) {
+    return this.svc.saveControlAccount(site, body);
+  }
+
+  @Get('coding/next')
+  codingNext(@Param('site', new ParseUUIDPipe()) site: string, @Query('parent_id') parent?: string) {
+    return this.svc.codingNext(site, parent);
+  }
 }
