@@ -91,3 +91,66 @@ describe('Coordinates check on the Map settings', () => {
     else expect(screen.getByTestId('coords-missing-list').querySelectorAll('li').length).toBeGreaterThan(0);
   });
 });
+
+describe('Google Maps settings (0.15.9635)', () => {
+  const KEY = 'TEST-FAKE-GOOGLE-KEY-00000000000000';
+
+  it('is off by default: self-hosted tiles, no key, and Google cannot be turned on without a key', async () => {
+    await signIn('pm');
+    page();
+    const source = await screen.findByTestId('maps-tile-source');
+    expect(source).toHaveValue('self_hosted');
+    expect(screen.getByTestId('maps-google-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('maps-google-key-status').textContent).toMatch(/No key/);
+    expect(screen.queryByTestId('maps-geocode-test')).toBeNull();
+    const u = userEvent.setup();
+    await u.selectOptions(source, 'google');
+    expect(screen.queryByTestId('maps-tile-url')).toBeNull();
+    expect(screen.getByTestId('maps-tile-google-note')).toBeTruthy();
+    expect(screen.getByTestId('maps-save')).toBeDisabled();
+    await u.click(screen.getByTestId('maps-google-enabled'));
+    expect(screen.getByTestId('maps-google-needs-key')).toBeTruthy();
+    expect(screen.getByTestId('maps-save')).toBeDisabled();
+    await u.type(screen.getByTestId('maps-google-key'), 'short');
+    expect(screen.getByTestId('maps-google-key-bad')).toBeTruthy();
+    expect(screen.getByTestId('maps-save')).toBeDisabled();
+    await u.clear(screen.getByTestId('maps-google-key'));
+    await u.type(screen.getByTestId('maps-google-key'), KEY);
+    expect(screen.queryByTestId('maps-google-key-bad')).toBeNull();
+    expect(screen.queryByTestId('maps-google-needs-key')).toBeNull();
+    expect(screen.getByTestId('maps-save')).toBeEnabled();
+  });
+
+  it('saving Google Maps sends the key first, then the section with the Google keys, and the address lookup returns coordinates', async () => {
+    await signIn('pm');
+    const keyPuts: { body: Record<string, unknown> }[] = [];
+    const puts: { body: { sections: { map: Record<string, unknown> } } }[] = [];
+    server.events.on('request:start', async ({ request }) => {
+      if (request.method === 'PUT' && request.url.endsWith('/settings/map-google-key')) keyPuts.push({ body: await request.clone().json() });
+      if (request.method === 'PUT' && request.url.endsWith('/settings/ui-features')) puts.push({ body: await request.clone().json() });
+    });
+    page();
+    await screen.findByTestId('maps-tile-source');
+    const u = userEvent.setup();
+    await u.type(screen.getByTestId('maps-google-key'), KEY);
+    await u.click(screen.getByTestId('maps-google-enabled'));
+    await u.selectOptions(screen.getByTestId('maps-geocoding-provider'), 'google');
+    await u.selectOptions(screen.getByTestId('maps-tile-source'), 'google');
+    await u.selectOptions(screen.getByTestId('maps-google-layer'), 'satellite');
+    await u.click(screen.getByTestId('maps-save'));
+    await u.type(await screen.findByTestId('maps-dialog-reason'), 'Google Maps on');
+    await u.click(await screen.findByTestId('maps-dialog-submit'));
+    expect(await screen.findByTestId('maps-geocode-test')).toBeTruthy();
+    expect(keyPuts.length).toBe(1);
+    expect(keyPuts[0]!.body).toMatchObject({ key: KEY, reason: 'Google Maps on' });
+    expect(keyPuts[0]!.body).not.toHaveProperty('clear', true);
+    expect(puts.length).toBe(1);
+    expect(puts[0]!.body.sections.map).toMatchObject({ tile_source: 'google', google_enabled: true, google_layer: 'satellite', geocoding_provider: 'google' });
+    expect(screen.getByTestId('maps-google-key-status').textContent).toMatch(/stored/);
+    await u.type(screen.getByTestId('maps-geocode-address'), 'Tripoli');
+    await u.click(screen.getByTestId('maps-geocode-lookup'));
+    const result = await screen.findByTestId('maps-geocode-result');
+    expect(result.textContent).toMatch(/Tripoli, Libya/);
+    expect(result.textContent).toMatch(/32\.9/);
+  });
+});
