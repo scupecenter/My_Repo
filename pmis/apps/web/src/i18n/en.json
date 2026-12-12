@@ -12660,7 +12660,9 @@
     "late": "Late",
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
-    "followed": "Followed sites changed ({{count}}d)"
+    "followed": "Followed sites changed ({{count}}d)",
+    "followed_one": "Followed sites changed (1d)",
+    "followed_other": "Followed sites changed ({{count}}d)"
 },
   "tt": {
     "title": "Timesheet",

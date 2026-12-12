@@ -10,6 +10,11 @@ const saved = (): Locale => (localStorage.getItem('sham.locale') === 'ar' ? 'ar'
 void i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, ar: { translation: withArabicPlurals(ar) } },
   lng: saved(), fallbackLng: 'en', interpolation: { escapeValue: false },
+  // i18next 27 defaults returnEmptyString to false, so an empty translation
+  // falls back to the key. The catalogue intentionally leaves three keys blank
+  // (lib.col.actions, dash.basis_note.live, ar maps.coords_more_zero), so keep
+  // the v26 behaviour: an empty string renders empty.
+  returnEmptyString: true,
 });
 
 /** Sets lang + dir on <html>; logical CSS does the rest. */
