@@ -96,8 +96,19 @@ const settingsContract = z.object({
     knowledgeEnabled: z.boolean(),
     weatherEnabled: z.boolean(),
   }).strict(),
+  server: z.object({
+    productionUrl: z.string().trim().max(500).refine((v) => v === '' || /^https:\/\/[^\s/]+$/.test(v), 'https origin only'),
+    apiPath: z.string().trim().max(100).regex(/^\/[A-Za-z0-9._~/-]*$/),
+    runtimeOverrideEnabled: z.boolean(),
+  }).strict(),
   notifications: z.object({
     pushEnabled: z.boolean(),
+    fcmEnabled: z.boolean(),
+    fcmProjectId: z.string().trim().max(64),
+    apnsEnabled: z.boolean(),
+    apnsSandbox: z.boolean(),
+    apnsTeamId: z.string().trim().max(32),
+    apnsKeyId: z.string().trim().max(32),
     pushPayloadIdsOnly: z.literal(true),
     centralUnitTopics: z.literal(true),
     quietHoursEnabled: z.boolean(),
@@ -274,6 +285,12 @@ export class ConnectMobileService {
           install_prompt: b.value.settings.installPrompt,
           android_capacitor: b.value.settings.distribution.androidCapacitor,
           ios_capacitor: b.value.settings.distribution.iosCapacitor,
+          push_apns_enabled: b.value.settings.notifications.apnsEnabled,
+          push_fcm_enabled: b.value.settings.notifications.fcmEnabled,
+          push_apns_sandbox: b.value.settings.notifications.apnsSandbox,
+          push_apns_team_id: b.value.settings.notifications.apnsTeamId,
+          push_apns_key_id: b.value.settings.notifications.apnsKeyId,
+          push_fcm_project_id: b.value.settings.notifications.fcmProjectId,
         }
       : b.value;
     try {

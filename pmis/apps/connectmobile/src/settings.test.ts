@@ -138,3 +138,16 @@ test('release: signing and store switches off by default, card states built/test
   assert.equal(bad.release.store.screenshotsIosPhone, 10);
   assert.equal(bad.release.store.privacyUrl, 'https://example.invalid/privacy');
 });
+
+test('server address + push provider placeholders default off and validate https', () => {
+  const s = resolveConnectMobileSettings({});
+  assert.equal(s.server.productionUrl, '');
+  assert.equal(s.server.apiPath, '/api/v1');
+  assert.equal(s.server.runtimeOverrideEnabled, false);
+  assert.equal(s.notifications.fcmEnabled, false);
+  assert.equal(s.notifications.apnsEnabled, false);
+  const ok = resolveConnectMobileSettings({ server: { productionUrl: 'https://pmis.example.com/', apiPath: '/api/v1/' } });
+  assert.equal(ok.server.productionUrl, 'https://pmis.example.com');
+  const bad = resolveConnectMobileSettings({ server: { productionUrl: 'http://pmis.example.com' } });
+  assert.equal(bad.server.productionUrl, '');
+});

@@ -1,7 +1,27 @@
 import { diffLeaves, type Change } from '@/lib/changeDiff';
 import type { Problem } from './types';
 
-export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+const RUNTIME_SERVER_KEY = 'connect-mobile.serverUrl';
+/** On-device runtime server override (native first launch / deep link): https origin only, stored locally. */
+export function setRuntimeServerUrl(url: string | null): boolean {
+  try {
+    if (!url) { localStorage.removeItem(RUNTIME_SERVER_KEY); return true; }
+    const u = new URL(url.trim());
+    if (u.protocol !== 'https:') return false;
+    localStorage.setItem(RUNTIME_SERVER_KEY, u.origin);
+    return true;
+  } catch { return false; }
+}
+function runtimeApiBase(): string | null {
+  try {
+    const v = localStorage.getItem(RUNTIME_SERVER_KEY);
+    if (!v) return null;
+    const u = new URL(v);
+    return u.protocol === 'https:' ? `${u.origin}/api/v1` : null;
+  } catch { return null; }
+}
+/** Build-time CONNECT_SERVER_URL (VITE_API_BASE_URL) wins, then the on-device runtime override, then same-origin. */
+export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? runtimeApiBase() ?? '/api/v1';
 
 export class ApiError extends Error {
   constructor(public status: number, public problem: Problem) {

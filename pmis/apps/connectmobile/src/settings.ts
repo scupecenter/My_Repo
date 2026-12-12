@@ -98,8 +98,24 @@ export interface ConnectMobileSettings {
     knowledgeEnabled: boolean;
     weatherEnabled: boolean;
   };
+  server: {
+    /** Production server origin the native app calls, e.g. https://pmis.example.com. Empty = same-origin web only; the native build takes it from the CONNECT_SERVER_URL build variable or the on-device runtime override. Admin-entered here, never coded. */
+    productionUrl: string;
+    /** API path appended to the production origin. */
+    apiPath: string;
+    /** Allow an on-device runtime server override (first-launch entry / deep link). OFF by default. */
+    runtimeOverrideEnabled: boolean;
+  };
   notifications: {
     pushEnabled: boolean;
+    /** FCM (Android) sender placeholder. OFF by default; needs google-services.json sealed as a CI secret and the admin-entered FCM key. */
+    fcmEnabled: boolean;
+    fcmProjectId: string;
+    /** APNs (iOS) sender placeholder. OFF by default; needs the Apple account, APNs key and entitlements. */
+    apnsEnabled: boolean;
+    apnsSandbox: boolean;
+    apnsTeamId: string;
+    apnsKeyId: string;
     /** Push payloads carry IDs and type only; content is fetched after auth. */
     pushPayloadIdsOnly: true;
     /** Topics and methods come from the central notifications unit, never a second matrix. */
@@ -311,8 +327,19 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     knowledgeEnabled: true,
     weatherEnabled: true,
   },
+  server: {
+    productionUrl: '',
+    apiPath: '/api/v1',
+    runtimeOverrideEnabled: false,
+  },
   notifications: {
     pushEnabled: true,
+    fcmEnabled: false,
+    fcmProjectId: '',
+    apnsEnabled: false,
+    apnsSandbox: false,
+    apnsTeamId: '',
+    apnsKeyId: '',
     pushPayloadIdsOnly: true,
     centralUnitTopics: true,
     quietHoursEnabled: true,
@@ -437,6 +464,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const offline = section('offline');
   const connect = section('connect');
   const employee = section('employee');
+  const server = section('server');
   const notifications = section('notifications');
   const capture = section('capture');
   const location = section('location');
@@ -451,6 +479,12 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const relMarket = (release.marketplace ?? {}) as Record<string, unknown>;
   const relStore = (release.store ?? {}) as Record<string, unknown>;
   const optText = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 4000) : '');
+  const httpsUrl = (v: unknown): string => {
+    if (typeof v !== 'string') return '';
+    try { const u = new URL(v.trim()); return u.protocol === 'https:' ? u.origin : ''; } catch { return ''; }
+  };
+  const apiPath = (v: unknown): string =>
+    typeof v === 'string' && /^\/[A-Za-z0-9._~/-]*$/.test(v.trim()) && !v.includes('..') ? v.trim().replace(/\/+$/, '') || '/api/v1' : '/api/v1';
   const cardState = (v: unknown, fallback: 'built' | 'test' | 'official'): 'built' | 'test' | 'official' =>
     v === 'built' || v === 'test' || v === 'official' ? v : fallback;
 
@@ -541,8 +575,19 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       knowledgeEnabled: bool(employee.knowledgeEnabled, d.employee.knowledgeEnabled),
       weatherEnabled: bool(employee.weatherEnabled, d.employee.weatherEnabled),
     },
+    server: {
+      productionUrl: httpsUrl(server.productionUrl),
+      apiPath: apiPath(server.apiPath),
+      runtimeOverrideEnabled: bool(server.runtimeOverrideEnabled, d.server.runtimeOverrideEnabled),
+    },
     notifications: {
       pushEnabled: bool(notifications.pushEnabled, d.notifications.pushEnabled),
+      fcmEnabled: bool(notifications.fcmEnabled, d.notifications.fcmEnabled),
+      fcmProjectId: optText(notifications.fcmProjectId).slice(0, 64),
+      apnsEnabled: bool(notifications.apnsEnabled, d.notifications.apnsEnabled),
+      apnsSandbox: bool(notifications.apnsSandbox, d.notifications.apnsSandbox),
+      apnsTeamId: optText(notifications.apnsTeamId).slice(0, 32),
+      apnsKeyId: optText(notifications.apnsKeyId).slice(0, 32),
       pushPayloadIdsOnly: true,
       centralUnitTopics: true,
       quietHoursEnabled: bool(notifications.quietHoursEnabled, d.notifications.quietHoursEnabled),

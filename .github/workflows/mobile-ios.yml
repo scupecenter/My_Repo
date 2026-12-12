@@ -15,6 +15,11 @@ name: Connect Mobile iOS
 
 on:
   workflow_dispatch:
+    inputs:
+      server_url:
+        description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
+        required: false
+        type: string
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
@@ -47,6 +52,20 @@ jobs:
       - name: Install web dependencies
         working-directory: pmis/apps/web
         run: npm ci
+
+      - name: Resolve production server address (admin setting, never coded)
+        env:
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+          VAR_SERVER_URL: ${{ vars.CONNECT_SERVER_URL }}
+        run: |
+          SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
+          if [ -n "$SERVER_URL" ]; then
+            case "$SERVER_URL" in https://*) ;; *) echo "server_url must be https"; exit 1;; esac
+            echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
+            echo "production server: ${SERVER_URL%/}"
+          else
+            echo "production server: unset, app uses on-device runtime override / same-origin"
+          fi
 
       - name: Build web assets and sync Capacitor iOS
         working-directory: pmis/apps/web

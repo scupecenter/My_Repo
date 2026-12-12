@@ -116,3 +116,23 @@ iOS WKWebView shell held is carried here; nothing was dropped silently:
 The settings contract, marketplace cards and sync/push/bearer rules stay in
 `apps/connectmobile/src/`; the full contract is editable from the one
 Settings > Connect > Mobile screen and stored under `mobile.features.settings`.
+
+## Production server address and push placeholders
+
+The native app is bundled, so it cannot guess the production server. The
+admin sets it without coding, in order of precedence: (1) build time — the
+`CONNECT_SERVER_URL` repository variable (or the `server_url` workflow
+input) becomes `VITE_API_BASE_URL=<origin>/api/v1` in both mobile
+workflows; (2) runtime — an on-device https override stored locally
+(`setRuntimeServerUrl`), allowed only when the `server.runtimeOverrideEnabled`
+setting is on; (3) same-origin `/api/v1` for the web. The admin records the
+origin in Settings > Connect > Mobile > Server (`server.productionUrl`,
+https only, empty by default).
+
+Push placeholders are off by default: Android FCM activates when the admin
+seals `CONNECT_GOOGLE_SERVICES_JSON_BASE64` (the workflow writes
+`google-services.json`, the Gradle plugin already applies conditionally)
+and enables `notifications.fcmEnabled` with the project id and FCM key;
+iOS APNs carries `App.entitlements` (`aps-environment`) and the
+`remote-notification` background mode, and activates with the Apple
+account, APNs key and `notifications.apnsEnabled`.

@@ -339,12 +339,26 @@ const SECTIONS: SectionDef[] = [
     ]
   },
   {
+    "key": "server",
+    "fields": [
+      { "path": "server.productionUrl", "kind": "text" },
+      { "path": "server.apiPath", "kind": "text" },
+      { "path": "server.runtimeOverrideEnabled", "kind": "bool" }
+    ]
+  },
+  {
     "key": "notifications",
     "fields": [
       {
         "path": "notifications.pushEnabled",
         "kind": "bool"
       },
+      { "path": "notifications.fcmEnabled", "kind": "bool" },
+      { "path": "notifications.fcmProjectId", "kind": "text" },
+      { "path": "notifications.apnsEnabled", "kind": "bool" },
+      { "path": "notifications.apnsSandbox", "kind": "bool" },
+      { "path": "notifications.apnsTeamId", "kind": "text" },
+      { "path": "notifications.apnsKeyId", "kind": "text" },
       {
         "path": "notifications.pushPayloadIdsOnly",
         "kind": "locked-bool"

@@ -11,6 +11,11 @@ name: Connect Mobile Android
 
 on:
   workflow_dispatch:
+    inputs:
+      server_url:
+        description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
+        required: false
+        type: string
   push:
     branches: [main, build/siteconnect-foundation]
     paths:
@@ -49,11 +54,36 @@ jobs:
         working-directory: pmis/apps/web
         run: npm ci
 
+      - name: Resolve production server address (admin setting, never coded)
+        env:
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+          VAR_SERVER_URL: ${{ vars.CONNECT_SERVER_URL }}
+        run: |
+          SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
+          if [ -n "$SERVER_URL" ]; then
+            case "$SERVER_URL" in https://*) ;; *) echo "server_url must be https"; exit 1;; esac
+            echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
+            echo "production server: ${SERVER_URL%/}"
+          else
+            echo "production server: unset, app uses on-device runtime override / same-origin"
+          fi
+
       - name: Build web assets and sync Capacitor Android
         working-directory: pmis/apps/web
         run: |
           npm run build
           npx cap sync android
+
+      - name: Decode google-services.json for FCM (only when sealed secret exists)
+        env:
+          CONNECT_GOOGLE_SERVICES_JSON_BASE64: ${{ secrets.CONNECT_GOOGLE_SERVICES_JSON_BASE64 }}
+        run: |
+          if [ -n "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" ]; then
+            echo "$CONNECT_GOOGLE_SERVICES_JSON_BASE64" | base64 -d > pmis/apps/web/android/app/google-services.json
+            echo "FCM: google-services.json present, push plugin applies"
+          else
+            echo "FCM: no google-services secret, push stays off (placeholder)"
+          fi
 
       - name: Decode release keystore (only when sealed secrets exist)
         env:
