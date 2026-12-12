@@ -4754,6 +4754,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/workflow/versions/{version}/milestone-weights": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Weight of every milestone of a workflow version (display only)
+         * @description Migration 10030 (M5-2). Per milestone: counts_in_weight, weight_value, weight_group and the sum of the weights of its counting tasks (task_weight_sum) with their count. Display only: no progress math reads it. Drafts included.
+         */
+        get: operations["getMilestoneWeights"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/workflow/versions/{version}/weight-totals": {
         parameters: {
             query?: never;
@@ -4827,6 +4847,26 @@ export interface paths {
          * @description Migration 0109 (admin_wf_task_weight). Needs weights.edit, a step-up and If-Match. A draft only; a group that does not total 100 is a warning in the draft and blocks publishing.
          */
         put: operations["putTaskWeight"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/workflow/versions/{version}/milestones/{milestone}/weight": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Counts in weight, weight value and weight group of a milestone (draft, display only)
+         * @description Migration 10030 (admin_wf_milestone_weight). Needs weights.edit, a step-up and If-Match. A draft only. Display only: the weight never enters progress math and the publish gate reads task weights alone.
+         */
+        put: operations["putMilestoneWeight"];
         post?: never;
         delete?: never;
         options?: never;
@@ -23185,6 +23225,11 @@ export interface components {
             /** @enum {string} */
             formula_kind: "master" | "generic";
             counts_in_project_status: boolean;
+            counts_in_weight?: boolean;
+            weight_value?: number;
+            weight_group?: string | null;
+            task_weight_sum?: number;
+            task_weight_tasks?: number;
             is_active?: boolean;
             master_export_column?: string | null;
             custom?: components["schemas"]["CustomValues"];
@@ -43877,6 +43922,27 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    getMilestoneWeights: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                version: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The items, sorted by milestone sequence */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            404: components["responses"]["NotFound"];
+        };
+    };
     getWorkflowWeightTotals: {
         parameters: {
             query?: never;
@@ -44013,6 +44079,45 @@ export interface operations {
         };
         responses: {
             /** @description The version and the weight totals */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    putMilestoneWeight: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                version: number;
+                milestone: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    counts_in_weight: boolean;
+                    weight_value?: number;
+                    weight_group?: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The version and the milestone weight items */
             200: {
                 headers: {
                     [name: string]: unknown;
