@@ -68,18 +68,23 @@ const AUTOMATION_FLOWS: AutomationFlowRow[] = [
     enabled: false, version: 1, created_at: '2026-12-07T00:00:00.000Z', updated_at: '2026-12-07T00:00:00.000Z',
   },
 ];
+let ORCHESTRATION = { enabled: false, assign: false, transition: false, create: false, fill: false, comment: false, escalate: false, email: false, webhook: false, event_intake: false, version: 0 };
 const AUTOMATION_CATALOGUE = {
-  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event', 'project_id', 'portfolio_id'] }],
+  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event'] }, { kind: 'engine_event', params: ['source', 'event'] }, { kind: 'record_event', params: ['register_key', 'event', 'field'] }, { kind: 'scheduled', params: ['every_hours'] }],
+  pmo_events: ['gate_decided', 'demand_accepted'],
+  record_events: ['created', 'updated', 'field_changed'],
+  engine_sources: ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar'],
   states: ['submitted', 'in_review', 'approved', 'returned'],
   record_states: ['entry', 'in_review', 'in_approval', 'approved'],
   audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
-  pmo_events: ['gate_decided', 'demand_accepted'],
-  action_types: ['notify', 'link_proposal', 'pm_draft'],
+  action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
   registers: [{ register_key: 'issues', name_en: 'Issue Log', name_ar: 'سجل البلاغات', module_key: 'sites' }],
   date_fields: [{ register_key: 'issues', code: 'target_date', label_en: 'Target Date', label_ar: 'التاريخ المستهدف' }],
   groups: [{ id: '00000000-0000-4000-8000-000000000003', name: 'Site managers' }],
   roles: [{ code: 'site_manager', name_en: 'Site Manager' }],
   schedules: [{ id: '00000000-0000-4000-8000-000000000004', name_en: 'Weekly site check', name_ar: 'الفحص الأسبوعي للموقع', register_key: 'issues', active: true }],
+  fields: [{ register_key: 'issues', code: 'priority', label_en: 'Priority', label_ar: 'الأولوية' }],
+  users: [{ id: '00000000-0000-4000-8000-000000000007', name: 'Site Manager' }],
   modules: [{ key: 'sites', name_en: 'Sites' }],
 };
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
@@ -3420,6 +3425,7 @@ export const settingsHandlers = [
       alert_rules: ALERT_RULES.filter((r) => ['weekly_status_missing', 'record_idle'].includes(r.kind)),
       link_triggers: { links: [], triggers: [{ id: '00000000-0000-4000-8000-000000000006', register_key: 'issues', field_code: 'risk_entity_id', source_field: 'risk_entity_id', target_field: 'risk_entity_id', enabled: true, open_proposals: 0 }] },
       catalogue: AUTOMATION_CATALOGUE,
+      orchestration: ORCHESTRATION,
     });
   }),
   http.post(`${B}/settings/automation-flows`, async ({ request }) => {
@@ -3427,7 +3433,7 @@ export const settingsHandlers = [
     const b = await body<Record<string, unknown>>(request);
     const r = reasonErr(b.reason as string | undefined); if (r) return r;
     const t = (b.trigger ?? {}) as Record<string, unknown>;
-    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
+    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
     if (AUTOMATION_FLOWS.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
     const row: AutomationFlowRow = {
       id: `00000000-0000-4000-8000-${String(AUTOMATION_FLOWS.length + 2).padStart(12, '0')}`,
@@ -3438,6 +3444,14 @@ export const settingsHandlers = [
     };
     AUTOMATION_FLOWS.push(row);
     return HttpResponse.json({ id: row.id, version: 1 }, { status: 201 });
+  }),
+  http.put(`${B}/settings/automation-flows/orchestration-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const { reason: _reason, ...cfg } = b;
+    ORCHESTRATION = { ...ORCHESTRATION, ...(cfg as typeof ORCHESTRATION), version: ORCHESTRATION.version + 1 };
+    return HttpResponse.json(ORCHESTRATION);
   }),
   http.put(`${B}/settings/automation-flows/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;

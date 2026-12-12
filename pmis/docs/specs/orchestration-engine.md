@@ -1,0 +1,50 @@
+# Orchestration engine (one registry gathers every engine)
+
+Carrier: #3471, migration 4297 (`automation_flows` + `automation_flow_fires`), contract 0.15.4297.
+This is the ONE survivor. Everything below is complete settings: a System Admin only chooses,
+activates and adds data on Settings > Alerts > Automations; no coding is ever needed.
+
+## Intake (every engine drives it the same way)
+- Event intake: `automation_emit_event(source, event, subject, dedupe)` — PMO, approval, task,
+  register, finance, integration, notification, report, document, calendar, or any new engine code.
+  Subject carries the relations/links: `record_id`, `project_id`, `demand_id`, `decision_id`,
+  `gate_key`, `decision`, `register_key`, `field`, `region_id`, `recipient_ids`, `label`.
+  Idempotent: the fire claim is `(rule, period_key, target)`; a repeat emit fires nothing.
+  A failing flow releases its claim for retry and never fails the emitting engine.
+- Daily pending scan (job_registry-gated `automation_flows` step): state/date/idle/weekly/scheduled.
+
+## Triggers (closed, all selectable on the admin screen)
+`state_changed`, `date_reached`, `record_idle`, `weekly_status_missing`,
+`pmo_event` (`gate_decided`, `demand_accepted`), `engine_event` (source + event),
+`record_event` (`created`, `updated`, `field_changed` + field), `scheduled` (every N hours).
+Conditions: saved-views filter tree on register triggers.
+
+## Actions (1..10, in order, all selectable on the admin screen)
+`notify`, `escalate`, `email` (audience system_admin/module/group/role/ball_holder/explicit,
+EN/AR templates with {{record}} {{region}} {{state}} {{days}} {{due}} {{field}} {{register}}
+{{week}} {{event}} {{source}} {{decision}} {{gate}} {{project}}), `webhook` (outbound destinations
+listing `automation_flow`), `assign`, `transition` (entry/review only, never approved/voided),
+`create` (entry draft, source automation), `fill` (non-derived field), `comment`,
+`link_proposal`, `pm_draft`. Record actions never write an approved/voided record in place.
+Each executed new action is audited `automation_action`; emits are audited `automation_event_emit`.
+
+## Settings (complete, OFF by default)
+`automation.orchestration`: master `enabled` + `assign`/`transition`/`create`/`fill`/`comment`/
+`escalate`/`email`/`webhook`/`event_intake`, each a switch on the admin screen, saved with a reason
+and audited. Rules themselves start OFF; preview (dry run) and fire log per rule.
+Scheduling is the existing `job_registry` (the `automation_flows` loop is gated like every loop).
+
+## Carry proof (duplicates retired without loss)
+- #3405 alert-rule actions assign/transition/create/fill/email/webhook + OFF settings: carried above.
+  Alert rules keep their notify behaviour; action execution lives here, one truth.
+- #3061/#3169 recipes record created/updated/field-changed + scheduled triggers, assign/set-field/
+  comment/link-copy/PM-draft actions, conditions, preview/log: carried above (set_status = transition,
+  create_record = create; phase-2 stored-only actions now execute, settings-gated).
+- #3175 builder rules/starters/preview/log/record tab, notify-only: superseded by this registry.
+- #3916 PMO registry kinds gate_decided/demand_accepted: carried as `pmo_event` + explicit audience.
+  Note: 9672 as pushed never inserted a flow (register door) and never claimed a fire (emit door);
+  both are real here. PMO emitters call `automation_emit_event('pmo', ...)`.
+- #1947/#2032 scheduler engine/registry: duplicate of main `job_registry` + job-gate; not carried
+  because main already has it, and this step is now gated by it.
+Kill/close of the duplicate carriers is a merge-order decision for the merge agent; nothing here
+depends on them and merging them as well would create two truths.

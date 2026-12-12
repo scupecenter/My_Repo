@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getAutomationFlowLog, getAutomationFlowPreview, useAutomationFlows, useCreateAutomationFlow, useUpdateAutomationFlow } from '@/api/settings';
+import { getAutomationFlowLog, getAutomationFlowPreview, useAutomationFlows, useCreateAutomationFlow, useSetOrchestrationSettings, useUpdateAutomationFlow } from '@/api/settings';
 import type { AutomationFlowLog, AutomationFlowPreview } from '@/api/settings';
 import type { AutomationFlow, AutomationFlowInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -29,7 +29,6 @@ interface Form {
   days_before: string;
   days_after: string;
   state: string;
-  event: string;
   days: string;
   conditions: string;
   notify: boolean;
@@ -47,12 +46,34 @@ interface Form {
   pmDraft: boolean;
   schedule_id: string;
   enabled: boolean;
+  event: string;
+  source: string;
+  every_hours: string;
+  field: string;
+  escalate: boolean;
+  email: boolean;
+  webhook: boolean;
+  assign: boolean;
+  assign_user_id: string;
+  transition: boolean;
+  to_state: string;
+  create: boolean;
+  create_register_key: string;
+  fill: boolean;
+  fill_field: string;
+  fill_value: string;
+  comment: boolean;
+  comment_text: string;
 }
 
 const EMPTY: Form = {
-  id: null, version: 0, code: '', name_en: '', name_ar: '', kind: 'state_changed', register_key: '', to: ['approved'], date_field: '', days_before: '7', days_after: '', state: 'entry', days: '7', event: 'gate_decided', conditions: '',
+  id: null, version: 0, code: '', name_en: '', name_ar: '', kind: 'state_changed', register_key: '', to: ['approved'], date_field: '', days_before: '7', days_after: '', state: 'entry', days: '7', conditions: '',
   notify: true, audience: 'system_admin', module: '', group_id: '', role: '', n_title_en: '', n_title_ar: '', n_body_en: '', n_body_ar: '', n_link: '',
   linkProposal: false, link_trigger_id: '', pmDraft: false, schedule_id: '', enabled: false,
+  event: 'gate_decided', source: 'pmo', every_hours: '24', field: '',
+  escalate: false, email: false, webhook: false, assign: false, assign_user_id: '',
+  transition: false, to_state: 'review', create: false, create_register_key: '',
+  fill: false, fill_field: '', fill_value: '', comment: false, comment_text: '',
 };
 
 const firstNotify = (r: AutomationFlow) => (r.actions as Record<string, unknown>[]).find((a) => a.type === 'notify') as Record<string, unknown> | undefined;
@@ -64,18 +85,35 @@ const toForm = (r: AutomationFlow): Form => {
   const au = (n?.audience ?? {}) as Record<string, unknown>;
   const lp = firstOf(r, 'link_proposal');
   const pm = firstOf(r, 'pm_draft');
+  const esc = firstOf(r, 'escalate');
+  const em = firstOf(r, 'email');
+  const asg = firstOf(r, 'assign');
+  const trn = firstOf(r, 'transition');
+  const crt = firstOf(r, 'create');
+  const fil = firstOf(r, 'fill');
+  const cmt = firstOf(r, 'comment');
+  const msg = n ?? esc ?? em;
+  const mau = (msg?.audience ?? {}) as Record<string, unknown>;
   return {
     id: r.id, version: r.version, code: r.code, name_en: r.name_en, name_ar: r.name_ar,
     kind: String(t.kind ?? 'state_changed'), register_key: String(t.register_key ?? ''),
     to: Array.isArray(t.to) ? (t.to as unknown[]).map(String) : [],
     date_field: String(t.date_field ?? ''), days_before: t.days_before === undefined ? '' : String(t.days_before), days_after: t.days_after === undefined ? '' : String(t.days_after),
-    state: String(t.state ?? 'entry'), days: String(t.days ?? '7'), event: String(t.event ?? 'gate_decided'),
+    state: String(t.state ?? 'entry'), days: String(t.days ?? '7'),
     conditions: r.conditions ? JSON.stringify(r.conditions, null, 2) : '',
-    notify: n !== undefined, audience: String(au.type ?? 'system_admin'), module: String(au.module ?? ''), group_id: String(au.group_id ?? ''), role: String(au.role ?? ''),
-    n_title_en: String(n?.title_en ?? ''), n_title_ar: String(n?.title_ar ?? ''), n_body_en: String(n?.body_en ?? ''), n_body_ar: String(n?.body_ar ?? ''), n_link: String(n?.link ?? ''),
+    notify: n !== undefined, audience: String(mau.type ?? au.type ?? 'system_admin'), module: String(mau.module ?? ''), group_id: String(mau.group_id ?? ''), role: String(mau.role ?? ''),
+    n_title_en: String(msg?.title_en ?? ''), n_title_ar: String(msg?.title_ar ?? ''), n_body_en: String(msg?.body_en ?? ''), n_body_ar: String(msg?.body_ar ?? ''), n_link: String(msg?.link ?? ''),
     linkProposal: lp !== undefined, link_trigger_id: String(lp?.link_trigger_id ?? ''),
     pmDraft: pm !== undefined, schedule_id: String(pm?.schedule_id ?? ''),
     enabled: r.enabled,
+    event: String(t.event ?? 'gate_decided'), source: String(t.source ?? 'pmo'),
+    every_hours: String(t.every_hours ?? '24'), field: String(t.field ?? ''),
+    escalate: esc !== undefined, email: em !== undefined, webhook: firstOf(r, 'webhook') !== undefined,
+    assign: asg !== undefined, assign_user_id: String(asg?.user_id ?? ''),
+    transition: trn !== undefined, to_state: String(trn?.to_state ?? 'review'),
+    create: crt !== undefined, create_register_key: String(crt?.register_key ?? ''),
+    fill: fil !== undefined, fill_field: String(fil?.field ?? ''), fill_value: fil?.value === undefined ? '' : String(fil.value),
+    comment: cmt !== undefined, comment_text: String(cmt?.text ?? ''),
   };
 };
 
@@ -91,15 +129,25 @@ const toBody = (f: Form): AutomationFlowInput | null => {
     : f.kind === 'date_reached' ? { kind: f.kind, register_key: f.register_key, date_field: f.date_field, ...(f.days_before.trim() !== '' ? { days_before: Number(f.days_before) } : {}), ...(f.days_after.trim() !== '' ? { days_after: Number(f.days_after) } : {}) }
     : f.kind === 'record_idle' ? { kind: f.kind, register_key: f.register_key, state: f.state, days: Number(f.days) }
     : f.kind === 'pmo_event' ? { kind: f.kind, event: f.event }
+    : f.kind === 'engine_event' ? { kind: f.kind, source: f.source, event: f.event }
+    : f.kind === 'record_event' ? { kind: f.kind, register_key: f.register_key, event: f.event, ...(f.event === 'field_changed' ? { field: f.field } : {}) }
+    : f.kind === 'scheduled' ? { kind: f.kind, every_hours: Number(f.every_hours) }
     : { kind: f.kind };
   const actions: Record<string, unknown>[] = [];
-  if (f.notify) {
-    const audience: Record<string, unknown> = f.audience === 'module' ? { type: 'module', module: f.module }
-      : f.audience === 'group' ? { type: 'group', group_id: f.group_id }
-      : f.audience === 'role' ? { type: 'role', role: f.role }
-      : { type: f.audience };
-    actions.push({ type: 'notify', audience, title_en: f.n_title_en.trim(), title_ar: f.n_title_ar.trim(), body_en: f.n_body_en.trim(), body_ar: f.n_body_ar.trim(), ...(f.n_link.trim() !== '' ? { link: f.n_link.trim() } : {}) });
-  }
+  const audience: Record<string, unknown> = f.audience === 'module' ? { type: 'module', module: f.module }
+    : f.audience === 'group' ? { type: 'group', group_id: f.group_id }
+    : f.audience === 'role' ? { type: 'role', role: f.role }
+    : { type: f.audience };
+  const message = { audience, title_en: f.n_title_en.trim(), title_ar: f.n_title_ar.trim(), body_en: f.n_body_en.trim(), body_ar: f.n_body_ar.trim(), ...(f.n_link.trim() !== '' ? { link: f.n_link.trim() } : {}) };
+  if (f.notify) actions.push({ type: 'notify', ...message });
+  if (f.escalate) actions.push({ type: 'escalate', ...message });
+  if (f.email) actions.push({ type: 'email', ...message });
+  if (f.webhook) actions.push({ type: 'webhook' });
+  if (f.assign) actions.push({ type: 'assign', user_id: f.assign_user_id });
+  if (f.transition) actions.push({ type: 'transition', to_state: f.to_state });
+  if (f.create) actions.push({ type: 'create', register_key: f.create_register_key });
+  if (f.fill) actions.push({ type: 'fill', field: f.fill_field, value: f.fill_value });
+  if (f.comment) actions.push({ type: 'comment', text: f.comment_text.trim() });
   if (f.linkProposal) actions.push({ type: 'link_proposal', link_trigger_id: f.link_trigger_id });
   if (f.pmDraft) actions.push({ type: 'pm_draft', schedule_id: f.schedule_id });
   return {
@@ -145,12 +193,16 @@ export function AutomationFlows() {
   const toast = useToast();
   const q = useAutomationFlows();
   const create = useCreateAutomationFlow();
+  const setOrch = useSetOrchestrationSettings();
+  const [orch, setOrchState] = useState<Record<string, boolean> | null>(null);
+  const [askOrchReason, setAskOrchReason] = useState(false);
   const update = useUpdateAutomationFlow();
   const [f, setF] = useState<Form | null>(null);
   const [askReason, setAskReason] = useState(false);
   if (!q.data) return <section className="card p-4" data-testid="page-automation-flows"><QueryFallback queries={[q]} testid="am-loading" /></section>;
 
-  const { rules, alert_rules, link_triggers, catalogue } = q.data;
+  const { rules, alert_rules, link_triggers, catalogue, orchestration } = q.data;
+  const orchVal = orch ?? Object.fromEntries(Object.entries(orchestration).filter(([k]) => k !== 'version').map(([k, val]) => [k, val === true]));
   const errs = fieldErrors(create.error ?? update.error);
   const busy = create.isPending || update.isPending;
   const v = f;
@@ -162,26 +214,31 @@ export function AutomationFlows() {
     if (kind === 'state_changed') return t('automationFlows.when_state', { register: regName(String(p.register_key ?? '')), to: Array.isArray(p.to) ? (p.to as unknown[]).map((x) => t(`automationFlows.state_${String(x)}`)).join(', ') : '' });
     if (kind === 'date_reached') return t('automationFlows.when_date', { register: regName(String(p.register_key ?? '')), field: String(p.date_field ?? ''), before: String(p.days_before ?? ''), after: String(p.days_after ?? '') });
     if (kind === 'record_idle') return t('automationFlows.when_idle', { register: regName(String(p.register_key ?? '')), state: String(p.state ?? ''), days: String(p.days ?? '') });
-    if (kind === 'pmo_event') return t('automationFlows.when_pmo', { event: t(`automationFlows.event_${String(p.event ?? 'gate_decided')}`) });
-    return t('automationFlows.when_weekly');
+    if (kind === 'weekly_status_missing') return t('automationFlows.when_weekly');
+    return `${t(`automationFlows.kind_${kind}`)} ${String(p.source ?? '')} ${String(p.event ?? p.every_hours ?? '')}`.trim();
   };
   const then = (r: AutomationFlow) => (r.actions as Record<string, unknown>[]).map((a) => {
     if (a.type === 'notify') return t('automationFlows.then_notify', { audience: t(`automationFlows.aud_${String((a.audience as Record<string, unknown> | undefined)?.type ?? 'system_admin')}`) });
     if (a.type === 'link_proposal') return t('automationFlows.then_propose');
-    return t('automationFlows.then_draft');
+    if (a.type === 'pm_draft') return t('automationFlows.then_draft');
+    return t(`automationFlows.act_${String(a.type)}`, { defaultValue: String(a.type) });
   }).join(' · ');
   const condBad = v !== null && parseConditions(v.conditions) === undefined;
   const bad = !v || v.code.trim().length < 2 || v.name_en.trim() === '' || v.name_ar.trim() === '' || condBad
-    || (v.kind !== 'weekly_status_missing' && v.kind !== 'pmo_event' && v.register_key === '')
+    || (['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && v.register_key === '')
+    || (v.kind === 'engine_event' && (v.source.trim() === '' || v.event.trim() === ''))
+    || (v.kind === 'record_event' && v.event === 'field_changed' && v.field === '')
+    || (v.kind === 'scheduled' && (!/^[0-9]+$/.test(v.every_hours) || Number(v.every_hours) < 1 || Number(v.every_hours) > 720))
     || (v.kind === 'state_changed' && v.to.length === 0)
     || (v.kind === 'date_reached' && (v.date_field === '' || (v.days_before.trim() === '' && v.days_after.trim() === '') || (v.days_before.trim() !== '' && (!/^[0-9]+$/.test(v.days_before) || Number(v.days_before) > 365)) || (v.days_after.trim() !== '' && (!/^[0-9]+$/.test(v.days_after) || Number(v.days_after) > 365))))
     || (v.kind === 'record_idle' && (!/^[0-9]+$/.test(v.days) || Number(v.days) < 1 || Number(v.days) > 3650))
-    || (!v.notify && !v.linkProposal && !v.pmDraft)
-    || (v.notify && (v.n_title_en.trim() === '' || v.n_title_ar.trim() === '' || v.n_body_en.trim() === '' || v.n_body_ar.trim() === '' || (v.audience === 'module' && v.module === '') || (v.audience === 'group' && v.group_id === '') || (v.audience === 'role' && v.role === '')))
+    || (!v.notify && !v.escalate && !v.email && !v.webhook && !v.assign && !v.transition && !v.create && !v.fill && !v.comment && !v.linkProposal && !v.pmDraft)
+    || ((v.notify || v.escalate || v.email) && (v.n_title_en.trim() === '' || v.n_title_ar.trim() === '' || v.n_body_en.trim() === '' || v.n_body_ar.trim() === '' || (v.audience === 'module' && v.module === '') || (v.audience === 'group' && v.group_id === '') || (v.audience === 'role' && v.role === '')))
+    || (v.assign && v.assign_user_id === '') || (v.create && v.create_register_key === '')
+    || (v.fill && (v.fill_field === '' || v.fill_value === '')) || (v.comment && v.comment_text.trim() === '')
     || (v.linkProposal && v.link_trigger_id === '')
     || (v.pmDraft && v.schedule_id === '')
-    || ((v.kind === 'weekly_status_missing' || v.kind === 'pmo_event') && (v.linkProposal || v.pmDraft || (v.notify && v.audience === 'ball_holder')))
-    || (v.kind !== 'pmo_event' && v.notify && v.audience === 'explicit');
+    || (['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled'].includes(v.kind) && (v.linkProposal || ((v.notify || v.escalate || v.email) && v.audience === 'ball_holder')));
   const fe = (p: string) => errs[p] ? <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p> : null;
   const save = (reason: string) => {
     if (!v) return;
@@ -196,6 +253,21 @@ export function AutomationFlows() {
         <h2 className="text-lg font-bold">{t('automationFlows.title')}</h2>
         <p className="text-sm text-mute">{t('automationFlows.note')}</p>
       </header>
+
+      <div className="card space-y-3 p-4" data-testid="am-orchestration">
+        <h3 className="font-semibold">{t('automationFlows.orch_title')}</h3>
+        <p className="text-xs text-mute">{t('automationFlows.orch_note')}</p>
+        <div className="flex flex-wrap gap-3">
+          {Object.keys(orchVal).map((k) => (
+            <label key={k} className="inline-flex items-center gap-1 text-sm">
+              <input type="checkbox" data-testid={`am-orch-${k}`} checked={orchVal[k] === true}
+                onChange={(e) => setOrchState({ ...orchVal, [k]: e.target.checked })} />
+              {t(`automationFlows.orch_${k}`, { defaultValue: k })}
+            </label>
+          ))}
+        </div>
+        <button className="btn" data-testid="am-orch-save" disabled={setOrch.isPending} onClick={() => setAskOrchReason(true)}>{t('common.save')}</button>
+      </div>
 
       <div className="card space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
@@ -258,7 +330,7 @@ export function AutomationFlows() {
                 {catalogue.triggers.map((k) => <option key={k.kind} value={k.kind}>{t(`automationFlows.kind_${k.kind}`)}</option>)}
               </select></label>
           </div>
-          {v.kind !== 'weekly_status_missing' && v.kind !== 'pmo_event' && (
+          {['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && (
             <label className="block text-sm font-semibold">{t('automationFlows.register')}
               <select className="input mt-1 font-normal" data-testid="am-register" value={v.register_key} onChange={(e) => setF({ ...v, register_key: e.target.value, date_field: '' })}>
                 <option value="">{t('registers.choose')}</option>
@@ -302,10 +374,39 @@ export function AutomationFlows() {
           {v.kind === 'pmo_event' && (
             <label className="block text-sm font-semibold">{t('automationFlows.event')}
               <select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
-                {(catalogue.pmo_events ?? ['gate_decided', 'demand_accepted']).map((e) => <option key={e} value={e}>{t(`automationFlows.event_${e}`)}</option>)}
+                {catalogue.pmo_events.map((x) => <option key={x} value={x}>{t(`automationFlows.pmo_${x}`, { defaultValue: x })}</option>)}
               </select></label>
           )}
-          {v.kind !== 'weekly_status_missing' && v.kind !== 'pmo_event' && (
+          {v.kind === 'engine_event' && (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold">{t('automationFlows.source')}
+                <select className="input mt-1 font-normal" data-testid="am-source" value={v.source} onChange={(e) => setF({ ...v, source: e.target.value })}>
+                  {catalogue.engine_sources.map((x) => <option key={x} value={x}>{x}</option>)}
+                </select></label>
+              <label className="text-sm font-semibold">{t('automationFlows.event')}
+                <input className="input mt-1 font-normal" data-testid="am-event" dir="ltr" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })} /></label>
+            </div>
+          )}
+          {v.kind === 'record_event' && (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold">{t('automationFlows.event')}
+                <select className="input mt-1 font-normal" data-testid="am-event" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })}>
+                  {catalogue.record_events.map((x) => <option key={x} value={x}>{t(`automationFlows.rec_${x}`, { defaultValue: x })}</option>)}
+                </select></label>
+              {v.event === 'field_changed' && (
+                <label className="text-sm font-semibold">{t('automationFlows.field')}
+                  <select className="input mt-1 font-normal" data-testid="am-field" value={v.field} onChange={(e) => setF({ ...v, field: e.target.value })}>
+                    <option value="">{t('registers.choose')}</option>
+                    {catalogue.fields.filter((x) => x.register_key === v.register_key).map((x) => <option key={x.code} value={x.code}>{ar && x.label_ar ? x.label_ar : x.label_en}</option>)}
+                  </select></label>
+              )}
+            </div>
+          )}
+          {v.kind === 'scheduled' && (
+            <label className="block text-sm font-semibold">{t('automationFlows.every_hours')}
+              <input type="number" min={1} max={720} className="input mt-1 w-28 font-normal" data-testid="am-every-hours" value={v.every_hours} onChange={(e) => setF({ ...v, every_hours: e.target.value })} /></label>
+          )}
+          {['state_changed', 'date_reached', 'record_idle', 'record_event'].includes(v.kind) && (
             <label className="block text-sm font-semibold">{t('automationFlows.conditions')}
               <textarea className="input mt-1 font-mono text-xs font-normal" rows={3} data-testid="am-conditions" dir="ltr" placeholder='{"op":"and","items":[{"field":"state","op":"eq","value":"entry"}]}' value={v.conditions} onChange={(e) => setF({ ...v, conditions: e.target.value })} />
               <span className="block text-xs font-normal text-mute">{t('automationFlows.conditions_hint')}</span></label>
@@ -314,7 +415,11 @@ export function AutomationFlows() {
             <legend className="text-sm font-semibold">{t('automationFlows.actions')}</legend>
             <label className="flex items-center gap-2 text-sm font-semibold">
               <input type="checkbox" data-testid="am-act-notify" checked={v.notify} onChange={(e) => setF({ ...v, notify: e.target.checked })} />{t('automationFlows.act_notify')}</label>
-            {v.notify && (
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-escalate" checked={v.escalate} onChange={(e) => setF({ ...v, escalate: e.target.checked })} />{t('automationFlows.act_escalate')}</label>
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-email" checked={v.email} onChange={(e) => setF({ ...v, email: e.target.checked })} />{t('automationFlows.act_email')}</label>
+            {(v.notify || v.escalate || v.email) && (
               <div className="space-y-3 ps-6">
                 <div className="flex flex-wrap gap-3">
                   <label className="text-sm font-semibold">{t('automationFlows.audience')}
@@ -358,7 +463,54 @@ export function AutomationFlows() {
               </div>
             )}
             <label className="flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="am-act-propose" checked={v.linkProposal} disabled={v.kind === 'weekly_status_missing'} onChange={(e) => setF({ ...v, linkProposal: e.target.checked })} />{t('automationFlows.act_propose')}</label>
+              <input type="checkbox" data-testid="am-act-webhook" checked={v.webhook} onChange={(e) => setF({ ...v, webhook: e.target.checked })} />{t('automationFlows.act_webhook')}</label>
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-assign" checked={v.assign} onChange={(e) => setF({ ...v, assign: e.target.checked })} />{t('automationFlows.act_assign')}</label>
+            {v.assign && (
+              <label className="block ps-6 text-sm font-semibold">{t('automationFlows.assign_user')}
+                <select className="input mt-1 font-normal" data-testid="am-assign-user" value={v.assign_user_id} onChange={(e) => setF({ ...v, assign_user_id: e.target.value })}>
+                  <option value="">{t('registers.choose')}</option>
+                  {catalogue.users.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}
+                </select></label>
+            )}
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-transition" checked={v.transition} onChange={(e) => setF({ ...v, transition: e.target.checked })} />{t('automationFlows.act_transition')}</label>
+            {v.transition && (
+              <label className="block ps-6 text-sm font-semibold">{t('automationFlows.to_state')}
+                <select className="input mt-1 font-normal" data-testid="am-to-state" value={v.to_state} onChange={(e) => setF({ ...v, to_state: e.target.value })}>
+                  <option value="entry">entry</option><option value="review">review</option>
+                </select></label>
+            )}
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-create" checked={v.create} onChange={(e) => setF({ ...v, create: e.target.checked })} />{t('automationFlows.act_create')}</label>
+            {v.create && (
+              <label className="block ps-6 text-sm font-semibold">{t('automationFlows.register')}
+                <select className="input mt-1 font-normal" data-testid="am-create-register" value={v.create_register_key} onChange={(e) => setF({ ...v, create_register_key: e.target.value })}>
+                  <option value="">{t('registers.choose')}</option>
+                  {catalogue.registers.map((r) => <option key={r.register_key} value={r.register_key}>{ar && r.name_ar ? r.name_ar : r.name_en}</option>)}
+                </select></label>
+            )}
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-fill" checked={v.fill} onChange={(e) => setF({ ...v, fill: e.target.checked })} />{t('automationFlows.act_fill')}</label>
+            {v.fill && (
+              <div className="flex flex-wrap gap-3 ps-6">
+                <label className="text-sm font-semibold">{t('automationFlows.field')}
+                  <select className="input mt-1 font-normal" data-testid="am-fill-field" value={v.fill_field} onChange={(e) => setF({ ...v, fill_field: e.target.value })}>
+                    <option value="">{t('registers.choose')}</option>
+                    {catalogue.fields.filter((x) => x.register_key === v.register_key).map((x) => <option key={x.code} value={x.code}>{ar && x.label_ar ? x.label_ar : x.label_en}</option>)}
+                  </select></label>
+                <label className="text-sm font-semibold">{t('automationFlows.fill_value')}
+                  <input className="input mt-1 font-normal" data-testid="am-fill-value" value={v.fill_value} onChange={(e) => setF({ ...v, fill_value: e.target.value })} /></label>
+              </div>
+            )}
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-comment" checked={v.comment} onChange={(e) => setF({ ...v, comment: e.target.checked })} />{t('automationFlows.act_comment')}</label>
+            {v.comment && (
+              <label className="block ps-6 text-sm font-semibold">{t('automationFlows.comment_text')}
+                <input className="input mt-1 font-normal" data-testid="am-comment-text" value={v.comment_text} onChange={(e) => setF({ ...v, comment_text: e.target.value })} /></label>
+            )}
+            <label className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid="am-act-propose" checked={v.linkProposal} disabled={['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled'].includes(v.kind)} onChange={(e) => setF({ ...v, linkProposal: e.target.checked })} />{t('automationFlows.act_propose')}</label>
             {v.linkProposal && (
               <label className="block ps-6 text-sm font-semibold">{t('automationFlows.link_trigger')}
                 <select className="input mt-1 font-normal" data-testid="am-link-trigger" value={v.link_trigger_id} onChange={(e) => setF({ ...v, link_trigger_id: e.target.value })}>
@@ -385,6 +537,12 @@ export function AutomationFlows() {
             <button className="btn" data-testid="am-cancel" onClick={() => setF(null)}>{t('common.cancel')}</button>
           </div>
         </fieldset>
+      )}
+      {askOrchReason && (
+        <FormDialog open onClose={() => setAskOrchReason(false)} testid="am-orch-dialog" title={t('automationFlows.orch_title')} busy={setOrch.isPending}
+          error={setOrch.isError ? errText(setOrch.error!, t) : null}
+          onSubmit={(reason) => setOrch.mutate({ enabled: orchVal.enabled === true, assign: orchVal.assign === true, transition: orchVal.transition === true, create: orchVal.create === true, fill: orchVal.fill === true, comment: orchVal.comment === true, escalate: orchVal.escalate === true, email: orchVal.email === true, webhook: orchVal.webhook === true, event_intake: orchVal.event_intake === true, reason },
+            { onSuccess: () => { toast(t('settings.audited')); setAskOrchReason(false); setOrchState(null); }, onError: () => setAskOrchReason(false) })} />
       )}
       {askReason && (
         <FormDialog open onClose={() => setAskReason(false)} testid="am-dialog" title={t('automationFlows.title')} busy={busy}

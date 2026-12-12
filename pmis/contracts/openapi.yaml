@@ -10901,7 +10901,7 @@ paths:
       operationId: createAutomationFlow
       summary: Create an automation rule (starts OFF)
       description: |
-        0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `link_proposal`, `pm_draft`), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
+        0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
       x-db-path: admin_automation_flow_save
       requestBody:
         required: true
@@ -10917,6 +10917,31 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AutomationFlowSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/orchestration-settings:
+    put:
+      tags: [settings]
+      operationId: setOrchestrationSettings
+      summary: Orchestration switches (master, per action, event intake; all OFF by default)
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason. Complete settings: the admin only chooses and activates; no coding. Audited (`automation_orchestration_settings_update`).
+      x-db-path: admin_set_automation_orchestration_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/OrchestrationSettings'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrchestrationSettings'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
@@ -36780,9 +36805,9 @@ components:
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
         name_en: { type: string, maxLength: 200 }
         name_ar: { type: string, maxLength: 200 }
-        trigger: { type: object, additionalProperties: true, description: 'Closed per kind: state_changed {register_key, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key, state, days 1..3650}, weekly_status_missing {}.' }
+        trigger: { type: object, additionalProperties: true, description: 'Closed per kind: state_changed {register_key, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key, state, days 1..3650}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}. Event triggers fire through automation_emit_event intake.' }
         conditions: { type: [object, 'null'], additionalProperties: true, description: 'A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule takes none.' }
-        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true }, description: 'notify {audience, title_en, title_ar, body_en, body_ar, link?}, link_proposal {link_trigger_id}, pm_draft {schedule_id}.' }
+        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true }, description: 'notify/escalate/email {audience system_admin|module|group|role|ball_holder|explicit, title_en, title_ar, body_en, body_ar, link?}, webhook {}, assign {user_id}, transition {to_state entry|review}, create {register_key, record_type?, fields?}, fill {field, value}, comment {text}, link_proposal {link_trigger_id}, pm_draft {schedule_id}.' }
         enabled: { type: boolean, description: 'Rules start OFF.' }
         version: { type: integer, description: 'The If-Match of PUT /settings/automation-flows/{id}.' }
         created_at: { type: string, format: date-time }
@@ -36806,7 +36831,7 @@ components:
         version: { type: integer }
     AutomationFlowsResponse:
       type: object
-      required: [rules, alert_rules, link_triggers, catalogue]
+      required: [rules, alert_rules, link_triggers, catalogue, orchestration]
       properties:
         rules:
           type: array
@@ -36819,9 +36844,11 @@ components:
           type: object
           additionalProperties: true
           description: 'The link triggers, read through (links, triggers).'
+        orchestration:
+          $ref: '#/components/schemas/OrchestrationSettings'
         catalogue:
           type: object
-          required: [triggers, states, record_states, audiences, pmo_events, action_types, registers, date_fields, groups, roles, schedules, modules]
+          required: [triggers, pmo_events, record_events, engine_sources, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]
           properties:
             triggers:
               type: array
@@ -36831,11 +36858,13 @@ components:
                 properties:
                   kind: { type: string }
                   params: { type: array, items: { type: string } }
+            pmo_events: { type: array, items: { type: string, enum: [gate_decided, demand_accepted] } }
+            record_events: { type: array, items: { type: string, enum: [created, updated, field_changed] } }
+            engine_sources: { type: array, items: { type: string } }
             states: { type: array, items: { type: string, enum: [submitted, in_review, approved, returned] } }
             record_states: { type: array, items: { type: string, enum: [entry, in_review, in_approval, approved] } }
             audiences: { type: array, items: { type: string, enum: [system_admin, module, group, role, ball_holder, explicit] } }
-            pmo_events: { type: array, items: { type: string, enum: [gate_decided, demand_accepted] } }
-            action_types: { type: array, items: { type: string, enum: [notify, link_proposal, pm_draft] } }
+            action_types: { type: array, items: { type: string, enum: [notify, escalate, email, webhook, assign, transition, create, fill, comment, link_proposal, pm_draft] } }
             registers:
               type: array
               items:
@@ -36856,6 +36885,24 @@ components:
                   code: { type: string }
                   label_en: { type: string }
                   label_ar: { type: [string, 'null'] }
+            fields:
+              type: array
+              items:
+                type: object
+                required: [register_key, code, label_en, label_ar]
+                properties:
+                  register_key: { type: string }
+                  code: { type: string }
+                  label_en: { type: string }
+                  label_ar: { type: [string, 'null'] }
+            users:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
             groups:
               type: array
               items:
@@ -36884,6 +36931,21 @@ components:
                 properties:
                   key: { type: string }
                   name_en: { type: string }
+    OrchestrationSettings:
+      type: object
+      required: [enabled, assign, transition, create, fill, comment, escalate, email, webhook, event_intake, version]
+      properties:
+        enabled: { type: boolean, description: 'Master switch. All OFF by default.' }
+        assign: { type: boolean }
+        transition: { type: boolean }
+        create: { type: boolean }
+        fill: { type: boolean }
+        comment: { type: boolean }
+        escalate: { type: boolean }
+        email: { type: boolean }
+        webhook: { type: boolean }
+        event_intake: { type: boolean, description: 'automation_emit_event intake from every engine.' }
+        version: { type: integer }
     AutomationFlowPreview:
       type: object
       required: [rule_id, dry_run, total, targets, actions]
@@ -36899,7 +36961,7 @@ components:
             properties:
               period_key: { type: string }
               target: { type: string }
-              target_kind: { type: string, enum: [record, region] }
+              target_kind: { type: string, enum: [record, region, schedule] }
               label: { type: [string, 'null'] }
         actions: { type: array, items: { type: object, additionalProperties: true } }
     AutomationFlowLog:

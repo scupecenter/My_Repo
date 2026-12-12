@@ -26582,11 +26582,13 @@ export interface components {
                     kind: string;
                     params: string[];
                 }[];
+                pmo_events: ("gate_decided" | "demand_accepted")[];
+                record_events: ("created" | "updated" | "field_changed")[];
+                engine_sources: string[];
                 states: ("submitted" | "in_review" | "approved" | "returned")[];
                 record_states: ("entry" | "in_review" | "in_approval" | "approved")[];
                 audiences: ("system_admin" | "module" | "group" | "role" | "ball_holder" | "explicit")[];
-            pmo_events: ("gate_decided" | "demand_accepted")[];
-                action_types: ("notify" | "link_proposal" | "pm_draft")[];
+                action_types: ("notify" | "escalate" | "email" | "webhook" | "assign" | "transition" | "create" | "fill" | "comment" | "link_proposal" | "pm_draft")[];
                 registers: {
                     register_key: string;
                     name_en: string;
@@ -26612,11 +26614,38 @@ export interface components {
                 schedules: {
                     [key: string]: unknown;
                 }[];
+                fields: {
+                    register_key: string;
+                    code: string;
+                    label_en: string;
+                    label_ar: string | null;
+                }[];
+                users: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                }[];
                 modules: {
                     key: string;
                     name_en: string;
                 }[];
             };
+            orchestration: components["schemas"]["OrchestrationSettings"];
+        };
+        OrchestrationSettings: {
+            /** @description Master switch. All OFF by default. */
+            enabled: boolean;
+            assign: boolean;
+            transition: boolean;
+            create: boolean;
+            fill: boolean;
+            comment: boolean;
+            escalate: boolean;
+            email: boolean;
+            webhook: boolean;
+            /** @description automation_emit_event intake from every engine. */
+            event_intake: boolean;
+            version: number;
         };
         AutomationFlowPreview: {
             /** Format: uuid */
@@ -26627,7 +26656,7 @@ export interface components {
                 period_key: string;
                 target: string;
                 /** @enum {string} */
-                target_kind: "record" | "region";
+                target_kind: "record" | "region" | "schedule";
                 label: string | null;
             }[];
             actions: {

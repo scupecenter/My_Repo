@@ -395,6 +395,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
    * fires them one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
    * A failure is logged and leaves the other steps alone. */
   private async automationFlows(): Promise<number> {
+    if (!(await this.jobEnabled('automation_flows'))) return 0;
     const n = await this.runs.run('automation_flows', async (tx) => this.automation.runDaily(tx));
     if (n === null) {
       this.log.warn('automation rules failed');

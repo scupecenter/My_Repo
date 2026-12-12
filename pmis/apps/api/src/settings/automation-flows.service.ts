@@ -13,8 +13,10 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 /**
  * I-1 automation builder, stage 1 (migration 4297, contract 0.15.4297, spec I-1 #3070): one rule = trigger + conditions + actions. The database owns
  * the rules, the closed trigger/action checks, the fire journal and the actions; this service shapes the calls, validates the conditions tree
- * against the register whitelist (FilterCatalogService, the saved-views grammar) and drives the daily run. A rule never writes an approved record
- * in place: its strongest action is a proposal or an entry draft a person confirms. Rules start OFF (enabled false) until an admin switches one on.
+ * against the register whitelist (FilterCatalogService, the saved-views grammar) and drives the daily run. This is the one orchestration
+ * registry: PMO/engine/record events enter through automation_emit_event, scheduled/state/date/idle/weekly triggers through the daily
+ * pending scan, and actions notify/escalate/email/webhook/assign/transition/create/fill/comment/link_proposal/pm_draft execute under
+ * the automation.orchestration settings (all OFF by default). A rule never writes an approved record in place. Rules start OFF.
  */
 
 const reason = z.string().trim().min(3).max(1000);
@@ -57,7 +59,7 @@ export class AutomationFlowsService {
   /** GET /settings/automation-flows: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues. */
   async get() {
     await this.requireAdmin();
-    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown } }[]>(Prisma.sql`SELECT automation_flows_json() AS j`))[0]!.j;
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
     const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
@@ -66,6 +68,12 @@ export class AutomationFlowsService {
     const groups = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`SELECT id::text AS id, name FROM groups WHERE is_active ORDER BY name`);
     const roles = await this.db.tx.$queryRaw<{ code: string; name_en: string }[]>(Prisma.sql`SELECT code, name_en FROM roles WHERE is_active ORDER BY code`);
     const schedules = (await this.db.tx.$queryRaw<{ j: { schedules: unknown[] } }[]>(Prisma.sql`SELECT pm_schedules_json() AS j`))[0]!.j.schedules;
+    const users = await this.db.tx.$queryRaw<{ id: string; name: string }[]>(Prisma.sql`
+      SELECT id::text AS id, coalesce(email, id::text) AS name
+      FROM users WHERE status = 'active' AND deleted_at IS NULL AND NOT is_break_glass ORDER BY name LIMIT 500`);
+    const fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
+      SELECT f.register_key, f.code, f.label_en, f.label_ar FROM register_fields f JOIN register_definitions d ON d.register_key = f.register_key
+       WHERE d.is_active AND f.is_active AND NOT f.derived ORDER BY d.sort_order, f.sort_order`);
     return {
       ...data,
       catalogue: {
@@ -74,15 +82,22 @@ export class AutomationFlowsService {
           { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] },
           { kind: 'record_idle', params: ['register_key', 'state', 'days'] },
           { kind: 'weekly_status_missing', params: [] },
-          { kind: 'pmo_event', params: ['event', 'project_id', 'portfolio_id'] },
+          { kind: 'pmo_event', params: ['event'] },
+          { kind: 'engine_event', params: ['source', 'event'] },
+          { kind: 'record_event', params: ['register_key', 'event', 'field'] },
+          { kind: 'scheduled', params: ['every_hours'] },
         ],
+        pmo_events: ['gate_decided', 'demand_accepted'],
+        record_events: ['created', 'updated', 'field_changed'],
         states: ['submitted', 'in_review', 'approved', 'returned'],
         record_states: ['entry', 'in_review', 'in_approval', 'approved'],
         audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
-        pmo_events: ['gate_decided', 'demand_accepted'],
-        action_types: ['notify', 'link_proposal', 'pm_draft'],
+        action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
+        engine_sources: ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar'],
         registers,
         date_fields,
+        fields,
+        users,
         groups,
         roles,
         schedules,
@@ -100,6 +115,20 @@ export class AutomationFlowsService {
       throw problems.validation([{ path: '/conditions', code: 'invalid', message: 'Conditions need a register trigger.' }]);
     }
     await this.filters.validate(`register-${registerKey}`, rule.conditions, '/conditions');
+  }
+
+  /** PUT /settings/automation-flows/orchestration-settings: master + per-action + event-intake switches (all OFF by default, reason, audited). */
+  async setOrchestration(raw: unknown) {
+    await this.requireAdmin();
+    const schema = z.object({
+      enabled: z.boolean(), assign: z.boolean(), transition: z.boolean(), create: z.boolean(), fill: z.boolean(),
+      comment: z.boolean(), escalate: z.boolean(), email: z.boolean(), webhook: z.boolean(), event_intake: z.boolean(), reason,
+    }).strict();
+    const b = parse(schema, raw);
+    const { reason: r, ...cfg } = b;
+    const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_set_automation_orchestration_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
+    return out[0]!.j;
   }
 
   /** POST /settings/automation-flows: create a rule (starts OFF). */

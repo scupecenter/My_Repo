@@ -11,6 +11,11 @@ export class AutomationFlowsController {
     return this.svc.get();
   }
 
+  @Put('orchestration-settings')
+  setOrchestration(@Body() body: unknown) {
+    return this.svc.setOrchestration(body);
+  }
+
   @Get(':id/preview')
   preview(@Param('id') id: string) {
     return this.svc.preview(id);

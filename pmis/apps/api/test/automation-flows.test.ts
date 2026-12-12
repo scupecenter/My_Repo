@@ -198,4 +198,55 @@ describe('automation-flows routes (4297)', () => {
       await db.query('ROLLBACK');
     }
   });
+
+  it('orchestration: settings OFF by default, PMO event intake fires once and only when enabled', async () => {
+    const list = await admin.api.call('get', PATH);
+    expect(list.status).toBe(200);
+    expect(list.body.orchestration).toMatchObject({ enabled: false, event_intake: false, assign: false });
+    expect(list.body.catalogue.triggers.map((x: { kind: string }) => x.kind)).toContain('pmo_event');
+    expect(list.body.catalogue.action_types).toContain('assign');
+
+    const made = await admin.api.call('post', PATH, {
+      code: `${PREFIX}-gate`, name_en: 'Gate decided', name_ar: 'قرار بوابة',
+      trigger: { kind: 'pmo_event', event: 'gate_decided' }, conditions: null,
+      actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Gate {{gate}}: {{decision}}', title_ar: 'بوابة {{gate}}', body_en: 'Project {{project}}', body_ar: 'مشروع {{project}}' }],
+      enabled: true, reason: 'Orchestration PMO rule',
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const subject = JSON.stringify({ decision_id: 'dec-1', gate_key: 'g1', decision: 'go', project_id: 'prj-1' });
+
+    // Intake OFF: emit is a no-op.
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, admin.user.id, {});
+      const off = await db.query('SELECT automation_emit_event($1, $2, $3::jsonb, $4) AS j', ['pmo', 'gate_decided', subject, `${PREFIX}-dec-1`]);
+      expect(off.rows[0].j.status).toBe('off');
+      await db.query('COMMIT');
+    } catch (e) { await db.query('ROLLBACK'); throw e; }
+
+    const put = await admin.api.call('put', `${PATH}/orchestration-settings`, {
+      enabled: true, assign: false, transition: false, create: false, fill: false, comment: false,
+      escalate: false, email: false, webhook: false, event_intake: true, reason: 'Enable orchestration intake',
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    expect(put.body).toMatchObject({ enabled: true, event_intake: true });
+
+    await db.query('BEGIN');
+    let first; let second;
+    try {
+      await beginAs(db, admin.user.id, {});
+      first = await db.query('SELECT automation_emit_event($1, $2, $3::jsonb, $4) AS j', ['pmo', 'gate_decided', subject, `${PREFIX}-dec-1`]);
+      second = await db.query('SELECT automation_emit_event($1, $2, $3::jsonb, $4) AS j', ['pmo', 'gate_decided', subject, `${PREFIX}-dec-1`]);
+      await db.query('COMMIT');
+    } catch (e) { await db.query('ROLLBACK'); throw e; }
+    expect(first.rows[0].j.fired).toBe(1);
+    expect(second.rows[0].j.fired).toBe(0);
+
+    // Restore OFF so other suites see the default.
+    const restore = await admin.api.call('put', `${PATH}/orchestration-settings`, {
+      enabled: false, assign: false, transition: false, create: false, fill: false, comment: false,
+      escalate: false, email: false, webhook: false, event_intake: false, reason: 'Restore orchestration OFF',
+    });
+    expect(restore.status).toBe(200);
+  });
 });
