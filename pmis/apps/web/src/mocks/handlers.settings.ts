@@ -638,6 +638,8 @@ const RAG2_CAT = [
   { code: 'milestone_late_days', grp: 'milestone', label_en: 'Milestone: days past the planned date', label_ar: 'المعلم: الأيام بعد التاريخ المخطط', unit: 'days', min: 0, max: 3650, direction: 'lower', default_green: 0, default_amber: 7 },
   { code: 'warehouse_receive_rate', grp: 'warehouse', label_en: 'Warehouse: receipts naming a Procurement order', label_ar: 'المستودع: سندات الاستلام المرتبطة بأمر مشتريات', unit: 'pct', min: 0, max: 100, direction: 'higher', default_green: 90, default_amber: 75 },
   { code: 'warehouse_stock_shortage_pct', grp: 'warehouse', label_en: 'Warehouse: items under the reorder point', label_ar: 'المستودع: الأصناف تحت نقطة إعادة الطلب', unit: 'pct', min: 0, max: 100, direction: 'lower', default_green: 2, default_amber: 5 },
+  { code: 'health_score', grp: 'site', label_en: 'Health score bands', label_ar: 'نطاقات درجة الصحة', unit: 'score', min: 0, max: 100, direction: 'higher', default_green: 85, default_amber: 70 },
+  { code: 'contractor_ranking', grp: 'contractors', label_en: 'Contractor ranking bands', label_ar: 'نطاقات ترتيب المقاولين', unit: 'score', min: 0, max: 100, direction: 'higher', default_green: 80, default_amber: 60 },
 ];
 let rag2State: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
 const rag2View = () => ({

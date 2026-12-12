@@ -34,7 +34,7 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
 
     const cur = await admin.api.call("get", "/settings/rag-thresholds");
     expect(cur.status).toBe(200);
-    expect(cur.body.items.length).toBe(26);
+    expect(cur.body.items.length).toBe(28);
     // 2860 carries the previously enabled contractor performance thresholds over unchanged (nothing resets on deploy):
     // the four contractor_* items stay enabled, every new context starts off.
     const carried = new Set(["contractor_snag_return_pct", "contractor_quality_fail_pct", "contractor_snag_overdue_pct", "contractor_contract_expiry_days"]);
