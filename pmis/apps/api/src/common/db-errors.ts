@@ -342,6 +342,43 @@ export function mapDbError(e: unknown): ProblemException | null {
       return null;
     case '23503':
       return new ProblemException(409, 'invalid_transition', { detail: 'The change conflicts with related data.' });
+    case '22023': {
+      // Messaging doors (2110 channels, 8067 reactions) raise their state refusals as invalid_parameter_value.
+      if (/the channel is archived/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The channel is archived.' });
+      }
+      if (/a removed message cannot be pinned/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be pinned.' });
+      }
+      if (/a removed message cannot be reacted to/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot be reacted to.' });
+      }
+      if (/a removed message cannot start a thread/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A removed message cannot start a thread.' });
+      }
+      if (/a system message cannot start a thread/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A system message cannot start a thread.' });
+      }
+      if (/a status note is 140 characters at most/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'A status note is 140 characters at most.' });
+      }
+      if (/the clear-after time is in the past/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The clear-after time is in the past.' });
+      }
+      if (/presence reads at most 200 users/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'Presence reads at most 200 users.' });
+      }
+      if (/unknown filter/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The filter is not valid.' });
+      }
+      if (/bad cursor/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The cursor is not valid.' });
+      }
+      if (/unknown message|not a channel/.test(msg)) {
+        return new ProblemException(422, 'validation_failed', { detail: 'The message does not exist.' });
+      }
+      return null;
+    }
     case 'P0001': {
       const wf = mapWfError(msg);
       if (wf) return wf;
