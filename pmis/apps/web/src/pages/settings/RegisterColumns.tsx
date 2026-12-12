@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useColumnImpact, useDeleteColumn, useDeleteSection, useRegisterColumns, useRenameRegister, useReorderColumns, useSaveSection, useSetColumnDefault, useSetColumnPrefill, useSetColumnWarnDuplicates, useUpdateColumn } from '@/api/registerColumns';
-import { useRegisterDefs } from '@/api/registers';
+import { useRegisterDefs, useRecomputeFormulas } from '@/api/registers';
+import { formulaDisplay } from '@/lib/columnFormula';
 import type { RegisterColumn, RegisterColumnPatch, RegisterColumnType, RegisterSection } from '@/api/types';
 import { FieldInput, showValue } from '@/components/RegisterFields';
 import { ColumnDialog, type Place } from '@/components/ColumnDialog';
@@ -125,6 +126,7 @@ function RegisterColumnsOf() {
   const setDefault = useSetColumnDefault(key);
   const setPrefill = useSetColumnPrefill(key);
   const setDupWarn = useSetColumnWarnDuplicates(key);
+  const recompute = useRecomputeFormulas(key);
   const [dval, setDval] = useState<unknown>('');
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -182,6 +184,7 @@ function RegisterColumnsOf() {
           <ColumnsPicker value={key} onChange={setKey} />
           <button type="button" className="btn" data-testid="regcols-rename" onClick={() => { setName({ en: scr.data?.register.name_en ?? '', ar: scr.data?.register.name_ar ?? '' }); setDlg({ k: 'rename' }); }}><Pencil size={14} />{t('regcols.rename_register')}</button>
           <button type="button" className="btn" data-testid="regcols-section-new" onClick={() => { setSec({ en: '', ar: '' }); setDlg({ k: 'section' }); }}><Plus size={14} />{t('regcols.add_section')}</button>
+          <button type="button" className="btn" data-testid="regcols-recompute" disabled={recompute.isPending} title={t('regcols.recompute_note')} onClick={async () => { try { const r = await recompute.mutateAsync(); toast(t('regcols.recomputed', { recomputed: r.recomputed, records: r.records, rejected: r.rejected })); } catch (e) { toast(errText(e, t), 'err'); } }}>{t('regcols.recompute')}</button>
           <button type="button" className="btn btn-accent ms-auto" data-testid="regcols-add" onClick={() => setDlg({ k: 'add' })}><Plus size={14} />{t('regcols.add')}</button>
         </div>
         {scr.isLoading && <LoadingSkeleton rows={3} />}
@@ -205,7 +208,7 @@ function RegisterColumnsOf() {
           <table className="w-full text-sm" data-testid="regcols-table">
             <thead className="text-mute"><tr>
               <th className="p-2 text-start">{t('regcols.code')}</th><th className="p-2 text-start">{t('regcols.label_en')}</th><th className="p-2 text-start">{t('regcols.type')}</th>
-              <th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.warn_duplicates')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
+              <th className="p-2 text-start">{t('regcols.formula')}</th><th className="p-2 text-start">{t('regcols.section')}</th><th className="p-2 text-start">{t('regcols.import_aliases')}</th><th className="p-2 text-start">{t('regcols.default_value')}</th><th className="p-2 text-start">{t('regcols.prefill_from_last')}</th><th className="p-2 text-start">{t('regcols.warn_duplicates')}</th><th className="p-2 text-start">{t('regcols.usage')}</th><th className="p-2 text-start">{t('lists.status')}</th><th className="p-2" />
             </tr></thead>
             <tbody>
               {fields.map((c, i) => (
@@ -218,6 +221,14 @@ function RegisterColumnsOf() {
                   <td className="p-2">{!c.is_system && c.is_active && SIMPLE.includes(c.type) && (c.usage?.records_with_value ?? 0) === 0
                     ? <InlineCell kind="select" value={c.type} display={t(`regcols.type_${c.type}`)} options={SIMPLE.map((x) => ({ value: x, label: t(`regcols.type_${x}`) }))} label={t('regcols.type')} testid={`regcols-cell-type-${c.code}`} onCommit={(v) => saveCol(c, { field_type: v as RegisterColumnType })} />
                     : t(`regcols.type_${c.type}`)}</td>
+                  <td className="p-2" data-testid={`regcols-formula-${c.code}`}>
+                    {c.type === 'computed' && c.formula ? (
+                      <button type="button" className="btn btn-ghost p-1 text-start" data-testid={`regcols-formula-edit-${c.code}`} aria-label={t('regcols.formula_edit', { code: c.code })} title={t('regcols.formula_edit', { code: c.code })} onClick={() => setDlg({ k: 'edit', c })}>
+                        <span className="mono">{formulaDisplay(c.formula)}</span>
+                        {(c.formula as { metric_key?: string }).metric_key ? <span className="ms-1 block text-xs text-mute">{(c.formula as { metric_key?: string }).metric_key}</span> : null}
+                      </button>
+                    ) : '—'}
+                  </td>
                   <td className="p-2"><InlineCell kind="select" value={c.section ?? ''} display={secName(c.section)} options={[{ value: '', label: '—' }, ...sections.map((x) => ({ value: x.name_en, label: (lang === 'ar' && x.name_ar) || x.name_en }))]} label={t('regcols.section')} testid={`regcols-cell-section-${c.code}`} onCommit={(v) => saveCol(c, { section: v || null })} /></td>
                   <td className="p-2" data-testid={`regcols-aliases-${c.code}`}>
                     <InlineCell value={((c as { import_aliases?: string[] }).import_aliases ?? []).join('; ')} display={((c as { import_aliases?: string[] }).import_aliases ?? []).join('; ') || '—'} label={t('regcols.import_aliases')} testid={`regcols-cell-aliases-${c.code}`}

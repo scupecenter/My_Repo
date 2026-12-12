@@ -1,6 +1,6 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
-import type { RegisterColumnCreate, RegisterColumnImpact, RegisterColumnPatch, RegisterColumnResult, RegisterColumnsScreen, RegisterColumnType } from './types';
+import type { FormulaTestInput, FormulaTestResult, FormulasSetResult, RegisterColumnCreate, RegisterColumnImpact, RegisterColumnPatch, RegisterColumnResult, RegisterColumnsScreen, RegisterColumnType } from './types';
 
 /**
  * Contract 0.15.15: the admin manages the columns, sections and the name of a register. Every call is a `fields.edit` door with a reason; a delete, a type
@@ -86,5 +86,25 @@ export function useSetColumnWarnDuplicates(key: string) {
   const settle = useSettle(key);
   return useMutation<{ code: string; version: number; warn_duplicates: boolean }, ApiError, { code: string; version?: number; enabled: boolean; reason: string }>({
     mutationFn: ({ code, version, enabled, reason }) => api.put(`/registers/${key}/fields/${code}/warn-duplicates`, { version, body: { enabled, reason } }), onSettled: settle,
+  });
+}
+
+/** C3-7 (0.15.10422): test a formula against sample values before saving it (no write, no audit row). */
+export function useTestFormula(key: string) {
+  return useMutation<FormulaTestResult, ApiError, FormulaTestInput>({
+    mutationFn: (body) => api.post(`/registers/${key}/fields/formula-test`, { body }),
+  });
+}
+
+/** C3-7 (0.15.10422): switch formulas on or off for a register (off by default; audited, reason required). */
+export function useSetFormulasEnabled() {
+  const qc = useQueryClient();
+  return useMutation<FormulasSetResult, ApiError, { key: string; version?: number; enabled: boolean; reason: string }>({
+    mutationFn: ({ key, version, ...body }) => api.put(`/registers/${key}/formulas`, { version, body }),
+    onSettled: (_d, _e, v) => {
+      void qc.invalidateQueries({ queryKey: ['register-state'] });
+      void qc.invalidateQueries({ queryKey: ['register-defs'] });
+      if (v?.key) void qc.invalidateQueries({ queryKey: ['register-columns', v.key] });
+    },
   });
 }

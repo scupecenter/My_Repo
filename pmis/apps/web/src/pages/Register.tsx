@@ -138,6 +138,7 @@ import {
   NoResults,
 } from "@/components/States";
 import { registerErrorMessage } from "@/lib/registerErrors";
+import { formulaDisplay } from "@/lib/columnFormula";
 import { isCustomKey, isLive, OWNER_NOTE } from "@/lib/registerForms";
 
 const RF_KEYS = ["q", "region_id", "state", "record_type", "triage"] as const;
@@ -1195,6 +1196,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             ...fieldCols.map((c) => ({
               id: `f:${c.code}`,
               label: label(`f:${c.code}`),
+              // C3-7 (10422): a computed column shows its formula in the grid header and its cells read-only.
+              computed: c.type === 'computed',
+              formulaText: formulaDisplay(c.formula),
             })),
             { id: "state", label: label("state") },
             { id: "ball", label: label("ball") },

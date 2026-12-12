@@ -30,9 +30,12 @@ const exprNode: z.ZodType<ExprNode> = z.lazy(() => z.union([
   z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round']), args: z.array(exprNode).min(1).max(8), digits: z.number().int().min(0).max(6).optional() }).strict(),
 ]));
 // The two-column form of 0095 or an expression tree (0954); the database checks depth, size and the columns.
+// C3-7 (10422): a formula may name the metrics-dictionary measure it implements (the j-1 hook: the dictionary adopts these keys when it
+// lands, so a PMO measure is never defined twice — once as a local formula and once in the dictionary).
+const metricKey = z.string().regex(/^[a-z][a-z0-9_.]{0,79}$/);
 const formula = z.union([
-  z.object({ op: z.enum(['sum', 'diff', 'product', 'ratio', 'days_between']), a: code, b: code }).strict(),
-  z.object({ expr: exprNode }).strict(),
+  z.object({ op: z.enum(['sum', 'diff', 'product', 'ratio', 'days_between']), a: code, b: code, metric_key: metricKey.optional() }).strict(),
+  z.object({ expr: exprNode, metric_key: metricKey.optional() }).strict(),
 ]);
 const newList = z.object({
   code: z.string().regex(/^[A-Z][A-Za-z0-9]{1,40}$/).optional(), name_en: z.string().trim().min(2).max(200), name_ar: label.nullable().optional(),
@@ -50,6 +53,11 @@ const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_act
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
 const warnDuplicatesBody = z.object({ enabled: z.boolean(), reason }).strict();
+const formulasBody = z.object({ enabled: z.boolean(), reason }).strict();
+const formulaTestBody = z.object({
+  formula,
+  data: z.record(z.string(), z.union([z.number(), z.string(), z.null()])).max(500),
+}).strict();
 const deleteBody = z.object({ reason }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
 const sectionCreate = z.object({ name_en: label, name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
@@ -122,6 +130,7 @@ export class RegisterColumnsService {
   async create(key: string, raw: unknown): Promise<Json> {
     const b = parse(createBody, raw);
     await this.access.requireAdmin('fields', 'edit');
+    if (b.formula !== undefined) await this.requireFormulasOn(key);
     const { code: c, reason: why, ...rest } = b;
     const catalogue = await this.resolveList(b, why);
     const patch: Json = { ...rest };
@@ -134,6 +143,7 @@ export class RegisterColumnsService {
   async update(auth: AuthContext, key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
     const b = parse(patchBody, raw);
     await this.access.requireAdmin('fields', 'edit');
+    if (b.formula !== undefined) await this.requireFormulasOn(key);
     const version = this.optionalVersion(ifMatch);
     const { reason: why, confirm_conversion: confirm, ...rest } = b;
     if (b.field_type !== undefined || b.list_catalogue !== undefined || b.new_list !== undefined || b.is_active !== undefined) await this.stepUp.require(auth);
@@ -216,5 +226,30 @@ export class RegisterColumnsService {
     const { reason: why, enabled, locked } = parse(stateBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_register_state(${key}::text, ${enabled ?? null}::boolean, ${locked ?? null}::boolean, ${why}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** C3-7 (10422): formulas are off per register until an admin switches them on (Settings > Registers); while off, no formula may be created or changed. */
+  private async requireFormulasOn(key: string): Promise<void> {
+    const rows = await this.db.tx.$queryRaw<{ formulas_enabled: boolean }[]>(Prisma.sql`SELECT formulas_enabled FROM public.register_definitions WHERE register_key = ${key} AND is_active`);
+    if (!rows[0]) throw problems.notFound('This register does not exist.');
+    if (!rows[0].formulas_enabled) throw problems.forbidden('action_forbidden', 'Formulas are off for this register. Turn them on in Settings > Registers first.');
+  }
+
+  /** C3-7 (10422): switch formulas on or off for one register (off by default); a reason, the ETag and the audit are the database's. */
+  async setFormulasEnabled(key: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(formulasBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_formulas_set(${key}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /**
+   * C3-7 (10422): test a formula against sample values before saving it. No write and no audit row — the database validates the formula
+   * against the register (`rcol_check_formula`, so an unknown column or a computed source is refused with the same 422 as a save) and
+   * evaluates it; a missing value, a division by zero or a bad sample value gives no result instead of an error.
+   */
+  async testFormula(key: string, raw: unknown): Promise<Json> {
+    const b = parse(formulaTestBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT reg_formula_test(${key}::text, ${JSON.stringify(b.formula)}::jsonb, ${JSON.stringify(b.data)}::jsonb) AS r`);
   }
 }

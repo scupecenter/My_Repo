@@ -30,3 +30,17 @@ describe('register state panel (0.15.138)', () => {
     await waitFor(() => expect(screen.getByTestId('regstate-enabled-gecol')).not.toBeChecked());
   });
 });
+
+describe('register formulas switch (0.15.10422)', () => {
+  it('turns formulas on for a register with a reason and shows them on', async () => {
+    await signIn('pm');
+    page();
+    const sw = await screen.findByTestId('regstate-formulas-gecol');
+    expect(sw).not.toBeChecked();
+    await userEvent.click(sw);
+    const dlg = await screen.findByTestId('register-state-dialog');
+    await userEvent.type(within(dlg).getByRole('textbox'), 'enable totals');
+    await userEvent.click(within(dlg).getByRole('button', { name: /save|confirm|submit|حفظ|تأكيد/i }));
+    await waitFor(() => expect(screen.getByTestId('regstate-formulas-gecol')).toBeChecked());
+  });
+});

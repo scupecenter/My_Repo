@@ -29,6 +29,19 @@ export class RegisterColumnsController {
     return this.cols.screen(key);
   }
 
+  /** C3-7 (10422): test a formula against sample values before saving it (no write, no audit row). */
+  @Post(':key/fields/formula-test')
+  @HttpCode(200)
+  testFormula(@Param('key') key: string, @Body() body: unknown): Promise<Json> {
+    return this.cols.testFormula(key, body);
+  }
+
+  /** C3-7 (10422): switch formulas on or off for a register (off by default; audited, reason required). */
+  @Put(':key/formulas')
+  async setFormulas(@Param('key') key: string, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {
+    return this.tag(res, await this.cols.setFormulasEnabled(key, ifMatch, body));
+  }
+
   @Post(':key/fields')
   @HttpCode(201)
   async create(@Param('key') key: string, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Json> {

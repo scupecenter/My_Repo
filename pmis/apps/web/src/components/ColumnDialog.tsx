@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useColumnImpact, useCreateColumn, useReorderColumns, useUpdateColumn } from '@/api/registerColumns';
+import { useColumnImpact, useCreateColumn, useReorderColumns, useTestFormula, useUpdateColumn } from '@/api/registerColumns';
 import { useListCatalogues } from '@/api/lists';
 import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue } from '@/api/registerLinks';
 import { useRegisterDefs } from '@/api/registers';
@@ -9,7 +9,7 @@ import type { RegisterColumn, RegisterColumnCreate, RegisterColumnPatch, Registe
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { LoadingSkeleton } from '@/components/States';
-import { parseFormula } from '../lib/columnFormula';
+import { formulaColumns, formulaDisplay, parseFormula } from '../lib/columnFormula';
 
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
 export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
@@ -50,7 +50,15 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const [type, setType] = useState<RegisterColumnType>(column?.type ?? 'text');
   const [required, setRequired] = useState(!!column?.required), [section, setSection] = useState(column?.section ?? '');
   const [catalogue, setCatalogue] = useState(column?.list_catalogue ?? ''), [newList, setNewList] = useState(false), [listName, setListName] = useState(''), [listValues, setListValues] = useState('');
-  const [op, setOp] = useState<(typeof FORMULA_OPS)[number]>('sum'), [fa, setFa] = useState(''), [fb, setFb] = useState(''), [exprMode, setExprMode] = useState(false), [exprText, setExprText] = useState('');
+  // C3-7 (10422): an existing formula loads into the controls (an expression as text, a two-column form as its two columns), so a computed
+  // column's formula can be edited — the dialog never sent it on edit before.
+  const initFormula = column?.formula as { op?: (typeof FORMULA_OPS)[number]; a?: string; b?: string; expr?: unknown; metric_key?: string } | undefined;
+  const [op, setOp] = useState<(typeof FORMULA_OPS)[number]>(initFormula?.op && FORMULA_OPS.includes(initFormula.op) ? initFormula.op : 'sum'), [fa, setFa] = useState(initFormula?.a ?? ''), [fb, setFb] = useState(initFormula?.b ?? ''), [exprMode, setExprMode] = useState(!!initFormula?.expr), [exprText, setExprText] = useState(initFormula?.expr ? formulaDisplay(initFormula) ?? '' : '');
+  const [metricKey, setMetricKey] = useState(initFormula?.metric_key ?? '');
+  const [samples, setSamples] = useState<Record<string, string>>({});
+  const [testRes, setTestRes] = useState<{ value: number | null } | null>(null);
+  const [testErr, setTestErr] = useState<string | null>(null);
+  const test = useTestFormula(registerKey);
   const [an, setAn] = useState({ prefix: column?.auto_number?.prefix ?? '', pad: column?.auto_number?.pad ?? 4, yearly: column?.auto_number?.yearly ?? false, start: column?.auto_number?.start ?? 1 });
   const [cur, setCur] = useState(column?.currency ?? '');
   const [vis, setVis] = useState({ in_list: column?.in_list ?? true, in_filter: column?.in_filter ?? true, in_template: column?.in_template ?? true, in_export: column?.in_export ?? true });
@@ -71,7 +79,24 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const listOk = !isList || (newList ? !!listName.trim() && valueList.length > 0 : !!catalogue);
   const numCodes = useMemo(() => columns.filter((c) => sameKind(c, NUMERIC) && c.type !== 'computed').map((c) => c.code), [columns, column]); // eslint-disable-line react-hooks/exhaustive-deps
   const parsed = useMemo(() => (exprMode ? parseFormula(exprText, numCodes) : null), [exprMode, exprText, numCodes]);
-  const formulaOk = type !== 'computed' || (exprMode ? !!parsed && parsed.ok : (!!fa && !!fb && fa !== fb));
+  const metricOk = !metricKey.trim() || /^[a-z][a-z0-9_.]{0,79}$/.test(metricKey.trim());
+  const formulaOk = type !== 'computed' || ((exprMode ? !!parsed && parsed.ok : (!!fa && !!fb && fa !== fb)) && metricOk);
+  // C3-7 (10422): the formula as drafted now, and the columns it reads (the sample inputs of a test).
+  const draftFormula = type === 'computed' ? (exprMode && parsed && parsed.ok ? { expr: parsed.expr } : { op, a: fa, b: fb }) : null;
+  const sampleCodes = draftFormula ? formulaColumns(draftFormula) : [];
+  const runTest = async () => {
+    if (!draftFormula) return;
+    setTestRes(null); setTestErr(null);
+    const data: Record<string, number | string | null> = {};
+    for (const c of sampleCodes) {
+      const v = (samples[c] ?? '').trim();
+      if (!v) { data[c] = null; continue; }
+      const n = Number(v);
+      data[c] = Number.isFinite(n) ? n : v;
+    }
+    try { setTestRes(await test.mutateAsync({ formula: draftFormula, data })); }
+    catch (e) { setTestErr(errText(e, t)); }
+  };
   const anOk = type !== 'auto_number' || (/^[A-Za-z0-9_./-]{0,12}$/.test(an.prefix) && Number.isInteger(an.pad) && an.pad >= 1 && an.pad <= 10 && Number.isInteger(an.start) && an.start >= 1);
   const curOk = type !== 'currency' || /^([A-Z]{3})?$/.test(cur);
   const convOk = !typeChanged || (!!conv && conv.failed === 0 && (conv.convertible ?? 0) >= 0 && (!(conv.rewritten ?? 0) || confirm));
@@ -86,7 +111,7 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
     try {
       const names = { label_en: label_en.trim(), label_ar: label_ar.trim() || null };
       const where = { section: section || null };
-      const f = type === 'computed' ? { formula: exprMode && parsed && parsed.ok ? { expr: parsed.expr } : { op, a: fa, b: fb } } : {};
+      const f = type === 'computed' ? { formula: { ...(exprMode && parsed && parsed.ok ? { expr: parsed.expr } : { op, a: fa, b: fb }), ...(metricKey.trim() ? { metric_key: metricKey.trim() } : {}) } } : {};
       const f2 = type === 'auto_number' ? { auto_number: an } : {};
       const f3 = type === 'currency' && cur !== (column?.currency ?? '') ? { currency: cur || null } : {};
       const lst = isList ? (newListBody ? { new_list: newListBody } : { list_catalogue: catalogue }) : {};
@@ -108,6 +133,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
         if (!locked) {
           if (required !== !!column!.required) patch.required = required;
           if (typeChanged) { patch.field_type = type; Object.assign(patch, f, lst); if (conv && (conv.rewritten ?? 0) > 0) patch.confirm_conversion = true; }
+          // C3-7 (10422): a computed column's formula is sent on edit when it changed (not only on a type change, as before).
+          else if (type === 'computed' && JSON.stringify(f.formula) !== JSON.stringify(column?.formula ?? null)) Object.assign(patch, f);
           else if (type === 'auto_number') Object.assign(patch, f2);
           if (type === 'currency') Object.assign(patch, f3);
           else if (isList && (newListBody || catalogue !== (column!.list_catalogue ?? ''))) Object.assign(patch, lst);
@@ -204,6 +231,26 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
             <option value="">{t('regcols.formula_b')}</option>{pickA.map((c) => <option key={c.code} value={c.code}>{c.label_en}</option>)}
           </select>
           </>}
+          <label className="text-sm sm:col-span-3">{t('regcols.formula_metric_key')}
+            <input className="input mono mt-1 w-full" dir="ltr" data-testid="col-formula-metric-key" aria-label={t('regcols.formula_metric_key')} placeholder="pmo.risk.exposure" value={metricKey} onChange={(e) => setMetricKey(e.target.value)} />
+          </label>
+          {!metricOk && <p className="text-xs text-lateInk sm:col-span-3" role="alert">{t('regcols.formula_metric_key_bad')}</p>}
+          <p className="text-xs text-mute sm:col-span-3">{t('regcols.formula_metric_key_note')}</p>
+          {sampleCodes.length > 0 && (
+            <div className="space-y-2 sm:col-span-3" data-testid="col-formula-test-box">
+              <p className="text-sm font-semibold">{t('regcols.formula_test')}</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                {sampleCodes.map((c) => (
+                  <label key={c} className="text-sm">{c}
+                    <input className="input mt-1 w-full" dir="ltr" data-testid={`col-formula-sample-${c}`} aria-label={c} value={samples[c] ?? ''} onChange={(e) => setSamples({ ...samples, [c]: e.target.value })} />
+                  </label>
+                ))}
+              </div>
+              <button type="button" className="btn" data-testid="col-formula-test" disabled={!formulaOk || test.isPending} onClick={() => void runTest()}>{t('regcols.formula_test_btn')}</button>
+              {testRes && <p className="text-sm" data-testid="col-formula-test-result">{t('regcols.formula_test_result', { value: testRes.value === null ? '–' : String(testRes.value) })}</p>}
+              {testErr && <p className="text-sm text-lateInk" role="alert" data-testid="col-formula-test-error">{testErr}</p>}
+            </div>
+          )}
           <p className="text-xs text-mute sm:col-span-3">{t('regcols.computed_note')}</p>
         </fieldset>
       )}

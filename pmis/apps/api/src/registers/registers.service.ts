@@ -163,6 +163,7 @@ interface DefRow {
   record_types: string[];
   approval_levels: number;
   triage_enabled: boolean;
+  formulas_enabled: boolean;
 }
 
 interface FieldRow {
@@ -234,7 +235,7 @@ export class RegistersService {
   /** The register of the path: it must exist and be enabled (404 otherwise) and the caller must be able to use its module (403). */
   private async definition(key: string): Promise<DefRow> {
     const rows = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled, formulas_enabled
       FROM register_definitions WHERE register_key = ${key} AND is_active AND enabled`);
     const d = rows[0];
     if (!d) throw problems.notFound('This register does not exist.');
@@ -263,7 +264,7 @@ export class RegistersService {
 
   async list(auth: AuthContext): Promise<{ items: unknown[] }> {
     const defs = await this.db.tx.$queryRaw<DefRow[]>(Prisma.sql`
-      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled
+      SELECT register_key, name_en, name_ar, module_key, site_scoped, multiple_per_site, record_types, approval_levels, triage_enabled, formulas_enabled
       FROM register_definitions WHERE is_active AND enabled ORDER BY sort_order`);
     const items: unknown[] = [];
     // N-023: the rights of a module are asked once per module, not once per register (the answers do not change inside one call)
@@ -290,6 +291,7 @@ export class RegistersService {
         multiple_per_site: d.multiple_per_site,
         record_types: d.record_types,
         approval_levels: d.approval_levels,
+        formulas_enabled: d.formulas_enabled,
         fields,
         record_count: Number(cnt[0]?.n ?? 0),
         ...(scopes[0]?.s ? { entry_scopes: scopes[0].s } : {}),
@@ -374,6 +376,11 @@ export class RegistersService {
         ...(f.default_value !== null && f.default_value !== undefined ? { default_value: f.default_value } : {}),
         ...(f.prefill_from_last ? { prefill_from_last: true } : {}),
         ...(f.warn_duplicates ? { warn_duplicates: true } : {}),
+        // C3-7 (10422): a computed column serves its formula, so the grid can show it in the header and the totals can treat the
+        // column as numeric; a plain column serves nothing here.
+        ...(f.field_type === 'computed' && f.options && typeof f.options === 'object' && (f.options as { formula?: unknown }).formula !== undefined
+          ? { formula: (f.options as { formula: unknown }).formula }
+          : {}),
         ...(options ? { options } : {}),
         ...(cat ? { list: cat.ref } : {}),
         ...(f.field_type === 'child_list'
@@ -966,6 +973,66 @@ export class RegistersService {
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
+  }
+
+  /**
+   * C3-7 (10422): recompute the stored computed values of a register after a formula changed. The trigger recomputes on every write, so
+   * values go stale only when the FORMULA changes — this is the one call that brings them back. Admin-only (`fields.edit`), and formulas
+   * must be on for the register. Every value is evaluated in one query (`reg_formula_value`, rounded to 4 decimals exactly as the trigger
+   * rounds it); a record whose values did not change is not written; a record that changed is saved through the same `reg_save_record`
+   * path as a normal edit (so the grant, the state rules and the per-record audit rows all apply — a record the caller may not change is
+   * counted as rejected with its reason, and the rest still land). One row in `register_bulk_operations` (kind `recompute`) records the
+   * operation as a single auditable unit. At most 5000 records in one call.
+   */
+  async recomputeFormulas(auth: AuthContext, key: string): Promise<Record<string, unknown>> {
+    await this.definition(key);
+    await this.access.requireAdmin('fields', 'edit');
+    const enabled = await this.db.tx.$queryRaw<{ formulas_enabled: boolean }[]>(Prisma.sql`SELECT formulas_enabled FROM public.register_definitions WHERE register_key = ${key} AND is_active`);
+    if (!enabled[0]?.formulas_enabled) throw new ProblemException(403, 'action_forbidden', { detail: 'Formulas are off for this register. Turn them on in Settings > Registers first.' });
+    const cols = await this.db.tx.$queryRaw<{ code: string; formula: unknown }[]>(Prisma.sql`
+      SELECT code, options -> 'formula' AS formula FROM public.register_fields
+      WHERE register_key = ${key} AND is_active AND field_type = 'computed' AND options ? 'formula' ORDER BY sort_order, code`);
+    const idRows = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT gen_random_uuid()::text AS id`);
+    const bulkActionId = idRows[0]?.id;
+    if (cols.length === 0) return { register_key: key, records: 0, recomputed: 0, unchanged: 0, rejected: 0, rejected_records: [], bulk_action_id: bulkActionId };
+    const countRows = await this.db.tx.$queryRaw<{ n: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS n FROM public.register_records r WHERE r.register_key = ${key} AND r.state <> 'voided' AND (r.is_current OR r.state <> 'approved')`);
+    if (Number(countRows[0]?.n ?? 0) > 5000) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: 'Too many records to recompute in one call (at most 5000).',
+        errors: [{ path: '/records', code: 'too_many', message: 'At most 5000 records in one recompute.' }],
+      });
+    }
+    const rows = await this.db.tx.$queryRaw<{ id: string; version: number; data: Record<string, unknown>; new_vals: Record<string, unknown> | null }[]>(Prisma.sql`
+      SELECT r.id::text AS id, r.version AS version, r.data AS data,
+        (SELECT jsonb_object_agg(c.code, round(public.reg_formula_value(c.formula, r.data), 4))
+         FROM (SELECT code, options -> 'formula' AS formula FROM public.register_fields
+               WHERE register_key = ${key} AND is_active AND field_type = 'computed' AND options ? 'formula') c) AS new_vals
+      FROM public.register_records r
+      WHERE r.register_key = ${key} AND r.state <> 'voided' AND (r.is_current OR r.state <> 'approved')`);
+    let recomputed = 0, unchanged = 0;
+    const rejected: { record_id: string; reason: string }[] = [];
+    for (const row of rows) {
+      const next: Record<string, unknown> = { ...(row.data ?? {}) };
+      let changed = false;
+      for (const c of cols) {
+        const v = (row.new_vals ?? {})[c.code] ?? null;
+        if (JSON.stringify(next[c.code] ?? null) !== JSON.stringify(v)) { next[c.code] = v; changed = true; }
+      }
+      if (!changed) { unchanged += 1; continue; }
+      try {
+        await this.call<string>(
+          auth,
+          Prisma.sql`SELECT reg_save_record(${key}::text, ${row.id}::uuid, ${row.version}::int, NULL::uuid, NULL::text, ${JSON.stringify(next)}::jsonb, NULL::jsonb, NULL::uuid, false)::text AS r`,
+        );
+        recomputed += 1;
+      } catch (e) {
+        rejected.push({ record_id: row.id, reason: e instanceof ProblemException ? e.code : 'internal_error' });
+      }
+    }
+    await this.db.tx.$executeRaw`INSERT INTO public.register_bulk_operations (bulk_action_id, register_key, kind, actor_id, rows_created, rows_rejected, status)
+      VALUES (${bulkActionId}::uuid, ${key}::text, 'recompute', ${auth.user.id}::uuid, ${recomputed}::int, ${rejected.length}::int, ${rejected.length === 0 ? 'done' : recomputed === 0 ? 'failed' : 'partial'}::text)`;
+    return { register_key: key, records: rows.length, recomputed, unchanged, rejected: rejected.length, rejected_records: rejected, bulk_action_id: bulkActionId };
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {

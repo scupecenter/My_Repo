@@ -272,6 +272,12 @@ export type RegisterColumnCreate = S['RegisterColumnCreate'];
 export type RegisterColumnPatch = S['RegisterColumnPatch'];
 export type RegisterColumnResult = S['RegisterColumnResult'];
 export type RegisterColumnImpact = S['RegisterColumnImpact'];
+/** C3-7 (0.15.10422): test a formula before saving it, switch formulas on or off, recompute the stored computed values. */
+export type FormulaTestInput = S['FormulaTestInput'];
+export type FormulaTestResult = S['FormulaTestResult'];
+export type FormulasSetInput = S['FormulasSetInput'];
+export type FormulasSetResult = S['FormulasSetResult'];
+export type RegisterFormulasRecomputeResult = S['RegisterFormulasRecomputeResult'];
 export type ListValueInput = S['ListValueInput'];
 export type ListValuePatch = S['ListValuePatch'];
 export type RegisterFieldColumn = S['RegisterFieldColumn'];

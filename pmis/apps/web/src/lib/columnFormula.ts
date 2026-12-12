@@ -90,3 +90,105 @@ export function formulaText(n: ExprNode): string {
   if (n.op === 'round') return `round(${a[0]}, ${n.digits ?? 0})`;
   return `${n.op}(${a.join(', ')})`;
 }
+
+/** C3-7 (10422): the text of a stored formula, either form, for a column header or a list cell. */
+export function formulaDisplay(formula: unknown): string | undefined {
+  if (!formula || typeof formula !== 'object') return undefined;
+  const f = formula as { expr?: ExprNode; op?: string; a?: string; b?: string };
+  if (f.expr) {
+    try { return formulaText(f.expr); } catch { return undefined; }
+  }
+  if (typeof f.op === 'string' && typeof f.a === 'string' && typeof f.b === 'string') return `${f.op}(${f.a}, ${f.b})`;
+  return undefined;
+}
+
+/** C3-7 (10422): the column codes a stored formula reads, in order (the sample inputs of a test). */
+export function formulaColumns(formula: unknown): string[] {
+  if (!formula || typeof formula !== 'object') return [];
+  const f = formula as { expr?: ExprNode; a?: string; b?: string };
+  if (f.expr) {
+    const out: string[] = [];
+    const walk = (n: ExprNode): void => {
+      if ('field' in n) { if (!out.includes(n.field)) out.push(n.field); return; }
+      if ('args' in n) n.args.forEach(walk);
+    };
+    walk(f.expr);
+    return out;
+  }
+  return [f.a, f.b].filter((x): x is string => typeof x === 'string' && x !== '');
+}
+
+/**
+ * Package I — ONE formula engine, two surfaces. Register computed columns
+ * (this file, C3-7) and report calculated fields (#3993, package E) are the
+ * same language at different widths: the register surface is the numeric
+ * subset (+ - * /, parentheses, min/max/round, plain column codes, 40 nodes,
+ * depth 6); the report surface adds text/date/condition functions and writes
+ * references as [column_code] with UPPER-CASE function names. The semantics
+ * of the shared subset are identical and pinned here so the two can never
+ * drift: a missing or non-numeric operand yields null (never an error),
+ * division by zero yields null, min/max propagate null, round is
+ * Math.round(x * 10^digits) / 10^digits with digits 0..6. Handoff to
+ * package E: consume `toReportFormulaText` / `parseReportFormulaSubset`
+ * (or mirror them) instead of a second numeric grammar; widening the subset
+ * happens here first, then in the report parser and both SQL validators.
+ */
+export const FORMULA_ENGINE = {
+  operators: ['add', 'sub', 'mul', 'div'] as const,
+  functions: ['min', 'max', 'round'] as const,
+  maxNodes: 40,
+  maxDepth: 6,
+  nullPropagates: true,
+  divisionByZero: 'null',
+} as const;
+
+/** Evaluate a register formula over one record's values. Null in, null out; never throws. */
+export function evaluateFormula(node: ExprNode, values: Record<string, unknown>): number | null {
+  if ('field' in node) {
+    const v = values[node.field];
+    const n = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
+    return Number.isFinite(n) ? n : null;
+  }
+  if ('const' in node) return Number.isFinite(node.const) ? node.const : null;
+  const args = node.args.map((a) => evaluateFormula(a, values));
+  if (args.some((a) => a === null)) return null;
+  const nums = args as number[];
+  switch (node.op) {
+    case 'add': return nums[0]! + nums[1]!;
+    case 'sub': return nums[0]! - nums[1]!;
+    case 'mul': return nums[0]! * nums[1]!;
+    case 'div': return nums[1] === 0 ? null : nums[0]! / nums[1]!;
+    case 'min': return Math.min(...nums);
+    case 'max': return Math.max(...nums);
+    case 'round': {
+      const f = 10 ** (node.digits ?? 0);
+      return Math.round(nums[0]! * f) / f;
+    }
+  }
+}
+
+/** The same formula in report-surface text: [column_code] references, UPPER-CASE functions. */
+export function toReportFormulaText(node: ExprNode): string {
+  if ('field' in node) return `[${node.field}]`;
+  if ('const' in node) return String(node.const);
+  const sym = { add: '+', sub: '-', mul: '*', div: '/' } as const;
+  if (node.op in sym) return `(${toReportFormulaText(node.args[0]!)}${sym[node.op as keyof typeof sym]}${toReportFormulaText(node.args[1]!)})`;
+  const a = node.args.map(toReportFormulaText);
+  if (node.op === 'round') return `ROUND(${a[0]}, ${node.digits ?? 0})`;
+  return `${node.op.toUpperCase()}(${a.join(', ')})`;
+}
+
+/**
+ * Parse report-surface text that stays inside the shared numeric subset.
+ * Anything wider (text/date/condition functions, [calc:..], comparisons)
+ * is refused as syntax here — it belongs to the report surface only and a
+ * register column must never silently accept it.
+ */
+export function parseReportFormulaSubset(src: string, codes: string[]): ParseResult {
+  if (/\[calc:|\[metric:|IF\s*\(|COALESCE|NULLIF|'|<=|>=|!=|=|<|>|%/.test(src)) return { ok: false, error: 'syntax' };
+  const text = src
+    .replace(/\[([A-Za-z_][A-Za-z0-9_]*)\]/g, '$1')
+    .replace(/\b(MIN|MAX|ROUND)\s*\(/g, (_m, fn: string) => `${fn.toLowerCase()}(`);
+  if (text.includes('[') || text.includes(']')) return { ok: false, error: 'syntax' };
+  return parseFormula(text, codes);
+}
