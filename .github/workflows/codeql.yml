@@ -1,0 +1,45 @@
+# CodeQL with the security-extended query suite (SEC-CODEQL-EXTENDED, audit 2026-12-08).
+# Runs in its own workflow on free ubuntu-latest runners with continue-on-error, so it never blocks or pauses CI;
+# results land in the Security > Code scanning tab. Replaces the default setup (disabled 2026-12-08 so the two do not run side by side).
+name: "CodeQL (security-extended)"
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: '17 4 * * 1'
+
+permissions:
+  actions: read
+  contents: read
+  security-events: write
+
+jobs:
+  analyze:
+    name: Analyze (${{ matrix.language }})
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        language: [actions, javascript-typescript, python]
+    timeout-minutes: 120
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0 (the v4 tag at pin time), pinned by commit (S-5)
+
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5 (the v3 tag at pin time), pinned by commit (S-5)
+        with:
+          languages: ${{ matrix.language }}
+          queries: security-extended
+
+      - name: Autobuild
+        if: matrix.language == 'javascript-typescript'
+        uses: github/codeql-action/autobuild@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5 (the v3 tag at pin time), pinned by commit (S-5)
+
+      - name: Analyze
+        uses: github/codeql-action/analyze@74c1aea9df7c0f02e9b7bfe4a8935abf2e5e3aa6 # v3.39.5 (the v3 tag at pin time), pinned by commit (S-5)
+        with:
+          category: "/language:${{ matrix.language }}"
