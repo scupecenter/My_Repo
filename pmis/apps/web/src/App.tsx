@@ -7,6 +7,7 @@ import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
 import { AnnouncementPopup } from '@/components/AnnouncementPopup';
 import { Shell } from '@/components/Shell';
+import { LoadingSkeleton } from '@/components/States';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
@@ -110,9 +111,9 @@ export function shareLoginTarget(loc: { pathname: string; search: string; hash: 
   return want && want !== '/' ? `/login?next=${encodeURIComponent(want)}` : '/login';
 }
 
-function Gate() {
+export function Gate() {
   const s = useSession();
-  if (s.isLoading) return null;
+  if (s.isLoading) return <LoadingSkeleton />;
   const session = s.data;
   // an authenticated share link: after sign-in the person lands on the same page (their own role and permissions still apply)
   if (!session?.authenticated) return <Navigate to={shareLoginTarget(window.location)} replace />;

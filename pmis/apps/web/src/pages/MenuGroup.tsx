@@ -1,6 +1,7 @@
 import { Navigate, Link, useOutletContext, useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useNavLayout } from '@/api/settings';
+import { LoadingSkeleton } from '@/components/States';
 import type { NavItem } from '@/components/navItems';
 import { ICONS, ICON_PROPS } from '@/lib/icons';
 import { useMe } from '@/api/hooks';
@@ -23,7 +24,7 @@ export function MenuGroup() {
   // a group with no page of its own: an old link or bookmark opens its first screen instead
   const firstKey = head ? head.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)).find((k) => items.some((i) => i.key === k)) : undefined;
   if (head && NO_PAGE_GROUPS.includes(head.id) && firstKey) return <Navigate to={items.find((i) => i.key === firstKey)!.to} replace />;
-  if (!head) return navQ.isLoading ? null : <Navigate to="/my-work" replace />;
+  if (!head) return navQ.isLoading ? <LoadingSkeleton /> : <Navigate to="/my-work" replace />;
   const byKey = (k: string) => items.find((i) => i.key === k);
   const label = (n: NavItem) => t(n.key === 'sites' ? 'nav.sites_all' : `nav.${n.key}`);
   const cards = (keys: string[]) => keys.map(byKey).filter((n): n is NavItem => !!n).map((n) => {
