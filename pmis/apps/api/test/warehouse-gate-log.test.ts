@@ -84,8 +84,8 @@ describe("Demand of the plan", () => {
     expect((await viewer.api.call("get", "/warehouse/demand?days=366")).status).toBe(422);
   });
 
-  it("reads the lines of a site with a planned task through the dispatch door (8932, P7-12)", async () => {
-    // a planned task inside the window puts the site into the demand set, so the per-site lines query actually runs
+  it("reads the lines of a site with a planned task through the batch door (8079; direct call revoked by 8932, P7-12)", async () => {
+    // a planned task inside the window puts the site into the demand set, so the batch lines query actually runs
     await db.query(
       `INSERT INTO task_instances (site_id, region_id, task_def_id, state, current_level, levels_required, planned_date, updated_at)
        SELECT $1, $2, id, 'entry'::"TaskState", 1, 2, cal_today() + 7, now() FROM task_definitions ORDER BY id LIMIT 1`,

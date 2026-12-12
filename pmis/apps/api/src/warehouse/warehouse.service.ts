@@ -680,7 +680,7 @@ export class WarehouseService {
   /**
    * N-101 (0851): GET /warehouse/demand - the material need of the sites with open planned tasks in the next `days` days,
    * aggregated per need group from the need lines (confirmed lines only count); the central stock sits beside it.
-   * 8079: the lines are read through wh_site_need_lines_batch(uuid[]), a definer door that wraps wh_site_need_lines (still revoked from pmis_app by 8932,
+   * 8079: the lines are read through wh_site_need_lines_batch(uuid[]), a definer door that wraps wh_site_need_lines (still revoked from the app roles by 8932,
    * P7-12), needs a signed-in actor and keeps the region check of each site.
    */
   async demand(auth: AuthContext, q: Query): Promise<Record<string, unknown>> {

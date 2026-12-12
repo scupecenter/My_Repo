@@ -102,7 +102,7 @@ UPDATE warehouse_items SET code_source = 'master';
 -- @end
 
 -- @case P7-12
--- @title Alice reads the need lines of a site through the internal function (only wh_site_dispatch is callable)
+-- @title Alice reads the need lines of a site through the internal function (direct call refused; demand uses the batch door)
 -- @category p7-warehouse
 -- @actor ALICE
 -- @region 1

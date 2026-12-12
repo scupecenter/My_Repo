@@ -1,6 +1,7 @@
 -- 8079_wh_site_need_lines_batch: one call returns the need lines of many sites (the Warehouse demand rollup read them with one call per site, up to
 -- 500). Adds the SECURITY DEFINER function wh_site_need_lines_batch(uuid[]) and grants it to the app roles. The direct EXECUTE on
--- wh_site_need_lines(uuid) stays revoked from the app roles (8932, security case P7-12): the batch function is the only door, it requires a signed-in
+-- wh_site_need_lines(uuid) stays revoked from the app roles (8932, security case P7-12): demand reads the lines through this batch door
+-- (wh_site_dispatch(uuid) stays callable as before), it requires a signed-in
 -- actor, and every site passes through wh_site_need_lines, which checks the caller's regions inside (app_region_check), so a site outside the
 -- caller's regions adds no row. Capped at 1000 sites per call. No table, no owner change, no permission key.
 -- Mirror: db/sql/8079_wh_site_need_lines_batch.sql (kept identical to prisma/migrations/8079_wh_site_need_lines_batch/migration.sql).
