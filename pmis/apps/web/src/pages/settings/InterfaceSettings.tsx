@@ -19,6 +19,24 @@ const INBOX_KINDS = ['mention', 'followed_change', 'task_assigned', 'task_return
 
 const SAMPLE = ['Demo Person A', 'سالم المصراتي', 'Demo Person B', 'خالد الزاوي', 'Demo CW Team'];
 
+/** The sections of this page, in order: each one has a stable anchor id and a jump link in the nav below. */
+const UI_SECTIONS = [
+  { id: 'settings-interface-avatars', title: 'ui.avatars_title' },
+  { id: 'settings-interface-new-badge', title: 'ui.new_title' },
+  { id: 'settings-interface-inbox', title: 'ui.inbox_title' },
+  { id: 'settings-interface-panel', title: 'ui.panel_title' },
+  { id: 'settings-interface-guard', title: 'ui.guard_title' },
+  { id: 'settings-interface-derived-dates', title: 'ui.dd_title' },
+  { id: 'settings-interface-triage', title: 'ui.triage_title' },
+  { id: 'settings-interface-contractor-watch', title: 'ui.cw_title' },
+  { id: 'settings-interface-cpm', title: 'ui.cpm_title' },
+  { id: 'settings-interface-field-first', title: 'ui.ff_title' },
+  { id: 'settings-interface-gadgets', title: 'ui.gadgets_title' },
+  { id: 'settings-interface-my-day', title: 'ui.my_day_title' },
+  { id: 'settings-interface-calendar-feed', title: 'ui.cf_title' },
+  { id: 'settings-interface-behaviour', title: 'ui.behaviour_title' },
+] as const;
+
 /**
  * Administration > Settings > Screens > Interface (migration 0280): the interface features in one place. Now: generated avatars (style, shape, palette, in lists)
  * and the "New" badge (on or off, how many days). Later features add their own section here. Saved by a System Admin or an all-regions delegate of
@@ -49,7 +67,11 @@ export function InterfaceSettings() {
   );
   return (
     <div className="space-y-4" data-testid="page-ui-settings">
-      <section className="card space-y-4 p-4">
+      <nav className="card flex flex-wrap items-center gap-1 p-3" aria-label={t('ui.on_this_page')} data-testid="ui-sections-nav">
+        <span className="text-sm font-semibold">{t('ui.on_this_page')}</span>
+        {UI_SECTIONS.map((sec) => <a key={sec.id} href={`#${sec.id}`} className="btn px-2 py-1 text-xs">{t(sec.title)}</a>)}
+      </nav>
+      <section className="card space-y-4 p-4" id="settings-interface-avatars">
         <div>
           <h2 className="font-bold">{t('ui.avatars_title')}</h2>
           <p className="text-sm text-mute">{t('ui.avatars_note')}</p>
@@ -66,7 +88,7 @@ export function InterfaceSettings() {
           ))}
         </div>
       </section>
-      <section className="card space-y-3 p-4">
+      <section className="card space-y-3 p-4" id="settings-interface-new-badge">
         <div>
           <h2 className="font-bold">{t('ui.new_title')}</h2>
           <p className="text-sm text-mute">{t('ui.new_note')}</p>
@@ -80,7 +102,7 @@ export function InterfaceSettings() {
         </label>
         <p className="flex items-center gap-2 text-sm" data-testid="ui-new-preview"><span className="chip bg-accentSoft px-1.5 py-0 text-[10px] uppercase tracking-wide text-accentText">{t('ui.new')}</span><span className="text-mute">{t('ui.new_preview')}</span></p>
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-inbox">
+      <section className="card space-y-3 p-4" id="settings-interface-inbox" data-testid="ui-inbox">
         <div>
           <h2 className="font-bold">{t('ui.inbox_title')}</h2>
           <p className="text-sm text-mute">{t('ui.inbox_note')}</p>
@@ -104,7 +126,7 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/inbox/priority_kinds" />
         </fieldset>
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-panel">
+      <section className="card space-y-3 p-4" id="settings-interface-panel" data-testid="ui-panel">
         <div>
           <h2 className="font-bold">{t('ui.panel_title')}</h2>
           <p className="text-sm text-mute">{t('ui.panel_note')}</p>
@@ -123,7 +145,7 @@ export function InterfaceSettings() {
         </label>
         <label className="flex items-center gap-2 text-sm"><input type="checkbox" disabled={!can || v.panel.mode !== 'side_panel'} data-testid="ui-panel-tabs" checked={v.panel.show_tabs} onChange={(e) => set('panel', { show_tabs: e.target.checked })} />{t('ui.panel_tabs')}</label>
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-guard">
+      <section className="card space-y-3 p-4" id="settings-interface-guard" data-testid="ui-guard">
         <div>
           <h2 className="font-bold">{t('ui.guard_title')}</h2>
           <p className="text-sm text-mute">{t('ui.guard_note')}</p>
@@ -136,7 +158,7 @@ export function InterfaceSettings() {
         </div>
         <FieldErr errs={errs} path="/sections/unsaved_guard" />
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-derived-dates">
+      <section className="card space-y-3 p-4" id="settings-interface-derived-dates" data-testid="ui-derived-dates">
         <div>
           <h2 className="font-bold">{t('ui.dd_title')}</h2>
           <p className="text-sm text-mute">{t('ui.dd_note')}</p>
@@ -155,7 +177,7 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/derived_dates" />
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-contractor-watch">
+      <section className="card space-y-3 p-4" id="settings-interface-contractor-watch" data-testid="ui-contractor-watch">
         <div>
           <h2 className="font-bold">{t('ui.cw_title')}</h2>
           <p className="text-sm text-mute">{t('ui.cw_note')}</p>
@@ -171,7 +193,7 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/contractor_watch" />
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-triage">
+      <section className="card space-y-3 p-4" id="settings-interface-triage" data-testid="ui-triage">
         <div>
           <h2 className="font-bold">{t('ui.triage_title')}</h2>
           <p className="text-sm text-mute">{t('ui.triage_note')}</p>
@@ -192,7 +214,7 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/triage" />
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-cpm">
+      <section className="card space-y-3 p-4" id="settings-interface-cpm" data-testid="ui-cpm">
         <div>
           <h2 className="font-bold">{t('ui.cpm_title')}</h2>
           <p className="text-sm text-mute">{t('ui.cpm_note')}</p>
@@ -215,7 +237,7 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/cpm" />
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-field-first">
+      <section className="card space-y-3 p-4" id="settings-interface-field-first" data-testid="ui-field-first">
         <div>
           <h2 className="font-bold">{t('ui.ff_title')}</h2>
           <p className="text-sm text-mute">{t('ui.ff_note')}</p>
@@ -225,7 +247,7 @@ export function InterfaceSettings() {
         ))}
         <FieldErr errs={errs} path="/sections/field_first" />
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-gadgets">
+      <section className="card space-y-3 p-4" id="settings-interface-gadgets" data-testid="ui-gadgets">
         <div>
           <h2 className="font-bold">{t('ui.gadgets_title')}</h2>
           <p className="text-sm text-mute">{t('ui.gadgets_note')}</p>
@@ -236,7 +258,7 @@ export function InterfaceSettings() {
           ))}
         </div>
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-my-day">
+      <section className="card space-y-3 p-4" id="settings-interface-my-day" data-testid="ui-my-day">
         <div>
           <h2 className="font-bold">{t('ui.my_day_title')}</h2>
           <p className="text-sm text-mute">{t('ui.my_day_note')}</p>
@@ -247,7 +269,7 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
+      <section className="card space-y-3 p-4" id="settings-interface-calendar-feed" data-testid="ui-calendar-feed">
         <div>
           <h2 className="font-bold">{t('ui.cf_title')}</h2>
           <p className="text-sm text-mute">{t('ui.cf_note')}</p>
@@ -260,7 +282,7 @@ export function InterfaceSettings() {
         ))}
         <FieldErr errs={errs} path="/sections/calendar_feed" />
       </section>
-      <section className="card space-y-3 p-4" data-testid="ui-behaviour">
+      <section className="card space-y-3 p-4" id="settings-interface-behaviour" data-testid="ui-behaviour">
         <div>
           <h2 className="font-bold">{t('ui.behaviour_title')}</h2>
           <p className="text-sm text-mute">{t('ui.behaviour_note')}</p>

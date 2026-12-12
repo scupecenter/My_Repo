@@ -118,3 +118,18 @@ describe('Avatar component', () => {
     // whether the badge shows depends on the real date; the window itself is tested in avatar.test.ts
   });
 });
+
+describe('Settings > Interface > sections', () => {
+  it('every section has a stable anchor and the jump nav links to it', async () => {
+    await signIn('pm');
+    settings();
+    await screen.findByTestId('page-ui-settings');
+    const links = within(screen.getByTestId('ui-sections-nav')).getAllByRole('link');
+    expect(links).toHaveLength(14);
+    for (const a of links) {
+      const id = (a.getAttribute('href') ?? '').slice(1);
+      expect(id).not.toBe('');
+      expect(document.getElementById(id)).not.toBeNull();
+    }
+  });
+});

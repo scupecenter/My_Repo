@@ -11363,6 +11363,7 @@
     "new_enabled": "Show the \"New\" badge",
     "new_days": "Days to show it after a feature is released",
     "new_preview": "Shown beside new features until the days have passed.",
+    "on_this_page": "On this page",
     "inbox_title": "Inbox tabs and priority",
     "inbox_note": "Tabs on the Inbox page and which kinds of notification count as priority. Priority items come first and carry a chip.",
     "inbox_tabs": "Show tabs on the Inbox page",
