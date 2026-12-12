@@ -55,6 +55,7 @@ describe('export kind registry', () => {
     expect(doorKindOf({ kind: 'master_export' })).toBe('master');
     expect(doorKindOf({ kind: 'master_export', export_kind: 'site_pack' })).toBe('site_pack');
     expect(doorKindOf({ kind: 'pmo_export', pmo_kind: 'bulk' })).toBe('pmo_bulk');
+    expect(doorKindOf({ kind: 'pmo_export', export_kind: 'bulk' })).toBe('pmo_bulk');
     expect(doorKindOf({ kind: 'pmo_export' })).toBe('pmo_site_package');
     expect(doorKindOf(null)).toBe('unknown');
   });
