@@ -4,13 +4,15 @@ Two layers keep a stolen session, a runaway client or a flooded address from ham
 
 ## Per person, in the API (Settings > Security > Limits)
 
-Three ops limits, each per person per minute, 0 = no limit:
+Ops limits per minute (the first three per person, the last two per address and per link), 0 = no limit:
 
 | Key | Default | Range | Guards |
 |---|---|---|---|
 | `rate.export_per_minute` | 10 | 0-600 | Starting a Master export (`POST /exports/master`) |
 | `rate.import_per_minute` | 10 | 0-600 | Uploading a Master file (`POST /master-import/runs`) and applying a run (`POST /master-import/runs/:id/apply`) |
 | `rate.search_per_minute` | 60 | 0-6000 | The global search (`GET /search`, `POST /search/site-ids`) |
+| `dashboard_share.resolve_per_ip_per_min` | 30 | 0-600 | Opening a dashboard share link (`GET /dashboard/shared/{token}`), per client address (migration 9509) |
+| `dashboard_share.resolve_per_token_per_min` | 10 | 0-600 | The same route, per link (keyed by a hash of the token, from any address). Over either limit: 429 `rate_limited`, `Retry-After`, System Log `dashboard_share_rate_limited`, and no audit row |
 
 Over the limit the API answers 429 `rate_limited` with `Retry-After` and writes a System Log row (`export_rate_limited`, `import_rate_limited`, `search_rate_limited`). The limiter keeps its windows in the PostgreSQL database (table `rate_limit_events`, migration 1380; no Redis): a restart of the API does not reset them and several API processes share them. See "Where the counters live" below. Ordinary reads are not limited.
 

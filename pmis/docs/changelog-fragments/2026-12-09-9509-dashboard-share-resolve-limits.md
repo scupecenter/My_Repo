@@ -1,0 +1,4 @@
+## 2026-12-09: حد معدل فتح روابط مشاركة اللوحة (هجرة 9509)
+**تضييق فقط.** فتح رابط مشاركة (`GET /dashboard/shared/{token}`) صار محدودًا لكل عنوان عميل ولكل رابط في الدقيقة: الافتراضي 30 و10، ويُضبطان في الإعدادات > الأمان > الحدود (`dashboard_share.resolve_per_ip_per_min` و`dashboard_share.resolve_per_token_per_min`، صفر = بلا حد). عند التجاوز يعود 429 مع `Retry-After` ولا يُكتب سجل تدقيق. كما صار `dashboard_share_opened` يُسجَّل مرة واحدة كحد أقصى لكل رابط كل 5 دقائق، و`dashboard_share_refused` مرة كل دقيقة؛ ويستمر `open_count` بعدّ كل فتح.
+
+- EN: tighten only (migration 9509). Opening a share link is limited per client address and per link per minute (defaults 30 and 10, Settings > Security > Limits, 0 = no limit). Over the limit the API answers 429 with `Retry-After` and writes no audit row. `dashboard_share_opened` is audited at most once per link per 5 minutes and `dashboard_share_refused` once per link per minute; `open_count` still counts every open.

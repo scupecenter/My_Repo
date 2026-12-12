@@ -364,6 +364,8 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'rate.export_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.import_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
+  { key: 'dashboard_share.resolve_per_ip_per_min', group: 'rates', unit: 'per_minute', default: 30, min: 0, max: 600 },
+  { key: 'dashboard_share.resolve_per_token_per_min', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'registers.custom_max', group: 'registers', unit: 'registers', default: 20, min: 1, max: 100 },
 ];
 const opsLimits: { stored: Record<string, number>; version: number; updated_at: string | null; updated_by: { id: string; display_name: string; employee_id: string | null } | null } =

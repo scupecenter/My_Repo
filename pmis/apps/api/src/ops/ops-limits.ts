@@ -30,6 +30,9 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
   'registers.custom_max': 20,
+  // 9509: opening a dashboard share link, per client address and per link (token hash) per minute; 0 = no limit
+  'dashboard_share.resolve_per_ip_per_min': 30,
+  'dashboard_share.resolve_per_token_per_min': 10,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
