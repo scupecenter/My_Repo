@@ -217,6 +217,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | What's new and short guide | `apps/web/src/content/whatsNew.ts`, `pages/WhatsNew.tsx`, `pages/Guide.tsx`, spec `docs/plans/specs/gap-6-whats-new-and-guide.md` | User menu screens `/whats-new` and `/guide` (EN/AR); a feature adds its own note |
 - 2026-12-03 (no migration, no API): the required-field star (RequiredMark) lands on the Users, Roles, Warehouse item and Assign forms, marking the same fields the server already refuses empty; no rule change. Spec: `docs/plans/specs/required-marks-admin.md`, ops: `docs/ops/required-marks-admin.md`.
 - 2026-12-04 (PR #2810, branch `mobile/table-scroll-wrap`): fix(web): wide tables in custom factors and site compare scroll inside their own box at 390px. Spec: docs/plans/specs/pr-2810-mobile-table-scroll-wrap.md.
+- 2026-12-04 (PR #2167, branch `docs/changelog-approval-claims`): docs(changelog): drop approval and owner-decision attributions. Spec: docs/plans/specs/pr-2167-docs-changelog-approval-claims.md.
 - 2026-12-04 (PR #2662, branch `bk/feat-dash-role-views`): feat(dashboard): loading skeleton (FINAL-D5). Spec: docs/plans/specs/pr-2662-bk-feat-dash-role-views.md.
 - 2026-12-04 (S-5, migration 2771): files and exports limits in Settings.
 - 2026-12-04 (PR #2818, branch `fix/navlink-unglue`): test(nav-layout): unglue the logs.system expect from the catalogue-count comment. Spec: docs/plans/specs/pr-2818-fix-navlink-unglue.md.
