@@ -250,6 +250,7 @@ revoke_single_role:1452_time_tracking:54124977
 revoke_single_role:1541_wh_item_suppliers:c722a332
 revoke_single_role:1621_header_aliases:795698a4
 revoke_single_role:1629_intake_staging:fb5269c8
+revoke_single_role:1844_audit_log_retention:8c2ae0ed
 revoke_single_role:3822_warehouse_lots:1728128a
 revoke_single_role:4245_goals_record_pages:3ce577c1
 revoke_single_role:9152_settings_inheritance:009dac4e
