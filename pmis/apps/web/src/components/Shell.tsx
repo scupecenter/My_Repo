@@ -6,7 +6,7 @@ import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
-import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { BookOpen, Download, GraduationCap, ShieldAlert, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -283,6 +283,7 @@ function ShellFrame() {
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
+        <MfaBanner />
         {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
@@ -393,6 +394,25 @@ function TrainingBanner() {
       <span className="inline-flex items-center gap-2 uppercase tracking-wide"><GraduationCap size={18} aria-hidden />{t('training.label')}</span>
       <span>{text}</span>
       {q.data.can_edit && <Link className="text-sm font-semibold underline" data-testid="training-banner-off" to="/admin/settings/data/training">{t('training.turn_off')}</Link>}
+    </div>
+  );
+}
+
+/**
+ * SUP-40 (decSM1; the server part is migration 1852 and tools/install/reset-two-factor.sh): while a System Admin's own two-factor
+ * is off, a slim banner on every screen says so and links to My Profile, where the two-factor card enrols. Pure UI: it reads the
+ * session and /me and changes nothing. Shown in the user's language; local and M365 sessions alike (the session carries the state).
+ */
+function MfaBanner() {
+  const { t } = useTranslation();
+  const s = useSession();
+  const me = useMe(!!s.data?.authenticated);
+  const tf = s.data?.two_factor;
+  if (!s.data?.authenticated || !isAdmin(me.data) || !tf || tf.enabled) return null;
+  return (
+    <div role="status" aria-live="polite" data-testid="mfa-banner" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-warnText bg-warnSoft px-4 py-1.5 text-center text-sm text-warnText">
+      <span className="inline-flex items-center gap-2 font-semibold"><ShieldAlert size={16} aria-hidden />{t('mfa_banner.title')}</span>
+      <Link className="font-semibold underline" data-testid="mfa-banner-cta" to="/profile">{t('mfa_banner.cta')}</Link>
     </div>
   );
 }
