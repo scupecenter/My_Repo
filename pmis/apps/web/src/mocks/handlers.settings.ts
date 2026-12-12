@@ -222,7 +222,7 @@ export function validateScopeMatch(b: Partial<TeamScopeMatchInput> & Record<stri
     owner.set(n, c.code);
   }
   const seen = new Set<string>();
-  const scopes: { scope: string; exempt: boolean; allowed: string[]; allowed_groups: ('CW' | 'TE')[] }[] = [];
+  const scopes: { scope: string; exempt: boolean; allowed: string[]; allowed_groups: ('CW' | 'TE' | 'AN')[] }[] = [];
   if (!Array.isArray(b.scopes)) errs.push({ path: '/scopes', code: 'required' });
   else b.scopes.forEach((row, i) => {
     const v = typeof row?.scope === 'string' ? row.scope.trim() : '';
@@ -237,8 +237,8 @@ export function validateScopeMatch(b: Partial<TeamScopeMatchInput> & Record<stri
       else allowed.push(c);
     });
     const groups = row?.allowed_groups ?? [];
-    if (!Array.isArray(groups) || groups.some((g) => g !== 'CW' && g !== 'TE')) errs.push({ path: `/scopes/${i}/allowed_groups`, code: 'invalid' });
-    scopes.push({ scope: v, exempt: row?.exempt ?? false, allowed: codes.filter((c) => allowed.includes(c)), allowed_groups: [...new Set(groups)].sort() as ('CW' | 'TE')[] });
+    if (!Array.isArray(groups) || groups.some((g) => g !== 'CW' && g !== 'TE' && g !== 'AN')) errs.push({ path: `/scopes/${i}/allowed_groups`, code: 'invalid' });
+    scopes.push({ scope: v, exempt: row?.exempt ?? false, allowed: codes.filter((c) => allowed.includes(c)), allowed_groups: [...new Set(groups)].sort() as ('CW' | 'TE' | 'AN')[] });
   });
   cat.forEach((c) => { c.is_active = codes.includes(c.code); });
   const ordered = [...codes.map((c) => cat.find((x) => x.code === c)!), ...cat.filter((c) => !codes.includes(c.code))];
@@ -3132,7 +3132,7 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     const { codes, catalogue, scopes } = errs.result;
     if (matchRules({ catalogue, scopes }) !== matchRules({ catalogue: SM().catalogue as Cat[], scopes: SM().scopes.map((s) => ({ ...s, allowed_groups: [...(s.allowed_groups ?? [])].sort() })) }) && !stepUpValid()) return stepUp();
-    C().scopeMatch = { specializations: codes, groups: ['CW', 'TE'], catalogue, scopes, version: SM().version + 1, can_edit: true, updated_at: new Date().toISOString(), updated_by: me() } as TeamScopeMatch;
+    C().scopeMatch = { specializations: codes, groups: ['CW', 'TE', 'AN'], catalogue, scopes, version: SM().version + 1, can_edit: true, updated_at: new Date().toISOString(), updated_by: me() } as TeamScopeMatch;
     save();
     return HttpResponse.json(C().scopeMatch, tag(C().scopeMatch.version));
   }),

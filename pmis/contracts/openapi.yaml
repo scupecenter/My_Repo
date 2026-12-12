@@ -76,6 +76,7 @@ info:
 
     ## Versions
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
+    - 0.15.5156 (2026-12-05, D37; owner answers Q97, Q141, Q143): STA and ST orders are matched to analysis providers (migration 5156, mirror `db/sql/5156_an_analysis_scope_match.sql`). Additive. `SpecializationGroup` gains `AN` (analysis); `GET /settings/team-scope-match` reports `groups` CW, TE, AN; `PUT /settings/team-scope-match` accepts `AN` in `allowed_groups` and in the `groups` of a catalogue entry (up to three). One catalogue code `ANALYSIS` (group AN) is seeded inactive; STA and ST allow the group AN only (unless the admin already set them). For STA and ST the 422 `team_scope_mismatch` detail says the scope needs an analysis specialization. An order without a team is still not checked. No table, column, permission key or grant.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
@@ -35588,12 +35589,13 @@ components:
           items: { type: string, minLength: 1, maxLength: 60 }
         allowed_groups:
           type: array
-          maxItems: 2
+          maxItems: 3
           description: '0.12.9 (Q143): the functional groups whose every specialization may take an order of this scope, including codes added later.'
           items: { $ref: '#/components/schemas/SpecializationGroup' }
     SpecializationGroup:
       type: string
-      enum: [CW, TE]
+      description: 'CW civil works, TE telecom equipment, AN analysis (0.15.5156: STA and ST need an analysis specialization).'
+      enum: [CW, TE, AN]
     TeamSpecialization:
       type: object
       required: [code, label_en]
@@ -35602,7 +35604,7 @@ components:
         label_en: { type: string, minLength: 1, maxLength: 60 }
         label_ar: { type: [string, 'null'], maxLength: 60 }
         group: { anyOf: [{ $ref: '#/components/schemas/SpecializationGroup' }, { type: 'null' }], description: 'Kept for older clients: the first of `groups`, or null. On input `groups` wins when both are sent.' }
-        groups: { type: array, maxItems: 2, uniqueItems: true, items: { $ref: '#/components/schemas/SpecializationGroup' }, description: '0.13.0 (Q292): the functional groups of the specialization (CW, TE, both, or none). A scope that allows a group accepts every active specialization of it.' }
+        groups: { type: array, maxItems: 3, uniqueItems: true, items: { $ref: '#/components/schemas/SpecializationGroup' }, description: '0.13.0 (Q292): the functional groups of the specialization (CW, TE, both, or none). A scope that allows a group accepts every active specialization of it.' }
         aliases: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Other names (an old Master value, a spelling) that resolve to this code.' }
         is_active: { type: boolean, readOnly: true, description: 'false = not a column any more (kept, never deleted).' }
     TeamScopeMatchInput:

@@ -1933,6 +1933,7 @@
     "version": "Version {{version}}",
     "read_only": "Read only: only a System Admin or a delegate of Settings for all regions changes this table.",
     "group": "Group {{group}}",
+    "group_an": "Group AN (analysis)",
     "group_cell": "Every {{group}} specialization may take {{scope}} orders",
     "via_group": "Allowed through the group {{group}}",
     "step_up_note": "A change of who may take an order asks you to confirm your password before it is saved."

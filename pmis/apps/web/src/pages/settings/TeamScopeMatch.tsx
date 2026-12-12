@@ -12,7 +12,7 @@ import { QueryFallback } from '@/components/States';
 type Row = { scope: string; exempt: boolean; allowed: string[]; allowed_groups: SpecializationGroup[] };
 type Spec = TeamSpecialization & { is_new?: boolean };
 type Draft = { specializations: string[]; catalogue: Spec[]; scopes: Row[] };
-const GROUPS: SpecializationGroup[] = ['CW', 'TE'];
+const GROUPS: SpecializationGroup[] = ['CW', 'TE', 'AN'];   // 0.15.5156: AN is the analysis group (STA and ST)
 const norm = (s: string) => s.trim().toLowerCase().replace(/[\s\p{P}]+/gu, '');
 
 /**
@@ -39,8 +39,8 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
   // 0.13.0 (Q292): a specialization may belong to both groups (Dismantle is CW and TE); `group` is only the first one
   const groupsOf = (code: string): SpecializationGroup[] => { const c = spec(code); return c?.groups ?? (c?.group ? [c.group] : []); };
   const label = (code: string) => { const c = spec(code); return (i18n.language === 'ar' && c?.label_ar) || c?.label_en || code; };
-  // columns: CW group first, then TE, then the codes without a group
-  const cols = [...cur.specializations].sort((a, b) => { const r = (c: string) => { const g = groupsOf(c)[0]; return g === 'CW' ? 0 : g === 'TE' ? 1 : 2; }; return r(a) - r(b); });
+  // columns: CW group first, then TE, then AN (analysis), then the codes without a group
+  const cols = [...cur.specializations].sort((a, b) => { const r = (c: string) => { const g = groupsOf(c)[0]; return g === 'CW' ? 0 : g === 'TE' ? 1 : g === 'AN' ? 2 : 3; }; return r(a) - r(b); });
 
   const toggle = (scope: string, code: string, on: boolean) => setDraft({
     ...cur, scopes: cur.scopes.map((s) => (s.scope !== scope ? s : { ...s, allowed: on ? [...s.allowed, code] : s.allowed.filter((x) => x !== code) })),
@@ -75,7 +75,7 @@ export function TeamScopeMatch({ readOnly = false }: { readOnly?: boolean }) {
             <tr>
               <th className="p-2 text-start">{t('scopeMatch.scope')}</th>
               <th className="p-2 text-center">{t('scopeMatch.exempt')}</th>
-              {GROUPS.map((g) => <th key={g} className="p-2 text-center" data-testid={`tsm-group-col-${g}`}>{t('scopeMatch.group', { group: g })}</th>)}
+              {GROUPS.map((g) => <th key={g} className="p-2 text-center" data-testid={`tsm-group-col-${g}`}>{g === 'AN' ? t('scopeMatch.group_an') : t('scopeMatch.group', { group: g })}</th>)}
               {cols.map((code) => (
                 <th key={code} className="p-2 text-center" data-testid={`tsm-col-${code}`}>
                   <span className="inline-flex items-center gap-1">{label(code)}

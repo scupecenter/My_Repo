@@ -25436,8 +25436,11 @@ export interface components {
             /** @description 0.12.9 (Q143): the functional groups whose every specialization may take an order of this scope, including codes added later. */
             allowed_groups?: components["schemas"]["SpecializationGroup"][];
         };
-        /** @enum {string} */
-        SpecializationGroup: "CW" | "TE";
+        /**
+         * @description CW civil works, TE telecom equipment, AN analysis (0.15.5156: STA and ST need an analysis specialization).
+         * @enum {string}
+         */
+        SpecializationGroup: "CW" | "TE" | "AN";
         TeamSpecialization: {
             code: string;
             label_en: string;

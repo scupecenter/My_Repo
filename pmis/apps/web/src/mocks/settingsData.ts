@@ -11,7 +11,7 @@ import { HOLIDAYS } from './holidaysSeed';
 import { byId, uid } from './ids';
 
 /** Q143 (migration 0061): the 8 agreed team specializations and their functional groups. */
-export const SPEC_SEED: { code: string; label_en: string; label_ar: string; group: 'CW' | 'TE' | null; groups: ('CW' | 'TE')[] }[] = [
+export const SPEC_SEED: { code: string; label_en: string; label_ar: string; group: 'CW' | 'TE' | 'AN' | null; groups: ('CW' | 'TE' | 'AN')[] }[] = [
   { code: 'TOWER_RT', label_en: 'Tower RT', label_ar: 'برج سطح', group: 'CW', groups: ['CW'] }, { code: 'TOWER_GF', label_en: 'Tower GF', label_ar: 'برج أرضي', group: 'CW', groups: ['CW'] },
   { code: 'ADAPTION', label_en: 'Adaption', label_ar: 'تهيئة الموقع', group: 'CW', groups: ['CW'] }, { code: 'TE', label_en: 'TE', label_ar: 'تركيب المعدات', group: 'TE', groups: ['TE'] },
   { code: 'DISMANTLE', label_en: 'Dismantle', label_ar: 'تفكيك', group: 'CW', groups: ['CW', 'TE'] }, { code: 'GECOL', label_en: 'GECOL', label_ar: 'كهرباء GECOL', group: null, groups: [] },
@@ -124,13 +124,14 @@ export function initCfg() {
     // Q97 seed of migration 0043 as converted by 0061 (P4b, Q143, Q144): the 8 catalogue codes, the old column CW as the group CW, HLC takes a Fiber team.
     scopeMatch: {
       specializations: SPEC_SEED.map((s) => s.code),
-      groups: ['CW', 'TE'],
-      catalogue: SPEC_SEED.map((s) => ({ ...s, aliases: [], is_active: true })),
+      groups: ['CW', 'TE', 'AN'],
+      // 0.15.5156 (D37): the analysis specialization is seeded inactive, as the migration does
+      catalogue: [...SPEC_SEED.map((s) => ({ ...s, aliases: [], is_active: true })), { code: 'ANALYSIS', label_en: 'Analysis provider', label_ar: 'جهة التحليل', group: 'AN' as const, groups: ['AN' as const], aliases: [], is_active: false }],
       scopes: [
         { scope: 'CW', exempt: false, allowed: [], allowed_groups: ['CW'] }, { scope: 'Tower Erection', exempt: false, allowed: [], allowed_groups: ['CW'] },
         { scope: 'Site Adaption', exempt: false, allowed: [], allowed_groups: ['CW'] }, { scope: 'TE Installation', exempt: false, allowed: ['TE'], allowed_groups: [] },
         { scope: 'CW Dismantle', exempt: false, allowed: ['DISMANTLE'], allowed_groups: ['CW'] }, { scope: 'TE Dismantle', exempt: false, allowed: ['TE', 'DISMANTLE'], allowed_groups: ['CW'] },
-        { scope: 'STA', exempt: false, allowed: [], allowed_groups: [] }, { scope: 'ST', exempt: false, allowed: [], allowed_groups: [] },
+        { scope: 'STA', exempt: false, allowed: [], allowed_groups: ['AN'] }, { scope: 'ST', exempt: false, allowed: [], allowed_groups: ['AN'] },
         { scope: 'GECOL', exempt: false, allowed: ['GECOL'], allowed_groups: ['CW'] }, { scope: 'HLC', exempt: true, allowed: ['FIBER'], allowed_groups: [] },
       ],
       version: 2, can_edit: true, updated_at: '2026-11-04T08:00:00Z', updated_by: null,

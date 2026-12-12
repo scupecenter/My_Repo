@@ -52,6 +52,38 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
     expect(cell('TE Installation', 'GECOL').checked).toBe(false);
   });
 
+  it('0.15.5156 (D37): the analysis group AN is a column, STA and ST allow it by default, and the inactive analysis specialization comes back by its name', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    settings();
+    await screen.findByTestId('tsm-grid');
+    expect(screen.getByTestId('tsm-group-col-AN')).toHaveTextContent('Group AN (analysis)');
+    expect(group('STA', 'AN').checked).toBe(true);
+    expect(group('ST', 'AN').checked).toBe(true);
+    expect(group('STA', 'CW').checked).toBe(false);
+    expect(group('STA', 'TE').checked).toBe(false);
+    expect(group('CW', 'AN').checked).toBe(false);
+    expect(screen.queryByTestId('tsm-col-ANALYSIS')).toBeNull();   // seeded inactive
+    await u.type(screen.getByTestId('tsm-new-spec'), 'Analysis provider');
+    await u.click(screen.getByTestId('tsm-add-spec'));
+    expect(screen.getByTestId('tsm-col-ANALYSIS')).toHaveTextContent('AN');
+    expect(cell('STA', 'ANALYSIS')).toBeChecked();                 // through the group AN
+    expect(cell('STA', 'ANALYSIS')).toBeDisabled();
+    expect(cell('CW', 'ANALYSIS').checked).toBe(false);
+    await u.click(screen.getByTestId('tsm-save'));
+    await u.type(await screen.findByTestId('tsm-dialog-reason'), 'Analysis providers take STA and ST orders');
+    await api.post('/__mock/step-up', {});
+    await u.click(screen.getByTestId('tsm-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('tsm-version')).toHaveTextContent('Version 3'));
+    const saved = await api.get<TeamScopeMatch>('/settings/team-scope-match');
+    expect(saved.groups).toEqual(['CW', 'TE', 'AN']);
+    expect(saved.specializations).toContain('ANALYSIS');
+    expect(saved.catalogue?.find((c) => c.code === 'ANALYSIS')).toMatchObject({ is_active: true, groups: ['AN'] });
+    expect(saved.scopes.find((s) => s.scope === 'STA')!.allowed_groups).toEqual(['AN']);
+    expect(validateScopeMatch({ specializations: ['TE'], scopes: [{ scope: 'STA', exempt: false, allowed: [], allowed_groups: ['AN'] }] }, saved.catalogue as never)).toHaveLength(0);
+    expect(validateScopeMatch({ specializations: ['TE'], scopes: [{ scope: 'STA', exempt: false, allowed: [], allowed_groups: ['XX' as never] }] }, saved.catalogue as never).map((e) => e.code)).toEqual(['invalid']);
+  });
+
   it('saves a ticked cell, a group and a new specialization with a reason; the change of eligibility asks for the step-up first', async () => {
     await signIn('pm');
     const u = userEvent.setup();
@@ -71,7 +103,7 @@ describe('team / scope match (Q97, Q143, Q144)', () => {
     const saved = await api.get<TeamScopeMatch>('/settings/team-scope-match');
     expect(saved.specializations).toEqual([...SPEC_SEED.map((s) => s.code), 'CIVIL']);
     expect(saved.scopes.find((s) => s.scope === 'STA')!.allowed).toEqual(['SURVEY']);
-    expect(saved.scopes.find((s) => s.scope === 'ST')!.allowed_groups).toEqual(['CW']);
+    expect(saved.scopes.find((s) => s.scope === 'ST')!.allowed_groups).toEqual(['AN', 'CW']);   // the seed AN stays, CW is ticked
     expect(saved.scopes.find((s) => s.scope === 'Tower Erection')!.allowed).toEqual(['CIVIL']);
   });
 
