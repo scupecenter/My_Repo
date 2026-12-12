@@ -213,7 +213,7 @@ BEGIN
   def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   IF position('legal_holds' IN def) = 0 THEN
     IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the anchor was not found'; END IF;
-    def := replace(def, anchor, 'IF EXISTS (SELECT 1 FROM public.legal_holds h WHERE h.released_at IS NULL) THEN
+    def := replace(def, anchor, 'IF p_execute AND EXISTS (SELECT 1 FROM public.legal_holds h WHERE h.released_at IS NULL) THEN
       RAISE EXCEPTION ''reset-project-data: a legal hold is active; release every legal hold in Settings > Documents > Legal holds first''
         USING ERRCODE = ''object_in_use'';
     END IF;
