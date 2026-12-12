@@ -123,11 +123,9 @@ export function OutboundSettings() {
                   <button className="btn" aria-label={t("outbound.edit")} data-testid={`outbound-edit-${d.id}`} onClick={() => openDest(d)}>
                     {t("outbound.edit")}
                   </button>
-                  {isChannelKind(d.kind) && (
-                    <button className="btn" aria-label={`${t("outbound.test")}: ${d.label}`} data-testid={`outbound-test-${d.id}`} disabled={!d.active} onClick={() => setDlg({ t: "test", dest: d })}>
-                      {t("outbound.test")}
-                    </button>
-                  )}
+                  <button className="btn" aria-label={`${t("outbound.test")}: ${d.label}`} data-testid={`outbound-test-${d.id}`} disabled={!d.active} onClick={() => setDlg({ t: "test", dest: d })}>
+                    {t("outbound.test")}
+                  </button>
                   <button className="btn" aria-label={t("outbound.archive")} data-testid={`outbound-archive-${d.id}`} onClick={() => setDlg({ t: "archive", dest: d })}>
                     {t("outbound.archive")}
                   </button>

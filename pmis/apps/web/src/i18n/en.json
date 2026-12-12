@@ -7331,7 +7331,12 @@
     "event_record_rejected": "Record rejected",
     "event_gate_passed": "Gate passed",
     "registers": "Registers (empty means all)",
-    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
+    "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system.",
+    "whatsapp_template_title": "Approved template (outside the 24 hour window)",
+    "whatsapp_template_note": "A business-started WhatsApp message outside the 24 hour window needs an approved template. Enter its name and language; both empty sends plain text.",
+    "whatsapp_template_name": "Approved template name",
+    "whatsapp_template_language": "Template language",
+    "whatsapp_template_error": "Enter the template name (lower-case, digits, underscore) and language together, for example en, ar or en_US."
   },
   "curveSource": {
     "title": "Progress curve source",

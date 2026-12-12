@@ -60,6 +60,21 @@ describe("whatsapp", () => {
   });
 });
 
+describe("whatsapp approved template (migration 9626)", () => {
+  it("sends a template message with name, language and the text as first body parameter when configured", async () => {
+    const calls: Call[] = [];
+    const a = createAdapters(stub(200, { messages: [{ id: "wamid.2" }] }, calls)).whatsapp;
+    const r = await a.send({ to: "+218910000000", text: "Task assigned\nhttps://example/tasks/1", key: "k" },
+      { sender: "1234567890", templates: { approved_template_name: "task_notice", approved_template_language: "ar" } }, "T".repeat(30));
+    expect(r).toMatchObject({ ok: true, id: "wamid.2" });
+    expect(JSON.parse(calls[0]!.init.body)).toEqual({
+      messaging_product: "whatsapp", to: "218910000000", type: "template",
+      template: { name: "task_notice", language: { code: "ar" },
+        components: [{ type: "body", parameters: [{ type: "text", text: "Task assigned https://example/tasks/1" }] }] },
+    });
+  });
+});
+
 describe("sms", () => {
   it("posts a form with basic authentication from ACCOUNT:TOKEN", async () => {
     const calls: Call[] = [];

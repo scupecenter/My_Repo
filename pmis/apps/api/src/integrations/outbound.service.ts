@@ -481,7 +481,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
         secret = decryptSecret(this.key(), `outbound-channel:${d.channel}`, d.secret_enc).toString("utf8");
       }
       const text = renderMessage(d.templates, d.payload, this.config.appBaseUrl, adapter.maxText);
-      return await adapter.send({ to: d.target, text, key: d.id }, { sender: d.sender }, secret);
+      return await adapter.send({ to: d.target, text, key: d.id }, { sender: d.sender, templates: d.templates }, secret);
     } catch (e) {
       return { ok: false, retry: true, error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "send failed" };
     }

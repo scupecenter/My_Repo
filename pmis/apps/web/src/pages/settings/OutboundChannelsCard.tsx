@@ -38,6 +38,8 @@ export function OutboundChannelsCard() {
   const [tplDefault, setTplDefault] = useState("");
   const [tplKinds, setTplKinds] = useState<Record<string, string>>({});
   const [addKind, setAddKind] = useState("");
+  const [tplName, setTplName] = useState("");
+  const [tplLang, setTplLang] = useState("");
   const open = (c: OutboundChannel) => {
     setCh(c);
     setEnabled(c.enabled);
@@ -48,7 +50,9 @@ export function OutboundChannelsCard() {
     setAttempts(String(c.max_attempts));
     setBackoff(c.backoff_minutes.join(", "));
     setTplDefault(c.templates.default ?? "");
-    setTplKinds(Object.fromEntries(Object.entries(c.templates).filter(([k]) => k !== "default")));
+    setTplKinds(Object.fromEntries(Object.entries(c.templates).filter(([k]) => k !== "default" && k !== "approved_template_name" && k !== "approved_template_language")));
+    setTplName(c.templates.approved_template_name ?? "");
+    setTplLang(c.templates.approved_template_language ?? "");
     setAddKind("");
   };
   const close = () => setCh(null);
@@ -59,9 +63,14 @@ export function OutboundChannelsCard() {
   const bad = !Number.isInteger(attemptsN) || attemptsN < 1 || attemptsN > 8 || backoffN.length === 0 || backoffN.length > 8;
   const needKey = !!ch && enabled && ch.channel !== "mock" && !keyAfter;
   const needSender = !!ch && enabled && personal && !sender.trim();
+  const tplPairBad = ch?.channel === "whatsapp" && (!!tplName.trim() !== !!tplLang.trim()
+    || (tplName.trim() !== "" && !/^[a-z0-9_]{1,512}$/.test(tplName.trim()))
+    || (tplLang.trim() !== "" && !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(tplLang.trim())));
   const templates = (): Record<string, string> => ({
     ...(tplDefault.trim() ? { default: tplDefault } : {}),
     ...Object.fromEntries(Object.entries(tplKinds).filter(([, v]) => v.trim())),
+    ...(ch?.channel === "whatsapp" && tplName.trim() && tplLang.trim()
+      ? { approved_template_name: tplName.trim(), approved_template_language: tplLang.trim() } : {}),
   });
   return (
     <section className="space-y-2 rounded-md border border-line p-3 text-sm" data-testid="outbound-channels">
@@ -95,7 +104,7 @@ export function OutboundChannelsCard() {
           testid="outbound-channel-dialog"
           title={t("outbound.channel_dialog", { name: t(`outbound.channel_${ch.channel}`) })}
           busy={save.isPending}
-          disabled={bad || needKey || needSender}
+          disabled={bad || needKey || needSender || tplPairBad}
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) =>
             save.mutate(
@@ -162,6 +171,19 @@ export function OutboundChannelsCard() {
                 <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-channel-backoff" value={backoff} onChange={(e) => setBackoff(e.target.value)} />
               </label>
             </div>
+            {ch.channel === "whatsapp" && (
+              <fieldset className="space-y-2" data-testid="outbound-whatsapp-approved-template">
+                <legend className="text-sm font-semibold">{t("outbound.whatsapp_template_title")}</legend>
+                <p className="text-xs text-mute">{t("outbound.whatsapp_template_note")}</p>
+                <label className="block text-sm">{t("outbound.whatsapp_template_name")}
+                  <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-whatsapp-template-name" value={tplName} maxLength={512} onChange={(e) => setTplName(e.target.value)} />
+                </label>
+                <label className="block text-sm">{t("outbound.whatsapp_template_language")}
+                  <input className="input mt-1 w-full" dir="ltr" data-testid="outbound-whatsapp-template-language" value={tplLang} maxLength={10} placeholder="en" onChange={(e) => setTplLang(e.target.value)} />
+                </label>
+                {tplPairBad && <p className="text-xs text-danger" data-testid="outbound-whatsapp-template-error">{t("outbound.whatsapp_template_error")}</p>}
+              </fieldset>
+            )}
             <fieldset className="space-y-2">
               <legend className="text-sm font-semibold">{t("outbound.channel_templates")}</legend>
               <p className="text-xs text-mute">{t("outbound.channel_template_hint", { limit: LIMIT[ch.channel] })}</p>

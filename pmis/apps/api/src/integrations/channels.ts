@@ -15,6 +15,8 @@ export interface SendInput {
 }
 export interface ChannelSettings {
   sender: string;
+  /** the channel templates; WhatsApp also carries approved_template_name/language for outside the 24 hour window */
+  templates?: Record<string, unknown>;
 }
 export interface SendResult {
   ok: boolean;
@@ -78,7 +80,9 @@ export function telegramAdapter(fetchFn: FetchLike): ProviderAdapter {
 }
 
 /** WhatsApp business cloud API: a text message from the sender id (phone number id) of the account. The key is the access token. A business-started message outside the
- *  24 hour window needs an approved template of the owner's account; this adapter sends plain text. */
+ *  24 hour window needs an approved template of the owner's account: when the settings carry
+ *  approved_template_name and approved_template_language, a template message is sent instead (the rendered
+ *  text as the first body parameter); otherwise plain text. */
 export function whatsappAdapter(fetchFn: FetchLike): ProviderAdapter {
   return {
     channel: "whatsapp",
@@ -87,11 +91,18 @@ export function whatsappAdapter(fetchFn: FetchLike): ProviderAdapter {
     async send(m, cfg, secret) {
       if (!/^[0-9]{5,30}$/.test(cfg.sender)) return { ok: false, retry: false, error: "sender not set" };
       const to = m.to.replace(/^\+/, "");
+      const tplName = typeof cfg.templates?.approved_template_name === "string" ? cfg.templates.approved_template_name : "";
+      const tplLang = typeof cfg.templates?.approved_template_language === "string" ? cfg.templates.approved_template_language : "";
+      const body = tplName && tplLang
+        ? { messaging_product: "whatsapp", to, type: "template",
+            template: { name: tplName, language: { code: tplLang },
+              components: [{ type: "body", parameters: [{ type: "text", text: m.text.replace(/\s+/g, " ").slice(0, 1024) }] }] } }
+        : { messaging_product: "whatsapp", to, type: "text", text: { body: m.text } };
       const r = await post(
         fetchFn,
         `https://graph.facebook.com/v20.0/${cfg.sender}/messages`,
         { "content-type": "application/json", authorization: `Bearer ${secret}` },
-        JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: m.text } }),
+        JSON.stringify(body),
       );
       if ("error" in r) return { ok: false, retry: true, error: r.error };
       const c = classify(r.http);
