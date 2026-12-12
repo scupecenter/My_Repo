@@ -8,6 +8,7 @@ import { useBulkConfirm } from '@/components/BulkConfirm';
 import { useDelegations } from '@/api/admin';
 import { permittedNavItems } from '@/lib/visibleNav';
 import type { ApprovalItem } from '@/api/types';
+import { EntityRelated } from '@/components/EntityRelated';
 import { Holders } from '@/components/HolderChip';
 import { LayoutPanel } from '@/components/LayoutPanel';
 import { PersonTag } from '@/components/PersonTag';
@@ -199,6 +200,7 @@ function Detail({ item, onAct, onReject, busy }: { item: ApprovalItem; onAct: (i
         <div className="font-semibold">{t('approvals.documents', { count: item.documents_summary?.length ?? tk.slots_filled ?? 0 })}</div>
         <ul data-testid="approval-docs">{item.documents_summary?.map((s) => <li key={s.slot_id} className="mono py-1">{s.name} <span className="chip bg-waitBg text-waitInk">{s.status}</span> <span className="text-mute">×{s.file_count}</span></li>)}</ul>
       </div>
+      <div className="px-4"><EntityRelated kind="task" id={tk.id} /></div>
       <div className="flex gap-2 p-4">
         <button className="btn btn-danger ms-auto" data-testid="approval-reject" onClick={onReject} disabled={busy}><Undo2 size={16} />{t('approvals.reject')}</button>
         <button className="btn btn-primary" data-testid={op === 'approve' ? 'approval-approve' : 'approval-pass'} onClick={() => onAct(item, op)} disabled={busy}><Check size={16} />{t(op === 'approve' ? 'approvals.approve' : 'approvals.pass')}</button>
