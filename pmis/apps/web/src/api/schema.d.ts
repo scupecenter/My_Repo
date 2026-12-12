@@ -32133,7 +32133,7 @@ export interface components {
         DocumentsQcSettingsPut: components["schemas"]["WithReason"] & {
             new_version_inherit?: boolean;
             exif_tolerance_hours?: number;
-            photo_geofence_m?: number;
+            geofence_radius_m?: number;
             require_in_app_camera?: boolean;
         };
         SnagPhoto: {
