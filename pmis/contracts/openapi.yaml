@@ -75,6 +75,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.2550 (2026-12-02): N-131 photo timelapse (migration 2550, mirror `db/sql/2550_media_timelapse.sql`). Additive: `GET /media/timelapse` (`getMediaTimelapse`) lists the frames of one site from the Media gallery's own items; `GET`/`PUT /media/timelapse/settings` (`getMediaTimelapseSettings`, `setMediaTimelapseSettings`) read and save the setting `media.timelapse` (OFF by default). The write is a System Admin or a delegate of `settings` edit for all regions, with a reason, step-up and If-Match, and one audit row `media_timelapse_update`. No new table, permission key or policy.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -14580,6 +14581,69 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /media/timelapse/settings:
+    get:
+      tags: [media]
+      operationId: getMediaTimelapseSettings
+      summary: The photo timelapse settings (0.15.2550)
+      description: Every signed-in user may read them. `enabled` is false until a System Admin switches the timelapse on. `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+      x-db-path: media_timelapse_state
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaTimelapseSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [media]
+      operationId: setMediaTimelapseSettings
+      summary: Set the photo timelapse settings (reason, step-up, If-Match, audited) (0.15.2550)
+      description: A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and invalid values are 422; saving the same values is 409. One audit row `media_timelapse_update`.
+      x-step-up: true
+      x-db-path: admin_set_media_timelapse
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaTimelapseSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaTimelapseSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /media/timelapse:
+    get:
+      tags: [media]
+      operationId: getMediaTimelapse
+      summary: The photo timelapse of one site (0.15.2550)
+      description: "A read-only view over the Media gallery (`GET /media/items`): the same items and the same visibility. Frames are in the order the photos were taken (the file's own date, else the upload time), one frame per day, week or month (the setting `group_by`), the last photo of the group; `count` is the number of photos in the group. At most `max_frames` frames (the first and the last are always kept). While the setting is off, or the gallery is off, `enabled` is false and `frames` is empty. Looks at the newest 3000 photos of the site; `truncated` is true when frames were left out. `uploaded_from` and `uploaded_to` narrow by upload day, as in the gallery."
+      x-db-path: media_timelapse_state
+      parameters:
+      - {name: site_id, in: query, required: true, schema: {type: string, format: uuid}}
+      - {name: uploaded_from, in: query, schema: {type: string, format: date}}
+      - {name: uploaded_to, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The frames, oldest first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaTimelapse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /media/geo/status:
     get:
       tags: [media]
@@ -39156,6 +39220,52 @@ components:
             height_px: { type: [integer, 'null'] }
             distance_m: { type: [integer, 'null'], description: 'Metres from the photo to the site.' }
             far: { type: [boolean, 'null'], description: 'distance_m over the setting max_distance_m; null without a distance.' }
+    MediaTimelapseSettingsInput:
+      type: object
+      required: [enabled, group_by, max_frames, include_snag_photos, frame_ms, reason]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        group_by: { type: string, enum: [day, week, month] }
+        max_frames: { type: integer, minimum: 10, maximum: 200 }
+        include_snag_photos: { type: boolean }
+        frame_ms: { type: integer, minimum: 300, maximum: 5000 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    MediaTimelapseSettings:
+      type: object
+      description: '0.15.2550. Setting `media.timelapse` (migration 2550). `enabled` is false by default.'
+      required: [enabled, group_by, max_frames, include_snag_photos, frame_ms, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        group_by: { type: string, enum: [day, week, month] }
+        max_frames: { type: integer }
+        include_snag_photos: { type: boolean }
+        frame_ms: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [object, 'null'] }
+        version: { type: integer }
+        can_edit: { type: boolean }
+    MediaTimelapse:
+      type: object
+      description: '0.15.2550. The frames of one site, oldest first.'
+      required: [enabled, group_by, max_frames, frame_ms, total_photos, truncated, frames]
+      properties:
+        enabled: { type: boolean }
+        group_by: { type: string, enum: [day, week, month] }
+        max_frames: { type: integer }
+        frame_ms: { type: integer }
+        total_photos: { type: integer }
+        truncated: { type: boolean }
+        frames:
+          type: array
+          items:
+            type: object
+            required: [period, taken_at, count, item]
+            properties:
+              period: { type: string, format: date, description: 'First day of the group (the day, the Monday of the week, or the first of the month; UTC).' }
+              taken_at: { type: string, format: date-time }
+              count: { type: integer }
+              item: { $ref: '#/components/schemas/MediaItem' }
     MediaGeoSettingsInput:
       type: object
       required: [enabled, max_distance_m, flag_missing, panorama, panorama_min_ratio, panorama_min_width_px, drone_makes, reason]

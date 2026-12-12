@@ -658,6 +658,10 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/media/geo/settings'],
   ['get', '/media/geo/status'],
   ['post', '/media/geo/scan'],
+  // Contract 0.15.2550 (migration 2550; apps/api: media): the photo timelapse of one site and its setting.
+  ['get', '/media/timelapse'],
+  ['get', '/media/timelapse/settings'],
+  ['put', '/media/timelapse/settings'],
   // Contract 0.15.531: export of a selection from the gallery (apps/api: media; migration 0471).
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],

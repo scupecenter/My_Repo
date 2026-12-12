@@ -1,16 +1,19 @@
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { useLibraryForms } from '@/api/library';
+import { useTimelapseSettings } from '@/api/media';
 
 /** The three pages of the Library: Forms (generate and print), Templates (create, edit and approve; only for who may configure) and Archive. */
 export function LibraryTabs() {
   const { t } = useTranslation();
   const forms = useLibraryForms();
+  const tl = useTimelapseSettings(); // N-131: the Timelapse tab shows only while the setting is on
   const tabs = [
     { to: '/library/forms', key: 'forms', show: true },
     { to: '/library/templates', key: 'templates', show: !!forms.data?.can_configure },
     { to: '/library/archive', key: 'archive', show: true },
     { to: '/library/media', key: 'media', show: true },
+    { to: '/library/timelapse', key: 'timelapse', show: tl.data?.enabled === true },
     { to: '/library/knowledge', key: 'knowledge', show: true },
   ].filter((x) => x.show);
   return (

@@ -261,6 +261,8 @@ import { MediaAnnotationsController } from './media/media-annotations.controller
 import { MediaAnnotationsService } from './media/media-annotations.service';
 import { MediaGeoController } from './media/geo.controller';
 import { GeoService } from './media/geo.service';
+import { TimelapseController } from './media/timelapse.controller';
+import { TimelapseService } from './media/timelapse.service';
 import { MediaExportService } from './media/media-export.service';
 import { SettingsScreensController } from './settings/settings-screens.controller';
 import { SettingsScreensService } from './settings/settings-screens.service';
@@ -421,6 +423,7 @@ GuestAccessController,
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
       MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
+      TimelapseController, // 0.15.2550 (own line)
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
       DashboardTabActivitiesController, // 0.15.1220 (own line)
@@ -510,6 +513,7 @@ GuestAccessService,
       MediaService, // 0.15.292
       MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
+      TimelapseService, // 0.15.2550 (own line)
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
       DashboardTabActivitiesService, // 0.15.1220 (own line)

@@ -752,6 +752,14 @@ const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = 
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
 // N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
+/** N-131 photo timelapse (contract 0.15.2550): the setting media.timelapse, OFF by default. The frames come from the same two demo photos for any site. */
+let tlState = { version: 0, enabled: false, group_by: 'day' as 'day' | 'week' | 'month', max_frames: 60, include_snag_photos: true, frame_ms: 900, updated_at: null as string | null, updated_by: null as null };
+const tlView = () => ({ ...tlState, can_edit: isAdmin() });
+const tlItem = (id: string, at: string) => ({
+  kind: 'snag_photo', id, uploaded_at: at, uploaded_by: 'u1', state: 'current', version: null, slot_status: null, snag_status: 'open', mime_type: 'image/jpeg', name: null, size_bytes: 1000, shot_type: null,
+  type: { code: 'S1', name_en: 'Cable snag', name_ar: 'ملاحظة كابل', kind: 'photo' }, site: null, media_kind: 'photo', geo: null, link: { kind: 'site', site_id: null }, has_thumbnail: false, download_url: `/files/${id}/download`,
+});
+
 
 /** 0.15.5073 (FT-32 PART 2): the App Marketplace approval workflow and the release records. State persists across tests of one file; the seeded rows belong to other people. */
 type MpaReq = { id: string; card_key: string; action: string; release_id: string | null; requested_by: string; requester_name: string; note: string | null; status: string; created_at: string; expires_at: string; decided_by: string | null; decider_name: string | null; decided_at: string | null; decision_reason: string | null; applied_by: string | null; applier_name: string | null; applied_at: string | null; row_version: number };
@@ -786,6 +794,33 @@ const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
 export const settingsHandlers = [
+  // ------------------------------------------------------------------ photo timelapse (contract 0.15.2550, N-131)
+  http.get(`${B}/media/timelapse/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(tlView(), tag(tlState.version)); }),
+  http.put(`${B}/media/timelapse/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, tlState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: boolean; group_by?: string; max_frames?: number; include_snag_photos?: boolean; frame_ms?: number; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (typeof b.include_snag_photos !== 'boolean') errs.push({ path: '/include_snag_photos', code: 'invalid' });
+    if (!['day', 'week', 'month'].includes(String(b.group_by))) errs.push({ path: '/group_by', code: 'invalid' });
+    if (!Number.isInteger(b.max_frames) || b.max_frames! < 10 || b.max_frames! > 200) errs.push({ path: '/max_frames', code: 'invalid' });
+    if (!Number.isInteger(b.frame_ms) || b.frame_ms! < 300 || b.frame_ms! > 5000) errs.push({ path: '/frame_ms', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    tlState = { ...tlState, version: tlState.version + 1, enabled: b.enabled!, group_by: b.group_by as 'day' | 'week' | 'month', max_frames: b.max_frames!, include_snag_photos: b.include_snag_photos!, frame_ms: b.frame_ms!, updated_at: new Date().toISOString() };
+    return HttpResponse.json(tlView(), tag(tlState.version));
+  }),
+  http.get(`${B}/media/timelapse`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const site = new URL(request.url).searchParams.get('site_id');
+    if (!site) return fields({ path: '/site_id', code: 'invalid' });
+    const base = { enabled: tlState.enabled, group_by: tlState.group_by, max_frames: tlState.max_frames, frame_ms: tlState.frame_ms };
+    if (!tlState.enabled) return HttpResponse.json({ ...base, total_photos: 0, truncated: false, frames: [] });
+    const frames = [['2026-11-01', 2], ['2026-11-10', 1], ['2026-11-20', 3]].map(([d, n], k) => ({ period: String(d), taken_at: `${String(d)}T09:00:00Z`, count: Number(n), item: tlItem(`tl-${k}`, `${String(d)}T09:00:00Z`) }));
+    return HttpResponse.json({ ...base, total_photos: 6, truncated: false, frames });
+  }),
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
