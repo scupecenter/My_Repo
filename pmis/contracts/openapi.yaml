@@ -9928,13 +9928,13 @@ paths:
       operationId: getRuleFires
       summary: The recent fires of one rule
       description: |
-        0.15.3950 (migration 3950): System Admin or admin.settings. Only alert rules (`alert_rule`, one row per period and target) and link triggers (`link_trigger`, one row per proposal) keep a log; any other kind is a 422.
+        0.15.3950 (migration 3950): System Admin or admin.settings. Only alert rules (`alert_rule`, one row per period and target), automation flows (`automation_flow`, one row per period and target) and link triggers (`link_trigger`, one row per proposal) keep a log; any other kind is a 422.
       x-db-path: rules_fire_log
       parameters:
       - name: kind
         in: path
         required: true
-        schema: {type: string, enum: [alert_rule, link_trigger]}
+        schema: {type: string, enum: [alert_rule, automation_flow, link_trigger]}
       - name: id
         in: path
         required: true
@@ -35675,7 +35675,7 @@ components:
         version: { type: integer }
     RuleKind:
       type: string
-      enum: [alert_rule, link_trigger, link_fill, task_source, scenario_rule, template_task_rule, contractor_rules, need_rule, scope_flag, phase_gate, notification_policy, company_score]
+      enum: [alert_rule, automation_flow, link_trigger, link_fill, task_source, scenario_rule, template_task_rule, contractor_rules, need_rule, scope_flag, phase_gate, notification_policy, company_score]
     RuleItem:
       type: object
       required: [kind, ref, rule_key, title_en, title_ar, scope, enabled, last_fired_at, last_edited_at, edited_by, editor_path, has_fire_log]
@@ -35722,7 +35722,7 @@ components:
       type: object
       required: [kind, ref, items]
       properties:
-        kind: {type: string, enum: [alert_rule, link_trigger]}
+        kind: {type: string, enum: [alert_rule, automation_flow, link_trigger]}
         ref: {type: string, format: uuid}
         items:
           type: array

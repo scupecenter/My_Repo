@@ -6255,7 +6255,7 @@ export interface paths {
         };
         /**
          * The recent fires of one rule
-         * @description 0.15.3950 (migration 3950): System Admin or admin.settings. Only alert rules (`alert_rule`, one row per period and target) and link triggers (`link_trigger`, one row per proposal) keep a log; any other kind is a 422.
+         * @description 0.15.3950 (migration 3950): System Admin or admin.settings. Only alert rules (`alert_rule`, one row per period and target), automation flows (`automation_flow`, one row per period and target) and link triggers (`link_trigger`, one row per proposal) keep a log; any other kind is a 422.
          */
         get: operations["getRuleFires"];
         put?: never;
@@ -25858,7 +25858,7 @@ export interface components {
             version: number;
         };
         /** @enum {string} */
-        RuleKind: "alert_rule" | "link_trigger" | "link_fill" | "task_source" | "scenario_rule" | "template_task_rule" | "contractor_rules" | "need_rule" | "scope_flag" | "phase_gate" | "notification_policy" | "company_score";
+        RuleKind: "alert_rule" | "automation_flow" | "link_trigger" | "link_fill" | "task_source" | "scenario_rule" | "template_task_rule" | "contractor_rules" | "need_rule" | "scope_flag" | "phase_gate" | "notification_policy" | "company_score";
         RuleItem: {
             kind: components["schemas"]["RuleKind"];
             ref: string;
@@ -25895,7 +25895,7 @@ export interface components {
         };
         RuleFiresResponse: {
             /** @enum {string} */
-            kind: "alert_rule" | "link_trigger";
+            kind: "alert_rule" | "automation_flow" | "link_trigger";
             /** Format: uuid */
             ref: string;
             items: {
@@ -45724,7 +45724,7 @@ export interface operations {
             };
             header?: never;
             path: {
-                kind: "alert_rule" | "link_trigger";
+                kind: "alert_rule" | "automation_flow" | "link_trigger";
                 id: string;
             };
             cookie?: never;
