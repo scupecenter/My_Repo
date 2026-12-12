@@ -2143,7 +2143,11 @@
     "cat_system": "System",
     "locked": "Mandatory: cannot be switched off",
     "admins_only": "System Admins only",
-    "sensitive_note": "Changing a security or system row, or the rate cap, needs step-up and a System Admin acting without delegation."
+    "sensitive_note": "Changing a security or system row, or the rate cap, needs step-up and a System Admin acting without delegation.",
+    "ch_sms": "SMS",
+    "ch_whatsapp": "WhatsApp",
+    "ch_telegram": "Telegram",
+    "ch_web_push": "Web push"
   },
   "ret": {
     "title": "Log retention",
@@ -10249,7 +10253,15 @@
     "k_task_rejected": "Task rejected",
     "k_mention": "Mention",
     "org_keep": "Keep held-notice history (days)",
-    "org_dedupe_note": "The dedupe window drops the same unread notice (same person, type, title and link) sent again inside it."
+    "org_dedupe_note": "The dedupe window drops the same unread notice (same person, type, title and link) sent again inside it.",
+    "digest_hour": "Digest hour",
+    "digest_weekday": "Weekly digest day",
+    "digest_org": "Organisation setting",
+    "qs_hour": "Channel digest hour",
+    "qs_weekday": "Channel digest weekday",
+    "qs_channels": "Channel digest channels",
+    "phone_telegram": "Telegram",
+    "phone_web_push": "Web push"
   },
   "calFeed": {
     "title": "My calendar feed",

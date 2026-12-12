@@ -9,14 +9,17 @@ import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
 
-const typeChoice = z.object({ in_app: z.boolean().optional(), email: z.boolean().optional() }).strict();
+const typeChoice = z.object({ in_app: z.boolean().optional(), email: z.boolean().optional(), sms: z.boolean().optional(), whatsapp: z.boolean().optional(), telegram: z.boolean().optional(), web_push: z.boolean().optional() }).strict();
 const prefsSchema = z
   .object({
     types: z.record(z.string().min(1).max(80), typeChoice).optional(),
     /** channels the person does not want on their own phone (N-063): whatsapp, sms */
-    channel_optout: z.array(z.enum(['whatsapp', 'sms'])).max(2).optional(),
+    channel_optout: z.array(z.enum(['whatsapp', 'sms', 'telegram', 'web_push'])).max(4).optional(),
     /** the personal digest choice (FINAL-T5): default, daily, weekly, off */
     digest_frequency: z.enum(['default', 'daily', 'weekly', 'off']).optional(),
+    /** personal digest schedule (9625): hour 0-23 and weekly weekday 0-6; null = the organisation policy */
+    digest_hour: z.number().int().min(0).max(23).nullable().optional(),
+    digest_weekday: z.number().int().min(0).max(6).nullable().optional(),
     dnd: z
       .object({
         enabled: z.boolean().optional(),
@@ -41,7 +44,14 @@ const orgSchema = z
   .strict();
 
 const quietSchema = z
-  .object({ quiet_summary: z.boolean().optional(), channel_digest: z.boolean().optional(), reason: z.string().min(3).max(500) })
+  .object({
+    quiet_summary: z.boolean().optional(), channel_digest: z.boolean().optional(),
+    channel_digest_hour: z.number().int().min(0).max(23).optional(),
+    channel_digest_weekday: z.number().int().min(0).max(6).optional(),
+    channel_digest_channels: z.array(z.enum(['sms', 'whatsapp', 'telegram', 'web_push'])).max(4).optional(),
+    reason: z.string().min(3).max(500),
+  })
+  .strict()
 const escSchema = z
   .object({
     steps: z
@@ -94,6 +104,9 @@ export class NotificationPersonalService {
     const optout = b.channel_optout === undefined ? null : `{${b.channel_optout.join(',')}}`;
     if (optout !== null) await this.run<unknown>(Prisma.sql`SELECT notif_my_channel_optout_set(${optout}::text[]) AS r`);
     if (b.digest_frequency !== undefined) await this.run<unknown>(Prisma.sql`SELECT notif_my_digest_set(${b.digest_frequency}::text) AS r`);
+    if (b.digest_hour !== undefined || b.digest_weekday !== undefined) {
+      await this.run<unknown>(Prisma.sql`SELECT notif_my_digest_schedule_set(${b.digest_hour ?? null}::integer, ${b.digest_weekday ?? null}::integer) AS r`);
+    }
     return this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
   }
 

@@ -459,3 +459,40 @@ describe("quiet-time summary and channel digest (contract 0.15.1011)", () => {
     }
   });
 });
+
+describe("personal channel choices and digest schedule (migration 9625)", () => {
+  it("notif_user_channel_off honours per-type off and the widened opt-out, never a mandatory kind", async () => {
+    const u = await makeUser(db, { status: "active" });
+    await db.query(
+      `INSERT INTO notification_user_prefs (user_id, types, channel_optout, digest_hour, digest_weekday)
+       VALUES ($1, '{"task_rejected": {"in_app": true, "email": true, "sms": false, "whatsapp": false, "telegram": false, "web_push": false}}'::jsonb,
+               ARRAY['telegram'], 9, 2)
+       ON CONFLICT (user_id) DO UPDATE SET types = EXCLUDED.types, channel_optout = EXCLUDED.channel_optout,
+         digest_hour = EXCLUDED.digest_hour, digest_weekday = EXCLUDED.digest_weekday`,
+      [u.id],
+    );
+    const off = async (kind: string, ch: string) =>
+      (await db.query(`SELECT notif_user_channel_off($1, $2, $3) AS o`, [u.id, kind, ch])).rows[0].o as boolean;
+    expect(await off("task_rejected", "sms")).toBe(true);
+    expect(await off("task_rejected", "whatsapp")).toBe(true);
+    expect(await off("task_rejected", "web_push")).toBe(true);
+    expect(await off("task_rejected", "email")).toBe(false);
+    expect(await off("task_assigned", "telegram")).toBe(true); // global opt-out
+    expect(await off("security_alert", "sms")).toBe(false); // mandatory
+    const due = async (kind: string, at: string) =>
+      (await db.query(`SELECT notif_digest_due_for($1, $2, $3::timestamptz) AS o`, [u.id, kind, at])).rows[0].o as boolean;
+    // 2026-12-15 is a Tuesday (dow 2); personal hour 9, weekday 2, org timezone Africa/Tripoli (UTC+2)
+    expect(await due("weekly", "2026-12-15T08:00:00Z")).toBe(true);
+    expect(await due("weekly", "2026-12-15T06:00:00Z")).toBe(false);
+    expect(await due("weekly", "2026-12-16T08:00:00Z")).toBe(false);
+    expect(await due("daily", "2026-12-16T08:00:00Z")).toBe(true);
+  });
+
+  it("the channel-digest setting carries hour, weekday and channels with today's defaults", async () => {
+    const def = (await db.query(`SELECT pg_get_functiondef('public.notif_quiet_summary_get()'::regprocedure) AS d`)).rows[0].d as string;
+    expect(def).toContain("channel_digest_hour");
+    expect(def).toContain("channel_digest_channels");
+    const claim = (await db.query(`SELECT pg_get_functiondef('public.outbound_claim_channels(integer)'::regprocedure) AS d`)).rows[0].d as string;
+    expect(claim).toContain("notif_user_channel_off");
+  });
+});

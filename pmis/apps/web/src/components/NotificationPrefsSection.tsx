@@ -15,9 +15,12 @@ const hhmm = (m: number): string => `${String(Math.floor(m / 60)).padStart(2, '0
 const minutes = (v: string): number => { const [h, m] = v.split(':').map(Number); return (h ?? 0) * 60 + (m ?? 0); };
 const dayName = (d: number, lang: string): string => new Intl.DateTimeFormat(lang, { weekday: 'short', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, 0, 7 + d)));
 
-type Draft = { types: Record<string, { in_app: boolean; email: boolean }>; dnd: { enabled: boolean; start: string; end: string; days: number[]; timezone: string } };
+type PrefCh = 'in_app' | 'email' | 'sms' | 'whatsapp' | 'telegram' | 'web_push';
+const PREF_CHANNELS: PrefCh[] = ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push'];
+const ALL_ON: Record<PrefCh, boolean> = { in_app: true, email: true, sms: true, whatsapp: true, telegram: true, web_push: true };
+type Draft = { types: Record<string, Record<PrefCh, boolean>>; dnd: { enabled: boolean; start: string; end: string; days: number[]; timezone: string } };
 const fromPrefs = (p: NotificationPrefs): Draft => ({
-  types: Object.fromEntries(p.types.map((x) => [x.code, { in_app: x.in_app, email: x.email }])),
+  types: Object.fromEntries(p.types.map((x) => [x.code, { in_app: x.in_app, email: x.email, sms: x.sms ?? true, whatsapp: x.whatsapp ?? true, telegram: x.telegram ?? true, web_push: x.web_push ?? true }])),
   dnd: { enabled: p.dnd.enabled, start: hhmm(p.dnd.start), end: hhmm(p.dnd.end), days: p.dnd.days, timezone: p.dnd.timezone ?? '' },
 });
 
@@ -48,11 +51,11 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const groups = [...new Set(p.types.map((x) => x.category))];
   const body = () => ({
-    types: Object.fromEntries(p.types.filter((x) => !x.mandatory).map((x) => [x.code, draft.types[x.code] ?? { in_app: true, email: true }])),
+    types: Object.fromEntries(p.types.filter((x) => !x.mandatory).map((x) => [x.code, draft.types[x.code] ?? ALL_ON])),
     dnd: { enabled: draft.dnd.enabled, start: minutes(draft.dnd.start), end: minutes(draft.dnd.end), days: draft.dnd.days, timezone: draft.dnd.timezone === '' ? null : draft.dnd.timezone },
   });
   const doSave = (done?: (ok: boolean) => void) => save.mutate({ version: p.version, body: body() }, { onSuccess: () => { toast(t('profile.saved')); done?.(true); }, onError: () => done?.(false) });
-  const setCh = (code: string, ch: 'in_app' | 'email', v: boolean) => setDraft({ ...draft, types: { ...draft.types, [code]: { ...(draft.types[code] ?? { in_app: true, email: true }), [ch]: v } } });
+  const setCh = (code: string, ch: PrefCh, v: boolean) => setDraft({ ...draft, types: { ...draft.types, [code]: { ...(draft.types[code] ?? ALL_ON), [ch]: v } } });
   const setDnd = (patch: Partial<Draft['dnd']>) => setDraft({ ...draft, dnd: { ...draft.dnd, ...patch } });
   const hold = (hours: number | 'tomorrow') => {
     const d = new Date();
@@ -71,14 +74,14 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
 
       <div className="overflow-x-auto">
         <table className="w-full text-sm" data-testid="npp-types">
-          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th><th className="p-2">{t('np.ch_in_app')}</th><th className="p-2">{t('np.ch_email')}</th></tr></thead>
+          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th>{PREF_CHANNELS.map((ch) => <th key={ch} className="p-2">{t(`np.ch_${ch}`)}</th>)}</tr></thead>
           <tbody>
             {groups.map((g) => (
               <PrefGroup key={g} title={t(`np.cat_${g}`)}>
                 {p.types.filter((x) => x.category === g).map((x) => (
                   <tr key={x.code} className="border-t border-line" data-testid={`npp-row-${x.code}`}>
                     <td className="p-2">{ar ? x.label_ar : x.label_en}{x.mandatory && <span className="ms-2 text-xs text-mute">{t('np.locked')}</span>}</td>
-                    {(['in_app', 'email'] as const).map((ch) => (
+                    {PREF_CHANNELS.map((ch) => (
                       <td key={ch} className="p-2 text-center">
                         <input type="checkbox" aria-label={`${ar ? x.label_ar : x.label_en} ${t(`np.ch_${ch}`)}`} data-testid={`npp-ch-${x.code}-${ch}`} disabled={off || x.mandatory}
                           checked={x.mandatory ? true : (draft.types[x.code]?.[ch] ?? true)} onChange={(e) => setCh(x.code, ch, e.target.checked)} />
@@ -126,6 +129,22 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
           onChange={(e) => save.mutate({ version: p.version, body: { digest_frequency: e.target.value as DigestFrequency } }, { onSuccess: () => toast(t('profile.saved')) })}>
           {(['default', 'daily', 'weekly', 'off'] as const).map((v) => <option key={v} value={v}>{t(`npp.digest_${v}`)}</option>)}
         </select>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm">{t('npp.digest_hour')}
+            <select className="input mt-1 block" data-testid="npp-digest-hour" value={p.digest_hour ?? ''}
+              onChange={(e) => save.mutate({ version: p.version, body: { digest_hour: e.target.value === '' ? null : Number(e.target.value), digest_weekday: p.digest_weekday ?? null } }, { onSuccess: () => toast(t('profile.saved')) })}>
+              <option value="">{t('npp.digest_org')}</option>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+            </select>
+          </label>
+          <label className="text-sm">{t('npp.digest_weekday')}
+            <select className="input mt-1 block" data-testid="npp-digest-weekday" value={p.digest_weekday ?? ''}
+              onChange={(e) => save.mutate({ version: p.version, body: { digest_hour: p.digest_hour ?? null, digest_weekday: e.target.value === '' ? null : Number(e.target.value) } }, { onSuccess: () => toast(t('profile.saved')) })}>
+              <option value="">{t('npp.digest_org')}</option>
+              {[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{dayName(d, i18n.language)}</option>)}
+            </select>
+          </label>
+        </div>
       </fieldset>
 
       <div className="space-y-2" data-testid="npp-snooze">
@@ -164,5 +183,5 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
 }
 
 function PrefGroup({ title, children }: { title: string; children: React.ReactNode }) {
-  return (<><tr className="bg-card2"><td colSpan={3} className="p-2 text-xs font-bold text-mute">{title}</td></tr>{children}</>);
+  return (<><tr className="bg-card2"><td colSpan={7} className="p-2 text-xs font-bold text-mute">{title}</td></tr>{children}</>);
 }

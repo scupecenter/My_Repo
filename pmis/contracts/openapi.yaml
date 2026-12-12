@@ -79,6 +79,7 @@ info:
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
     - 0.15.1421 (2026-12-01): G-2 follow-ups of the Acceptance Tests register (migration 1421, mirror `db/sql/1421_acceptance_followups.sql`). Additive, every part off by default. The interface features setting gains the section `acceptance`. A saved acceptance test with result Fail opens a QC snag (when the switch and the snag type are set). `GET /reports/contractor-performance` items gain the optional `acceptance` (first-time pass rate) only when its switch is on. No other operation changes.
     - 0.15.1503 (2026-12-01): free text to Settings lists (FINAL-S3, migration 1503, mirror `db/sql/1503_free_text_to_lists.sql`). Additive, no route and no schema change. `lessons_learned.applied_to` and `warehouse.exit_reason` become open lists (another value is still accepted as typed with the `list_other` warning), `warehouse.exit_kind` an open list seeded with its three kinds (repaired, written_off, returned_to_supplier; the record keeps the wording the exit document writes, Q270; the API enum and stock rules are unchanged). Lists: LessonAppliedTo, WarehouseExitReason, WarehouseExitKind, editable in Settings > Lists. Spec `docs/plans/specs/free-text-lists.md`.
+    - 0.15.9625 (2026-12-12): complete personal channel choices and digest schedule (migration 9625). Additive. Per-type sms/whatsapp/telegram/web_push choices and a four-channel opt-out on `GET/PUT /me/notification-prefs`, personal digest_hour/digest_weekday, and channel_digest_hour/weekday/channels on the quiet-summary setting. Defaults keep today's behaviour; nothing is activated.
     - 0.15.3815 (2026-12-01): quiet-time summary and channel digest (FINAL-T5 (c), migration 3815, mirror `db/sql/1983_notification_quiet_summary.sql`). Additive. `GET/PUT /admin/notification-quiet-summary` (System Admin, audited, reason required, `If-Match`): two switches, both off by default. No permission change; in-app notice and the person's own channels only, no mail.
     - 0.15.3814 (2026-12-01): send to the recipient (N-063, migration 3814, mirror `db/sql/3814_notification_to_recipient.sql`). Additive. `OutboundChannel.to_recipient` (admin switch, whatsapp and sms only, default false) and `OutboundChannelInput.to_recipient` (optional); `NotificationPrefs.channel_optout` and `recipient_channels`, and `channel_optout` on `PUT /me/notification-prefs`. The number is the phone on the user profile and is never returned. No new endpoint, no permission change.
     - 0.15.3813 (2026-12-01): notification delivery foundation (N-063, migration 3813, mirror `db/sql/3813_notification_channels.sql`). Additive. Four new endpoints under `/settings/integrations/outbound`: `GET channels`, `PUT channels/{key}`, `POST destinations/{id}/test`, `POST deliveries/{id}/requeue`. A destination `kind` also accepts whatsapp, sms, telegram and mock; `OutboundDelivery` gains channel, provider_message_id and held_since. Every channel is off by default and the provider key is write-only (`has_key` only). `admin.settings`, a reason, audited. No permission change.
@@ -717,6 +718,8 @@ paths:
               additionalProperties: false
               properties:
                 digest_frequency: { type: string, enum: [default, daily, weekly, off] }
+                digest_hour: { type: [integer, 'null'], minimum: 0, maximum: 23, description: 'Personal digest hour (0.15.9625); null = organisation policy.' }
+                digest_weekday: { type: [integer, 'null'], minimum: 0, maximum: 6, description: 'Personal weekly digest weekday (0.15.9625); null = organisation setting.' }
                 types:
                   type: object
                   additionalProperties:
@@ -725,10 +728,14 @@ paths:
                     properties:
                       in_app: { type: boolean }
                       email: { type: boolean }
+                      sms: { type: boolean }
+                      whatsapp: { type: boolean }
+                      telegram: { type: boolean }
+                      web_push: { type: boolean }
                 channel_optout:
                   type: array
-                  maxItems: 2
-                  items: { type: string, enum: [whatsapp, sms] }
+                  maxItems: 4
+                  items: { type: string, enum: [whatsapp, sms, telegram, web_push] }
                   description: Channels the person does not want on their own phone (0.15.1008).
                 dnd:
                   type: object
@@ -29105,6 +29112,8 @@ components:
       properties:
         version: { type: integer }
         digest_frequency: { type: string, enum: [default, daily, weekly, off], description: 'default keeps the daily digest and the weekly summary (0.15.1009).' }
+        digest_hour: { type: [integer, 'null'], description: 'Personal digest hour (0.15.9625); null = organisation policy.' }
+        digest_weekday: { type: [integer, 'null'], description: 'Personal weekly digest weekday (0.15.9625).' }
         types:
           type: array
           items:
@@ -29117,6 +29126,10 @@ components:
               mandatory: { type: boolean }
               in_app: { type: boolean }
               email: { type: boolean }
+              sms: { type: boolean }
+              whatsapp: { type: boolean }
+              telegram: { type: boolean }
+              web_push: { type: boolean }
         dnd:
           type: object
           required: [enabled, start, end, days, effective_timezone]
@@ -29129,7 +29142,7 @@ components:
             effective_timezone: { type: string }
         snooze_until: { type: [string, 'null'], format: date-time }
         quiet_now: { type: boolean }
-        channel_optout: { type: array, items: { type: string, enum: [whatsapp, sms] } }
+        channel_optout: { type: array, items: { type: string, enum: [whatsapp, sms, telegram, web_push] } }
         recipient_channels: { type: array, items: { type: string, enum: [whatsapp, sms] }, description: 'Channels the organisation sends to the recipient on.' }
         org:
           type: object
@@ -29144,6 +29157,9 @@ components:
         version: { type: integer }
         quiet_summary: { type: boolean }
         channel_digest: { type: boolean }
+        channel_digest_hour: { type: integer, minimum: 0, maximum: 23 }
+        channel_digest_weekday: { type: integer, minimum: 0, maximum: 6 }
+        channel_digest_channels: { type: array, items: { type: string, enum: [sms, whatsapp, telegram, web_push] } }
     NotificationEscalation:
       type: object
       required: [version, steps]
