@@ -35,6 +35,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.3621 (2026-12-02): G-14, handover package auto-generation (migration 3621, mirror `db/sql/3621_handover_autogen.sql`). Additive; the setting `handover.autogen` is OFF by default. `GET`/`PUT /settings/handover-autogen` (rules per approved Library form template: on task_close or movement_posted, streams CW and TE; System Admin or an all-regions settings delegate, reason, If-Match, audited), `GET /library/handover/{site_id}` (the generated documents of a site with origin and edit state) and `PUT /library/generated/{doc_id}/edit` (a manual edit that the automatic run never rewrites). No new table and no permission key.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
@@ -22993,6 +22994,113 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/handover-autogen:
+    get:
+      tags: [library]
+      operationId: getHandoverAutogen
+      summary: The handover package auto-generation setting (handover.autogen) with the state of each rule
+      description: |
+        0.15.3621. `settings` view. `enabled` (default false); `since` is the moment the switch last went on (nothing older is generated); each rule shows `template_status` (approved, draft, retired or missing; only approved templates generate), `pending` and `generated`.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HandoverAutogen'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [library]
+      operationId: setHandoverAutogen
+      summary: Switch the auto-generation and set its rules (reason, If-Match, audited)
+      description: |
+        0.15.3621. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. One rule per template; `on` is task_close or movement_posted; `streams` is CW and/or TE; `kinds` (movement_posted only) is issue, receipt, return (default issue and receipt).
+      x-db-path: admin_set_handover_autogen
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/HandoverAutogenInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HandoverAutogen'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /library/handover/{site_id}:
+    parameters:
+    - name: site_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    get:
+      tags: [library]
+      operationId: getHandoverPackage
+      summary: The generated documents of a site (the handover package), with origin and edit state
+      description: |
+        0.15.3621. Any signed-in user for a site in their regions (404 otherwise).
+      x-db-path: handover_package_json
+      responses:
+        '200':
+          description: The package.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/HandoverPackage'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /library/generated/{doc_id}/edit:
+    parameters:
+    - name: doc_id
+      in: path
+      required: true
+      schema: {type: string, format: uuid}
+    put:
+      tags: [library]
+      operationId: editGeneratedDocument
+      summary: Edit a generated copy by hand (kept; the automatic run never rewrites it)
+      description: |
+        0.15.3621. A System Admin, a delegate of `document_types` edit for all regions, or the L1 holder of the task. A reason. The html goes through the same allow-list as a template. The first sha256 is kept as `original_sha256`; the edit is audited. A voided document cannot be edited.
+      x-db-path: handover_doc_edit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [html, reason]
+              properties:
+                html: {type: string, minLength: 1, maxLength: 8000000}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, number, edit_count, sha256]
+                properties:
+                  id: {type: string, format: uuid}
+                  number: {type: string}
+                  edit_count: {type: integer}
+                  sha256: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /library/archive:
     get:
       tags: [library]
@@ -29785,6 +29893,65 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    HandoverAutogenRule:
+      type: object
+      required: [template_code, on, streams]
+      properties:
+        template_code: {type: string}
+        on: {type: string, enum: [task_close, movement_posted]}
+        streams: {type: array, items: {type: string, enum: [CW, TE]}}
+        kinds: {type: array, items: {type: string, enum: [issue, receipt, return]}}
+    HandoverAutogenRuleState:
+      allOf:
+      - {$ref: '#/components/schemas/HandoverAutogenRule'}
+      - type: object
+        required: [template_status, pending, generated]
+        properties:
+          template_status: {type: string, enum: [approved, draft, retired, missing]}
+          pending: {type: integer}
+          generated: {type: integer}
+    HandoverAutogen:
+      type: object
+      required: [enabled, rules, version, can_edit]
+      properties:
+        enabled: {type: boolean, description: Default false.}
+        since: {type: [string, 'null'], format: date-time}
+        rules: {type: array, items: {$ref: '#/components/schemas/HandoverAutogenRuleState'}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, description: The ETag value.}
+        can_edit: {type: boolean}
+    HandoverAutogenInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, rules, reason]
+      properties:
+        enabled: {type: boolean}
+        rules: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/HandoverAutogenRule'}}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    HandoverPackage:
+      type: object
+      required: [site_id, site_code, items]
+      properties:
+        site_id: {type: string, format: uuid}
+        site_code: {type: string}
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, number, template_code, name_en, status, origin, edit_count, generated_at, has_file]
+            properties:
+              id: {type: string, format: uuid}
+              number: {type: string}
+              template_code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              status: {type: string, enum: [generated, voided]}
+              origin: {type: string, enum: [manual, auto]}
+              edit_count: {type: integer}
+              edited_at: {type: [string, 'null'], format: date-time}
+              generated_at: {type: string, format: date-time}
+              has_file: {type: boolean}
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]

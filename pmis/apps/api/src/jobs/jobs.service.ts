@@ -4,6 +4,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { HandoverService } from '../library/handover.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { jobEnabled } from './job-gate';
 
@@ -92,6 +93,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly handover: HandoverService,
   ) {}
 
   get enabled(): boolean {
@@ -231,6 +233,10 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
     const escalated = await this.slaEscalations();
     if (escalated > 0) result.slaEscalations = escalated;
+    // 3621 (G-14): the handover packages of tasks closed and movements posted since the switch went on (setting handover.autogen, OFF by default)
+    const made = await this.handover.runAutogen();
+    if (made === null) this.log.warn('handover auto-generation failed');
+    else if (made > 0) result.handoverDocs = made;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;

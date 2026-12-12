@@ -14964,6 +14964,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/handover-autogen": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The handover package auto-generation setting (handover.autogen) with the state of each rule
+         * @description 0.15.3621. `settings` view. `enabled` (default false); `since` is the moment the switch last went on (nothing older is generated); each rule shows `template_status` (approved, draft, retired or missing; only approved templates generate), `pending` and `generated`.
+         */
+        get: operations["getHandoverAutogen"];
+        /**
+         * Switch the auto-generation and set its rules (reason, If-Match, audited)
+         * @description 0.15.3621. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). A reason and If-Match. One rule per template; `on` is task_close or movement_posted; `streams` is CW and/or TE; `kinds` (movement_posted only) is issue, receipt, return (default issue and receipt).
+         */
+        put: operations["setHandoverAutogen"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/handover/{site_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The generated documents of a site (the handover package), with origin and edit state
+         * @description 0.15.3621. Any signed-in user for a site in their regions (404 otherwise).
+         */
+        get: operations["getHandoverPackage"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/library/generated/{doc_id}/edit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit a generated copy by hand (kept; the automatic run never rewrites it)
+         * @description 0.15.3621. A System Admin, a delegate of `document_types` edit for all regions, or the L1 holder of the task. A reason. The html goes through the same allow-list as a template. The first sha256 is kept as `original_sha256`; the edit is audited. A voided document cannot be edited.
+         */
+        put: operations["editGeneratedDocument"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/library/archive": {
         parameters: {
             query?: never;
@@ -19449,6 +19517,60 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        HandoverAutogenRule: {
+            template_code: string;
+            /** @enum {string} */
+            on: "task_close" | "movement_posted";
+            streams: ("CW" | "TE")[];
+            kinds?: ("issue" | "receipt" | "return")[];
+        };
+        HandoverAutogenRuleState: components["schemas"]["HandoverAutogenRule"] & {
+            /** @enum {string} */
+            template_status: "approved" | "draft" | "retired" | "missing";
+            pending: number;
+            generated: number;
+        };
+        HandoverAutogen: {
+            /** @description Default false. */
+            enabled: boolean;
+            /** Format: date-time */
+            since?: string | null;
+            rules: components["schemas"]["HandoverAutogenRuleState"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        HandoverAutogenInput: {
+            enabled: boolean;
+            rules: components["schemas"]["HandoverAutogenRule"][];
+            reason: string;
+        };
+        HandoverPackage: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            items: {
+                /** Format: uuid */
+                id: string;
+                number: string;
+                template_code: string;
+                name_en: string;
+                name_ar?: string | null;
+                /** @enum {string} */
+                status: "generated" | "voided";
+                /** @enum {string} */
+                origin: "manual" | "auto";
+                edit_count: number;
+                /** Format: date-time */
+                edited_at?: string | null;
+                /** Format: date-time */
+                generated_at: string;
+                has_file: boolean;
+            }[];
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -62196,6 +62318,126 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getHandoverAutogen: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverAutogen"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setHandoverAutogen: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["HandoverAutogenInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverAutogen"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getHandoverPackage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The package. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HandoverPackage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    editGeneratedDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                doc_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    html: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        number: string;
+                        edit_count: number;
+                        sha256: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, Navigate, Outlet, Route, Routes, useLocation } from 'react-router-dom';
 import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
+import { HandoverAutogenCard } from './HandoverAutogenCard';
 import { FormTemplates } from './FormTemplates';
 import { WebPushSettings } from './WebPushSettings';
 import { WikiPagesSettings } from './WikiPagesSettings';
@@ -416,7 +417,7 @@ export function SettingsRoutes() {
           <Route index element={<Navigate to="types" replace />} />
           <Route path="types" element={<DocumentLibrary />} />
           <Route path="library" element={<LegacyRedirect to="documents/types" />} />
-          <Route path="forms" element={<FormTemplates />} />
+          <Route path="forms" element={<><FormTemplates /><HandoverAutogenCard /></>} />
           <Route path="archive" element={<ArchiveSettings />} />
           <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
           <Route path="pages" element={<WikiPagesSettings />} />
