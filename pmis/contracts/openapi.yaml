@@ -9053,6 +9053,100 @@ paths:
               schema: {$ref: '#/components/schemas/ExportScheduleList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+
+  /reports/alerts/settings:
+    get:
+      operationId: getInstantAlertSettings
+      summary: Instant alert settings
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Instant alert settings, content: { application/json: { schema: { $ref: '#/components/schemas/InstantAlertsSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      operationId: setInstantAlertSettings
+      summary: Set instant alert settings
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { $ref: '#/components/parameters/IfMatch' } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/InstantAlertsSettingsInput' } } } }
+      responses:
+        '200': { description: Instant alert settings, content: { application/json: { schema: { $ref: '#/components/schemas/InstantAlertsSettings' } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+  /reports/alerts/stream:
+    get:
+      operationId: streamInstantAlerts
+      summary: Live stream of open instant alerts
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Server-sent event stream of open instant alerts }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/open:
+    get:
+      operationId: listOpenAlerts
+      summary: Open instant alerts
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      responses:
+        '200': { description: Open instant alerts, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/OpenAlert' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/hits:
+    get:
+      operationId: listAlertHits
+      summary: Instant alert hits of one report
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: reportKey, in: query, required: true, schema: { type: string } }, { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200 } } ]
+      responses:
+        '200': { description: Instant alert hits, content: { application/json: { schema: { type: object, properties: { items: { type: array, items: { $ref: '#/components/schemas/InstantAlertHit' } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/{alertKey}/evaluate:
+    post:
+      operationId: evaluateAlert
+      summary: Evaluate one instant alert
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: alertKey, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AlertEvaluateInput' } } } }
+      responses:
+        '200': { description: Evaluation result, content: { application/json: { schema: { type: object, properties: { alert_key: { type: string }, status: { type: string }, hit_id: { type: string, nullable: true }, note: { type: string, nullable: true } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/{alertKey}/mute:
+    post:
+      operationId: muteAlert
+      summary: Mute one instant alert until a time
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: alertKey, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AlertMuteInput' } } } }
+      responses:
+        '200': { description: Mute result, content: { application/json: { schema: { type: object, properties: { alert_key: { type: string }, status: { type: string }, muted_until: { type: string, format: date-time, nullable: true } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/{alertKey}/subscribe:
+    post:
+      operationId: subscribeAlert
+      summary: Subscribe to one instant alert
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: alertKey, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AlertSubscribeInput' } } } }
+      responses:
+        '200': { description: Subscription result, content: { application/json: { schema: { type: object, properties: { alert_key: { type: string }, user_id: { type: string }, subscribed: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /reports/alerts/{alertKey}/unsubscribe:
+    post:
+      operationId: unsubscribeAlert
+      summary: Unsubscribe from one instant alert
+      tags: [Reports]
+      security: [ { sessionAuth: [] } ]
+      parameters: [ { name: alertKey, in: path, required: true, schema: { type: string } } ]
+      requestBody: { required: true, content: { application/json: { schema: { $ref: '#/components/schemas/AlertSubscribeInput' } } } }
+      responses:
+        '200': { description: Unsubscription result, content: { application/json: { schema: { type: object, properties: { alert_key: { type: string }, user_id: { type: string }, subscribed: { type: boolean } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /exports/master:
     post:
       tags: [exports]
@@ -30440,6 +30534,109 @@ components:
       required: [items]
       properties:
         items: { type: array, items: { $ref: '#/components/schemas/ExportSchedule' } }
+
+    InstantAlertHit:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        alert_key: { type: string }
+        value: { type: object }
+        status: { type: string, enum: [active, pending, muted, throttled, rate_limited] }
+        recipients: { type: array, items: { type: string, format: uuid } }
+        evaluated_at: { type: string, format: date-time }
+        muted_until: { type: string, format: date-time, nullable: true }
+        note: { type: string, nullable: true }
+    OpenAlert:
+      type: object
+      properties:
+        alert_key: { type: string }
+        report_key: { type: string }
+        status: { type: string }
+        evaluated_at: { type: string, format: date-time }
+        muted_until: { type: string, format: date-time, nullable: true }
+    InstantAlertsSettings:
+      type: object
+      properties:
+        version: { type: integer }
+        enabled: { type: boolean }
+        rate_limit_per_recipient_per_hour: { type: integer }
+        default_dwell_seconds: { type: integer }
+        default_cooldown_seconds: { type: integer }
+        updated_at: { type: string, format: date-time, nullable: true }
+        updated_by: { type: string, format: uuid, nullable: true }
+    InstantAlertsSettingsInput:
+      type: object
+      required: [enabled, rate_limit_per_recipient_per_hour, default_dwell_seconds, default_cooldown_seconds, reason]
+      properties:
+        enabled: { type: boolean }
+        rate_limit_per_recipient_per_hour: { type: integer, minimum: 1, maximum: 100 }
+        default_dwell_seconds: { type: integer, minimum: 0, maximum: 3600 }
+        default_cooldown_seconds: { type: integer, minimum: 0, maximum: 86400 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    AlertEvaluateInput:
+      type: object
+      required: [report_key, title]
+      properties:
+        report_key: { type: string }
+        value: { type: object }
+        title: { type: string, maxLength: 200 }
+        dwell_seconds: { type: integer, minimum: 0, maximum: 3600 }
+        cooldown_seconds: { type: integer, minimum: 0, maximum: 86400 }
+    AlertMuteInput:
+      type: object
+      required: [until, reason]
+      properties:
+        until: { type: string, format: date-time }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    AlertSubscribeInput:
+      type: object
+      required: [report_key]
+      properties:
+        report_key: { type: string }
+    ChannelSendInput:
+      type: object
+      required: [channel, report_key, recipient_key, body]
+      properties:
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        report_key: { type: string, maxLength: 120 }
+        recipient_key: { type: string, maxLength: 200 }
+        body: { type: string, maxLength: 2000 }
+    ChannelTestInput:
+      type: object
+      required: [channel, target]
+      properties:
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        target: { type: string, maxLength: 200 }
+    ChannelMarkInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [sent, failed] }
+        error: { type: string, maxLength: 500 }
+    ChannelDelivery:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        recipient_key: { type: string }
+        kind: { type: string }
+        status: { type: string, enum: [pending, sent, failed] }
+        error: { type: string, nullable: true }
+        created_at: { type: string, format: date-time }
+        sent_at: { type: string, format: date-time, nullable: true }
+    ChannelPref:
+      type: object
+      properties:
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        target: { type: string }
+        enabled: { type: boolean }
+    ChannelPrefInput:
+      type: object
+      required: [channel, target]
+      properties:
+        channel: { type: string, enum: [slack, teams, whatsapp] }
+        target: { type: string, maxLength: 200 }
+        enabled: { type: boolean }
     MySession:
       type: object
       required: [session_id, signed_in_at, last_activity_at, ip, device, auth_method, is_current]

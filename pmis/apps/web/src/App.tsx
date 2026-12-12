@@ -41,6 +41,7 @@ import { CompanyPage } from '@/pages/CompanyPage';
 import { RegisterBatch } from '@/pages/RegisterBatch';
 import { DataHubPage } from '@/pages/DataHub';
 import { ReportBuilderPage } from '@/pages/ReportBuilder';
+import { ReportAlertsPage } from '@/pages/ReportAlerts';
 import { FinanceHubPage } from '@/pages/FinanceHub';
 import { CustomRegistersHub } from './pages/CustomRegistersHub';
 import { TemplatesPage } from '@/pages/Templates';
@@ -168,6 +169,7 @@ function staffRoutes() {
         <Route path="companies" element={<Companies />} />
         <Route path="companies/:id" element={<CompanyPage />} />
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
+        <Route path="reports/alerts" element={<ReportAlertsPage />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
