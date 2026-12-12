@@ -10,8 +10,11 @@ let db: Pg;
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
+  // Attachments link only while the messaging switch is on (the 8056 union-door check); the 4256-era flow predates it.
+  await db.query(`UPDATE settings SET value = jsonb_build_object('enabled', true), updated_at = now() WHERE key = 'messaging.features'`);
 });
 afterAll(async () => {
+  await db.query(`UPDATE settings SET value = jsonb_build_object('enabled', false), updated_at = now() WHERE key = 'messaging.features'`);
   await app.close();
   await db.end();
 });
@@ -91,9 +94,10 @@ describe('FT-10 chat attachments', () => {
     expect(dl.status).toBe(200);
     expect(dl.headers['content-type']).toBe('application/pdf');
     expect((await t.strangerApi.call('get', `/messages/threads/${id}/attachments/${attId}`)).status).toBe(404);
-    // the same file cannot be linked to a second message
+    // the same file cannot be linked to a second message: the claim door refuses it (2100 check_violation -> 422; the
+    // 4256-era link door silently skipped it - the refusal is the tighten-only contract)
     const r2 = await t.empApi.call('post', `/messages/threads/${id}/replies`, { body: 'Again.', attachment_ids: [attId] });
-    expect(r2.body.replies[0].attachments).toEqual([]);
+    expect(r2.status).toBe(422);
   });
 
   it('stages a file with no thread yet and links it to the first message on start', async () => {

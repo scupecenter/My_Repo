@@ -1,0 +1,205 @@
+import { useState } from "react";
+import { useTranslation } from "react-i18next";
+import {
+  previewInbound,
+  useAddInboundKey,
+  useArchiveInboundSource,
+  useInbound,
+  useInboundRequests,
+  useRetryInboundRequest,
+  useRevokeInboundKey,
+  useSaveInboundSource,
+  type InboundSource,
+} from "@/api/inbound";
+import { useOutbound } from "@/api/outbound";
+import { errText, FormDialog } from "@/components/FormDialog";
+import { QueryFallback } from "@/components/States";
+import { useToast } from "@/components/Toast";
+
+type Dlg =
+  | { t: "source"; src: InboundSource | null }
+  | { t: "key"; src: InboundSource }
+  | { t: "secret"; keyId: string; secret: string }
+  | { t: "revoke"; keyId: string }
+  | { t: "archive"; src: InboundSource }
+  | { t: "retry"; id: string }
+  | { t: "flip"; src: InboundSource; over: Partial<InboundSource> };
+
+const mapText = (m: { from: string; to: string }[]) => m.map((x) => `${x.from}=${x.to}`).join("\n");
+const parseMap = (s: string) =>
+  s.split("\n").map((l) => l.trim()).filter(Boolean).map((l) => { const [from = "", to = ""] = l.split("="); return { from: from.trim(), to: to.trim() }; });
+
+/**
+ * Settings, Alerts, Inbound (contract 0.15.4084, gap 12): a source feeds one register through a signed endpoint. OFF by default and in dry run first. Keys are created
+ * by the server, shown once and never again. Every change has a reason and an audit row.
+ */
+export function InboundSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useInbound();
+  const reg = useOutbound();
+  const save = useSaveInboundSource();
+  const archive = useArchiveInboundSource();
+  const addKey = useAddInboundKey();
+  const revoke = useRevokeInboundKey();
+  const retry = useRetryInboundRequest();
+  const [dlg, setDlg] = useState<Dlg | null>(null);
+  const [watch, setWatch] = useState<string | null>(null);
+  const log = useInboundRequests(watch);
+  const [f, setF] = useState({ code: "", label: "", register_key: "", record_type: "", site_id: "", map: "", cap: "200", rate: "60", ips: "" });
+  const [sample, setSample] = useState('{"po": {"number": "PO-1"}}');
+  const [result, setResult] = useState<string | null>(null);
+  if (!q.data) return <QueryFallback queries={[q]} testid="inbound-loading" />;
+  const close = () => setDlg(null);
+  const done = () => { toast(t("settings.audited")); close(); };
+  const openSource = (s: InboundSource | null) => {
+    setF({ code: s?.code ?? "", label: s?.label ?? "", register_key: s?.register_key ?? "", record_type: s?.record_type ?? "", site_id: s?.site_id ?? "", map: mapText(s?.field_map ?? []), cap: String(s?.daily_cap ?? 200), rate: String(s?.rate_per_min ?? 60), ips: (s?.ip_allowlist ?? []).join("\n") });
+    setDlg({ t: "source", src: s });
+  };
+  const input = (s: InboundSource, over: Partial<InboundSource>, reason: string) => ({
+    code: s.code, label: s.label, register_key: s.register_key, record_type: s.record_type, site_id: s.site_id, field_map: s.field_map, enabled: s.enabled, dry_run: s.dry_run,
+    daily_cap: s.daily_cap, rate_per_min: s.rate_per_min, ip_allowlist: s.ip_allowlist, reason, ...over,
+  });
+  const flip = (s: InboundSource, over: Partial<InboundSource>) => setDlg({ t: "flip", src: s, over });
+  const sources = q.data.sources.filter((s) => !s.archived);
+  return (
+    <div className="space-y-4" data-testid="inbound-settings">
+      <fieldset className="space-y-2 rounded-md border border-line p-3">
+        <legend className="px-1 text-sm font-semibold">{t("inbound.title")}</legend>
+        <p className="text-xs text-mute">{t("inbound.note")}</p>
+        <p className="mono text-xs" dir="ltr">POST /api/v1/inbound/&lt;code&gt;</p>
+        <p className="mono text-xs" dir="ltr">X-GSDN-Key · X-GSDN-Timestamp · X-GSDN-Nonce · X-GSDN-Signature = sha256=HMAC(secret, timestamp.nonce.body)</p>
+        <button className="btn btn-accent" data-testid="inbound-add" onClick={() => openSource(null)}>{t("inbound.add")}</button>
+        {sources.length === 0 && <p className="text-sm text-mute">{t("inbound.none")}</p>}
+      </fieldset>
+
+      {sources.map((s) => (
+        <fieldset key={s.id} className="space-y-2 rounded-md border border-line p-3 text-sm" data-testid={`inbound-src-${s.code}`}>
+          <legend className="px-1 font-semibold">{s.label} <span className="mono text-xs text-mute" dir="ltr">({s.code})</span></legend>
+          <div className="text-xs text-mute">{t("inbound.feeds", { register: s.register_key })} · {t("inbound.today", { a: s.today.accepted, d: s.today.dry_run, r: s.today.rejected, f: s.today.retry })}</div>
+          <div className="flex flex-wrap gap-3">
+            <label className="flex items-center gap-1"><input type="checkbox" data-testid={`inbound-on-${s.code}`} checked={s.enabled} onChange={(e) => flip(s, { enabled: e.target.checked })} />{t("inbound.enabled")}</label>
+            <label className="flex items-center gap-1"><input type="checkbox" data-testid={`inbound-dry-${s.code}`} checked={s.dry_run} onChange={(e) => flip(s, { dry_run: e.target.checked })} />{t("inbound.dry_run")}</label>
+            <button className="btn" onClick={() => openSource(s)}>{t("inbound.edit")}</button>
+            <button className="btn" data-testid={`inbound-newkey-${s.code}`} onClick={() => setDlg({ t: "key", src: s })}>{t("inbound.new_key")}</button>
+            <button className="btn" data-testid={`inbound-log-${s.code}`} onClick={() => setWatch(watch === s.id ? null : s.id)}>{t("inbound.log")}</button>
+            <button className="btn" onClick={() => setDlg({ t: "archive", src: s })}>{t("inbound.archive")}</button>
+          </div>
+          <ul className="space-y-1 text-xs">
+            {s.keys.map((k) => (
+              <li key={k.key_id} className="flex items-center gap-2" data-testid={`inbound-key-${k.key_id}`}>
+                <span className="mono" dir="ltr">{k.key_id}</span> · {t(`inbound.key_${k.status}`)}{k.expires_at ? ` · ${t("inbound.expires", { at: k.expires_at.slice(0, 10) })}` : ""}{k.last_used_at ? ` · ${t("inbound.last_used", { at: k.last_used_at.slice(0, 16).replace("T", " ") })}` : ""}
+                {k.status === "active" && <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-revoke-${k.key_id}`} onClick={() => setDlg({ t: "revoke", keyId: k.key_id })}>{t("inbound.revoke")}</button>}
+              </li>
+            ))}
+          </ul>
+          <div className="space-y-1">
+            <label className="block text-xs">{t("inbound.test")}
+              <textarea className="input mt-1 w-full mono" dir="ltr" rows={3} data-testid={`inbound-sample-${s.code}`} value={sample} onChange={(e) => setSample(e.target.value)} />
+            </label>
+            <button className="btn" data-testid={`inbound-test-${s.code}`} onClick={() => {
+              let body: Record<string, unknown>;
+              try { body = JSON.parse(sample) as Record<string, unknown>; } catch { setResult(t("inbound.bad_json")); return; }
+              previewInbound(s.id, body).then((r) => setResult(r.errors.length ? r.errors.join(", ") : JSON.stringify(r.mapped)), (e) => setResult(errText(e, t)));
+            }}>{t("inbound.test_run")}</button>
+            {result && <pre className="mono whitespace-pre-wrap text-xs" dir="ltr" data-testid="inbound-test-result">{result}</pre>}
+          </div>
+          {watch === s.id && (
+            <table className="w-full text-xs" data-testid="inbound-requests">
+              <tbody>
+                {(log.data?.items ?? []).map((r) => (
+                  <tr key={r.id}>
+                    <td className="mono" dir="ltr">{r.received_at.slice(0, 16).replace("T", " ")}</td>
+                    <td>{t(`inbound.status_${r.status}`)}{r.reason ? ` (${r.reason})` : ""}</td>
+                    <td className="mono" dir="ltr">{r.ip ?? ""}</td>
+                    <td>{r.can_retry && (r.status === "retry" || r.status === "dead") && <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-retry-${r.id}`} onClick={() => setDlg({ t: "retry", id: r.id })}>{t("inbound.retry")}</button>}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          )}
+        </fieldset>
+      ))}
+
+      {dlg?.t === "source" && (
+        <FormDialog open onClose={close} testid="inbound-source-dialog" title={dlg.src ? t("inbound.edit") : t("inbound.add")} busy={save.isPending}
+          disabled={!f.code.trim() || !f.label.trim() || !f.register_key}
+          error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ id: dlg.src?.id, rev: dlg.src?.rev, body: {
+            code: f.code.trim(), label: f.label.trim(), register_key: f.register_key, record_type: f.record_type.trim() || null, site_id: f.site_id.trim() || null,
+            field_map: parseMap(f.map), enabled: dlg.src?.enabled ?? false, dry_run: dlg.src?.dry_run ?? true, daily_cap: Number(f.cap) || 200, rate_per_min: Number(f.rate) || 60,
+            ip_allowlist: f.ips.split("\n").map((x) => x.trim()).filter(Boolean), reason } }, { onSuccess: done })}>
+          <div className="space-y-2">
+            <label className="block text-sm">{t("inbound.code")}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="inbound-code" value={f.code} disabled={!!dlg.src} maxLength={40} onChange={(e) => setF({ ...f, code: e.target.value })} /></label>
+            <label className="block text-sm">{t("inbound.label")}
+              <input className="input mt-1 w-full" data-testid="inbound-label" value={f.label} maxLength={120} onChange={(e) => setF({ ...f, label: e.target.value })} /></label>
+            <label className="block text-sm">{t("inbound.register")}
+              <select className="input mt-1 w-full" data-testid="inbound-register" value={f.register_key} onChange={(e) => setF({ ...f, register_key: e.target.value })}>
+                <option value="">-</option>
+                {(reg.data?.register_keys ?? []).map((k) => <option key={k} value={k}>{k}</option>)}
+              </select></label>
+            <label className="block text-sm">{t("inbound.record_type")}
+              <input className="input mt-1 w-full" dir="ltr" value={f.record_type} onChange={(e) => setF({ ...f, record_type: e.target.value })} /></label>
+            <label className="block text-sm">{t("inbound.site")}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="inbound-site" value={f.site_id} onChange={(e) => setF({ ...f, site_id: e.target.value })} />
+              <span className="text-xs text-mute">{t("inbound.site_hint")}</span></label>
+            <label className="block text-sm">{t("inbound.map")}
+              <textarea className="input mt-1 w-full mono" dir="ltr" rows={4} data-testid="inbound-map" value={f.map} onChange={(e) => setF({ ...f, map: e.target.value })} />
+              <span className="text-xs text-mute">{t("inbound.map_hint")}</span></label>
+            <div className="flex gap-3">
+              <label className="block text-sm">{t("inbound.cap")}<input className="input mt-1 w-28" inputMode="numeric" value={f.cap} onChange={(e) => setF({ ...f, cap: e.target.value })} /></label>
+              <label className="block text-sm">{t("inbound.rate")}<input className="input mt-1 w-28" inputMode="numeric" value={f.rate} onChange={(e) => setF({ ...f, rate: e.target.value })} /></label>
+            </div>
+            <label className="block text-sm">{t("inbound.ips")}
+              <textarea className="input mt-1 w-full mono" dir="ltr" rows={2} value={f.ips} onChange={(e) => setF({ ...f, ips: e.target.value })} />
+              <span className="text-xs text-mute">{t("inbound.ips_hint")}</span></label>
+          </div>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "key" && (
+        <FormDialog open onClose={close} testid="inbound-key-dialog" title={t("inbound.new_key")} busy={addKey.isPending} error={addKey.isError ? errText(addKey.error, t) : null}
+          onSubmit={(reason) => addKey.mutate({ id: dlg.src.id, reason, expires_at: null }, { onSuccess: (r) => setDlg({ t: "secret", keyId: r.key_id, secret: r.secret }) })}>
+          <p className="text-sm">{t("inbound.new_key_note")}</p>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "secret" && (
+        <FormDialog open onClose={close} testid="inbound-secret-dialog" title={t("inbound.secret_title")} withReason={false} onSubmit={close} submitLabel={t("inbound.secret_done")}>
+          <p className="text-sm">{t("inbound.secret_note")}</p>
+          <p className="mono break-all text-xs" dir="ltr" data-testid="inbound-secret-key">{dlg.keyId}</p>
+          <p className="mono break-all text-sm" dir="ltr" data-testid="inbound-secret-value">{dlg.secret}</p>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "revoke" && (
+        <FormDialog open onClose={close} testid="inbound-revoke-dialog" title={t("inbound.revoke")} danger busy={revoke.isPending} error={revoke.isError ? errText(revoke.error, t) : null}
+          onSubmit={(reason) => revoke.mutate({ keyId: dlg.keyId, reason }, { onSuccess: done })}>
+          <p className="text-sm">{t("inbound.confirm_revoke", { key: dlg.keyId })}</p>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "archive" && (
+        <FormDialog open onClose={close} testid="inbound-archive-dialog" title={t("inbound.archive")} busy={archive.isPending} error={archive.isError ? errText(archive.error, t) : null}
+          onSubmit={(reason) => archive.mutate({ id: dlg.src.id, reason }, { onSuccess: done })}>
+          <p className="text-sm">{t("inbound.confirm_archive", { label: dlg.src.label })}</p>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "flip" && (
+        <FormDialog open onClose={close} testid="inbound-flip-dialog" title={t("inbound.change")} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ id: dlg.src.id, rev: dlg.src.rev, body: input(dlg.src, dlg.over, reason) }, { onSuccess: done })}>
+          <p className="text-sm">{t("inbound.change_note")}</p>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "retry" && (
+        <FormDialog open onClose={close} testid="inbound-retry-dialog" title={t("inbound.retry")} busy={retry.isPending} error={retry.isError ? errText(retry.error, t) : null}
+          onSubmit={(reason) => retry.mutate({ id: dlg.id, reason }, { onSuccess: done })}>
+          <p className="text-sm">{t("inbound.confirm_retry")}</p>
+        </FormDialog>
+      )}
+    </div>
+  );
+}

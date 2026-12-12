@@ -17,8 +17,10 @@
 #   STORAGE_DIR                                        local disk store (when S3_ENDPOINT is not set)
 #   LOG_ANCHOR_DIR                                     the integrity anchor files, copied in the same snapshot (optional; /etc/sham/sham.env sets it)
 #   S3_ENDPOINT, S3_BUCKET, S3_ACCESS_KEY, S3_SECRET_KEY   MinIO store (all four)
+
 #   DATABASE_URL                                       the sham_app URL, only to write the job_runs row (optional)
 #   FILES_BACKUP_STAGING                               scratch directory for the MinIO copy (default /var/tmp/sham-files-staging)
+
 #
 # Usage: files-backup.sh            (run by sham-files-backup.timer)
 set -euo pipefail

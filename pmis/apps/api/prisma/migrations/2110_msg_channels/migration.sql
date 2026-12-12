@@ -32,7 +32,7 @@ DECLARE v jsonb;
   d CONSTANT jsonb := '{"enabled": false, "max_members": 50, "member_add": "creator_admin", "allow_rename": true, "allow_archive": true}'::jsonb;
   k text; out jsonb := d;
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   SELECT value INTO v FROM public.settings WHERE key = 'channels.features';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
   FOREACH k IN ARRAY ARRAY['enabled','allow_rename','allow_archive'] LOOP
@@ -47,7 +47,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.channels_open() RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
   RETURN (public.channels_features() ->> 'enabled')::boolean;
 END $$;
 
@@ -129,6 +129,7 @@ CREATE TABLE public.message_thread_prefs (
   PRIMARY KEY (thread_id, user_id)
 );
 ALTER TABLE public.message_thread_prefs ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.message_thread_prefs FORCE ROW LEVEL SECURITY;
 CREATE POLICY rls_select ON public.message_thread_prefs FOR SELECT USING (public.app_is_seeding() OR user_id = public.app_actor());
 CREATE POLICY rls_seed_write ON public.message_thread_prefs FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding());
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.message_thread_prefs TO pmis_definer;
@@ -158,8 +159,8 @@ BEGIN
   INSERT INTO public.message_threads (subject, created_by, kind) VALUES (btrim(p_subject), a, 'channel') RETURNING id INTO tid;
   INSERT INTO public.message_participants (thread_id, user_id, last_read_at, added_by) VALUES (tid, a, now(), a);
   INSERT INTO public.message_participants (thread_id, user_id, added_by)
-  SELECT DISTINCT tid, mem, a FROM unnest(coalesce(p_members, '{}'::uuid[])) AS mem
-  WHERE mem IS DISTINCT FROM a AND EXISTS (SELECT 1 FROM public.users WHERE id = mem AND status = 'active' AND NOT is_break_glass);
+  SELECT DISTINCT tid, u.mem, a FROM unnest(coalesce(p_members, '{}'::uuid[])) AS u(mem)
+  WHERE u.mem IS DISTINCT FROM a AND EXISTS (SELECT 1 FROM public.users WHERE id = u.mem AND status = 'active' AND NOT is_break_glass);
   INSERT INTO public.messages (thread_id, author_id, body, is_original) VALUES (tid, a, p_body, true) RETURNING id INTO mid;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
@@ -323,7 +324,7 @@ DO $$
 DECLARE def text; anchor text := $q$'messages', 'message_threads', 'message_participants',$q$; n int;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position(''message_thread_prefs'' IN def) = 0 THEN
+  IF position('message_thread_prefs' IN def) = 0 THEN
     n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
     IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: messages anchor found % times, expected exactly 1', n; END IF;
     def := replace(def, anchor, $q$'messages', 'message_threads', 'message_participants', 'message_thread_prefs',$q$);
