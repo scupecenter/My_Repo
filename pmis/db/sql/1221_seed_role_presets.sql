@@ -1,0 +1,39 @@
+-- 1221_seed_role_presets: seeded roles and teams with default permission presets. Additive. Mirror: db/sql/1221_seed_role_presets.sql (kept byte-identical).
+--
+-- Only seed rows, in the existing tables, through the existing mechanism (roles.default_profile_id points at an existing permission profile):
+--   * Level 1 = data entry only: the `data_entry` profile (all engineers and staff under the leads).
+--   * Level 2 = entry + review + approve: the `team_lead` profile (team leads). The Project Manager role already exists with its own profile.
+--   * Admin = every module and action: the `system_admin` profile. Being an administrator itself still comes only from membership of the System Admins group.
+-- Roles that already exist (PM, CW_TL, TE_TL, SITE_ENG_CW, SITE_ENG_TE, RF_ENG, MW_ENG, POWER_ENG, FLEET_DISPATCHER, INV_SUP, FIN_OFFICER and the rest) are not touched:
+-- ON CONFLICT DO NOTHING keeps their profile, name and defaults. No permission profile, grant, check or function is changed, and no user assignment is added, moved
+-- or removed, so nobody's current rights change. The new codes are not platform-locked: every role and team below can be edited, deactivated or deleted in Settings.
+-- Teams are user groups with no members and no admin flag (an empty group grants nothing); the admin fills them.
+
+INSERT INTO roles (code, name_en, name_ar, description_en, description_ar, team, default_profile_id, default_all_regions, default_all_modules, can_hold_matrix_levels, sort)
+SELECT v.code, v.name_en, v.name_ar, v.d_en, v.d_ar, v.team::"TeamKind",
+       (SELECT id FROM permission_profiles WHERE code = v.profile), true, true, true, v.sort
+FROM (VALUES
+  ('RFD_TL',      'RF & Design Team Lead',     'قائد فريق التصميم RF',        'Leads the RF and design team; level 2 (entry, review and approve).', 'يقود فريق RF والتصميم؛ المستوى 2 (إدخال ومراجعة واعتماد).', 'none', 'team_lead', 410),
+  ('FIN_ADVISOR', 'Financial Advisor',         'مستشار مالي',                 'Financial follow-up for the project; level 1 (data entry).', 'المتابعة المالية للمشروع؛ المستوى 1 (إدخال بيانات).', 'none', 'data_entry', 420),
+  ('SITE_ENG',    'Site Engineer',             'مهندس موقع',                  'Engineer on site; level 1 (data entry).', 'مهندس في الموقع؛ المستوى 1 (إدخال بيانات).', 'none', 'data_entry', 430),
+  ('CW_ENG',      'CW Engineer',               'مهندس أعمال مدنية',           'Civil works engineer; level 1 (data entry).', 'مهندس الأعمال المدنية؛ المستوى 1 (إدخال بيانات).', 'cw', 'data_entry', 440),
+  ('WL_ENG',      'WL Engineer',               'مهندس WL',                    'WL engineer; level 1 (data entry).', 'مهندس WL؛ المستوى 1 (إدخال بيانات).', 'none', 'data_entry', 450),
+  ('IP_ENG',      'IP Engineer',               'مهندس IP',                    'IP engineer; level 1 (data entry).', 'مهندس IP؛ المستوى 1 (إدخال بيانات).', 'none', 'data_entry', 460),
+  ('TE_ENG',      'TE Engineer',               'مهندس TE',                    'TE engineer; level 1 (data entry).', 'مهندس TE؛ المستوى 1 (إدخال بيانات).', 'te', 'data_entry', 470),
+  ('DESIGN_ENG',  'Design Engineer',           'مهندس تصميم',                 'Design engineer; level 1 (data entry).', 'مهندس تصميم؛ المستوى 1 (إدخال بيانات).', 'none', 'data_entry', 480),
+  ('ACQ_ENG',     'Site Acquisition Engineer', 'مهندس استحواذ المواقع',       'Site acquisition engineer; level 1 (data entry).', 'مهندس استحواذ المواقع؛ المستوى 1 (إدخال بيانات).', 'none', 'data_entry', 490),
+  ('DATA_ENTRY',  'Data Entry',                'إدخال بيانات',                'Enters data only; level 1.', 'يدخل البيانات فقط؛ المستوى 1.', 'none', 'data_entry', 500),
+  ('REVIEWER',    'Reviewer',                  'مراجع',                       'Reviews records; review itself comes from the Responsibility Matrix.', 'يراجع السجلات؛ المراجعة نفسها تأتي من مصفوفة المسؤوليات.', 'none', 'reviewer', 510),
+  ('ADMIN',       'Admin',                     'مسؤول',                       'Every module and action. Administrator status itself comes from the System Admins group, which can have more than one member.', 'كل الوحدات والإجراءات. صفة المسؤول نفسها تأتي من مجموعة مسؤولي النظام التي تقبل أكثر من عضو.', 'none', 'system_admin', 520)
+) AS v(code, name_en, name_ar, d_en, d_ar, team, profile, sort)
+WHERE EXISTS (SELECT 1 FROM permission_profiles WHERE code = v.profile)
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO groups (name, description, is_active)
+VALUES
+  ('TE Team', 'Team: TE (technical engineering). No members until the admin adds them.', true),
+  ('CW Team', 'Team: CW (civil works). No members until the admin adds them.', true),
+  ('RF & Design Team', 'Team: RF and design. No members until the admin adds them.', true),
+  ('Acquisition Team', 'Team: site acquisition. No members until the admin adds them.', true),
+  ('Procurement Team', 'Team: procurement. No members until the admin adds them.', true)
+ON CONFLICT (name) DO NOTHING;
