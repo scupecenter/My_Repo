@@ -233,10 +233,19 @@ CREATE OR REPLACE FUNCTION public.pmo07_fx_convert(p_amount numeric, p_from text
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE r numeric;
 BEGIN
-  IF p_amount IS NULL THEN RETURN NULL; END IF;
-  r := public.pmo07_fx_rate(p_from, p_to, p_on);
-  IF r IS NULL THEN RETURN NULL; END IF;
-  RETURN round(p_amount * r, 2);
+  IF p_amount IS NULL OR p_from IS NULL OR p_to IS NULL OR p_on IS NULL THEN RETURN NULL; END IF;
+  IF p_from = p_to THEN RETURN round(p_amount, 2); END IF;
+  SELECT rate INTO r FROM public.pmo_fx_rates
+  WHERE from_currency = p_from AND to_currency = p_to AND effective_date <= p_on
+  ORDER BY effective_date DESC LIMIT 1;
+  IF r IS NOT NULL THEN RETURN round(p_amount * r, 2); END IF;
+  -- Reciprocal conversion divides by the stored reverse rate: multiplying by a rounded reciprocal
+  -- (round(1 / r, 6)) loses whole cents on large amounts, so it is never used for money.
+  SELECT rate INTO r FROM public.pmo_fx_rates
+  WHERE from_currency = p_to AND to_currency = p_from AND effective_date <= p_on
+  ORDER BY effective_date DESC LIMIT 1;
+  IF r IS NOT NULL AND r <> 0 THEN RETURN round(p_amount / r, 2); END IF;
+  RETURN NULL;
 END $$;
 
 -- One funding source as the API returns it, with its disbursed, remaining and converted totals. A converted
@@ -342,6 +351,8 @@ BEGIN
   IF nt IS NOT NULL AND char_length(nt) > 2000 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/notes', 'too_long', 'Up to 2000 characters.')));
   END IF;
+  PERFORM 1 FROM public.pmo_funding_sources WHERE pmo_funding_sources.id = p_id FOR UPDATE;
+  PERFORM 1 FROM public.pmo_funding_sources WHERE pmo_funding_sources.id = p_id FOR UPDATE;
   SELECT public.pmo07_funding_row(p_id) INTO prev;
   UPDATE public.pmo_funding_sources
   SET status = p_status, notes = CASE WHEN p_notes IS NULL THEN notes ELSE nt END,
@@ -358,7 +369,7 @@ DECLARE st text; nt text := nullif(btrim(coalesce(p_note, '')), ''); id uuid;
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  SELECT status INTO st FROM public.pmo_funding_sources WHERE pmo_funding_sources.id = p_source;
+  SELECT status INTO st FROM public.pmo_funding_sources WHERE pmo_funding_sources.id = p_source FOR UPDATE;
   IF st IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'This funding source does not exist.')); END IF;
   IF st <> 'active' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/source_id', 'closed', 'A closed source takes no more money.')));
@@ -400,7 +411,7 @@ END $$;
 -- A superseded rate stays as history: only the row for its own day is replaced.
 CREATE OR REPLACE FUNCTION public.pmo07_fx_rate_upsert(p_from text, p_to text, p_rate numeric, p_effective date, p_source text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE src text := nullif(btrim(coalesce(p_source, '')), ''); id uuid; prev jsonb;
+DECLARE src text := nullif(btrim(coalesce(p_source, '')), ''); id uuid; prev jsonb; r numeric := round(p_rate, 6);
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -410,7 +421,7 @@ BEGIN
   IF p_from = p_to THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/to_currency', 'invalid', 'The two currencies differ.')));
   END IF;
-  IF p_rate IS NULL OR p_rate <= 0 OR p_rate > 1000000 THEN
+  IF p_rate IS NULL OR p_rate <= 0 OR p_rate > 1000000 OR r <= 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/rate', 'out_of_range', 'A number above 0 and up to 1e6.')));
   END IF;
   IF p_effective IS NULL OR p_effective > current_date THEN
@@ -424,13 +435,13 @@ BEGIN
     INTO prev FROM public.pmo_fx_rates r
   WHERE r.from_currency = p_from AND r.to_currency = p_to AND r.effective_date = p_effective;
   INSERT INTO public.pmo_fx_rates (from_currency, to_currency, rate, effective_date, source, created_by)
-  VALUES (p_from, p_to, p_rate, p_effective, src, public.app_actor())
+  VALUES (p_from, p_to, r, p_effective, src, public.app_actor())
   ON CONFLICT (from_currency, to_currency, effective_date)
   DO UPDATE SET rate = EXCLUDED.rate, source = EXCLUDED.source, created_by = EXCLUDED.created_by, created_at = now()
   RETURNING pmo_fx_rates.id INTO id;
   PERFORM public.log_audit_write('pmo_fx_rate_upserted', 'pmo_fx_rate', id::text, prev,
-    jsonb_build_object('id', id, 'from_currency', p_from, 'to_currency', p_to, 'rate', p_rate, 'effective_date', p_effective, 'source', src), btrim(p_reason));
-  RETURN jsonb_build_object('id', id, 'from_currency', p_from, 'to_currency', p_to, 'rate', p_rate,
+    jsonb_build_object('id', id, 'from_currency', p_from, 'to_currency', p_to, 'rate', r, 'effective_date', p_effective, 'source', src), btrim(p_reason));
+  RETURN jsonb_build_object('id', id, 'from_currency', p_from, 'to_currency', p_to, 'rate', r,
     'effective_date', p_effective, 'source', src);
 END $$;
 
@@ -592,7 +603,7 @@ DECLARE ent public.pmo_ledger_entries%ROWTYPE; inv jsonb; inv_state text; inv_am
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  SELECT * INTO ent FROM public.pmo_ledger_entries WHERE pmo_ledger_entries.id = p_entry;
+  SELECT * INTO ent FROM public.pmo_ledger_entries WHERE pmo_ledger_entries.id = p_entry FOR UPDATE;
   IF ent.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'This ledger entry does not exist.')); END IF;
   IF p_invoice_entity IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/invoice_entity_id', 'invalid', 'An invoice.')));
@@ -628,7 +639,7 @@ BEGIN
     IF converted IS NULL THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/amount', 'missing_rate', 'No rate converts the invoice amount to the entry currency.')));
     END IF;
-    IF abs(p_amount - converted) > abs(converted) * tol / 100 THEN
+    IF abs(abs(p_amount) - abs(converted)) > abs(converted) * tol / 100 THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/amount', 'over_tolerance', 'The matched amount differs from the invoice amount by more than the tolerance.')));
     END IF;
   END IF;

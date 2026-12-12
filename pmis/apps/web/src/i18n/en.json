@@ -397,7 +397,15 @@
     "entry_date": "Date",
     "amount": "Amount",
     "add_entry": "Add entry",
-    "recon": "Reconciliation: {{matched}} matched, {{partial}} partial, {{unmatched}} unmatched."
+    "recon": "Reconciliation: {{matched}} matched, {{partial}} partial, {{unmatched}} unmatched.",
+    "contract_ref": "Contract reference",
+    "received_date": "Received date",
+    "add_disbursement": "Add disbursement",
+    "close_source": "Close source",
+    "reopen_source": "Reopen source",
+    "invoice_id": "Invoice id",
+    "match": "Match",
+    "unmatch": "Unmatch"
   },
   "fhub": {
     "ev_progress": "Progress",

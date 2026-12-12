@@ -397,7 +397,15 @@
     "entry_date": "التاريخ",
     "amount": "المبلغ",
     "add_entry": "إضافة قيد",
-    "recon": "المصالحة: {{matched}} مطابق، و{{partial}} جزئي، و{{unmatched}} غير مطابق."
+    "recon": "المصالحة: {{matched}} مطابق، و{{partial}} جزئي، و{{unmatched}} غير مطابق.",
+    "contract_ref": "مرجع العقد",
+    "received_date": "تاريخ الاستلام",
+    "add_disbursement": "إضافة دفعة مستلمة",
+    "close_source": "إغلاق المصدر",
+    "reopen_source": "إعادة فتح المصدر",
+    "invoice_id": "معرّف الفاتورة",
+    "match": "مطابقة",
+    "unmatch": "إلغاء المطابقة"
   },
   "fhub": {
     "ev_progress": "التقدم",

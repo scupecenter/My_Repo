@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
@@ -26,6 +26,10 @@ beforeAll(async () => {
   adminId = (await makeAdmin(db)).id;
   admin = await plainAdmin(app, db);
   plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
+});
+// A failed assertion must never leak its transaction (and its settings) into the next test.
+afterEach(async () => {
+  await db.query('ROLLBACK').catch(() => undefined);
 });
 afterAll(async () => {
   await db.end();
@@ -64,10 +68,15 @@ describe('pmo finance (9613)', () => {
     // FX: EUR -> USD 1.1, USD -> LYD 4.8, both from 2026-01-01.
     await db.query(`SELECT pmo07_fx_rate_upsert('EUR', 'USD', 1.1, '2026-01-01', 'test', 'seed the rate')`);
     await db.query(`SELECT pmo07_fx_rate_upsert('USD', 'LYD', 4.8, '2026-01-01', 'test', 'seed the rate')`);
-    const conv = async (amount: number, from: string, to: string, on: string) =>
-      (await db.query('SELECT pmo07_fx_convert($1, $2, $3, $4::date) AS v', [amount, from, to, on])).rows[0].v as number | null;
+    const conv = async (amount: number, from: string, to: string, on: string) => {
+      const v = (await db.query('SELECT pmo07_fx_convert($1, $2, $3, $4::date) AS v', [amount, from, to, on])).rows[0].v as string | null;
+      return v === null ? null : Number(v);
+    };
     expect(await conv(100, 'USD', 'LYD', '2026-06-01')).toBe(480);
     expect(await conv(480, 'LYD', 'USD', '2026-06-01')).toBe(100);
+    // Reciprocal conversion divides by the stored rate: 1,000,000 / 4.8 = 208333.33, never 208333.00
+    // (the rounded reciprocal 0.208333 would lose the 33 cents).
+    expect(await conv(1000000, 'LYD', 'USD', '2026-06-01')).toBe(208333.33);
     expect(await conv(100, 'USD', 'GBP', '2026-06-01')).toBeNull();
     expect(await conv(100, 'USD', 'EUR', '2026-06-01')).toBeCloseTo(90.91, 2);
     await db.query('ROLLBACK');
@@ -145,6 +154,13 @@ describe('pmo finance (9613)', () => {
     expect(undone.removed).toBe(true);
     const again = (await db.query('SELECT pmo07_ledger_entry_row($1::uuid) AS j', [entry.id])).rows[0].j as { status: string };
     expect(again.status).toBe('unmatched');
+    // A negative entry matches the same positive invoice by magnitude, with its own sign.
+    const neg = (await db.query(
+      `SELECT pmo07_ledger_entry_add('manual', $1, '2026-11-21', -100, 'USD', NULL, 'record the negative entry') AS j`,
+      [`PMO07-NEG-${randomUUID().slice(0, 8)}`])).rows[0].j as { id: string };
+    const negMatched = (await db.query(`SELECT pmo07_ledger_match($1::uuid, $2::uuid, -100, NULL, 'match by magnitude') AS j`, [neg.id, inv])).rows[0].j as { status: string; matched_total: number };
+    expect(negMatched.status).toBe('matched');
+    expect(negMatched.matched_total).toBe(-100);
     await db.query('ROLLBACK');
   });
 

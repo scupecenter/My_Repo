@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { PMO_FINANCE_CURRENCIES, useAddPmoDisbursement, useAddPmoLedgerEntry, useCreatePmoFunding, usePmoCostClasses, usePmoFinanceSettings, usePmoFunding, usePmoFxRates, usePmoLedger, usePmoReconciliation, useSavePmoFinanceSettings, useSetPmoCostClass, useUpsertPmoFxRate } from '@/api/pmoFinance';
+import { PMO_FINANCE_CURRENCIES, useAddPmoDisbursement, useAddPmoLedgerEntry, useCreatePmoFunding, usePmoCostClasses, usePmoFinanceSettings, usePmoFunding, usePmoFxRates, usePmoLedger, usePmoReconciliation, useMatchPmoLedgerEntry, useSavePmoFinanceSettings, useSetPmoCostClass, useUnmatchPmoLedgerMatch, useUpdatePmoFunding, useUpsertPmoFxRate } from '@/api/pmoFinance';
 import { useFinanceBudget } from '@/api/financeHub';
 import { useContractorCompanies } from '@/api/registers';
 import { SitePicker } from '@/components/RegisterFields';
@@ -11,7 +11,10 @@ import { fieldErrors } from '@/lib/fields';
 
 type Dlg =
   | { kind: 'settings' }
-  | { kind: 'funding'; name: string; currency: string; committed: number; funder: string; site: string }
+  | { kind: 'funding'; name: string; currency: string; committed: number; funder: string; site: string; contract: string }
+  | { kind: 'funding-status'; id: string; status: 'active' | 'closed' }
+  | { kind: 'match'; entryId: string; invoice: string; amount: number }
+  | { kind: 'unmatch'; matchId: string }
   | { kind: 'disburse'; id: string; amount: number; currency: string; date: string }
   | { kind: 'fx'; from: string; to: string; rate: number; date: string }
   | { kind: 'class'; scope: 'site' | 'party'; ref: string; cost_class: 'capex' | 'opex' }
@@ -28,10 +31,10 @@ export function PmoFinanceSettings() {
   const { t } = useTranslation();
   const toast = useToast();
   const q = usePmoFinanceSettings(), save = useSavePmoFinanceSettings();
-  const funding = usePmoFunding(), createFunding = useCreatePmoFunding(), disburse = useAddPmoDisbursement();
+  const funding = usePmoFunding(), createFunding = useCreatePmoFunding(), disburse = useAddPmoDisbursement(), updateFunding = useUpdatePmoFunding();
   const fx = usePmoFxRates(), upsertFx = useUpsertPmoFxRate();
   const classes = usePmoCostClasses(), setClass = useSetPmoCostClass();
-  const ledger = usePmoLedger(), addEntry = useAddPmoLedgerEntry();
+  const ledger = usePmoLedger(), addEntry = useAddPmoLedgerEntry(), matchEntry = useMatchPmoLedgerEntry(), unmatch = useUnmatchPmoLedgerMatch();
   const recon = usePmoReconciliation();
   const budget = useFinanceBudget();
   const companies = useContractorCompanies();
@@ -44,6 +47,12 @@ export function PmoFinanceSettings() {
   const [fcommitted, setFcommitted] = useState('');
   const [ffunder, setFfunder] = useState('');
   const [fsite, setFsite] = useState<{ id: string; code: string } | null>(null);
+  const [fcontract, setFcontract] = useState('');
+  const [dAmt, setDAmt] = useState<Record<string, string>>({});
+  const [dCur, setDCur] = useState<Record<string, string>>({});
+  const [dDate, setDDate] = useState<Record<string, string>>({});
+  const [mInv, setMInv] = useState<Record<string, string>>({});
+  const [mAmt, setMAmt] = useState<Record<string, string>>({});
   const [fxFrom, setFxFrom] = useState('USD');
   const [fxTo, setFxTo] = useState('EUR');
   const [fxRate, setFxRate] = useState('');
@@ -65,13 +74,16 @@ export function PmoFinanceSettings() {
   const submitDlg = (reason: string) => {
     if (!dlg) return;
     if (dlg.kind === 'settings') save.mutate({ version: cur.version, body: { reason, base_currency: baseCur, match_tolerance_pct: tolerance, require_invoice_match: requireMatch } }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); setBase(null); setTol(null); setReq(null); } });
-    if (dlg.kind === 'funding') createFunding.mutate({ reason, name: dlg.name, currency: dlg.currency, committed_amount: dlg.committed, ...(dlg.funder ? { funder_party_id: dlg.funder } : {}), ...(dlg.site ? { site_id: dlg.site } : {}) }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); setFname(''); setFcommitted(''); setFfunder(''); setFsite(null); } });
+    if (dlg.kind === 'funding') createFunding.mutate({ reason, name: dlg.name, currency: dlg.currency, committed_amount: dlg.committed, ...(dlg.funder ? { funder_party_id: dlg.funder } : {}), ...(dlg.site ? { site_id: dlg.site } : {}), ...(dlg.contract ? { contract_ref: dlg.contract } : {}) }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); setFname(''); setFcommitted(''); setFfunder(''); setFsite(null); setFcontract(''); } });
     if (dlg.kind === 'disburse') disburse.mutate({ id: dlg.id, body: { reason, amount: dlg.amount, currency: dlg.currency, received_date: dlg.date } }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } });
     if (dlg.kind === 'fx') upsertFx.mutate({ reason, from_currency: dlg.from, to_currency: dlg.to, rate: dlg.rate, effective_date: dlg.date }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); setFxRate(''); } });
     if (dlg.kind === 'class') setClass.mutate({ reason, scope: dlg.scope, ref: dlg.ref, cost_class: dlg.cost_class }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } });
+    if (dlg.kind === 'funding-status') updateFunding.mutate({ id: dlg.id, body: { reason, status: dlg.status } }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } });
+    if (dlg.kind === 'match') matchEntry.mutate({ entryId: dlg.entryId, body: { reason, invoice_entity_id: dlg.invoice, amount: dlg.amount } }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } });
+    if (dlg.kind === 'unmatch') unmatch.mutate({ matchId: dlg.matchId, body: { reason } }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); } });
     if (dlg.kind === 'entry') addEntry.mutate({ reason, source: dlg.source, entry_ref: dlg.ref, entry_date: dlg.date, amount: dlg.amount, currency: dlg.currency }, { onSuccess: () => { toast(t('settings.audited')); setDlg(null); setERef(''); setEAmount(''); } });
   };
-  const busy = save.isPending || createFunding.isPending || disburse.isPending || upsertFx.isPending || setClass.isPending || addEntry.isPending;
+  const busy = save.isPending || createFunding.isPending || disburse.isPending || updateFunding.isPending || upsertFx.isPending || setClass.isPending || addEntry.isPending || matchEntry.isPending || unmatch.isPending;
   return (
     <section className="card space-y-3 p-4" data-testid="page-pmo-finance">
       <h2 className="font-bold">{t('pmf.title')}</h2>
@@ -99,6 +111,20 @@ export function PmoFinanceSettings() {
             <span className="font-semibold">{s.name}</span> — {s.committed_amount} {s.currency} ({t(`pmf.status_${s.status}`)})
             {` · ${t('pmf.disbursed')}: ${s.disbursed ?? '-'} · ${t('pmf.remaining')}: ${s.remaining ?? '-'}`}
             {s.rates_missing && <span className="text-lateInk"> · {t('pmf.rates_missing')}</span>}
+            {s.contract_ref && <span> · {t('pmf.contract_ref')}: {s.contract_ref}</span>}
+            {can && s.status === 'active' && (
+              <span className="mt-1 flex flex-wrap items-end gap-2">
+                <input type="number" min={0} step="any" className="input w-28" data-testid={`pmf-disb-amount-${s.id}`} aria-label={t('pmf.amount')} value={dAmt[s.id] ?? ''} onChange={(e) => setDAmt({ ...dAmt, [s.id]: e.target.value })} />
+                <select className="input" data-testid={`pmf-disb-currency-${s.id}`} aria-label={t('pmf.currency')} value={dCur[s.id] ?? s.currency} onChange={(e) => setDCur({ ...dCur, [s.id]: e.target.value })}>
+                  {PMO_FINANCE_CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
+                </select>
+                <input type="date" className="input" data-testid={`pmf-disb-date-${s.id}`} aria-label={t('pmf.received_date')} value={dDate[s.id] ?? ''} onChange={(e) => setDDate({ ...dDate, [s.id]: e.target.value })} />
+                <button className="btn" data-testid={`pmf-disb-add-${s.id}`} disabled={!dAmt[s.id] || !dDate[s.id]} onClick={() => setDlg({ kind: 'disburse', id: s.id, amount: Number(dAmt[s.id]), currency: dCur[s.id] ?? s.currency, date: dDate[s.id]! })}>{t('pmf.add_disbursement')}</button>
+              </span>
+            )}
+            {can && (
+              <button className="btn ms-2" data-testid={`pmf-source-toggle-${s.id}`} onClick={() => setDlg({ kind: 'funding-status', id: s.id, status: s.status === 'active' ? 'closed' : 'active' })}>{t(s.status === 'active' ? 'pmf.close_source' : 'pmf.reopen_source')}</button>
+            )}
           </li>
         ))}
       </ul>
@@ -119,7 +145,9 @@ export function PmoFinanceSettings() {
             </select></label>
           <div className="text-sm font-semibold">{t('pmf.site')}
             <div className="mt-1 font-normal"><SitePicker value={fsite} onChange={(s) => setFsite(s)} /></div></div>
-          <button className="btn btn-accent" data-testid="pmf-add-funding" disabled={!fname.trim() || !fcommitted} onClick={() => setDlg({ kind: 'funding', name: fname.trim(), currency: fcur, committed: Number(fcommitted), funder: ffunder, site: fsite?.id ?? '' })}>{t('pmf.add_funding')}</button>
+          <label className="text-sm font-semibold">{t('pmf.contract_ref')}
+            <input className="input mt-1 font-normal" data-testid="pmf-add-contract" value={fcontract} onChange={(e) => setFcontract(e.target.value)} /></label>
+          <button className="btn btn-accent" data-testid="pmf-add-funding" disabled={!fname.trim() || !fcommitted} onClick={() => setDlg({ kind: 'funding', name: fname.trim(), currency: fcur, committed: Number(fcommitted), funder: ffunder, site: fsite?.id ?? '', contract: fcontract.trim() })}>{t('pmf.add_funding')}</button>
         </div>
       )}
 
@@ -168,7 +196,21 @@ export function PmoFinanceSettings() {
       {ledger.data?.available && ledger.data.entries.length === 0 && <p className="text-sm text-mute" data-testid="pmf-ledger-empty">{t('pmf.ledger_empty')}</p>}
       <ul className="space-y-2">
         {(ledger.data?.available ? ledger.data.entries : []).map((e) => (
-          <li key={e.id} className="text-sm" data-testid={`pmf-entry-${e.id}`}>{e.entry_ref} — {e.amount} {e.currency} ({t(`pmf.status_${e.status}`)}) · {t('pmf.matched')}: {e.matched_total}</li>
+          <li key={e.id} className="text-sm" data-testid={`pmf-entry-${e.id}`}>
+              {e.entry_ref} — {e.amount} {e.currency} ({t(`pmf.status_${e.status}`)}) · {t('pmf.matched')}: {e.matched_total}
+              {(e.matches ?? []).map((m) => (
+                <span key={m.id} className="ms-2" data-testid={`pmf-match-${m.id}`}>{m.matched_amount} {m.currency}
+                  {can && <button className="btn ms-1" data-testid={`pmf-unmatch-${m.id}`} onClick={() => setDlg({ kind: 'unmatch', matchId: m.id })}>{t('pmf.unmatch')}</button>}
+                </span>
+              ))}
+              {can && (
+                <span className="mt-1 flex flex-wrap items-end gap-2">
+                  <input className="input w-64" data-testid={`pmf-match-invoice-${e.id}`} aria-label={t('pmf.invoice_id')} placeholder={t('pmf.invoice_id')} value={mInv[e.id] ?? ''} onChange={(ev) => setMInv({ ...mInv, [e.id]: ev.target.value })} />
+                  <input type="number" step="any" className="input w-28" data-testid={`pmf-match-amount-${e.id}`} aria-label={t('pmf.amount')} value={mAmt[e.id] ?? ''} onChange={(ev) => setMAmt({ ...mAmt, [e.id]: ev.target.value })} />
+                  <button className="btn" data-testid={`pmf-match-add-${e.id}`} disabled={!(mInv[e.id] ?? '').trim() || !mAmt[e.id]} onClick={() => setDlg({ kind: 'match', entryId: e.id, invoice: (mInv[e.id] ?? '').trim(), amount: Number(mAmt[e.id]) })}>{t('pmf.match')}</button>
+                </span>
+              )}
+            </li>
         ))}
       </ul>
       {can && (

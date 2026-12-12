@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Param, Post, Put, Query, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader } from '../common/etag';
 import { PmoFinanceService } from './pmo-finance.service';
@@ -28,6 +28,7 @@ export class PmoFinanceController {
   }
 
   @Post('pmo-finance/funding')
+  @HttpCode(200)
   createFunding(@Body() body: unknown) {
     return this.svc.createFunding(body);
   }
@@ -38,6 +39,7 @@ export class PmoFinanceController {
   }
 
   @Post('pmo-finance/funding/:id/disbursements')
+  @HttpCode(200)
   addDisbursement(@Param('id') id: string, @Body() body: unknown) {
     return this.svc.addDisbursement(id, body);
   }
@@ -48,6 +50,7 @@ export class PmoFinanceController {
   }
 
   @Post('pmo-finance/fx-rates')
+  @HttpCode(200)
   upsertFxRate(@Body() body: unknown) {
     return this.svc.upsertFxRate(body);
   }
@@ -58,6 +61,7 @@ export class PmoFinanceController {
   }
 
   @Post('pmo-finance/cost-classes')
+  @HttpCode(200)
   setCostClass(@Body() body: unknown) {
     return this.svc.setCostClass(body);
   }
@@ -68,16 +72,19 @@ export class PmoFinanceController {
   }
 
   @Post('pmo-finance/ledger/entries')
+  @HttpCode(200)
   addLedgerEntry(@Body() body: unknown) {
     return this.svc.addLedgerEntry(body);
   }
 
   @Post('pmo-finance/ledger/entries/:entryId/matches')
+  @HttpCode(200)
   matchLedger(@Param('entryId') entryId: string, @Body() body: unknown) {
     return this.svc.matchLedger(entryId, body);
   }
 
   @Post('pmo-finance/ledger/matches/:matchId/unmatch')
+  @HttpCode(200)
   unmatchLedger(@Param('matchId') matchId: string, @Body() body: unknown) {
     return this.svc.unmatchLedger(matchId, body);
   }

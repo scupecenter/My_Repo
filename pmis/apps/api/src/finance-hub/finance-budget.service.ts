@@ -136,7 +136,7 @@ export class FinanceBudgetService {
       };
     });
     const sum = (s: 'site' | 'party', k: 'planned' | 'actual' | 'paid') => Math.round(lines.filter((l) => l.scope === s).reduce((t, l) => t + l[k], 0) * 100) / 100;
-    const classSum = (cls: string | null) => Math.round(lines.filter((l) => (l.cost_class ?? null) === cls).reduce((t, l) => t + l.planned, 0) * 100) / 100;
+    const classSum = (cls: string | null) => lines.filter((l) => (l.cost_class ?? null) === cls).reduce((t, l) => t + Math.round(l.planned * 100), 0) / 100;
     return {
       available: true, currency, lines,
       totals: {
