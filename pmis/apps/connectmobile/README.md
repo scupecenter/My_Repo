@@ -54,3 +54,15 @@ continuous tracking.
 Next slices, in dependency order: native shell auth/device registration,
 offline briefcase on encrypted SQLite, Connect surfaces on the single chosen
 server carriers, push (APNs/FCM) server transport, store/MDM distribution.
+
+The server side (migration 9732, contract 0.15.9732) is implemented in the
+API: the device token registry (`POST /connect-mobile/push/register`,
+`POST /connect-mobile/push/unregister`, `GET /connect-mobile/devices`), the
+APNs/FCM sender over the central notifications unit with IDs-only payloads
+and quiet-hours holding, admin-entered provider keys sealed with AES-256-GCM
+(`GET`/`PUT /settings/connect-mobile-push-keys`, write-only, off by default
+at every switch), and the offline sync ledger
+(`POST /connect-mobile/sync/actions`, idempotent, approvals online-only).
+The encrypted offline store is `src/offline-store.ts`: AES-256-GCM sealed
+briefcase entries and queued actions over a shell-supplied key/value backend,
+the device key in the platform keystore, no plaintext fallback.

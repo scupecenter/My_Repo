@@ -5,8 +5,10 @@
 -- auth/device, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope,
 -- distribution) is stored whole under mobile.features.settings and edited from the one Settings > Connect >
 -- Mobile screen; enabled / install_prompt / android_capacitor / ios_capacitor mirror the contract fields the
--- manifest and install doors read. No tables: the setting rides the settings table, so the data reset plan and
--- the reset-owner grant list are untouched. The doors mirror the meetings settings doors of 2120.
+-- manifest and install doors read. The server doors below add the device token registry, the APNs/FCM push sender
+-- and the offline sync ledger: push is off by default at every layer (module switch, the contract push switch, the
+-- per-provider switches and an admin-entered provider key sealed with AES-256-GCM, never stored or returned in
+-- plain text), and a push payload carries IDs and type only. The doors mirror the meetings settings doors of 2120.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 1. The guarded setting (the 2120 shape: safe reader, state, admin writer with reason + If-Match + audit)
@@ -29,7 +31,22 @@ BEGIN
     -- Capacitor is the one wrapper; a value stored under a retired wrapper key still reads through.
     'android_capacitor', coalesce((v ->> 'android_capacitor')::boolean, (v ->> 'android_twa')::boolean, true),
     'ios_capacitor', coalesce((v ->> 'ios_capacitor')::boolean, (v ->> 'ios_wrapper')::boolean, true),
-    'settings', CASE WHEN jsonb_typeof(v -> 'settings') = 'object' THEN v -> 'settings' ELSE '{}'::jsonb END
+    'settings', CASE WHEN jsonb_typeof(v -> 'settings') = 'object' THEN v -> 'settings' ELSE '{}'::jsonb END,
+    -- The flat server view derived from the contract (one source), plus the provider keys' identifiers and
+    -- switches, which sit beside the contract because they are server credentials configuration, not app settings.
+    'kill_switch', coalesce((v -> 'settings' ->> 'killSwitch')::boolean, false),
+    'offline_enabled', coalesce((v -> 'settings' -> 'offline' ->> 'enabled')::boolean, true),
+    'bearer_write_enabled', coalesce((v -> 'settings' -> 'bearer' ->> 'writeScopeEnabled')::boolean, false),
+    'max_devices_per_user', least(10, greatest(1, CASE WHEN (v -> 'settings' -> 'auth' ->> 'maxDevicesPerUser') ~ '^[0-9]+$'
+      THEN (v -> 'settings' -> 'auth' ->> 'maxDevicesPerUser')::integer ELSE 3 END)),
+    'push_enabled', coalesce((v -> 'settings' -> 'notifications' ->> 'pushEnabled')::boolean, true),
+    'push_bundle_id', coalesce(nullif(btrim(v -> 'settings' -> 'distribution' ->> 'bundleId'), ''), 'app.sham.connect'),
+    'push_apns_enabled', coalesce((v ->> 'push_apns_enabled')::boolean, false),
+    'push_fcm_enabled', coalesce((v ->> 'push_fcm_enabled')::boolean, false),
+    'push_apns_sandbox', coalesce((v ->> 'push_apns_sandbox')::boolean, false),
+    'push_apns_team_id', coalesce(v ->> 'push_apns_team_id', ''),
+    'push_apns_key_id', coalesce(v ->> 'push_apns_key_id', ''),
+    'push_fcm_project_id', coalesce(v ->> 'push_fcm_project_id', '')
   );
 END $$;
 
@@ -37,7 +54,8 @@ CREATE OR REPLACE FUNCTION public.mobile_open() RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  RETURN coalesce((public.mobile_features() ->> 'enabled')::boolean, false);
+  RETURN coalesce((public.mobile_features() ->> 'enabled')::boolean, false)
+     AND NOT coalesce((public.mobile_features() ->> 'kill_switch')::boolean, false);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.mobile_features_state() RETURNS jsonb
@@ -79,12 +97,35 @@ BEGIN
   IF p_value ? 'ios_capacitor' THEN clean := jsonb_set(clean, '{ios_capacitor}', to_jsonb(coalesce((p_value ->> 'ios_capacitor')::boolean, true))); END IF;
   -- The full contract replaces whole (the API validates its shape and locked invariants); audit carries it.
   IF jsonb_typeof(p_value -> 'settings') = 'object' THEN clean := jsonb_set(clean, '{settings}', p_value -> 'settings'); END IF;
+  -- The push provider identifiers and switches merge beside the contract (validated; the keys themselves are
+  -- sealed in connect_mobile_push_secrets through mobile_push_key_set, never in this setting).
+  IF p_value ? 'push_apns_enabled' THEN clean := jsonb_set(clean, '{push_apns_enabled}', to_jsonb(coalesce((p_value ->> 'push_apns_enabled')::boolean, false))); END IF;
+  IF p_value ? 'push_fcm_enabled' THEN clean := jsonb_set(clean, '{push_fcm_enabled}', to_jsonb(coalesce((p_value ->> 'push_fcm_enabled')::boolean, false))); END IF;
+  IF p_value ? 'push_apns_sandbox' THEN clean := jsonb_set(clean, '{push_apns_sandbox}', to_jsonb(coalesce((p_value ->> 'push_apns_sandbox')::boolean, false))); END IF;
+  IF p_value ? 'push_apns_team_id' THEN
+    IF coalesce(p_value ->> 'push_apns_team_id', '') !~ '^[A-Za-z0-9]{0,32}$' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/push_apns_team_id', 'code', 'invalid', 'message', 'The APNs team id is letters and digits.'))));
+    END IF;
+    clean := jsonb_set(clean, '{push_apns_team_id}', to_jsonb(coalesce(p_value ->> 'push_apns_team_id', '')));
+  END IF;
+  IF p_value ? 'push_apns_key_id' THEN
+    IF coalesce(p_value ->> 'push_apns_key_id', '') !~ '^[A-Za-z0-9]{0,32}$' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/push_apns_key_id', 'code', 'invalid', 'message', 'The APNs key id is letters and digits.'))));
+    END IF;
+    clean := jsonb_set(clean, '{push_apns_key_id}', to_jsonb(coalesce(p_value ->> 'push_apns_key_id', '')));
+  END IF;
+  IF p_value ? 'push_fcm_project_id' THEN
+    IF coalesce(p_value ->> 'push_fcm_project_id', '') !~ '^[a-z0-9-]{0,64}$' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/push_fcm_project_id', 'code', 'invalid', 'message', 'The FCM project id is lower-case letters, digits and dashes.'))));
+    END IF;
+    clean := jsonb_set(clean, '{push_fcm_project_id}', to_jsonb(coalesce(p_value ->> 'push_fcm_project_id', '')));
+  END IF;
   UPDATE public.settings SET value = clean, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'mobile.features';
   PERFORM public.log_audit_write('mobile_features_update', 'setting', 'mobile.features', before, clean, btrim(p_reason));
   RETURN public.mobile_features_state();
 END $$;
 
--- Ownership: the doors belong to the definer role (0166 pattern, as 2120). No table grants: there are no new tables.
+-- Ownership: the doors belong to the definer role (0166 pattern, as 2120).
 DO $$
 DECLARE f text;
 BEGIN
@@ -94,6 +135,388 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
   END LOOP;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 2. The device token registry, the sealed provider keys and the offline sync ledger
+-- ---------------------------------------------------------------------------------------------------------------------
+-- One row per registered device. A person sees and changes only their own rows (RLS plus definer doors); the push token
+-- itself is never returned by any door. Revoked rows stay for the audit trail; the sender only reads active rows.
+CREATE TABLE IF NOT EXISTS public.connect_mobile_devices (
+  id                   uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id              uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
+  device_id            text NOT NULL CHECK (char_length(device_id) BETWEEN 1 AND 128),
+  platform             text NOT NULL CHECK (platform IN ('ios', 'android')),
+  push_token           text NOT NULL CHECK (char_length(push_token) BETWEEN 16 AND 512),
+  app_version          text CHECK (app_version IS NULL OR char_length(app_version) <= 32),
+  locale               text CHECK (locale IS NULL OR char_length(locale) <= 16),
+  created_at           timestamptz NOT NULL DEFAULT now(),
+  updated_at           timestamptz NOT NULL DEFAULT now(),
+  last_seen_at         timestamptz NOT NULL DEFAULT now(),
+  last_notification_at timestamptz NOT NULL DEFAULT now(),
+  last_pushed_at       timestamptz,
+  failed_count         integer NOT NULL DEFAULT 0,
+  revoked_at           timestamptz,
+  UNIQUE (user_id, device_id)
+);
+CREATE UNIQUE INDEX IF NOT EXISTS connect_mobile_devices_token_active
+  ON public.connect_mobile_devices (push_token) WHERE revoked_at IS NULL;
+CREATE INDEX IF NOT EXISTS connect_mobile_devices_user ON public.connect_mobile_devices (user_id) WHERE revoked_at IS NULL;
+
+ALTER TABLE public.connect_mobile_devices ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.connect_mobile_devices FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_select ON public.connect_mobile_devices;
+CREATE POLICY rls_select ON public.connect_mobile_devices FOR SELECT USING (user_id = public.app_actor());
+
+-- The provider keys an admin enters (APNs .p8, FCM service account). The API seals each key with AES-256-GCM before it
+-- reaches this table and unseals it only inside the sender; no door returns a key, sealed or plain, to a person.
+CREATE TABLE IF NOT EXISTS public.connect_mobile_push_secrets (
+  provider   text PRIMARY KEY CHECK (provider IN ('apns', 'fcm')),
+  sealed     text NOT NULL CHECK (char_length(sealed) BETWEEN 20 AND 20000),
+  updated_by uuid REFERENCES public.users (id) ON DELETE SET NULL,
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.connect_mobile_push_secrets ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.connect_mobile_push_secrets FORCE ROW LEVEL SECURITY;
+
+-- The offline sync ledger: one row per client action id (the idempotency key), so a replay returns the first answer.
+-- Approvals and security changes are never executed from the queue (attention, online-only), exactly as sync.ts rules.
+CREATE TABLE IF NOT EXISTS public.connect_mobile_sync_actions (
+  id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id          uuid NOT NULL REFERENCES public.users (id) ON DELETE CASCADE,
+  client_action_id text NOT NULL CHECK (char_length(client_action_id) BETWEEN 1 AND 128),
+  kind             text NOT NULL CHECK (char_length(kind) BETWEEN 1 AND 80),
+  group_id         text CHECK (group_id IS NULL OR char_length(group_id) <= 128),
+  state            text NOT NULL CHECK (state IN ('done', 'attention')),
+  reason           text CHECK (reason IS NULL OR char_length(reason) <= 80),
+  payload          jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(payload) = 'object'),
+  created_at       timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, client_action_id)
+);
+ALTER TABLE public.connect_mobile_sync_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.connect_mobile_sync_actions FORCE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS rls_select ON public.connect_mobile_sync_actions;
+CREATE POLICY rls_select ON public.connect_mobile_sync_actions FOR SELECT USING (user_id = public.app_actor());
+
+-- The module must be on and the kill switch off for every device and sync door. The kill switch preserves the
+-- registry, the briefcase and the queue; it only stops new work.
+CREATE OR REPLACE FUNCTION public.mobile_require_open() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE f jsonb;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  f := public.mobile_features();
+  IF NOT coalesce((f ->> 'enabled')::boolean, false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Connect Mobile is switched off.'));
+  END IF;
+  IF coalesce((f ->> 'kill_switch')::boolean, false) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Connect Mobile is stopped by the emergency switch.'));
+  END IF;
+  RETURN f;
+END $$;
+
+-- Register (or refresh) this device for push. The same token on another row is revoked there first (one token, one
+-- device), and the per-person device cap of the settings is enforced for a new device.
+CREATE OR REPLACE FUNCTION public.mobile_device_register(p_device_id text, p_platform text, p_push_token text, p_app_version text, p_locale text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_actor uuid := public.app_actor(); f jsonb; v_id uuid; v_new boolean;
+BEGIN
+  f := public.mobile_require_open();
+  IF p_platform NOT IN ('ios', 'android') OR char_length(coalesce(p_device_id, '')) NOT BETWEEN 1 AND 128
+     OR char_length(coalesce(p_push_token, '')) NOT BETWEEN 16 AND 512 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/device', 'code', 'invalid', 'message', 'A device id, a platform (ios or android) and a push token are required.'))));
+  END IF;
+  v_new := NOT EXISTS (SELECT 1 FROM public.connect_mobile_devices d
+                       WHERE d.user_id = v_actor AND d.device_id = p_device_id AND d.revoked_at IS NULL);
+  IF v_new AND (SELECT count(*) FROM public.connect_mobile_devices d WHERE d.user_id = v_actor AND d.revoked_at IS NULL)
+               >= coalesce((f ->> 'max_devices_per_user')::integer, 3) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/device_id', 'code', 'invalid', 'message', 'The device limit for this account is reached. Remove a device first.'))));
+  END IF;
+  UPDATE public.connect_mobile_devices SET revoked_at = now(), updated_at = now()
+   WHERE push_token = p_push_token AND revoked_at IS NULL AND NOT (user_id = v_actor AND device_id = p_device_id);
+  INSERT INTO public.connect_mobile_devices (user_id, device_id, platform, push_token, app_version, locale)
+  VALUES (v_actor, p_device_id, p_platform, p_push_token, left(p_app_version, 32), left(p_locale, 16))
+  ON CONFLICT (user_id, device_id) DO UPDATE SET platform = EXCLUDED.platform, push_token = EXCLUDED.push_token,
+    app_version = EXCLUDED.app_version, locale = EXCLUDED.locale, revoked_at = NULL, failed_count = 0,
+    last_seen_at = now(), updated_at = now()
+  RETURNING id INTO v_id;
+  PERFORM public.log_audit_write('connect_mobile_device_register', 'connect_mobile_device', p_device_id, NULL,
+    jsonb_build_object('platform', p_platform, 'app_version', left(p_app_version, 32)), NULL);
+  RETURN jsonb_build_object('id', v_id, 'device_id', p_device_id, 'platform', p_platform,
+    'count', (SELECT count(*) FROM public.connect_mobile_devices d WHERE d.user_id = v_actor AND d.revoked_at IS NULL));
+END $$;
+
+-- Unregister this device (own row only). The row stays, revoked, for the audit trail.
+CREATE OR REPLACE FUNCTION public.mobile_device_unregister(p_device_id text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_actor uuid := public.app_actor(); v_n integer;
+BEGIN
+  IF v_actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  UPDATE public.connect_mobile_devices SET revoked_at = now(), updated_at = now()
+   WHERE user_id = v_actor AND device_id = p_device_id AND revoked_at IS NULL;
+  GET DIAGNOSTICS v_n = ROW_COUNT;
+  IF v_n > 0 THEN
+    PERFORM public.log_audit_write('connect_mobile_device_unregister', 'connect_mobile_device', p_device_id, NULL,
+      jsonb_build_object('removed', v_n), NULL);
+  END IF;
+  RETURN jsonb_build_object('removed', v_n,
+    'count', (SELECT count(*) FROM public.connect_mobile_devices d WHERE d.user_id = v_actor AND d.revoked_at IS NULL));
+END $$;
+
+-- My registered devices. The push token is never returned.
+CREATE OR REPLACE FUNCTION public.mobile_my_devices() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_actor uuid := public.app_actor();
+BEGIN
+  IF v_actor IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN jsonb_build_object('items', coalesce((
+    SELECT jsonb_agg(jsonb_build_object('id', d.id, 'device_id', d.device_id, 'platform', d.platform,
+             'app_version', d.app_version, 'locale', d.locale, 'last_seen_at', d.last_seen_at,
+             'last_pushed_at', d.last_pushed_at) ORDER BY d.created_at)
+    FROM public.connect_mobile_devices d WHERE d.user_id = v_actor AND d.revoked_at IS NULL), '[]'::jsonb));
+END $$;
+
+-- The admin gate of the push keys: the same people who change the Connect Mobile settings.
+CREATE OR REPLACE FUNCTION public.mobile_require_settings_admin() RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF NOT (coalesce(public.app_actor_is_admin('admin.settings', 'edit'), false)
+          AND (public.app_actor_is_system_admin() OR public.app_actor_region_filter('admin.settings', 'edit') IS NULL)) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Only a System Admin or an all-regions delegate of admin.settings changes the Connect Mobile push keys.'));
+  END IF;
+END $$;
+
+-- Which provider keys are entered. Booleans and who/when only; never a key.
+CREATE OR REPLACE FUNCTION public.mobile_push_keys_state() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  RETURN jsonb_build_object(
+    'apns_configured', EXISTS (SELECT 1 FROM public.connect_mobile_push_secrets WHERE provider = 'apns'),
+    'fcm_configured', EXISTS (SELECT 1 FROM public.connect_mobile_push_secrets WHERE provider = 'fcm'),
+    'updated_at', (SELECT max(updated_at) FROM public.connect_mobile_push_secrets),
+    'can_edit', true);
+END $$;
+
+-- Enter (or clear, with p_sealed NULL) a provider key. The API seals it before this door; the audit row records only
+-- that a key was entered or cleared, never any part of it.
+CREATE OR REPLACE FUNCTION public.mobile_push_key_set(p_provider text, p_sealed text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_before boolean;
+BEGIN
+  PERFORM public.mobile_require_settings_admin();
+  IF p_provider NOT IN ('apns', 'fcm') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/provider', 'code', 'invalid', 'message', 'provider is apns or fcm.'))));
+  END IF;
+  IF p_reason IS NULL OR btrim(p_reason) = '' OR char_length(btrim(p_reason)) < 3 THEN
+    PERFORM public.wf_err('reason_required', jsonb_build_object('detail', 'A reason is required.'));
+  END IF;
+  v_before := EXISTS (SELECT 1 FROM public.connect_mobile_push_secrets WHERE provider = p_provider);
+  IF p_sealed IS NULL THEN
+    DELETE FROM public.connect_mobile_push_secrets WHERE provider = p_provider;
+  ELSE
+    INSERT INTO public.connect_mobile_push_secrets (provider, sealed, updated_by, updated_at)
+    VALUES (p_provider, p_sealed, public.app_actor(), now())
+    ON CONFLICT (provider) DO UPDATE SET sealed = EXCLUDED.sealed, updated_by = EXCLUDED.updated_by, updated_at = now();
+  END IF;
+  PERFORM public.log_audit_write('connect_mobile_push_key_update', 'setting', 'mobile.push.' || p_provider,
+    jsonb_build_object('configured', v_before), jsonb_build_object('configured', p_sealed IS NOT NULL), btrim(p_reason));
+  RETURN public.mobile_push_keys_state();
+END $$;
+
+-- For the sender job only (signed connect_mobile_push context): the sealed keys, unsealed inside the API process.
+CREATE OR REPLACE FUNCTION public.mobile_push_secrets_for_sender() RETURNS TABLE (provider text, sealed text)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'connect_mobile_push' THEN
+    RAISE EXCEPTION 'mobile_push_secrets_for_sender: the signed connect_mobile_push job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN QUERY SELECT s.provider, s.sealed FROM public.connect_mobile_push_secrets s;
+END $$;
+
+-- The sender configuration (no secrets, no actor): read by the job before every pass.
+CREATE OR REPLACE FUNCTION public.mobile_push_config() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'connect_mobile_push' THEN
+    RAISE EXCEPTION 'mobile_push_config: the signed connect_mobile_push job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'mobile.features';
+  IF jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
+  RETURN jsonb_build_object(
+    'enabled', coalesce((v ->> 'enabled')::boolean, false),
+    'kill_switch', coalesce((v -> 'settings' ->> 'killSwitch')::boolean, false),
+    'push_enabled', coalesce((v -> 'settings' -> 'notifications' ->> 'pushEnabled')::boolean, true),
+    'push_apns_enabled', coalesce((v ->> 'push_apns_enabled')::boolean, false),
+    'push_fcm_enabled', coalesce((v ->> 'push_fcm_enabled')::boolean, false),
+    'push_apns_sandbox', coalesce((v ->> 'push_apns_sandbox')::boolean, false),
+    'push_apns_team_id', coalesce(v ->> 'push_apns_team_id', ''),
+    'push_apns_key_id', coalesce(v ->> 'push_apns_key_id', ''),
+    'push_fcm_project_id', coalesce(v ->> 'push_fcm_project_id', ''),
+    'push_bundle_id', coalesce(nullif(btrim(v -> 'settings' -> 'distribution' ->> 'bundleId'), ''), 'app.sham.connect'));
+END $$;
+
+-- For the sender job: active devices whose person has new unread in-app notifications (the central notifications
+-- unit) newer than the device cursor. Quiet hours hold the push (the cursor keeps it for when quiet ends) unless a
+-- mandatory kind waits, exactly as the browser push due door. IDs and kind only, never title or body.
+CREATE OR REPLACE FUNCTION public.mobile_push_due(p_limit integer)
+RETURNS TABLE (device_row_id uuid, platform text, push_token text, newest timestamptz, n integer, kind text, notification_id uuid)
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'connect_mobile_push' THEN
+    RAISE EXCEPTION 'mobile_push_due: the signed connect_mobile_push job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  cfg := public.mobile_push_config();
+  IF NOT (coalesce((cfg ->> 'enabled')::boolean, false) AND NOT coalesce((cfg ->> 'kill_switch')::boolean, false)
+          AND coalesce((cfg ->> 'push_enabled')::boolean, false)) THEN
+    RETURN;
+  END IF;
+  RETURN QUERY
+  SELECT d.id, d.platform, d.push_token, max(n.created_at), count(*)::int,
+         (array_agg(n.kind ORDER BY n.created_at DESC, n.id DESC))[1],
+         (array_agg(n.id ORDER BY n.created_at DESC, n.id DESC))[1]
+  FROM public.connect_mobile_devices d
+  JOIN public.users u ON u.id = d.user_id AND u.deleted_at IS NULL AND u.purged_at IS NULL AND u.status = 'active'
+  JOIN public.notifications n ON n.user_id = d.user_id AND n.channel = 'in_app' AND n.read_at IS NULL
+       AND n.created_at > d.last_notification_at AND (n.snoozed_until IS NULL OR n.snoozed_until <= now())
+       AND (NOT public.notif_user_quiet(d.user_id) OR public.notif_kind_mandatory(n.kind))
+  WHERE d.revoked_at IS NULL
+    AND ((d.platform = 'ios' AND coalesce((cfg ->> 'push_apns_enabled')::boolean, false))
+      OR (d.platform = 'android' AND coalesce((cfg ->> 'push_fcm_enabled')::boolean, false)))
+  GROUP BY d.id, d.platform, d.push_token
+  ORDER BY min(n.created_at) LIMIT greatest(1, least(coalesce(p_limit, 50), 200));
+END $$;
+
+-- For the sender job: the result of one push. ok moves the cursor; gone (APNs 410 / FCM unregistered) revokes the
+-- device; any other failure counts and revokes after 10.
+CREATE OR REPLACE FUNCTION public.mobile_push_mark(p_device uuid, p_up_to timestamptz, p_outcome text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'connect_mobile_push' THEN
+    RAISE EXCEPTION 'mobile_push_mark: the signed connect_mobile_push job context is required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_outcome NOT IN ('ok', 'gone', 'failed') THEN RAISE EXCEPTION 'mobile_push_mark: bad outcome'; END IF;
+  IF p_outcome = 'ok' THEN
+    UPDATE public.connect_mobile_devices SET last_notification_at = p_up_to, last_pushed_at = now(), failed_count = 0, updated_at = now() WHERE id = p_device;
+  ELSIF p_outcome = 'gone' THEN
+    UPDATE public.connect_mobile_devices SET revoked_at = now(), updated_at = now() WHERE id = p_device AND revoked_at IS NULL;
+  ELSE
+    UPDATE public.connect_mobile_devices SET failed_count = failed_count + 1, updated_at = now() WHERE id = p_device;
+    UPDATE public.connect_mobile_devices SET revoked_at = now(), updated_at = now() WHERE id = p_device AND failed_count >= 10 AND revoked_at IS NULL;
+  END IF;
+END $$;
+
+-- One queued offline action. Idempotent on (person, client action id): a replay returns the first answer and does
+-- nothing twice. Approvals and security changes are attention/online_only, never executed from the queue. The kinds
+-- the server executes are notification_read (own inbox row of the central notifications unit) and device_heartbeat;
+-- any other kind is attention/unknown_kind, never a silent drop.
+CREATE OR REPLACE FUNCTION public.mobile_sync_action(p_client_action_id text, p_kind text, p_group_id text, p_payload jsonb) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_actor uuid := public.app_actor(); f jsonb; old public.connect_mobile_sync_actions%ROWTYPE;
+        v_state text; v_reason text; v_nid uuid;
+BEGIN
+  f := public.mobile_require_open();
+  IF NOT coalesce((f ->> 'offline_enabled')::boolean, true) THEN
+    PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'Offline work is switched off.'));
+  END IF;
+  IF char_length(coalesce(p_client_action_id, '')) NOT BETWEEN 1 AND 128
+     OR char_length(coalesce(p_kind, '')) NOT BETWEEN 1 AND 80
+     OR jsonb_typeof(coalesce(p_payload, '{}'::jsonb)) <> 'object'
+     OR pg_column_size(coalesce(p_payload, '{}'::jsonb)) > 65536 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/action', 'code', 'invalid', 'message', 'A client action id, a kind and an object payload of at most 64 KB are required.'))));
+  END IF;
+  SELECT * INTO old FROM public.connect_mobile_sync_actions
+   WHERE user_id = v_actor AND client_action_id = p_client_action_id;
+  IF old.id IS NOT NULL THEN
+    RETURN jsonb_build_object('id', old.client_action_id, 'kind', old.kind, 'state', old.state,
+      'reason', old.reason, 'replayed', true);
+  END IF;
+  IF p_kind IN ('approval_decide', 'role_change', 'security_setting_change', 'project_membership_change') THEN
+    v_state := 'attention'; v_reason := 'online_only';
+  ELSIF p_kind = 'notification_read' THEN
+    BEGIN
+      v_nid := (p_payload ->> 'notification_id')::uuid;
+    EXCEPTION WHEN others THEN
+      v_nid := NULL;
+    END;
+    IF v_nid IS NULL THEN
+      v_state := 'attention'; v_reason := 'invalid_payload';
+    ELSE
+      UPDATE public.notifications SET read_at = coalesce(read_at, now())
+       WHERE id = v_nid AND user_id = v_actor AND channel = 'in_app';
+      IF FOUND THEN v_state := 'done'; v_reason := NULL;
+      ELSE v_state := 'attention'; v_reason := 'not_found'; END IF;
+    END IF;
+  ELSIF p_kind = 'device_heartbeat' THEN
+    UPDATE public.connect_mobile_devices SET last_seen_at = now(), updated_at = now()
+     WHERE user_id = v_actor AND device_id = (p_payload ->> 'device_id') AND revoked_at IS NULL;
+    v_state := 'done'; v_reason := NULL;
+  ELSE
+    v_state := 'attention'; v_reason := 'unknown_kind';
+  END IF;
+  INSERT INTO public.connect_mobile_sync_actions (user_id, client_action_id, kind, group_id, state, reason, payload)
+  VALUES (v_actor, p_client_action_id, p_kind, left(p_group_id, 128), v_state, v_reason, coalesce(p_payload, '{}'::jsonb))
+  ON CONFLICT (user_id, client_action_id) DO NOTHING;
+  PERFORM public.log_audit_write('connect_mobile_sync_action', 'connect_mobile_sync_action', p_client_action_id, NULL,
+    jsonb_build_object('kind', p_kind, 'state', v_state, 'reason', v_reason), NULL);
+  RETURN jsonb_build_object('id', p_client_action_id, 'kind', p_kind, 'state', v_state, 'reason', v_reason, 'replayed', false);
+END $$;
+
+-- The bearer write scope of the mobile contract (connect-mobile.write) joins the personal-token scope list; the API
+-- narrows it to the sync and push-registration writes only, and the bearer_write_enabled switch (off by default)
+-- gates it. Every existing scope stays.
+CREATE OR REPLACE FUNCTION public.api_token_scopes() RETURNS text[]
+LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
+  SELECT ARRAY['sites:read', 'registers:read', 'dashboard:read', 'reports:read', 'warehouse:read', 'as_built:read', 'reports:bi_read', 'connect-mobile.write']::text[];
+$$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'mobile_require_open()', 'mobile_device_register(text,text,text,text,text)', 'mobile_device_unregister(text)',
+    'mobile_my_devices()', 'mobile_require_settings_admin()', 'mobile_push_keys_state()',
+    'mobile_push_key_set(text,text,text)', 'mobile_push_secrets_for_sender()', 'mobile_push_config()',
+    'mobile_push_due(integer)', 'mobile_push_mark(uuid,timestamptz,text)',
+    'mobile_sync_action(text,text,text,jsonb)', 'api_token_scopes()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+  END LOOP;
+  ALTER TABLE public.connect_mobile_devices OWNER TO pmis_definer;
+  ALTER TABLE public.connect_mobile_push_secrets OWNER TO pmis_definer;
+  ALTER TABLE public.connect_mobile_sync_actions OWNER TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT SELECT ON public.connect_mobile_devices, public.connect_mobile_sync_actions TO pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.connect_mobile_devices, public.connect_mobile_sync_actions FROM pmis_app;
+    REVOKE ALL ON public.connect_mobile_push_secrets FROM pmis_app;
+  END IF;
+END $$;
+
+-- Data reset coverage: the device registry and the sealed provider keys are identity and configuration state, and the
+-- sync ledger is the idempotency record of work already answered, so KEEP (the 0256 pattern, patched in place).
+DO $$
+DECLARE def text; marker text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  FOREACH marker IN ARRAY ARRAY['connect_mobile_devices', 'connect_mobile_push_secrets', 'connect_mobile_sync_actions'] LOOP
+    IF position(marker IN def) = 0 THEN
+      IF position($q$'local_credentials',$q$ IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan() has no local_credentials row to patch'; END IF;
+      def := replace(def, $q$'local_credentials',$q$, $q$'local_credentials', '$q$ || marker || $q$',$q$);
+    END IF;
+  END LOOP;
+  EXECUTE def;
+END $$;
+
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.connect_mobile_devices, public.connect_mobile_push_secrets, public.connect_mobile_sync_actions TO pmis_reset_owner';
+  END IF;
 END $$;
 
 -- App Marketplace registration: the Connect Mobile cards

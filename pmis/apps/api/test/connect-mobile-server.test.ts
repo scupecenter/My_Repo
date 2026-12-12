@@ -1,0 +1,288 @@
+import { generateKeyPairSync, randomUUID, verify } from 'node:crypto';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startApp, superDb, TEST_TOTP_ENC_KEY } from './helpers';
+import { G } from './reg-helpers';
+import { Actor, actor, plainAdmin } from './wf-helpers';
+import { MobilePushService } from '../src/connect-mobile/mobile-push.service';
+import {
+  apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount, sealPushKey,
+} from '../src/connect-mobile/push-crypto';
+import { tokenMayCall } from '../src/auth/token-routes';
+
+/**
+ * Connect Mobile server (9732): device token registry, admin-entered sealed APNs/FCM keys, the push sender over
+ * the central notifications unit (IDs-only payloads), and the offline sync ledger. Fake placeholder keys only.
+ * The settings contract is read from the server and sent back whole, exactly as the settings screen does.
+ */
+let app: NestExpressApplication;
+let db: PgClient;
+let admin: Actor;
+let a: Actor;
+let b: Actor;
+const U = randomUUID().slice(0, 8);
+const iosToken = 'a'.repeat(64);
+const androidToken = `fcm-token-${U}-abcdefghijklmnopqrstuvwxyz0123456789`;
+
+const ec = generateKeyPairSync('ec', { namedCurve: 'P-256' });
+const apnsFakeKey = ec.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string;
+const rsa = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const fcmFakeAccount = JSON.stringify({
+  type: 'service_account',
+  project_id: 'connect-mobile-test',
+  client_email: 'push@connect-mobile-test.iam.gserviceaccount.com',
+  private_key: rsa.privateKey.export({ type: 'pkcs8', format: 'pem' }) as string,
+});
+
+/** Patch the stored contract (and the flat provider keys) through the real settings door. */
+async function setMobile(patch: {
+  settings?: Record<string, unknown>;
+  flat?: Record<string, unknown>;
+}) {
+  const cur = await admin.api.call('get', '/settings/connect-mobile-features');
+  expect(cur.status).toBe(200);
+  const settings = { ...cur.body.settings, ...(patch.settings ?? {}) };
+  // A contract that was never saved reads back empty; the screen seeds it from the defaults. Mirror that here
+  // only for the fields this suite drives, filling the rest from a minimal valid contract when absent.
+  const value = { settings: settings.enabled === undefined ? fullContract(settings) : settings, ...(patch.flat ?? {}) };
+  const r = await admin.api.call('put', '/settings/connect-mobile-features',
+    { reason: 'connect mobile server test', value }, { 'If-Match': `"${cur.body.version}"` });
+  expect(r.status).toBe(200);
+  return r.body;
+}
+
+function fullContract(over: Record<string, unknown>): Record<string, unknown> {
+  return {
+    enabled: true, killSwitch: false, installPrompt: true,
+    distribution: {
+      wrapper: 'capacitor', androidCapacitor: true, iosCapacitor: true,
+      androidCardKey: 'mobile:connect-mobile-android', iosCardKey: 'mobile:connect-mobile-ios',
+      androidPackageTypes: ['apk', 'aab'], iosPackageTypes: ['ipa'], bundleId: 'app.sham.connect',
+      directDownloadEnabled: false, mdmEnabled: false, updateChannel: 'stable',
+    },
+    auth: {
+      biometricRequired: false, twoFactorRequired: false, pinFallbackAllowed: true, maxDevicesPerUser: 3,
+      sessionIdleLockMinutes: 15, deviceAttestationRequired: true, jailbreakResponse: 'block',
+    },
+    offline: {
+      enabled: true, briefcaseHorizonDays: 14, attachmentPolicy: 'thumbnails', maxBriefcaseMb: 512,
+      wifiOnlySync: false, approvalsOnlineOnly: true,
+    },
+    connect: {
+      chatEnabled: true, channelsEnabled: true, voiceNotesEnabled: true, callsEnabled: true,
+      videoCallsEnabled: true, meetingsEnabled: true, screenShareEnabled: true, presenceEnabled: true,
+      readReceiptsEnabled: true, calendarEnabled: true, emailInEnabled: false, emailOutEnabled: false,
+      whatsappEnabled: false, smsEnabled: false, telegramEnabled: false, callRecordingEnabled: false,
+      messageEditWindowMinutes: 15,
+    },
+    employee: {
+      tasksEnabled: true, taskCreateEnabled: true, approvalsEnabled: true, notificationsInboxEnabled: true,
+      calendarEnabled: true, announcementsEnabled: true, documentsEnabled: true, documentUploadEnabled: true,
+      searchEnabled: true, dashboardEnabled: true, myDayEnabled: true, delegationsEnabled: true,
+      absenceRequestsEnabled: true, dailyPlanEnabled: true, issuesEnabled: true, fieldFormsEnabled: true,
+      sitesEnabled: true, registersEnabled: true, knowledgeEnabled: true, weatherEnabled: true,
+    },
+    notifications: {
+      pushEnabled: true, pushPayloadIdsOnly: true, centralUnitTopics: true,
+      quietHoursEnabled: true, dndEscalationBypass: true,
+    },
+    capture: { gpsStampRequired: false, inAppCameraRequiredForProof: false, photoMaxMb: 25, signatureRequired: false },
+    location: { trackingMode: 'off', geofenceEnabled: false, retentionDays: 90 },
+    accessibility: {
+      arabicEnabled: true, englishEnabled: true, rtlEnabled: true, darkModeEnabled: true, fontScaleMaxPercent: 200,
+    },
+    lifecycle: { minAppVersion: '0.1.0', forcedUpgrade: false, maintenanceMode: false },
+    bearer: { writeScopeEnabled: false },
+    attendance: {
+      enabled: false, clockInEnabled: true, clockOutEnabled: true, geofenceCheckEnabled: true, radiusM: 50,
+      perSiteRadiusEnabled: true, accuracyThresholdM: 100, offSiteClockEnabled: false, offSiteReasonRequired: true,
+      offSiteApprovalRequired: true, offlineQueueEnabled: true, maxOfflineQueueAgeHours: 72, syncOnReconnect: true,
+      notificationsEnabled: true, notifyApproverOnOffSite: true, notifyEmployeeOnDecision: true,
+      centralUnitTopics: true, auditTrailEnabled: true, readPermissionKey: 'attendance.read',
+      managePermissionKey: 'admin.settings', historyEnabled: true,
+    },
+    ...over,
+  };
+}
+
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  admin = await plainAdmin(app, db);
+  a = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+  b = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+  await setMobile({
+    settings: { enabled: true, killSwitch: false },
+    flat: {
+      push_apns_enabled: true, push_fcm_enabled: true, push_apns_sandbox: true,
+      push_apns_team_id: 'TEAMTEST01', push_apns_key_id: 'KEYTEST001', push_fcm_project_id: 'connect-mobile-test',
+    },
+  });
+});
+
+afterAll(async () => {
+  await admin.api.call('put', '/settings/connect-mobile-push-keys', { provider: 'apns', key: null, reason: 'connect mobile server test cleanup' });
+  await admin.api.call('put', '/settings/connect-mobile-push-keys', { provider: 'fcm', key: null, reason: 'connect mobile server test cleanup' });
+  await setMobile({
+    settings: { enabled: false, killSwitch: false },
+    flat: { push_apns_enabled: false, push_fcm_enabled: false },
+  });
+  await db.end();
+  await app.close();
+});
+
+describe('connect mobile server (9732)', () => {
+  it('registers own devices only and never returns a token', async () => {
+    const r1 = await a.api.call('post', '/connect-mobile/push/register',
+      { device_id: `ios-${U}`, platform: 'ios', push_token: iosToken, app_version: '0.1.0', locale: 'ar' });
+    expect(r1.status).toBe(200);
+    expect(JSON.stringify(r1.body)).not.toContain(iosToken);
+    const r2 = await a.api.call('post', '/connect-mobile/push/register',
+      { device_id: `android-${U}`, platform: 'android', push_token: androidToken });
+    expect(r2.status).toBe(200);
+    expect((await a.api.call('post', '/connect-mobile/push/register',
+      { device_id: `bad-${U}`, platform: 'ios', push_token: 'not-hex' })).status).toBe(422);
+    const mine = await a.api.call('get', '/connect-mobile/devices');
+    expect(mine.body.items.map((d: { device_id: string }) => d.device_id).sort())
+      .toEqual([`android-${U}`, `ios-${U}`].sort());
+    expect(JSON.stringify(mine.body)).not.toContain(iosToken);
+    const other = await b.api.call('post', '/connect-mobile/push/unregister', { device_id: `ios-${U}` });
+    expect(other.body.removed).toBe(0);
+    const w = await db.query(`SELECT has_table_privilege('sham_app', 'connect_mobile_devices', 'INSERT') AS w,
+                                     has_table_privilege('sham_app', 'connect_mobile_push_secrets', 'SELECT') AS s`);
+    expect(w.rows[0].w).toBe(false);
+    expect(w.rows[0].s).toBe(false);
+  });
+
+  it('takes admin-entered provider keys write-only and refuses everyone else', async () => {
+    expect((await a.api.call('get', '/settings/connect-mobile-push-keys')).status).toBe(403);
+    expect((await a.api.call('put', '/settings/connect-mobile-push-keys',
+      { provider: 'apns', key: apnsFakeKey, reason: 'not an admin test' })).status).toBe(403);
+    expect((await admin.api.call('put', '/settings/connect-mobile-push-keys',
+      { provider: 'apns', key: 'not a key at all, plain text', reason: 'bad key shape test' })).status).toBe(422);
+    const r1 = await admin.api.call('put', '/settings/connect-mobile-push-keys',
+      { provider: 'apns', key: apnsFakeKey, reason: 'connect mobile server test' });
+    expect(r1.status).toBe(200);
+    expect(r1.body.apns_configured).toBe(true);
+    expect(JSON.stringify(r1.body)).not.toContain('PRIVATE KEY');
+    const r2 = await admin.api.call('put', '/settings/connect-mobile-push-keys',
+      { provider: 'fcm', key: fcmFakeAccount, reason: 'connect mobile server test' });
+    expect(r2.body.fcm_configured).toBe(true);
+    const stored = await db.query(`SELECT sealed FROM connect_mobile_push_secrets ORDER BY provider`);
+    for (const row of stored.rows as { sealed: string }[]) {
+      expect(row.sealed.startsWith('v1:')).toBe(true);
+      expect(row.sealed).not.toContain('PRIVATE KEY');
+    }
+  });
+
+  it('sends IDs-only APNs and FCM pushes for new central notifications, then moves the cursor', async () => {
+    const svc = app.get(MobilePushService);
+    const apnsCalls: { token: string; payload: string; bundleId: string }[] = [];
+    const fcmCalls: { token: string; projectId: string; data: unknown }[] = [];
+    svc.apnsSend = async (args) => { apnsCalls.push(args); return 'ok'; };
+    svc.fcmSend = async (args) => { fcmCalls.push(args); return 'ok'; };
+    svc.fcmTokenExchange = async () => 'fake-access-token';
+    await db.query(`UPDATE connect_mobile_devices SET last_notification_at = now() - interval '1 hour' WHERE device_id LIKE $1`, [`%-${U}`]);
+    const n = await db.query(
+      `INSERT INTO notifications (user_id, channel, kind, title, body) VALUES ($1, 'in_app', 'assigned', 'SECRET-SITE-TITLE', 'secret body') RETURNING id`,
+      [a.user.id]);
+    const r = await svc.sendDue();
+    expect(r.sent).toBeGreaterThanOrEqual(2);
+    const mineApns = apnsCalls.filter((c) => c.token === iosToken);
+    const mineFcm = fcmCalls.filter((c) => c.token === androidToken);
+    expect(mineApns).toHaveLength(1);
+    expect(mineFcm).toHaveLength(1);
+    expect(mineApns[0]!.bundleId).toBe('app.sham.connect');
+    expect(mineApns[0]!.payload).not.toContain('SECRET');
+    expect(JSON.parse(mineApns[0]!.payload)).toMatchObject({ type: 'assigned', entityId: n.rows[0].id, routeId: 'notifications' });
+    expect(mineFcm[0]!.projectId).toBe('connect-mobile-test');
+    expect(mineFcm[0]!.data).toMatchObject({ type: 'assigned', entityId: n.rows[0].id, routeId: 'notifications' });
+    apnsCalls.length = 0;
+    fcmCalls.length = 0;
+    await svc.sendDue();
+    expect(apnsCalls.filter((c) => c.token === iosToken)).toHaveLength(0);
+    expect(fcmCalls.filter((c) => c.token === androidToken)).toHaveLength(0);
+  });
+
+  it('answers queued offline actions from the ledger, idempotently, approvals online-only', async () => {
+    const n = await db.query(
+      `INSERT INTO notifications (user_id, channel, kind, title) VALUES ($1, 'in_app', 'assigned', 'x') RETURNING id`, [a.user.id]);
+    const body = {
+      actions: [
+        { id: `act-read-${U}`, kind: 'notification_read', group_id: 'g1', payload: { notification_id: n.rows[0].id } },
+        { id: `act-approve-${U}`, kind: 'approval_decide', group_id: 'g1', payload: {} },
+        { id: `act-unknown-${U}`, kind: 'teleport', group_id: 'g1', payload: {} },
+      ],
+    };
+    const r = await a.api.call('post', '/connect-mobile/sync/actions', body);
+    expect(r.status).toBe(200);
+    expect(r.body.items).toMatchObject([
+      { state: 'done', reason: null, replayed: false },
+      { state: 'attention', reason: 'online_only' },
+      { state: 'attention', reason: 'unknown_kind' },
+    ]);
+    const replay = await a.api.call('post', '/connect-mobile/sync/actions', body);
+    expect(replay.body.items[0]).toMatchObject({ state: 'done', replayed: true });
+    const row = await db.query(`SELECT read_at FROM notifications WHERE id = $1`, [n.rows[0].id]);
+    expect(row.rows[0].read_at).not.toBeNull();
+  });
+
+  it('the kill switch stops registration and sync but keeps the registry', async () => {
+    await setMobile({ settings: { killSwitch: true } });
+    expect((await a.api.call('post', '/connect-mobile/push/register',
+      { device_id: `ios2-${U}`, platform: 'ios', push_token: 'b'.repeat(64) })).status).toBe(403);
+    expect((await a.api.call('post', '/connect-mobile/sync/actions',
+      { actions: [{ id: `act-kill-${U}`, kind: 'device_heartbeat', payload: {} }] })).status).toBe(403);
+    const mine = await a.api.call('get', '/connect-mobile/devices');
+    expect(mine.body.items.length).toBeGreaterThanOrEqual(2);
+    await setMobile({ settings: { killSwitch: false } });
+  });
+
+  it('the bearer write scope is exact-path only', () => {
+    expect(tokenMayCall(['connect-mobile.write'], 'POST', '/connect-mobile/push/register')).toBe(true);
+    expect(tokenMayCall(['connect-mobile.write'], 'POST', '/connect-mobile/sync/actions')).toBe(true);
+    expect(tokenMayCall(['connect-mobile.write'], 'POST', '/connect-mobile/devices')).toBe(false);
+    expect(tokenMayCall(['connect-mobile.write'], 'GET', '/connect-mobile/devices')).toBe(false);
+    expect(tokenMayCall(['sites:read'], 'POST', '/connect-mobile/push/register')).toBe(false);
+  });
+});
+
+describe('connect mobile push crypto (fake keys)', () => {
+  it('seals and opens provider keys, bound to the provider', () => {
+    const sealed = sealPushKey(TEST_TOTP_ENC_KEY, 'apns', apnsFakeKey);
+    expect(sealed).not.toContain('PRIVATE KEY');
+    expect(openPushKey(TEST_TOTP_ENC_KEY, 'apns', sealed)).toBe(apnsFakeKey);
+    expect(() => openPushKey(TEST_TOTP_ENC_KEY, 'fcm', sealed)).toThrow();
+  });
+
+  it('signs a verifiable APNs ES256 provider token and FCM RS256 assertion', () => {
+    const now = Math.floor(Date.now() / 1000);
+    const jwt = apnsProviderToken('TEAMTEST01', 'KEYTEST001', apnsFakeKey, now);
+    const [h, p, sig] = jwt.split('.') as [string, string, string];
+    expect(JSON.parse(Buffer.from(h, 'base64url').toString())).toEqual({ alg: 'ES256', kid: 'KEYTEST001' });
+    expect(JSON.parse(Buffer.from(p, 'base64url').toString())).toEqual({ iss: 'TEAMTEST01', iat: now });
+    expect(verify('SHA256', Buffer.from(`${h}.${p}`), { key: ec.publicKey, dsaEncoding: 'ieee-p1363' },
+      Buffer.from(sig, 'base64url'))).toBe(true);
+
+    const account = parseFcmServiceAccount(fcmFakeAccount);
+    expect(account?.projectId).toBe('connect-mobile-test');
+    const assertion = fcmOAuthAssertion(account!, now);
+    const [fh, fp, fsig] = assertion.split('.') as [string, string, string];
+    expect(JSON.parse(Buffer.from(fp, 'base64url').toString())).toMatchObject({
+      iss: 'push@connect-mobile-test.iam.gserviceaccount.com',
+      aud: 'https://oauth2.googleapis.com/token',
+    });
+    expect(verify('RSA-SHA256', Buffer.from(`${fh}.${fp}`), rsa.publicKey, Buffer.from(fsig, 'base64url'))).toBe(true);
+    expect(parseFcmServiceAccount('{"nope":true}')).toBeNull();
+  });
+
+  it('payloads carry IDs and type only', () => {
+    const data = { type: 'assigned', entityId: 'n-1', routeId: 'notifications' };
+    expect(JSON.parse(apnsPayload(data))).toEqual({
+      aps: { alert: { title: 'Connect', body: 'You have a new notification' }, sound: 'default', badge: 1 },
+      ...data,
+    });
+    expect(fcmMessage('tok', data)).toMatchObject({ message: { token: 'tok', data } });
+  });
+});

@@ -4,7 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.9732 (2026-12-10): Connect Mobile (migration 9732, mirror `db/sql/9732_connect_mobile.sql`). Additive, off by default. `mobile.features` {`enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true), `settings` (the full Connect Mobile contract: communication, employee services, auth/device, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope, distribution)} with `GET`/`PUT /settings/connect-mobile-features` (System Admin or an all-regions delegate of `admin.settings`; reason, step-up, If-Match, audited `mobile_features_update`; the PUT merges the sent keys and the contract replaces whole). Capacitor is the one native wrapper (Android APK/AAB, iOS IPA, bundle id `app.sham.connect`, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`); external channels, location tracking and the bearer-token write scope are off by default and locked invariants cannot be weakened. While off, the Connect manifest is not served to the app. No table, no grant, no permission key: the doors `mobile_features`, `mobile_open`, `mobile_features_state` and `admin_set_mobile_features` ride the settings table.
+    - 0.15.9732 (2026-12-10): Connect Mobile (migration 9732, mirror `db/sql/9732_connect_mobile.sql`). Additive, off by default. `mobile.features` {`enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true), `settings` (the full Connect Mobile contract: communication, employee services, auth/device, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope, distribution)} with `GET`/`PUT /settings/connect-mobile-features` (System Admin or an all-regions delegate of `admin.settings`; reason, step-up, If-Match, audited `mobile_features_update`; the PUT merges the sent keys and the contract replaces whole). Capacitor is the one native wrapper (Android APK/AAB, iOS IPA, bundle id `app.sham.connect`, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`); external channels, location tracking and the bearer-token write scope are off by default and locked invariants cannot be weakened. While off, the Connect manifest is not served to the app. Server doors: the device token registry (`POST /connect-mobile/push/register`, `POST /connect-mobile/push/unregister`, `GET /connect-mobile/devices`; own devices only, tokens never returned), admin-entered APNs/FCM provider keys (`GET`/`PUT /settings/connect-mobile-push-keys`; sealed AES-256-GCM, write-only, reason + step-up, audited `connect_mobile_push_key_update`, environment fallback; provider switches `push_apns_enabled`/`push_fcm_enabled`/`push_apns_sandbox` and identifiers `push_apns_team_id`/`push_apns_key_id`/`push_fcm_project_id` merge beside the contract, all off/empty by default), the APNs/FCM sender over the central notifications unit with IDs-and-type-only payloads and quiet-hours holding, and the offline sync ledger (`POST /connect-mobile/sync/actions`; idempotent, approvals online-only). The bearer scope `connect-mobile.write` may write only the sync and push-registration paths while the contract bearer switch is on.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
@@ -16339,6 +16339,12 @@ paths:
                     android_capacitor: {type: boolean}
                     ios_capacitor: {type: boolean}
                     settings: {$ref: '#/components/schemas/ConnectMobileSettingsContract'}
+                    push_apns_enabled: {type: boolean}
+                    push_fcm_enabled: {type: boolean}
+                    push_apns_sandbox: {type: boolean}
+                    push_apns_team_id: {type: string, maxLength: 32}
+                    push_apns_key_id: {type: string, maxLength: 32}
+                    push_fcm_project_id: {type: string, maxLength: 64}
       responses:
         '200':
           description: Saved.
@@ -16350,6 +16356,193 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /connect-mobile/push/register:
+    post:
+      tags: [notifications]
+      operationId: registerConnectMobileDevice
+      summary: Register this device for Connect Mobile push (0.15.9732)
+      description: |
+        0.15.9732. Registers (or refreshes) the caller's own device in the token registry for APNs (iOS) or FCM
+        (Android). Refused while Connect Mobile is off or the kill switch is on, and past the per-person device
+        limit of the settings contract. A bearer token needs the `connect-mobile.write` scope and the contract
+        bearer write switch. The push token is never returned. Audited `connect_mobile_device_register`.
+      x-db-path: mobile_device_register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [device_id, platform, push_token]
+              properties:
+                device_id: {type: string, minLength: 1, maxLength: 128}
+                platform: {type: string, enum: [ios, android]}
+                push_token: {type: string, minLength: 16, maxLength: 512}
+                app_version: {type: string, maxLength: 32}
+                locale: {type: string, maxLength: 16}
+      responses:
+        '200':
+          description: Registered.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobileDeviceRegistration'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /connect-mobile/push/unregister:
+    post:
+      tags: [notifications]
+      operationId: unregisterConnectMobileDevice
+      summary: Unregister this device from Connect Mobile push (0.15.9732)
+      description: |
+        0.15.9732. Revokes the caller's own device row; another person's device is untouched (`removed: 0`).
+        Audited `connect_mobile_device_unregister` when a row was removed.
+      x-db-path: mobile_device_unregister
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [device_id]
+              properties:
+                device_id: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        '200':
+          description: Unregistered.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removed, count]
+                properties:
+                  removed: {type: integer, minimum: 0}
+                  count: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /connect-mobile/devices:
+    get:
+      tags: [notifications]
+      operationId: listConnectMobileDevices
+      summary: My registered Connect Mobile devices (0.15.9732)
+      description: |
+        0.15.9732. The caller's active devices. Push tokens are never returned.
+      x-db-path: mobile_my_devices
+      responses:
+        '200':
+          description: The devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ConnectMobileDevice'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/sync/actions:
+    post:
+      tags: [me]
+      operationId: sendConnectMobileSyncActions
+      summary: Send queued offline actions (0.15.9732)
+      description: |
+        0.15.9732. The offline queue of the mobile client, in order. Each action id is the idempotency key: a
+        replay returns the first answer (`replayed: true`) and does nothing twice. Approvals and security changes
+        answer `attention`/`online_only` and are never executed from the queue; an unknown kind answers
+        `attention`/`unknown_kind`, never a silent drop. Refused while Connect Mobile is off, the kill switch is
+        on, or offline work is switched off in the contract. Audited `connect_mobile_sync_action` per new action.
+      x-db-path: mobile_sync_action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [actions]
+              properties:
+                actions:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, kind]
+                    properties:
+                      id: {type: string, minLength: 1, maxLength: 128}
+                      kind: {type: string, minLength: 1, maxLength: 80}
+                      group_id: {type: string, maxLength: 128}
+                      payload: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: One answer per action, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ConnectMobileSyncAnswer'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-mobile-push-keys:
+    get:
+      tags: [settings]
+      operationId: getConnectMobilePushKeys
+      summary: Which Connect Mobile push provider keys are entered (0.15.9732)
+      description: |
+        0.15.9732. Booleans only: whether the APNs and FCM keys are entered (sealed in the database) or present
+        in the server environment. A key is never returned. System Admin, or a delegation of `admin.settings`
+        edit for all regions.
+      x-db-path: mobile_push_keys_state
+      responses:
+        '200':
+          description: The key state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobilePushKeys'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setConnectMobilePushKey
+      summary: Enter or clear a Connect Mobile push provider key (0.15.9732)
+      description: |
+        0.15.9732. The APNs `.p8` private key or the FCM service-account JSON, entered by an admin, sealed with
+        AES-256-GCM before storage and never returned; `key: null` clears it. Reason and step-up required.
+        Audited `connect_mobile_push_key_update` with configured before/after only, never any part of the key.
+      x-db-path: mobile_push_key_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [provider, key, reason]
+              properties:
+                provider: {type: string, enum: [apns, fcm]}
+                key: {type: [string, 'null'], maxLength: 20000}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Saved; the key state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobilePushKeys'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/meeting-carry-over:
@@ -39855,16 +40048,66 @@ components:
             historyEnabled: {type: boolean}
     ConnectMobileFeatures:
       type: object
-      required: [enabled, install_prompt, android_capacitor, ios_capacitor, settings, version, updated_at, updated_by]
+      required: [enabled, install_prompt, android_capacitor, ios_capacitor, settings, kill_switch, offline_enabled, bearer_write_enabled, max_devices_per_user, push_enabled, push_bundle_id, push_apns_enabled, push_fcm_enabled, push_apns_sandbox, push_apns_team_id, push_apns_key_id, push_fcm_project_id, version, updated_at, updated_by]
       properties:
         enabled: {type: boolean}
         install_prompt: {type: boolean}
         android_capacitor: {type: boolean}
         ios_capacitor: {type: boolean}
         settings: {$ref: '#/components/schemas/ConnectMobileSettingsContract'}
+        kill_switch: {type: boolean}
+        offline_enabled: {type: boolean}
+        bearer_write_enabled: {type: boolean}
+        max_devices_per_user: {type: integer, minimum: 1, maximum: 10}
+        push_enabled: {type: boolean}
+        push_bundle_id: {type: string}
+        push_apns_enabled: {type: boolean}
+        push_fcm_enabled: {type: boolean}
+        push_apns_sandbox: {type: boolean}
+        push_apns_team_id: {type: string}
+        push_apns_key_id: {type: string}
+        push_fcm_project_id: {type: string}
         version: {type: integer, minimum: 0}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+    ConnectMobileDeviceRegistration:
+      type: object
+      required: [id, device_id, platform, count]
+      properties:
+        id: {type: string, format: uuid}
+        device_id: {type: string}
+        platform: {type: string, enum: [ios, android]}
+        count: {type: integer, minimum: 0}
+    ConnectMobileDevice:
+      type: object
+      required: [id, device_id, platform, app_version, locale, last_seen_at, last_pushed_at]
+      properties:
+        id: {type: string, format: uuid}
+        device_id: {type: string}
+        platform: {type: string, enum: [ios, android]}
+        app_version: {type: [string, 'null']}
+        locale: {type: [string, 'null']}
+        last_seen_at: {type: string, format: date-time}
+        last_pushed_at: {type: [string, 'null'], format: date-time}
+    ConnectMobileSyncAnswer:
+      type: object
+      required: [id, kind, state, reason, replayed]
+      properties:
+        id: {type: string}
+        kind: {type: string}
+        state: {type: string, enum: [done, attention]}
+        reason: {type: [string, 'null']}
+        replayed: {type: boolean}
+    ConnectMobilePushKeys:
+      type: object
+      required: [apns_configured, fcm_configured, apns_env_configured, fcm_env_configured, updated_at, can_edit]
+      properties:
+        apns_configured: {type: boolean}
+        fcm_configured: {type: boolean}
+        apns_env_configured: {type: boolean}
+        fcm_env_configured: {type: boolean}
+        updated_at: {type: [string, 'null'], format: date-time}
+        can_edit: {type: boolean}
     MeetingCarryOver:
       type: object
       required: [enabled, version, updated_at, updated_by]

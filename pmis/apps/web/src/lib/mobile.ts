@@ -3,6 +3,7 @@ import { Camera, CameraResultType, CameraSource } from '@capacitor/camera';
 import { Geolocation } from '@capacitor/geolocation';
 import { Preferences } from '@capacitor/preferences';
 import { PushNotifications } from '@capacitor/push-notifications';
+import { registerConnectMobileDevice, unregisterConnectMobileDevice } from '../api/connectMobile';
 
 /**
  * Native-capability wrapper for the Connect Mobile mobile apps (Capacitor).
@@ -109,14 +110,61 @@ export async function readValue(key: string): Promise<string | null> {
   return null;
 }
 
-/** Push-notification registration (native only). On the web the existing
- *  Web Push flow (VAPID) is used instead; see `src/api/push.ts`. */
+const DEVICE_ID_KEY = 'connect-mobile.device-id';
+
+/** This install's stable device id for the server registry; made once and kept in Preferences. */
+export async function deviceId(): Promise<string> {
+  const existing = await readValue(DEVICE_ID_KEY);
+  if (existing) return existing;
+  const id = typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `device-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
+  await storeValue(DEVICE_ID_KEY, id);
+  return id;
+}
+
+/**
+ * Push-notification registration (native only). Asks permission, registers with APNs/FCM and sends the token to
+ * the server device registry (POST /connect-mobile/push/register), so the sender can wake this device. On the
+ * web the existing Web Push flow (VAPID) is used instead; see `src/api/push.ts`. A server refusal (module off,
+ * kill switch, device limit) is reported, never hidden.
+ */
 export type PushResult = { supported: true } | NotSupported;
-export async function registerPush(): Promise<PushResult> {
+export async function registerPush(appVersion?: string): Promise<PushResult> {
   if (!isNative()) return notSupported('web');
   const perm = await PushNotifications.requestPermissions();
   if (perm.receive !== 'granted') return notSupported('denied');
+  const platform = getPlatform();
+  if (platform !== 'ios' && platform !== 'android') return notSupported('web');
+  const id = await deviceId();
+  const registered = new Promise<PushResult>((resolve) => {
+    void PushNotifications.addListener('registration', (token) => {
+      registerConnectMobileDevice({
+        device_id: id,
+        platform,
+        push_token: token.value,
+        ...(appVersion ? { app_version: appVersion } : {}),
+        locale: typeof navigator !== 'undefined' ? navigator.language : undefined,
+      }).then(
+        () => resolve({ supported: true }),
+        () => resolve(notSupported('server-refused')),
+      );
+    });
+    void PushNotifications.addListener('registrationError', () => resolve(notSupported('registration-error')));
+  });
   await PushNotifications.register();
+  return registered;
+}
+
+/** Unregister this device from the server registry and from APNs/FCM (sign-out). */
+export async function unregisterPush(): Promise<PushResult> {
+  if (!isNative()) return notSupported('web');
+  try {
+    await unregisterConnectMobileDevice(await deviceId());
+  } catch {
+    return notSupported('server-refused');
+  }
+  await PushNotifications.unregister();
   return { supported: true };
 }
 

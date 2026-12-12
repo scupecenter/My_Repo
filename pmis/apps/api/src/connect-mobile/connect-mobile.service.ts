@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Inject, Injectable } from '@nestjs/common';
+import { createPrivateKey } from 'node:crypto';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -6,7 +7,10 @@ import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { mapDbError } from '../common/db-errors';
 import { parse } from '../common/zod';
+import { ProblemException } from '../common/problem';
+import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { normalisePem, parseFcmServiceAccount, sealPushKey } from './push-crypto';
 
 // Connect Mobile (migration 9732, contract 0.15.9732): the full settings contract of the Connect Mobile module,
 // behind mobile.features (off by default), edited from the one Settings > Connect > Mobile screen. Capacitor is
@@ -158,12 +162,48 @@ const featuresBody = z.object({
     android_capacitor: z.boolean().optional(),
     ios_capacitor: z.boolean().optional(),
     settings: settingsContract.optional(),
+    push_apns_enabled: z.boolean().optional(),
+    push_fcm_enabled: z.boolean().optional(),
+    push_apns_sandbox: z.boolean().optional(),
+    push_apns_team_id: z.string().max(32).optional(),
+    push_apns_key_id: z.string().max(32).optional(),
+    push_fcm_project_id: z.string().max(64).optional(),
   }).strict(),
+}).strict();
+
+const registerBody = z.object({
+  device_id: z.string().trim().min(1).max(128),
+  platform: z.enum(['ios', 'android']),
+  push_token: z.string().trim().min(16).max(512),
+  app_version: z.string().trim().max(32).optional(),
+  locale: z.string().trim().max(16).optional(),
+}).strict();
+
+const unregisterBody = z.object({ device_id: z.string().trim().min(1).max(128) }).strict();
+
+const syncBody = z.object({
+  actions: z.array(z.object({
+    id: z.string().trim().min(1).max(128),
+    kind: z.string().trim().min(1).max(80),
+    group_id: z.string().trim().max(128).optional(),
+    payload: z.record(z.string(), z.unknown()).optional(),
+  }).strict()).min(1).max(50),
+}).strict();
+
+const pushKeyBody = z.object({
+  provider: z.enum(['apns', 'fcm']),
+  /** The key as entered by the admin, or null to clear it. Sealed before storage; never returned. */
+  key: z.string().min(20).max(20000).nullable(),
+  reason: z.string().trim().min(3).max(500),
 }).strict();
 
 @Injectable()
 export class ConnectMobileService {
-  constructor(private readonly db: DbService, private readonly stepUp: StepUpService) {}
+  constructor(
+    private readonly db: DbService,
+    private readonly stepUp: StepUpService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
 
   async featuresState(): Promise<Record<string, unknown>> {
     try {
@@ -195,5 +235,105 @@ export class ConnectMobileService {
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
+  }
+  private async call<T>(sql: Prisma.Sql): Promise<T> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: T }[]>(sql);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /**
+   * The bearer write scope (connect-mobile.write) may write only the sync and push-registration endpoints, and only
+   * while the bearer_write_enabled switch is on (off by default). A signed-in session is not narrowed by the switch.
+   */
+  private async bearerGate(auth: AuthContext): Promise<void> {
+    if (!auth.apiToken) return;
+    if (!auth.apiToken.scopes.includes('connect-mobile.write')) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'This API token does not carry the Connect Mobile write scope.' });
+    }
+    const f = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_features() AS r`);
+    if (f.bearer_write_enabled !== true) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The Connect Mobile bearer write scope is switched off.' });
+    }
+  }
+
+  async registerDevice(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.bearerGate(auth);
+    const b = parse(registerBody, raw);
+    const tokenOk = b.platform === 'ios'
+      ? /^[0-9a-fA-F]{32,512}$/.test(b.push_token)
+      : /^[A-Za-z0-9_:\-.]{20,512}$/.test(b.push_token);
+    if (!tokenOk) {
+      throw new ProblemException(422, 'validation_failed', {
+        detail: 'The push token is not in the form this platform issues.',
+        errors: [{ path: '/push_token', code: 'invalid', message: 'The push token is not in the form this platform issues.' }],
+      });
+    }
+    return this.call<Record<string, unknown>>(Prisma.sql`
+      SELECT mobile_device_register(${b.device_id}::text, ${b.platform}::text, ${b.push_token}::text,
+        ${b.app_version ?? null}::text, ${b.locale ?? null}::text) AS r`);
+  }
+
+  async unregisterDevice(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.bearerGate(auth);
+    const b = parse(unregisterBody, raw);
+    return this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_device_unregister(${b.device_id}::text) AS r`);
+  }
+
+  async myDevices(): Promise<Record<string, unknown>> {
+    return this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_my_devices() AS r`);
+  }
+
+  /** The queued offline actions, in the order sent. Each answer is the ledger row: done, or attention with a reason. */
+  async syncActions(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    await this.bearerGate(auth);
+    const b = parse(syncBody, raw);
+    const items: Record<string, unknown>[] = [];
+    for (const a of b.actions) {
+      items.push(await this.call<Record<string, unknown>>(Prisma.sql`
+        SELECT mobile_sync_action(${a.id}::text, ${a.kind}::text, ${a.group_id ?? null}::text,
+          ${JSON.stringify(a.payload ?? {})}::jsonb) AS r`));
+    }
+    return { items };
+  }
+
+  async pushKeysState(): Promise<Record<string, unknown>> {
+    const r = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_push_keys_state() AS r`);
+    return {
+      ...r,
+      apns_env_configured: !!this.config.mobilePush?.apnsPrivateKey?.trim(),
+      fcm_env_configured: !!this.config.mobilePush?.fcmServiceAccountJson?.trim(),
+    };
+  }
+
+  async setPushKey(auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
+    const b = parse(pushKeyBody, raw);
+    await this.stepUp.require(auth);
+    let sealed: string | null = null;
+    if (b.key !== null) {
+      if (b.provider === 'apns') {
+        try {
+          const k = createPrivateKey(normalisePem(b.key));
+          if (k.asymmetricKeyType !== 'ec') throw new Error('not an EC key');
+        } catch {
+          throw new ProblemException(422, 'validation_failed', {
+            detail: 'The APNs key is the .p8 private key file content (an EC private key in PEM form).',
+            errors: [{ path: '/key', code: 'invalid', message: 'The APNs key is the .p8 private key file content (an EC private key in PEM form).' }],
+          });
+        }
+      } else if (!parseFcmServiceAccount(b.key)) {
+        throw new ProblemException(422, 'validation_failed', {
+          detail: 'The FCM key is the service-account JSON file content (project_id, client_email and private_key).',
+          errors: [{ path: '/key', code: 'invalid', message: 'The FCM key is the service-account JSON file content (project_id, client_email and private_key).' }],
+        });
+      }
+      sealed = sealPushKey(this.config.totpEncKey, b.provider, b.key.trim());
+    }
+    await this.call<Record<string, unknown>>(
+      Prisma.sql`SELECT mobile_push_key_set(${b.provider}::text, ${sealed}::text, ${b.reason}::text) AS r`);
+    return this.pushKeysState();
   }
 }

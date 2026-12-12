@@ -496,6 +496,19 @@ export interface ConnectMobileFeatures {
   android_capacitor: boolean;
   ios_capacitor: boolean;
   settings: ConnectMobileSettings;
+  /** Flat server view derived from the contract, plus the push provider switches/identifiers beside it. */
+  kill_switch: boolean;
+  offline_enabled: boolean;
+  bearer_write_enabled: boolean;
+  max_devices_per_user: number;
+  push_enabled: boolean;
+  push_bundle_id: string;
+  push_apns_enabled: boolean;
+  push_fcm_enabled: boolean;
+  push_apns_sandbox: boolean;
+  push_apns_team_id: string;
+  push_apns_key_id: string;
+  push_fcm_project_id: string;
   version: number;
   updated_at: string | null;
   updated_by: { id: string; display_name: string } | null;
@@ -533,3 +546,57 @@ export const useSaveConnectMobileFeatures = () => {
     onSuccess: (r) => qc.setQueryData(['connect-mobile-features'], r),
   });
 };
+/** The admin-entered APNs/FCM provider keys (9732): write-only, the state carries booleans only. */
+export interface ConnectMobilePushKeys {
+  apns_configured: boolean;
+  fcm_configured: boolean;
+  apns_env_configured: boolean;
+  fcm_env_configured: boolean;
+  updated_at: string | null;
+  can_edit: boolean;
+}
+
+export const useConnectMobilePushKeys = () =>
+  useQuery({ queryKey: ['connect-mobile-push-keys'], queryFn: () => api.get<ConnectMobilePushKeys>('/settings/connect-mobile-push-keys') });
+
+export const useSaveConnectMobilePushKey = () => {
+  const qc = useQueryClient();
+  return useMutation<ConnectMobilePushKeys, ApiError, { provider: 'apns' | 'fcm'; key: string | null; reason: string }>({
+    mutationFn: (v) => api.put<ConnectMobilePushKeys>('/settings/connect-mobile-push-keys', { body: v }),
+    onSuccess: (r) => qc.setQueryData(['connect-mobile-push-keys'], r),
+  });
+};
+
+export interface ConnectMobileDevice {
+  id: string;
+  device_id: string;
+  platform: 'ios' | 'android';
+  app_version: string | null;
+  locale: string | null;
+  last_seen_at: string;
+  last_pushed_at: string | null;
+}
+
+/** Register this device's APNs/FCM token with the server registry (own device only). */
+export const registerConnectMobileDevice = (body: {
+  device_id: string; platform: 'ios' | 'android'; push_token: string; app_version?: string; locale?: string;
+}) => api.post<{ id: string; device_id: string; platform: string; count: number }>('/connect-mobile/push/register', { body });
+
+export const unregisterConnectMobileDevice = (device_id: string) =>
+  api.post<{ removed: number; count: number }>('/connect-mobile/push/unregister', { body: { device_id } });
+
+export const listConnectMobileDevices = () =>
+  api.get<{ items: ConnectMobileDevice[] }>('/connect-mobile/devices');
+
+export interface ConnectMobileSyncAnswer {
+  id: string;
+  kind: string;
+  state: 'done' | 'attention';
+  reason: string | null;
+  replayed: boolean;
+}
+
+/** Send queued offline actions; the server ledger answers per action and a replay returns the first answer. */
+export const sendConnectMobileSyncActions = (actions: Array<{
+  id: string; kind: string; group_id?: string; payload?: Record<string, unknown>;
+}>) => api.post<{ items: ConnectMobileSyncAnswer[] }>('/connect-mobile/sync/actions', { body: { actions } });

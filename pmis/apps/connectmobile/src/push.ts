@@ -58,3 +58,32 @@ export function realtimeFor(settings: ConnectMobileSettings, socketUp: boolean):
   if (!settings.enabled || settings.killSwitch) return 'off';
   return socketUp ? 'live' : settings.notifications.pushEnabled ? 'push_only' : 'off';
 }
+
+/** The server doors of the device token registry (migration 9732). */
+export const PUSH_REGISTER_PATH = '/connect-mobile/push/register';
+export const PUSH_UNREGISTER_PATH = '/connect-mobile/push/unregister';
+export const SYNC_ACTIONS_PATH = '/connect-mobile/sync/actions';
+
+/** The registration body the shell sends after APNs/FCM hands it a token. The token is the only secret in it. */
+export interface PushRegistrationBody {
+  device_id: string;
+  platform: 'ios' | 'android';
+  push_token: string;
+  app_version?: string;
+  locale?: string;
+}
+
+export function registrationBody(reg: PushRegistration, appVersion?: string, locale?: string): PushRegistrationBody {
+  return {
+    device_id: reg.deviceId,
+    platform: reg.platform,
+    push_token: reg.token,
+    ...(appVersion ? { app_version: appVersion } : {}),
+    ...(locale ? { locale } : {}),
+  };
+}
+
+/** Whether a token is in the form its platform issues (the server checks the same shapes). */
+export function tokenShapeOk(platform: 'ios' | 'android', token: string): boolean {
+  return platform === 'ios' ? /^[0-9a-fA-F]{32,512}$/.test(token) : /^[A-Za-z0-9_:\-.]{20,512}$/.test(token);
+}

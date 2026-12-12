@@ -51,6 +51,10 @@ const schema = z.object({
   VAPID_PUBLIC_KEY: z.string().optional(),
   VAPID_PRIVATE_KEY: z.string().optional(),
   VAPID_SUBJECT: z.string().optional(),
+  // Connect Mobile push (9732). The provider keys are normally entered by an admin in Settings (sealed in the
+  // database); these environment values are the fallback for installs that keep keys out of the database.
+  APNS_PRIVATE_KEY: z.string().optional(),
+  FCM_SERVICE_ACCOUNT_JSON: z.string().optional(),
   // Outbound mail (owner answer Q167, migration 0055). Off when SMTP_HOST is empty: the queue then records what it would have sent.
   SMTP_HOST: z.string().optional(),
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).optional(),
@@ -103,6 +107,13 @@ export interface MailConfig {
   heloName: string;
 }
 
+export interface MobilePushConfig {
+  /** APNs .p8 private key (PEM), environment fallback only. */
+  apnsPrivateKey: string;
+  /** FCM service-account JSON, environment fallback only. */
+  fcmServiceAccountJson: string;
+}
+
 export interface WebPushConfig {
   enabled: boolean;
   publicKey: string;
@@ -130,6 +141,8 @@ export interface AppConfig {
   /** PROCESS_ROLE (default 'all'); loadConfig always sets it, test literals may omit it (treated as 'all'). */
   processRole?: ProcessRole;
   webPush: WebPushConfig;
+  /** Connect Mobile push environment fallback keys (9732). Optional: test literals may omit it. */
+  mobilePush?: MobilePushConfig;
   /** Where document files and zip exports are kept. */
   storage: StorageConfig;
   /** Master keys of the envelope encryption of stored files (FILE_ENC_KEY). */
@@ -252,6 +265,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): AppConfig {
     scan: scanFrom(v),
     mail: mailFrom(v),
     webPush: webPushFrom(v),
+    mobilePush: { apnsPrivateKey: (v.APNS_PRIVATE_KEY ?? '').trim(), fcmServiceAccountJson: (v.FCM_SERVICE_ACCOUNT_JSON ?? '').trim() },
     appBaseUrl: (() => { const u = (v.APP_BASE_URL ?? '').trim() || (v.APP_URL ?? '').trim(); return u ? u.replace(/\/+$/, '') : undefined; })(),
     anchorDir: v.LOG_ANCHOR_DIR && v.LOG_ANCHOR_DIR.trim() !== '' ? v.LOG_ANCHOR_DIR.trim() : undefined,
   };
