@@ -330,3 +330,37 @@ async function created(): Promise<{ id: string; code: string; res: { headers: Re
   expect(res.status).toBe(201);
   return { id: res.body.id as string, code: c, res };
 }
+
+describe('final delete and workflow level/point placement', () => {
+  it('finally deletes an inactive unused document with typed code, reason, settings and audit', async () => {
+    const settings = await admin.call('get', '/document-library/delete-settings');
+    expect(settings.status).toBe(200);
+    expect(settings.body).toMatchObject({ enabled: true, require_inactive_first: true, require_step_up: true, require_typed_code: true });
+    const c = code('TDEL');
+    const madeDoc = await made(admin, base(c, ['F1'], { is_active: false }));
+    const impact = await admin.call('get', `/document-library/${madeDoc.id}/delete-impact`);
+    expect(impact.status).toBe(200);
+    expect(impact.body).toMatchObject({ code: c, can_final_delete: true, files: 0, blank_forms: 0 });
+    const g = await get(madeDoc.id);
+    const wrong = await admin.call('post', `/document-library/${madeDoc.id}/delete`, { reason: 'remove unused', confirm_code: 'WRONG' }, ifm(g));
+    expect(wrong.status).toBe(422);
+    const del = await admin.call('post', `/document-library/${madeDoc.id}/delete`, { reason: 'remove unused', confirm_code: c }, ifm(g));
+    expect(del.status).toBe(200);
+    expect(del.body.mode).toBe('deleted');
+    expect((await get(madeDoc.id)).status).toBe(404);
+    expect((await q('SELECT 1 FROM audit_log WHERE action = $1 AND entity_id = $2', ['document_type_delete', c])).length).toBeGreaterThanOrEqual(1);
+  });
+
+  it('binds a document to level 2 review point without blocking level 1 submit', async () => {
+    const c = code('TLVL');
+    await made(admin, base(c, [], { placements: [{ target: 'task', ref: 'F1', level: 2, point: 'review' }] }));
+    const f = await docFlow(app, db, 'F1', { region: 6 });
+    const s = await slotOf(f.e.api, f.taskId, c);
+    expect(s).toBeTruthy();
+    const rows = await q<{ workflow_level: number; workflow_point: string }>(
+      'SELECT workflow_level, workflow_point FROM document_slots WHERE task_id = $1 AND doc_type_id = (SELECT id FROM document_types WHERE code = $2)', [f.taskId, c]);
+    expect(rows).toEqual([{ workflow_level: 2, workflow_point: 'review' }]);
+    const missing = await q<{ r: string[] }>('SELECT wf_missing_slots_at_level($1::uuid, 1, $2) AS r', [f.taskId, 'submit']);
+    expect(missing[0]!.r).not.toContain(c);
+  });
+});

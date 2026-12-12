@@ -72,6 +72,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.7230 (2026-12-09, Document Library): final delete and the workflow level and point of a document (migration 7230, mirror `db/sql/7230_document_library_delete_level_point.sql`). Additive. New `GET`/`PUT /document-library/delete-settings` (`getDocumentLibraryDeleteSettings`, `saveDocumentLibraryDeleteSettings`, reason and If-Match) and `GET /document-library/{doc_type_id}/delete-impact` (`getDocumentLibraryDeleteImpact`, the counts that block or allow a final delete). The final delete body gains `confirm_code` (the document code typed exactly, required when the delete settings ask for it). Task placements gain the optional `level` (1 to 3, null for all) and `point` (entry, submit, review, approve, close, or null for any).
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -6815,10 +6816,11 @@ paths:
           application/json:
             schema:
               type: object
-              required: [reason]
+              required: [reason, confirm_code]
               additionalProperties: false
               properties:
                 reason: { type: string, minLength: 3, maxLength: 1000 }
+                confirm_code: { type: string, description: 'The document code typed exactly, when required by delete settings.' }
       responses:
         '200':
           description: Reverted.
@@ -6870,6 +6872,44 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /document-library/delete-settings:
+    get:
+      tags: [document-library]
+      operationId: getDocumentLibraryDeleteSettings
+      summary: Final-delete safeguards and settings
+      responses:
+        '200': { description: Settings., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [document-library]
+      operationId: saveDocumentLibraryDeleteSettings
+      summary: Save final-delete safeguards and settings (audited, reason, If-Match)
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object }
+      responses:
+        '200': { description: Settings., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /document-library/{doc_type_id}/delete-impact:
+    parameters:
+    - {$ref: '#/components/parameters/DocTypeId'}
+    get:
+      tags: [document-library]
+      operationId: getDocumentLibraryDeleteImpact
+      summary: Counts that block or allow final delete
+      responses:
+        '200': { description: Impact., content: { application/json: { schema: { type: object } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /document-library/{doc_type_id}/delete:
     parameters:
     - {$ref: '#/components/parameters/DocTypeId'}
@@ -41526,6 +41566,8 @@ components:
         target: { type: string, enum: [task, qc, register] }
         ref: { type: string, description: 'Task code, snag type code or register key.' }
         record_type: { type: [string, 'null'], description: 'Register placements only: one record type of the register (for example ncr of Quality); null = every record of the register.' }
+        level: { type: [integer, 'null'], minimum: 1, maximum: 3, description: 'Task placements only: workflow level 1 entry, 2 review, 3 approve; null = all levels.' }
+        point: { type: [string, 'null'], enum: [entry, submit, review, approve, close, null], description: 'Task placements only: point inside the task; null = any point.' }
     FormKind:
       type: string
       enum: [dn, rn, pac, fac, snag_list]

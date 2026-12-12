@@ -1,9 +1,9 @@
-import { History, Pencil, Plus, Upload } from 'lucide-react';
+import { History, Pencil, Plus, Trash2, Upload } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import {
-  downloadDocument, useBlankForm, useCreateDoc, useLibrary, useLibraryItem, useLibraryVersions, usePublishDoc, useSaveDoc, type DocumentType, type DocumentTypeInput,
+  downloadDocument, useBlankForm, useCreateDoc, useDeleteImpact, useDeleteSettings, useFinalDeleteDoc, useLibrary, useLibraryItem, useLibraryVersions, usePublishDoc, useSaveDeleteSettings, useSaveDoc, type DocDeleteSettings, type DocumentType, type DocumentTypeInput,
 } from '@/api/documents';
 import { Tip } from '@/components/Tip';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -20,14 +20,14 @@ const FORM_KINDS = ['dn', 'rn', 'pac', 'fac', 'snag_list'] as const;
 const PHOTO_FORMATS = ['JPG', 'PNG', 'HEIC'] as const;
 
 interface Draft {
-  code: string; kind: (typeof KINDS)[number]; form_kind: string; name_en: string; name_ar: string; placements: { target: 'task' | 'qc' | 'register'; ref: string }[];
+  code: string; kind: (typeof KINDS)[number]; form_kind: string; name_en: string; name_ar: string; placements: { target: 'task' | 'qc' | 'register'; ref: string; level: string; point: string }[];
   mandatory: boolean; rule: string; formats: string; max_size_mb: string; min_files: string; max_files: string; expiry: boolean; active: boolean;
   photo_min: string; photo_formats: string[]; camera_only: boolean; blocks_send: boolean;
 }
 
-const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, photo_min: '', photo_formats: [], camera_only: false, blocks_send: false });
+const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '', level: '', point: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, photo_min: '', photo_formats: [], camera_only: false, blocks_send: false });
 const fromDoc = (d: DocumentType): Draft => ({
-  code: d.code, kind: (d.kind ?? 'scanned_document') as Draft['kind'], form_kind: d.form_kind ?? '', name_en: d.name_en ?? '', name_ar: d.name_ar ?? '', placements: (d.placements ?? []).map((p) => ({ target: p.target, ref: p.ref })),
+  code: d.code, kind: (d.kind ?? 'scanned_document') as Draft['kind'], form_kind: d.form_kind ?? '', name_en: d.name_en ?? '', name_ar: d.name_ar ?? '', placements: (d.placements ?? []).map((p) => ({ target: p.target, ref: p.ref, level: (p as { level?: number | null }).level == null ? '' : String((p as { level?: number | null }).level), point: (p as { point?: string | null }).point ?? '' })),
   mandatory: d.mandatory ?? true, rule: d.condition_rule ? JSON.stringify(d.condition_rule) : '', formats: (d.formats ?? []).join(', '), max_size_mb: String(d.max_size_mb ?? 20), min_files: String(d.min_files ?? 1),
   max_files: d.max_files == null ? '' : String(d.max_files), expiry: !!d.expiry_tracked, active: d.is_active ?? true,
   photo_min: d.photo_rules?.min_count == null ? '' : String(d.photo_rules.min_count), photo_formats: d.photo_rules?.formats ?? [], camera_only: !!(d.photo_rules as { camera_only?: boolean } | null)?.camera_only, blocks_send: !!(d.photo_rules as { blocks_send?: boolean } | null)?.blocks_send,
@@ -42,7 +42,7 @@ function toBody(d: Draft): { ok: true; body: Omit<DocumentTypeInput, 'reason' | 
   if (!Number.isInteger(max) || max < 1 || max > 200) return { ok: false, path: '/max_size_mb' };
   if (!Number.isInteger(min) || min < 0) return { ok: false, path: '/min_files' };
   if (maxF !== null && (!Number.isInteger(maxF) || maxF < Math.max(1, min))) return { ok: false, path: '/max_files' };
-  const placements = d.placements.filter((p) => p.ref.trim()).map((p) => ({ target: p.target, ref: p.ref.trim() }));
+  const placements = d.placements.filter((p) => p.ref.trim()).map((p) => ({ target: p.target, ref: p.ref.trim(), ...(p.target === 'task' && p.level ? { level: Number(p.level) } : {}), ...(p.target === 'task' && p.point ? { point: p.point as never } : {}) }));
   if (placements.length === 0) return { ok: false, path: '/placements' };
   const photo = d.kind === 'photo' ? { ...(d.photo_min.trim() ? { min_count: Number(d.photo_min) } : {}), ...(d.photo_formats.length ? { formats: d.photo_formats as ('JPG' | 'PNG' | 'HEIC')[] } : {}), ...(d.camera_only ? { camera_only: true } : {}), ...(d.blocks_send && d.photo_min.trim() ? { blocks_send: true } : {}) } : null;
   return {
@@ -98,13 +98,21 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
         <legend className="text-sm font-semibold">{t('docs.lib.placements')}</legend>
         {d.placements.map((p, i) => (
           <div key={i} className="mt-1 flex gap-2">
-            <select className="input w-32" aria-label={t('docs.lib.target')} data-testid={`doc-placement-target-${i}`} value={p.target} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, target: e.target.value as 'task' | 'qc' | 'register', ref: '' } : x)))}>
+            <select className="input w-32" aria-label={t('docs.lib.target')} data-testid={`doc-placement-target-${i}`} value={p.target} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, target: e.target.value as 'task' | 'qc' | 'register', ref: '', level: '', point: '' } : x)))}>
               {(['task', 'qc', 'register'] as const).map((k) => <option key={k} value={k}>{t(`docs.lib.target_${k}`)}</option>)}</select>
             <PlacementRef i={i} target={p.target} value={p.ref} onChange={(v) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, ref: v } : x)))} />
+            {p.target === 'task' && (<>
+              <select className="input w-28" aria-label={t('docs.lib.level')} data-testid={`doc-placement-level-${i}`} value={p.level} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, level: e.target.value } : x)))}>
+                <option value="">{t('docs.lib.all_levels')}</option>{[1, 2, 3].map((n) => <option key={n} value={n}>{t('docs.lib.level_n', { n })}</option>)}
+              </select>
+              <select className="input w-32" aria-label={t('docs.lib.point')} data-testid={`doc-placement-point-${i}`} value={p.point} onChange={(e) => up('placements', d.placements.map((x, j) => (j === i ? { ...x, point: e.target.value } : x)))}>
+                <option value="">{t('docs.lib.any_point')}</option>{(['entry', 'submit', 'review', 'approve', 'close'] as const).map((k) => <option key={k} value={k}>{t(`docs.lib.point_${k}`)}</option>)}
+              </select>
+            </>)}
             <button type="button" className="btn px-2" aria-label={t('common.remove')} disabled={d.placements.length === 1} onClick={() => up('placements', d.placements.filter((_, j) => j !== i))}>×</button>
           </div>
         ))}
-        <button type="button" className="btn mt-1 text-sm" data-testid="doc-placement-add" onClick={() => up('placements', [...d.placements, { target: 'task', ref: '' }])}><Plus size={12} />{t('docs.lib.add_placement')}</button>
+        <button type="button" className="btn mt-1 text-sm" data-testid="doc-placement-add" onClick={() => up('placements', [...d.placements, { target: 'task', ref: '', level: '', point: '' }])}><Plus size={12} />{t('docs.lib.add_placement')}</button>
         {err('/placements')}{Object.keys(errs).filter((k) => k.startsWith('/placements/')).map((k) => <span key={k}>{err(k)}</span>)}
       </fieldset>
       <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="doc-mandatory" checked={d.mandatory} onChange={(e) => up('mandatory', e.target.checked)} />{t('docs.lib.mandatory')}</label>
@@ -209,12 +217,63 @@ function Versions({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
+function FinalDelete({ id, onClose }: { id: string; onClose: () => void }) {
+  const { t } = useTranslation(); const toast = useToast();
+  const item = useLibraryItem(id), impact = useDeleteImpact(id), del = useFinalDeleteDoc();
+  const [confirm, setConfirm] = useState('');
+  if (!item.data || !impact.data) return null;
+  const d = item.data.doc, im = impact.data;
+  return (
+    <FormDialog inline open onClose={onClose} testid="doc-delete-dialog" title={t('docs.lib.delete_title', { code: d.code })}
+      busy={del.isPending} error={del.isError ? errText(del.error, t) : null} submitLabel={t('docs.lib.delete_final')}
+      disabled={confirm !== d.code}
+      onSubmit={(reason) => del.mutate({ id, version: item.data!.etag, reason, confirm_code: confirm }, { onSuccess: (r) => { toast(t(r.mode === 'deleted' ? 'docs.lib.deleted' : 'docs.lib.deactivated')); onClose(); } })}>
+      <p className="text-sm text-mute">{im.can_final_delete ? t('docs.lib.delete_help') : t('docs.lib.delete_blocked_help')}</p>
+      <ul className="text-sm" data-testid="doc-delete-impact">
+        <li>{t('docs.lib.impact_files', { count: im.files })}</li>
+        <li>{t('docs.lib.impact_blank', { count: im.blank_forms })}</li>
+        <li>{t('docs.lib.impact_slots', { count: im.slots })}</li>
+        <li>{t('docs.lib.impact_versions', { count: im.published_versions })}</li>
+        <li>{t('docs.lib.impact_placements', { count: im.placements })}</li>
+      </ul>
+      <label className="text-sm font-semibold">{t('docs.lib.confirm_code', { code: d.code })}
+        <input className="input mt-1 font-normal" data-testid="doc-delete-confirm" value={confirm} onChange={(e) => setConfirm(e.target.value)} /></label>
+    </FormDialog>
+  );
+}
+
+function DeleteSettings() {
+  const { t } = useTranslation(); const toast = useToast();
+  const q = useDeleteSettings(), save = useSaveDeleteSettings();
+  const [open, setOpen] = useState(false);
+  const [v, setV] = useState<DocDeleteSettings | null>(null);
+  if (!q.data) return null;
+  const cur = v ?? q.data;
+  const keys = ['enabled', 'require_inactive_first', 'require_step_up', 'require_typed_code', 'deactivate_when_used'] as const;
+  return (
+    <div className="rounded-md border border-line p-3" data-testid="doc-delete-settings">
+      <button type="button" className="btn text-sm" data-testid="doc-delete-settings-open" onClick={() => setOpen(!open)}>{t('docs.lib.delete_settings')}</button>
+      {open && (
+        <FormDialog inline open onClose={() => setOpen(false)} testid="doc-delete-settings-dialog" title={t('docs.lib.delete_settings')}
+          busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ version: q.data!.version, body: { enabled: !!cur.enabled, require_inactive_first: !!cur.require_inactive_first, require_step_up: !!cur.require_step_up, require_typed_code: !!cur.require_typed_code, deactivate_when_used: !!cur.deactivate_when_used, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
+          {keys.map((k) => (
+            <label key={k} className="flex items-center gap-2 text-sm font-semibold">
+              <input type="checkbox" data-testid={`doc-delete-setting-${k}`} checked={!!cur[k]} onChange={(e) => setV({ ...cur, [k]: e.target.checked })} />{t(`docs.lib.delete_setting_${k}`)}
+            </label>
+          ))}
+        </FormDialog>
+      )}
+    </div>
+  );
+}
+
 /** Settings → Document Library (owner-answers-2026-11-04.md "Document Library (admin)"): every document defined as data, saved as a draft, published with its scope. */
 export function DocumentLibrary() {
   const { t, i18n } = useTranslation();
   const [f, setF] = useState({ kind: '', placement_ref: '', include_inactive: false });
   const q = useLibrary({ ...(f.kind ? { kind: f.kind } : {}), ...(f.placement_ref.trim() ? { placement_ref: f.placement_ref.trim() } : {}), include_inactive: f.include_inactive });
-  const [dlg, setDlg] = useState<{ kind: 'edit' | 'new' | 'publish' | 'versions'; id: string | null } | null>(null);
+  const [dlg, setDlg] = useState<{ kind: 'edit' | 'new' | 'publish' | 'versions' | 'delete'; id: string | null } | null>(null);
   const rows = q.data ?? [];
   return (
     <section className="card space-y-3 p-4" data-testid="page-document-library">
@@ -223,7 +282,7 @@ export function DocumentLibrary() {
         <label className="text-sm">{t('docs.f_kind')}<select className="input mt-1" data-testid="lib-filter-kind" value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}><option value="">{t('common.all')}</option>{KINDS.map((k) => <option key={k} value={k}>{t(`docs.kind.${k}`)}</option>)}</select></label>
         <label className="text-sm">{t('docs.lib.placement_filter')}<input className="input mt-1 w-32" data-testid="lib-filter-ref" value={f.placement_ref} onChange={(e) => setF({ ...f, placement_ref: e.target.value })} placeholder="B7" /></label>
         <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="lib-filter-inactive" checked={f.include_inactive} onChange={(e) => setF({ ...f, include_inactive: e.target.checked })} />{t('docs.lib.show_inactive')}</label>
-        <button className="btn btn-accent" data-testid="lib-new" onClick={() => setDlg({ kind: 'new', id: null })}><Plus size={14} />{t('docs.lib.new')}</button>
+        <DeleteSettings /><button className="btn btn-accent" data-testid="lib-new" onClick={() => setDlg({ kind: 'new', id: null })}><Plus size={14} />{t('docs.lib.new')}</button>
       </div>
       {q.isError && <p role="alert" className="text-lateInk" data-testid="lib-error">{q.error instanceof ApiError && q.error.status === 403 ? t('errors.forbidden') : t('errors.generic')}</p>}
       <div className="overflow-x-auto">
@@ -236,7 +295,7 @@ export function DocumentLibrary() {
                 <td className="mono p-2">{r.code}</td>
                 <td className="p-2">{(i18n.language === 'ar' && r.name_ar) || r.name_en}</td>
                 <td className="p-2">{t(`docs.kind.${r.kind ?? 'scanned_document'}`)}{r.form_kind ? ` (${r.form_kind.toUpperCase()})` : ''}</td>
-                <td className="mono p-2 text-xs">{(r.placements ?? []).map((p) => p.ref).join(', ')}</td>
+                <td className="mono p-2 text-xs">{(r.placements ?? []).map((p) => `${p.ref}${(p as { level?: number | null }).level ? `@L${(p as { level?: number | null }).level}` : ''}${(p as { point?: string | null }).point ? `:${(p as { point?: string | null }).point}` : ''}`).join(', ')}</td>
                 <td className="p-2 text-xs">{r.mandatory ? (r.condition_rule ? t('docs.conditional') : t('drawer.mandatory')) : t('docs.lib.optional')} · {(r.formats ?? []).join('/')} · {r.max_size_mb} MB · {r.min_files}–{r.max_files ?? '∞'}</td>
                 <td className="space-x-1 p-2 rtl:space-x-reverse">
                   <span className="chip bg-card2" data-testid={`lib-version-${r.code}`}>{r.published_version ? `v${r.published_version}` : t('docs.lib.unpublished')}</span>
@@ -247,6 +306,7 @@ export function DocumentLibrary() {
                 <td className="whitespace-nowrap p-2 text-end">
                   <Tip text={t('hint.docs_edit')}><button className="btn px-2 py-1 text-xs" data-testid={`lib-edit-${r.code}`} onClick={() => setDlg({ kind: 'edit', id: r.id })}><Pencil size={12} />{t('common.edit')}</button></Tip>{' '}
                   <Tip text={t(r.has_unpublished_changes ? 'hint.docs_publish' : 'hint.docs_publish_off')}><span className="inline-block"><button className="btn px-2 py-1 text-xs" data-testid={`lib-publish-${r.code}`} disabled={!r.has_unpublished_changes} onClick={() => setDlg({ kind: 'publish', id: r.id })}>{t('docs.lib.publish')}</button></span></Tip>{' '}
+                  <button className="btn px-2 py-1 text-xs" data-testid={`lib-delete-${r.code}`} onClick={() => setDlg({ kind: 'delete', id: r.id })}><Trash2 size={12} />{t('docs.lib.delete_final')}</button>{' '}
                   <Tip text={t('hint.docs_versions')}><button className="btn px-2 py-1 text-xs" aria-label={t('docs.lib.versions')} data-testid={`lib-versions-${r.code}`} onClick={() => setDlg({ kind: 'versions', id: r.id })}><History size={12} /></button></Tip>
                 </td>
               </tr>
@@ -258,6 +318,7 @@ export function DocumentLibrary() {
       {dlg && (dlg.kind === 'edit' || dlg.kind === 'new') && <Edit key={dlg.id ?? 'new'} id={dlg.id} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'publish' && dlg.id && <Publish id={dlg.id} onClose={() => setDlg(null)} />}
       {dlg?.kind === 'versions' && dlg.id && <Versions id={dlg.id} onClose={() => setDlg(null)} />}
+      {dlg?.kind === 'delete' && dlg.id && <FinalDelete id={dlg.id} onClose={() => setDlg(null)} />}
     </section>
   );
 }

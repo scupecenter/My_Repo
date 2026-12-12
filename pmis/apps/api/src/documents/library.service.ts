@@ -18,7 +18,7 @@ import { sniff } from './sniff';
 import { StorageService, newObjectKey } from './storage.service';
 
 const reason = z.string().trim().min(3).max(1000);
-const placement = z.object({ target: z.enum(['task', 'qc', 'register']), ref: z.string().trim().min(1).max(60), record_type: z.string().trim().min(1).max(40).nullable().optional() }).strict();
+const placement = z.object({ target: z.enum(['task', 'qc', 'register']), ref: z.string().trim().min(1).max(60), record_type: z.string().trim().min(1).max(40).nullable().optional(), level: z.number().int().min(1).max(3).nullable().optional(), point: z.enum(['entry', 'submit', 'review', 'approve', 'close']).nullable().optional() }).strict().refine((v) => v.target === 'task' || (v.level == null && v.point == null), { message: 'Level and point apply only to task placements.' });
 const KINDS = ['scanned_document', 'photo', 'email', 'report', 'excel_template', 'generated_form'] as const;
 const photoRules = z
   .object({
@@ -55,6 +55,8 @@ const patchBody = z
   .partial({ kind: true, form_kind: true, name_en: true, name_ar: true, placements: true, mandatory: true, condition_rule: true, formats: true, max_size_mb: true, min_files: true, max_files: true, photo_rules: true, expiry_tracked: true, is_active: true })
   .strict()
   .refine((b) => Object.keys(b).length >= 2, { message: 'Change at least one field.', path: [] });
+const deleteBody = z.object({ reason, confirm_code: z.string().trim().min(1).max(40) }).strict();
+const deleteSettingsBody = z.object({ enabled: z.boolean(), require_inactive_first: z.boolean(), require_step_up: z.boolean(), require_typed_code: z.boolean(), deactivate_when_used: z.boolean(), reason }).strict();
 const publishBody = z
   .object({ reason, effective_from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/), apply_to: z.enum(['new_only', 'open_too']) })
   .strict();
@@ -213,6 +215,46 @@ export class LibraryService {
     );
     const res = (r[0] as { r: { published_version: number; affected_open_tasks: number } }).r;
     return { published_version: res.published_version, affected_open_tasks: res.affected_open_tasks };
+  }
+
+  async deleteSettings() {
+    await this.access.requireAdmin('admin.settings', 'edit');
+    const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT document_library_delete_settings_json() AS r`);
+    return rows[0]!.r;
+  }
+
+  async saveDeleteSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    const version = parseIfMatch(ifMatch);
+    await this.access.requireAdmin('admin.settings', 'edit');
+    await this.stepUp.require(auth);
+    const { reason: why, ...b } = parse(deleteSettingsBody, raw);
+    const rows = await this.call(() => this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT admin_set_document_library_delete_settings(${JSON.stringify(b)}::jsonb, ${why}::text, ${version}::int) AS r`));
+    return rows[0]!.r;
+  }
+
+  async deleteImpact(auth: AuthContext, rawId: string) {
+    await this.access.requireAdmin('document_types', 'delete');
+    await this.read(rawId);
+    const rows = await this.call(() => this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT document_library_delete_impact(${rawId}::uuid) AS r`));
+    return rows[0]!.r;
+  }
+
+  async finalDelete(auth: AuthContext, rawId: string, ifMatch: string | undefined, raw: unknown) {
+    const version = parseIfMatch(ifMatch);
+    await this.access.requireAdmin('document_types', 'delete');
+    const b = parse(deleteBody, raw);
+    const current = await this.read(rawId);
+    if (current.version !== version) throw new ProblemException(412, 'precondition_failed', { detail: 'The document changed. Reload and try again.' });
+    const settingRows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(Prisma.sql`SELECT document_library_delete_settings_json() AS r`); const settings = settingRows[0]?.r;
+    await this.stepUp.require(auth); // step-up for final deletion cannot be disabled by settings
+    if (settings?.require_typed_code !== false && b.confirm_code !== current.body.code) {
+      throw problems.validation([{ path: '/confirm_code', code: 'invalid', message: 'Type the document code exactly to confirm.' }]);
+    }
+    const rows = await this.call(() => this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT admin_delete_document_type(${rawId}::uuid, ${b.reason}::text) AS r`));
+    return rows[0]!.r;
   }
 
   async versions(auth: AuthContext, rawId: string) {

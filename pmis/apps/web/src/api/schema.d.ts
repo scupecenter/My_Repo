@@ -4185,6 +4185,44 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/document-library/delete-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Final-delete safeguards and settings */
+        get: operations["getDocumentLibraryDeleteSettings"];
+        /** Save final-delete safeguards and settings (audited, reason, If-Match) */
+        put: operations["saveDocumentLibraryDeleteSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/document-library/{doc_type_id}/delete-impact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document Library definition. */
+                doc_type_id: components["parameters"]["DocTypeId"];
+            };
+            cookie?: never;
+        };
+        /** Counts that block or allow final delete */
+        get: operations["getDocumentLibraryDeleteImpact"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/document-library/{doc_type_id}/delete": {
         parameters: {
             query?: never;
@@ -31128,6 +31166,13 @@ export interface components {
             ref: string;
             /** @description Register placements only: one record type of the register (for example ncr of Quality); null = every record of the register. */
             record_type?: string | null;
+            /** @description Task placements only: workflow level 1 entry, 2 review, 3 approve; null = all levels. */
+            level?: number | null;
+            /**
+             * @description Task placements only: point inside the task; null = any point.
+             * @enum {string|null}
+             */
+            point?: "entry" | "submit" | "review" | "approve" | "close" | null;
         };
         /**
          * @description CW forms issued by the system. TE forms are deferred (classification pending).
@@ -42573,6 +42618,8 @@ export interface operations {
             content: {
                 "application/json": {
                     reason: string;
+                    /** @description The document code typed exactly, when required by delete settings. */
+                    confirm_code: string;
                 };
             };
         };
@@ -42638,6 +42685,85 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDocumentLibraryDeleteSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveDocumentLibraryDeleteSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": Record<string, never>;
+            };
+        };
+        responses: {
+            /** @description Settings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDocumentLibraryDeleteImpact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Document Library definition. */
+                doc_type_id: components["parameters"]["DocTypeId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Impact. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": Record<string, never>;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     deleteDocumentType: {

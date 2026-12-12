@@ -1145,6 +1145,8 @@ model DocumentTypePlacement {
   snag_type_id String?          @db.Uuid
   register_key String? // e.g. permits_hse, procurement
   record_type  String? // 0047: a register placement may name one record type of the register
+  workflow_level Int? // 7230: task placement level 1 entry, 2 review, 3 approve; null = all levels
+  workflow_point String? // 7230: entry, submit, review, approve or close; null = any point
 
   doc_type  DocumentType    @relation(fields: [doc_type_id], references: [id])
   task_def  TaskDefinition? @relation(fields: [task_def_id], references: [id])
@@ -1163,6 +1165,8 @@ model DocumentSlot {
   site            Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
   doc_type_id     String    @db.Uuid
   candidate_label String? // e.g. each SAR candidate
+  workflow_level Int? // 7230: snapshot of the placement level
+  workflow_point String? // 7230: snapshot of the placement point
   status          DocStatus @default(missing)
   reject_reason   String?
   valid_to        DateTime? @db.Date // expiry
