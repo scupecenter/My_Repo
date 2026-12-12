@@ -33,7 +33,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
   // 10000 (R1-1, m-42): the reports unit is no longer read-only — schedule a report, share it, set an alert on it, notify
   // company contacts about it, or configure Reports settings. Each action is granted only to its own holders (see RIGHT_GRANTS).
-  { key: 'reports', name_en: 'Reports', actions: ['view', 'export', 'schedule', 'share', 'alert', 'notify_contacts', 'configure'] },
+  { key: 'reports', name_en: 'Reports', actions: ['view', 'export', 'edit', 'schedule', 'share', 'alert', 'notify_contacts', 'configure', 'manage_folders', 'manage_templates'] },
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
@@ -159,6 +159,11 @@ export const RIGHT_GRANTS: Record<string, Grant[]> = {
   'reports.alert': [['reports', 'alert']],
   'reports.notify_contacts': [['reports', 'notify_contacts']],
   'reports.configure': [['reports', 'configure']],
+  // Library organisation and definition templates are consumers of the one definition store (saved_views);
+  // their manage gates are named rights here so they can be granted, not only held by saved-view managers.
+  'reports.edit': [['reports', 'edit']],
+  'reports.manage_folders': [['reports', 'manage_folders']],
+  'reports.manage_templates': [['reports', 'manage_templates']],
 };
 
 export const DELEGABLE_RIGHTS = Object.keys(RIGHT_GRANTS);
