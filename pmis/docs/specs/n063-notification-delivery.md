@@ -136,3 +136,15 @@ personal per-type choice (9630). Migration 9647 adds no table and no second pref
   `in_app_and_channels` for an own-number copy), `respect_quiet_hours` (default false) and
   `quiet_hours_action` (`defer` default: wait until quiet hours end, mandatory kinds never wait;
   `in_app_only`: bell only). Existing steps behave exactly as before; empty steps = off.
+
+## Channel-failure feed to escalation
+
+When a channel delivery ends `dead`, `outbound_mark_channel` calls
+`outbound_channel_failure_escalate`. Off by default
+(`notifications.channel_failure` = `{enabled:false, escalate_after_dead:1,
+notify_system_admins:true, automation_event:true}`, edited like every settings key): once the
+dead count for the channel in 24 hours reaches `escalate_after_dead`, the failure is fed to
+escalation as an automation `engine_event` {source: `notifications`, event: `channel_failed`}
+(through `automation_emit_event` when the automation carrier is installed; rules start off) and/or
+one deduped in-app escalation notice to the System Admins. Channel, delivery id and error only,
+never the recipient or the message; a failing feed never fails the worker mark.

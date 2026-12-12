@@ -96,6 +96,61 @@ BEGIN
   RETURNING l.id, l.destination_id, l.channel, d.target, l.payload, l.attempts, c.provider, c.sender, c.secret_enc, c.templates;
 END $$;
 
+-- Channel-failure feed to escalation (off by default): when a delivery ends dead, the failure is fed
+-- to escalation instead of only sitting in the delivery log. Settings key
+-- notifications.channel_failure {enabled, escalate_after_dead, notify_system_admins, automation_event}:
+-- an automation engine_event {source: notifications, event: channel_failed} through
+-- automation_emit_event (automation carrier, when installed) for enabled rules, and/or one
+-- in-app escalation notice to the System Admins (kind alert_rule, deduped per channel per day).
+-- Channel, delivery id and error only, never the recipient or the message. A failing feed never
+-- fails the worker mark.
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('notifications.channel_failure',
+        '{"enabled":false,"escalate_after_dead":1,"notify_system_admins":true,"automation_event":true}'::jsonb,
+        'Feed dead channel deliveries to escalation (off by default).', now())
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION outbound_channel_failure_escalate(p_id uuid, p_channel text, p_error text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cfg jsonb; dead_n integer; rcpts uuid[]; result jsonb; dedupe text;
+BEGIN
+  SELECT value INTO cfg FROM public.settings WHERE key = 'notifications.channel_failure';
+  IF NOT coalesce((cfg ->> 'enabled')::boolean, false) THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'off');
+  END IF;
+  SELECT count(*) INTO dead_n FROM public.outbound_deliveries
+   WHERE channel = p_channel AND status = 'dead' AND created_at > now() - interval '24 hours';
+  IF dead_n < greatest(coalesce((cfg ->> 'escalate_after_dead')::integer, 1), 1) THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'below_threshold', 'dead_24h', dead_n);
+  END IF;
+  BEGIN
+    IF coalesce((cfg ->> 'automation_event')::boolean, true)
+       AND to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+      dedupe := 'channel_failed:' || p_id::text;
+      EXECUTE 'SELECT public.automation_emit_event($1, $2, $3, $4)' INTO result
+        USING 'notifications', 'channel_failed',
+              jsonb_build_object('channel', p_channel, 'delivery_id', p_id, 'dead_24h', dead_n,
+                                 'error', left(coalesce(p_error, ''), 200), 'occurrence_key', dedupe),
+              dedupe;
+    END IF;
+    IF coalesce((cfg ->> 'notify_system_admins')::boolean, true)
+       AND to_regprocedure('public.notify_admin_ids()') IS NOT NULL THEN
+      SELECT array_agg(u) INTO rcpts FROM public.notify_admin_ids() u;
+      IF rcpts IS NOT NULL THEN
+        PERFORM public.notify_emit(rcpts, 'alert_rule',
+          'Notification channel delivery failed: ' || p_channel,
+          dead_n::text || ' dead deliver' || CASE WHEN dead_n = 1 THEN 'y' ELSE 'ies' END
+            || ' on channel ' || p_channel || ' in the last 24 hours. Last error: '
+            || left(coalesce(p_error, 'unknown'), 200),
+          '/admin/settings/alerts/outbound', NULL, NULL, 'notifications', 'title_window', interval '1 day');
+      END IF;
+    END IF;
+  EXCEPTION WHEN OTHERS THEN
+    RETURN jsonb_build_object('status', 'error', 'detail', left(SQLERRM, 200));
+  END;
+  RETURN jsonb_build_object('status', 'escalated', 'channel', p_channel, 'dead_24h', dead_n, 'automation', result);
+END $$;
+
 -- The result of one attempt. ok: sent with the provider message id. Not ok and not retryable (a wrong key or number): dead at once. Otherwise the next attempt follows the
 -- backoff of the channel, and the delivery is dead when its attempts are used.
 CREATE OR REPLACE FUNCTION outbound_mark_channel(p_id uuid, p_ok boolean, p_retry boolean, p_provider_id text, p_http integer, p_error text) RETURNS void
@@ -114,6 +169,7 @@ BEGIN
     UPDATE public.outbound_deliveries SET status = 'sent', sent_at = now(), last_status = p_http, last_error = NULL, provider_message_id = left(p_provider_id, 200) WHERE id = p_id;
   ELSIF NOT coalesce(p_retry, false) OR a >= m THEN
     UPDATE public.outbound_deliveries SET status = 'dead', last_status = p_http, last_error = left(p_error, 300) WHERE id = p_id;
+    PERFORM public.outbound_channel_failure_escalate(p_id, ch, p_error);
   ELSE
     UPDATE public.outbound_deliveries SET last_status = p_http, last_error = left(p_error, 300),
       next_attempt_at = now() + make_interval(mins => coalesce(bo[least(a, cardinality(bo))], 5)) WHERE id = p_id;
@@ -290,7 +346,7 @@ END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['outbound_deliveries_fill()', 'outbound_claim_channels(integer)', 'outbound_mark_channel(uuid,boolean,boolean,text,integer,text)', 'outbound_channels_json()',
+  FOREACH f IN ARRAY ARRAY['outbound_deliveries_fill()', 'outbound_claim_channels(integer)', 'outbound_mark_channel(uuid,boolean,boolean,text,integer,text)', 'outbound_channel_failure_escalate(uuid,text,text)', 'outbound_channels_json()',
     'admin_outbound_channels()', 'admin_save_outbound_channel(text,boolean,text,text,text,boolean,jsonb,integer,integer[],text,integer)', 'admin_outbound_test(uuid,text)',
     'admin_outbound_requeue(uuid,text)', 'admin_outbound_deliveries(integer)', 'admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text[])'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
