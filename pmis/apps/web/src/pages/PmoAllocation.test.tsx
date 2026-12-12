@@ -59,16 +59,18 @@ describe('PMO allocation', () => {
     expect(await screen.findByTestId('pmoalloc-sim-result')).toHaveTextContent('2 over');
   });
 
-  it('saves the PMO type and the allocation defaults', async () => {
+  it('saves allocation defaults (PMO type owned by #3865, not edited here)', async () => {
     await signIn('pm');
     await api.post('/__mock/step-up');
     const u = userEvent.setup();
     page();
     await screen.findByTestId('pmoalloc-settings');
-    await u.selectOptions(screen.getByTestId('pmoalloc-set-type'), 'directive');
+    expect(screen.queryByTestId('pmoalloc-set-type')).toBeNull();
+    await u.clear(screen.getByTestId('pmoalloc-set-hours'));
+    await u.type(screen.getByTestId('pmoalloc-set-hours'), '35');
     await u.click(screen.getByTestId('pmoalloc-set-save'));
-    await u.type(await screen.findByTestId('pmoalloc-set-dialog-reason'), 'PMO type set to directive');
+    await u.type(await screen.findByTestId('pmoalloc-set-dialog-reason'), 'Allocation defaults updated');
     await u.click(screen.getByTestId('pmoalloc-set-dialog-submit'));
-    await waitFor(async () => expect((await api.get<{ pmo_type: string }>('/settings/pmo-allocation')).pmo_type).toBe('directive'));
+    await waitFor(async () => expect((await api.get<{ default_weekly_hours: number }>('/settings/pmo-allocation')).default_weekly_hours).toBe(35));
   });
 });

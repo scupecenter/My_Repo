@@ -117,7 +117,7 @@ export const useSetCapacitySettings = () => {
 export const usePmoAllocationSettings = () => useQuery({ queryKey: ['pmo-allocation-settings'], queryFn: () => api.get<PmoAllocationSettings>('/settings/pmo-allocation') });
 export const useSetPmoAllocationSettings = () => {
   const qc = useQueryClient();
-  return useMutation<PmoAllocationSettings, ApiError, { version: number; pmo_type: PmoAllocationSettings['pmo_type']; default_mode: PmoAllocationSettings['default_mode']; default_weekly_hours: number; over_allocation_pct: number; request_ttl_days: number; simulation_weeks: number; notify_decisions: boolean; reason: string }>({
+  return useMutation<PmoAllocationSettings, ApiError, { version: number; default_mode: PmoAllocationSettings['default_mode']; default_weekly_hours: number; over_allocation_pct: number; request_ttl_days: number; simulation_weeks: number; notify_decisions: boolean; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/pmo-allocation', { version, body }), onSettled: () => refresh(qc, 'pmo-allocation-settings'),
   });
 };

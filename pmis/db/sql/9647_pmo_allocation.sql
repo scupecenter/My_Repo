@@ -24,7 +24,7 @@
 -- NOTIFY. With the `notify_decisions` setting on (off by default), a commit, release, cancel or resolve tells the requester and the
 --   allocated person through notify_emit (kind pmo_allocation, registered in notif_catalogue below, link to the allocation page).
 --   The CSV export door reads the same region scope as the list.
--- SETTING. `pmo.allocation` holds the PMO type (`pmo_type`: supportive, controlling, directive, strategic; default controlling) and the
+-- SETTING. `pmo.allocation` holds allocation defaults only. PMO type is owned solely by #3865; state reads it read-only. The
 --   allocation defaults. The type is a setting only: no feature is gated by it and no behaviour changes with it. Changed only through
 --   admin_set_pmo_allocation (System Admin, reason, step-up, If-Match, audited).
 -- NEW OBJECTS (listed for the PR body): tables pmo_allocations, pmo_allocation_simulations, pmo_allocation_simulation_items (RLS on, forced;
@@ -41,8 +41,8 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pmo.allocation',
-        '{"pmo_type": "controlling", "default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb,
-        'PMO allocation (9647): {pmo_type, default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions}. Changed only through admin_set_pmo_allocation.', now())
+        '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb,
+        'PMO allocation (9647): {default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions}. Changed only through admin_set_pmo_allocation.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_pmo_allocation ON settings;
@@ -58,11 +58,11 @@ CREATE TRIGGER b_settings_pmo_allocation_delete BEFORE DELETE ON settings FOR EA
 -- The setting as stored (only the door writes it); a damaged value reads as the default.
 CREATE OR REPLACE FUNCTION public.pmo_allocation_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"pmo_type": "controlling", "default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'pmo.allocation';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
-  RETURN d || v;
+  RETURN d || (v - 'pmo_type'); -- strip any legacy stored type copy; #3865 owns it
 END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_allocation_state() RETURNS jsonb
@@ -72,6 +72,7 @@ BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'pmo.allocation';
   RETURN c || jsonb_build_object(
+    'pmo_type', (SELECT value #>> '{}' FROM public.settings WHERE key = 'pmo.type'),
     'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
     'updated_by', coalesce(public.wfe_user_ref(s.updated_by), 'null'::jsonb),
     'version', public.settings_etag('pmo.allocation'),
@@ -89,11 +90,8 @@ BEGIN
     PERFORM public.wfe_err1('/', 'invalid', 'The allocation settings must be an object.');
   END IF;
   SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p_body) key
-   WHERE key NOT IN ('pmo_type', 'default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions');
+   WHERE key NOT IN ('default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions');
   IF bad IS NOT NULL THEN PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad)); END IF;
-  IF NOT (p_body ->> 'pmo_type') IN ('supportive', 'controlling', 'directive', 'strategic') THEN
-    PERFORM public.wfe_err1('/pmo_type', 'invalid', 'The PMO type is supportive, controlling, directive or strategic.');
-  END IF;
   IF NOT (p_body ->> 'default_mode') IN ('hours', 'percentages') THEN
     PERFORM public.wfe_err1('/default_mode', 'invalid', 'The default allocation mode is hours or percentages.');
   END IF;
@@ -116,7 +114,7 @@ BEGIN
   IF jsonb_typeof(p_body -> 'notify_decisions') <> 'boolean' THEN
     PERFORM public.wfe_err1('/notify_decisions', 'invalid', 'Decision notifications are on or off.');
   END IF;
-  nxt := jsonb_build_object('pmo_type', p_body ->> 'pmo_type', 'default_mode', p_body ->> 'default_mode',
+  nxt := jsonb_build_object(p_body ->> 'default_mode', p_body ->> 'default_mode',
                             'default_weekly_hours', (p_body ->> 'default_weekly_hours')::int,
                             'over_allocation_pct', (p_body ->> 'over_allocation_pct')::int,
                             'request_ttl_days', (p_body ->> 'request_ttl_days')::int,
@@ -124,7 +122,7 @@ BEGIN
                             'notify_decisions', (p_body -> 'notify_decisions')::boolean);
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('pmo.allocation',
-          '{"pmo_type": "controlling", "default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb,
+          '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb,
           'PMO allocation (9647). Changed only through admin_set_pmo_allocation.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'pmo.allocation' FOR UPDATE;

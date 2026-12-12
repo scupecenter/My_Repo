@@ -70,7 +70,6 @@ const saveSchema = z.object({
 }).strict();
 
 const settingsBody = z.object({
-  pmo_type: z.enum(['supportive', 'controlling', 'directive', 'strategic']),
   default_mode: z.enum(['hours', 'percentages']),
   default_weekly_hours: z.number().int().min(1).max(168),
   over_allocation_pct: z.number().int().min(50).max(200),
@@ -81,7 +80,7 @@ const settingsBody = z.object({
 }).strict();
 
 export interface PmoAllocationSettingsDto {
-  pmo_type: 'supportive' | 'controlling' | 'directive' | 'strategic';
+  pmo_type: string | null; // read-only from #3865 settings key; never written here
   default_mode: 'hours' | 'percentages';
   default_weekly_hours: number;
   over_allocation_pct: number;

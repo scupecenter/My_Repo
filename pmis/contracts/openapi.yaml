@@ -39499,9 +39499,9 @@ components:
     PmoAllocationSettings:
       type: object
       description: '0.15.9647. Setting `pmo.allocation` (migration 9647). The PMO type is a setting; it gates no feature.'
-      required: [pmo_type, default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, version, can_edit]
+      required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, version, can_edit]
       properties:
-        pmo_type: { type: string, enum: [supportive, controlling, directive, strategic] }
+        pmo_type: { type: [string, 'null'], description: 'Read-only PMO type from #3865 (null until it merges); never written here.' }
         default_mode: { type: string, enum: [hours, percentages] }
         default_weekly_hours: { type: integer, minimum: 1, maximum: 168 }
         over_allocation_pct: { type: integer, minimum: 50, maximum: 200 }
@@ -39516,9 +39516,8 @@ components:
       allOf:
         - $ref: '#/components/schemas/WithReason'
         - type: object
-          required: [pmo_type, default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions]
+          required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions]
           properties:
-            pmo_type: { type: string, enum: [supportive, controlling, directive, strategic] }
             default_mode: { type: string, enum: [hours, percentages] }
             default_weekly_hours: { type: integer, minimum: 1, maximum: 168 }
             over_allocation_pct: { type: integer, minimum: 50, maximum: 200 }

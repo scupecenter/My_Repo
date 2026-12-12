@@ -29192,7 +29192,7 @@ export interface components {
         };
         PmoAllocationSettings: {
             /** @enum {string} */
-            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            pmo_type: string | null;
             /** @enum {string} */
             default_mode: "hours" | "percentages";
             default_weekly_hours: number;
@@ -29210,7 +29210,7 @@ export interface components {
         };
         PmoAllocationSettingsInput: components["schemas"]["WithReason"] & {
             /** @enum {string} */
-            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            
             /** @enum {string} */
             default_mode: "hours" | "percentages";
             default_weekly_hours: number;

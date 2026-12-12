@@ -35,7 +35,7 @@ const TD = () => (C().tableDisplay ??= { defaults: { size: 'md', align: 'start',
 export const getUiFeaturesSection = (name: string): unknown => (UF().sections as unknown as Record<string, unknown>)[name];
 const UF = () => (C().uiFeatures ??= { sections: structuredClone(UI_FEATURES_SEED), version: 0 } as UiFeaturesSetting);
 /** 0.15.9647 (migration 9647): the PMO allocation settings (the PMO type is a setting; it gates no feature). */
-const pmoAllocSettings = { pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
+const pmoAllocSettings = { pmo_type: null as string | null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, version: 1, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null };
 /** A mock store saved before 0.9.1 has no match table, one saved before 0.12.9 no catalogue: start it from the seed. */
 const SM = () => (C().scopeMatch?.catalogue ? C().scopeMatch : (C().scopeMatch = initCfg().scopeMatch));
 interface PtmState { map: { source: string; party_type: string }[]; party_types: string[]; company_types: string[]; version: number; can_edit: boolean }
@@ -1599,10 +1599,9 @@ export const settingsHandlers = [
   http.get(`${B}/settings/pmo-allocation`, () => { const g = guard(); if (g) return g; const j = { ...pmoAllocSettings, can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/pmo-allocation`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<{ pmo_type?: string; default_mode?: string; default_weekly_hours?: number; over_allocation_pct?: number; request_ttl_days?: number; simulation_weeks?: number; notify_decisions?: boolean; reason?: string } & Record<string, unknown>>(request);
-    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['pmo_type', 'default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
-    if (!['supportive', 'controlling', 'directive', 'strategic'].includes(b.pmo_type ?? '')) errs.push({ path: '/pmo_type', code: 'invalid' });
-    if (!['hours', 'percentages'].includes(b.default_mode ?? '')) errs.push({ path: '/default_mode', code: 'invalid' });
+    const b = await body<{ default_mode?: string; default_weekly_hours?: number; over_allocation_pct?: number; request_ttl_days?: number; simulation_weeks?: number; notify_decisions?: boolean; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+        if (!['hours', 'percentages'].includes(b.default_mode ?? '')) errs.push({ path: '/default_mode', code: 'invalid' });
     if (!Number.isInteger(b.default_weekly_hours) || b.default_weekly_hours! < 1 || b.default_weekly_hours! > 168) errs.push({ path: '/default_weekly_hours', code: 'invalid' });
     if (!Number.isInteger(b.over_allocation_pct) || b.over_allocation_pct! < 50 || b.over_allocation_pct! > 200) errs.push({ path: '/over_allocation_pct', code: 'invalid' });
     if (!Number.isInteger(b.request_ttl_days) || b.request_ttl_days! < 1 || b.request_ttl_days! > 30) errs.push({ path: '/request_ttl_days', code: 'invalid' });
@@ -1612,8 +1611,8 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, pmoAllocSettings.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const nxt = { pmo_type: b.pmo_type!, default_mode: b.default_mode!, default_weekly_hours: b.default_weekly_hours!, over_allocation_pct: b.over_allocation_pct!, request_ttl_days: b.request_ttl_days!, simulation_weeks: b.simulation_weeks!, notify_decisions: b.notify_decisions ?? false };
-    if (JSON.stringify(nxt) === JSON.stringify({ pmo_type: pmoAllocSettings.pmo_type, default_mode: pmoAllocSettings.default_mode, default_weekly_hours: pmoAllocSettings.default_weekly_hours, over_allocation_pct: pmoAllocSettings.over_allocation_pct, request_ttl_days: pmoAllocSettings.request_ttl_days, simulation_weeks: pmoAllocSettings.simulation_weeks, notify_decisions: pmoAllocSettings.notify_decisions }))
+    const nxt = { default_mode: b.default_mode!, default_weekly_hours: b.default_weekly_hours!, over_allocation_pct: b.over_allocation_pct!, request_ttl_days: b.request_ttl_days!, simulation_weeks: b.simulation_weeks!, notify_decisions: b.notify_decisions ?? false };
+    if (JSON.stringify(nxt) === JSON.stringify({ default_mode: pmoAllocSettings.default_mode, default_weekly_hours: pmoAllocSettings.default_weekly_hours, over_allocation_pct: pmoAllocSettings.over_allocation_pct, request_ttl_days: pmoAllocSettings.request_ttl_days, simulation_weeks: pmoAllocSettings.simulation_weeks, notify_decisions: pmoAllocSettings.notify_decisions }))
       return problem(409, 'invalid_transition', 'These are already the allocation settings.');
     const v = viewer()!;
     Object.assign(pmoAllocSettings, { ...nxt, version: pmoAllocSettings.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } }); save();

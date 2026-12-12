@@ -29,7 +29,7 @@ const CAP = {
   efforts: [{ task_code: 'civil_works', skill: 'civil', person_days: 2 }],
   days_per_week: 5, utilization_pct: 80, horizon_weeks: 6,
 };
-const SETTINGS = { pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false };
+const SETTINGS = { default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false };
 
 beforeAll(async () => {
   app = await startApp();
@@ -68,7 +68,7 @@ describe('pmo allocation', () => {
   it('reads the settings default, refuses bad requests and enforces the region scope', async () => {
     const settings = await reader.api.call('get', '/settings/pmo-allocation');
     expect(settings.status).toBe(200);
-    expect(settings.body).toMatchObject({ pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false });
+    expect(settings.body).toMatchObject({ default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false });
     expect((await req(reader, base())).status).toBe(403);
     expect((await req(outsider, base())).status).toBe(403);
     expect((await req(requester, base({ skill_code: 'nope' }))).status).toBe(422);
