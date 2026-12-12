@@ -14,6 +14,13 @@ import {
   type SendInput,
   type SendResult,
 } from "./channel-registry";
+import {
+  CustomChannelAdapter,
+  customChannelDescriptor,
+  customChannelReady,
+  type CustomChannelDefinition,
+} from "./custom-channel";
+import type { FetchLike } from "./channel-registry";
 
 /** One notice to write, through the one writer (1097). The database triggers govern it: the policy gate (0530), the personal layer (0583), the mail trigger (0055) and the outbound trigger (0613). */
 export interface CenterEmit {
@@ -166,6 +173,62 @@ export class NotificationCenterService {
   /** The messenger channels the registry knows, for the settings page (the mock is a test adapter, not a channel to switch on). */
   messengerChannels(): MessengerChannelKey[] {
     return channelRegistry.keys();
+  }
+
+
+  private customDefs: CustomChannelDefinition[] = [];
+  private customFetch: FetchLike | null = null;
+  private customHasKey: Record<string, boolean> = {};
+
+  /** Admin-defined channels (add-ability): definitions entered in settings join the one center with no
+   *  coding. They start OFF (definition.enabled), join the matrix as extra columns (descriptor), and
+   *  send through the one generic adapter. The definition store is outbound_channels (#2819). */
+  registerCustomChannels(defs: CustomChannelDefinition[], fetchFn: FetchLike, hasKey: Record<string, boolean> = {}): void {
+    this.customDefs = defs;
+    this.customFetch = fetchFn;
+    this.customHasKey = hasKey;
+  }
+
+  customDescriptors() {
+    return this.customDefs.map((d) => customChannelDescriptor(d));
+  }
+
+  /** Matrix choice for admin-defined channels: stored policy row wins, otherwise OFF by default. */
+  async customChannelsFor(typeCode: string): Promise<Record<string, boolean>> {
+    const out: Record<string, boolean> = {};
+    for (const d of this.customDefs) out[d.key] = false;
+    const rows = await this.db.tx.$queryRaw<{ policy: unknown }[]>(
+      Prisma.sql`SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.policy'), '{}'::jsonb) AS policy`,
+    );
+    const policy = (rows[0]?.policy ?? {}) as { matrix?: { type_code: string; channels?: Record<string, unknown> }[] };
+    const stored = (policy.matrix ?? []).find((m) => m.type_code === typeCode);
+    for (const d of this.customDefs) {
+      if (typeof stored?.channels?.[d.key] === "boolean") out[d.key] = stored.channels[d.key] as boolean;
+    }
+    return out;
+  }
+
+  /** Delivery plan for admin-defined channels: matrix-chosen AND enabled AND ready (key present). */
+  async routeCustom(typeCode: string): Promise<{ channels: string[]; blocked: { channel: string; reason: string }[] }> {
+    const chosen = await this.customChannelsFor(typeCode);
+    const channels: string[] = [];
+    const blocked: { channel: string; reason: string }[] = [];
+    for (const d of this.customDefs) {
+      if (!chosen[d.key]) continue;
+      if (!d.enabled) { blocked.push({ channel: d.key, reason: "The channel is off." }); continue; }
+      const bad = customChannelReady(d, !!this.customHasKey[d.key]);
+      if (bad) { blocked.push({ channel: d.key, reason: bad }); continue; }
+      channels.push(d.key);
+    }
+    return { channels, blocked };
+  }
+
+  /** One send through an admin-defined channel; the secret is supplied by the worker from the sealed store. */
+  sendCustom(key: string, m: SendInput, secret: string): Promise<SendResult> {
+    const def = this.customDefs.find((d) => d.key === key);
+    if (!def || !this.customFetch) return Promise.resolve({ ok: false, retry: false, error: `no adapter for ${key}` });
+    if (!def.enabled) return Promise.resolve({ ok: false, retry: false, error: "The channel is off." });
+    return new CustomChannelAdapter(def, this.customFetch).send(m, secret);
   }
 
   /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */

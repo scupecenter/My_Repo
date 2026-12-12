@@ -129,3 +129,18 @@ no code: a Discord-style chat webhook (`{"content":"{text}"}`, auth `none`), a l
 header or an HMAC-signed body. The definition store and its settings card ride the outbound doors of
 open PR #2819 (the sole channel store); this PR adds the contract, the adapter and the tests
 (`apps/api/test/custom-channel.test.ts`, fake placeholder secrets only).
+
+## Settings completeness verdict (2026-12-12)
+
+| Criterion | State | Where |
+|---|---|---|
+| Timing / scheduling | policy reminder hours, escalation days, digest hour, due-date lead days; hourly/daily jobs | policy catalogue, jobs, #1605 (merged), #3885 |
+| Types | 25 catalogue types + task_due/task_overdue (#3885); report kinds in #3942/#3927 | notif_catalogue |
+| Methods / channels | in-app, email, SMS, WhatsApp, Telegram, web push, webhook, chat; all external OFF by default | this module, #2819, #3887, #3888 |
+| Quiet hours | personal DND + snooze, mandatory kinds bypass, held deliveries | 0583 personal layer, #2819 |
+| Digest | personal daily/weekly/off + approval digest | personal layer, digest jobs |
+| Retry | per-channel max_attempts 1-8 + backoff, dead-letter requeue (audited, never automatic) | #2819 doors, adapters |
+| Escalation | per-kind steps (after_hours, to manager/role, max steps) | personal/escalation doors, SLA job |
+| Type x channel matrix | 8 channels wide, mandatory lock on in-app/email | #3889 (migration 9623) |
+| Add a channel without coding | definition contract + generic adapter here; center wiring registerCustomChannels/routeCustom/sendCustom; definition store + add door in #2819 outbound_channels | custom-channel.ts, this service |
+| Personal per-type choice | in-app/email only today; widening to all channels is the remaining gap (personal layer) | 0583 |

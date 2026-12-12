@@ -216,4 +216,34 @@ describe("the notification center", () => {
     expect(svc.messengerChannels()).toEqual(["mock"]);
     expect(svc.extraChannels()).toEqual(["sms", "whatsapp", "telegram", "web_push", "webhook", "chat"]);
   });
+
+  it("admin-defined channels join the center from settings: off by default, matrix column, routed only when on and ready", async () => {
+    const { svc } = center({
+      policy: { matrix: [{ type_code: "approval_due", channels: { custom_ops: true, custom_chat: true } }] },
+    });
+    const base = {
+      label_en: "Ops", label_ar: "العمليات", endpoint: "https://example.test/hook", method: "POST" as const,
+      auth: "bearer" as const, sender: "ops", payload_template: '{"text":"{text}"}', templates: { default: "{title}" },
+      events: ["approval_due"], max_text: 1000, max_attempts: 3, backoff_minutes: [1, 5, 30],
+    };
+    const fetchFn = stubFetch(200, { id: "m1" });
+    svc.registerCustomChannels(
+      [
+        { ...base, key: "custom_ops", enabled: true },
+        { ...base, key: "custom_chat", enabled: false },
+      ],
+      fetchFn as never,
+      { custom_ops: true },
+    );
+    expect(svc.customDescriptors().map((d) => [d.key, d.defaultOn])).toEqual([["custom_ops", false], ["custom_chat", false]]);
+    expect(await svc.customChannelsFor("approval_due")).toEqual({ custom_ops: true, custom_chat: true });
+    expect(await svc.customChannelsFor("other_type")).toEqual({ custom_ops: false, custom_chat: false });
+    const plan = await svc.routeCustom("approval_due");
+    expect(plan.channels).toEqual(["custom_ops"]);
+    expect(plan.blocked).toEqual([{ channel: "custom_chat", reason: "The channel is off." }]);
+    const sent = await svc.sendCustom("custom_ops", { to: "ops", text: "hi", key: "k1" }, "placeholder");
+    expect(sent.ok).toBe(true);
+    const off = await svc.sendCustom("custom_chat", { to: "ops", text: "hi", key: "k2" }, "placeholder");
+    expect(off).toEqual({ ok: false, retry: false, error: "The channel is off." });
+  });
 });
