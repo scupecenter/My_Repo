@@ -318,7 +318,7 @@ Source: BP §06 level 4. The factors are progress, baseline adherence, SLA adher
   - Invalid rows are rejected with their sheet, row and column. Valid rows continue.
   - Calculated (grey) Master columns are never read.
 - **Issue order (D41):** by Site Type (Core, MFN, FN, HUB, Terminal), then oldest first by working days since Issue Raised Date. This is a display order, not a severity.
-- **Risk level (D70, D73):** Score = Probability × Impact. Critical ≥ 15, High ≥ 10, Medium ≥ 5, Low below 5. Next Review Date is shown red when it is past and the risk is not Closed.
+- **Risk level (D70, D73):** Score = Probability × Impact (each a whole number 1 to 5). Owner decision of 2026-12-05, the same bands the code and the dashboard matrix use: Low 1 to 4, Medium 5 to 9, High 10 to 16, Critical 20 to 25. Scores 17, 18 and 19 cannot occur (no two whole numbers from 1 to 5 multiply to them), so they belong to no band: the level of a score outside the four bands is empty, never rounded up or down. Next Review Date is shown red when it is past and the risk is not Closed.
 - **Permit satisfied at a gate (D36):**
   - Either Approved and valid on the gate date, or N/A for this site with a reason and an approver.
   - A permit type with Has Expiry blank is treated as not valid.

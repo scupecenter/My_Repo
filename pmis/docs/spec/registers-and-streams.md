@@ -621,7 +621,7 @@ Three record kinds, with one matrix row "Warehouse" (owner-answers-2026-11-04.md
 ### 3.13 Risk Register (`risks`) — sheet Risk Register, `tblRiskRegister` (18 columns, D70)
 - **Key:** Risk ID (unique; DQ25). **No site key**: E Affected Sites is a number, not a list of sites (Q69).
 - **Links:** Materialized → issues for the affected sites (BP §09). Dashboard rows 55–60.
-- **Fields:** A Risk ID text · B Risk Statement text · C Category list:RiskCat · D Scope list:ScopeCWTE · E Affected Sites int · F Probability, G Impact number 1–5 · H Risk Score calc · I Risk Level calc (D70 thresholds 15 / 10 / 5) · J Response list:RiskResponse · K Mitigation Action text · L Risk Owner text (migrated as is, D42) · M Action Owner user · N Target Date date · O Status list:RiskStatus · P Trend list:Trend · Q Last Review Date, R Next Review Date date.
+- **Fields:** A Risk ID text · B Risk Statement text · C Category list:RiskCat · D Scope list:ScopeCWTE · E Affected Sites int · F Probability, G Impact number 1–5 · H Risk Score calc · I Risk Level calc (D70 bands, owner decision of 2026-12-05: Low 1 to 4, Medium 5 to 9, High 10 to 16, Critical 20 to 25; 17 to 19 cannot occur and belong to no band) · J Response list:RiskResponse · K Mitigation Action text · L Risk Owner text (migrated as is, D42) · M Action Owner user · N Target Date date · O Status list:RiskStatus · P Trend list:Trend · Q Last Review Date, R Next Review Date date.
 - **Template:** `TPL-RSK` (ASSUMPTION). Columns A:G, J:R. Migration carries the 25 existing risks (D3).
 - **Form sections:** Risk (A:E) · Assessment (F:I) · Response (J:M) · Tracking (N:R).
 - **Validation:** the Risk ID is unique and required. P and I are between 1 and 5. Next Review Date ≥ Last Review Date (ASSUMPTION).
@@ -1174,7 +1174,7 @@ Gaps found while tracing (each one is a question):
 **Risk Register**
 - **Given** a risk with Probability 4 and Impact 4
   **When** it is saved
-  **Then** Score = 16 and Level = Critical (D70).
+  **Then** Score = 16 and Level = High (D70, owner decision of 2026-12-05; Critical starts at 20).
 - **Given** a template row with an existing Risk ID
   **When** it is uploaded
   **Then** it updates that risk (natural key).
