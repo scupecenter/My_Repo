@@ -53,7 +53,7 @@ async function mockDest(target = "mock-recipient-1", events = ["task_assigned"])
   return (r.body.destinations as { id: string; label: string }[]).find((d) => d.label === `Mock ${seq}`)!.id;
 }
 async function notify(userId: string, title: string, kind = "task_assigned"): Promise<string> {
-  const r = await db.query(`INSERT INTO notifications (user_id, channel, kind, title, link) VALUES ($1, 'in_app', $2, $3, '/tasks/1') RETURNING id`, [userId, kind, title]);
+  const r = await db.query(`SELECT public.notify_one($1, $2, $3, NULL, '/tasks/1') AS id`, [userId, kind, title]);
   return r.rows[0].id as string;
 }
 const delivery = async (dest: string, nid?: string) =>
