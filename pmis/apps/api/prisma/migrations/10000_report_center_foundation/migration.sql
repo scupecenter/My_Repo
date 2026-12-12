@@ -98,20 +98,30 @@ DROP POLICY IF EXISTS rls_seed_write ON report_delivery_contacts;
 CREATE POLICY rls_seed_write ON report_delivery_contacts FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 
 -- 4. Alert hit log (#834) ----------------------------------------------------------------------------------------
+-- The ONE alert-hit log for every alert mode: schedule-slot checks write
+-- (schedule_id, report_key, metric, operator, threshold, hit, channel);
+-- alert-rules modes write (rule, target, fired_at, channels). One table,
+-- one recipients shape (jsonb), so no second definition can collide.
 CREATE TABLE IF NOT EXISTS report_alert_hits (
   id           uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   schedule_id  uuid,
-  report_key   text NOT NULL CHECK (report_key ~ '^[a-z][a-z0-9_.-]{0,79}$'),
-  metric       text NOT NULL CHECK (char_length(btrim(metric)) BETWEEN 1 AND 40),
-  operator     text NOT NULL CHECK (operator IN ('gt', 'gte', 'lt', 'lte')),
-  threshold    numeric NOT NULL,
-  value        numeric NOT NULL,
-  hit          boolean NOT NULL,
-  channel      text NOT NULL CHECK (channel IN ('in_app', 'email', 'both')),
+  rule         uuid,
+  target       text CHECK (target IS NULL OR char_length(btrim(target)) BETWEEN 1 AND 200),
+  report_key   text CHECK (report_key ~ '^[a-z][a-z0-9_.-]{0,79}$'),
+  metric       text CHECK (char_length(btrim(metric)) BETWEEN 1 AND 40),
+  operator     text CHECK (operator IN ('gt', 'gte', 'lt', 'lte')),
+  threshold    numeric,
+  value        numeric,
+  hit          boolean,
+  channel      text CHECK (channel IN ('in_app', 'email', 'both')),
+  channels     text CHECK (channels IN ('in_app', 'mail', 'both')),
   recipients   jsonb NOT NULL DEFAULT '[]'::jsonb,
+  fired_at     timestamptz NOT NULL DEFAULT now(),
   checked_at   timestamptz NOT NULL DEFAULT now(),
-  created_at   timestamptz NOT NULL DEFAULT now()
+  created_at   timestamptz NOT NULL DEFAULT now(),
+  CHECK (report_key IS NOT NULL OR rule IS NOT NULL)
 );
+CREATE INDEX IF NOT EXISTS report_alert_hits_rule_idx ON report_alert_hits (rule, target, fired_at DESC) WHERE rule IS NOT NULL;
 COMMENT ON TABLE report_alert_hits IS '10000 (R1-1, #834): the alert hit log — when checked, the checked value against its threshold, and who received it. Evaluated on the schedule cadence on the general alert-rules engine.';
 CREATE INDEX IF NOT EXISTS report_alert_hits_schedule_idx ON report_alert_hits (schedule_id, checked_at DESC) WHERE schedule_id IS NOT NULL;
 CREATE INDEX IF NOT EXISTS report_alert_hits_report_idx ON report_alert_hits (report_key, checked_at DESC);
