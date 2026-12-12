@@ -1,6 +1,6 @@
 # C3-4 — Selection status bar, export totals, PMO register totals
 
-Contract 0.15.10424. No migration: the switches are device settings (`totals_row`,
+Contract 0.15.10425. No migration: the switches are device settings (`totals_row`,
 `sham.statusbar.fns`, `sham.export.totals`) and the export flag rides the existing export job scope.
 
 ## One set of functions, two named scopes

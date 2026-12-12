@@ -36,7 +36,7 @@ const viewSchema = z.object({
   filters: z.record(z.string(), z.unknown()),
   columns: z.array(z.string().regex(CODE)).min(1).max(400),
   sort: z.string().max(100).optional(),
-  /** C3-4 (0.15.10424): append the totals block (scope line + sum/average/count/min/max) under the exported rows. */
+  /** C3-4 (0.15.10425): append the totals block (scope line + sum/average/count/min/max) under the exported rows. */
   include_totals: z.boolean().optional(),
 }).strict();
 const bodySchema = z.object({
