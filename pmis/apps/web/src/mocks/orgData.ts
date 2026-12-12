@@ -7,7 +7,9 @@ import { STAFF } from './staff';
 export type MockDept = { id: string; code: string; name_en: string; name_ar: string | null; is_active: boolean };
 export type MockAtt = { id: string; original_name: string; ext: string; mime_type: string; size_bytes: number };
 export type MockLink = { kind: 'site' | 'register' | 'record'; label: string; site_id?: string; register_key?: string; entity_id?: string };
-export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[] };
+export type MockMsg = { id: string; author: string; body: string; created_at: string; edited_at?: string | null; deleted_at?: string | null; forwarded_from?: string | null; atts?: MockAtt[]; links?: MockLink[]; system_kind?: 'pin' | 'unpin' | null; system_message_id?: string | null };
+/** 8069: a pin/unpin system line (content-free) and the per-thread pin rows. */
+export type MockPin = { message_id: string; thread_id: string; by: string; at: string };
 export type MockMeetingRow = {
   id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string;
   provider: 'none' | 'zoom' | 'google_meet' | 'teams' | 'other'; join_url: string | null; location: string | null;
@@ -16,7 +18,7 @@ export type MockMeetingRow = {
   minutes: string | null; minutes_at: string | null; minutes_by: string | null;
   decisions: { id: string; position: number; body: string; task_id: string | null; created_by: string; created_at: string; linked_by: string | null; linked_at: string | null }[];
 };
-export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; members?: string[]; archived?: boolean; mutedBy?: string[] };
+export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; is_external?: boolean; /* 8078 */ members?: string[]; archived?: boolean; mutedBy?: string[]; parent_channel_id?: string | null; root_message_id?: string | null };
 export type MockTaskProposal = { id: string; thread_id: string; message_id: string; proposed_by: string; title: string; status: 'pending' | 'linked' | 'withdrawn'; task_id: string | null; linked_by: string | null; linked_at: string | null; created_at: string };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
@@ -82,12 +84,36 @@ export function initOrg() {
   }];
   return { departments: DEPARTMENTS.map((d) => ({ ...d })), managers, deptOf, threads, announcements,
     msgFeatures: undefined as Record<string, unknown> | undefined, msgFeaturesVersion: undefined as number | undefined,
+    searchFeatures: undefined as Record<string, unknown> | undefined, searchFeaturesVersion: undefined as number | undefined,
+    searchFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    pinsFeatures: undefined as Record<string, unknown> | undefined, pinsFeaturesVersion: undefined as number | undefined,
+    pinsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    channelThreadsFeatures: undefined as Record<string, unknown> | undefined, channelThreadsFeaturesVersion: undefined as number | undefined,
+    channelThreadsFeaturesUpdated: undefined as { by: string; at: string } | undefined, threadFollows: {} as Record<string, string[]>,
+    messagePins: [] as MockPin[], threadPins: {} as Record<string, string[]>,
     msgFeaturesUpdated: undefined as { by: string; at: string } | undefined, pendingAtts: [] as MockAtt[],
+    taskProposals: [] as MockTaskProposal[],
     channelsFeatures: undefined as Record<string, unknown> | undefined, channelsFeaturesVersion: undefined as number | undefined,
     channelsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     meetingsFeatures: undefined as Record<string, unknown> | undefined, meetingsFeaturesVersion: undefined as number | undefined,
     meetingsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
-    meetings: [] as MockMeetingRow[], presence: {} as Record<string, { status: string; message: string | null; until: string | null }>,
-    taskProposals: [] as MockTaskProposal[] };
+    meetings: [] as MockMeetingRow[], presence: {} as Record<string, { status: string; message: string | null; until: string | null; last_active?: string }>,
+    presenceFeatures: undefined as Record<string, unknown> | undefined, presenceFeaturesVersion: undefined as number | undefined,
+    linkPreviewFeatures: undefined as Record<string, unknown> | undefined, linkPreviewFeaturesVersion: undefined as number | undefined,
+    linkPreviewFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    linkPreviewHides: {} as Record<string, string[]>, // 8074: message_id -> the url hashes the sender removed
+    draftsFeatures: undefined as Record<string, unknown> | undefined, draftsFeaturesVersion: undefined as number | undefined,
+    draftsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    messageDrafts: {} as Record<string, Record<string, { body: string; attachment_ids: string[]; updated_at: string }>>, // 8077: thread_id -> user_id -> the draft
+    externalFeatures: undefined as Record<string, unknown> | undefined, externalFeaturesVersion: undefined as number | undefined,
+    externalFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    externalInvites: [] as { id: string; channel_id: string; email: string; created_at: string; accepted: boolean; revoked: boolean }[], // 8078
+    askFeatures: undefined as Record<string, unknown> | undefined, askFeaturesVersion: undefined as number | undefined,
+    askFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    askThreads: [] as { id: string; user_id: string; title: string; created_at: string; last_message_at: string }[], // 8080: per-person, private
+    askMessages: [] as { id: string; thread_id: string; role: 'question' | 'answer'; body: string; citations: { href: string; label: string }[]; created_at: string }[], // 8080
+    externalGuests: {} as Record<string, { user_id: string; email: string; display_name: string; left: boolean }[]>, // 8078: channel_id -> guests
+    presenceFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'> };
 }
 export type OrgDb = ReturnType<typeof initOrg>;

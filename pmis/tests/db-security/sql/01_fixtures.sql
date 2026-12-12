@@ -101,12 +101,6 @@ INSERT INTO secsuite_ids SELECT 'T_ALICE_BOB',
 SET app.user_id = '00000000-0000-4000-8000-00000000a003';
 SELECT msg_reply((SELECT value::uuid FROM secsuite_ids WHERE name = 'T_ALICE_BOB'), 'Synthetic reply');
 
--- MSG-1 GAP-3: Alice proposed a task from the opening message of her thread; Carol is not part of the thread.
-INSERT INTO secsuite_ids SELECT 'MSG_ORIG', id::text FROM messages
-  WHERE thread_id = (SELECT value::uuid FROM secsuite_ids WHERE name = 'T_ALICE_BOB') AND is_original;
-SET app.user_id = '00000000-0000-4000-8000-00000000a002';
-INSERT INTO secsuite_ids SELECT 'TP_ALICE',
-  msg_task_propose((SELECT value::uuid FROM secsuite_ids WHERE name = 'MSG_ORIG'), 'Synthetic proposal') ->> 'id';
 -- Meetings (2120): the module is switched on for the fixture, Alice meets Bob, Carol is not part of it.
 UPDATE settings SET value = '{"enabled": true, "allow_join_links": true, "allow_maybe": true, "minutes_edit": "organizer"}'::jsonb, updated_at = now() WHERE key = 'meetings.features';
 SET app.user_id = '00000000-0000-4000-8000-00000000a002';
@@ -121,6 +115,13 @@ INSERT INTO secsuite_ids SELECT 'MTG_SITE',
     now() + interval '1 day', now() + interval '1 day 1 hour',
     'none', NULL, NULL, jsonb_build_array(jsonb_build_object('user_id', '00000000-0000-4000-8000-00000000a003')))::text;
 SELECT meeting_minutes_set((SELECT value::uuid FROM secsuite_ids WHERE name = 'MTG_SITE'), 'Synthetic site minutes', NULL);
+
+-- MSG-1 GAP-3: Alice proposed a task from the opening message of her thread; Carol is not part of the thread.
+INSERT INTO secsuite_ids SELECT 'MSG_ORIG', id::text FROM messages
+  WHERE thread_id = (SELECT value::uuid FROM secsuite_ids WHERE name = 'T_ALICE_BOB') AND is_original;
+SET app.user_id = '00000000-0000-4000-8000-00000000a002';
+INSERT INTO secsuite_ids SELECT 'TP_ALICE',
+  msg_task_propose((SELECT value::uuid FROM secsuite_ids WHERE name = 'MSG_ORIG'), 'Synthetic proposal') ->> 'id';
 
 -- Announcements: A goes to Alice and Carol, B to Carol only, C to Alice and Carol (nobody has answered C).
 SET app.user_id = '00000000-0000-4000-8000-00000000a001';
