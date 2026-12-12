@@ -11218,6 +11218,8 @@
     "draft_found": "A draft of what you typed here was kept.",
     "draft_restore": "Restore",
     "draft_discard": "Discard",
+    "toggle_switch": "Toggle switch",
+    "toggle_locked": "Locked: {{reason}}",
     "gadgets_title": "Navigation gadgets",
     "gadgets_note": "Small helpers on every page. These switches are for this browser only and change nothing for other people.",
     "gadgets_bar": "Quick toggles",
