@@ -18123,6 +18123,98 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo-register-templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The templates of one register (0.15.10423) */
+        get: operations["listPmoRegisterTemplates"];
+        put?: never;
+        /** Save a custom template of starter rows (0.15.10423) */
+        post: operations["savePmoRegisterTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-register-templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Edit a template (0.15.10423) */
+        patch: operations["updatePmoRegisterTemplate"];
+        trace?: never;
+    };
+    "/pmo-register-templates/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Make a template the default of its register (0.15.10423) */
+        post: operations["setPmoRegisterTemplateDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-register-templates/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Hide a template (0.15.10423)
+         * @description Stays stored, drops out of the list. Never deleted. A shipped template or the default cannot be hidden.
+         */
+        post: operations["archivePmoRegisterTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-register-templates/{id}/apply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create the starter rows of a template (0.15.10423)
+         * @description One record per starter row through the normal create path; a row that fails is reported and the rest still land.
+         */
+        post: operations["applyPmoRegisterTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/wiki": {
         parameters: {
             query?: never;
@@ -19661,6 +19753,74 @@ export interface components {
             data: {
                 [key: string]: components["schemas"]["RecordTemplateValue"];
             };
+        };
+        PmoRegisterTemplate: {
+            /** Format: uuid */
+            id: string;
+            register_key: string;
+            name_en: string;
+            name_ar: string | null;
+            record_type: string | null;
+            pmo_types: ("supportive" | "controlling" | "directive" | "strategic")[];
+            is_default: boolean;
+            is_system: boolean;
+            is_active: boolean;
+            rows: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            }[];
+            enabled_for_current_type?: boolean;
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PmoRegisterTemplateInput: {
+            register_key: string;
+            name_en: string;
+            name_ar?: string;
+            record_type?: string | null;
+            pmo_types?: ("supportive" | "controlling" | "directive" | "strategic")[];
+            rows: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            }[];
+            reason: string;
+        };
+        PmoRegisterTemplateUpdateInput: {
+            name_en: string;
+            name_ar?: string;
+            record_type?: string | null;
+            pmo_types?: ("supportive" | "controlling" | "directive" | "strategic")[];
+            rows: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            }[];
+            reason: string;
+        };
+        PmoRegisterTemplateReasonInput: {
+            reason: string;
+        };
+        PmoRegisterTemplateList: {
+            register_key: string;
+            current_pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            items: components["schemas"]["PmoRegisterTemplate"][];
+        };
+        PmoRegisterTemplateApplyInput: {
+            site_id?: string;
+        };
+        PmoRegisterTemplateApplyResult: {
+            /** Format: uuid */
+            template_id: string;
+            register_key: string;
+            created: number;
+            rejected: number;
+            /** Format: uuid */
+            created_ids: string[];
+            rejected_rows: {
+                index: number;
+                reason: string;
+            }[];
+            /** Format: uuid */
+            bulk_action_id: string;
         };
         /** @description One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist). */
         WikiBlock: {
@@ -67753,6 +67913,185 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listPmoRegisterTemplates: {
+        parameters: {
+            query: {
+                register_key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Active templates, the default first, with the current PMO type. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplateList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoRegisterTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updatePmoRegisterTemplate: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setPmoRegisterTemplateDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archivePmoRegisterTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The hidden template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    applyPmoRegisterTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoRegisterTemplateApplyInput"];
+            };
+        };
+        responses: {
+            /** @description How many rows were created and how many were refused. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoRegisterTemplateApplyResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listWikiPages: {
