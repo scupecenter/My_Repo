@@ -13,7 +13,8 @@ import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
  * the non-member path and the purge — plus the R1-6 wiring guard: with
  * the adapters absent the risks/benefits health subscores stay
  * pending_r1_7. The adapter paths are covered by the scratch smoke
- * (risk 78, benefits 80, gates 33.33, resources 86.67, health 74.39).
+ * (risk 78, benefits 80, gates 33.33, resources 86.67 as health inputs;
+ * the health score itself is the one canonical computation, read).
  *
  * The settings row is toggled here with a direct UPDATE: the guarded
  * setter is admin_set_reports_intelligence_governance, and until the

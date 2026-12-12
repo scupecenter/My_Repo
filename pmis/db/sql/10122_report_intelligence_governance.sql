@@ -33,7 +33,11 @@
 --   migration applies on main alone. While an adapter is absent its block
 --   says available:false with reasons, and the health subscore keeps the
 --   source 'pending_r1_7' — exactly what R1-6's tests assert — so R1-6
---   stays green after this migration lands.
+--   stays green after this migration lands. The risks/benefits subscores
+--   are health INPUTS contributed to the one dictionary; the health score
+--   itself is the one dashboard-rollup computation (#3921, banded by the
+--   one thresholds store #1944), read through
+--   report_intel_canonical_health and never recomputed here.
 --
 -- Formulas (documented, no hidden constants)
 --   risks subscore (health): 100 - min(100, critical*15 + high*5 +
@@ -542,22 +546,73 @@ BEGIN
     'benefits', coalesce(bb -> 'subscore', jsonb_build_object('value', NULL, 'source', 'pending_r1_7')));
 END $$;
 
+
+-- The one health computation, read — never recomputed here. 'all' is the
+-- dashboard rollup's own health (dash_overview, the computation behind
+-- GET /dashboard/health #3921, banded by the health_score context of the
+-- one thresholds store #1944); a site's score is its region score as
+-- snapshotted by the health history (#3978) when that has landed. A
+-- project/portfolio has no canonical score of its own yet: the snapshot
+-- says unknown with source 'canonical_unavailable' and this engine only
+-- contributes the subscore inputs (schedule/finance/scope/resources/
+-- risks/benefits) to the one dictionary. Band vocabulary maps
+-- green/amber/red to on_track/at_risk/off_track; no band edge lives here.
+CREATE OR REPLACE FUNCTION public.report_intel_canonical_health(p_scope_key text, p_ref_date date) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE kind text; ref date; ov jsonb; h jsonb; score numeric; band text; src text := 'canonical_unavailable';
+BEGIN
+  kind := CASE WHEN p_scope_key = 'all' THEN 'all' ELSE split_part(p_scope_key, ':', 1) END;
+  ref := coalesce(p_ref_date, CURRENT_DATE);
+  IF kind = 'all' THEN
+    BEGIN
+      ov := public.dash_overview(ref, NULL::integer, NULL::text, NULL::text, NULL::text, true, NULL::text);
+    EXCEPTION WHEN OTHERS THEN
+      ov := NULL;
+    END;
+    h := ov -> 'health';
+    score := (h ->> 'score')::numeric;
+    band := CASE h ->> 'band' WHEN 'green' THEN 'on_track' WHEN 'amber' THEN 'at_risk' WHEN 'red' THEN 'off_track' END;
+    IF score IS NOT NULL AND band IS NOT NULL THEN src := 'dashboard_rollup'; ELSE score := NULL; band := NULL; END IF;
+  ELSIF kind = 'site' AND to_regclass('public.site_health_history') IS NOT NULL THEN
+    BEGIN
+      EXECUTE 'SELECT score::numeric, band FROM public.site_health_history WHERE site_id = $1 AND computed_date <= $2 ORDER BY computed_date DESC LIMIT 1'
+        INTO score, band USING (split_part(p_scope_key, ':', 2))::uuid, ref;
+    EXCEPTION WHEN OTHERS THEN
+      score := NULL; band := NULL;
+    END;
+    band := CASE band WHEN 'green' THEN 'on_track' WHEN 'amber' THEN 'at_risk' WHEN 'red' THEN 'off_track' END;
+    IF score IS NOT NULL AND band IS NOT NULL THEN src := 'site_health_history'; ELSE score := NULL; band := NULL; END IF;
+  END IF;
+  RETURN jsonb_build_object('score', score, 'band', coalesce(band, 'unknown'), 'source', src);
+END $$;
+
+-- The stored intelligence snapshot serves health_source from its sources
+-- (10121's reader, kept identical when 10121 lands first).
+CREATE OR REPLACE FUNCTION public.report_intel_snapshot_json(r public.report_intelligence_snapshots) RETURNS jsonb
+LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object('scope_key', r.scope_key, 'scope_kind', r.scope_kind, 'ref_date', r.ref_date,
+    'computed_at', r.computed_at, 'computed_by', r.computed_by, 'health_score', r.health_score,
+    'health_band', r.health_band, 'health_source', r.sources ->> 'health',
+    'subscores', r.subscores, 'evm', r.evm, 'monte_carlo', r.monte_carlo,
+    'portfolio', r.portfolio, 'sources', r.sources)
+$$;
+
 -- 5. Wiring (10122 redefines 10121's row builder): the risks/benefits
---    subscores now come from report_governance_health_subscores. Every
---    other line is byte-identical to 10121's version (R1-6 head 2b5fac6b);
---    a stored snapshot keeps its old subscores until it is recomputed. ----
+--    subscores now come from report_governance_health_subscores, as health
+--    inputs. The health score is the canonical read; no weighted mean and
+--    no health bands/weights live here. A stored snapshot keeps its old
+--    subscores until it is recomputed. ----
 CREATE OR REPLACE FUNCTION public.report_intel_compute_row(p_scope_key text, p_ref_date date, p_cfg jsonb, p_actor uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE kind text; ref date; site_ids uuid[]; n int := 0;
   sched numeric; sched_src text := 'none'; fin numeric; scope_s numeric; res numeric; load numeric;
-  w jsonb; wsum numeric := 0; hsum numeric := 0; health numeric; band text;
+  health numeric; band text; canon jsonb;
   evm jsonb; mc jsonb := jsonb_build_object('available', false, 'reasons', jsonb_build_array('no_portfolio'));
-  pf jsonb := '{}'::jsonb; sources jsonb; pid uuid; w_applied jsonb := '{}'::jsonb;
+  pf jsonb := '{}'::jsonb; sources jsonb; pid uuid;
   gov jsonb; risks_v numeric; risks_src text; benefits_v numeric; benefits_src text;
 BEGIN
   kind := CASE WHEN p_scope_key = 'all' THEN 'all' ELSE split_part(p_scope_key, ':', 1) END;
   ref := coalesce(p_ref_date, CURRENT_DATE);
-  w := p_cfg -> 'health_weights';
   site_ids := public.report_intel_site_ids(p_scope_key, p_actor);
   n := coalesce(array_length(site_ids, 1), 0);
   -- Schedule: the J-1 metric wins; otherwise the main task tables.
@@ -593,21 +648,11 @@ BEGIN
   gov := public.report_governance_health_subscores(p_scope_key, ref);
   risks_v := (gov -> 'risks' ->> 'value')::numeric; risks_src := gov -> 'risks' ->> 'source';
   benefits_v := (gov -> 'benefits' ->> 'value')::numeric; benefits_src := gov -> 'benefits' ->> 'source';
-  -- Health: weighted mean over the subscores that are present.
-  IF sched IS NOT NULL THEN hsum := hsum + sched * (w ->> 'schedule')::numeric; wsum := wsum + (w ->> 'schedule')::numeric; w_applied := w_applied || jsonb_build_object('schedule', (w ->> 'schedule')::numeric); END IF;
-  IF fin IS NOT NULL THEN hsum := hsum + fin * (w ->> 'finance')::numeric; wsum := wsum + (w ->> 'finance')::numeric; w_applied := w_applied || jsonb_build_object('finance', (w ->> 'finance')::numeric); END IF;
-  IF scope_s IS NOT NULL THEN hsum := hsum + scope_s * (w ->> 'scope')::numeric; wsum := wsum + (w ->> 'scope')::numeric; w_applied := w_applied || jsonb_build_object('scope', (w ->> 'scope')::numeric); END IF;
-  IF res IS NOT NULL THEN hsum := hsum + res * (w ->> 'resources')::numeric; wsum := wsum + (w ->> 'resources')::numeric; w_applied := w_applied || jsonb_build_object('resources', (w ->> 'resources')::numeric); END IF;
-  IF risks_v IS NOT NULL THEN hsum := hsum + risks_v * (w ->> 'risks')::numeric; wsum := wsum + (w ->> 'risks')::numeric; w_applied := w_applied || jsonb_build_object('risks', (w ->> 'risks')::numeric); END IF;
-  IF benefits_v IS NOT NULL THEN hsum := hsum + benefits_v * (w ->> 'benefits')::numeric; wsum := wsum + (w ->> 'benefits')::numeric; w_applied := w_applied || jsonb_build_object('benefits', (w ->> 'benefits')::numeric); END IF;
-  IF wsum > 0 THEN
-    health := round(hsum / wsum, 2);
-    w_applied := (SELECT jsonb_object_agg(k, round((v::numeric / wsum), 4)) FROM jsonb_each_text(w_applied) AS t(k, v));
-    band := CASE WHEN health >= (p_cfg -> 'health_bands' ->> 'on_track_min')::numeric THEN 'on_track'
-                 WHEN health >= (p_cfg -> 'health_bands' ->> 'at_risk_min')::numeric THEN 'at_risk' ELSE 'off_track' END;
-  ELSE
-    health := NULL; band := 'unknown';
-  END IF;
+  -- Health: the one computation, read. The subscores above are inputs
+  -- contributed to the one dictionary; they are never averaged here.
+  canon := public.report_intel_canonical_health(p_scope_key, ref);
+  health := (canon ->> 'score')::numeric;
+  band := canon ->> 'band';
   -- Portfolio block + Monte Carlo (portfolio scope only).
   IF kind = 'portfolio' THEN
     pid := (split_part(p_scope_key, ':', 2))::uuid;
@@ -627,11 +672,11 @@ BEGIN
     'evm', CASE WHEN EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'pmo_evm_status' AND pg_function_is_visible(oid)) THEN 'present' ELSE 'absent' END,
     'monte_carlo', CASE WHEN to_regclass('public.pmo_monte_carlo_runs') IS NULL THEN 'absent' ELSE 'present' END,
     'portfolio', CASE WHEN to_regclass('public.pmo_portfolios') IS NULL THEN 'absent' ELSE 'present' END,
-    'schedule', sched_src,
+    'schedule', sched_src, 'health', canon ->> 'source',
     'risks', risks_src, 'benefits', benefits_src);
   RETURN jsonb_build_object(
     'scope_key', p_scope_key, 'scope_kind', kind, 'ref_date', ref, 'computed_at', now(), 'computed_by', p_actor,
-    'health_score', health, 'health_band', band,
+    'health_score', health, 'health_band', band, 'health_source', canon ->> 'source',
     'subscores', jsonb_build_object(
       'schedule', jsonb_build_object('value', sched, 'source', sched_src),
       'finance', jsonb_build_object('value', fin, 'source', CASE WHEN fin IS NULL THEN 'none' ELSE 'pmo_evm' END),
@@ -639,7 +684,6 @@ BEGIN
       'resources', jsonb_build_object('value', res, 'source', CASE WHEN res IS NULL THEN 'none' ELSE 'pmo_metric' END),
       'risks', jsonb_build_object('value', risks_v, 'source', risks_src),
       'benefits', jsonb_build_object('value', benefits_v, 'source', benefits_src)),
-    'weights_applied', w_applied,
     'evm', evm, 'monte_carlo', mc, 'portfolio', pf, 'sources', sources);
 END $$;
 
@@ -686,6 +730,31 @@ BEGIN
     resources = EXCLUDED.resources, sources = EXCLUDED.sources,
     computed_by = EXCLUDED.computed_by, computed_at = now();
   SELECT * INTO r FROM public.report_governance_snapshots WHERE scope_key = p_scope_key AND ref_date = ref;
+  -- Input contributor: the risks/benefits subscores are recorded bottom-up
+  -- in the one dictionary (#3913) with coverage and ref_date; unavailable
+  -- is recorded with a reason, never zero. Guarded so absence of #3913
+  -- never breaks the snapshot; site scope has no dictionary scope.
+  IF (p_scope_key = 'all' OR p_scope_key ~ '^(portfolio|project):[0-9a-fA-F-]{36}$')
+     AND EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'pmo_metric_value_record' AND pg_function_is_visible(oid)) THEN
+    DECLARE sub record;
+    BEGIN
+      FOR sub IN SELECT e.key AS name, (e.value ->> 'value')::numeric AS val
+                   FROM jsonb_each(jsonb_build_object(
+                     'risks', coalesce(rb -> 'subscore', '{}'::jsonb),
+                     'benefits', coalesce(bb -> 'subscore', '{}'::jsonb))) e
+      LOOP
+        BEGIN
+          EXECUTE 'SELECT public.pmo_metric_value_record($1, $2, $3, $4, $5, $6, $7, $8, $9)'
+            USING p_scope_key, 'health_' || sub.name, ref, sub.val,
+              CASE WHEN sub.val IS NULL THEN 0 ELSE 1 END::numeric, 1::numeric,
+              'report_governance_compute',
+              CASE WHEN sub.val IS NULL THEN 'unavailable' ELSE 'available' END,
+              CASE WHEN sub.val IS NULL THEN 'Subscore input is not present for this scope and date.' ELSE NULL END;
+        EXCEPTION WHEN OTHERS THEN NULL;
+        END;
+      END LOOP;
+    END;
+  END IF;
   PERFORM public.log_audit_write('report_governance_compute', 'report_governance_snapshot', p_scope_key, NULL,
     public.report_gov_snapshot_json(r), 'governance compute');
   RETURN public.report_gov_snapshot_json(r);
@@ -752,7 +821,8 @@ BEGIN
     'report_gov_regions(uuid)', 'report_gov_portfolio_of(text)',
     'report_gov_risk_block(text,date,jsonb,uuid)', 'report_gov_benefits_block(text,date,jsonb,uuid)',
     'report_gov_gates_block(text,date,jsonb,uuid)', 'report_gov_resources_block(text,date,jsonb,uuid)',
-    'report_governance_health_subscores(text,date)',
+    'report_governance_health_subscores(text,date)', 'report_intel_canonical_health(text,date)',
+    'report_intel_snapshot_json(report_intelligence_snapshots)',
     'report_intel_compute_row(text,date,jsonb,uuid)',
     'report_gov_snapshot_json(report_governance_snapshots)',
     'report_governance_compute(text,date)', 'report_governance_get(text,date)',

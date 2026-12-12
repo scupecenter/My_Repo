@@ -47,12 +47,15 @@ reports actions — same follow-up as R1-5/R1-6).
 `report_governance_health_subscores(scope_key, ref_date)` prefers the latest
 stored governance snapshot at or before `ref_date`, else computes the two
 blocks in memory without storing. Migration 10122 redefines R1-6's
-`report_intel_compute_row` (diff-verified: only the five intended changes —
-the governance variables, the subscore fetch, the risks/benefits accumulation,
-the subscores JSON, the sources JSON) so a recomputed intelligence snapshot
-carries the governed risks/benefits subscores. A stored intelligence snapshot
-keeps its old subscores until it is recomputed. The resources subscore is NOT
-wired here — R1-6 already computes it from the J-1 metric.
+`report_intel_compute_row` so a recomputed intelligence snapshot carries the
+governed risks/benefits subscores as health inputs, and the governance
+compute contributes those inputs to the one dictionary (#3913, guarded).
+The health score itself is the one dashboard-rollup computation (#3921,
+banded by the one thresholds store #1944), read through
+`report_intel_canonical_health` — never a weighted mean here, and no health
+bands/weights in these settings. A stored intelligence snapshot keeps its
+old subscores until it is recomputed. The resources subscore is NOT wired
+here — R1-6 already computes it from the J-1 metric.
 
 ## Settings (`reports.intelligence_governance`, OFF by default)
 
@@ -86,13 +89,13 @@ older than `snapshot_retention_days`. `data_reset_plan()` KEEPs
 Scratch database, stacked base (main stubs + migration 10121 + migration
 10122), both migrations applied twice with 0 errors. Main-only smoke:
 key-off refuses; setter validation; all four blocks unavailable with the named
-reasons; R1-6 wiring preserved (`pending_r1_7`, health 54.17); get / not_found /
+reasons; R1-6 wiring preserved (`pending_r1_7`); get / not_found /
 purge / audit. Adapter smoke (PMO-shaped stubs): risk subscore 78 with
 escalation and a 12-week trend; benefits mean realization 80, 2 reviews due,
 1 overdue, 1 goal-linked benefit; gates 3 subjects (33.33% readiness) for
 `all`, 4 subjects (25%) for the portfolio; resources mean load 86.67, 1 over,
 1 tight, 1 forecast gap; heatmap + forecast present for the portfolio scope
-only; recomputed intelligence health 74.39 `at_risk` with risks 78
+only; recomputed intelligence inputs with risks 78
 (`pmo_risk`) and benefits 80 (`pmo_benefits`); non-member `not_found`.
 Vitest suite `report-governance.test.ts` covers the key gate, the seed
 defaults, the all-unavailable snapshot, the wiring guard, the non-member
