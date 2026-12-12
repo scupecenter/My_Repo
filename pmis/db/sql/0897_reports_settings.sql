@@ -12,7 +12,8 @@
 --     with the row because the client knows the title and the server must not depend on the saved-views columns.
 --   * `report_sources_json(q)`: the data-source index (m-25, P1-10). Every active register is a source (`src_<key>`) read through
 --     the register list engine's own tables, with a description, freshness, row count, certified marking and hiding through the
---     config. The eight PMO source families (portfolio rollups, EVM, baselines, gates, benefits, risks, contracts, finance) are
+--     config. Engine unification package C: metric keys are read live from the one dictionary
+--     tables (#3913); this index is a consumer and defines no metric. The PMO source families (portfolio rollups, EVM, baselines, gates, benefits, risks, contracts, finance) are
 --     listed with their certified metrics from the J-1 metric dictionary and an `available` flag computed live: a family is
 --     available only when its backing objects have landed (the dictionary for rollups and finance, the EVM metric keys for EVM,
 --     the benefit reviews for benefits, the gate/risk/contract/baseline objects for the rest). Until then the entry is listed
@@ -318,6 +319,16 @@ BEGIN
     FROM public.register_definitions d WHERE d.is_active
       AND (q IS NULL OR d.register_key ILIKE '%' || q || '%' OR d.name_en ILIKE '%' || q || '%' OR coalesce(d.name_ar, '') ILIKE '%' || q || '%')), '[]'::jsonb);
   pmo := jsonb_build_array(
+    jsonb_build_object('key', 'pmo_metrics_dictionary', 'kind', 'pmo', 'source', 'metrics_dictionary',
+      'name_en', 'Metrics dictionary', 'name_ar', 'قاموس المقاييس',
+      'description', 'The one metrics dictionary (tables): definitions, formulas, inputs and coverage for every consumer.',
+      'module_key', 'reports', 'certified', 'pmo_metrics_dictionary' = ANY (SELECT jsonb_array_elements_text(certified)),
+      'hidden', 'pmo_metrics_dictionary' = ANY (SELECT jsonb_array_elements_text(hidden)),
+      'rows', NULL::bigint, 'updated_at', NULL::timestamptz,
+      'available', dict,
+      'dependency', 'Metrics dictionary tables (#3913)',
+      'metric_keys', CASE WHEN dict THEN (SELECT coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb) FROM public.pmo_metric_definitions) ELSE '[]'::jsonb END,
+      'dictionary_source', 'pmo_metric_definitions'),
     jsonb_build_object('key', 'pmo_portfolio_rollup', 'kind', 'pmo', 'source', 'portfolio_rollup',
       'name_en', 'Portfolio rollups', 'name_ar', 'تجميعات المحفظة',
       'description', 'Portfolio rollups, portfolio health and investment ranking from the shared metric dictionary.',
@@ -326,7 +337,7 @@ BEGIN
       'rows', NULL::bigint, 'updated_at', NULL::timestamptz,
       'available', dict AND EXISTS (SELECT 1 FROM public.pmo_metric_definitions WHERE key IN ('project_count', 'site_count', 'progress_weighted')),
       'dependency', 'J-1 metric dictionary',
-      'metric_keys', CASE WHEN dict THEN (SELECT coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb) FROM public.pmo_metric_definitions WHERE key IN ('project_count', 'site_count', 'progress_weighted', 'on_track_count', 'at_risk_count', 'not_started_count', 'sites_per_project_avg', 'regions_covered')) ELSE '[]'::jsonb END),
+      'metric_keys', CASE WHEN dict THEN (SELECT coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb) FROM public.pmo_metric_definitions WHERE key IN ('project_count', 'site_count', 'progress_weighted', 'on_track_count', 'at_risk_count', 'not_started_count', 'sites_per_project_avg', 'regions_covered', 'sites_active', 'sites_cancelled', 'sites_with_phase', 'sites_without_progress', 'portfolio_progress', 'portfolio_planned', 'portfolio_ahead', 'metrics_coverage', 'health_score')) ELSE '[]'::jsonb END, 'dictionary_source', 'pmo_metric_definitions',
     jsonb_build_object('key', 'pmo_evm', 'kind', 'pmo', 'source', 'evm',
       'name_en', 'Earned value and forecasting', 'name_ar', 'القيمة المكتسبة والتنبؤ',
       'description', 'SPI and CPI, the S-curve and the EAC range from the approved baseline.',
