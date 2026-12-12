@@ -22,6 +22,8 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'invoices', to: '/registers/invoices', icon: 'handover', group: 'registers' },
   { key: 'deliverables', to: '/registers/deliverables', icon: 'handover', group: 'registers' },
   { key: 'tools_equipment', to: '/registers/tools_equipment', icon: 'handover', group: 'registers' },
+  { key: 'sms_connectors', to: '/registers/sms_connectors', icon: 'handover', group: 'registers' },
+  { key: 'calendar_connectors', to: '/registers/calendar_connectors', icon: 'handover', group: 'registers' },
   { key: 'site_daily_reports', to: '/registers/site_daily_reports', icon: 'handover', group: 'registers' },
   { key: 'contract_boq', to: '/registers/contract_boq', icon: 'handover', group: 'registers' },
   { key: 'acceptance_tests', to: '/registers/acceptance_tests', icon: 'handover', group: 'registers' },
