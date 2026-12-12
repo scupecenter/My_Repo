@@ -1,0 +1,175 @@
+import { Injectable } from "@nestjs/common";
+import { Prisma } from "../generated/prisma/client";
+import { DbService } from "../db/db.service";
+import { MailService } from "../mail/mail.service";
+import { PushService } from "../push/push.service";
+import {
+  CHANNEL_KEYS,
+  CHANNEL_MAX_TEXT,
+  channelRegistry,
+  renderMessage,
+  type ChannelConfig,
+  type ChannelKey,
+  type MessengerChannelKey,
+  type SendInput,
+  type SendResult,
+} from "./channel-registry";
+
+/** One notice to write, through the one writer (1097). The database triggers govern it: the policy gate (0530), the personal layer (0583), the mail trigger (0055) and the outbound trigger (0613). */
+export interface CenterEmit {
+  event: string;
+  entity: string;
+  entity_id: string;
+  recipients: string[];
+  title: string;
+  body?: string | null;
+  link?: string | null;
+}
+
+export interface ChannelReadiness {
+  on: boolean;
+  reason: string;
+}
+
+const EXTRA_CHANNELS: readonly ChannelKey[] = ["sms", "whatsapp", "telegram", "web_push", "webhook", "chat"];
+
+/**
+ * The centralized notification module. One service gathers the scattered pieces under one channel registry:
+ *
+ *   - event intake: `emit()` is the one intake; it writes through `notify()` (1097), so the policy gate (0530) and the personal
+ *     layer (0583: quiet hours, snooze, mandatory kinds) govern every notice exactly as before. Nothing is re-implemented here.
+ *   - policy application: `channelsFor()` reads the stored policy matrix (Settings > Alerts > Policy) with the catalogue defaults;
+ *     it is the one place that answers which channels a type goes to.
+ *   - delivery: the transports stay where they are and are NOT replaced — the mail trigger and worker (0055), the web-push sender
+ *     (0256), the outbound engine and worker (0613, 4038 of open PR #2819) and the notify-admins door (0143) keep working as today.
+ *     The center only decides (`route()`) and reports whether each channel can actually send right now (`readiness()`).
+ *   - channel registry: `sendThroughAdapter()` sends through the registry, never naming a channel; the mock adapter proves the path.
+ *
+ * Connect stays a channel, not the owner: a notification may also appear as a chat message when a `chat` destination listens to its
+ * kind, exactly as the outbound engine already does. No SMTP, VAPID or JOBS activation happens here: email stays
+ * "configured → sends; not configured → logged" and web push stays dormant until its keys exist.
+ */
+@Injectable()
+export class NotificationCenterService {
+  constructor(
+    private readonly db: DbService,
+    private readonly mail: MailService,
+    private readonly push: PushService,
+  ) {}
+
+  /** The one intake: one in-app notice per recipient, governed by the database triggers. Returns how many were written. */
+  async emit(e: CenterEmit): Promise<number> {
+    const r = await this.db.tx.$queryRaw<{ n: number }[]>(
+      Prisma.sql`SELECT notify(${e.event}::text, ${e.entity}::text, ${e.entity_id}::uuid, ${e.recipients}::uuid[], ${e.title}::text, ${e.body ?? null}::text, ${e.link ?? null}::text) AS n`,
+    );
+    return Number(r[0]?.n ?? 0);
+  }
+
+  /** The channels a notification type goes to, from the stored policy matrix (else the catalogue defaults). The five channels the
+   *  matrix did not know before this work default to off; in-app stays on unless the stored row switches it off. */
+  async channelsFor(typeCode: string): Promise<Record<ChannelKey, boolean>> {
+    const out: Record<ChannelKey, boolean> = {
+      in_app: true,
+      email: false,
+      sms: false,
+      whatsapp: false,
+      telegram: false,
+      web_push: false,
+      webhook: false,
+      chat: false,
+    };
+    const rows = await this.db.tx.$queryRaw<{ policy: unknown; catalogue: unknown }[]>(
+      Prisma.sql`SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.policy'), '{}'::jsonb) AS policy, notif_catalogue() AS catalogue`,
+    );
+    const policy = (rows[0]?.policy ?? {}) as { matrix?: { type_code: string; channels?: Record<string, unknown> }[] };
+    const catalogue = (rows[0]?.catalogue ?? []) as { code: string; default_channels?: Record<string, unknown> }[];
+    const type = catalogue.find((t) => t.code === typeCode);
+    const stored = (policy.matrix ?? []).find((m) => m.type_code === typeCode);
+    const channels = stored?.channels ?? type?.default_channels ?? {};
+    for (const k of CHANNEL_KEYS) {
+      if (typeof channels[k] === "boolean") out[k] = channels[k] as boolean;
+    }
+    return out;
+  }
+
+  /** Whether each channel can actually send right now (transport readiness, not the policy choice). */
+  async readiness(): Promise<Record<ChannelKey, ChannelReadiness>> {
+    const out: Record<ChannelKey, ChannelReadiness> = {
+      in_app: { on: true, reason: "In-app notices are always written." },
+      email: this.mail.enabled
+        ? { on: true, reason: "SMTP is configured." }
+        : { on: false, reason: "SMTP is not configured: mail is only logged, not sent." },
+      sms: { on: false, reason: "The channels table is not installed yet." },
+      whatsapp: { on: false, reason: "The channels table is not installed yet." },
+      telegram: { on: false, reason: "The channels table is not installed yet." },
+      web_push: this.push.enabled
+        ? { on: true, reason: "VAPID is configured." }
+        : { on: false, reason: "VAPID is not configured: web push is dormant." },
+      webhook: { on: false, reason: "The outbound master switch is off." },
+      chat: { on: false, reason: "The outbound master switch is off." },
+    };
+    const installed = await this.db.tx.$queryRaw<{ t: string | null }[]>(
+      Prisma.sql`SELECT to_regclass('public.outbound_channels')::text AS t`,
+    );
+    if (installed[0]?.t) {
+      const rows = await this.db.tx.$queryRaw<{ channel: string; enabled: boolean; has_key: boolean }[]>(
+        Prisma.sql`SELECT channel, enabled, secret_enc IS NOT NULL AS has_key FROM outbound_channels`,
+      );
+      for (const k of ["sms", "whatsapp", "telegram"] as const) {
+        const row = rows.find((r) => r.channel === k);
+        out[k] = row
+          ? row.enabled && row.has_key
+            ? { on: true, reason: "The channel is on and has a key." }
+            : { on: false, reason: row.enabled ? "The channel is on but has no key." : "The channel is off." }
+          : { on: false, reason: "No row for the channel." };
+      }
+    }
+    const master = await this.db.tx.$queryRaw<{ on: boolean }[]>(
+      Prisma.sql`SELECT coalesce((SELECT value #>> '{}' FROM settings WHERE key = 'integrations.outbound_enabled'), 'false') = 'true' AS on`,
+    );
+    if (master[0]?.on) {
+      const dests = await this.db.tx.$queryRaw<{ kind: string; n: number }[]>(
+        Prisma.sql`SELECT kind, count(*)::int AS n FROM outbound_destinations WHERE active AND archived_at IS NULL GROUP BY kind`,
+      );
+      for (const k of ["webhook", "chat"] as const) {
+        const n = dests.find((d) => d.kind === k)?.n ?? 0;
+        out[k] = n > 0 ? { on: true, reason: `${n} active destination(s).` } : { on: false, reason: `No active ${k} destination.` };
+      }
+    }
+    return out;
+  }
+
+  /** The delivery plan for a notice of a type: the channels the policy chooses AND that can send right now. A channel the policy
+   *  chooses but that cannot send is listed in `blocked` with its reason, so the settings page can say why nothing arrives. */
+  async route(typeCode: string): Promise<{ channels: ChannelKey[]; blocked: { channel: ChannelKey; reason: string }[] }> {
+    const [chosen, ready] = await Promise.all([this.channelsFor(typeCode), this.readiness()]);
+    const channels: ChannelKey[] = [];
+    const blocked: { channel: ChannelKey; reason: string }[] = [];
+    for (const k of CHANNEL_KEYS) {
+      if (!chosen[k]) continue;
+      if (ready[k].on) channels.push(k);
+      else blocked.push({ channel: k, reason: ready[k].reason });
+    }
+    return { channels, blocked };
+  }
+
+  /** The text of a message for a messenger channel, from its templates and the delivery payload, cut to the channel limit. */
+  renderFor(channel: MessengerChannelKey, templates: Record<string, unknown> | null | undefined, payload: Record<string, unknown>, appBaseUrl?: string): string {
+    return renderMessage(templates, payload, appBaseUrl, CHANNEL_MAX_TEXT[channel]);
+  }
+
+  /** One send through the registry: the worker never names a channel. The adapter answers ok, retry or dead; the caller marks it. */
+  sendThroughAdapter(channel: MessengerChannelKey, m: SendInput, cfg: ChannelConfig, secret: string): Promise<SendResult> {
+    return channelRegistry.send(channel, m, cfg, secret);
+  }
+
+  /** The messenger channels the registry knows, for the settings page (the mock is a test adapter, not a channel to switch on). */
+  messengerChannels(): MessengerChannelKey[] {
+    return channelRegistry.keys();
+  }
+
+  /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */
+  extraChannels(): readonly ChannelKey[] {
+    return EXTRA_CHANNELS;
+  }
+}
