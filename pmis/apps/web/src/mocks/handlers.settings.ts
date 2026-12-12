@@ -10,13 +10,13 @@ import type { ContractorRulesInput, Holiday, NotificationPolicyInput, SecurityLo
 import { tripoliToday } from '@/lib/today';
 import { weightIssues } from '@/lib/weights';
 import { NAV_SIDE } from '@/lib/navLayout';
-import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer } from './db';
+import { accountKeyOf, capacityPlan, fieldFormRows, fieldForms, CARD_KEYS, cred, db, identity, loginBgSlots, loginPage, loginPagePublic, putUiAssetBytes, save, stepUpValid, uiAssetBytesOf, viewer, aiConfig, aiCalls } from './db';
 import { BRANDS, isBrand } from '@/lib/brands';
 import { APPEARANCE_OPTIONS } from '../lib/appearance';
 import { guard, page, problem, stepUp } from './handlers';
 import { byId, staffRef, uid } from './ids';
 import { STAFF } from './staff';
-import { mapItem, SITE_COUNT } from './sites';
+import { SITE_COUNT, mapItem, siteIndex, siteMeta } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
@@ -674,7 +674,7 @@ let inState = { sources: [] as InSrc[] };
 const inView = () => ({ sources: inState.sources });
 type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
-const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'due_date_overdue', 'due_date_escalation', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
+const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'bi_dataset_changed', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'due_date_overdue', 'due_date_escalation', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */
 const GOALS_CATALOGUE = {
@@ -744,12 +744,23 @@ const tokView = () => ({ ...tokCfg, scopes: TOKEN_SCOPES, can_edit: true });
 const tokDto = (k: TokRow) => ({ id: k.id, name: k.name, prefix: k.prefix, scopes: k.scopes, expires_at: k.expires_at, created_at: k.created_at, last_used_at: k.last_used_at, revoked_at: k.revoked_at,
   revoke_reason: k.revoke_reason, owner: { id: k.owner_id, display_name: viewer()?.name ?? '', employee_id: viewer()?.employee_id ?? null }, state: k.revoked_at ? 'revoked' : new Date(k.expires_at) <= new Date() ? 'expired' : 'active' });
 /** Migration 1701: the BI feed (off by default). The setting is System-Admin-only; only a named owner may list the datasets while the feed is on. Kept in db().cfg so resetDb clears it. */
-interface BiCfg { enabled: boolean; row_cap: number; owner_ids: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
-const BI = (): BiCfg => { const c = C() as ReturnType<typeof C> & { biFeed?: BiCfg }; return (c.biFeed ??= { enabled: false, row_cap: 1000, owner_ids: [], version: 1, updated_at: null, updated_by: null }); };
+interface BiCfg { enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+const BI = (): BiCfg => { const c = C() as ReturnType<typeof C> & { biFeed?: BiCfg }; return (c.biFeed ??= { enabled: false, row_cap: 1000, daily_calls: 0, owner_ids: [], version: 1, updated_at: null, updated_by: null }); };
 const BI_DATASETS = [
   { key: 'reports.weekly_status', group: 'reports', title_en: 'Weekly status', title_ar: 'الحالة الأسبوعية' },
   { key: 'reports.contractor_performance', group: 'reports', title_en: 'Contractor performance', title_ar: 'أداء المقاولين' },
 ];
+// ------------------------------------------------------------------ migration 1843: the masking list
+interface MaskedField { field: string; scope: 'ai' | 'feed' | 'both'; note_en: string; note_ar: string }
+interface MaskCfg { fields: MaskedField[]; version: number; updated_at: string | null; updated_by: { id: string; display_name: string } | null }
+const MASK_SEED: MaskedField[] = [
+  { field: 'national_id', scope: 'both', note_en: 'National id number', note_ar: 'الرقم الوطني' },
+  { field: 'phone', scope: 'both', note_en: 'Phone number', note_ar: 'رقم الهاتف' },
+  { field: 'email', scope: 'both', note_en: 'Email address', note_ar: 'البريد الإلكتروني' },
+];
+const MASK = (): MaskCfg => { const c = C() as ReturnType<typeof C> & { maskedFields?: MaskCfg }; return (c.maskedFields ??= { fields: MASK_SEED.map((f) => ({ ...f })), version: 1, updated_at: null, updated_by: null }); };
+const maskView = () => ({ ...MASK(), can_edit: isAdmin() });
+
 const biView = () => ({ ...BI(), owners: BI().owner_ids.map((id) => { const s = STAFF.find((x) => uid(x.employee_id) === id); return s ? staffRef(s) : { id, display_name: id, employee_id: null }; }), can_edit: isAdmin() });
 
 // N-062 (0833): the switch of comment replies and field comments (on by default); handlers.sites.ts and handlers.x.ts read it through commentThreadsOn()
@@ -883,10 +894,11 @@ export const settingsHandlers = [
   http.get(`${B}/settings/bi-feed`, () => { const g = needAdmin(); if (g) return g; const j = biView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/bi-feed`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = await body<{ enabled?: unknown; row_cap?: unknown; owner_ids?: unknown; reason?: string } & Record<string, unknown>>(request);
-    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'row_cap', 'owner_ids', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const b = await body<{ enabled?: unknown; row_cap?: unknown; daily_calls?: unknown; owner_ids?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['enabled', 'row_cap', 'daily_calls', 'owner_ids', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (typeof b.row_cap !== 'number' || !Number.isInteger(b.row_cap) || b.row_cap < 100 || b.row_cap > 5000) errs.push({ path: '/row_cap', code: 'invalid' });
+    if (typeof b.daily_calls !== 'number' || !Number.isInteger(b.daily_calls) || b.daily_calls < 0 || b.daily_calls > 100000) errs.push({ path: '/daily_calls', code: 'invalid' });
     if (!Array.isArray(b.owner_ids) || b.owner_ids.length > 20 || !b.owner_ids.every((x) => typeof x === 'string')) errs.push({ path: '/owner_ids', code: 'invalid' });
     if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
@@ -894,7 +906,7 @@ export const settingsHandlers = [
     const p = ver(request, BI().version); if (p) return p;
     if (!stepUpValid()) return stepUp();
     const v = viewer()!;
-    Object.assign(BI(), { enabled: b.enabled, row_cap: b.row_cap, owner_ids: b.owner_ids, version: BI().version + 1, updated_at: new Date().toISOString(),
+    Object.assign(BI(), { enabled: b.enabled, row_cap: b.row_cap, daily_calls: b.daily_calls, owner_ids: b.owner_ids, version: BI().version + 1, updated_at: new Date().toISOString(),
       updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
     const j = biView();
     return HttpResponse.json(j, tag(j.version));
@@ -904,7 +916,30 @@ export const settingsHandlers = [
     if (!BI().enabled) return problem(409, 'invalid_transition', 'The BI feed is switched off (Settings > Data > BI feed).');
     const me = uid(viewer()?.employee_id ?? '9999');
     if (!BI().owner_ids.includes(me)) return problem(403, 'action_forbidden', 'This account is not an owner of the BI feed.');
-    return HttpResponse.json({ datasets: BI_DATASETS, row_cap: BI().row_cap });
+    return HttpResponse.json({ datasets: BI_DATASETS, row_cap: BI().row_cap, daily_budget: BI().daily_calls, daily_used: 0 });
+  }),
+  http.get(`${B}/settings/masked-fields`, () => { const g = needAdmin(); if (g) return g; const j = maskView(); return HttpResponse.json(j, tag(j.version)); }),
+  http.put(`${B}/settings/masked-fields`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ fields?: unknown; reason?: string } & Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !['fields', 'reason'].includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const fs = Array.isArray(b.fields) ? (b.fields as MaskedField[]) : [];
+    if (!Array.isArray(b.fields) || fs.length > 200) errs.push({ path: '/fields', code: 'invalid' });
+    fs.forEach((f, i) => {
+      if (typeof f?.field !== 'string' || !/^[a-z][a-z0-9_]{0,59}$/.test(f.field)) errs.push({ path: `/fields/${i}/field`, code: 'invalid' });
+      if (!['ai', 'feed', 'both'].includes(f?.scope)) errs.push({ path: `/fields/${i}/scope`, code: 'invalid' });
+    });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 900) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, MASK().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    if (JSON.stringify(MASK().fields) === JSON.stringify(fs)) return problem(409, 'invalid_transition', 'This is already the masking list in force.');
+    const v = viewer()!;
+    Object.assign(MASK(), { fields: fs.map((f) => ({ field: f.field, scope: f.scope, note_en: f.note_en ?? '', note_ar: f.note_ar ?? '' })), version: MASK().version + 1, updated_at: new Date().toISOString(),
+      updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name } });
+    const j = maskView();
+    return HttpResponse.json(j, tag(j.version));
   }),
   http.get(`${B}/recycle-bin`, () => { const g = guard(); if (g) return g; return HttpResponse.json(BIN, tag(BIN.version)); }),
   http.get(`${B}/recycle-bin/documents`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ retention_days: BIN.retention_days, items: [{ id: '00000000-0000-4000-8000-0000000000d1', slot_id: '00000000-0000-4000-8000-0000000000d2', original_name: 'site-survey-v2.pdf', version: 2, size_bytes: 120400, site_id: '00000000-0000-4000-8000-0000000000d3', site_code: 'TR101', doc_type_code: 'A1', doc_type_name_en: 'Site survey', doc_type_name_ar: 'مسح الموقع', withdrawn_at: '2026-11-28T10:00:00.000Z', withdrawn_by: null, withdrawn_by_name: 'Demo user', restorable_until: '2027-02-26T10:00:00.000Z' }] }); }),
@@ -1591,6 +1626,153 @@ export const settingsHandlers = [
     return HttpResponse.json(j, tag(j.version));
   }),
 
+  // ------------------------------------------------------------------ 0.15.1661: the AI connection (Settings > AI), access off by default (no read, no write); a provider key is write-only; the calls page is the per-use audit
+  http.get(`${B}/settings/ai`, () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (!isAdmin()) return HttpResponse.json({ enabled: c.access !== 'off', access: c.access, features: c.features, can_edit: false });
+    const j = { ...c, enabled: c.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(c.version));
+  }),
+  http.put(`${B}/settings/ai`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown> & { reason?: string; features?: Record<string, unknown>; providers?: Record<string, Record<string, unknown>> }>(request);
+    const known = ['access', 'provider', 'providers', 'external_allowed', 'fallback', 'features', 'per_user_daily', 'global_daily', 'keep_text', 'redact', 'retention_days', 'reason'];
+    const errs: { path: string; code: string }[] = Object.keys(b).filter((k) => !known.includes(k)).map((k) => ({ path: `/${k}`, code: 'unknown_field' }));
+    const FEATS = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading'];
+    const provBad = (kind: string, p: Record<string, unknown> | undefined) => !p || typeof p !== 'object' || Object.keys(p).some((k) => !['endpoint_url', 'models', 'default_model', 'timeout_ms'].includes(k))
+      || typeof p.endpoint_url !== 'string' || String(p.endpoint_url).length > 200
+      || (String(p.endpoint_url) !== '' && !/^https?:\/\/\S+$/.test(String(p.endpoint_url)))
+      || (kind === 'external' && String(p.endpoint_url) !== '' && !String(p.endpoint_url).startsWith('https://'))
+      || !Array.isArray(p.models) || p.models.length > 20 || p.models.some((m) => typeof m !== 'string' || (m as string).length < 1 || (m as string).length > 120)
+      || typeof p.default_model !== 'string' || (String(p.default_model) !== '' && !(p.models as string[]).includes(String(p.default_model)))
+      || typeof p.timeout_ms !== 'number' || p.timeout_ms < 3000 || p.timeout_ms > 120000;
+    if (!['off', 'read', 'read_write'].includes(String(b.access)) || !['local', 'external'].includes(String(b.provider))
+      || !b.providers || typeof b.providers !== 'object' || Object.keys(b.providers).some((k) => !['local', 'external'].includes(k))
+      || provBad('local', b.providers?.local) || provBad('external', b.providers?.external)
+      || typeof b.external_allowed !== 'boolean' || typeof b.fallback !== 'boolean'
+      || !b.features || typeof b.features !== 'object' || Object.keys(b.features).some((k) => !FEATS.includes(k)) || Object.values(b.features).some((v) => typeof v !== 'boolean')
+      || typeof b.per_user_daily !== 'number' || b.per_user_daily < 1 || b.per_user_daily > 1000
+      || typeof b.global_daily !== 'number' || b.global_daily < 1 || b.global_daily > 100000
+      || typeof b.keep_text !== 'boolean'
+      || !Array.isArray(b.redact) || b.redact.length > 50 || b.redact.some((r) => typeof r !== 'string' || (r as string).length < 1 || (r as string).length > 100)
+      || typeof b.retention_days !== 'number' || b.retention_days < 7 || b.retention_days > 3650) errs.push({ path: '/config', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3 || (b.reason ?? '').length > 1000) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, aiConfig().version); if (p) return p;
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    const next = { access: b.access, provider: b.provider, providers: b.providers, external_allowed: b.external_allowed, fallback: b.fallback, features: b.features, per_user_daily: b.per_user_daily, global_daily: b.global_daily, keep_text: b.keep_text, redact: b.redact, retention_days: b.retention_days };
+    if (JSON.stringify(next) === JSON.stringify({ access: cur.access, provider: cur.provider, providers: cur.providers, external_allowed: cur.external_allowed, fallback: cur.fallback, features: cur.features, per_user_daily: cur.per_user_daily, global_daily: cur.global_daily, keep_text: cur.keep_text, redact: cur.redact, retention_days: cur.retention_days })) return problem(409, 'invalid_transition', 'This is already the AI configuration.');
+    const v = viewer()!;
+    Object.assign(cur, next, { version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id ?? null } });
+    save();
+    const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.put(`${B}/settings/ai/key`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ provider?: string; key?: string; reason?: string }>(request);
+    if (!['local', 'external'].includes(String(b.provider))) return fields({ path: '/provider', code: 'invalid' });
+    if (typeof b.key !== 'string' || b.key.length < 8 || b.key.length > 500) return fields({ path: '/key', code: 'invalid' });
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (!stepUpValid()) return stepUp();
+    const cur = aiConfig();
+    Object.assign(cur, { has_key: { ...cur.has_key, [String(b.provider)]: true }, updated_at: new Date().toISOString() });
+    save();
+    const j = { ...cur, enabled: cur.access !== 'off', can_edit: true, usage: { today: aiCalls().length, mine_today: aiCalls().length } };
+    return HttpResponse.json(j, tag(j.version));
+  }),
+  http.get(`${B}/settings/ai/calls`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ items: [...aiCalls()].sort((a, b) => (a.created_at < b.created_at ? 1 : -1)).slice(0, 200) });
+  }),
+
+  // ------------------------------------------------------------------ 0.15.1661+: POST /ai/draft-text (the draft feature: access read or read_write and the feature switch on; the answer cites the site it read)
+  http.post(`${B}/ai/draft-text`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.draft_text) return problem(403, 'forbidden', 'The draft feature is off.');
+    const b = await body<{ site_id?: unknown; instruction?: unknown }>(request);
+    const id = typeof b.site_id === 'string' ? b.site_id : '';
+    const i = siteIndex(id);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'The site does not exist or is not visible to you.');
+    const m = siteMeta(i);
+    const text = `${m.code} ${m.name} is ${m.status.replace(/_/g, ' ')}. Progress is at stage ${m.p} of 10 in cluster ${m.cluster}.${typeof b.instruction === 'string' && b.instruction.trim() ? ' Note: ' + b.instruction.trim() : ''}`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'draft_text', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: text.length + 40, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'site', id: m.id, display: `${m.code} ${m.name}` }] });
+  }),
+  // ------------------------------------------------------------------ POST /ai/doc-reading (one image in, fields out; the upload is the source)
+  http.post(`${B}/ai/doc-reading`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.doc_reading) return problem(403, 'forbidden', 'The document reading feature is off.');
+    const b = await body<{ filename?: unknown; mime?: unknown; content_base64?: unknown }>(request);
+    const filename = typeof b.filename === 'string' && b.filename.trim() ? b.filename.trim() : '';
+    if (!filename || !['image/jpeg', 'image/png', 'image/webp'].includes(String(b.mime)) || typeof b.content_base64 !== 'string' || b.content_base64.length < 8) return problem(422, 'validation_failed', 'A JPEG, PNG or WebP image is needed.');
+    const text = `number: DN-77\ndate: 2026-11-30\npallets: 4`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'doc_reading', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: b.content_base64.length, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'upload', id: filename, display: filename }] });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/data-quality (the mock reports one canned duplicate pair of the visible sites)
+  http.post(`${B}/ai/data-quality`, async () => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.data_quality) return problem(403, 'forbidden', 'The data quality feature is off.');
+    const m0 = siteMeta(0), m1 = siteMeta(1);
+    const text = `Possible duplicate: ${m0.code} "${m0.name}" and ${m1.code} "${m1.name}" - confirm they are two different sites. ${siteMeta(2).code} has no coordinates - fill them from the survey.`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'data_quality', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: 120, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources: [m0, m1, siteMeta(2)].map((m) => ({ entity: 'site', id: m.id, display: `${m.code} ${m.name}` })) });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/search (natural-language search: the mock maps a few word shapes, the rest is a text search)
+  http.post(`${B}/ai/search`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.nl_search) return problem(403, 'forbidden', 'The search feature is off.');
+    const b = await body<{ question?: unknown }>(request);
+    const q0 = typeof b.question === 'string' ? b.question.trim() : '';
+    if (!q0) return problem(422, 'validation_failed', 'The question is empty.');
+    const lower = q0.toLowerCase();
+    const filter = {
+      overall_status: (/hold/.test(lower) ? 'on_hold' : /complete|done/.test(lower) ? 'completed' : /not started/.test(lower) ? 'not_started' : /progress/.test(lower) ? 'in_progress' : null) as string | null,
+      region_id: null as number | null,
+      overdue: /overdue|late/.test(lower) ? (true as const) : null,
+      q: null as string | null,
+    };
+    const all = Array.from({ length: SITE_COUNT }, (_, i) => siteMeta(i)).filter((m) => !filter.overall_status || m.status === filter.overall_status);
+    const sample = all.slice(0, 6);
+    const text = `Filter: ${filter.overall_status ? 'status = ' + filter.overall_status.replace(/_/g, ' ') : 'all sites'}${filter.overdue ? ', with overdue open tasks' : ''}. ${all.length} sites match.`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'nl_search', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: q0.length + 40, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, filter, total: all.length, sources: sample.map((m) => ({ entity: 'site', id: m.id, display: `${m.code} ${m.name}` })) });
+  }),
+
+  // ------------------------------------------------------------------ POST /ai/summarize (the summarize feature: the task status of one site, cited)
+  http.post(`${B}/ai/summarize`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const c = aiConfig();
+    if (c.access === 'off' || !c.features.summarize) return problem(403, 'forbidden', 'The summarize feature is off.');
+    const b = await body<{ site_id?: unknown }>(request);
+    const id = typeof b.site_id === 'string' ? b.site_id : '';
+    const i = siteIndex(id);
+    if (i < 0 || i >= SITE_COUNT) return problem(404, 'not_found', 'The site does not exist or is not visible to you.');
+    const m = siteMeta(i);
+    const text = `${m.code} ${m.name}: ${m.p} of 10 stages approved, status ${m.status.replace(/_/g, ' ')}.`;
+    const now = new Date().toISOString();
+    const rec = { id: `a1000000-0000-4000-8000-${String(aiCalls().length + 1).padStart(12, '0')}`, feature: 'summarize', provider: c.provider, model: c.providers[c.provider].default_model || 'mock-model', status: 'ok', error_code: null, request_bytes: 80, response_bytes: text.length, created_at: now, finished_at: now, user: null, prompt_text: null, response_text: c.keep_text ? text : null };
+    aiCalls().push(rec);
+    return HttpResponse.json({ id: rec.id, text, sources: [{ entity: 'site', id: m.id, display: `${m.code} ${m.name}` }] });
+  }),
   // ------------------------------------------------------------------ 0.15.595: resource capacity planning (settings and the weekly plan). The mock plan puts 2 tasks per effort entry in week 2 of region 1.
   http.get(`${B}/settings/capacity-plan`, () => { const g = guard(); if (g) return g; const j = { ...capacityPlan(), can_edit: isAdmin() }; return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/capacity-plan`, async ({ request }) => {
@@ -3495,14 +3677,15 @@ export const settingsHandlers = [
     const cur = C().retention, p = ver(request, cur.version); if (p) return p;
     const b = await body<Record<string, unknown>>(request);
     const errs: { path: string; code: string }[] = [];
-    for (const k of Object.keys(b)) if (!['reason', 'system_log_days', 'security_log_days'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    for (const k of Object.keys(b)) if (!['reason', 'system_log_days', 'security_log_days', 'audit_log_days'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
     if (!int(b.system_log_days, 90, 3650)) errs.push({ path: '/system_log_days', code: 'below_minimum' });
     if (!int(b.security_log_days, 365, 3650)) errs.push({ path: '/security_log_days', code: 'below_minimum' });
+    if (!int(b.audit_log_days, 365, 3650)) errs.push({ path: '/audit_log_days', code: 'below_minimum' });
     if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
-    const reduced = (b.system_log_days as number) < cur.system_log_days || (b.security_log_days as number) < cur.security_log_days;
+    const reduced = (b.system_log_days as number) < cur.system_log_days || (b.security_log_days as number) < cur.security_log_days || (b.audit_log_days as number) < cur.audit_log_days;
     if (reduced && !stepUpValid()) return stepUp();
-    C().retention = { ...cur, system_log_days: b.system_log_days as number, security_log_days: b.security_log_days as number, version: cur.version + 1, updated_by: me() };
+    C().retention = { ...cur, system_log_days: b.system_log_days as number, security_log_days: b.security_log_days as number, audit_log_days: b.audit_log_days as number, version: cur.version + 1, updated_by: me() };
     if (reduced) db().notifications.unshift({ id: crypto.randomUUID(), kind: 'system', title: 'Mandatory alert: log retention was reduced', created_at: new Date().toISOString(), read_at: null, link: '/admin/settings/retention' } as never);
     save();
     return HttpResponse.json(C().retention, tag(C().retention.version));

@@ -1,4 +1,10 @@
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
+import { AiController } from './ai/ai.controller';
+import { AiFeaturesController } from './ai/ai-features.controller';
+import { AiFeaturesService } from './ai/ai-features.service';
+import { AiService } from './ai/ai.service';
+import { MaskedFieldsController } from './common/masked-fields.controller';
+import { MaskedFieldsService } from './common/masked-fields.service';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
 import { BI_CONTROLLERS, BI_PROVIDERS } from './bi/bi.providers';
@@ -390,6 +396,7 @@ export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
+      AiController, AiFeaturesController, MaskedFieldsController, // 1661/1843 (own line)
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -481,6 +488,7 @@ GuestAccessController,
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
     ],
     providers: [
+      AiService, AiFeaturesService, MaskedFieldsService, // 1661/1843 (own line)
       ...BI_PROVIDERS,
       CustomWidgetsService, // 0.15.594 (own line)
       MailboxService, // 2200 (0.15.75, M5): the Mail section (own line)

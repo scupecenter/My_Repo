@@ -1739,6 +1739,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_masking": "Masked fields",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -1798,6 +1799,9 @@
     "section_mail_shared": "Shared inboxes",
     "tab_alerts": "Notifications",
     "tab_security": "Security",
+    "tab_ai": "AI",
+    "section_ai_config": "Connection",
+    "index_ai": "The AI connection: off by default, a local server or an external provider, per-feature switches, daily limits and the per-use audit.",
     "section_security_explain": "Access explanation",
     "section_security_review": "Access review",
     "section_security_viewlog": "Who-viewed log",
@@ -2247,6 +2251,8 @@
     "employee_id": "Employee ID"
   },
   "seclog": {
+    "export_archive_hint": "Download the archived prefix of the Audit Log as CSV.",
+    "export_archive": "Archive (CSV)",
     "subtitle": "Sign-in and security events. Unknown identifiers are shown masked, never as typed.",
     "log_audit": "Audit Log",
     "log_security": "Security log",
@@ -5593,6 +5599,8 @@
     "done_reject": "Request rejected."
   },
   "logs": {
+    "export_archive_hint": "Download the archived part of the audit log (System Admin only).",
+    "export_archive": "Export archive",
     "empty": "Nothing to show.",
     "load_more": "Load more",
     "views": "Saved views",
@@ -7307,6 +7315,7 @@
       "change_note": "Change this setting. The reason is kept in the audit log."
   },
   "outbound": {
+    "event_bi_dataset_changed": "BI dataset changed",
     "channels_title": "Messaging apps and SMS",
     "channels_note": "These messengers are reached today through a webhook destination below that points to your own messaging gateway; the gateway holds the provider key, not this app. Direct delivery from here needs a provider choice and is not switched on. Personal quiet hours and snooze are in each person's notification settings. Pick the notification kinds on each destination; nothing leaves the app until the switch is on.",
     "channel_whatsapp": "Number-based messaging app: through a webhook to your gateway",
@@ -8852,6 +8861,8 @@
     "scope_as_built": "As-built"
   },
   "bifeed": {
+    "daily_calls": "Daily call budget per owner",
+    "daily_calls_note": "0 means no budget. Counts that owner's reads of the feed over the UTC day; a spent budget refuses reads until midnight UTC.",
     "title": "BI feed",
     "note": "The BI feed lets a BI tool (Power BI, Tableau, Metabase, Superset, Grafana, Looker Studio, Excel) read the report library as paged JSON, under a named owner account, with a personal API token that carries only the scope reports:bi_read. Off by default. Every read is audited, and the feed writes nothing.",
     "enable": "Switch the BI feed on",
@@ -13053,5 +13064,111 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "masking": {
+    "title": "Masked fields",
+    "note": "Fields on this list never leave the system through the channel their scope names: the AI context (ai), the BI feed (feed) or both. Masked means the field is omitted, not replaced by a placeholder. The known sensitive fields ship on this list.",
+    "empty": "Nothing is masked.",
+    "field_ph": "field_code",
+    "note_ph": "Why it is masked (optional)",
+    "scope_ai": "AI",
+    "scope_feed": "BI feed",
+    "scope_both": "Both",
+    "add": "Add a field",
+    "remove": "Remove",
+    "save": "Save the masking list",
+    "invalid": "Every field needs a unique code of lower case letters, digits and underscores, and a scope.",
+    "confirm_set": "Save the masking list with {count} field(s)?"
+  },
+  "aiset": {
+    "title": "AI",
+    "note": "One connection to a model, off by default: no read and no write until the admin chooses a mode. The model answers with drafts a person reads first; it never changes or approves anything by itself.",
+    "blocked": "The AI settings are for a System Admin or a delegate with the AI edit right for all regions.",
+    "access": "Mode",
+    "access_tip": "off: no read and no write (the default). read only: the read features. read and write: the write actions too (write needs read). Every change is audited.",
+    "access_off": "Off (no read, no write)",
+    "access_read": "Read only",
+    "access_read_write": "Read and write",
+    "kill": "Switch AI off now",
+    "provider": "Active provider",
+    "prov_local": "Local server (inside the network)",
+    "prov_external": "External provider",
+    "endpoint": "Endpoint URL",
+    "models": "Models (one per line)",
+    "default_model": "Default model",
+    "timeout": "Timeout (ms)",
+    "external_allowed": "Allow data to leave the network",
+    "external_allowed_tip": "Off (the default): every external call is refused, so nothing leaves the network. On: the external provider may be used.",
+    "fallback": "Fall back to the other provider on failure",
+    "fallback_tip": "A failed call retries once against the other provider. An external fallback still needs the allow switch.",
+    "features": "Features",
+    "f_draft_text": "Draft text",
+    "f_draft_text_tip": "Drafts of status text and translations, always reviewed by a person.",
+    "f_summarize": "Summaries",
+    "f_summarize_tip": "Summaries of long threads and plans.",
+    "f_nl_search": "Ask in words",
+    "f_nl_search_tip": "A question in words becomes a filter of the existing lists; the filter is shown.",
+    "f_data_quality": "Data-quality hints",
+    "f_data_quality_tip": "Suggestions about duplicate or mismatched rows.",
+    "f_doc_reading": "Document reading",
+    "f_doc_reading_tip": "Reading fields out of uploaded documents (needs a vision model).",
+    "per_user_daily": "Calls per person per day",
+    "global_daily": "Calls per day (everyone)",
+    "keep_text": "Keep prompt and answer text in the audit",
+    "retention": "Keep the audit for (days)",
+    "retention_tip": "The daily sweep deletes audit rows older than this (7 to 3650 days).",
+    "keep_text_tip": "Off: the audit keeps only who, when, the feature and the byte counts.",
+    "redact": "Never send these texts (one per line)",
+    "usage": "{{today}} of {{limit}} calls today.",
+    "key_set": "Set the provider key",
+    "key_replace": "Replace the provider key",
+    "key_saved": "A key is saved (write-only).",
+    "key_title": "Provider key",
+    "key_ph": "The API key of the provider",
+    "key_note": "The key is stored encrypted and is never shown again.",
+    "save_title": "Save the AI settings",
+    "kill_title": "Switch AI off",
+    "calls_title": "Calls today",
+    "c_when": "When",
+    "c_user": "Who",
+    "c_feature": "Feature",
+    "c_provider": "Provider",
+    "c_status": "Status",
+    "c_bytes": "Bytes out/in"
+  },
+  "ai": {
+    "title": "AI",
+    "off": "AI is off. An admin turns it on in Settings > AI; until then this screen runs nothing.",
+    "tab": {
+      "draft": "Draft text",
+      "summarize": "Summary",
+      "search": "Search",
+      "quality": "Data quality",
+      "doc": "Read a document"
+    },
+    "empty_sites": "No sites match.",
+    "site_search": "Search a site by code or name",
+    "sources": "Sources",
+    "draft": {
+      "instruction": "Instruction (optional)",
+      "run": "Draft"
+    },
+    "summarize": {
+      "run": "Summarize"
+    },
+    "search": {
+      "question": "Ask about sites in plain words",
+      "run": "Search"
+    },
+    "quality": {
+      "note": "Checks the sites you can see for duplicate names and missing fields, then suggests what to fix.",
+      "run": "Check data quality"
+    },
+    "doc": {
+      "note": "Reads one photo of a delivery note, form or label (up to 10 MB) and lists its fields. The file is not stored.",
+      "instruction": "Instruction (optional)",
+      "run": "Read",
+      "bad_type": "Only JPEG, PNG or WebP images."
+    }
   }
 }

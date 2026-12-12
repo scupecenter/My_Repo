@@ -22,6 +22,27 @@ export class AuditLogController {
     return this.logs.auditList(q);
   }
 
+  @Get('archive')
+  archive(@Query() q: Q) {
+    return this.logs.archiveList(q);
+  }
+
+  /** Migration 1845: the file export of the archived prefix; System Admin only, start/completion/download audited like every log export. */
+  @ExportAction()
+  @Post('archive/exports')
+  @HttpCode(202)
+  exportArchive(@Auth() auth: AuthContext, @Body() body: unknown, @Headers('idempotency-key') key: string | undefined, @Res({ passthrough: true }) res: Response) {
+    return this.logs.startExport(auth, 'audit_archive_export', body ?? {}, key, (go) => res.once('finish', go));
+  }
+
+  @ExportAction()
+  @Get('archive/exports/:id/download')
+  async downloadArchive(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
+    const r = await this.logs.downloadExport(auth, 'audit_archive_export', id);
+    for (const [k, v] of Object.entries(r.headers)) res.setHeader(k, v);
+    return r.file;
+  }
+
   @Get('field-changes')
   fieldChanges(@Query() q: Q) {
     return this.logs.fieldChanges(q);

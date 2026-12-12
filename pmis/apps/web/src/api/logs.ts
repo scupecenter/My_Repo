@@ -97,6 +97,8 @@ export async function runExport(path: string, body: Record<string, unknown>) {
   throw new Error('export timeout');
 }
 export const exportAuditLog = (f: LogFilter) => runExport('/audit-log/exports', Object.fromEntries(Object.entries(filterQuery(f, 'audit')).filter(([, v]) => v !== undefined && v !== '')));
+/** The archived prefix of the Audit Log as CSV (migration 1845); System Admin only. */
+export const exportAuditArchive = () => runExport('/audit-log/archive/exports', {});
 
 // ---------------------------------------------------------------- who is online
 export const ONLINE_POLL_MS = 15_000;

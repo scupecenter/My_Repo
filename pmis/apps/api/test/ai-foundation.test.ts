@@ -1,0 +1,211 @@
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { callModel, checkAiEndpoint, providerModel, redactText, type AiProviderCfg } from '../src/ai/ai.client';
+import { q } from './calc-helpers';
+import { beginAs, delegate, startApp } from './helpers';
+import { G } from './reg-helpers';
+import { Actor, actor, plainAdmin } from './wf-helpers';
+
+/** AI foundation (migration 1661, contract 0.15.1661): access off by default (no read, no write); config and keys are admin doors; every call is audited; caps, the provider lock and the endpoint rule hold. The suite puts the setting back at the end. */
+let app: NestExpressApplication;
+let db: PgClient;
+let admin: Actor;
+let noStep: Actor;
+let viewer: Actor;
+let aiUser: Actor;
+let regDelegate: Actor;
+const REASON = 'AI foundation test';
+const PROV = { endpoint_url: 'http://127.0.0.1:9/v1', models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 };
+const CFG = {
+  access: 'read', provider: 'local',
+  providers: { local: { ...PROV }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } },
+  external_allowed: false, fallback: true,
+  features: { draft_text: true, summarize: false, nl_search: false, data_quality: false, doc_reading: false },
+  per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365,
+};
+const OFF = { ...CFG, access: 'off' };
+
+beforeAll(async () => {
+  // Own database (TEST_DATABASE_URL_AI, see global-setup): this suite rewrites ai.config; the features suite does the same.
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
+  db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AI });
+  await db.connect();
+  admin = await plainAdmin(app, db);
+  noStep = await plainAdmin(app, db, false);
+  viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: G('ai', 'view'), regions: null, modules: null });
+  regDelegate = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
+  await delegate(db, regDelegate.user.id, [['ai', 'edit']], [5]);
+});
+afterAll(async () => {
+  await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
+  await db.query(`DELETE FROM ai_provider`).catch(() => undefined);
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.config'`, [JSON.stringify(OFF)]);
+  await db.end();
+  await app.close();
+});
+
+const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
+const read = (who: Actor) => who.api.call('get', '/settings/ai');
+const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/ai', body, tag === undefined ? {} : { 'If-Match': tag });
+
+describe('the endpoint rule and redaction (unit)', () => {
+  it('external needs https and a public address; local needs a loopback or private address', async () => {
+    await expect(checkAiEndpoint('external', 'http://api.example.com/v1')).resolves.toBe('https only');
+    await expect(checkAiEndpoint('external', 'https://127.0.0.1:8080/v1')).resolves.toBe('address not allowed');
+    await expect(checkAiEndpoint('external', 'https://localhost:8080/v1')).resolves.toBe('address not allowed');
+    await expect(checkAiEndpoint('local', 'http://127.0.0.1:11434/v1')).resolves.toBeNull();
+    await expect(checkAiEndpoint('local', 'http://192.168.1.10:11434/v1')).resolves.toBeNull();
+    await expect(checkAiEndpoint('local', 'http://8.8.8.8:8080/v1')).resolves.toBe('not a private address');
+    await expect(checkAiEndpoint('local', 'not a url')).resolves.toBe('not a URL');
+  });
+  it('redactText replaces the listed substrings; providerModel picks the default, then the first', () => {
+    expect(redactText('call 091-2345 or 092-9999 now', ['091-2345', '092-9999'])).toBe('call … or … now');
+    expect(providerModel({ endpoint_url: '', models: ['a', 'b'], default_model: 'b', timeout_ms: 3000 })).toBe('b');
+    expect(providerModel({ endpoint_url: '', models: ['a'], default_model: '', timeout_ms: 3000 })).toBe('a');
+    expect(providerModel({ endpoint_url: '', models: [], default_model: '', timeout_ms: 3000 })).toBe('');
+  });
+});
+
+describe('GET and PUT /settings/ai', () => {
+  it('a plain user reads the public part only; an admin reads the full state; edits need the step-up and If-Match', async () => {
+    const r = await read(viewer);
+    expect(r.status).toBe(200);
+    expect(r.body).toMatchObject({ enabled: false, access: 'off', can_edit: false });
+    expect(r.body.providers).toBeUndefined();
+    const a = await read(admin);
+    expect(a.body).toMatchObject({ enabled: false, access: 'off', can_edit: true, has_key: { local: false, external: false } });
+    expect(a.body.usage).toBeDefined();
+    const tag = etag(a);
+    const body = { ...CFG, reason: REASON };
+    expect((await put(viewer, body, tag)).status).toBe(403);
+    expect((await put(regDelegate, body, tag)).status).toBe(403);
+    expect((await put(admin, body)).status).toBe(428);
+    expect((await put(admin, body, '"999"')).status).toBe(412);
+    expect((await put(noStep, body, tag)).body.code).toBe('step_up_required');
+    for (const bad of [
+      { ...body, access: 'write' },
+      { ...body, providers: { ...CFG.providers, external: { endpoint_url: 'http://api.example.com/v1', models: [], default_model: '', timeout_ms: 30000 } } },
+      { ...body, providers: { ...CFG.providers, local: { ...PROV, default_model: 'not-in-list' } } },
+      { ...body, providers: { ...CFG.providers, local: { ...PROV, timeout_ms: 100 } } },
+      { ...body, per_user_daily: 0 }, { ...body, retention_days: 3 }, { ...body, features: { ...CFG.features, nope: true } }, { ...body, reason: 'ab' }, { ...body, extra: 1 },
+    ]) expect((await put(admin, bad, tag)).status, JSON.stringify(bad)).toBe(422);
+  });
+
+  it('saves and audits; the same values again are a 409; a key is write-only, per provider and stored as ciphertext', async () => {
+    const cur = await read(admin);
+    const ok = await put(admin, { ...CFG, reason: REASON }, etag(cur));
+    expect(ok.status).toBe(200);
+    expect(ok.body).toMatchObject({ access: 'read', provider: 'local' });
+    expect((await put(admin, { ...CFG, reason: REASON }, etag(ok))).status).toBe(409);
+    const a = await q<{ reason: string }>(db, `SELECT reason FROM audit_log WHERE entity_id = 'ai.config' AND action = 'ai_config_update' ORDER BY id DESC LIMIT 1`);
+    expect(a[0]?.reason).toBe(REASON);
+    const k = await admin.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-test-1234567890', reason: REASON });
+    expect(k.status).toBe(200);
+    expect(k.body.has_key).toMatchObject({ local: true, external: false });
+    const row = await q<{ key_enc: string }>(db, `SELECT key_enc FROM ai_provider WHERE provider = 'local'`);
+    expect(row[0]?.key_enc).toMatch(/^v1:/);
+    expect(row[0]?.key_enc).not.toContain('sk-test');
+    expect(JSON.stringify(k.body)).not.toContain('sk-test');
+    expect((await viewer.api.call('put', '/settings/ai/key', { provider: 'local', key: 'sk-nope-nope', reason: REASON })).status).toBe(403);
+    expect((await admin.api.call('put', '/settings/ai/key', { provider: 'nowhere', key: 'sk-nope-nope', reason: REASON })).status).toBe(422);
+  });
+});
+
+describe('the call doors', () => {
+  it('a call needs the mode, the feature switch, the ai view right and the provider lock; the daily cap holds; text stays out while keep_text is off', async () => {
+    await put(admin, { ...OFF, reason: REASON }, etag(await read(admin)));
+    // beginAs signs for one transaction: the context and every door call it covers share that transaction,
+    // and a refused call rolls back to its savepoint so the transaction can continue.
+    const refused = async (sql: string, pattern: RegExp) => {
+      await db.query('SAVEPOINT refused');
+      await expect(db.query(sql)).rejects.toThrow(pattern);
+      await db.query('ROLLBACK TO SAVEPOINT refused');
+    };
+    await db.query('BEGIN');
+    await beginAs(db, aiUser.user.id);
+    await refused(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'hello')`, /switched off/);
+    await db.query('ROLLBACK');
+    await put(admin, { ...CFG, per_user_daily: 1, reason: REASON }, etag(await read(admin)));
+    await db.query('BEGIN');
+    await beginAs(db, viewer.user.id);
+    await refused(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'hello')`, /No right/);
+    await db.query('ROLLBACK');
+    await db.query('BEGIN');
+    await beginAs(db, aiUser.user.id);
+    await refused(`SELECT ai_call_begin('summarize', 'local', 'm', 10, 'hello')`, /feature is switched off/);
+    await refused(`SELECT ai_call_begin('draft_text', 'external', 'm', 10, 'hello')`, /external provider is locked/i);
+    const first = await db.query(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'secret prompt') AS id`);
+    const id = first.rows[0]!.id as string;
+    await refused(`SELECT ai_call_begin('draft_text', 'local', 'm', 10, 'again')`, /daily AI limit/); // per_user_daily 1
+    await db.query(`SELECT ai_call_finish($1::uuid, 'local', 'm', 'ok', 42, NULL, 'the answer')`, [id]);
+    await db.query('COMMIT');
+    const row = await q<{ status: string; provider: string; prompt_text: string | null; response_text: string | null; response_bytes: number }>(db, `SELECT status, provider, prompt_text, response_text, response_bytes FROM ai_calls WHERE id = $1`, [id]);
+    expect(row[0]).toMatchObject({ status: 'ok', provider: 'local', prompt_text: null, response_text: null, response_bytes: 42 });
+    const calls = await admin.api.call('get', '/settings/ai/calls');
+    expect(calls.status).toBe(200);
+    expect(calls.body.items).toMatchObject([{ id, feature: 'draft_text', provider: 'local', status: 'ok' }]);
+    expect((await viewer.api.call('get', '/settings/ai/calls')).status).toBe(403);
+  });
+});
+
+describe('the retention sweep (1662)', () => {
+  it('ai_retention_tick deletes only the audit rows older than retention_days', async () => {
+    await put(admin, { ...CFG, retention_days: 30, reason: REASON }, etag(await read(admin)));
+    await db.query(`INSERT INTO ai_calls (user_id, feature, provider, model, status, created_at)
+                    VALUES ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '40 days'), ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '2 days')`, [aiUser.user.id]);
+    // the sweep is a signed-job door (job_name ai_retention), in its own transaction
+    await db.query('BEGIN');
+    await beginAs(db, null, { jobName: 'ai_retention' });
+    const n = await db.query(`SELECT ai_retention_tick() AS n`);
+    await db.query('COMMIT');
+    expect(Number(n.rows[0]!.n)).toBe(1);
+    const left = await q<{ created_at: string }>(db, `SELECT created_at FROM ai_calls WHERE user_id = $1 AND status = 'ok' AND model = 'm'`, [aiUser.user.id]);
+    expect(left.length).toBe(1);
+    const reg = await q<{ code: string; cadence: string }>(db, `SELECT code, cadence FROM job_registry WHERE code = 'ai_retention'`);
+    expect(reg).toEqual([{ code: 'ai_retention', cadence: 'daily' }]);
+  });
+});
+
+describe('the client against a fake model server', () => {
+  let server: Server;
+  let url: string;
+  beforeAll(async () => {
+    server = createServer((req, res) => {
+      req.on('data', () => undefined);
+      req.on('end', () => {
+        expect(req.headers.authorization).toBe('Bearer sk-fake');
+        res.setHeader('content-type', 'text/event-stream');
+        res.end('data: {"choices":[{"delta":{"content":"generated "}}]}\n\ndata: {"choices":[{"delta":{"content":"draft"}}]}\n\ndata: [DONE]\n\n');
+      });
+    });
+    await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
+    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
+  });
+  afterAll(async () => { await new Promise((r) => server.close(r)); });
+  it('streams one chat completion, accumulates the tokens and returns the text and byte counts', async () => {
+    const p: AiProviderCfg = { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 };
+    const seen: string[] = [];
+    const reply = await callModel('local', p, 'test-model', 'sk-fake', 'say hello', { onToken: (tok) => seen.push(tok) });
+    expect(reply.text).toBe('generated draft');
+    expect(seen).toEqual(['generated ', 'draft']);
+    expect(reply.requestBytes).toBeGreaterThan(10);
+    expect(reply.responseBytes).toBeGreaterThan(5);
+  });
+  it('a non-stream answer is a bad-stream error, not a hang', async () => {
+    const plain = createServer((req, res) => {
+      req.resume();
+      req.on('end', () => {
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ choices: [{ message: { content: 'x' } }] }));
+      });
+    });
+    await new Promise<void>((r) => plain.listen(0, '127.0.0.1', r));
+    const p: AiProviderCfg = { endpoint_url: `http://127.0.0.1:${(plain.address() as AddressInfo).port}/v1`, models: ['m'], default_model: 'm', timeout_ms: 30000 };
+    await expect(callModel('local', p, 'm', null, 'hi')).rejects.toThrow();
+    await new Promise((r) => plain.close(r));
+  });
+});

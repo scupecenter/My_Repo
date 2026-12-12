@@ -70,7 +70,7 @@ let sessions = [
   { session_id: '6a000000-0000-4000-8000-000000000002', user: LEAD, status: 'idle', started_at: '2026-11-02T06:55:00Z', last_activity_at: '2026-11-02T09:10:00Z', ip: '10.20.4.9',
     device: PHONE, current_screen: '/approvals', auth_method: 'local', mfa: true, is_current: false },
 ];
-const exportsDone = new Set<string>();
+const exportsDone = new Map<string, string>();
 
 /** System Log rows (synthetic), newest first, in the shapes LogsService.systemList answers (details = the stored context). */
 const systemLog = [
@@ -101,17 +101,27 @@ export const logsHandlers = [
   }),
   http.post(`${B}/audit-log/exports`, () => {
     const g = guard(); if (g) return g;
-    const id = crypto.randomUUID(); exportsDone.add(id);
+    const id = crypto.randomUUID(); exportsDone.set(id, 'audit_export');
     return HttpResponse.json({ id, kind: 'audit_export', status: 'queued', progress: 0, result_file_id: null, created_at: new Date().toISOString(), finished_at: null }, { status: 202 });
   }),
   http.get(`${B}/jobs/:id`, ({ params }) => {
     const id = String(params.id);
-    if (!exportsDone.has(id)) return undefined; // other jobs: the other mock files answer
-    return HttpResponse.json({ id, kind: 'audit_export', status: 'done', progress: 1, result_file_id: null, created_at: new Date().toISOString(), finished_at: new Date().toISOString(),
-      result: { export_id: id, row_count: audit.length, size_bytes: 512, expires_at: new Date(Date.now() + 7 * 86400_000).toISOString(), download_path: `/audit-log/exports/${id}/download` } });
+    const kind = exportsDone.get(id);
+    if (!kind) return undefined; // other jobs: the other mock files answer
+    const dl = kind === 'audit_archive_export' ? `/audit-log/archive/exports/${id}/download` : `/audit-log/exports/${id}/download`;
+    return HttpResponse.json({ id, kind, status: 'done', progress: 1, result_file_id: null, created_at: new Date().toISOString(), finished_at: new Date().toISOString(),
+      result: { export_id: id, row_count: audit.length, size_bytes: 512, expires_at: new Date(Date.now() + 7 * 86400_000).toISOString(), download_path: dl } });
   }),
   http.get(`${B}/audit-log/exports/:id/download`, () => new HttpResponse('﻿"id","at","action"\r\n"905","2026-11-02T09:41:12.004211Z","register_record_update"\r\n',
     { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="PMIS_AuditLog_20261102.csv"' } })),
+  // migration 1845: the audit archive export (System Admin only; the mock seeds one archived row)
+  http.post(`${B}/audit-log/archive/exports`, () => {
+    const g = guard(); if (g) return g;
+    const id = crypto.randomUUID(); exportsDone.set(id, 'audit_archive_export');
+    return HttpResponse.json({ id, kind: 'audit_archive_export', status: 'queued', progress: 0, result_file_id: null, created_at: new Date().toISOString(), finished_at: null }, { status: 202 });
+  }),
+  http.get(`${B}/audit-log/archive/exports/:id/download`, () => new HttpResponse('﻿"id","at","action","archived_at"\r\n"12","2026-01-15T08:00:00.000000Z","project_created","2026-12-02T03:00:00.000000Z"\r\n',
+    { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="PMIS_AuditArchive_20261202.csv"' } })),
   http.get(`${B}/audit-log/field-changes`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url);

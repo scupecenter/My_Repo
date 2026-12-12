@@ -66,6 +66,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },
   { key: 'audit', name_en: 'Audit Log', actions: ['view', 'view_audit', 'export'] },
+  // AI foundation (1661): ai.view = use the AI features (advisory only; off for every role until an admin grants it), ai.edit = Settings > AI.
+  { key: 'ai', name_en: 'AI assistant', actions: ['view', 'edit'] },
   // P10 (Q117): views.share = (views, create) shares saved views; views.manage = (views, administer) manages other people's shared views.
   { key: 'views', name_en: 'Saved views', actions: ['create', 'administer'] },
   {

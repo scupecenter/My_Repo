@@ -39,6 +39,30 @@ describe('Settings, BI feed', () => {
     expect(screen.getByTestId('bi-dataset-row-reports.contractor_performance')).toHaveTextContent('/bi/datasets/reports.contractor_performance');
   });
 
+  it('takes a daily call budget, and refuses an invalid one', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    expect(await screen.findByTestId('page-bi-feed')).toBeInTheDocument();
+    const input = screen.getByTestId('bi-daily-calls');
+    expect(input).toHaveValue(0);
+    expect(screen.getByTestId('bi-save')).toBeDisabled();
+
+    await u.clear(input);
+    await u.type(input, '100001');
+    expect(screen.getByTestId('bi-save')).toBeDisabled();
+
+    await u.clear(input);
+    await u.type(input, '250');
+    expect(screen.getByTestId('bi-save')).toBeEnabled();
+    await u.click(screen.getByTestId('bi-save'));
+    await api.post('/__mock/step-up');
+    await u.type(await screen.findByTestId('bi-dialog-reason'), 'Cap the nightly refresh');
+    await u.click(screen.getByTestId('bi-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('bi-save')).toBeDisabled());
+    expect(screen.getByTestId('bi-daily-calls')).toHaveValue(250);
+  });
+
   it('refuses the dataset list to an admin who is not a named owner', async () => {
     await signIn('pm');
     const u = userEvent.setup();
