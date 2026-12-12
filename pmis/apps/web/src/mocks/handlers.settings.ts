@@ -145,6 +145,20 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
   { group: 'backup', key: 'backup.drive_upload_enabled', kind: 'bool', default: false },
   { group: 'backup', key: 'backup.drive_keep_copies', kind: 'int', min: 1, max: 60, default: 7 },
+  { group: 'search_engine', key: 'search_engine.enabled', kind: 'bool', default: true },
+  { group: 'search_engine', key: 'search_engine.fuzzy_enabled', kind: 'bool', default: true },
+  { group: 'search_engine', key: 'search_engine.max_results', kind: 'int', min: 1, max: 200, default: 50 },
+  { group: 'search_engine', key: 'search_engine.min_query_length', kind: 'int', min: 1, max: 20, default: 2 },
+  { group: 'scoring_engine', key: 'scoring_engine.enabled', kind: 'bool', default: true },
+  { group: 'scoring_engine', key: 'scoring_engine.min_coverage_pct', kind: 'int', min: 0, max: 100, default: 0 },
+  { group: 'scoring_engine', key: 'scoring_engine.history_retention_days', kind: 'int', min: 0, max: 3650, default: 0 },
+  { group: 'contract_engine', key: 'contract_engine.enabled', kind: 'bool', default: true },
+  { group: 'contract_engine', key: 'contract_engine.strict_unknown_fields', kind: 'bool', default: true },
+  { group: 'label_engine', key: 'label_engine.enabled', kind: 'bool', default: true },
+  { group: 'label_engine', key: 'label_engine.require_arabic', kind: 'bool', default: false },
+  { group: 'attachment_engine', key: 'attachment_engine.enabled', kind: 'bool', default: true },
+  { group: 'attachment_engine', key: 'attachment_engine.quarantine_until_scan', kind: 'bool', default: false },
+  { group: 'attachment_engine', key: 'attachment_engine.default_retention_days', kind: 'int', min: 0, max: 36500, default: 0 },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
