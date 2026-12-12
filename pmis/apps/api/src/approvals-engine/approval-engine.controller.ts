@@ -6,7 +6,7 @@ import { etagHeader } from '../common/etag';
 import type { Query as Q } from '../common/query';
 import { ApprovalEngineService, ApprovalEngineState } from './approval-engine.service';
 
-/** Contract `approvals` (0.15.10920, migration 10920): engine switch, stages, decision record, one inbox, escalation tick. */
+/** Contract `approvals` (0.15.9920, migration 9920): engine switch, stages, decision record, one inbox, escalation tick. */
 @Controller('approval-engine')
 export class ApprovalEngineController {
   constructor(private readonly svc: ApprovalEngineService) {}

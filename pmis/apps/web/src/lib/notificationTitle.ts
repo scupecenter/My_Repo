@@ -10,6 +10,7 @@ const EXACT: Record<string, string> = {
   "A structure proposal waits for review": "t_a_structure_proposal_waits_for_review",
   "Approval reminder": "t_approval_reminder",
   "Approval escalated": "t_approval_escalated",
+  "Approval waiting": "t_approval_waiting",
   "Task idle": "t_task_idle",
   "Test notification": "t_test_notification",
   "Level has no holder": "t_level_has_no_holder",

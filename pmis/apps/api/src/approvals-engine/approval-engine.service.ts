@@ -11,7 +11,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
 /**
- * Engine F (migration 10920, contract 0.15.10920): one state/approval engine surface.
+ * Engine F (migration 9920, contract 0.15.9920): one state/approval engine surface.
  * One switch (approvals.engine, OFF by default), named stages per area, one decision
  * record (approval_decisions, trigger-written), one inbox, quorum via the existing
  * approval_quorum_policies/votes (9120) hooked into wf_complete_hw/wf_reject.

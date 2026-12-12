@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
-/** Migration 10920 (engine F), contract 0.15.10920: one approval record/inbox, scheduler registry codes, cal_* wrappers, entity_lock_state. */
+/** Migration 9920 (engine F), contract 0.15.9920: one approval record/inbox, scheduler registry codes, cal_* wrappers, entity_lock_state. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
@@ -21,7 +21,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe('approval engine (10920)', () => {
+describe('approval engine (9920)', () => {
   it('is off by default, lists areas incl. consumer areas, and guards writes with the one ETag convention', async () => {
     const cur = await plain.api.call('get', '/approval-engine');
     expect(cur.status).toBe(200);

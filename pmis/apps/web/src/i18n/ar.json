@@ -4182,6 +4182,7 @@
     "t_your_structure_proposal_was_applied": "تم تطبيق مقترح الهيكل الخاص بك",
     "t_approval_reminder": "تذكير بالاعتماد",
     "t_approval_escalated": "تم تصعيد الاعتماد",
+    "t_approval_waiting": "اعتماد بانتظار القرار",
     "t_task_idle": "مهمة بلا نشاط",
     "t_test_notification": "إشعار تجريبي",
     "t_level_has_no_holder": "مستوى بلا مسؤول",

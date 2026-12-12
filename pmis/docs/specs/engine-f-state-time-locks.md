@@ -1,4 +1,4 @@
-# Engine F — state/approval + time/scheduler/calendar/locks (migration 10920, contract 0.15.10920)
+# Engine F — state/approval + time/scheduler/calendar/locks (migration 9920, contract 0.15.9920)
 
 One engine per concern, bottom-up. Upper layers (PMO gates, funding, contracts,
 allocation, storage, CCB, mobile, Connect) are consumers; they never own a
@@ -6,7 +6,7 @@ parallel decision/tick/calendar/lock store.
 
 ## State + approval
 - Quorum tables `approval_quorum_policies` / `approval_quorum_votes` already
-  exist on main (9120, ex-#3425 merged); 10920 asserts them, never re-creates.
+  exist on main (9120, ex-#3425 merged); 9920 asserts them, never re-creates.
 - One decision record `approval_decisions` + `approval_stage_defs`, written by
   `zz_approval_engine` triggers only while `approvals.engine` is ON (OFF by
   default). Registered areas: workflow_task, register_record, snag,
@@ -46,7 +46,7 @@ parallel decision/tick/calendar/lock store.
   lives in the engine only. Inline weekend/holiday math in a consumer is a
   violation (see handoffs).
 - Scheduler registry is `job_registry` + `jobs/job-gate.ts`
-  `JOB_REGISTRY_CODES`. 10920 registers once: `task_due`, `pmo_ticks`,
+  `JOB_REGISTRY_CODES`. 9920 registers once: `task_due`, `pmo_ticks`,
   `client_setup_overdue`, `pmo_report_schedules`, `ext_sync`, `jira_sync`,
   `approval_escalation`. Consumer carriers drop their own seed/code hunk and
   keep only their tick body calling `jobEnabled('<code>')` / `gated(...)`.
@@ -69,3 +69,11 @@ parallel decision/tick/calendar/lock store.
   EXECUTE to pmis_app only for the named doors. Decision record deletes with
   the sites part on data reset; stage defs are configuration (KEEP).
 - No permission key is added or widened.
+
+## Dependency order
+Migration folders apply in folder-name order, so this package is numbered
+9920: after 9120 (approval_quorum_policies/votes, #3425, merged on main) and
+after the current main maximum 9880. The quorum hook splice is idempotent:
+9124 (#3528, policy editor + hook) and 9920 may land in either order; the
+second splice finds `wf_quorum_cast` already present and skips. #3528 creates
+no quorum table; its UI remains its own carrier.

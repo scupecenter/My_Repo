@@ -1,5 +1,5 @@
--- 10920_engine_f_state_time_locks: engine unification package F.
--- Mirror: db/sql/10920_engine_f_state_time_locks.sql (byte-identical to the prisma migration).
+-- 9920_engine_f_state_time_locks: engine unification package F.
+-- Mirror: db/sql/9920_engine_f_state_time_locks.sql (byte-identical to the prisma migration).
 -- STATE/APPROVAL: one decision record (approval_decisions) + stage definitions (approval_stage_defs) for every
 --   registered area, written by zz_approval_engine triggers only while approvals.engine is ON (OFF by default).
 --   Quorum tables approval_quorum_policies/votes already exist on main (9120); this migration asserts them and
@@ -402,12 +402,12 @@ BEGIN
     a2 := E'  -- all_members: record the vote; the level completes with the last vote\n';
     IF (length(def) - length(replace(def, a1, ''))) / length(a1) <> 1
        OR (length(def) - length(replace(def, a2, ''))) / length(a2) <> 1 THEN
-      RAISE EXCEPTION '10920: wf_complete_hw anchors not found exactly once'; END IF;
+      RAISE EXCEPTION '9920: wf_complete_hw anchors not found exactly once'; END IF;
     pos := position(a1 IN def);
-    def := substr(def, 1, pos - 1) || E'  q_vote jsonb;   -- 10920: approval quorum\n' || substr(def, pos);
+    def := substr(def, 1, pos - 1) || E'  q_vote jsonb;   -- 9920: approval quorum\n' || substr(def, pos);
     pos := position(a2 IN def);
     def := substr(def, 1, pos - 1) ||
-      E'  -- 10920 (GAP2-06): an active quorum policy decides the approve level\n'
+      E'  -- 9920 (GAP2-06): an active quorum policy decides the approve level\n'
       '  IF p_action = ''approve'' AND k = ''approve'' AND public.wf_quorum_policy(p_task) IS NOT NULL THEN\n'
       '    q_vote := public.wf_quorum_cast(p_task, t.level_round, ''approve'', p_note);\n'
       '    mode := ''quorum'';\n'
@@ -429,12 +429,12 @@ BEGIN
     a4 := E'  PERFORM public.wf_require_actor(p_task, k, actor);\n';
     IF (length(def) - length(replace(def, a3, ''))) / length(a3) <> 1
        OR (length(def) - length(replace(def, a4, ''))) / length(a4) <> 1 THEN
-      RAISE EXCEPTION '10920: wf_reject anchors not found exactly once'; END IF;
+      RAISE EXCEPTION '9920: wf_reject anchors not found exactly once'; END IF;
     pos := position(a3 IN def);
-    def := substr(def, 1, pos - 1) || E'  q_vote jsonb;   -- 10920: approval quorum\n' || substr(def, pos);
+    def := substr(def, 1, pos - 1) || E'  q_vote jsonb;   -- 9920: approval quorum\n' || substr(def, pos);
     pos := position(a4 IN def) + length(a4);
     def := substr(def, 1, pos - 1) ||
-      E'  -- 10920 (GAP2-06): with a quorum policy the task returns when reject_n people reject\n'
+      E'  -- 9920 (GAP2-06): with a quorum policy the task returns when reject_n people reject\n'
       '  IF k = ''approve'' AND public.wf_quorum_policy(p_task) IS NOT NULL THEN\n'
       '    q_vote := public.wf_quorum_cast(p_task, t.level_round, ''reject'', p_note);\n'
       '    IF NOT coalesce((q_vote ->> ''rejected'')::boolean, false) THEN\n'
@@ -458,7 +458,7 @@ BEGIN
   IF position('workflow_task' IN def) = 0 THEN
     a := '''can_edit'', (public.app_actor_is_admin(''settings'', ''edit'')';
     IF (length(def) - length(replace(def, a, ''))) / length(a) <> 1 THEN
-      RAISE EXCEPTION '10920: advanced_ops_settings_json anchor not found exactly once'; END IF;
+      RAISE EXCEPTION '9920: advanced_ops_settings_json anchor not found exactly once'; END IF;
     pos := position(a IN def);
     def := substr(def, 1, pos - 1) ||
       '''policies'', (SELECT coalesce(jsonb_agg(to_jsonb(p) ORDER BY p.created_at, p.id), ''[]''::jsonb)' ||
@@ -481,7 +481,7 @@ END $$;
 -- ===== Engine F additions =====================================================
 DO $$ BEGIN
   IF to_regclass('public.approval_quorum_policies') IS NULL OR to_regclass('public.approval_quorum_votes') IS NULL THEN
-    RAISE EXCEPTION '10920: approval_quorum_policies/votes missing (9120 must land first)';
+    RAISE EXCEPTION '9920: approval_quorum_policies/votes missing (9120 must land first)';
   END IF;
 END $$;
 
