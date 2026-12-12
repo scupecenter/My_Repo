@@ -143,7 +143,7 @@ open PR #2819 (the sole channel store); this PR adds the contract, the adapter a
 | Escalation | per-kind steps (after_hours, to manager/role, max steps) + per-step channels/method and quiet-hours respect (9647, defaults off) | personal/escalation doors, SLA job, `escalation.ts` plan |
 | Type x channel matrix | 8 channels wide, mandatory lock on in-app/email | #3889 (migration 9623) |
 | Add a channel without coding | definition contract + generic adapter here; center wiring registerCustomChannels/routeCustom/sendCustom; definition store + add door in #2819 outbound_channels | custom-channel.ts, this service |
-| Personal per-type choice | in-app/email only today; widening to all channels is the remaining gap (personal layer) | 0583 |
+| Personal per-type choice | every channel (in_app, email, sms, whatsapp, telegram, web_push, webhook, chat, custom_*) per type, one test notif_personal_channel_on | #2819 migration 9651 over the 0583 personal layer |
 
 ## Escalation per-step channel/method and quiet-hours respect (2026-12-12, 9647)
 
