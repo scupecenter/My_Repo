@@ -16,6 +16,7 @@ import {
   approveFlex,
   createRec,
   otherSite,
+  post,
   recPath,
   team,
   type Team,
@@ -85,6 +86,8 @@ describe("benefits_realization register", () => {
         "baseline_value",
         "target_value",
         "realization_plan",
+        "plan_milestones",
+        "review_cadence_months",
         "status",
         "portfolio_code",
         "depends_on_benefit_id",
@@ -194,6 +197,124 @@ describe("benefits_realization register", () => {
     );
   });
 
+
+  it("refuses a duplicate benefit code on the same site and a dependency cycle", async () => {
+    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const first = await createRec(t, benefitData(t, { benefit_code: `BEN-CYC-A-${U}` }));
+    const firstDone = await approveFlex(t, first.id, first.version);
+    const dup = await t.entry.api.call("post", recPath("benefits_realization"), {
+      site_id: t.site.id,
+      data: benefitData(t, { benefit_code: `BEN-CYC-A-${U}` }),
+    });
+    expect(dup.status, JSON.stringify(dup.body)).toBe(422);
+    expect(dup.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "/data/benefit_code", code: "duplicate" }),
+      ]),
+    );
+    const second = await createRec(t, benefitData(t, {
+      benefit_code: `BEN-CYC-B-${U}`,
+      depends_on_benefit_id: firstDone.entity_id,
+    }));
+    const secondDone = await approveFlex(t, second.id, second.version);
+    // closing the loop A -> B -> A is refused when A is edited to depend on B
+    const cycle = await t.entry.api.call("post", recPath("benefits_realization"), {
+      site_id: t.site.id,
+      data: benefitData(t, {
+        benefit_code: `BEN-CYC-C-${U}`,
+        depends_on_benefit_id: secondDone.entity_id,
+      }),
+    });
+    expect(cycle.status, JSON.stringify(cycle.body)).toBe(201);
+    const cycleDone = await approveFlex(t, cycle.body.id, cycle.body.version);
+    // a fresh benefit depending on C is fine; making the chain reach back to
+    // itself is not: point a new version of the first benefit at C (C -> B -> A)
+    const ver = await post(t.entry.api, "benefits_realization", firstDone.id, "versions", firstDone.version);
+    expect(ver.status, JSON.stringify(ver.body)).toBe(201);
+    const patched = await t.entry.api.call(
+      "patch",
+      recPath("benefits_realization", ver.body.id),
+      { data: { ...benefitData(t, { benefit_code: `BEN-CYC-A-${U}` }), depends_on_benefit_id: cycleDone.entity_id } },
+      { "If-Match": `"${ver.body.version}"` },
+    );
+    expect(patched.status, JSON.stringify(patched.body)).toBe(422);
+    expect(patched.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "/data/depends_on_benefit_id", code: "link_cycle" }),
+      ]),
+    );
+  });
+
+  it("enforces closure coherence and the review cadence", async () => {
+    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const bad = async (data: Record<string, unknown>) =>
+      t.entry.api.call("post", recPath("benefits_realization"), {
+        site_id: t.site.id,
+        data: benefitData(t, data),
+      });
+    const earlyClosure = await bad({ benefit_code: `BEN-CL1-${U}`, closure_date: "2025-06-01" });
+    expect(earlyClosure.status).toBe(422);
+    expect(earlyClosure.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "/data/closure_date", code: "date_error" }),
+      ]),
+    );
+    const reviewBeforeClosure = await bad({
+      benefit_code: `BEN-CL2-${U}`,
+      closure_date: "2026-06-01",
+      post_closure_followup: true,
+      next_review_date: "2026-05-01",
+    });
+    expect(reviewBeforeClosure.status).toBe(422);
+    expect(reviewBeforeClosure.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "/data/next_review_date", code: "date_error" }),
+      ]),
+    );
+    // more than one default cadence (3 months) after the closure
+    const tooFar = await bad({
+      benefit_code: `BEN-CL3-${U}`,
+      closure_date: "2026-06-01",
+      post_closure_followup: true,
+      next_review_date: "2027-06-01",
+    });
+    expect(tooFar.status).toBe(422);
+    expect(tooFar.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "/data/next_review_date", code: "date_error" }),
+      ]),
+    );
+    // the benefit's own cadence overrides the setting
+    const ownCadence = await bad({
+      benefit_code: `BEN-CL4-${U}`,
+      closure_date: "2026-06-01",
+      post_closure_followup: true,
+      review_cadence_months: 12,
+      next_review_date: "2027-06-01",
+    });
+    expect(ownCadence.status, JSON.stringify(ownCadence.body)).toBe(201);
+    const badCadence = await bad({ benefit_code: `BEN-CL5-${U}`, review_cadence_months: 0 });
+    expect(badCadence.status).toBe(422);
+    expect(badCadence.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "/data/review_cadence_months", code: "out_of_range" }),
+      ]),
+    );
+    // follow-up without a closure date may be drafted, but cannot leave entry
+    const draft = await createRec(t, benefitData(t, {
+      benefit_code: `BEN-CL6-${U}`,
+      post_closure_followup: true,
+      next_review_date: "2027-01-01",
+    }));
+    const submitted = await post(t.entry.api, "benefits_realization", draft.id, "submit", draft.version);
+    expect(submitted.status, JSON.stringify(submitted.body)).toBe(422);
+    expect(submitted.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "/data/closure_date", code: "required" }),
+      ]),
+    );
+  });
+
   it("scopes by region: a caller of another region sees no site record", async () => {
     const t = await team(app, db, "benefits_realization", "benefits_realization", R);
     const c = await createRec(t, benefitData(t));
@@ -283,6 +404,48 @@ describe("benefit_reviews register (post-closure follow-up)", () => {
   });
 });
 
+
+describe("benefit review uniqueness and the seeded link trigger", () => {
+  it("refuses a second current review of the same benefit on the same date, and the next_review_date link trigger is seeded disabled", async () => {
+    const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+    const r = await team(app, db, "benefit_reviews", "benefit_reviews", R);
+    const b = await createRec(t, benefitData(t, { benefit_code: `BEN-REV-${U}`, closure_date: "2026-06-01", post_closure_followup: true, next_review_date: "2026-09-01" }));
+    const done = await approveFlex(t, b.id, b.version);
+    const reviewData = {
+      benefit_id: done.entity_id,
+      review_date: "2026-09-01",
+      review_outcome: "OnTrack",
+      realized_value: 10000,
+      next_review_date: "2026-12-01",
+    };
+    const review = await r.entry.api.call("post", recPath("benefit_reviews"), { site_id: t.site.id, data: reviewData });
+    expect(review.status, JSON.stringify(review.body)).toBe(201);
+    const rdone = await approveFlex(r, review.body.id, review.body.version);
+    expect(rdone).toMatchObject({ state: "approved", is_current: true });
+    const dup = await r.entry.api.call("post", recPath("benefit_reviews"), { site_id: t.site.id, data: reviewData });
+    expect(dup.status, JSON.stringify(dup.body)).toBe(422);
+    expect(dup.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "/data/review_date", code: "duplicate" }),
+      ]),
+    );
+    const beforeClosure = await r.entry.api.call("post", recPath("benefit_reviews"), {
+      site_id: t.site.id,
+      data: { ...reviewData, review_date: "2026-05-01", next_review_date: "2026-08-01" },
+    });
+    expect(beforeClosure.status, JSON.stringify(beforeClosure.body)).toBe(422);
+    expect(beforeClosure.body.errors).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ path: "/data/review_date", code: "date_error" }),
+      ]),
+    );
+    const seeded = await db.query(
+      `SELECT enabled FROM link_triggers WHERE register_key = 'benefit_reviews' AND field_code = 'benefit_id' AND source_field = 'next_review_date' AND target_field = 'next_review_date'`,
+    );
+    expect(seeded.rows).toEqual([{ enabled: false }]);
+  });
+});
+
 describe("pmo.type system value", () => {
   it("defaults to Controlling, saves Strategic, and refuses an unknown value", async () => {
     const admin = await loggedIn(app, await makeAdmin(db));
@@ -312,5 +475,56 @@ describe("pmo.type system value", () => {
     expect(bad.status).toBe(422);
     expect(JSON.stringify(bad.body)).toContain("pmo.type");
     expect((await admin.call("get", "/settings/system-values/nope")).status).toBe(404);
+  });
+
+  it("carries the consumed BRM plan settings, and the plan setting gates leaving entry when on", async () => {
+    const admin = await loggedIn(app, await makeAdmin(db));
+    const cur = await admin.call("get", "/settings/system-values/pmo");
+    expect(cur.status).toBe(200);
+    expect(cur.body.items.find((i: { key: string }) => i.key === "pmo.benefit_review_cadence_months")).toMatchObject({
+      kind: "int",
+      value: 3,
+      is_set: false,
+    });
+    expect(cur.body.items.find((i: { key: string }) => i.key === "pmo.benefit_plan_required")).toMatchObject({
+      kind: "bool",
+      value: false,
+      is_set: false,
+    });
+    const on = await admin.call(
+      "put",
+      "/settings/system-values/pmo",
+      { values: { "pmo.benefit_plan_required": true }, reason: "Require benefit plans" },
+      { "If-Match": `"${cur.body.version}"` },
+    );
+    expect(on.status, JSON.stringify(on.body)).toBe(200);
+    try {
+      const t = await team(app, db, "benefits_realization", "benefits_realization", R);
+      const draft = await createRec(t, benefitData(t, { benefit_code: `BEN-PLAN-${U}` }));
+      const submitted = await post(t.entry.api, "benefits_realization", draft.id, "submit", draft.version);
+      expect(submitted.status, JSON.stringify(submitted.body)).toBe(422);
+      expect(submitted.body.errors).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ path: "/data/realization_plan", code: "required" }),
+          expect.objectContaining({ path: "/data/plan_milestones", code: "required" }),
+        ]),
+      );
+      const planned = await createRec(t, benefitData(t, {
+        benefit_code: `BEN-PLAN2-${U}`,
+        realization_plan: "Quarterly realization reviews with the business owner.",
+        plan_milestones: "2026-09-01 first review; 2027-06-30 target reached.",
+      }));
+      const ok = await post(t.entry.api, "benefits_realization", planned.id, "submit", planned.version);
+      expect(ok.status, JSON.stringify(ok.body)).toBe(200);
+    } finally {
+      const back = await admin.call("get", "/settings/system-values/pmo");
+      const off = await admin.call(
+        "put",
+        "/settings/system-values/pmo",
+        { values: { "pmo.benefit_plan_required": false }, reason: "Restore the default" },
+        { "If-Match": `"${back.body.version}"` },
+      );
+      expect(off.status, JSON.stringify(off.body)).toBe(200);
+    }
   });
 });

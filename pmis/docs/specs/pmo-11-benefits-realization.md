@@ -19,13 +19,18 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
   - Benefit: `benefit_code` (required), `title` (required), `description`, `category` (BenefitCategory, required),
     `business_owner` (user, required).
   - Baseline & Target: `baseline_value`, `baseline_unit`, `baseline_date`, `target_value` (required), `target_date` (required).
-  - Realization: `realization_plan`, `status` (BenefitStatus, required), `realized_value` (actual), `portfolio_code`.
+  - Realization: `realization_plan`, `plan_milestones`, `review_cadence_months` (the benefit's own review cadence; empty means the
+    `pmo.benefit_review_cadence_months` setting), `status` (BenefitStatus, required), `realized_value` (actual), `portfolio_code`.
+  - `benefit_code` is unique per site among current, non-voided benefits (the template match key is site + benefit code), enforced by
+    the row trigger with a `duplicate` field error on `/data/benefit_code`.
   - Dependency: `depends_on_benefit_id`, `deliverable_id`.
   - Closure & Follow-up: `closure_date`, `post_closure_followup` (yes/no), `last_review_date`, `next_review_date`.
   - `remark`.
 - `benefit_reviews` — Benefit Realization Reviews (مراجعات تحقيق المنافع), site-scoped, several per site, two approval levels. One
-  review per benefit per review date: `benefit_id` (required), `review_date` (required), `reviewer` (user), `review_outcome`
-  (BenefitReviewOutcome, required), `realized_value` (actual, required), `variance_note`, `next_review_date`, `remark`.
+  review per benefit per review date among current, non-voided reviews, enforced by the row trigger with a `duplicate` field error on
+  `/data/review_date` (the template match key is site + benefit + review date): `benefit_id` (required), `review_date` (required),
+  `reviewer` (user), `review_outcome` (BenefitReviewOutcome, required), `realized_value` (actual, required), `variance_note`,
+  `next_review_date`, `remark`.
 - Lists (Settings > Dropdown lists, admin-editable; the codes never change): BenefitCategory (Financial, Operational, Strategic,
   Compliance, Customer, Environmental), BenefitStatus (Identified, Planned, Realizing, Realized, At Risk, Not Realized, Superseded),
   BenefitReviewOutcome (On Track, At Risk, Realized, Not Realized, Deferred).
@@ -47,16 +52,24 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
 
 ### 3. Triggers
 - Row triggers (the 0326 deliverables pattern), entry only, unchanged values never re-checked:
-  - `benefits_realization_rules()`: target date follows the baseline date; next review date follows the last one; baseline, target and
-    realized values are never negative; the portfolio code shape; the depended-on benefit exists and is not itself; the deliverable
-    exists and belongs to the same site (`link_not_found` / `link_other_site`); a benefit with post-closure follow-up on needs its
-    next review date before it leaves entry.
-  - `benefit_reviews_rules()`: realized value never negative; next review date follows the review date; the reviewed benefit exists
-    and belongs to the same site.
-- Link trigger (0629, opt-in, off by default, never writes a record — it only proposes): no migration ever seeded a `link_triggers`
-  row, so none is seeded here. The admin creates it in Settings > Link triggers: register `benefit_reviews`, field `benefit_id`,
-  source field `next_review_date`, target field `next_review_date`, then enables it. An approved review then proposes the benefit's
-  next review date, and an entry holder applies it as a new version through the normal approval chain.
+  - `benefits_realization_rules()`: target date follows the baseline date; next review date follows the last one; the benefit code is
+    unique per site among current, non-voided benefits; baseline, target and realized values are never negative; the portfolio code
+    shape; the depended-on benefit exists, is not itself, and does not close a dependency cycle (the chain of current benefits is
+    walked, so A → B → A and longer loops are refused with `link_cycle`); the deliverable exists and belongs to the same site
+    (`link_not_found` / `link_other_site`); closure coherence — the closure date follows the baseline date, and with post-closure
+    follow-up on, the last and next review dates follow the closure date and the next review falls within one review cadence of the
+    closure or the last review, and the benefit needs its closure date and its next review date before it leaves entry (in entry the
+    follow-up may be planned before the project closes). The target date has no order against the closure date: a benefit is commonly
+    realized after the project closes, so neither order is imposed. The plan settings below are read here.
+  - `benefit_reviews_rules()`: realized value never negative; next review date follows the review date; one review per benefit per
+    review date among current, non-voided reviews; a review does not predate the closure date of its benefit when the benefit carries
+    one; the reviewed benefit exists and belongs to the same site.
+- Link trigger (0629, opt-in, off by default, never writes a record — it only proposes): seeded by this migration, disabled
+  (`enabled = false`): register `benefit_reviews`, field `benefit_id`, source field `next_review_date`, target field
+  `next_review_date`. The 0629 schema permits the seed — the foreign key points at the declared `register_links` row and `enabled`
+  defaults to false — so the trigger is present in Settings > Link triggers from the start and an admin only enables it. An approved
+  review then proposes the benefit's next review date, and an entry holder applies it as a new version through the normal approval
+  chain.
 
 ### 4. Settings — the PMO type
 - System values group `pmo`, key `pmo.type`, kind `enum` (Supportive, Controlling, Directive, Strategic; default Controlling). The
@@ -66,6 +79,14 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
   patched in place from its own live body (the 8860 pattern). The API body schema and the OpenAPI contract accept a string value;
   the web screen renders an `enum` kind as a select.
 - Nothing is gated by the type: the setting only records how the PMO works.
+- The same `pmo` group carries the two consumed BRM plan settings, read by `benefits_realization_rules()` from the settings table on
+  every entry save, so a saved value is the value that applies:
+  - `pmo.benefit_review_cadence_months` (kind `int`, 1–36, default 3): the default review cadence. A benefit's own
+    `review_cadence_months` overrides it; a post-closure next review date falls within one cadence of the closure date or the last
+    review date. Together with `plan_milestones` this is the structured plan: the plan text, its milestones, and the cadence at which
+    realization is reviewed — no parallel subsystem, the generic register and the system-values settings carry it.
+  - `pmo.benefit_plan_required` (kind `bool`, default false, off): when an admin switches it on, a benefit leaves entry only with its
+    `realization_plan` and its `plan_milestones` filled. Off by default, so nothing changes until it is switched on.
 
 ### 5. Permissions, nav, API
 - Permission modules `benefits_realization` and `benefit_reviews` (OPERATIONAL actions) in `permissions/catalogue.ts`; the web nav
@@ -83,4 +104,4 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
   text code). Until then it is a code the admin types.
 - Link enforcement: the three declared links run with `enforce` false; switch them on in Settings > Register links after the orphan
   check (`register_link_orphans()`).
-- The `next_review_date` link trigger is created off; enabling it is the admin's call in Settings > Link triggers.
+- The `next_review_date` link trigger is seeded off; enabling it is the admin's call in Settings > Link triggers.
