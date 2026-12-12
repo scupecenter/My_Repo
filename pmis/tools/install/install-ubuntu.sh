@@ -785,7 +785,7 @@ chown root:"$SERVICE_USER" "$CONF_DIR/sham.env"; chmod 640 "$CONF_DIR/sham.env";
 
 cat > /etc/systemd/system/sham-api.service <<EOF
 [Unit]
-Description=GSDN Workspace API
+Description=Sham PMIS API
 After=network.target postgresql@16-main.service$API_AFTER
 Requires=postgresql@16-main.service
 

@@ -147,7 +147,7 @@ sudo -u sham env STORAGE_DIR=/var/restore/gsdn-files/<path> DATABASE_URL=<scratc
 ```
 
 Pass: `verify` prints `{"checked":N,"bad":0}` and the file count of the snapshot equals N plus the number of plain legacy files. Fail:
-any `BAD` line. A failed drill is a reportable incident: raise it at the next PMIS status meeting.
+any `BAD` line. A failed drill is a reportable incident: raise it at the next Sham PMIS status meeting.
 
 Time the drill. The RTO is 4 hours in working hours (owner-answers-2026-11-04.md); the drill records the minutes for restore, database and verify.
 
