@@ -1,6 +1,7 @@
 import { Prisma } from '../generated/prisma/client';
 import type { DbService } from '../db/db.service';
 import { IMPORT_PROFILES, type ImportRowAction, type StagedRow, type StagingImportProfile } from '../imports/import-runner';
+import { exportCsvCell } from '../exports/kinds';
 
 /**
  * Engine unification G (10900): the client-setup migration import as a staging profile of the one import runner.
@@ -26,11 +27,6 @@ export interface ClientSetupPreviewInput {
   reason: string | null;
   max_rows: number;
 }
-
-const csvCell = (v: unknown): string => {
-  const s = v === null || v === undefined ? '' : String(v);
-  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
 
 export function clientSetupImportProfile(
   db: DbService,
@@ -67,7 +63,7 @@ export function clientSetupImportProfile(
         Prisma.sql`SELECT client_setup_report_rows(${run.id}::uuid) AS j`);
       const lines = ['row_no,source_key,action,status,errors,target_id'];
       for (const row of r[0]!.j) {
-        lines.push([row.row_no, row.source_key, row.action, row.status, JSON.stringify(row.errors ?? []), row.target_id].map(csvCell).join(','));
+        lines.push([row.row_no, row.source_key, row.action, row.status, JSON.stringify(row.errors ?? []), row.target_id].map(exportCsvCell).join(','));
       }
       return { name: `client-import-${run.id}.csv`, body: `${lines.join('\r\n')}\r\n` };
     },
@@ -77,4 +73,18 @@ export function clientSetupImportProfile(
       Object.assign(run, r[0]!.j);
     },
   };
+}
+
+import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { ImportProfileRegistry } from '../imports/import-runner';
+
+/** Registers the client-setup migration import in the one import registry at module init, so
+ * `GET /engines/import/profiles` reads it `migrated` (not `carrier`) wherever this carrier is present. */
+@Injectable()
+export class ClientSetupImportProfileRegistration implements OnModuleInit {
+  constructor(private readonly registry: ImportProfileRegistry) {}
+
+  onModuleInit(): void {
+    this.registry.register(IMPORT_PROFILES.find((p) => p.key === 'client_setup_migration')!);
+  }
 }

@@ -381,6 +381,7 @@ import { DuplicateRowsSettingsController } from './settings/duplicate-rows-setti
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
 import { ClientSetupOnboardingController } from './settings/client-setup-onboarding.controller'; // 0.15.10870 (own line)
 import { ClientSetupOnboardingService } from './settings/client-setup-onboarding.service'; // 0.15.10870 (own line)
+import { ClientSetupImportProfileRegistration } from './settings/client-setup-import.profile'; // 0.15.10900 engine G
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -543,7 +544,7 @@ GuestAccessService,
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
-      ClientSetupOnboardingService, // 0.15.10870 (own line)
+      ClientSetupOnboardingService, ClientSetupImportProfileRegistration, // 0.15.10870 (own line) // 0.15.10900
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       ListCataloguesService,
