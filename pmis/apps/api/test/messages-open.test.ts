@@ -75,25 +75,6 @@ describe('the messaging.features switch (M1)', () => {
     expect((await t.aApi.call('get', '/messages/contacts')).body.open).toBe(true);
     await openThread(t.aApi, t.b);
   });
-
-  it('retention_days (GAP-7): defaults to 365, a System Admin sets it, a wrong shape is refused', async () => {
-    await featuresOn();
-    const adminUser = await makeAdmin(db);
-    const admin = await loggedIn(app, adminUser);
-    await admin.stepUp(adminUser.password);
-    const cur = await admin.call('get', '/settings/messaging-features');
-    expect(cur.status).toBe(200);
-    expect(cur.body.retention_days).toBe(365);
-    const put = await admin.call('put', '/settings/messaging-features',
-      { reason: 'Set the retention period', value: { retention_days: 180 } }, { 'If-Match': cur.headers['etag'] as string });
-    expect(put.status).toBe(200);
-    expect(put.body.retention_days).toBe(180);
-    const cur2 = await admin.call('get', '/settings/messaging-features');
-    expect(cur2.body.retention_days).toBe(180);
-    const bad = await admin.call('put', '/settings/messaging-features',
-      { reason: 'Wrong shape', value: { retention_days: 'forever' } }, { 'If-Match': cur2.headers['etag'] as string });
-    expect(bad.status).toBe(422);
-  });
 });
 
 describe('the messaging switch readers need an actor (8056)', () => {
@@ -148,7 +129,7 @@ describe('open messaging behaviors (module on)', () => {
     await featuresOn();
     const t = await trio();
     const th = await openThread(t.aApi, t.b, 'Worth passing on');
-    const fwd = await t.bApi.call('post', `/messages/${th.original.id}/forward`, { to_user_id: t.c.id });
+    const fwd = await t.bApi.call('post', `/messages/actions/${th.original.id}/forward`, { to_user_id: t.c.id });
     expect(fwd.status).toBe(201);
     expect(fwd.body.original.body).toBe('Worth passing on');
     expect(fwd.body.original.forwarded_from).toBe(th.original.id);

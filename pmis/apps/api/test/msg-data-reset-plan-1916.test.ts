@@ -12,7 +12,7 @@ afterAll(async () => {
 });
 
 describe('data_reset_plan covers the messaging tables', () => {
-  it('names every table of 8056, 8057 and 8059', async () => {
+  it('names every table of 2100, 2110 and 2120', async () => {
     const def: string = (await db.query(`SELECT pg_get_functiondef('public.data_reset_plan()'::regprocedure) AS d`)).rows[0].d;
     for (const t of ['message_attachments', 'message_links', 'message_versions', 'message_reads', 'message_thread_prefs', 'connect_meetings', 'connect_meeting_participants', 'connect_meeting_decisions', 'user_presence']) expect(def, t).toContain(`'${t}'`);
   });

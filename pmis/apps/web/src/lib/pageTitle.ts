@@ -33,6 +33,7 @@ const ROUTES: [string, string][] = [
   ['/admin/users', 'nav.admin.users'],
   ['/admin/online', 'nav.admin.online'],
   ['/admin/assignments', 'nav.admin.assignments'],
+  ['/admin/staff-registry', 'peopleAdmin.tab_registry'],
   ['/admin/roles', 'nav.admin.roles'],
   ['/admin/profiles', 'nav.admin.profiles'],
   ['/admin/groups', 'nav.admin.groups'],

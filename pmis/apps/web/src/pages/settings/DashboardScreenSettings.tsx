@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@/components/States';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
@@ -22,7 +23,7 @@ export function DashboardScreenSettings() {
   const [rev, setRev] = useState(0);
   const can = canEditDisplayDefaults(me);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="dsc-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} testid="dss-loading" />;
   const secs = q.data.sections as unknown as Record<string, unknown>;
   const pv = previewLine(secs, t('dash.na_short'));
   const defaults = atDefaults(secs);

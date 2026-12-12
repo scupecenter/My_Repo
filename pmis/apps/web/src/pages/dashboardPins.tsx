@@ -6,6 +6,7 @@ import { api } from "@/api/client";
 import type { CountedPage } from "@/api/types";
 import { useHomePins, type HomeViewPin } from "@/api/views";
 import { Card } from "./dashboardBits";
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Pinned views (contract 0.15.245, migration 0344; owner request 2026-11-27, item 16 of the 2026-11-27 batch). The caller's pinned saved views as one card, ordered and hidden per tab from Settings > Dashboard like every other card.
@@ -38,7 +39,7 @@ function PinRow({ pin }: { pin: HomeViewPin }) {
       <span className="flex-1 truncate">{pin.name}</span>
       {target.endpoint !== null && (
         <span className="tnum text-sm font-semibold" data-testid={`pin-count-${pin.view_id}`}>
-          {count.isLoading ? t("common.loading") : n === undefined ? t("dash.kpi.na") : n}
+          {count.isLoading ? <span role="status" aria-busy="true" aria-label={t("common.loading")} className="inline-block h-4 w-8 motion-shimmer rounded bg-card2 align-middle" /> : n === undefined ? t("dash.kpi.na") : n}
         </span>
       )}
     </>
@@ -62,7 +63,7 @@ export function PinnedViewsCard() {
   return (
     <Card title={t("dash.pins.title")} testid="dash-pinned-views" basisNote={t("dash.pins.hint")}>
       {pins.isLoading ? (
-        <p className="text-mute" role="status" data-testid="dash-pins-loading">{t("common.loading")}</p>
+        <LoadingSkeleton rows={3} testid="dash-pins-loading" height={48} />
       ) : items.length === 0 ? (
         <p className="text-sm text-mute" data-testid="dash-pins-empty">{t("dash.pins.empty")}</p>
       ) : (

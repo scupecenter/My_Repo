@@ -10,7 +10,7 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
- * Settings > Connect > Meetings (M3 of the 2026-12-02 communication program; migration 8059, contract 0.15.8059). OFF by default:
+ * Settings > Connect > Meetings (M3 of the 2026-12-02 communication program; migration 2120, contract 0.15.2120). OFF by default:
  * while off, no meeting can be created or changed. Every option of the shape is editable here; a change takes a reason and a step-up
  * and is audited (who, when, old and new value). Read-only without the admin.settings right.
  */

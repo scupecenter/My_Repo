@@ -3,8 +3,8 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
 /**
- * Migration 4089 (G-18): the settings-guard triplet of the M-series doors. 8056 (messaging.features) and 8057 (channels.features)
- * carry the settings_guarded_keys INSERT/UPDATE/DELETE triggers; 4089 restores the same triplet for 8059 (meetings.features),
+ * Migration 4089 (G-18): the settings-guard triplet of the M-series doors. 2100 (messaging.features) and 2110 (channels.features)
+ * carry the settings_guarded_keys INSERT/UPDATE/DELETE triggers; 4089 restores the same triplet for 2120 (meetings.features),
  * whose door (admin_set_meetings_features: admin, reason, If-Match version, audit) was already complete. A direct write as the
  * application role is refused; the door writes, audited. Every case runs in a transaction that is rolled back.
  */

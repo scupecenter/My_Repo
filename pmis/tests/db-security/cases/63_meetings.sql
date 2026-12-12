@@ -1,4 +1,4 @@
--- M3 meetings (migration 8059). A meeting is visible to its participants and its organizer only, and the application role
+-- M3 meetings (migration 2120). A meeting is visible to its participants and its organizer only, and the application role
 -- never writes the tables directly (only the meeting_* doors may). MTG_ALICE is Alice and Bob; Carol is not part of it.
 
 -- @case MT-01

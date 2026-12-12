@@ -1,4 +1,4 @@
-# M3 Connect > Meetings: meetings behind meetings.features (8059)
+# M3 Connect > Meetings: meetings behind meetings.features (2120)
 
 Spec note for PR #1920, extracted from the diff against its base branch (`m2-channels`). It states what the PR contains and adds no scope.
 
@@ -6,11 +6,11 @@ Spec note for PR #1920, extracted from the diff against its base branch (`m2-cha
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: M3 Connect > Meetings: meetings behind meetings.features (8059)
+- Title: M3 Connect > Meetings: meetings behind meetings.features (2120)
 - Base branch: `m2-channels`
 - Size: 35 files changed, 4661 insertions(+), 28 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 8059_meetings.sql, 8063_meeting_site_minutes.sql, app_grants.sql
+- Migration: 2120_meetings.sql, 2121_meeting_site_minutes.sql, app_grants.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -74,7 +74,7 @@ No separate spec document covers this slice; this note is its spec.
 - ar (75): back, add, section_connect_meetings, off, empty, site_empty, site_view_note, new, create, new_hint, title, body, starts, ends, site, provider, provider_none, provider_zoom, provider_google_meet, provider_teams, provider_other, join_url, location, participants, upcoming
 
 ## Tests added
-- the site-level minutes read (8063) (`apps/api/test/meetings-site-minutes.test.ts`)
+- the site-level minutes read (2121) (`apps/api/test/meetings-site-minutes.test.ts`)
 - a site viewer who does not attend lists the meetings of the site and reads the minutes; both reads are audited (`apps/api/test/meetings-site-minutes.test.ts`)
 - the caller-scoped reads are unchanged: a non-participant still cannot read the meeting the ordinary way (`apps/api/test/meetings-site-minutes.test.ts`)
 - a user whose regions do not cover the site cannot use the site-level read; no audit row is written (`apps/api/test/meetings-site-minutes.test.ts`)
@@ -96,16 +96,16 @@ No separate spec document covers this slice; this note is its spec.
 - the organizer writes minutes and records a decision linked to a task (`apps/web/src/pages/connectMeetings.test.tsx`)
 - the settings screen edits every option with a reason and a step-up (`apps/web/src/pages/connectMeetings.test.tsx`)
 - sets my availability status from the Connect header (`apps/web/src/pages/connectMeetings.test.tsx`)
-- Site Meetings tab (M11 + 8063) (`apps/web/src/pages/siteMeetings.test.tsx`)
+- Site Meetings tab (M11 + 2121) (`apps/web/src/pages/siteMeetings.test.tsx`)
 - hides the tab while meetings are off (`apps/web/src/pages/siteMeetings.test.tsx`)
 - lists the meetings of the site only, with a minutes chip and a deep link to the detail for the caller\ (`apps/web/src/pages/siteMeetings.test.tsx`)
-- a meeting of the site the caller does not attend opens its minutes inline (8063, the audited site-level read) (`apps/web/src/pages/siteMeetings.test.tsx`)
+- a meeting of the site the caller does not attend opens its minutes inline (2121, the audited site-level read) (`apps/web/src/pages/siteMeetings.test.tsx`)
 
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/8059_meetings/migration.sql`
-- `apps/api/prisma/migrations/8063_meeting_site_minutes/migration.sql`
+- `apps/api/prisma/migrations/2120_meetings/migration.sql`
+- `apps/api/prisma/migrations/2121_meeting_site_minutes/migration.sql`
 - `apps/api/src/app.module.ts`
 - `apps/api/src/meetings/meetings-settings.controller.ts`
 - `apps/api/src/meetings/meetings.controller.ts`
@@ -125,8 +125,8 @@ Code:
 - `apps/web/src/pages/settings/MeetingsSettings.tsx`
 - `apps/web/src/pages/settings/Settings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/8059_meetings.sql`
-- `db/sql/8063_meeting_site_minutes.sql`
+- `db/sql/2120_meetings.sql`
+- `db/sql/2121_meeting_site_minutes.sql`
 - `db/sql/app_grants.sql`
 Tests:
 - `apps/api/test/meetings-site-minutes.test.ts`

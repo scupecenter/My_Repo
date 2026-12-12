@@ -1,4 +1,4 @@
-# Plan note for PR #1920: M3 Connect > Meetings: meetings behind meetings.features (8059)
+# Plan note for PR #1920: M3 Connect > Meetings: meetings behind meetings.features (2120)
 
 Extracted from the diff against `m2-channels`. It adds no scope. Spec note: `specs/pr-1920-m3-connect-meetings-meetings-behind-meet.md`.
 
@@ -9,7 +9,7 @@ Extracted from the diff against `m2-channels`. It adds no scope. Spec note: `spe
 4. Land through the final review only, in stacked order where the base is another branch (`m2-channels`).
 
 ## Rollback
-Revert the PR. The migration 8059_meetings.sql, 8063_meeting_site_minutes.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
+Revert the PR. The migration 2120_meetings.sql, 2121_meeting_site_minutes.sql, app_grants.sql is forward-only; a follow-up migration is needed to undo it.
 
 ## Status
 Draft PR. This note does not merge anything.

@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { MessagesService } from './messages.service';
 
-/** Settings > Connect > Channels (M2, 8057): the channels switch and every option of it. */
+/** Settings > Connect > Channels (M2, 2110): the channels switch and every option of it. */
 @Controller()
 export class ChannelsSettingsController {
   constructor(private readonly messages: MessagesService) {}

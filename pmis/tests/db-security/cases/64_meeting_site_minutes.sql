@@ -1,5 +1,5 @@
--- 8063: site-level reading of meeting minutes (owner decision 2026-12-03: any site viewer reads the minutes of the meetings
--- of a site they can view; every site-level read writes one audit row). The RLS of 8059 is unchanged: plain reads stay
+-- 2121: site-level reading of meeting minutes (owner decision 2026-12-03: any site viewer reads the minutes of the meetings
+-- of a site they can view; every site-level read writes one audit row). The RLS of 2120 is unchanged: plain reads stay
 -- participant-only and the site-level reads go through the audited doors only. MTG_SITE is a meeting of Alice and Bob
 -- linked to the region-1 site (SITE_TRI), with minutes; Carol is not a participant.
 
