@@ -9,6 +9,7 @@ import type { SiteDetail } from '@/api/types';
 import { ApiError } from '@/api/client';
 import { hasGrant, isAdmin } from '@/lib/perm';
 import { taskErrorMessage } from '@/lib/taskErrors';
+import { CoordinatesEditor } from '@/components/CoordinatesEditor';
 import { useToast } from './Toast';
 
 /**
@@ -95,6 +96,7 @@ export function SiteIdentity({ site }: { site: SiteDetail }) {
             {field('address', t('siteIdentity.address'))}
             {field('latitude', t('siteIdentity.latitude'), { inputMode: 'decimal' })}
             {field('longitude', t('siteIdentity.longitude'), { inputMode: 'decimal' })}
+            <CoordinatesEditor lat={form.latitude} lon={form.longitude} onChange={(la, lo) => setForm((x) => (x ? { ...x, latitude: la, longitude: lo } : x))} testid="site-identity" />
             {navigateHref(site.latitude, site.longitude) && (
               <a className="btn self-end" href={navigateHref(site.latitude, site.longitude)!} data-testid="site-identity-navigate">{t('siteIdentity.navigate')}</a>
             )}

@@ -5645,6 +5645,14 @@
     "fh_restore": "Restore",
     "filter_window": "The filter looked through the newest 20,000 rows you can see. Narrow the dates to search further back."
   },
+  "coordsEditor": {
+    "paste": "Paste coordinates (latitude, longitude)",
+    "issue_pair": "Latitude and longitude go together: fill both or leave both empty.",
+    "issue_number": "Latitude and longitude must be numbers.",
+    "issue_range": "Latitude is between -90 and 90, longitude between -180 and 180.",
+    "issue_outside": "This point is outside the map area (latitude {{latMin}} to {{latMax}}, longitude {{lonMin}} to {{lonMax}}). The site will not show on the map.",
+    "open_map": "Open the point on a map"
+  },
   "siteIdentity": {
     "navigate": "Navigate to the site",
     "title": "Site identity",
