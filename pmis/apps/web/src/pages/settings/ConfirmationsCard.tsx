@@ -19,10 +19,10 @@ export function ConfirmationsCard() {
   const save = useUpdateMyProfile();
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="confirmations-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
-  const appearance = (q.data.appearance ?? {}) as { show_confirmations?: string; confirm_countdown?: string };
+  const appearance = (q.data.appearance ?? {}) as { show_confirmations?: 'on' | 'off'; confirm_countdown?: (typeof COUNTDOWNS)[number] };
   const show = appearance.show_confirmations ?? 'on';
   const countdown = appearance.confirm_countdown ?? '5';
-  const set = (patch: { show_confirmations?: string; confirm_countdown?: string }) => {
+  const set = (patch: { show_confirmations?: 'on' | 'off'; confirm_countdown?: (typeof COUNTDOWNS)[number] }) => {
     save.mutate({ version: q.data.version, patch: { ui_prefs: patch } }, { onError: () => toast(t('settings.mode_locked')) });
   };
   return (
@@ -33,14 +33,14 @@ export function ConfirmationsCard() {
       </div>
       <label className="block text-sm font-semibold">{t('confirmations.show_label')}
         <select className="input mt-1 w-auto font-normal" disabled={save.isPending} data-testid="confirmations-show" value={show}
-          onChange={(e) => set({ show_confirmations: e.target.value })}>
+          onChange={(e) => set({ show_confirmations: e.target.value as 'on' | 'off' })}>
           {(['on', 'off'] as const).map((x) => <option key={x} value={x}>{t(`appearance.opt.show_confirmations.${x}`)}</option>)}
         </select>
         <span className="block text-xs font-normal text-mute">{t('confirmations.show_hint')}</span>
       </label>
       <label className="block text-sm font-semibold">{t('confirmations.countdown_label')}
         <select className="input mt-1 w-auto font-normal" disabled={save.isPending} data-testid="confirmations-countdown" value={countdown}
-          onChange={(e) => set({ confirm_countdown: e.target.value })}>
+          onChange={(e) => set({ confirm_countdown: e.target.value as (typeof COUNTDOWNS)[number] })}>
           {COUNTDOWNS.map((x) => <option key={x} value={x}>{t(`appearance.opt.confirm_countdown.${x}`)}</option>)}
         </select>
         <span className="block text-xs font-normal text-mute">{t('confirmations.countdown_hint')}</span>

@@ -60,7 +60,7 @@ describe('settings engine (9640)', () => {
   it('the one write door writes the global layer, validated and audited', async () => {
     const bad = await admin.api.call('put', '/settings/engine/value', { key: KEY, scope: 'global', value: 99, reason: 'engine test' });
     expect(bad.status).toBe(422);
-    const disallowed = await admin.api.call('put', '/settings/engine/value', { key: KEY, scope: 'user', user: admin.id, value: 3, reason: 'engine test' });
+    const disallowed = await admin.api.call('put', '/settings/engine/value', { key: KEY, scope: 'user', user: admin.user.id, value: 3, reason: 'engine test' });
     expect(disallowed.status).toBe(422);
     const unregistered = await admin.api.call('put', '/settings/engine/value', { key: 'registry.test.nope', scope: 'global', value: 3, reason: 'engine test' });
     expect(unregistered.status).toBe(422);
