@@ -224,7 +224,7 @@ FROM dlp_settings_json() d, idle_task_alert_json() i;
 -- @end
 
 -- @case SSA-20
--- @title Control: the shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked), the doors of pmis_app, the table rights
+-- @title Control: the shape of the new functions (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked), the doors of sham_app, the table rights
 -- @category settings-screens-api
 -- @actor ALICE
 -- @region 1
@@ -233,10 +233,10 @@ SELECT concat_ws('|',
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('ssa_iso_date', 'dlp_months_at', 'dlp_version_json', 'dlp_settings_json', 'admin_publish_dlp', 'sla_resolve_start',
        'idle_task_alert_json', 'admin_set_idle_task_alert', 'notif_catalogue', 'notif_require_reader', 'notification_catalogue_json', 'notif_admins_group', 'notif_policy_view',
        'notification_policy_json', 'notif_int_err', 'admin_set_notification_policy', 'tpl_holidays_columns', 'admin_import_holidays')
-     AND (p.prosecdef OR p.proname = 'tpl_holidays_columns') AND pg_get_userbyid(p.proowner) = 'pmis_definer'
+     AND (p.prosecdef OR p.proname = 'tpl_holidays_columns') AND pg_get_userbyid(p.proowner) = 'sham_definer'
      AND (p.proconfig::text LIKE '%pg_temp%' OR p.proname = 'tpl_holidays_columns') AND NOT has_function_privilege('public', p.oid, 'EXECUTE')),
   (SELECT count(*) FROM pg_proc p WHERE p.proname IN ('dlp_months_at', 'dlp_settings_json', 'admin_publish_dlp', 'sla_resolve_start', 'idle_task_alert_json',
        'admin_set_idle_task_alert', 'notification_catalogue_json', 'notification_policy_json', 'admin_set_notification_policy', 'admin_import_holidays')
-     AND has_function_privilege('pmis_app', p.oid, 'EXECUTE')),
-  (SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'pmis_app' AND table_name = 'dlp_versions' AND privilege_type <> 'SELECT'));
+     AND has_function_privilege('sham_app', p.oid, 'EXECUTE')),
+  (SELECT count(*) FROM information_schema.table_privileges WHERE grantee = 'sham_app' AND table_name = 'dlp_versions' AND privilege_type <> 'SELECT'));
 -- @end

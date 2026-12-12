@@ -1,4 +1,4 @@
-/* GSDN Workspace design tokens. SINGLE SOURCE: this file. design/tokens.css is a generated copy: run `npm run sync:tokens` in apps/web after editing.
+/* PMIS Workspace design tokens. SINGLE SOURCE: this file. design/tokens.css is a generated copy: run `npm run sync:tokens` in apps/web after editing.
    Source: frappe-ui@1.0.2 (MIT), tailwind/tokens.js + tokens/{colors,effects,radius,typography}.js; Figma file kMYnZ9ougpSSQBdjZCgtdX
    Colors, radius, shadows, focus rings and type sizes are taken from the package, not from memory.
    Layer 1 (frappe raw): --surface-*, --ink-*, --outline-* (oklch). Layer 2 (semantic): --bg --card --ink --accent --done ...
@@ -681,7 +681,7 @@
    current = no override (the look above, the default). A design overrides layer-2 tokens only, and NEVER the status tokens
    (--done --open --wait --late --lock and their Bg/Ink, --state-*). Light values apply when the theme is light; in the dark theme a design changes only the
    sidebar to dark-safe values (or nothing). contrast.test.ts checks every design in both themes. */
-[data-brand=aljeel]:not([data-theme=dark]){
+[data-brand=sham]:not([data-theme=dark]){
   --side:#0F2557;
   --sideInk:#DCE3F3;
   --sideMute:#AAB9DD;
@@ -743,7 +743,7 @@
 [data-brand=field]{
   --text-base:15px;
 }
-[data-theme=dark][data-brand=aljeel]{
+[data-theme=dark][data-brand=sham]{
   --side:#0F2557;
   --sideInk:#DCE3F3;
   --sideMute:#AAB9DD;

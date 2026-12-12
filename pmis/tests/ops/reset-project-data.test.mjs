@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// GSDN Workspace: test of the project data reset (tools/data-reset/reset-project-data.sql and .sh, contract docs/ops/data-reset.md).
+// Sham PMIS: test of the project data reset (tools/data-reset/reset-project-data.sql and .sh, contract docs/ops/data-reset.md).
 //
 // Builds a scratch database from every migration and the grants (as apps/api/test/global-setup.ts does), bootstraps the first System Admin,
 // loads synthetic users, configuration, sites, tasks, registers, documents, import batches, notifications and log rows (reset-seed.sql),
@@ -19,7 +19,7 @@
 //
 // Usage:  node tests/ops/reset-project-data.test.mjs [--keep-db]
 // Env:    TEST_PG_ADMIN_URL     superuser URL (default postgresql://postgres:ci-test-pw@127.0.0.1:5432/postgres; container-only credentials)
-//         TEST_PG_APP_PASSWORD  password of the role pmis_app (created with it when missing; default ci-app-pw)
+//         TEST_PG_APP_PASSWORD  password of the role sham_app (created with it when missing; default ci-app-pw)
 //         TEST_DB_NAME          scratch database (default pmis_api_rst; dropped at the end unless --keep-db)
 // Exit:   0 = every check passed, 1 = a check failed, 2 = setup failed.
 
@@ -30,12 +30,12 @@ import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const here = dirname(fileURLToPath(import.meta.url));
-const pmis = resolve(here, '..', '..');
-const migrationsDir = join(pmis, 'apps', 'api', 'prisma', 'migrations');
-const sqlFile = join(pmis, 'tools', 'data-reset', 'reset-project-data.sql');
-const shFile = join(pmis, 'tools', 'data-reset', 'reset-project-data.sh');
-const quarFile = join(pmis, 'tools', 'data-reset', 'reset-project-data-quarantine.sh');
-const signScript = join(pmis, 'tests', 'db-security', 'sign-context.mjs');
+const sham = resolve(here, '..', '..');
+const migrationsDir = join(sham, 'apps', 'api', 'prisma', 'migrations');
+const sqlFile = join(sham, 'tools', 'data-reset', 'reset-project-data.sql');
+const shFile = join(sham, 'tools', 'data-reset', 'reset-project-data.sh');
+const quarFile = join(sham, 'tools', 'data-reset', 'reset-project-data-quarantine.sh');
+const signScript = join(sham, 'tests', 'db-security', 'sign-context.mjs');
 
 const adminUrl = process.env.TEST_PG_ADMIN_URL ?? 'postgresql://postgres:ci-test-pw@127.0.0.1:5432/postgres';
 const appPassword = process.env.TEST_PG_APP_PASSWORD ?? 'ci-app-pw';
@@ -51,14 +51,14 @@ const urlFor = (db, user, password) => {
   return u.toString();
 };
 const superUrl = urlFor(dbName);
-const appUrl = urlFor(dbName, 'pmis_app', appPassword);
+const appUrl = urlFor(dbName, 'sham_app', appPassword);
 
 function psql(url, { input, file, vars = {}, check = true } = {}) {
   const a = ['-X', '-q', '-At', '-F', '|', '-v', 'ON_ERROR_STOP=1', '-d', url];
   for (const [k, v] of Object.entries(vars)) a.push('-v', `${k}=${v}`);
   if (file) a.push('-f', file);
   const r = spawnSync('psql', a, { input: file ? undefined : input ?? '', encoding: 'utf8', maxBuffer: 256 * 1024 * 1024, timeout: 600_000,
-    env: { ...process.env, PMIS_SECSUITE_CONTEXT_KEY: CONTEXT_KEY, PGOPTIONS: '-c client_min_messages=warning' } });
+    env: { ...process.env, SHAM_SECSUITE_CONTEXT_KEY: CONTEXT_KEY, PGOPTIONS: '-c client_min_messages=warning' } });
   if (r.error) throw new Error(`cannot run psql: ${r.error.message}`);
   if (check && r.status !== 0) throw new Error(`psql failed (${r.status}): ${(r.stderr || r.stdout).trim().split('\n').slice(0, 5).join(' / ')}`);
   return { status: r.status, out: r.stdout ?? '', err: r.stderr ?? '' };
@@ -75,15 +75,15 @@ function build() {
   const admin = urlFor('postgres');
   q(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE);`, admin);
   q(`CREATE DATABASE ${dbName};`, admin);
-  if (q(`SELECT count(*) FROM pg_roles WHERE rolname = 'pmis_app';`, admin) === '0') {
-    q(`CREATE ROLE pmis_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}';`, admin);
+  if (q(`SELECT count(*) FROM pg_roles WHERE rolname = 'sham_app';`, admin) === '0') {
+    q(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}';`, admin);
   }
   const dirs = readdirSync(migrationsDir, { withFileTypes: true }).filter((d) => d.isDirectory() && /^0/.test(d.name)).map((d) => d.name).sort();
   for (const d of dirs) {
     const r = psql(superUrl, { file: join(migrationsDir, d, 'migration.sql'), check: false });
     if (r.status !== 0) throw new Error(`migration ${d} failed: ${r.err.trim().split('\n')[0]}`);
   }
-  psql(superUrl, { file: join(pmis, 'db', 'sql', 'app_grants.sql') });
+  psql(superUrl, { file: join(sham, 'db', 'sql', 'app_grants.sql') });
   q(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
      (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING;
      SELECT app_ctx_key_install('${CONTEXT_KEY}');
@@ -119,7 +119,7 @@ const digest = (sql) => q(`SELECT md5(coalesce(string_agg(x, E'\\n' ORDER BY x),
 // The quarantine move (no database): a good key moves; a symlinked file, a symlinked directory on the path, "..", an absolute key, an empty
 // component and a directory are refused and left in place; nothing outside the store moves.
 function quarantineChecks() {
-  const root = mkdtempSync(join(tmpdir(), 'pmis-reset-quar-'));
+  const root = mkdtempSync(join(tmpdir(), 'sham-reset-quar-'));
   try {
     const store = join(root, 'files'), outside = join(root, 'outside'), qdir = join(root, 'files-pre-reset-test');
     for (const d of [join(store, 'docs', '2026', '11'), join(store, 'docs', 'dir-key'), outside]) mkdirSync(d, { recursive: true });
@@ -246,18 +246,18 @@ function main() {
   console.log(`database ${dbName} built and seeded`);
 
   // ---- 0. the System Log source backup (0146, 0153): the server's backup scripts run as the postgres superuser and must write it; the API
-  // (pmis_app) never may. pg_has_role answers true for a superuser on every role, which made 0146 refuse the scripts too (owner report
+  // (sham_app) never may. pg_has_role answers true for a superuser on every role, which made 0146 refuse the scripts too (owner report
   // 2026-11-25: "db-backup: could not write the System Log row"). The probe row uses event backup_probe, so it never counts as a backup.
   const probe = `SELECT log_system_write('info', 'backup', 'probe', '{"script":"db-backup","event":"backup_probe"}'::jsonb, NULL, NULL);`;
   const su = psql(superUrl, { input: probe, check: false });
   check('backup log: the postgres superuser (the backup scripts) writes a System Log row of source backup', su.status === 0, (su.err || '').trim());
   const app = psql(appUrl, { input: probe, check: false });
-  check('backup log: pmis_app (the API) is still refused the source backup', app.status !== 0 && /backup scripts only/.test(app.err), (app.err || app.out).trim());
+  check('backup log: sham_app (the API) is still refused the source backup', app.status !== 0 && /backup scripts only/.test(app.err), (app.err || app.out).trim());
 
   // ---- 1. dry run through the shell script: plan printed, nothing changed --------------------------------------------------------------
-  const conf = mkdtempSync(join(tmpdir(), 'pmis-reset-conf-'));
+  const conf = mkdtempSync(join(tmpdir(), 'sham-reset-conf-'));
   try {
-    writeFileSync(join(conf, 'pmis.env'), `DATABASE_URL=${appUrl}\nSTORAGE_DIR=${join(conf, 'files')}\n`);
+    writeFileSync(join(conf, 'sham.env'), `DATABASE_URL=${appUrl}\nSTORAGE_DIR=${join(conf, 'files')}\n`);
     const env = { ...process.env, CONF_DIR: conf, PSQL_CMD: `psql -d ${superUrl}`, PGOPTIONS: '-c client_min_messages=warning' };
     const s0 = snapshot();
     const dry = spawnSync('bash', [shFile], { encoding: 'utf8', env, input: '' });
@@ -301,7 +301,7 @@ function main() {
   // The contract page names the same decision for every table (migration 0146: the plan is data_reset_plan(), shared with Settings > Data reset).
   const docPlan = new Map();
   let sec = null;
-  for (const line of readFileSync(join(pmis, 'docs', 'ops', 'data-reset.md'), 'utf8').split('\n')) {
+  for (const line of readFileSync(join(sham, 'docs', 'ops', 'data-reset.md'), 'utf8').split('\n')) {
     const h = /^###\s+(.*)$/.exec(line);
     if (h) { sec = /\(DELETE\)/.test(h[1]) ? 'delete' : /^MIXED/.test(h[1]) ? 'mixed' : /^Logs/.test(h[1]) ? 'log' : /^Optional/.test(h[1]) ? 'optional' : /\(KEEP/.test(h[1]) ? 'keep' : null; continue; }
     if (/^##\s/.test(line)) { sec = null; continue; }
@@ -322,7 +322,7 @@ function main() {
   const oldSessions = digest(sessionsCore);
   const activeSessions = Number(q('SELECT count(*) FROM user_sessions WHERE revoked_at IS NULL;'));
 
-  const run = psql(superUrl, { file: sqlFile, vars: { execute: 'true', reason: 'Owner request 2026-11-23: reset project data (synthetic test)', operator: 'tester', backup: '/var/backups/gsdn-pmis/pre-reset-test.dump' }, check: false });
+  const run = psql(superUrl, { file: sqlFile, vars: { execute: 'true', reason: 'Owner request 2026-11-23: reset project data (synthetic test)', operator: 'tester', backup: '/var/backups/sham/pre-reset-test.dump' }, check: false });
   check('reset: the transaction commits', run.status === 0, run.err.trim().split('\n')[0]);
   if (run.status !== 0) return 1;
   const files = run.out.split('\n').filter((l) => l.startsWith('FILE|')).map((l) => l.slice(5)).sort();

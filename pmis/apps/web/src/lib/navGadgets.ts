@@ -6,12 +6,12 @@ import { loadPref, savePref } from './localPref';
  * like the menu width, so they are kept locally; Settings > Screens > Interface has one switch for each. Nothing here reads or
  * changes data or permissions.
  */
-export const NAV_GADGETS_KEY = 'pmis.nav.gadgets';
+export const NAV_GADGETS_KEY = 'sham.nav.gadgets';
 export const NAV_GADGET_KEYS = ['back_to_top', 'focus_mode', 'quick_bar', 'collapse_all'] as const;
 export type NavGadgetKey = (typeof NAV_GADGET_KEYS)[number];
 export type NavGadgets = Record<NavGadgetKey, boolean>;
 export const NAV_GADGETS_DEFAULT: NavGadgets = { back_to_top: true, focus_mode: true, quick_bar: false, collapse_all: true };
-const EVENT = 'pmis:nav-gadgets';
+const EVENT = 'sham:nav-gadgets';
 const FOCUS_ATTR = 'data-focus';
 
 /** Keeps only the known keys with boolean values; the rest fall back to the defaults. */

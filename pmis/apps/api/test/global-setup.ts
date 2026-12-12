@@ -5,16 +5,16 @@ import * as argon2 from 'argon2';
 
 /**
  * Test database setup (runs once before the suites):
- *   1. creates a fresh database (default pmis_api_test) as the superuser,
+ *   1. creates a fresh database (default sham_api_test) as the superuser,
  *   2. applies prisma/migrations/[0-9]*\/migration.sql in order,
- *   3. applies db/sql/app_grants.sql (the deployment step that narrows pmis_app),
+ *   3. applies db/sql/app_grants.sql (the deployment step that narrows sham_app),
  *   4. bootstraps the first System Admin with idm_bootstrap_admin (as the installer does),
- *   5. hands the suites a DATABASE_URL that connects as pmis_app, never as the superuser.
+ *   5. hands the suites a DATABASE_URL that connects as sham_app, never as the superuser.
  *
  * Needs, in the environment:
  *   TEST_PG_ADMIN_URL      superuser URL of the server (container-only credentials), e.g. postgresql://postgres:...@127.0.0.1:5432/postgres
- *   TEST_PG_APP_PASSWORD   password of the existing database role pmis_app (created with it when it does not exist)
- *   TEST_DB_NAME           optional, default pmis_api_test
+ *   TEST_PG_APP_PASSWORD   password of the existing database role sham_app (created with it when it does not exist)
+ *   TEST_DB_NAME           optional, default sham_api_test
  */
 export const BOOTSTRAP_ADMIN = {
   email: 'bootstrap.admin@example.test',
@@ -24,11 +24,11 @@ export const BOOTSTRAP_ADMIN = {
   password: 'Bootstrap-Admin-Pass-2026',
 };
 
-/** 32 bytes as hex, test only. Loaded into pmis_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
+/** 32 bytes as hex, test only. Loaded into sham_context_keys of every test database; the API signs its contexts with the same key (testConfig in helpers.ts). */
 export const TEST_CONTEXT_KEY = '5a1ec0de5e55105c0de7e57a11c0de5e55105c0de7e57a11c0de5e55105c0de7';
 
 const API_ROOT = resolve(__dirname, '..');
-const REPO_PMIS = resolve(API_ROOT, '..', '..');
+const REPO_SHAM = resolve(API_ROOT, '..', '..');
 
 async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: string, withLibrary = false): Promise<{ appUrl: string; superUrl: string }> {
   if (!/^[a-z][a-z0-9_]{2,40}$/.test(dbName)) throw new Error('TEST_DB_NAME must be a simple lower-case identifier');
@@ -36,9 +36,15 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
   await admin.connect();
   await admin.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
   await admin.query(`CREATE DATABASE ${dbName}`);
-  const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
+  const role = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'");
   if (role.rowCount === 0) {
-    await admin.query(`CREATE ROLE pmis_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
+    await admin.query(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}'`);
+  }
+  // Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role
+  // must exist before any migration runs.
+  const alias = await admin.query("SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'");
+  if (alias.rowCount === 0) {
+    await admin.query(`CREATE ROLE pmis_app NOLOGIN`);
   }
   await admin.end();
 
@@ -61,7 +67,7 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
         throw new Error(`migration ${d} failed: ${(e as Error).message}`);
       }
     }
-    await db.query(readFileSync(join(REPO_PMIS, 'db', 'sql', 'app_grants.sql'), 'utf8'));
+    await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
     // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
     await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
       (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
@@ -79,7 +85,7 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
   }
 
   const app = new URL(adminUrl);
-  app.username = 'pmis_app';
+  app.username = 'sham_app';
   app.password = appPassword;
   app.pathname = `/${dbName}`;
   return { appUrl: app.toString(), superUrl };
@@ -104,15 +110,54 @@ async function buildDatabase(adminUrl: string, dbName: string, appPassword: stri
   }
 }
 
-export default async function setup(): Promise<() => Promise<void>> {
+async function setupInner(): Promise<() => Promise<void>> {
   const adminUrl = process.env.TEST_PG_ADMIN_URL;
   const appPassword = process.env.TEST_PG_APP_PASSWORD;
   if (!adminUrl || !appPassword) {
+    // The reporter loses a global-setup throw (see the setup wrapper below), so the reason goes to stderr first, where no reporter can swallow it.
+    const missing = [!adminUrl && 'TEST_PG_ADMIN_URL', !appPassword && 'TEST_PG_APP_PASSWORD'].filter(Boolean).join(' and ');
+    console.error(`API test setup cannot start: ${missing} not set. The suites need a local PostgreSQL 16; see the header of test/global-setup.ts.`);
     throw new Error(
-      'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role pmis_app) to run the tests.',
+      'Set TEST_PG_ADMIN_URL (superuser URL of a local PostgreSQL 16) and TEST_PG_APP_PASSWORD (password of the role sham_app) to run the tests.',
     );
   }
-  const dbName = process.env.TEST_DB_NAME ?? 'pmis_api_test';
+  const dbName = process.env.TEST_DB_NAME ?? 'sham_api_test';
+  // LOCAL-ONLY debug short-circuit (never commit): DEBUG_SMALL_SETUP=1 builds just TEST_DB_NAME and points every
+  // TEST_DATABASE_URL_*/TEST_SUPER_URL_* alias at it; TEST_KEEP_DB=1 reuses an existing build.
+  if (process.env.DEBUG_SMALL_SETUP === '1') {
+    const superU = new URL(adminUrl);
+    superU.pathname = `/${dbName}`;
+    const appU = new URL(adminUrl);
+    appU.username = 'sham_app';
+    appU.password = appPassword;
+    appU.pathname = `/${dbName}`;
+    let missing = true;
+    if (process.env.TEST_KEEP_DB === '1') {
+      const adm = new Client({ connectionString: adminUrl });
+      await adm.connect();
+      const r = await adm.query('SELECT 1 FROM pg_database WHERE datname = $1', [dbName]);
+      missing = r.rowCount === 0;
+      await adm.end();
+    }
+    if (missing) {
+      await buildDatabase(adminUrl, dbName, appPassword);
+    }
+    const suffixes = ['', '_SOLO', '_CALC', '_CALC2', '_DASH', '_DASHPERF', '_DASH2', '_DOCS', '_LOGS', '_P9', '_P9M', '_P1',
+      '_DASHP2', '_HW', '_ASYNC', '_BGUP', '_WL', '_HREG', '_HRAP', '_HRTK', '_HMS1', '_HRFIX', '_HNS', '_HGD', '_HMM',
+      '_CALE', '_GMP', '_MFA', '_RFI', '_MINA', '_WFE', '_WFG', '_SLA', '_PSTD', '_RCOLS', '_TPLST', '_SCOLS', '_F20K',
+      '_SSA', '_DRST', '_MCS', '_RL', '_SS'];
+    for (const sfx of suffixes) {
+      process.env[`TEST_DATABASE_URL${sfx}`] = appU.toString();
+      process.env[`TEST_SUPER_URL${sfx}`] = superU.toString();
+    }
+    return async () => {
+      if (process.env.TEST_KEEP_DB === '1') return;
+      const a = new Client({ connectionString: adminUrl });
+      await a.connect();
+      await a.query(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE)`);
+      await a.end();
+    };
+  }
   // The second database holds exactly one System Admin, for the last-admin rule (the shared one has several).
   const solo = `${dbName}_solo`;
   const main = await buildDatabase(adminUrl, dbName, appPassword);
@@ -237,6 +282,12 @@ export default async function setup(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
+  // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
+  // which every other suite reads, so it shares no database.
+  const cale = `${dbName}_cale`;
+  const caleDb = await buildDatabase(adminUrl, cale, appPassword);
+  process.env.TEST_DATABASE_URL_CALE = caleDb.appUrl;
+  process.env.TEST_SUPER_URL_CALE = caleDb.superUrl;
   // The gate moved-past / no-microwave database (migration 0134): the suite runs the one-time backfill, which reads every active site of its database, and
   // reads the gates, the milestones and the overrides of its sites, so it shares no database.
   const gmp = `${dbName}_gmp`;
@@ -327,6 +378,13 @@ export default async function setup(): Promise<() => Promise<void>> {
   const mcsDb = await buildDatabase(adminUrl, mcs, appPassword);
   process.env.TEST_DATABASE_URL_MCS = mcsDb.appUrl;
   process.env.TEST_SUPER_URL_MCS = mcsDb.superUrl;
+  // The rate-limiter database (migration 1380): the suite keeps its windows in rate_limit_events and resets the store around every test, and the
+  // reset door (rl_reset) is an unfiltered DELETE, so any suite sharing its database wipes its windows mid-assertion and it wipes theirs
+  // (the rate-limiter-db reds of 2026-12-08; nine suites call the reset on the shared database). It shares no database.
+  const rl = `${dbName}_rl`;
+  const rlDb = await buildDatabase(adminUrl, rl, appPassword);
+  process.env.TEST_DATABASE_URL_RL = rlDb.appUrl;
+  process.env.TEST_SUPER_URL_RL = rlDb.superUrl;
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -388,6 +446,19 @@ export default async function setup(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.end();
   };
+}
+
+// vitest 5.0.5's reporter loses a global-setup throw: printing its stack crashes in vite's module-runner ("code.charCodeAt is not a
+// function") and the log shows only "No test files found" and that TypeError. The reason goes to stderr first, where no reporter can
+// swallow it; the throw still aborts the run and still carries the message where the reporter works.
+export default async function setup(): Promise<() => Promise<void>> {
+  try {
+    return await setupInner();
+  } catch (e) {
+    console.error('API test setup failed:', (e as Error)?.message ?? e);
+    throw e;
+  }
 }

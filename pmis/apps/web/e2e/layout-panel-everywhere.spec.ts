@@ -5,7 +5,7 @@ import { login } from './helpers';
 // The auditor reads the logs; the PM reads the warehouse. EN and AR.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`layout panel on the logs and the warehouse tables (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     for (const [url, id] of [['/audit', 'audit-log-layout'], ['/admin/logs/field-changes', 'field-changes-layout'], ['/warehouse', 'wh-item-table-layout']] as const) {
       await page.goto(url);

@@ -3,7 +3,7 @@ import { login } from './helpers';
 import path from 'node:path';
 
 // These specs drive the list grid; the site page opens on the Excel-like row by default (2026-11-08).
-test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('pmis.site.layout')) localStorage.setItem('pmis.site.layout', '"list"'); }); });
+test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('sham.site.layout')) localStorage.setItem('sham.site.layout', '"list"'); }); });
 
 // Run with: SHOTS=1 npx playwright test e2e/screenshots.spec.ts
 const OUT = path.resolve('../../design/screens/app');
@@ -11,7 +11,7 @@ test.skip(!process.env.SHOTS, 'screenshots are generated on demand');
 
 for (const [locale, theme] of [['en', 'light'], ['ar', 'dark']] as const) {
   test(`screens ${locale} ${theme}`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [locale, theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [locale, theme]);
     await page.goto('/login');
     await page.screenshot({ path: `${OUT}/login-${locale}-${theme}.png` });
     await login(page, 'pm');

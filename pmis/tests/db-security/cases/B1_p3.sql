@@ -131,12 +131,12 @@ UPDATE import_batches SET mode = 'draft' WHERE id = '{{BATCH_STREAM_TRI}}';
 -- @end
 
 -- @case P3-15
--- @title Alice reads what GSDN Workspace holds for a site through the comparison reader
+-- @title Alice reads what Sham PMIS holds for a site through the comparison reader
 -- @category p3-master-import
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied for function
-SELECT mi_pmis_row('{{SITE_BEN}}');
+SELECT mi_sham_row('{{SITE_BEN}}');
 -- @end
 
 -- @case P3-16

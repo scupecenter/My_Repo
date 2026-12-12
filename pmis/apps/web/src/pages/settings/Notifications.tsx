@@ -2,7 +2,7 @@ import { Lock } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useCatalogue, usePolicy, useSetPolicy } from '@/api/settings';
+import { useCatalogue, useNotificationsModule, usePolicy, useSaveNotificationsModule, useSetPolicy } from '@/api/settings';
 import type { NotificationPolicy, NotificationPolicyRow, NotificationThresholds } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -12,9 +12,49 @@ import { FieldErr } from './Calendar';
 import { QueryFallback } from '@/components/States';
 import { NotificationEscalationCard } from '@/components/NotificationEscalationCard';
 import { NotificationPersonalCard } from '@/components/NotificationPersonalCard';
+import { InlinePanel } from '@/components/InlinePanel';
+import { registerErrorMessage } from '@/lib/registerErrors';
+import { useMe } from '@/api/hooks';
+import { isAdmin } from '@/lib/perm';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
 const fromPolicy = (p: NotificationPolicy): Draft => ({ enabled: p.enabled, timezone: p.timezone, digest_hour: p.digest_hour, follow: p.work_days_follow_calendar, work_days: p.work_days, thresholds: { ...p.thresholds }, matrix: p.matrix.map((r) => ({ ...r, channels: { ...r.channels }, cells: r.cells.map((c) => ({ ...c })) })) });
+
+/** ENG-24 (3030): the unified notifications switch, off by default; while off nothing changes anywhere. System Admin only, a reason, a step-up and If-Match. */
+function NotificationsModuleCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const admin = isAdmin(useMe(true).data);
+  const m = useNotificationsModule();
+  const save = useSaveNotificationsModule();
+  const [open, setOpen] = useState(false);
+  const [enabled, setEnabled] = useState<boolean | null>(null);
+  if (!m.data) return <QueryFallback queries={[m]} testid="npm-loading" />;
+  const on = m.data.enabled;
+  return (
+    <section className="card space-y-3 p-4" data-testid="npm-module">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <h2 className="font-bold">{t('np.module_title')}</h2>
+          <p className="text-sm text-mute">{t('np.module_note')}</p>
+          <p className="mt-1 text-sm" data-testid="npm-state">{t(on ? 'np.module_on' : 'np.module_off')}</p>
+        </div>
+        {admin && <button className="btn" data-testid="npm-edit" onClick={() => { setEnabled(on); setOpen(true); save.reset(); }}>{t('common.edit')}</button>}
+      </div>
+      {open && enabled !== null && (
+        <InlinePanel testid="npm-panel" title={t('np.module_title')} onClose={() => setOpen(false)} busy={save.isPending} disabled={enabled === on}
+          error={save.isError ? registerErrorMessage(t, save.error) : null}
+          onSubmit={(reason) => save.mutate({ version: m.data.version, enabled, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); } })}>
+          <label className="flex items-center gap-2 text-sm font-semibold">
+            <input type="checkbox" data-testid="npm-enabled" checked={enabled} onChange={(e) => setEnabled(e.target.checked)} />
+            {t('np.module_enabled')}
+          </label>
+          <p className="text-xs text-mute">{t('np.module_help')}</p>
+        </InlinePanel>
+      )}
+    </section>
+  );
+}
 
 export function Notifications() {
   const { t, i18n } = useTranslation();
@@ -43,6 +83,7 @@ export function Notifications() {
   const matrixErrs = Object.entries(server).filter(([k]) => k.startsWith('/matrix'));
   return (
     <div className="space-y-4" data-testid="page-notifications">
+      <NotificationsModuleCard />
       <section className="card space-y-3 p-4">
         <label className="flex items-center gap-2 font-semibold"><input type="checkbox" data-testid="np-enabled" checked={d.enabled} onChange={(e) => set({ enabled: e.target.checked })} />{t('np.enabled')}</label>
         <p className="text-xs text-mute">{t('np.enabled_note')}</p>

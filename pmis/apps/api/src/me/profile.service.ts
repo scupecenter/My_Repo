@@ -150,44 +150,44 @@ const EMAIL_COLS = Prisma.sql`id::text AS id, old_email, new_email, status, requ
 export const PROFILE_MAIL = {
   verify: (code: string, until: string): Omit<MailMessage, 'to'> => ({
     category: 'email_change_verification',
-    subject: 'GSDN Workspace: confirm your new email address',
-    text: `You asked to use this address for your GSDN Workspace account. Open My profile in GSDN Workspace and enter this code: ${code}\n`
+    subject: 'Sham PMIS: confirm your new email address',
+    text: `You asked to use this address for your Sham PMIS account. Open My profile in Sham PMIS and enter this code: ${code}\n`
       + `It works once and expires at ${until}. If you did not ask for this, ignore this message.\n\n`
-      + `طلبت استخدام هذا البريد لحسابك في نظام GSDN Workspace. افتح "ملفي الشخصي" وأدخل الرمز: ${code}\nإن لم تطلب ذلك فتجاهل هذه الرسالة.`,
+      + `طلبت استخدام هذا البريد لحسابك في نظام Sham PMIS. افتح "ملفي الشخصي" وأدخل الرمز: ${code}\nإن لم تطلب ذلك فتجاهل هذه الرسالة.`,
   }),
   emailRequestedOld: (): Omit<MailMessage, 'to'> => ({
     category: 'security_notice',
-    subject: 'GSDN Workspace: a change of your sign-in email was requested',
-    text: 'Someone signed in to your GSDN Workspace account asked to change its sign-in email. An administrator must approve it. '
+    subject: 'Sham PMIS: a change of your sign-in email was requested',
+    text: 'Someone signed in to your Sham PMIS account asked to change its sign-in email. An administrator must approve it. '
       + 'If this was not you, change your password and tell an administrator.\n\n'
-      + 'طُلب تغيير بريد الدخول لحسابك في نظام GSDN Workspace، ويجب أن يوافق عليه مسؤول. إن لم تكن أنت فغيّر كلمة المرور وأبلغ المسؤول.',
+      + 'طُلب تغيير بريد الدخول لحسابك في نظام Sham PMIS، ويجب أن يوافق عليه مسؤول. إن لم تكن أنت فغيّر كلمة المرور وأبلغ المسؤول.',
   }),
   emailDecided: (approved: boolean): Omit<MailMessage, 'to'> => ({
     category: 'email_change_decided',
-    subject: approved ? 'GSDN Workspace: your sign-in email was changed' : 'GSDN Workspace: your email change was rejected',
+    subject: approved ? 'Sham PMIS: your sign-in email was changed' : 'Sham PMIS: your email change was rejected',
     text: (approved
-      ? 'The sign-in email of your GSDN Workspace account was changed after an administrator approved the request. Your sessions were signed out: sign in again with the new address. '
-      : 'An administrator rejected the request to change the sign-in email of your GSDN Workspace account; it stays as it was. ')
+      ? 'The sign-in email of your Sham PMIS account was changed after an administrator approved the request. Your sessions were signed out: sign in again with the new address. '
+      : 'An administrator rejected the request to change the sign-in email of your Sham PMIS account; it stays as it was. ')
       + 'See My profile for the details. If you did not ask for this, tell an administrator.\n\n'
       + (approved ? 'تم تغيير بريد الدخول لحسابك بعد موافقة المسؤول وتم إنهاء جلساتك، فسجّل الدخول من جديد بالعنوان الجديد.' : 'رفض المسؤول طلب تغيير بريد الدخول، ويبقى كما هو.'),
   }),
   phone: (what: 'requested' | 'approved' | 'rejected'): Omit<MailMessage, 'to'> => ({
     category: 'phone_change',
-    subject: what === 'requested' ? 'GSDN Workspace: a change of your sign-in phone was requested'
-      : what === 'approved' ? 'GSDN Workspace: your sign-in phone was changed' : 'GSDN Workspace: your phone change was rejected',
-    text: (what === 'requested' ? 'A change of the sign-in phone of your GSDN Workspace account was requested and waits for an administrator. '
-      : what === 'approved' ? 'The sign-in phone of your GSDN Workspace account was changed after an administrator approved the request. '
-        : 'An administrator rejected the request to change the sign-in phone of your GSDN Workspace account; it stays as it was. ')
+    subject: what === 'requested' ? 'Sham PMIS: a change of your sign-in phone was requested'
+      : what === 'approved' ? 'Sham PMIS: your sign-in phone was changed' : 'Sham PMIS: your phone change was rejected',
+    text: (what === 'requested' ? 'A change of the sign-in phone of your Sham PMIS account was requested and waits for an administrator. '
+      : what === 'approved' ? 'The sign-in phone of your Sham PMIS account was changed after an administrator approved the request. '
+        : 'An administrator rejected the request to change the sign-in phone of your Sham PMIS account; it stays as it was. ')
       + 'See My profile for the details. If you did not ask for this, change your password and tell an administrator.\n\n'
-      + 'تغيّرت حالة طلب تغيير هاتف الدخول لحسابك في نظام GSDN Workspace. راجع "ملفي الشخصي". إن لم تطلب ذلك فأبلغ المسؤول.',
+      + 'تغيّرت حالة طلب تغيير هاتف الدخول لحسابك في نظام Sham PMIS. راجع "ملفي الشخصي". إن لم تطلب ذلك فأبلغ المسؤول.',
   }),
   twoFactorOff: (byAdmin: boolean): Omit<MailMessage, 'to'> => ({
     category: 'security_notice',
-    subject: 'GSDN Workspace: two-factor sign-in was turned off',
-    text: (byAdmin ? 'An administrator turned two-factor sign-in off for your GSDN Workspace account. Your sessions were signed out. '
-      : 'Two-factor sign-in was turned off on your GSDN Workspace account from My profile. Your other sessions were signed out. ')
+    subject: 'Sham PMIS: two-factor sign-in was turned off',
+    text: (byAdmin ? 'An administrator turned two-factor sign-in off for your Sham PMIS account. Your sessions were signed out. '
+      : 'Two-factor sign-in was turned off on your Sham PMIS account from My profile. Your other sessions were signed out. ')
       + 'Your recovery codes no longer work. If you did not expect this, change your password and tell an administrator.\n\n'
-      + 'تم إيقاف التحقق بخطوتين لحسابك في نظام GSDN Workspace وإنهاء الجلسات الأخرى. إن لم تتوقع ذلك فغيّر كلمة المرور وأبلغ المسؤول.',
+      + 'تم إيقاف التحقق بخطوتين لحسابك في نظام Sham PMIS وإنهاء الجلسات الأخرى. إن لم تتوقع ذلك فغيّر كلمة المرور وأبلغ المسؤول.',
   }),
 };
 
@@ -200,7 +200,7 @@ export async function notifyByMail(mail: MailPort, syslog: SyslogService, to: (s
 
 /**
  * The self-service "My profile" page (contract 0.9.2, migration 0044). Every write goes through an idm_* / auth_totp_self_* function
- * (SECURITY DEFINER, owner pmis_identity_owner) that re-checks who acts; the API checks first so the answers are precise.
+ * (SECURITY DEFINER, owner sham_identity_owner) that re-checks who acts; the API checks first so the answers are precise.
  */
 @Injectable()
 export class ProfileService {
@@ -295,7 +295,7 @@ export class ProfileService {
     }
     // 0241: a personal appearance while the admin set one design for everyone (the database refuses it too). 0197: a sidebar-only change
     // stays allowed - the sidebar is not an appearance dimension.
-    if (body.ui_prefs != null && Object.keys(body.ui_prefs).some((k) => k !== 'sidebar') && !(await this.identity()).allow_user_choice) {
+    if (body.ui_prefs != null && Object.keys(body.ui_prefs).some((k) => k !== 'sidebar' && k !== 'connect') && !(await this.identity()).allow_user_choice) {
       throw new ProblemException(403, 'field_read_only', {
         detail: 'The administrator set one design for everyone, so you cannot choose your own appearance.',
         errors: [{ path: '/ui_prefs', code: 'appearance_choice_locked', message: 'The administrator does not allow a personal appearance.' }],
@@ -319,7 +319,7 @@ export class ProfileService {
 
   /** POST /me/password: the local password change (same rules as POST /auth/local/password), for a full session. */
   async changePassword(auth: AuthContext, raw: unknown): Promise<SessionBody> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365. Change your password there.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in. Change your password there.');
     return this.auth.changePassword(auth, raw);
   }
 
@@ -333,7 +333,7 @@ export class ProfileService {
    * 0058 (Q158): a one-time code is mailed to the new address (the user enters it on the profile), and the old address is told.
    */
   async requestEmailChange(auth: AuthContext, raw: unknown): Promise<EmailChangeDto> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365. Ask an administrator to change your email.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in. Ask an administrator to change your email.');
     const body = parse(emailRequestSchema, raw);
     const wait = await this.limiter.hit(`emailchange:${auth.user.id}`, EMAIL_CHANGE_LIMIT);
     if (wait) throw problems.rateLimited(wait);
@@ -410,7 +410,7 @@ export class ProfileService {
 
   /** POST /me/phone-change: the new phone (E.164) or null (remove it), with the password re-entered. An admin decides it. */
   async requestPhoneChange(auth: AuthContext, raw: unknown): Promise<PhoneChangeDto> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365. Ask an administrator to change your phone.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in. Ask an administrator to change your phone.');
     const body = parse(phoneRequestSchema, raw);
     const wait = await this.limiter.hit(`phonechange:${auth.user.id}`, PHONE_CHANGE_LIMIT);
     if (wait) throw problems.rateLimited(wait);
@@ -438,7 +438,7 @@ export class ProfileService {
 
   /** POST /me/two-factor/enrol/start: off now, local session, fresh step-up. No admin enrolment code: the live session is the proof. */
   async enrolStart(auth: AuthContext): Promise<Record<string, unknown>> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365, where two-factor is managed.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in, where two-factor is managed.');
     const tf = await this.twoFactor.state(auth.user.id);
     if (tf.required) throw new ProblemException(409, 'invalid_transition', { detail: 'Two-factor is already on for your account.' });
     await this.stepUp.require(auth);
@@ -451,7 +451,7 @@ export class ProfileService {
 
   /** POST /me/two-factor/enrol/confirm: the first code. Two-factor goes on (not enforced), recovery codes once, other sessions end. */
   async enrolConfirm(auth: AuthContext, raw: unknown): Promise<{ recovery_codes: string[]; two_factor: TwoFactorSelfDto; other_sessions_ended: number }> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365, where two-factor is managed.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in, where two-factor is managed.');
     const { code } = parse(confirmSchema, raw);
     const wait = await this.limiter.hit(`2fa:self:${auth.user.id}`, SELF_TWO_FACTOR_LIMIT);
     if (wait) throw problems.rateLimited(wait);
@@ -472,7 +472,7 @@ export class ProfileService {
    * before anything is counted. A wrong password or code counts toward the lock and is committed.
    */
   async disable(auth: AuthContext, raw: unknown): Promise<TwoFactorSelfDto> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365, where two-factor is managed.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in, where two-factor is managed.');
     const body = parse(disableSchema, raw);
     const tf = await this.twoFactor.state(auth.user.id);
     if (!tf.required || !tf.enrolled) throw new ProblemException(409, 'invalid_transition', { detail: 'Two-factor is not on for your account.' });

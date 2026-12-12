@@ -61,7 +61,7 @@ async function issueBatch(who: Actor, rows: number): Promise<{ id: string; tag: 
   issueSite ??= await makeSite(db, R, { prefix: 'ASY' });
   const dl = await downloadTemplate(who.api, 'TPL-ISSUES');
   const file = await fillTemplate(dl.buffer, Array.from({ length: rows }, () => ({
-    'Site ID': issueSite.code, 'Pending Issue': `Async issue ${TAG}-${++n}`, 'Issue Raised Date': day('2026-01-05'), 'Issue Status': 'Open', 'Issue Owner (Aljeel)': who.user.email,
+    'Site ID': issueSite.code, 'Pending Issue': `Async issue ${TAG}-${++n}`, 'Issue Raised Date': day('2026-01-05'), 'Issue Status': 'Open', 'Issue Owner (Sham)': who.user.email,
   })));
   const up = await uploadFile(who.api, file);
   expect(up.status).toBe(202);
@@ -440,7 +440,7 @@ async function masterFile(codes: string[]): Promise<Buffer> {
 const uploadMaster = async (api: Api, buf: Buffer): Promise<Record<string, any>> => {
   const t = api.raw('post', '/master-import/runs');
   if (api.csrf) t.set('X-CSRF-Token', api.csrf);
-  const r = await t.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  const r = await t.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
   expect(r.status).toBe(201);
   return r.body as Record<string, any>;
 };

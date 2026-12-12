@@ -68,6 +68,9 @@ const TEMPLATES = [
   { id: 'links-orphans', kind: 'link_orphans', params: { min_rows: 1 }, audience: { type: 'system_admin' }, link: '/admin/settings/alerts/rules',
     title_en: 'Broken register links: {{register}}', title_ar: 'روابط سجلات مكسورة: {{register}}',
     body_en: '{{count}} row(s) of {{register}} point to a record that no longer exists ({{field}}).', body_ar: '{{count}} صف في {{register}} يشير إلى سجل غير موجود ({{field}}).' },
+  { id: 'wiki-verification-due', kind: 'wiki_verification_due', params: { days_before: 14 }, audience: { type: 'system_admin' }, link: '/wiki',
+    title_en: 'Wiki page due for re-verification: {{page}}', title_ar: 'صفحة ويكي تحتاج إعادة تحقق: {{page}}',
+    body_en: '{{page}} is due for re-verification on {{due}} ({{days}} days left).', body_ar: '{{page}} تحتاج إعادة تحقق في {{due}} (متبقي {{days}} يوم).' },
 ] as const;
 
 @Injectable()
@@ -104,11 +107,13 @@ export class AlertRulesService {
           { kind: 'dlp_ending', params: ['days_before'] },
           { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] },
           { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] },
+          { kind: 'wiki_verification_due', params: ['days_before'] },
           { kind: 'stock_below_reorder', params: ['draft_pr'] },
           { kind: 'region_progress_drop', params: ['points', 'days'] },
           { kind: 'stuck_site', params: ['days'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
           { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
+          { kind: 'company_doc_expiry', params: ['type_code', 'days', 'repeat_weekly'] },
         ],
         kpis,
         audiences: ['system_admin', 'module'],

@@ -134,7 +134,7 @@ describe('dashboard share links: row-level security (1120)', () => {
     expect((await db.query("SELECT relrowsecurity FROM pg_class WHERE relname = 'dashboard_share_links'")).rows[0].relrowsecurity).toBe(true);
 
     // as the app role: no row without the token, the row with it, nothing for another token
-    await db.query('SET ROLE pmis_app');
+    await db.query('SET ROLE sham_app');
     try {
       expect((await db.query('SELECT count(*)::int AS n FROM dashboard_share_links')).rows[0].n).toBe(0);
       await db.query("SELECT set_config('app.dashboard_share_token', $1, false)", [token]);

@@ -6,7 +6,7 @@ import { login } from './helpers';
 // the api and component tests.
 for (const c of [{ locale: 'en', theme: 'light', suffix: 'en' }, { locale: 'ar', theme: 'dark', suffix: 'ar' }] as const) {
   test(`editing notice (${c.suffix})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await page.goto('/registers/procurement');
     await expect(page.getByTestId('saved-views')).toBeVisible();
@@ -27,7 +27,7 @@ for (const c of [{ locale: 'en', theme: 'light', suffix: 'en' }, { locale: 'ar',
 
   // Item 17 widened: the same notice in the task drawer (kind `task`). SB128 has B9 in entry, editable by the pm.
   test(`editing notice on a task (${c.suffix})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); localStorage.setItem('pmis.site.layout', '"list"'); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); localStorage.setItem('sham.site.layout', '"list"'); }, [c.locale, c.theme]);
     await login(page, 'pm');
     const site = '50000000-0000-4000-8000-000000000028';
     await page.goto(`/sites/${site}`);

@@ -18,7 +18,7 @@ const SCREENS: { path: string; page: string; to: string }[] = [
 ];
 
 async function login(page: Page, locale: 'en' | 'ar') {
-  await page.addInitScript((l) => localStorage.setItem('pmis.locale', l), locale);
+  await page.addInitScript((l) => localStorage.setItem('sham.locale', l), locale);
   await page.goto('/login');
   await page.getByTestId('login-identifier').fill('9001');
   await page.getByTestId('login-password').fill('Walk-Admin-Pass-2026');

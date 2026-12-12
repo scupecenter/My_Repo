@@ -11,8 +11,8 @@ import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
 import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
-import { useDashPrefs } from "@/lib/dashPrefs";
-import { DashViewMenu } from "@/components/DashViewMenu";
+import { DASH_DENSITIES, useDashPrefs, type DashDensity } from "@/lib/dashPrefs";
+import { LayoutPanel } from "@/components/LayoutPanel";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashPrintSettings } from "@/api/dashPrint";
 import { filterSummary } from "@/lib/dashPrint";
@@ -111,6 +111,7 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { LoadingSkeleton } from '@/components/States';
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -155,13 +156,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
   const { t, i18n } = useTranslation();
   if (!ex)
     return (
-      <p
-        className="text-mute"
-        role="status"
-        data-testid="dash-counters-loading"
-      >
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-counters-loading" height={206} />
     );
   const c = ex.counters;
   if (!c.available) {
@@ -290,9 +285,7 @@ function F13Panel({
   const { t } = useTranslation();
   if (!ex)
     return (
-      <p className="text-mute" role="status" data-testid="dash-f13-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-f13-loading" height={683} />
     );
   const rm = ex.risk_matrix;
   const dq = ex.data_quality;
@@ -602,7 +595,7 @@ export function Dashboard() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const me = useMe(true);
-  const { prefs: dashPrefs } = useDashPrefs();
+  const { prefs: dashPrefs, set: setDashPrefs, reset: resetDashPrefs } = useDashPrefs();
   const today = tripoliToday();
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
@@ -1348,7 +1341,20 @@ export function Dashboard() {
           />
         </label>
         <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
-        <DashViewMenu />
+        {/* the one Layout panel (decision of 2026-11-27): the dashboard's own look (density) lives here like on every other screen; still saved in this browser via useDashPrefs */}
+        <LayoutPanel
+          testid="dash-view"
+          display={{
+            density: { value: dashPrefs.density, options: DASH_DENSITIES, onChange: (v) => setDashPrefs({ density: v as DashDensity }) },
+            extra: (
+              <>
+                <p className="text-xs text-mute">{t("dashView.density_hint")}</p>
+                <p className="text-xs text-mute">{t("dashView.saved_here")}</p>
+              </>
+            ),
+            onReset: resetDashPrefs,
+          }}
+        />
         <button
           type="button"
           className="btn"
@@ -1563,9 +1569,7 @@ export function Dashboard() {
       )}
 
       {!d ? (
-        <p className="text-mute" role="status" data-testid="dash-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-loading" />
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
@@ -2793,7 +2797,7 @@ export function Dashboard() {
                               <h3 className="mb-1 text-sm font-semibold">{t("dash.issues.by_trend")}</h3>
                               <p className="mb-1 text-xs text-mute">{t("dash.issues.trend_hint")}</p>
                               {!issuesTrend.data ? (
-                                <p className="text-mute" role="status">{t("common.loading")}</p>
+                                <LoadingSkeleton rows={3} />
                               ) : issuesTrend.data.items.length === 0 ? (
                                 <p className="text-mute" data-testid="dash-issues-trend-empty">{t("dash.issues.trend_empty")}</p>
                               ) : (
@@ -3074,9 +3078,7 @@ function RegionHealthCard({ d }: { d: Dash }) {
           <SitesTreemapBody d={d} />
         </div>
       ) : !q.data ? (
-        <p className="text-mute" role="status" data-testid="dash-region-health-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-region-health-loading" height={144} />
       ) : (
         <>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

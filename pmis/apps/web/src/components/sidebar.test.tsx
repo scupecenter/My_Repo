@@ -25,10 +25,10 @@ describe('Sidebar tree (N1-N12)', () => {
     await u.click(screen.getByTestId('nav-collapse-all'));
     expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-group-toggle-registers')).toHaveAttribute('aria-expanded', 'false');
-    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toContain('registers');
+    expect(JSON.parse(localStorage.getItem('sham.nav.collapsed') ?? '[]')).toContain('registers');
     await u.click(screen.getByTestId('nav-expand-all'));
     expect(await screen.findByTestId('nav-warehouse')).toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toEqual([]);
+    expect(JSON.parse(localStorage.getItem('sham.nav.collapsed') ?? '[]')).toEqual([]);
   });
 
   it('collapses a group and remembers it after a reload', async () => {
@@ -37,7 +37,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-warehouse');
     await u.click(screen.getByTestId('nav-group-toggle-registers'));
     expect(screen.queryByTestId('nav-warehouse')).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('pmis.nav.collapsed') ?? '[]')).toEqual(['registers']);
+    expect(JSON.parse(localStorage.getItem('sham.nav.collapsed') ?? '[]')).toEqual(['registers']);
     cleanup();
     app();
     await screen.findByTestId('nav-my_work');
@@ -57,7 +57,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(side).toHaveAttribute('data-auto', 'true');
     expect(side).toHaveStyle({ width: '56px' });
     expect(screen.queryByTestId('sidebar-pin')).not.toBeInTheDocument();
-    expect(JSON.parse(localStorage.getItem('pmis.nav.auto') ?? 'false')).toBe(true);
+    expect(JSON.parse(localStorage.getItem('sham.nav.auto') ?? 'false')).toBe(true);
     await u.hover(side);
     expect(await screen.findByTestId('sidebar-pin')).toHaveAttribute('aria-pressed', 'false');
     expect(side).not.toHaveStyle({ width: '56px' });
@@ -74,7 +74,7 @@ describe('Sidebar tree (N1-N12)', () => {
 
   it('auto-hide opens and closes with Ctrl+B and Escape (no hover needed), and not while typing in a field', async () => {
     const u = userEvent.setup();
-    localStorage.setItem('pmis.nav.auto', 'true');
+    localStorage.setItem('sham.nav.auto', 'true');
     app();
     await screen.findByTestId('nav-my_work');
     const side = screen.getByTestId('sidebar');
@@ -152,7 +152,7 @@ describe('Sidebar tree (N1-N12)', () => {
   it('keeps working when localStorage is blocked', async () => {
     const u = userEvent.setup();
     const real = { get: Storage.prototype.getItem, set: Storage.prototype.setItem };
-    const deny = (k: string) => { if (k.startsWith('pmis.nav')) throw new Error('denied'); };
+    const deny = (k: string) => { if (k.startsWith('sham.nav')) throw new Error('denied'); };
     vi.spyOn(Storage.prototype, 'getItem').mockImplementation(function (this: Storage, k: string) { deny(k); return real.get.call(this, k); });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(function (this: Storage, k: string, v: string) { deny(k); real.set.call(this, k, v); });
     try {
@@ -173,7 +173,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(order()).toEqual(['nav-fav-approvals', 'nav-fav-messages']);
     await u.click(screen.getByTestId('fav-up-messages'));
     expect(order()).toEqual(['nav-fav-messages', 'nav-fav-approvals']);
-    expect(JSON.parse(localStorage.getItem('pmis.nav.favs') ?? '[]')).toEqual(['messages', 'approvals']);
+    expect(JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]')).toEqual(['messages', 'approvals']);
     cleanup();
     app();
     await screen.findByTestId('nav-fav-messages');
@@ -183,7 +183,7 @@ describe('Sidebar tree (N1-N12)', () => {
   });
 
   it('never shows a favourite the server nav does not allow', async () => {
-    localStorage.setItem('pmis.nav.favs', JSON.stringify(['warehouse', 'nope']));
+    localStorage.setItem('sham.nav.favs', JSON.stringify(['warehouse', 'nope']));
     cleanup();
     await signIn('engineer');
     app();
@@ -218,12 +218,12 @@ describe('Sidebar tree (N1-N12)', () => {
 
   it('dedupes Recent by path and cleans doubled keys out of storage', async () => {
     const u = userEvent.setup();
-    localStorage.setItem('pmis.nav.recent', JSON.stringify(['dashboard', 'dashboard', 'approvals']));
+    localStorage.setItem('sham.nav.recent', JSON.stringify(['dashboard', 'dashboard', 'approvals']));
     app();
     await screen.findByTestId('nav-recent-dashboard');
     expect(screen.getAllByTestId('nav-recent-dashboard')).toHaveLength(1);
     await u.click(screen.getByTestId('nav-approvals'));
-    await waitFor(() => expect(JSON.parse(localStorage.getItem('pmis.nav.recent') ?? '[]')).toEqual(['approvals', 'my_work', 'dashboard']));
+    await waitFor(() => expect(JSON.parse(localStorage.getItem('sham.nav.recent') ?? '[]')).toEqual(['approvals', 'my_work', 'dashboard']));
   });
 
   it('lists recent items without the current page', async () => {
@@ -245,7 +245,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect([...sub.querySelectorAll('a')].map((a) => a.getAttribute('data-testid'))).toEqual(SUBMENU_TESTIDS);
     expect(screen.getByTestId('nav-group-site_register')).not.toContainElement(screen.getByTestId('nav-dismantle'));
     const regs = [...screen.getByTestId('nav-group-registers').querySelectorAll('a')].filter((a) => !a.getAttribute('data-testid')?.startsWith('nav-group-open-')).map((a) => a.getAttribute('data-testid'));
-    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'warranty_dlp', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`));
+    expect(regs).toEqual(['dismantle', 'procurement', 'gecol', 'hlc', 'permits_hse', 'incidents', 'lessons_learned', 'invoices', 'deliverables', 'tools_equipment', 'contract_boq', 'acceptance_tests', 'warranty_dlp', 'tenders', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness', 'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'finance_hub', 'financial_advances'].map((k) => `nav-${k}`));
     expect(screen.getByTestId('nav-change_control')).toHaveTextContent('Change Control Log');
   });
 
@@ -332,7 +332,7 @@ describe('Sidebar tree (N1-N12)', () => {
     await screen.findByTestId('nav-site-master-menus');
     await u.click(screen.getByTestId('nav-sites-toggle'));
     expect(screen.queryByTestId('nav-site-master-menus')).not.toBeInTheDocument();
-    expect(localStorage.getItem('pmis.nav.sites_open')).toBe('false');
+    expect(localStorage.getItem('sham.nav.sites_open')).toBe('false');
   });
 
   it('resizes with the keyboard inside min and max, and saves the width', async () => {
@@ -348,7 +348,7 @@ describe('Sidebar tree (N1-N12)', () => {
     expect(sep).toHaveAttribute('aria-valuenow', '400');
     fireEvent.keyDown(sep, { key: 'Home' });
     expect(sep).toHaveAttribute('aria-valuenow', '200');
-    expect(localStorage.getItem('pmis.nav.width')).toBe('200');
+    expect(localStorage.getItem('sham.nav.width')).toBe('200');
   });
 
   it('goes icon-only with accessible names, and back', async () => {
@@ -426,7 +426,7 @@ describe('the personal sidebar (0197)', () => {
     expect(ids.indexOf('nav-inbox')).toBeLessThan(ids.indexOf('nav-my_work'));
     expect(await screen.findByTestId('nav-fav-approvals')).toBeInTheDocument();
     // the server list won over the browser cache
-    expect(JSON.parse(localStorage.getItem('pmis.nav.favs') ?? '[]')).toEqual(['approvals']);
+    expect(JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]')).toEqual(['approvals']);
   });
 
   it('badge style dot: a dot instead of the number', async () => {
@@ -439,7 +439,7 @@ describe('the personal sidebar (0197)', () => {
   });
 
   it('the browser-only favourites move into the profile once', async () => {
-    localStorage.setItem('pmis.nav.favs', JSON.stringify(['warehouse']));
+    localStorage.setItem('sham.nav.favs', JSON.stringify(['warehouse']));
     app();
     await screen.findByTestId('nav-fav-warehouse');
     await waitFor(() => {

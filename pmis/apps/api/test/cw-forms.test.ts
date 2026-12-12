@@ -21,7 +21,7 @@ let admin: Actor;
 let flow: DocFlow;
 const R = 3; // WM: the other documents suites use regions 4 to 7
 const TAG = `CW${Date.now() % 100000}`;
-const DN_HTML = readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', 'GSDN_CW_DN.tpl.html'), 'utf8');
+const DN_HTML = readFileSync(join(__dirname, '..', '..', '..', 'design', 'forms', 'templates', 'PMIS_CW_DN.tpl.html'), 'utf8');
 const RN_HTML = '<html><body><h1>RN {{doc.ref_no}}</h1><p>{{warehouse.name}}</p>{{#each lines}}{{no}} {{description}} {{qty}};{{/each}}'
   + '<p>{{rn.reason_other}}</p><p>{{signatories.applicant.name}}</p></body></html>';
 const PAC_HTML = '<html><body><h1>PAC {{doc.ref_no}}</h1><p>{{pac.dlp_start}} {{pac.dlp_expiry}} {{pac.dlp_duration}}</p>'

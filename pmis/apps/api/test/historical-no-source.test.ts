@@ -71,7 +71,7 @@ async function masterFile(masterRows: Record<string, Cell>[], sheets: Sheet[]): 
 const uploadMaster = (api: Api, buf: Buffer): request.Test => {
   const r = api.raw('post', '/master-import/runs');
   if (api.csrf) r.set('X-CSRF-Token', api.csrf);
-  return r.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return r.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const openWaiver = async (a: Actor) => {
   const r = await a.api.call('put', '/settings/historical-waiver', { open: true, cutoff_date: '2026-06-30', reason: 'Open for the historical load' });
@@ -247,7 +247,7 @@ describe('0126: N/A "historical load: no source" where the site moved past the t
     try {
       const b = (await q<{ id: string }>(db, `INSERT INTO import_batches (template_version_id, source, file_name, file_sha256, status, uploaded_by, register_key, mode,
           historical_load, historical_cutoff, historical_reason, historical_marked_by, historical_marked_at, historical_direct_approve, closed_at)
-        VALUES ($1, 'master_import', 'GSDN_Site_Master.xlsx', repeat('e', 64), 'approved', $2, 'acquisition', 'submit', true, '2026-06-30', $3, $2, now(), true, now()) RETURNING id::text AS id`,
+        VALUES ($1, 'master_import', 'PMIS_Site_Master.xlsx', repeat('e', 64), 'approved', $2, 'acquisition', 'submit', true, '2026-06-30', $3, $2, now(), true, now()) RETURNING id::text AS id`,
         [tv, admin.user.id, REASON]))[0]!.id;
       await db.query(`UPDATE task_instances t SET historical_direct_approved = true, historical_direct_batch_id = $2, historical_direct_approved_at = now()
         FROM task_definitions td WHERE td.id = t.task_def_id AND td.code = 'B1' AND t.site_id = $1`, [hist.id, b]);
@@ -330,7 +330,7 @@ describe('0126: N/A "historical load: no source" where the site moved past the t
     const t = (await q<{ id: string }>(db, `SELECT t.id::text AS id FROM task_instances t WHERE t.state = 'open' AND NOT t.historical_no_source LIMIT 1`))[0]!.id;
     await db.query('BEGIN');
     try {
-      await db.query('SET LOCAL ROLE pmis_definer');
+      await db.query('SET LOCAL ROLE sham_definer');
       await expect(db.query(`UPDATE task_instances SET state = 'na', is_na = true, historical_no_source = true, historical_no_source_at = now() WHERE id = $1`, [t]))
         .rejects.toThrow(/written only by GSDN Workspace/);
     } finally {

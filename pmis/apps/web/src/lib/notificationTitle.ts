@@ -87,6 +87,7 @@ const EXACT: Record<string, string> = {
 
 const PATTERNS: [RegExp, string][] = [
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
+  [/^Marketplace: (.+)$/, 'p_marketplace'],
   [/^Escalated: (.+)$/, 'p_escalation_notice'],
   [/^Reminder: (.+)$/, 'p_reminder'],
   [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
@@ -99,6 +100,8 @@ const PATTERNS: [RegExp, string][] = [
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
   [/^A field trip request needs attention: (.+)$/, 'p_field_trip_needs_attention'],
+  [/^Updated: (.+)$/, 'p_meeting_updated'],
+  [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {

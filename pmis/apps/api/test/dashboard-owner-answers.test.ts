@@ -242,7 +242,7 @@ describe('Q122: delay attribution periods', () => {
   });
 
   it('the reviewer (L2 holder) proposes a period; another viewer may not; the panel says who may', async () => {
-    expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_edit: true, can_propose: true, items: [], parties: ['gecol', 'hlc', 'client', 'contractor', 'external', 'aljeel'] });
+    expect((await periods(reviewer, t1b8)).body).toMatchObject({ can_edit: true, can_propose: true, items: [], parties: ['gecol', 'hlc', 'client', 'contractor', 'external', 'sham'] });
     expect((await periods(tripoli, t1b8)).body).toMatchObject({ can_edit: false, can_propose: false });
     const body = { from_date: await ago(db, 20), to_date: await ago(db, 11), party: 'gecol', reason: 'no power from GECOL' };
     expect((await addPeriod(tripoli, t1b8, body)).status).toBe(403);
@@ -434,7 +434,7 @@ describe('Q127: Excel export', () => {
     const res = await download(exporter, '');
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/spreadsheetml\.sheet/);
-    expect(res.headers['content-disposition']).toMatch(/GSDN_Dashboard_\d{4}-\d{2}-\d{2}\.xlsx/);
+    expect(res.headers['content-disposition']).toMatch(/PMIS_Dashboard_\d{4}-\d{2}-\d{2}\.xlsx/);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(res.body as unknown as ExcelJS.Buffer);
     const ws = wb.getWorksheet('Project Overview')!; // 0059 (Q187): the sheet Dashboard became Project Overview

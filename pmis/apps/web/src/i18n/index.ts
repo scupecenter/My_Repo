@@ -5,7 +5,7 @@ import ar from './ar.json';
 import { withArabicPlurals } from './arPlurals';
 
 export type Locale = 'en' | 'ar';
-const saved = (): Locale => (localStorage.getItem('pmis.locale') === 'ar' ? 'ar' : 'en');
+const saved = (): Locale => (localStorage.getItem('sham.locale') === 'ar' ? 'ar' : 'en');
 
 void i18n.use(initReactI18next).init({
   resources: { en: { translation: en }, ar: { translation: withArabicPlurals(ar) } },
@@ -14,13 +14,13 @@ void i18n.use(initReactI18next).init({
 
 /** Sets lang + dir on <html>; logical CSS does the rest. */
 export function applyLocale(l: Locale) {
-  localStorage.setItem('pmis.locale', l);
+  localStorage.setItem('sham.locale', l);
   document.documentElement.lang = l;
   document.documentElement.dir = l === 'ar' ? 'rtl' : 'ltr';
   void i18n.changeLanguage(l);
 }
 /** N-009: "follow my device". A choice of this browser only (localStorage), so the saved light or dark of the profile is not touched; it follows prefers-color-scheme. */
-const FOLLOW_KEY = 'pmis.theme.system';
+const FOLLOW_KEY = 'sham.theme.system';
 const deviceDark = () => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(prefers-color-scheme: dark)').matches;
 export const themeFollowsDevice = (): boolean => localStorage.getItem(FOLLOW_KEY) === '1';
 const paint = (t: 'light' | 'dark') => {
@@ -29,12 +29,12 @@ const paint = (t: 'light' | 'dark') => {
 };
 export function setThemeFollowsDevice(on: boolean) {
   if (on) localStorage.setItem(FOLLOW_KEY, '1'); else localStorage.removeItem(FOLLOW_KEY);
-  if (on) { const t = deviceDark() ? 'dark' : 'light'; localStorage.setItem('pmis.theme', t); paint(t); }
+  if (on) { const t = deviceDark() ? 'dark' : 'light'; localStorage.setItem('sham.theme', t); paint(t); }
 }
 /** An explicit light or dark choice (top-bar button, profile) ends the following. */
 export function applyTheme(t: 'light' | 'dark') {
   localStorage.removeItem(FOLLOW_KEY);
-  localStorage.setItem('pmis.theme', t);
+  localStorage.setItem('sham.theme', t);
   paint(t);
 }
 if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
@@ -42,5 +42,5 @@ if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
   if (themeFollowsDevice()) setThemeFollowsDevice(true);
 }
 export const currentLocale = (): Locale => (i18n.language === 'ar' ? 'ar' : 'en');
-export const currentTheme = (): 'light' | 'dark' => (themeFollowsDevice() ? (deviceDark() ? 'dark' : 'light') : localStorage.getItem('pmis.theme') === 'dark' ? 'dark' : 'light');
+export const currentTheme = (): 'light' | 'dark' => (themeFollowsDevice() ? (deviceDark() ? 'dark' : 'light') : localStorage.getItem('sham.theme') === 'dark' ? 'dark' : 'light');
 export default i18n;

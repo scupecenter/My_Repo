@@ -17,7 +17,7 @@ describe('table text alignment: end', () => {
     expect(within(panel).getByTestId('display-align-center')).toBeInTheDocument();
     await u.click(within(panel).getByTestId('display-align-end'));
     expect(screen.getByTestId('sites-list-card')).toHaveAttribute('data-talign', 'end');
-    const saved = Object.keys(localStorage).find((k) => k.startsWith('pmis.table.sites.'));
+    const saved = Object.keys(localStorage).find((k) => k.startsWith('sham.table.sites.'));
     expect(JSON.parse(localStorage.getItem(saved!)!)).toMatchObject({ display: { align: 'end' } });
   }, 30_000);
 });

@@ -1,5 +1,5 @@
 -- Migration 0062 (P4a, owner answers 2026-11-04 Q103, Q108, Q113, Q225): the typed projections that the gates, the delay and the dashboard read are
--- written only by the approval feeds (owner pmis_definer). The application role cannot forge a suspension, a resumption, a site change or an As-Built
+-- written only by the approval feeds (owner sham_definer). The application role cannot forge a suspension, a resumption, a site change or an As-Built
 -- part, cannot run a feed itself, and cannot edit a rule-affecting site field directly.
 
 -- @case P4A-01

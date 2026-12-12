@@ -4,7 +4,7 @@ import { login } from './helpers';
 // Inbox priority (item 6): EN and AR. Priority items come first, carry a chip, and the filter keeps only them.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`inbox: priority first and the priority-only filter (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/inbox');
     await expect(page.getByTestId('page-inbox')).toBeVisible();

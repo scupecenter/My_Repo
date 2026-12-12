@@ -18,7 +18,7 @@
 
 ## 2. من يستخدم النظام
 
-- **موظفو الجيل (Company) فقط** يدخلون النظام عبر Microsoft 365. **المقاولون والموردون وGECOL وHLC لا يدخلون أبداً**؛ الموظفون يُدخلون بياناتهم ويرفعون مستنداتهم نيابة عنهم، وتُظهر كل مهمة الجهة الخارجية المسؤولة (مثل A&T Global) حتى يُنسب التأخير بصورة صحيحة. (owner-answers-2026-11-04.md)
+- **موظفو شام (Company) فقط** يدخلون النظام عبر Microsoft 365. **المقاولون والموردون وGECOL وHLC لا يدخلون أبداً**؛ الموظفون يُدخلون بياناتهم ويرفعون مستنداتهم نيابة عنهم، وتُظهر كل مهمة الجهة الخارجية المسؤولة (مثل A&T Global) حتى يُنسب التأخير بصورة صحيحة. (owner-answers-2026-11-04.md)
 - **الأدوار الرئيسية الستة:** Project Manager، وRF & Design / Acquisition Team Lead، وCW Team Lead، وTE Team Lead، وInventory Supervisor، وProject Support. (owner-answers-2026-11-04.md)
 - **الأدوار الفرعية** (بيانات أولية قابلة للتعديل من الواجهة): RF Engineer وMW Engineer وAcquisition Team تحت RF & Design؛ Power Engineer وGECOL Power Team وHLC Fiber Team وSite Engineers (CW) تحت CW TL؛ Site Engineers (TE) وHOTO Engineer تحت TE TL؛ Project Procurement Team تحت Project Support. *ملاحظة: المصدر يذكر «9 أدوار فرعية» لكن القائمة المكتوبة فيه تحوي 10 أسماء؛ العدد النهائي يُؤكَّد لاحقاً.* (owner-answers-2026-11-04.md)
 - **مشرفو Company الميدانيون (AAT SE)** يشرفون فقط، وخطوات تركيب TE حتى On-Air مسؤولية مورد TE (A&T Global). (owner-answers-2026-11-04.md)

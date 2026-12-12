@@ -4,7 +4,7 @@ import { login } from './helpers';
 // Pinned and recent records in the sidebar (item 5): EN and AR. Open a site, pin it, go elsewhere: it is in the sidebar and opens again.
 for (const c of [{ locale: 'en' }, { locale: 'ar' }] as const) {
   test(`records: a pinned and a recent site show in the sidebar (${c.locale})`, async ({ page }) => {
-    await page.addInitScript((l) => { localStorage.setItem('pmis.locale', l); }, c.locale);
+    await page.addInitScript((l) => { localStorage.setItem('sham.locale', l); }, c.locale);
     await login(page, 'pm');
     await page.goto('/sites');
     await page.locator('[data-testid^="site-row-"]').first().click();
