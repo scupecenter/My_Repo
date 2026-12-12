@@ -44953,7 +44953,7 @@ components:
           type: object
           required: [green, amber]
           properties:
-            green: {type: number, description: 'Green from this score (setting `dashboard.health_bands`, default 85).'}
+            green: {type: number, description: 'Green from this score (the health_score context of the one thresholds store (rag.thresholds), default 85).'}
             amber: {type: number, description: 'Amber from this score, red below (default 70).'}
         score: {type: [number, 'null'], minimum: 0, maximum: 100}
         band: {type: [string, 'null'], enum: [green, amber, red, null]}

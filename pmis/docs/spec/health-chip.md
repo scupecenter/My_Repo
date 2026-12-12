@@ -23,9 +23,11 @@ its health slice.
   rollup weighted by their sites (null when no region has a score).
 - `computed_at` — when the rollup figures were read.
 
-The bands are the configurable HealthBands setting (migration 0574,
-`dashboard.health_bands`, green 85 / amber 70 by default), carried inside the
-payload as `bands`. No colour is ever hardcoded in a chip
+The bands are the `health_score` context of the one thresholds store
+(`rag.thresholds`, Settings > RAG thresholds, #1944; green 85 / amber 70 by
+default, carried over from the old HealthBands setting), read resolved and
+carried inside the payload as `bands`. Until #1944 lands, the rollup's own
+bands stand — the same numbers the context carries over. No colour is ever hardcoded in a chip
 (`lib/healthBands.ts`: `bandForScore`, `HEALTH_BAND_TONE` — the same tones
 as the dashboard card).
 
