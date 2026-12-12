@@ -22,7 +22,9 @@ END $$;
 CREATE OR REPLACE FUNCTION inbound_require_receive() RETURNS void
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'inbound_receive' THEN
+  -- The verified context only (app_ctx), never app_ctx_get: its legacy path honours a plain app.job_name
+  -- setting for migration/superuser sessions, and a plain setting must not stand in for the signed context.
+  IF (public.app_ctx() ->> 'job') IS DISTINCT FROM 'inbound_receive' THEN
     RAISE EXCEPTION 'inbound receive: a verified inbound_receive job context is required' USING ERRCODE = 'insufficient_privilege';
   END IF;
 END;
