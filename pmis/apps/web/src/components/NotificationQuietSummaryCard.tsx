@@ -5,7 +5,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
-/** Settings > Alerts: the quiet-time summary and the channel digest (contract 0.15.9647). Both off by default. Audited, reason required. */
+/** Settings > Alerts: the quiet-time summary and the channel digest (contract 0.15.9652). Both off by default. Audited, reason required. */
 export function NotificationQuietSummaryCard() {
   const q = useNotificationQuietSummary();
   if (!q.data) return <QueryFallback queries={[q]} testid="qs-loading" />;

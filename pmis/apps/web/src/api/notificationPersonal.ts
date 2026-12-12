@@ -13,7 +13,7 @@ export interface NotificationPrefs {
   version: number; digest_frequency?: DigestFrequency; digest_hour?: number | null; digest_weekday?: number | null; types: NotificationTypePref[]; dnd: NotificationDnd; snooze_until: string | null; quiet_now: boolean;
   /** 0.15.4039: the messenger channels this person does not want on their own phone, and the channels the organisation sends to the recipient on. */
   channel_optout?: PersonalChannel[]; recipient_channels?: PersonalChannel[];
-  /** 0.15.9630: admin-defined channels, extra personal-choice columns. */
+  /** 0.15.9651: admin-defined channels, extra personal-choice columns. */
   custom_channels?: CustomChannelPref[];
   org: { allow_personal: boolean; allow_dnd: boolean; dedupe_minutes: number };
 }
@@ -63,7 +63,7 @@ export const useSetNotificationPersonalSettings = () => {
   });
 };
 
-/** Contract 0.15.9647: the quiet-time summary and the channel digest (System Admin, audited, both off by default). */
+/** Contract 0.15.9652: the quiet-time summary and the channel digest (System Admin, audited, both off by default). */
 export interface NotificationQuietSummary { version: number; quiet_summary: boolean; channel_digest: boolean; channel_digest_hour?: number; channel_digest_weekday?: number; channel_digest_channels?: string[] }
 export const useNotificationQuietSummary = () => useQuery({ queryKey: ['notificationQuietSummary'], queryFn: () => api.get<NotificationQuietSummary>('/admin/notification-quiet-summary') });
 export const useSetNotificationQuietSummary = () => {
@@ -74,7 +74,7 @@ export const useSetNotificationQuietSummary = () => {
   });
 };
 
-/** Contract 0.15.1010: notify-only escalation steps (System Admin, audited); 0.15.9647 adds per-step channels/method and quiet-hours respect (defaults off). */
+/** Contract 0.15.1010: notify-only escalation steps (System Admin, audited); 0.15.9652 adds per-step channels/method and quiet-hours respect (defaults off). */
 export interface EscalationStep { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number; channels?: string[]; method?: 'in_app_only' | 'in_app_and_channels'; respect_quiet_hours?: boolean; quiet_hours_action?: 'defer' | 'in_app_only' }
 export interface NotificationEscalation { version: number; steps: EscalationStep[] }
 export const useNotificationEscalation = () => useQuery({ queryKey: ['notificationEscalation'], queryFn: () => api.get<NotificationEscalation>('/admin/notification-escalation') });

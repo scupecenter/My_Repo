@@ -328,7 +328,7 @@ describe("send to the recipient (contract 0.15.4039)", () => {
     }
   });
 });
-describe("quiet-time summary and channel digest (contract 0.15.9647, one store 4038/4039/9630)", () => {
+describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4038/4039/9651)", () => {
   const WA = { secret: "T".repeat(30), sender: "1234567890" };
   const qs = async (over: Record<string, unknown>) => {
     const g = await admin.call("get", "/admin/notification-quiet-summary");
@@ -426,7 +426,7 @@ describe("quiet-time summary and channel digest (contract 0.15.9647, one store 4
   });
 });
 
-describe("personal digest schedule and escalation steps (migration 9647)", () => {
+describe("personal digest schedule and escalation steps (migration 9652)", () => {
   it("digest hour/weekday are personal, null means the organisation policy, and due-for honours them", async () => {
     const u = await makeUser(db, { status: "active" });
     const api = await loggedIn(app, u);

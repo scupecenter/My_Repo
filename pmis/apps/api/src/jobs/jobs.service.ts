@@ -219,7 +219,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
       // 1008 (FINAL-T5 b): notify-only escalation of unread notices (setting notifications.escalation, empty by default); same lock and transaction
       const esc = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_escalation_tick() AS n`)[0]?.n ?? 0;
       if (esc > 0) counts = { ...counts, escalation: Number(esc) };
-      // 9647: the quiet-time summary and the channel digest (setting notifications.quiet_summary, both off by default); same lock and transaction
+      // 9652: the quiet-time summary and the channel digest (setting notifications.quiet_summary, both off by default); same lock and transaction
       const quiet = (await tx.$queryRaw<{ n: number }[]>`SELECT notif_quiet_tick() AS n`)[0]?.n ?? 0;
       if (quiet > 0) counts = { ...counts, quietSummary: Number(quiet) };
       due = (await tx.$queryRaw<{ d: boolean }[]>`SELECT notif_digest_due() AS d`)[0]?.d === true;

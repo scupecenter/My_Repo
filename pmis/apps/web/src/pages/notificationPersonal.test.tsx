@@ -18,7 +18,7 @@ describe('Profile > Notifications (personal layer)', () => {
       const sec1 = await screen.findByTestId('npp-ch-security_alert-email', {}, { timeout: 10000 });
       expect((sec1 as HTMLInputElement).checked).toBe(true);
       expect((sec1 as HTMLInputElement).disabled).toBe(true);
-      // every channel has its own column (9630), and a mandatory type is locked on all of them
+      // every channel has its own column (9651), and a mandatory type is locked on all of them
       for (const ch of ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat']) {
         const box = screen.getByTestId(`npp-ch-security_alert-${ch}`) as HTMLInputElement;
         expect(box.checked).toBe(true);
@@ -53,7 +53,7 @@ describe('Profile > Notifications (personal layer)', () => {
     }, 45_000);
   }
 
-  it('a per-type choice on a channel beyond bell/e-mail is saved and read back (9630)', async () => {
+  it('a per-type choice on a channel beyond bell/e-mail is saved and read back (9651)', async () => {
     await signIn('pm');
     const user = userEvent.setup();
     renderApp(<App />, { route: '/profile', locale: 'en' });

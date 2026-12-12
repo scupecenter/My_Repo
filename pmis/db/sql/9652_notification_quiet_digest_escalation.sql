@@ -1,8 +1,8 @@
--- 9647_notification_quiet_digest_escalation (contract 0.15.9647): the quiet-time summary, the channel
+-- 9652_notification_quiet_digest_escalation (contract 0.15.9652): the quiet-time summary, the channel
 -- digest with a personal digest schedule, and per-step escalation channel/method with quiet-hours
 -- respect, on the ONE channel store of this carrier (4038 outbound_channels, 4039 to-recipient,
--- 9630 personal per-type choices). No second channel table, no second personal-choice store.
--- Mirror: db/sql/9647_notification_quiet_digest_escalation.sql (kept byte-identical).
+-- 9651 personal per-type choices). No second channel table, no second personal-choice store.
+-- Mirror: db/sql/9652_notification_quiet_digest_escalation.sql (kept byte-identical).
 --
 -- Everything is OFF by default and nothing is activated: the setting notifications.quiet_summary is
 -- {"version": 0, "quiet_summary": false, "channel_digest": false} (admin door, reason, If-Match,
@@ -15,7 +15,7 @@
 -- When quiet time has ended and a person has 2 or more held notices to their own number (4039), the
 -- hourly tick marks those deliveries blocked and writes ONE in-app quiet_summary notice (count by
 -- type, link to the bell) that also goes to the person's own channels through the same checks
--- (master switch, channel on, to_recipient on, valid profile phone, no opt-out, the 9630 personal
+-- (master switch, channel on, to_recipient on, valid profile phone, no opt-out, the 9651 personal
 -- choice). A person with no channel gets the same summary for 2 or more unread bell notices that
 -- arrived in their quiet time. Mandatory kinds are never held, counted or merged; shared
 -- destinations are untouched; the originals stay readable.
@@ -23,7 +23,7 @@
 -- go to the person's own channels once, at the person's digest hour (and weekday for weekly), else
 -- the admin hour/weekday, else the policy digest hour. The admin channel list is honoured for the
 -- own-number channels (whatsapp/sms, the 4039 store); telegram stays an organisation destination and
--- web_push stays governed by push_due and the 9630 choice.
+-- web_push stays governed by push_due and the 9651 choice.
 -- ESCALATION (1008, extended in place). A step may carry channels (in_app, sms, whatsapp, telegram,
 -- web_push, webhook, chat, custom_*; stored as chosen), method (in_app_only default, or
 -- in_app_and_channels: the escalation notice also goes to the recipient's own whatsapp/sms when the
@@ -42,7 +42,7 @@ ALTER TABLE notification_user_prefs ADD CONSTRAINT notification_user_prefs_chann
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('notifications.quiet_summary', '{"version": 0, "quiet_summary": false, "channel_digest": false}'::jsonb,
-        '9647: the quiet-time summary of held channel deliveries and the channel copy of the digests. Both off by default.', now())
+        '9652: the quiet-time summary of held channel deliveries and the channel copy of the digests. Both off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION notif_quiet_summary_get() RETURNS jsonb
@@ -67,7 +67,7 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF jsonb_typeof(p_cfg) <> 'object' THEN RAISE EXCEPTION 'the settings must be an object' USING ERRCODE = 'check_violation'; END IF;
-  INSERT INTO public.settings (key, value, description, updated_at) VALUES ('notifications.quiet_summary', '{"version": 0, "quiet_summary": false, "channel_digest": false}'::jsonb, '9647', now()) ON CONFLICT (key) DO NOTHING;
+  INSERT INTO public.settings (key, value, description, updated_at) VALUES ('notifications.quiet_summary', '{"version": 0, "quiet_summary": false, "channel_digest": false}'::jsonb, '9652', now()) ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'notifications.quiet_summary' FOR UPDATE;
   bef := public.notif_quiet_summary_get();
   IF p_version IS NOT NULL AND p_version <> (bef ->> 'version')::integer THEN RAISE EXCEPTION 'precondition_failed' USING ERRCODE = '40001'; END IF;
@@ -123,7 +123,7 @@ BEGIN
 END $$;
 
 -- One delivery per own channel for a notice of a person (the checks of the 4039 recipient enqueue,
--- plus the 9630 personal choice). p_channels, when given, restricts the own-number channels (the
+-- plus the 9651 personal choice). p_channels, when given, restricts the own-number channels (the
 -- escalation step list); for a digest notice the admin channel list restricts them instead.
 -- Nothing while the master switch is off.
 CREATE OR REPLACE FUNCTION notif_enqueue_own_channels(p_notification uuid, p_channels text[] DEFAULT NULL) RETURNS integer

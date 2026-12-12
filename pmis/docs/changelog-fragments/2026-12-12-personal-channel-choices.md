@@ -1,4 +1,4 @@
-# 2026-12-12 — My notifications: a choice for every channel (migration 9630, contract 0.15.9630)
+# 2026-12-12 — My notifications: a choice for every channel (migration 9651, contract 0.15.9651)
 **Added**
 - Profile > My notifications now lets each person choose, per notification type, every channel:
   in-app, e-mail, SMS, WhatsApp, Telegram, web push, webhook, chat and any channel the

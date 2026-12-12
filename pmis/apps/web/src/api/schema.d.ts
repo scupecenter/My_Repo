@@ -446,12 +446,12 @@ export interface paths {
         };
         /**
          * Quiet-time summary and channel digest switches (System Admin)
-         * @description 0.15.9647. `quiet_summary`, when quiet time has ended, replaces the held channel messages of a person (2 or more, own number only, never a mandatory kind) with one summary notice (count by type, link to the bell). `channel_digest` also sends the daily and weekly digest notices to the person's own channels at their digest hour/weekday. Both off by default. The ETag is the version.
+         * @description 0.15.9652. `quiet_summary`, when quiet time has ended, replaces the held channel messages of a person (2 or more, own number only, never a mandatory kind) with one summary notice (count by type, link to the bell). `channel_digest` also sends the daily and weekly digest notices to the person's own channels at their digest hour/weekday. Both off by default. The ETag is the version.
          */
         get: operations["getNotificationQuietSummary"];
         /**
          * Change the switches (audited, reason required)
-         * @description 0.15.9647. Send `If-Match`. A field left out keeps its value.
+         * @description 0.15.9652. Send `If-Match`. A field left out keeps its value.
          */
         put: operations["setNotificationQuietSummary"];
         post?: never;
@@ -19857,9 +19857,9 @@ export interface components {
              * @enum {string}
              */
             digest_frequency?: "default" | "daily" | "weekly" | "off";
-            /** @description 0.15.9647; null = organisation policy. */
+            /** @description 0.15.9652; null = organisation policy. */
             digest_hour?: number | null;
-            /** @description 0.15.9647; null = organisation policy. */
+            /** @description 0.15.9652; null = organisation policy. */
             digest_weekday?: number | null;
             types: {
                 code: string;
@@ -19868,7 +19868,7 @@ export interface components {
                 mandatory: boolean;
                 in_app: boolean;
                 email: boolean;
-                /** @description The choice for every channel (0.15.9630), custom_* included; default on. */
+                /** @description The choice for every channel (0.15.9651), custom_* included; default on. */
                 channels?: {
                     [key: string]: boolean;
                 };
@@ -19885,7 +19885,7 @@ export interface components {
             snooze_until: string | null;
             quiet_now: boolean;
             channel_optout?: ("whatsapp" | "sms" | "telegram" | "web_push")[];
-            /** @description Admin-defined channels (0.15.9630), extra personal-choice columns with their labels. */
+            /** @description Admin-defined channels (0.15.9651), extra personal-choice columns with their labels. */
             custom_channels?: {
                 key: string;
                 label_en: string;
@@ -19916,13 +19916,13 @@ export interface components {
             /** @description A role code or English name; one step. */
             to_role?: string;
             max_steps?: number;
-            /** @description 0.15.9647 per-step channels; default [in_app]. Own-number copies use sms/whatsapp. */
+            /** @description 0.15.9652 per-step channels; default [in_app]. Own-number copies use sms/whatsapp. */
             channels?: string[];
-            /** @description 0.15.9647; default in_app_only (off). */
+            /** @description 0.15.9652; default in_app_only (off). */
             method?: "in_app_only" | "in_app_and_channels";
-            /** @description 0.15.9647; default false. */
+            /** @description 0.15.9652; default false. */
             respect_quiet_hours?: boolean;
-            /** @description 0.15.9647; default defer. */
+            /** @description 0.15.9652; default defer. */
             quiet_hours_action?: "defer" | "in_app_only";
         };
         NotificationEscalation: {
@@ -36217,15 +36217,15 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     digest_frequency?: "default" | "daily" | "weekly" | "off";
-                    /** @description 0.15.9647 personal digest hour; null = organisation policy. */
+                    /** @description 0.15.9652 personal digest hour; null = organisation policy. */
                     digest_hour?: number | null;
-                    /** @description 0.15.9647 personal weekly digest weekday; null = organisation policy. */
+                    /** @description 0.15.9652 personal weekly digest weekday; null = organisation policy. */
                     digest_weekday?: number | null;
-            /** @description 0.15.9647; null = organisation policy. */
+            /** @description 0.15.9652; null = organisation policy. */
             digest_hour?: number | null;
-            /** @description 0.15.9647; null = organisation policy. */
+            /** @description 0.15.9652; null = organisation policy. */
             digest_weekday?: number | null;
-                    /** @description Per type code, the caller's choice per channel (0.15.9630): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused. */
+                    /** @description Per type code, the caller's choice per channel (0.15.9651): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused. */
                     types?: {
                         [key: string]: {
                             [key: string]: boolean;

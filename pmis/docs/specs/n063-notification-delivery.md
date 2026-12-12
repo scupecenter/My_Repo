@@ -94,7 +94,7 @@ channel, opt-in, preference or delivery store, and every notice enters through `
 `notify()`. Notifications are a separate central unit, not part of Connect.
 
 
-## Personal choice for every channel (2026-12-12, migration 9630, contract 0.15.9630)
+## Personal choice for every channel (2026-12-12, migration 9651, contract 0.15.9651)
 
 The per-type personal choice (0583, bell and e-mail only) now covers every channel: in_app, email,
 sms, whatsapp, telegram, web_push, webhook, chat and every admin-defined custom_* channel, stored
@@ -113,10 +113,10 @@ shown but never blocks an organisation destination. The claim door again claims 
 Tests: `apps/api/test/notification-personal-channels.test.ts`, web personal test (all columns,
 mandatory locked, WhatsApp choice saved and read back).
 
-## Quiet summary, channel digest, escalation channels (2026-12-12, migration 9647, contract 0.15.9647)
+## Quiet summary, channel digest, escalation channels (2026-12-12, migration 9652, contract 0.15.9652)
 
 One store only: `outbound_channels` (4038), the to-recipient switch and opt-out (4039) and the
-personal per-type choice (9630). Migration 9647 adds no table and no second preference store.
+personal per-type choice (9651). Migration 9652 adds no table and no second preference store.
 
 - Setting `notifications.quiet_summary` (System Admin, reason, If-Match, audited):
   `quiet_summary` and `channel_digest`, both **off by default**, plus `channel_digest_hour`,
@@ -131,7 +131,7 @@ personal per-type choice (9630). Migration 9647 adds no table and no second pref
 - Channel digest: daily/weekly digest notices also go to the person's own channels once, at the
   personal digest hour and weekly weekday (Profile > Notifications; null = organisation policy,
   else the admin hour/weekday), honouring the admin channel list for own-number channels, the
-  opt-out (now whatsapp, sms, telegram, web_push) and the 9630 personal choice.
+  opt-out (now whatsapp, sms, telegram, web_push) and the 9651 personal choice.
 - Escalation steps (1008) gain per-step `channels`, `method` (`in_app_only` default, or
   `in_app_and_channels` for an own-number copy), `respect_quiet_hours` (default false) and
   `quiet_hours_action` (`defer` default: wait until quiet hours end, mandatory kinds never wait;

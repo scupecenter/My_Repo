@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { loggedIn, makeUser, startApp, superDb, type Api } from "./helpers";
 
 /**
- * Migration 9630 (contract 0.15.9630): the personal per-type choice covers every channel
+ * Migration 9651 (contract 0.15.9651): the personal per-type choice covers every channel
  * (in_app, email, sms, whatsapp, telegram, web_push, webhook, chat, custom_*), not only the
  * bell and e-mail. A mandatory type is never stored; quiet hours and digest are untouched.
  */
@@ -32,7 +32,7 @@ afterAll(async () => {
   await app.close();
 });
 
-describe("personal choice for every channel (9630)", () => {
+describe("personal choice for every channel (9651)", () => {
   it("lists all eight channels per type, default on, with the custom columns named", async () => {
     const body = await mine();
     const t = (body.types as Record<string, any>[]).find((x) => x.code === "task_assigned")!;

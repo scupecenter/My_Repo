@@ -9,7 +9,7 @@ import { DbService } from '../db/db.service';
 
 type Json = Record<string, unknown>;
 
-// 9630: the per-type choice covers every channel (the eight of the matrix plus admin-defined custom_*).
+// 9651: the per-type choice covers every channel (the eight of the matrix plus admin-defined custom_*).
 const typeChoice = z.record(
   z.string().regex(/^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$/),
   z.boolean(),
@@ -21,7 +21,7 @@ const prefsSchema = z
     digest_frequency: z.enum(['default', 'daily', 'weekly', 'off']).optional(),
     /** channels the person does not want on their own phone (N-063): whatsapp, sms */
     channel_optout: z.array(z.enum(['whatsapp', 'sms', 'telegram', 'web_push'])).max(4).optional(),
-    /** personal digest schedule (9647): hour 0-23 and weekly weekday 0-6; null = the organisation policy */
+    /** personal digest schedule (9652): hour 0-23 and weekly weekday 0-6; null = the organisation policy */
     digest_hour: z.number().int().min(0).max(23).nullable().optional(),
     digest_weekday: z.number().int().min(0).max(6).nullable().optional(),
     dnd: z
@@ -67,7 +67,7 @@ const escSchema = z
             to_manager: z.boolean().optional(),
             to_role: z.string().min(1).max(80).optional(),
             max_steps: z.number().int().min(1).max(5).optional(),
-            /** 9647 per-step channel/method + quiet-hours respect; defaults keep the 1008 behaviour (off) */
+            /** 9652 per-step channel/method + quiet-hours respect; defaults keep the 1008 behaviour (off) */
             channels: z.array(z.string().regex(/^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$/)).max(12).optional(),
             method: z.enum(['in_app_only', 'in_app_and_channels']).optional(),
             respect_quiet_hours: z.boolean().optional(),

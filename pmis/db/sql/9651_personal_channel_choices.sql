@@ -1,5 +1,5 @@
--- 9630_personal_channel_choices (contract 0.15.9630): the personal per-type choice covers every channel.
--- Mirror: db/sql/9630_personal_channel_choices.sql (kept byte-identical).
+-- 9651_personal_channel_choices (contract 0.15.9651): the personal per-type choice covers every channel.
+-- Mirror: db/sql/9651_personal_channel_choices.sql (kept byte-identical).
 --
 -- Until now a person could choose, per notification type, only the bell (in_app) and e-mail (0583);
 -- whatsapp/sms had one whole-channel opt-out (4039) and the other channels had no personal choice.

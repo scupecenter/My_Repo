@@ -24,7 +24,7 @@ const fromPrefs = (p: NotificationPrefs): Draft => ({
 });
 
 /**
- * Profile > Notifications (item 4 and item 7 of the 2026-11-27 batch, contract 0.15.531; every channel since 0.15.9630): which notification types reach me on
+ * Profile > Notifications (item 4 and item 7 of the 2026-11-27 batch, contract 0.15.531; every channel since 0.15.9651): which notification types reach me on
  * each channel (bell, e-mail, SMS, WhatsApp, Telegram, web push, webhook, chat and admin-defined channels), a scheduled
  * do-not-disturb, a snooze, a test button and the notices my own settings held back. A mandatory type is always on. Quiet time holds e-mail and device alerts,
  * never the bell. The administrator's switches (Settings > Alerts > Policy) can turn the personal layer off.
