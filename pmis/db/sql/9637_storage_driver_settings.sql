@@ -212,3 +212,11 @@ BEGIN
 END $$;
 
 GRANT SELECT, UPDATE ON public.storage_driver_change_requests TO pmis_reset_owner;
+
+-- Engine F (10920): one decision record. Guarded so this carrier also applies before 10920 merges;
+-- merge order is 10920 first, then this carrier attaches its area trigger.
+DO $$ BEGIN
+  IF to_regprocedure('public.approval_engine_attach(text)') IS NOT NULL THEN
+    PERFORM public.approval_engine_attach('storage_driver');
+  END IF;
+END $$;
