@@ -17,7 +17,7 @@ afterAll(async () => { await db.end(); });
 
 describe('inbound pull (migration 9433)', () => {
   it('is off by default, saves a validated and audited pull, and the due selection respects the interval and the mark', async () => {
-    const reg = (await db.query(`SELECT register_key FROM register_definitions WHERE record_types = ARRAY[]::text[] ORDER BY register_key LIMIT 1`)).rows[0] as { register_key: string };
+    const reg = (await db.query(`SELECT register_key FROM register_definitions WHERE record_types = ARRAY[]::text[] AND NOT site_scoped ORDER BY register_key LIMIT 1`)).rows[0] as { register_key: string };
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
