@@ -50,7 +50,7 @@ settings pages (no code moved).
 - `pmo_portfolio_rollup(portfolio, ref_date, user)`: totals over all projects
   of the portfolio, N-agnostic. `partial` is true only when a portfolio site
   sits in a region the caller cannot view; `excluded` counts those sites and
-  lists their region ids (no names). It does **not** call `portfolio_rollup()`
+  lists their region ids (no names). It calls `portfolio_rollup()` through a `to_regprocedure` guard when #2488 is present (result under `portfolio_rollup`, else null/`pending_2488`)
   (migration 2640) — that delegation is reconciled when #2488 merges.
 
 ### 1ب — Grouping carrier (9643, merge order)
