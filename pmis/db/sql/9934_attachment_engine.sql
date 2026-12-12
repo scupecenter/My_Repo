@@ -316,7 +316,7 @@ BEGIN
 END $$;
 
 DO $$
-DECLARE def text; anchor text := '''settings'', ''nav_item_catalogue'', ''master_columns'', ''master_header_aliases'', ''regions'', ''region_aliases'',';
+DECLARE def text; anchor text := '''master_columns'', ''master_header_aliases'', ''regions'', ''region_aliases'',';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''attachment_profiles''' IN def) = 0 THEN
