@@ -10,7 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { Prisma } from '../generated/prisma/client';
-import { IMPORT_PROFILES } from '../imports/import-runner';
+import { IMPORT_PROFILES, parsePastedRows } from '../imports/import-runner';
 import { placeholderErrors, renderTemplate, TEMPLATE_KINDS, type TemplateKindKey } from './template-engine';
 
 const renderBody = z.object({
@@ -18,6 +18,13 @@ const renderBody = z.object({
   body: z.string().max(100000),
   data: z.record(z.string(), z.unknown()).default({}),
   mode: z.enum(['text', 'html']).default('text'),
+}).strict();
+
+const pasteBody = z.object({
+  text: z.string().max(2000000),
+  fields: z.array(z.string().trim().min(1).max(60)).min(1).max(100),
+  delimiter: z.enum(['\t', ',', ';']).optional(),
+  header: z.boolean().optional(),
 }).strict();
 
 const settingsBody = z.object({
@@ -49,6 +56,17 @@ export class EnginesController {
   @Get('import/profiles')
   importProfiles() {
     return { items: IMPORT_PROFILES };
+  }
+
+  /** Paste alignment preview: pasted TSV/CSV becomes staged rows through the one import runner; stores nothing. */
+  @Post('import/paste-preview')
+  async pastePreview(@Body() raw: unknown) {
+    const b = parse(pasteBody, raw);
+    const settings = await this.settings();
+    if (!settings.import.enabled) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The import engine is switched off by a System Admin (Settings > Engines).' });
+    }
+    return parsePastedRows(b.text, b.fields, { delimiter: b.delimiter, header: b.header, maxRows: settings.import.paste_max_rows });
   }
 
   @Get('templates/kinds')

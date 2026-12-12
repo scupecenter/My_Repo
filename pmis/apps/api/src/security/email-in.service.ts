@@ -6,6 +6,8 @@ import { StepUpService } from '../auth/step-up.service';
 import { parseIfMatch } from '../common/etag';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { inboxToStagedRows } from '../imports/import-runner';
+import { ProblemException } from '../common/problem';
 
 const reason = z.string().trim().min(3).max(900);
 const addressOrDomain = z.string().trim().max(320).refine((v) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.toLowerCase()) || /^@[^@\s]+\.[^@\s]+$/.test(v.toLowerCase()), 'A full address or @domain.');
@@ -54,6 +56,17 @@ export class EmailInService {
   /** POST /email-in (public, gateway token): stage one message as a review draft. A repeat Message-ID answers the existing draft. */
   async receive(raw: unknown) {
     const b = parse(receiveBody, raw);
+    // Engine unification G (10900): the message is normalised to the shared staged-row shape first; sender
+    // verification, allowlist, SPF/DKIM and the draft door stay exactly as before.
+    const staged = inboxToStagedRows({
+      source: 'email_in',
+      external_id: b.message_id ?? `${b.from}->${b.to}`,
+      received_at: new Date().toISOString(),
+      fields: { from: b.from, to: b.to, subject: b.subject ?? '', body: b.body ?? '' },
+    });
+    if (staged[0]?.action === 'error') {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Check the message.', errors: staged[0].errors });
+    }
     const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
       Prisma.sql`SELECT email_in_receive(${b.token}::text, ${b.from}::text, ${b.to}::text, ${b.subject ?? ''}::text, ${b.body ?? ''}::text,
         ${b.spf ?? null}::text, ${b.dkim ?? null}::text, ${b.message_id ?? null}::text) AS r`,
