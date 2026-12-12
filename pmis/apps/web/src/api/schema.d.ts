@@ -6703,6 +6703,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/om-handover": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Derived O&M handover state switch (G-11)
+         * @description Migration 3330: the setting `handover.state`, off by default. When on, Readiness & Handover records carry the derived fields `handover_state` and `handover_date` and Site Master shows the state in the column O&M Handover State. System Admin only.
+         */
+        get: operations["getOmHandover"];
+        /**
+         * Switch the derived O&M handover state on or off (G-11)
+         * @description Migration 3330 (`admin_save_om_handover`): System Admin only, a reason and If-Match. Audited. Turning it on fills the two derived fields of every record; turning it off removes them.
+         */
+        put: operations["putOmHandover"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/alert-rules/{id}/dry-run": {
         parameters: {
             query?: never;
@@ -47354,6 +47378,66 @@ export interface operations {
         };
     };
     putPartialCredit: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartialCreditSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getOmHandover: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PartialCreditSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    putOmHandover: {
         parameters: {
             query?: never;
             header: {

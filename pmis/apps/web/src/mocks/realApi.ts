@@ -303,6 +303,9 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.269: the manual partial-credit entries of the progress editor (apps/api: settings; migration 0543).
   ['get', '/settings/partial-credit'],
   ['put', '/settings/partial-credit'],
+  // G-11 (migration 3330): the derived O&M handover state switch.
+  ['get', '/settings/om-handover'],
+  ['put', '/settings/om-handover'],
   // Contract 0.15.242: the generic alert rules (apps/api: settings; migration 0342).
   ['get', '/settings/alert-rules'],
   ['get', '/settings/alert-rules/link-orphans'],

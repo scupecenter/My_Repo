@@ -13,6 +13,7 @@ import {
   type DashboardTab,
 } from "@/api/dashboardSettings";
 import { usePartialCredit, useSetPartialCredit } from "@/api/partialCredit";
+import { useOmHandover, useSetOmHandover } from "@/api/omHandover";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 import { moveRow, setSection, tabRows, toggleWidth, toLayout, type CardRow } from "../dashboardLayout";
@@ -412,6 +413,7 @@ export function DashboardSettings() {
     <FlowSettingsPanel />
     <PartialCreditCard />
       <ShareLinksCard />
+      <OmHandoverCard />
     </>
   );
 }
@@ -446,6 +448,55 @@ function PartialCreditCard() {
           onClose={() => setOpen(false)}
           testid="partial-credit-dialog"
           title={t("dashSettings.partial_credit_title")}
+          busy={set.isPending}
+          error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) =>
+            set.mutate(
+              { version: s.version, body: { enabled: !s.enabled, reason } },
+              {
+                onSuccess: () => {
+                  toast(t("settings.audited"));
+                  setOpen(false);
+                },
+              },
+            )
+          }
+        />
+      )}
+    </section>
+  );
+}
+
+/** G-11 (migration 3330): the switch of the derived O&M handover state (off by default). A separate setting with its own audited save. */
+function OmHandoverCard() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useOmHandover();
+  const set = useSetOmHandover();
+  const [open, setOpen] = useState(false);
+  if (!q.data)
+    return (
+      <section className="card p-4" data-testid="om-handover-card">
+        <QueryFallback queries={[q]} testid="om-handover-loading" />
+      </section>
+    );
+  const s = q.data;
+  return (
+    <section className="card space-y-2 p-4" data-testid="om-handover-card">
+      <h2 className="font-bold">{t("dashSettings.om_handover_title")}</h2>
+      <p className="text-sm text-mute">{t("dashSettings.om_handover_note")}</p>
+      <p className="text-sm" data-testid="om-handover-state">
+        {s.enabled ? t("dashSettings.om_handover_on") : t("dashSettings.om_handover_off")}
+      </p>
+      <button className="btn" data-testid="om-handover-change" onClick={() => setOpen(true)}>
+        {s.enabled ? t("dashSettings.om_handover_turn_off") : t("dashSettings.om_handover_turn_on")}
+      </button>
+      {open && (
+        <FormDialog
+          open
+          onClose={() => setOpen(false)}
+          testid="om-handover-dialog"
+          title={t("dashSettings.om_handover_title")}
           busy={set.isPending}
           error={set.isError ? errText(set.error, t) : null}
           onSubmit={(reason) =>

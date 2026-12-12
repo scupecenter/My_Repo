@@ -10723,6 +10723,56 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /settings/om-handover:
+    get:
+      tags: [settings]
+      operationId: getOmHandover
+      summary: Derived O&M handover state switch (G-11)
+      description: 'Migration 3330: the setting `handover.state`, off by default. When on, Readiness & Handover records carry the derived fields `handover_state` and `handover_date` and Site Master shows the state in the column O&M Handover State. System Admin only.'
+      x-db-path: om_handover_json
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartialCreditSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: putOmHandover
+      summary: Switch the derived O&M handover state on or off (G-11)
+      description: 'Migration 3330 (`admin_save_om_handover`): System Admin only, a reason and If-Match. Audited. Turning it on fills the two derived fields of every record; turning it off removes them.'
+      x-db-path: admin_save_om_handover
+      parameters:
+        - { $ref: '#/components/parameters/IfMatch' }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [enabled, reason]
+              properties:
+                enabled: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PartialCreditSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
   /settings/alert-rules/{id}/dry-run:
     get:
       tags: [settings]
