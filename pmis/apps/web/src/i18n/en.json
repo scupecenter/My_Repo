@@ -6405,6 +6405,7 @@
     "section_not_empty": "The section still holds columns.",
     "label_en": "Name (English)",
     "label_ar": "Name (Arabic)",
+    "ar_missing": "No Arabic name yet. It is saved without one and Arabic screens show the English name until you add it.",
     "code": "Code",
     "code_taken": "This code is already used in the register.",
     "type": "Type",

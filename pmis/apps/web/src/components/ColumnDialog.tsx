@@ -133,7 +133,8 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
         <div><label className="text-sm font-semibold" htmlFor="col-en">{t('regcols.label_en')}</label>
           <input id="col-en" data-testid="col-label-en" className="input mt-1" value={label_en} maxLength={200} onChange={(e) => setEn(e.target.value)} /></div>
         <div><label className="text-sm font-semibold" htmlFor="col-ar">{t('regcols.label_ar')}</label>
-          <input id="col-ar" data-testid="col-label-ar" dir="rtl" className="input mt-1" value={label_ar} maxLength={200} onChange={(e) => setAr(e.target.value)} /></div>
+          <input id="col-ar" data-testid="col-label-ar" dir="rtl" className="input mt-1" value={label_ar} maxLength={200} onChange={(e) => setAr(e.target.value)} />
+          {label_en.trim() !== '' && label_ar.trim() === '' && <p role="status" data-testid="col-ar-missing" className="mt-1 text-xs text-lateInk">{t('regcols.ar_missing')}</p>}</div>
         {!edit && <details data-testid="col-code-details" className="text-sm"><summary className="cursor-pointer text-mute">{t('regcols.code_generated', { code: finalCode || '-' })}</summary>
           <label className="font-semibold" htmlFor="col-code">{t('regcols.code')}</label>
 
