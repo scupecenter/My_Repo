@@ -7,6 +7,7 @@ For the person who runs the server. Nobody deploys without the owner's permissio
 | Task | Document |
 |---|---|
 | Update a server, recover from a failed migration | [`deploy-and-migrations.md`](deploy-and-migrations.md) |
+| Review the working rules every 4 weeks | [`rules-review.md`](rules-review.md) |
 | Check the merge queue in batches | [`merge-batching.md`](merge-batching.md) |
 | Protect files, backups, restore drill, key rotation | [`../../infra/RUNBOOK.md`](../../infra/RUNBOOK.md), [`../../infra/restore-drill.md`](../../infra/restore-drill.md), [`key-rotation.md`](key-rotation.md) |
 | Install a new server | [`../../tools/install/README.md`](../../tools/install/README.md) |
