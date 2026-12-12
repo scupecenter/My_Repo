@@ -36,6 +36,15 @@ const mappingSuggestBody = z.object({
   profile_key: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
   headers: z.array(z.string().max(200)).max(200),
 }).strict();
+const mappingLearnBody = z.object({
+  profile_key: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
+  mappings: z.array(z.object({ source_header: z.string().trim().min(1).max(200), target_field: z.string().trim().min(1).max(120) }).strict()).min(1).max(200),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+const mappingSuggestBody = z.object({
+  profile_key: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
+  headers: z.array(z.string().max(200)).max(200),
+}).strict();
 const settingsBody = z.object({
   reason: z.string().trim().min(3).max(1000),
   import: z.object({ enabled: z.boolean(), paste_max_rows: z.number().int().min(1).max(50000), inbox_enabled: z.boolean() }).strict(),
@@ -76,6 +85,23 @@ export class EnginesController {
       throw new ProblemException(403, 'action_forbidden', { detail: 'The import engine is switched off by a System Admin (Settings > Engines).' });
     }
     return parsePastedRows(b.text, b.fields, { delimiter: b.delimiter, header: b.header, maxRows: settings.import.paste_max_rows });
+  }
+
+  /** Learned column mapping (10960): learn confirmed mappings, suggest them back; off by default in Settings. */
+  @Post('import/column-mapping/learn')
+  async mappingLearn(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    void auth;
+    const b = parse(mappingLearnBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT import_mapping_learn(${b.profile_key}::text, ${JSON.stringify(b.mappings)}::jsonb, ${b.reason}::text) AS j`);
+    return rows[0]!.j;
+  }
+
+  @Post('import/column-mapping/suggest')
+  async mappingSuggest(@Body() raw: unknown) {
+    const b = parse(mappingSuggestBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT import_mapping_suggest(${b.profile_key}::text, ${JSON.stringify(b.headers)}::jsonb) AS j`);
+    return rows[0]!.j;
   }
 
   /** Learned column mapping (10960): learn confirmed mappings, suggest them back; off by default in Settings. */
