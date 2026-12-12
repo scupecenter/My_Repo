@@ -1,5 +1,5 @@
--- 11030: Legal hold completeness (isolated-test fix). Additive.
--- Mirror: db/sql/11030_legal_hold_purge_guard.sql (kept byte-identical).
+-- 1371: Legal hold completeness (isolated-test fix). Additive.
+-- Mirror: db/sql/1371_legal_hold_purge_guard.sql (kept byte-identical).
 --
 -- A hold now also blocks deletion itself, not only withdrawal/move: BEFORE DELETE guards on
 -- document_files and library_generated_docs refuse with wf:legal_hold while a hold covers the
@@ -11,8 +11,8 @@ SELECT set_config('app.region_ids', '*', true);
 
 ALTER TABLE public.legal_holds ADD COLUMN IF NOT EXISTS matter text NOT NULL DEFAULT '' CHECK (char_length(matter) <= 200);
 ALTER TABLE public.legal_holds ADD COLUMN IF NOT EXISTS custodian text NOT NULL DEFAULT '' CHECK (char_length(custodian) <= 200);
-COMMENT ON COLUMN public.legal_holds.matter IS 'Legal matter the hold belongs to (11030).';
-COMMENT ON COLUMN public.legal_holds.custodian IS 'Custodian responsible for the held records (11030).';
+COMMENT ON COLUMN public.legal_holds.matter IS 'Legal matter the hold belongs to (1371).';
+COMMENT ON COLUMN public.legal_holds.custodian IS 'Custodian responsible for the held records (1371).';
 
 CREATE OR REPLACE FUNCTION public.legal_hold_any_active() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
