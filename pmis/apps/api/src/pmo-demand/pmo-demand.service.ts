@@ -58,8 +58,9 @@ type Json = Record<string, unknown>;
  * PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, migration 9612).
  * The database decides every rule; writes go through the audited admin_* / me_* functions (owner pmis_definer).
  * The PMO type is a setting only: nothing in this service branches on it, so every feature and every setting is
- * available under every type. CG-07: the type is read live from pmo_type_get() (PMO-13) inside pmo_settings_json()
- * whenever it exists, with the stored pmo.demand value only as the fallback until #3865 lands. Decision rights hook into the existing gates (System Admin + step-up + reason, the
+ * available under every type. CG-07: the type is read live from the pmo.type setting (PMO-13, #3865) inside
+ * pmo_settings_json() whenever that row exists, with the stored pmo.demand value only as the fallback until
+ * #3865 lands; a save carrying a different type is refused. Decision rights hook into the existing gates (System Admin + step-up + reason, the
  * requester never decides an own demand); a governance/quorum decision attaches by id when one exists instead of
  * duplicating gate logic. The project/site structure (site_id) and the capacity data (crews per region in the
  * scenario read) are consumed, not rebuilt.
@@ -83,8 +84,8 @@ export class PmoDemandService {
 
   /** PUT /settings/pmo-demand (System Admin via the door, step-up): criteria weights must add to 100. */
   async putSettings(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ body: Json; version: number }> {
-    const b = parse(settingsSchema, raw);
     await this.access.requireAdmin('settings', 'edit');
+    const b = parse(settingsSchema, raw);
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
@@ -139,9 +140,9 @@ export class PmoDemandService {
 
   /** POST /pmo-demands/{id}/score (step-up) — one score of 0 to 5 per criterion in force; the weighted total is stored. */
   async score(auth: AuthContext, rawId: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
     const id = parse(uuidSchema, rawId);
     const b = parse(scoreSchema, raw);
-    await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     await this.db.tx.$queryRaw(Prisma.sql`
@@ -151,9 +152,9 @@ export class PmoDemandService {
 
   /** POST /pmo-demands/{id}/decide (step-up) — accept, defer or reject with a reason; accept needs a score and funding within the ceiling. */
   async decide(auth: AuthContext, rawId: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    await this.access.requireAdmin('settings', 'edit');
     const id = parse(uuidSchema, rawId);
     const b = parse(decideSchema, raw);
-    await this.access.requireAdmin('settings', 'edit');
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     await this.db.tx.$queryRaw(Prisma.sql`
@@ -179,8 +180,8 @@ export class PmoDemandService {
 
   /** POST /pmo-funding-scenarios (step-up) — creates or updates a named what-if funding level. */
   async saveScenario(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<Json> {
-    const b = parse(scenarioSchema, raw);
     await this.access.requireAdmin('settings', 'edit');
+    const b = parse(scenarioSchema, raw);
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const r = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`

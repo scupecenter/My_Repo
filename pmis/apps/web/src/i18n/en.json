@@ -11079,7 +11079,7 @@
     "type_controlling": "Controlling",
     "type_directive": "Directive",
     "type_strategic": "Strategic",
-    "type_note": "The type is a setting only and gates nothing: every feature and every setting stays available under every type.",
+    "type_note": "The type is read live from the PMO type settings; change it there. It gates nothing: every feature and every setting stays available under every type.",
     "funding_ceiling": "Funding ceiling",
     "ceiling_note": "Empty means no ceiling. When a ceiling is set, the accepted funding of all demands together may not exceed it.",
     "criteria": "Scoring criteria",

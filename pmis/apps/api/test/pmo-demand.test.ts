@@ -49,6 +49,19 @@ describe('pmo demand settings', () => {
     expect(ok.status).toBe(200);
     expect(ok.body.version).toBe(version + 1);
     expect((await ad.api.call('put', '/settings/pmo-demand', { ...cur, reason: REASON }, { 'If-Match': `"${version}"` })).status).toBe(412);
+    // CG-07: the type is read live from the pmo.type setting (PMO-13, #3865); a save carrying a
+    // different type is refused instead of storing a dead copy in pmo.demand
+    await db.query(
+      `INSERT INTO settings (key, value, description, updated_at) VALUES ('pmo.type', '"strategic"'::jsonb, 'PMO-02 CG-07 test', now())
+       ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
+    );
+    const live = await settingsOf(ad.api);
+    expect(live.data.pmo_type).toBe('strategic');
+    expect((await ad.api.call('put', '/settings/pmo-demand', { ...live.data, pmo_type: 'controlling', reason: REASON }, { 'If-Match': `"${live.version}"` })).status).toBe(422);
+    expect((await ad.api.call('put', '/settings/pmo-demand', { ...live.data, reason: REASON }, { 'If-Match': `"${live.version}"` })).status).toBe(200);
+    await db.query(`DELETE FROM settings WHERE key = 'pmo.type'`);
+    const back = await settingsOf(ad.api);
+    expect((await ad.api.call('put', '/settings/pmo-demand', { ...back.data, pmo_type: 'controlling', reason: REASON }, { 'If-Match': `"${back.version}"` })).status).toBe(200);
   });
 });
 
@@ -64,6 +77,9 @@ describe('pmo demand intake', () => {
     expect((await a.api.call('get', '/pmo-demands')).status).toBe(403);
     const mine = await a.api.call('get', '/pmo-demands?mine=1');
     expect(find(mine.body.items, made.body.id)?.status).toBe('submitted');
+    const own = await a.api.call('get', `/pmo-demands/${made.body.id}`);
+    expect(own.status).toBe(200);
+    expect(own.body.scores).toEqual([]);
     expect((await a.api.call('post', `/pmo-demands/${made.body.id}/withdraw`, { reason: 'no longer needed' })).status).toBe(200);
     expect((await a.api.call('post', `/pmo-demands/${made.body.id}/withdraw`, { reason: 'again' })).status).toBeGreaterThanOrEqual(400);
     const ad = await admin();

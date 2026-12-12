@@ -12,9 +12,9 @@
 
 ## Settings (all of them, under every PMO type)
 
-`GET/PUT /settings/pmo-demand` (settings key `pmo.demand`): the PMO type (`supportive`, `controlling`, `directive`, `strategic`), the scoring criteria with weights, and the funding ceiling (`null` = no ceiling). Defaults: type `controlling`, five criteria (strategic fit 30, value 25, readiness 20, risk 15, cost efficiency 10), no ceiling.
+`GET/PUT /settings/pmo-demand` (settings key `pmo.demand`): the scoring criteria with weights and the funding ceiling (`null` = no ceiling). Defaults: five criteria (strategic fit 30, value 25, readiness 20, risk 15, cost efficiency 10), no ceiling.
 
-The PMO type is a setting only: no door, no list and no decision in this build branches on it, so every feature and every setting is available under every type.
+CG-07: the PMO type (`supportive`, `controlling`, `directive`, `strategic`, starting in `controlling`) has one home, the `pmo.type` setting of PMO-13 (#3865). This build reads it live from that row whenever it exists (the stored `pmo.demand` value is only the fallback until #3865 lands), shows it read-only, and refuses a save carrying a different type. No door, no list and no decision here branches on it, so every feature and every setting is available under every type.
 
 ## Decision rights (no new gate logic)
 
@@ -40,6 +40,6 @@ Scoring, deciding and saving settings/scenarios are System Admin doors with a re
 
 ## Follow-ups (not in this PR)
 
-- OpenAPI: the new paths are not in `pmis/contracts/openapi.yaml` yet (the file is generated; regenerate it from the routes instead of hand-editing the 2.7 MB file).
 - The governance/quorum engine (#3528) and the unified permission/approval engine (#1940) are unmerged; when they land, their decision ids attach through `governance_decision_id` with no schema change.
 - The shared simulation engine (PMO-06) and portfolio aggregation (PMO-04) consume these demands; they are not built here.
+- Accepting a demand does not create a project here: the demand already links an existing site, and there is no `projects` table yet. The project object and the demand-to-project conversion (exactly one project on acceptance) belong to the unified-foundation and pipeline bundles, not to PMO-02.

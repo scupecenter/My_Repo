@@ -16,9 +16,12 @@
 --   4. Settings key pmo.demand: the PMO type (supportive, controlling, directive, strategic), the scoring criteria
 --      with their weights (weights must add to 100), and the funding ceiling (null = no ceiling). The type is a
 --      setting only: no door, no list and no decision in this migration branches on it, so every feature and every
---      setting is available under every type. CG-07: the type itself is read live from pmo_type_get() (PMO-13,
---      #3865) whenever that function exists, with the stored value only as the fallback until then; a save that
---      disagrees with the live type is refused, so the type has one home.
+--      setting is available under every type. CG-07: the type itself is read live from the pmo.type setting
+--      (PMO-13, #3865, whose pmo_type_get() reads the same row) whenever that row exists, with the stored value
+--      only as the fallback until then; a save that disagrees with the live type is refused, so the type has
+--      one home. The row is read directly, never through pmo_type_get(): a call to a function that does not
+--      exist yet fails at plan time even behind a to_regprocedure() guard, because AND does not short-circuit
+--      function resolution.
 -- DECISION RIGHTS. No new gate logic is built here. Scoring and deciding are System Admin doors with a reason and
 -- If-Match, the requester may not decide an own demand (the 9402 role separation), and the decision records an
 -- optional governance_decision_id: when the governance/quorum engine records a decision, its id is attached here
@@ -107,18 +110,18 @@ ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION public.pmo_settings_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb;
+DECLARE v jsonb; live_type text;
 BEGIN
   IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
     RAISE EXCEPTION 'pmo demand settings: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT s.value INTO v FROM public.settings s WHERE s.key = 'pmo.demand';
   v := coalesce(v, '{}'::jsonb);
-  -- CG-07: the PMO type is read live from pmo_type_get() (PMO-13, #3865) whenever it exists; the stored
-  -- pmo.demand value is only the fallback until #3865 lands. pmo_type_get() needs the same
-  -- admin.settings view already required above, so no new gate is introduced.
-  IF to_regprocedure('public.pmo_type_get()') IS NOT NULL THEN
-    v := jsonb_set(v, '{pmo_type}', to_jsonb((public.pmo_type_get() ->> 'type')::text));
+  -- CG-07: the PMO type is read live from the pmo.type setting (PMO-13, #3865) whenever that row exists;
+  -- the stored pmo.demand value is only the fallback until #3865 lands.
+  SELECT s.value #>> '{}' INTO live_type FROM public.settings s WHERE s.key = 'pmo.type';
+  IF live_type IN ('supportive', 'controlling', 'directive', 'strategic') THEN
+    v := jsonb_set(v, '{pmo_type}', to_jsonb(live_type));
   END IF;
   RETURN v;
 END $$;
@@ -126,7 +129,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.admin_save_pmo_settings(p_json jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); cur jsonb; v int; before jsonb; nv jsonb;
-  crit jsonb; codes text[] := '{}'; w int := 0; c jsonb; ceiling numeric;
+  crit jsonb; codes text[] := '{}'; w int := 0; c jsonb; ceiling numeric; live_type text;
 BEGIN
   IF a IS NULL OR NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'pmo demand settings: System Admin only' USING ERRCODE = 'insufficient_privilege';
@@ -138,9 +141,11 @@ BEGIN
   IF NOT ((p_json ->> 'pmo_type') IN ('supportive', 'controlling', 'directive', 'strategic')) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/pmo_type', 'code', 'invalid', 'message', 'supportive, controlling, directive or strategic.'))));
   END IF;
-  -- CG-07: once pmo_type_get() exists (#3865 merged), the PMO type lives there alone (PMO-13 owns the
+  -- CG-07: once the pmo.type row exists (#3865 merged), the PMO type lives there alone (PMO-13 owns the
   -- write); a PMO-02 save carrying a different type is refused instead of storing a dead copy.
-  IF to_regprocedure('public.pmo_type_get()') IS NOT NULL AND (p_json ->> 'pmo_type') <> (public.pmo_type_get() ->> 'type') THEN
+  SELECT s.value #>> '{}' INTO live_type FROM public.settings s WHERE s.key = 'pmo.type';
+  IF live_type IN ('supportive', 'controlling', 'directive', 'strategic')
+     AND (p_json ->> 'pmo_type') <> live_type THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/pmo_type', 'code', 'invalid', 'message', 'The PMO type lives in the PMO type settings (PMO-13); change it there.'))));
   END IF;
   crit := p_json -> 'scoring_criteria';
@@ -248,20 +253,19 @@ BEGIN
    ORDER BY d.created_at DESC, d.id LIMIT 200;
 END $$;
 
--- The scores of one demand, in criteria order, with the weight in force when scored.
+-- The scores of one demand, in criteria order, with the weight in force when scored. No gate of its own, like
+-- pmo_demand_row: the one caller (GET /pmo-demands/{id}) authorizes first (admin.settings view, or the
+-- requester reading an own demand), so an admin gate here would refuse the requester their own scores.
 CREATE OR REPLACE FUNCTION public.pmo_demand_scores_json(p_id uuid)
 RETURNS TABLE (criterion_code text, label_en text, label_ar text, weight integer, score integer, scored_by uuid, scorer_name text, scored_at timestamptz)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
-  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
-    RAISE EXCEPTION 'pmo demands: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   SELECT s.value INTO v FROM public.settings s WHERE s.key = 'pmo.demand';
   RETURN QUERY
   SELECT sc.criterion_code,
-         coalesce((SELECT c ->> 'label_en' FROM jsonb_array_elements(v -> 'scoring_criteria') c WHERE c ->> 'code' = sc.criterion_code), sc.criterion_code),
-         (SELECT c ->> 'label_ar' FROM jsonb_array_elements(v -> 'scoring_criteria') c WHERE c ->> 'code' = sc.criterion_code),
+         coalesce((SELECT el ->> 'label_en' FROM jsonb_array_elements(v -> 'scoring_criteria') el WHERE el ->> 'code' = sc.criterion_code), sc.criterion_code),
+         (SELECT el ->> 'label_ar' FROM jsonb_array_elements(v -> 'scoring_criteria') el WHERE el ->> 'code' = sc.criterion_code),
          sc.weight, sc.score, sc.scored_by, u.display_name, sc.scored_at
     FROM public.pmo_demand_scores sc JOIN public.users u ON u.id = sc.scored_by
    WHERE sc.demand_id = p_id
@@ -312,7 +316,7 @@ BEGIN
     RAISE EXCEPTION 'pmo demand scoring: System Admin only' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
-  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'pmo.demand';
+  SELECT st.value INTO v FROM public.settings st WHERE st.key = 'pmo.demand';
   crit := coalesce(v -> 'scoring_criteria', '[]'::jsonb);
   FOR c IN SELECT jsonb_array_elements(crit) LOOP codes := codes || (c ->> 'code'); END LOOP;
   IF p_scores IS NULL OR jsonb_typeof(p_scores) <> 'array' OR jsonb_array_length(p_scores) <> coalesce(array_length(codes, 1), 0) THEN
@@ -326,7 +330,7 @@ BEGIN
     IF (s ->> 'score') IS NULL OR (s ->> 'score')::int < 0 OR (s ->> 'score')::int > 5 THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scores/score', 'code', 'out_of_range', 'message', 'Each score is 0 to 5.'))));
     END IF;
-    SELECT (c ->> 'weight')::int INTO w FROM jsonb_array_elements(crit) c WHERE c ->> 'code' = (s ->> 'criterion_code');
+    SELECT (el ->> 'weight')::int INTO w FROM jsonb_array_elements(crit) el WHERE el ->> 'code' = (s ->> 'criterion_code');
     total := total + (s ->> 'score')::int * w;
   END LOOP;
   SELECT * INTO d FROM public.pmo_demands WHERE id = p_id FOR UPDATE;
@@ -337,7 +341,7 @@ BEGIN
   END IF;
   DELETE FROM public.pmo_demand_scores WHERE demand_id = p_id;
   FOR s IN SELECT jsonb_array_elements(p_scores) LOOP
-    SELECT (c ->> 'weight')::int INTO w FROM jsonb_array_elements(crit) c WHERE c ->> 'code' = (s ->> 'criterion_code');
+    SELECT (el ->> 'weight')::int INTO w FROM jsonb_array_elements(crit) el WHERE el ->> 'code' = (s ->> 'criterion_code');
     INSERT INTO public.pmo_demand_scores (demand_id, criterion_code, weight, score, scored_by) VALUES (p_id, s ->> 'criterion_code', w, (s ->> 'score')::int, a);
   END LOOP;
   total := round(total / 100.0, 2);
@@ -447,44 +451,44 @@ END $$;
 -- Creates or updates a funding scenario (System Admin only; the name is unique). Reason, If-Match, audited.
 CREATE OR REPLACE FUNCTION public.admin_save_pmo_funding_scenario(p_id uuid, p_name text, p_funding_level numeric, p_note text, p_is_active boolean, p_reason text, p_version integer) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); sc public.pmo_funding_scenarios%ROWTYPE; name text; note text; rid uuid;
+DECLARE a uuid := public.app_actor(); sc public.pmo_funding_scenarios%ROWTYPE; v_name text; v_note text; rid uuid;
 BEGIN
   IF a IS NULL OR NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'pmo funding scenarios: System Admin only' USING ERRCODE = 'insufficient_privilege';
   END IF;
   PERFORM public.calc_require_reason(p_reason);
-  name := nullif(btrim(coalesce(p_name, '')), '');
-  IF name IS NULL OR char_length(name) < 3 OR char_length(name) > 120 THEN
+  v_name := nullif(btrim(coalesce(p_name, '')), '');
+  IF v_name IS NULL OR char_length(v_name) < 3 OR char_length(name) > 120 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/name', 'code', 'invalid', 'message', 'A name of 3 to 120 characters.'))));
   END IF;
   IF p_funding_level IS NULL OR p_funding_level <= 0 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/funding_level', 'code', 'out_of_range', 'message', 'The funding level is more than 0.'))));
   END IF;
-  IF p_id IS NULL AND EXISTS (SELECT 1 FROM public.pmo_funding_scenarios WHERE name = name) THEN
+  IF p_id IS NULL AND EXISTS (SELECT 1 FROM public.pmo_funding_scenarios WHERE name = v_name) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/name', 'code', 'invalid', 'message', 'A scenario with this name already exists.'))));
   END IF;
-  note := nullif(btrim(coalesce(p_note, '')), '');
-  IF note IS NOT NULL AND (char_length(note) > 1000 OR note ~ '[<>]') THEN
+  v_note := nullif(btrim(coalesce(p_note, '')), '');
+  IF v_note IS NOT NULL AND (char_length(v_note) > 1000 OR v_note ~ '[<>]') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/note', 'code', 'invalid', 'message', 'At most 1000 characters of plain text.'))));
   END IF;
   IF p_id IS NULL THEN
     INSERT INTO public.pmo_funding_scenarios (name, funding_level, note, is_active, created_by)
-    VALUES (name, p_funding_level, note, coalesce(p_is_active, true), a) RETURNING id INTO rid;
+    VALUES (v_name, p_funding_level, v_note, coalesce(p_is_active, true), a) RETURNING id INTO rid;
     PERFORM public.log_audit_write('pmo_funding_scenario_created', 'pmo_funding_scenario', rid::text, NULL,
-      jsonb_build_object('name', name, 'funding_level', p_funding_level), btrim(p_reason));
+      jsonb_build_object('name', v_name, 'funding_level', p_funding_level), btrim(p_reason));
     RETURN rid;
   END IF;
   SELECT * INTO sc FROM public.pmo_funding_scenarios WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The scenario does not exist.')); END IF;
   IF p_version IS NOT NULL AND p_version <> sc.row_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  IF EXISTS (SELECT 1 FROM public.pmo_funding_scenarios WHERE name = name AND id <> p_id) THEN
+  IF EXISTS (SELECT 1 FROM public.pmo_funding_scenarios WHERE name = v_name AND id <> p_id) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/name', 'code', 'invalid', 'message', 'A scenario with this name already exists.'))));
   END IF;
-  UPDATE public.pmo_funding_scenarios SET name = name, funding_level = p_funding_level, note = note,
+  UPDATE public.pmo_funding_scenarios SET name = v_name, funding_level = p_funding_level, note = v_note,
     is_active = coalesce(p_is_active, sc.is_active), updated_at = clock_timestamp(), row_version = row_version + 1 WHERE id = p_id;
   PERFORM public.log_audit_write('pmo_funding_scenario_updated', 'pmo_funding_scenario', p_id::text,
     jsonb_build_object('name', sc.name, 'funding_level', sc.funding_level, 'is_active', sc.is_active),
-    jsonb_build_object('name', name, 'funding_level', p_funding_level, 'is_active', coalesce(p_is_active, sc.is_active)), btrim(p_reason));
+    jsonb_build_object('name', v_name, 'funding_level', p_funding_level, 'is_active', coalesce(p_is_active, sc.is_active)), btrim(p_reason));
   RETURN p_id;
 END $$;
 

@@ -19247,6 +19247,202 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/pmo-demand": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO demand intake and scoring settings (PMO-02)
+         * @description 0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). The scoring criteria with their weights
+         *     (adding to 100), the funding ceiling (null = no ceiling) and the PMO type read live from the `pmo.type`
+         *     setting (PMO-13) whenever that row exists; the stored `pmo.demand` value is only the fallback until then.
+         *     The type gates nothing: every feature and every setting stays available under every type. Read only.
+         */
+        get: operations["getPmoDemandSettings"];
+        /**
+         * Save the PMO demand settings (step-up, reason, If-Match, audited)
+         * @description 0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match. The criteria weights
+         *     must add to 100 (422 `validation_failed` otherwise). A `pmo_type` different from the live `pmo.type`
+         *     setting is refused: the type lives in the PMO type settings (PMO-13) and is switched there. One audit row
+         *     `pmo_settings_update`.
+         */
+        put: operations["savePmoDemandSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-demands": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List project demands (PMO-02)
+         * @description 0.15.9612. The full list needs `admin.settings` view (403 `action_forbidden`); `mine=1` lists the caller's
+         *     own demands for any signed-in user. `status` filters to submitted, scored, accepted, deferred, rejected or
+         *     withdrawn. Newest first.
+         */
+        get: operations["listPmoDemands"];
+        put?: never;
+        /**
+         * Submit a project demand for a site (PMO-02)
+         * @description 0.15.9612. Any signed-in user. The demand links an existing site (the project/site structure; there is no
+         *     projects table yet) and the requester, and gets a code `PMO-D-0001` and up. Audited
+         *     `pmo_demand_submitted`.
+         */
+        post: operations["submitPmoDemand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-demands/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One project demand with its per-criterion scores (PMO-02)
+         * @description 0.15.9612. `admin.settings` view sees every demand; anyone else sees only an own demand (404 otherwise).
+         */
+        get: operations["getPmoDemand"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-demands/{id}/score": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Score a demand against the criteria in force (step-up, reason, If-Match, audited)
+         * @description 0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match. One score of 0 to 5
+         *     per criterion in force, all of them; the weighted total (0 to 5) is stored with the weight in force when
+         *     scored. A submitted demand becomes scored; a scored demand may be re-scored while undecided. One audit row
+         *     `pmo_demand_scored`.
+         */
+        post: operations["scorePmoDemand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-demands/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept, defer or reject a demand (step-up, reason, If-Match, audited)
+         * @description 0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match; the requester may
+         *     not decide an own demand. Accept needs a scored demand and a funding amount within the requested amount,
+         *     and the cumulative accepted funding may not exceed the funding ceiling when one is set; defer and reject
+         *     carry no funding. A governance/quorum decision attaches by `governance_decision_id` when one exists
+         *     (`decision_source` `governance_quorum`, otherwise `pmo_direct`). The requester is notified in-app. One
+         *     audit row `pmo_demand_decided`. Acceptance creates no project here: the demand links an existing site, and
+         *     the demand-to-project conversion belongs to the pipeline bundle.
+         */
+        post: operations["decidePmoDemand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-demands/{id}/withdraw": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Withdraw an own demand (PMO-02)
+         * @description 0.15.9612. The requester withdraws an own demand that is still submitted or scored. Audited
+         *     `pmo_demand_withdrawn`.
+         */
+        post: operations["withdrawPmoDemand"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-funding-scenarios": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * List funding scenarios (PMO-02)
+         * @description 0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). Newest first.
+         */
+        get: operations["listPmoFundingScenarios"];
+        put?: never;
+        /**
+         * Create or update a funding scenario (step-up, reason, If-Match on update, audited)
+         * @description 0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason; the name is unique. A scenario
+         *     is a named what-if funding level; it never moves money. Audited `pmo_funding_scenario_created` /
+         *     `pmo_funding_scenario_updated`.
+         */
+        post: operations["savePmoFundingScenario"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-funding-scenarios/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One funding scenario with its computed allocation (PMO-02)
+         * @description 0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). The allocation is computed on read:
+         *     accepted demands are committed funding, then scored demands are taken in total-score order until the level
+         *     runs out. Each line carries its site, region and the crew count of the region from the capacity plan.
+         */
+        get: operations["getPmoFundingScenario"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -35168,6 +35364,173 @@ export interface components {
                 sort_order?: number;
                 is_active?: boolean;
             }[];
+        };
+        /** @description 0.15.9612 (PMO-02). One scoring criterion; the weights of all criteria add to 100. */
+        PmoScoringCriterion: {
+            code: string;
+            label_en: string;
+            label_ar?: string | null;
+            weight: number;
+        };
+        /** @description 0.15.9612 (PMO-02). `pmo_type` is read live from the `pmo.type` setting (PMO-13) whenever that row exists. */
+        PmoDemandSettings: {
+            /** @enum {string} */
+            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            scoring_criteria: components["schemas"]["PmoScoringCriterion"][];
+            /** @description Null = no ceiling. */
+            funding_ceiling: number | null;
+            version: number;
+        };
+        PmoDemandSettingsInput: {
+            /**
+             * @description Must equal the live `pmo.type` setting when that row exists; switch the type in the PMO type settings.
+             * @enum {string}
+             */
+            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            scoring_criteria: components["schemas"]["PmoScoringCriterion"][];
+            funding_ceiling: number | null;
+            reason: components["schemas"]["Reason"];
+        };
+        /** @description 0.15.9612 (PMO-02). One criterion score, with the weight in force when scored. */
+        PmoDemandScore: {
+            criterion_code: string;
+            label_en: string;
+            label_ar: string | null;
+            weight: number;
+            score: number;
+            /** Format: uuid */
+            scored_by: string;
+            scorer_name: string;
+            /** Format: date-time */
+            scored_at: string;
+        };
+        /** @description 0.15.9612 (PMO-02). A project demand for a site. `scores` is present on the single-demand read. */
+        PmoDemand: {
+            /** Format: uuid */
+            id: string;
+            /** @description PMO-D-0001 and up. */
+            code: string;
+            title: string;
+            description: string | null;
+            /** Format: uuid */
+            site_id: string;
+            site_name: string;
+            region_id: number;
+            /** Format: uuid */
+            requested_by: string;
+            requester_name: string;
+            requested_amount: number;
+            /** @enum {string} */
+            status: "submitted" | "scored" | "accepted" | "deferred" | "rejected" | "withdrawn";
+            total_score: number | null;
+            /** Format: date-time */
+            scored_at: string | null;
+            /** Format: uuid */
+            decided_by: string | null;
+            decider_name: string | null;
+            /** Format: date-time */
+            decided_at: string | null;
+            decision_reason: string | null;
+            /** @enum {string} */
+            decision_source: "pmo_direct" | "governance_quorum";
+            /** Format: uuid */
+            governance_decision_id: string | null;
+            /** @description Set exactly when the demand is accepted. */
+            funding_amount: number | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            row_version: number;
+            scores?: components["schemas"]["PmoDemandScore"][];
+        };
+        PmoDemandInput: {
+            title: string;
+            description?: string | null;
+            /** Format: uuid */
+            site_id: string;
+            requested_amount: number;
+        };
+        PmoDemandScoreInput: {
+            /** @description One score per criterion in force, all of them, each once. */
+            scores: {
+                criterion_code: string;
+                score: number;
+            }[];
+            reason: components["schemas"]["Reason"];
+        };
+        PmoDemandDecideInput: {
+            /** @enum {string} */
+            decision: "accept" | "defer" | "reject";
+            /** @description Required on accept, within the requested amount; absent or 0 on defer/reject. */
+            funding_amount?: number | null;
+            reason: components["schemas"]["Reason"];
+            /** Format: uuid */
+            governance_decision_id?: string | null;
+        };
+        PmoDemandWithdrawInput: {
+            reason?: string;
+        };
+        /** @description 0.15.9612 (PMO-02). A named what-if funding level; it never moves money. */
+        PmoFundingScenario: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            funding_level: number;
+            note: string | null;
+            is_active: boolean;
+            /** Format: uuid */
+            created_by: string;
+            creator_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            row_version: number;
+        };
+        PmoFundingScenarioInput: {
+            /**
+             * Format: uuid
+             * @description Absent or null creates; present updates (If-Match required).
+             */
+            id?: string | null;
+            name: string;
+            funding_level: number;
+            note?: string | null;
+            is_active?: boolean;
+            reason: components["schemas"]["Reason"];
+        };
+        /** @description 0.15.9612 (PMO-02). One demand in a scenario allocation, computed on read. */
+        PmoScenarioLine: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            title: string;
+            /** Format: uuid */
+            site_id: string;
+            site_name: string;
+            region_id: number;
+            /** @description Crew count of the region from the capacity plan. */
+            crews_in_region: number | null;
+            requested_amount: number;
+            /** @enum {string} */
+            status: "submitted" | "scored" | "accepted" | "deferred" | "rejected" | "withdrawn";
+            total_score: number | null;
+            funding_amount: number | null;
+            included: boolean;
+            /** @description True for accepted demands (committed funding). */
+            committed: boolean;
+        };
+        /** @description 0.15.9612 (PMO-02). A funding scenario with its allocation computed on read. */
+        PmoScenarioAllocation: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            funding_level: number;
+            note: string | null;
+            is_active: boolean;
+            remaining: number;
+            lines: components["schemas"]["PmoScenarioLine"][];
         };
     };
     responses: {
@@ -69645,6 +70008,325 @@ export interface operations {
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoDemandSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemandSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoDemandSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDemandSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemandSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listPmoDemands: {
+        parameters: {
+            query?: {
+                status?: "submitted" | "scored" | "accepted" | "deferred" | "rejected" | "withdrawn";
+                /** @description 1 = only the caller's own demands. */
+                mine?: "1";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demands. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PmoDemand"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    submitPmoDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDemandInput"];
+            };
+        };
+        responses: {
+            /** @description Submitted. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The demand. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    scorePmoDemand: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDemandScoreInput"];
+            };
+        };
+        responses: {
+            /** @description Scored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    decidePmoDemand: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoDemandDecideInput"];
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    withdrawPmoDemand: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["PmoDemandWithdrawInput"];
+            };
+        };
+        responses: {
+            /** @description Withdrawn. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoDemand"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoFundingScenarios: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scenarios. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["PmoFundingScenario"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    savePmoFundingScenario: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoFundingScenarioInput"];
+            };
+        };
+        responses: {
+            /** @description Saved, with its computed allocation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoScenarioAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPmoFundingScenario: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The scenario and its allocation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoScenarioAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
 }

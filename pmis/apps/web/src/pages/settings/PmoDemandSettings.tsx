@@ -17,9 +17,10 @@ const num = (s: string) => (s === '' || Number.isNaN(Number(s)) ? 0 : Number(s))
 type Dlg = { t: 'settings' } | { t: 'scenario'; id?: string };
 
 /**
- * Settings > Screens > Demand intake and scoring (PMO-02, migration 9612): the PMO type, the scoring criteria and
- * weights, the funding ceiling, and the funding scenarios. The type is a setting only and gates nothing: every
- * feature and every setting stays available under every type. Every save has a reason and an audit row.
+ * Settings > Screens > Demand intake and scoring (PMO-02, migration 9612): the scoring criteria and weights,
+ * the funding ceiling, and the funding scenarios. The PMO type is shown read-only, read live from the PMO type
+ * settings (PMO-13) where it is switched; it gates nothing: every feature and every setting stays available
+ * under every type. Every save has a reason and an audit row.
  */
 export function PmoDemandSettings() {
   const { t } = useTranslation();
@@ -126,7 +127,7 @@ export function PmoDemandSettings() {
           disabled={!criteriaOk}
           onSubmit={(reason) => save.mutate({ version: cur.version, body: { pmo_type: type, scoring_criteria: criteria.map((c) => ({ ...c, code: c.code.trim(), label_en: c.label_en.trim(), label_ar: c.label_ar?.trim() || null })), funding_ceiling: ceiling.trim() === '' ? null : num(ceiling), reason } }, { onSuccess: done })}>
           <label className="block text-sm">{t('pmodem.pmo_type')}
-            <select className="input w-full" value={type} onChange={(e) => setType(e.target.value as PmoType)} data-testid="pmodem-type">
+            <select className="input w-full" value={type} disabled data-testid="pmodem-type">
               {TYPES.map((x) => <option key={x} value={x}>{t(`pmodem.type_${x}`)}</option>)}
             </select>
           </label>
