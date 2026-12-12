@@ -49,8 +49,9 @@ describe('contract_and_end_reminders', () => {
     );
     const party = (await db.query(`INSERT INTO external_parties (name, type) VALUES ($1, 'cw_contractor'::"ExternalPartyType") RETURNING id`, [`Payment Co ${creator.id.slice(0, 8)}`])).rows[0].id as string;
     const record = (await db.query(
-      `INSERT INTO register_records (entity_id, version_no, register_key, record_type, region_id, state, is_current, data, approved_at, current_level, created_by)
-       VALUES (gen_random_uuid(), 1, 'contractors', 'contract', 7, 'approved', true, '{}'::jsonb, now(), 3, $1) RETURNING id`,
+      // the Contractors register is not site-scoped: its records are global (no site, no region)
+      `INSERT INTO register_records (entity_id, version_no, register_key, record_type, is_global, state, is_current, data, approved_at, current_level, created_by)
+       VALUES (gen_random_uuid(), 1, 'contractors', 'contract', true, 'approved', true, '{}'::jsonb, now(), 3, $1) RETURNING id`,
       [creator.id],
     )).rows[0].id as string;
     const contract = (await db.query(
