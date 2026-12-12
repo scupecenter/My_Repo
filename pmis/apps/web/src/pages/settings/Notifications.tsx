@@ -15,6 +15,7 @@ import { NotificationPersonalCard } from '@/components/NotificationPersonalCard'
 import { InlinePanel } from '@/components/InlinePanel';
 import { registerErrorMessage } from '@/lib/registerErrors';
 import { useMe } from '@/api/hooks';
+import { useOutboundChannels } from '@/api/channels';
 import { isAdmin } from '@/lib/perm';
 
 type Draft = { enabled: boolean; timezone: string; digest_hour: number | ''; follow: boolean; work_days: number[]; thresholds: Record<keyof NotificationThresholds, number | ''>; matrix: NotificationPolicyRow[] };
@@ -59,7 +60,10 @@ function NotificationsModuleCard() {
 export function Notifications() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
-  const pol = usePolicy(), cat = useCatalogue(), save = useSetPolicy();
+  const pol = usePolicy(), cat = useCatalogue(), save = useSetPolicy(), chq = useOutboundChannels();
+  const customCols = (chq.data?.channels ?? []).filter((c) => c.channel.startsWith('custom_'));
+  const customLabel = (c: (typeof customCols)[number]) => (arLabel(c) || c.channel);
+  const arLabel = (c: (typeof customCols)[number]) => (i18n.language === 'ar' ? c.definition?.label_ar : c.definition?.label_en);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
   if (!pol.data || !cat.data) return <QueryFallback queries={[pol, cat]} testid="np-loading" />;
@@ -112,11 +116,11 @@ export function Notifications() {
         <h2 className="mb-2 font-bold">{t('np.matrix')}</h2>
         {matrixErrs.length > 0 && <ul role="alert" className="mb-2 text-xs text-lateInk" data-testid="np-matrix-errors">{matrixErrs.map(([k, c]) => <li key={k}>{k}: {t(`fieldError.${c}`, { defaultValue: c })}</li>)}</ul>}
         <table className="w-full text-sm">
-          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th><th className="p-2">{t('np.ch_in_app')}</th><th className="p-2">{t('np.ch_email')}</th>{p.columns.map((c) => <th key={c.id} className="p-2 text-start">{c.name}</th>)}</tr></thead>
+          <thead className="text-mute"><tr><th className="p-2 text-start">{t('np.type')}</th><th className="p-2">{t('np.ch_in_app')}</th><th className="p-2">{t('np.ch_email')}</th>{customCols.map((c) => <th key={c.channel} className="p-2" data-testid={`np-custom-col-${c.channel}`}>{customLabel(c)}</th>)}{p.columns.map((c) => <th key={c.id} className="p-2 text-start">{c.name}</th>)}</tr></thead>
           <tbody>
             {groups.map((g) => (
               <Fragment key={g}>
-                <tr className="bg-card2"><td colSpan={3 + p.columns.length} className="p-2 text-xs font-bold text-mute">{t(`np.cat_${g}`)}</td></tr>
+                <tr className="bg-card2"><td colSpan={3 + customCols.length + p.columns.length} className="p-2 text-xs font-bold text-mute">{t(`np.cat_${g}`)}</td></tr>
                 {cat.data.filter((c) => c.category === g).map((c) => {
                   const r = rowOf(c.code); if (!r) return null;
                   const lock = isLocked(c);
@@ -125,6 +129,8 @@ export function Notifications() {
                       <td className="p-2">{lock && <Lock size={12} className="me-1 inline" aria-label={t('np.locked')} data-testid={`np-lock-${c.code}`} />}{ar ? c.label_ar : c.label_en}{c.system_admins_only && <span className="ms-2 text-xs text-mute">{t('np.admins_only')}</span>}</td>
                       {(['in_app', 'email'] as const).map((ch) => (
                         <td key={ch} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${ch}`} data-testid={`np-ch-${c.code}-${ch}`} disabled={lock && c.default_channels[ch]} checked={r.channels[ch]} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [ch]: e.target.checked } }))} /></td>))}
+                      {customCols.map((c) => (
+                        <td key={c.channel} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${customLabel(c)}`} data-testid={`np-ch-${c.code}-${c.channel}`} disabled={lock} checked={(r.channels as Record<string, boolean>)[c.channel] ?? false} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [c.channel]: e.target.checked } as typeof x.channels }))} /></td>))}
                       {p.columns.map((col) => (
                         <td key={col.id} className="p-2">
                           {c.system_admins_only && col.kind !== 'group' ? <span className="text-mute">—</span>

@@ -2,12 +2,14 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
 /** N-063: the messenger channels (WhatsApp, SMS, Telegram, mock). Every channel is off by default and has no key; the key is write-only (has_key only). */
-export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
+export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock" | (string & {});
+export interface CustomChannelDefinition { key: string; label_en: string; label_ar: string; endpoint: string; method: "POST" | "PUT"; auth: string; sender: string; payload_template: string; templates: Record<string, string>; events: string[]; max_text: number; max_attempts: number; backoff_minutes: number[] }
 
 export interface OutboundChannel {
   channel: ChannelKey;
   enabled: boolean;
   provider: string;
+  definition?: Partial<CustomChannelDefinition>;
   sender: string;
   has_key: boolean;
   /** send to the profile phone of the person a notice is for (whatsapp and sms only) */
@@ -53,6 +55,14 @@ export function useSaveOutboundChannel() {
   const qc = useQueryClient();
   return useMutation<OutboundChannelsOverview, ApiError, { key: ChannelKey; body: OutboundChannelInput }>({
     mutationFn: ({ key, body }) => api.put(`${BASE}/channels/${key}`, { version: body.version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundChannels"] }),
+  });
+}
+
+export function useAddCustomChannel() {
+  const qc = useQueryClient();
+  return useMutation<OutboundChannelsOverview, ApiError, { reason: string; definition: CustomChannelDefinition; secret?: string }>({
+    mutationFn: (body) => api.post(`${BASE}/channels/custom`, { body }),
     onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundChannels"] }),
   });
 }

@@ -189,6 +189,29 @@ export class NotificationCenterService {
     this.customHasKey = hasKey;
   }
 
+  /** Load admin-defined channels from the sealed definition store (outbound_channels, #2819) into the center.
+   *  Absent table or no custom rows: no custom channels, nothing changes. Secrets are never read here. */
+  async loadCustomChannelsFromDb(fetchFn: FetchLike): Promise<number> {
+    const installed = await this.db.tx.$queryRaw<{ t: string | null }[]>(
+      Prisma.sql`SELECT to_regclass('public.outbound_channels')::text AS t`,
+    );
+    if (!installed[0]?.t) { this.registerCustomChannels([], fetchFn, {}); return 0; }
+    const col = await this.db.tx.$queryRaw<{ n: number }[]>(
+      Prisma.sql`SELECT count(*)::int AS n FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'outbound_channels' AND column_name = 'definition'`,
+    );
+    if (!col[0]?.n) { this.registerCustomChannels([], fetchFn, {}); return 0; }
+    const rows = await this.db.tx.$queryRaw<{ channel: string; enabled: boolean; definition: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT channel, enabled, definition FROM outbound_channels WHERE provider = 'custom'`,
+    );
+    // has_key is read without the secret: column grant excludes secret_enc for pmis_app, so probe via definition auth only;
+    // the worker claim remains the authority on the sealed key at send time.
+    const defs = rows.map((r) => ({ ...(r.definition as object), key: r.channel, enabled: r.enabled })) as unknown as CustomChannelDefinition[];
+    const hasKey: Record<string, boolean> = {};
+    for (const d of defs) hasKey[d.key] = d.auth === "none";
+    this.registerCustomChannels(defs, fetchFn, hasKey);
+    return defs.length;
+  }
+
   customDescriptors() {
     return this.customDefs.map((d) => customChannelDescriptor(d));
   }

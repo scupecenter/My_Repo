@@ -1,5 +1,6 @@
 # Workspace: Handover to the implementation developer
 
+> **Custom channels (2026-12-12):** definitions load from outbound_channels into the center; matrix columns off by default; add-card/dispatch in #2819 migration 9627.
 > **Start here:** For the latest published item and pull request status, see [STATUS.md](docs/STATUS.md) and its export date. For merged changes, see [CHANGELOG.md](CHANGELOG.md) and `main`. Dated snapshots and active handover notes below are kept in place. For current merge checks, see [Contributing](../CONTRIBUTING.md#ci).
 
 > **G10, generic ready notices (2026-12-05, migration 4216, contract 0.15.4997):** setting `registers.ready_notify` (Settings > Registers > Ready notices, `GET/PUT /settings/ready-notify`). The Procurement-HLC notice is the seeded first rule (on); warehouse, quality, dismantle and issues are proposed off. Notices go to the Matrix entry holders with kind `register_assigned`; no new trigger, table or grant. Five derive rules for invoices, meetings and contract_boq are proposed off. Plan: `docs/plans/2026-12-05-ready-notify-generic.md`.
