@@ -29655,7 +29655,7 @@ components:
       description: 0.15.9906. Stage gates settings (migration 9795).
       required: [type, maturity_target_level, version, can_edit, definitions, levels]
       properties:
-        type: {type: string, enum: [supportive, controlling, directive, strategic]}
+        type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
         maturity_target_level: {type: integer, minimum: 1, maximum: 5}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {type: [string, 'null'], format: uuid}
@@ -29715,7 +29715,7 @@ components:
         subject_kind: {type: string, enum: [project, site]}
         subject_id: {type: string, format: uuid}
         goal_id: {type: [string, 'null'], format: uuid}
-        type: {type: string, enum: [supportive, controlling, directive, strategic]}
+        type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
         mode: {type: string, enum: [quorum, role]}
         quorum_policy_id: {type: [string, 'null'], format: uuid}
         quorum_subject_id: {type: string, format: uuid, description: 'The gate-scoped subject votes are cast against (subject_type and area pmo_stage_gate), so an approval earned at one gate never carries to another gate.'}
@@ -29730,7 +29730,7 @@ components:
       properties:
         subject_kind: {type: string, enum: [project, site]}
         subject_id: {type: string, format: uuid}
-        type: {type: string, enum: [supportive, controlling, directive, strategic]}
+        type: {type: [string, 'null'], description: 'Read-only PMO type from #3865; null until it merges.'}
         status: {type: string, enum: [in_flight, held, killed, complete]}
         current_gate_key: {type: [string, 'null']}
         gates: {type: array, items: {$ref: '#/components/schemas/StageGateStateGate'}}

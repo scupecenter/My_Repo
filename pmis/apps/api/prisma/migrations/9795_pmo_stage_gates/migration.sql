@@ -29,11 +29,7 @@
 -- The four tables are governance config plus a decision audit trail: all 'keep' in data_reset_plan.
 -- Decisions are append-only (trigger, shaped like approval_quorum_votes_immutable in 9120).
 
--- The default PMO type, controlling, until an admin switches it (PMO-13, #3865). A row an admin already
--- saved is left alone. The value is a jsonb string, exactly as pmo_type_get() reads it.
-INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('pmo.type', '"controlling"'::jsonb, 'PMO type (PMO-13): supportive, controlling, directive or strategic. Governance behavior only; every feature and setting stays available in every type.', now())
-ON CONFLICT (key) DO NOTHING;
+-- PMO type owned solely by #3865 (seed/write/enum); gates are consumers only, no seed here.
 
 -- The maturity target (this migration owns the key; the editor is admin_set_pmo_maturity below).
 INSERT INTO public.settings (key, value, description, updated_at)
@@ -191,9 +187,8 @@ END $$;
 -- value of another shape, or an unknown word reads as the default, controlling.
 CREATE OR REPLACE FUNCTION public.pmo_type() RETURNS text
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT CASE WHEN v IN ('supportive', 'controlling', 'directive', 'strategic') THEN v ELSE 'controlling' END
-    FROM (SELECT coalesce(nullif((SELECT value #>> '{}' FROM public.settings WHERE key = 'pmo.type'
-      AND jsonb_typeof(value) = 'string'), ''), 'controlling') AS v) s;
+  SELECT nullif((SELECT value #>> '{}' FROM public.settings WHERE key = 'pmo.type'
+      AND jsonb_typeof(value) = 'string'), ''); -- null until #3865 merges; no local default/enum copy
 $$;
 
 -- The quorum subject of one gate of one subject. Votes are cast against this id (subject_type and
@@ -487,7 +482,7 @@ BEGIN
   IF array_length(missing, 1) > 0 THEN
     RAISE EXCEPTION 'missing entry evidence: %', array_to_string(missing, ', ') USING ERRCODE = 'check_violation'; END IF;
   -- Compliance is mandatory in every type except Supportive, where exit evidence is guidance.
-  IF dec = 'go' AND t <> 'supportive' THEN
+  IF dec = 'go' AND t IS DISTINCT FROM 'supportive' THEN
     SELECT coalesce(array_agg(e ->> 'key' ORDER BY e ->> 'key'), '{}') INTO missing
       FROM jsonb_array_elements(def.exit_evidence) e
       WHERE NOT (ev ? (e ->> 'key')) OR (ev ->> (e ->> 'key')) IS NULL OR btrim(ev ->> (e ->> 'key')) = '';

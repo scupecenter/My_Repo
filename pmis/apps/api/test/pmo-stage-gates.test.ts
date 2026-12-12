@@ -33,7 +33,7 @@ describe('pmo stage gates (migration 9795)', () => {
     const { admin, api } = await adminApi(app, db);
     const settings = await api.call('get', '/pmo/stage-gates/settings');
     expect(settings.status).toBe(200);
-    expect(settings.body.type).toBe('controlling');
+    expect(settings.body.type).toBeNull(); // #3865 owns seed; consumer invents no default
     expect(settings.body.maturity_target_level).toBeGreaterThanOrEqual(1);
     expect(settings.body.maturity_target_level).toBeLessThanOrEqual(5);
     expect(settings.body.definitions.map((d: { gate_key: string }) => d.gate_key)).toEqual(
@@ -63,7 +63,7 @@ describe('pmo stage gates (migration 9795)', () => {
       expect(st0.status).toBe(200);
       expect(st0.body.status).toBe('in_flight');
       expect(st0.body.current_gate_key).toBe('idea');
-      expect(st0.body.type).toBe('controlling');
+      expect(st0.body.type).toBeNull();
       expect(st0.body.gates).toHaveLength(5);
       expect(st0.body.decisions).toEqual([]);
       expect(st0.body.maturity.target_level).toBe(4);
@@ -321,11 +321,12 @@ describe('pmo stage gates (migration 9795)', () => {
       // Directive manages directly and may hold a passed gate to reopen it; Supportive treats
       // exit evidence as guidance. Switching loses nothing: the decision log only grows.
       const setType = async (type: string) => {
-        await db.query(`UPDATE public.settings SET value = $1::jsonb WHERE key = 'pmo.type'`,
+        await db.query(`INSERT INTO public.settings (key, value) VALUES ('pmo.type', $1::jsonb) ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value`,
           [JSON.stringify(type)]);
       };
       const tSite = await makeSite(db);
       const tState = `/pmo/stage-gates/state?subject_kind=site&subject_id=${tSite.id}`;
+      await setType('controlling'); // test fixture only; production seed is #3865's
       const ideaEvidence = EVIDENCE('idea', ['problem_statement', 'sponsor_named', 'idea_screened', 'sponsor_confirmed']);
       expect((await api.call('post', '/pmo/stage-gates/decisions', {
         gate_key: 'idea', subject_kind: 'site', subject_id: tSite.id, decision: 'go',
@@ -378,7 +379,7 @@ describe('pmo stage gates (migration 9795)', () => {
       const tDecisions = await api.call('get', `/pmo/stage-gates/decisions?subject_kind=site&subject_id=${tSite.id}`);
       expect(tDecisions.body.map((d: { decision: string }) => d.decision)).toEqual(['go', 'hold', 'go', 'go']);
     } finally {
-      await db.query(`UPDATE public.settings SET value = '"controlling"'::jsonb WHERE key = 'pmo.type'`);
+      await db.query(`DELETE FROM public.settings WHERE key = 'pmo.type'`);
       const cur = await api.call('get', '/pmo/stage-gates/settings');
       if (cur.status === 200 && cur.body.maturity_target_level !== originalTarget) {
         await api.call('put', '/pmo/stage-gates/settings/maturity',
