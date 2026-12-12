@@ -77,6 +77,7 @@ info:
     ## Versions
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
+    - 0.15.1064 (2026-11-29): GR-11, data governance over the Data quality report (migration 1064, mirror `db/sql/1064_data_governance.sql`). Additive: `GET /reports/data-dictionary` (field definitions of the registers with the data owner), `GET /reports/data-completeness` (completeness % by register, region and contractor with a monthly trend, from the stage rules), the check `stale_sites`, and three optional keys of `data_quality.report`: `stale_days`, `register_owners`, `stage_rules`. No table, no permission change; read with the same right as the Data quality report.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
     - 0.15.3150 (2026-12-02): ENG-28, one shared calendar engine (migration 3150, mirror `db/sql/3150_calendar_engine.sql`). Additive. New `GET /settings/calendar/engine` (`getCalendarEngine`, every signed-in user; `CalendarEngine`: `enabled`, `version` the ETag, `can_edit`) and `PUT /settings/calendar/engine` (`setCalendarEngine`, `CalendarEngineInput`: `enabled` and a `reason`; If-Match; a System Admin or a delegate of `calendars` edit for all regions, the door the calendar settings already use; audited as `calendar_engine_update`). The switch is off by default and with it off every behaviour is the one before. On, the escalation of the notification policy counts working days with the shared engine (the default calendar, holidays taken out) and the dashboard calendar flag is read from the same engine. No new permission, table or role. Spec `docs/specs/eng-28-calendar-engine.md`.
     - 0.15.4991 (2026-12-04): Uplink Site Not Ready as an issue cause, automatic for every in-delivery site (no migration; plan `docs/plans/2026-12-04-uplink-not-ready-issues.md`). Additive. `GET /issues/stopped-rows` also returns, for an active site that is not finished and not On-Air, a row when its uplink site (a site code of the file) is not On-Air: `why` `uplink_not_ready`, category `Telecom`, reason `Uplink Site Not Ready`. One row per site: a site that also has a late or blocked task keeps that row and gets `uplink_not_ready` true with `uplink_site_code` and `uplink_site_name`. `IssueStoppedRow.task_code`, `stage_code` and the task name fields can be null on an uplink-only row; `counts.uplink_not_ready` is new. Computed, never stored; no table, setting, route or permission change.
@@ -14666,7 +14667,7 @@ paths:
       summary: The read-only Data quality report (0.15.538)
       description: Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
       parameters:
-      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos]}}
+      - {name: check, in: query, schema: {type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, stale_sites]}}
       - {name: region_id, in: query, schema: {type: integer}}
       responses:
         '200':
@@ -14677,6 +14678,34 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/data-dictionary:
+    get:
+      tags: [reports]
+      operationId: getDataDictionary
+      summary: The data dictionary with the data owner per register (0.15.1064)
+      description: Needs the `sites` view, the same right as the Data quality report. Derived and read only; no record value is returned.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataDictionary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/data-completeness:
+    get:
+      tags: [reports]
+      operationId: getDataCompleteness
+      summary: Completeness % by register, region and contractor, with a trend (0.15.1064)
+      description: Needs the `sites` view, the same right as the Data quality report. Derived and read only; no record value is returned.
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DataCompleteness'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /media/items:
     get:
       tags: [media]
@@ -38957,9 +38986,12 @@ components:
       required: [enabled, checks, required_site_fields, max_rows, version, can_edit]
       properties:
         enabled: { type: boolean }
-        checks: { type: array, items: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] } }
+        checks: { type: array, items: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, stale_sites] } }
         required_site_fields: { type: array, items: { type: string, enum: [name_ar, latitude, longitude, address, site_type, site_scenario, sub_region, cluster_id, rf_survey_date, acquisition_date, project_phase] } }
         max_rows: { type: integer, minimum: 10, maximum: 500 }
+        stale_days: { type: integer, minimum: 0, maximum: 3650, description: '0.15.1064 (GR-11): days without a change after which a site is stale (0 = off).' }
+        register_owners: { type: object, additionalProperties: { type: string, maxLength: 100 }, description: '0.15.1064 (GR-11): the data owner (a name or role) per register key.' }
+        stage_rules: { type: array, maxItems: 100, items: {$ref: '#/components/schemas/DataQualityStageRule'}, description: '0.15.1064 (GR-11): a field is required once a record reaches the stage.' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -38976,6 +39008,57 @@ components:
             checks: { type: array, items: { type: string } }
             required_site_fields: { type: array, items: { type: string } }
             max_rows: { type: integer }
+            stale_days: { type: integer, description: 'Optional (0.15.1064); omitted keeps the stored value.' }
+            register_owners: { type: object, additionalProperties: { type: string }, description: 'Optional (0.15.1064); omitted keeps the stored value.' }
+            stage_rules: { type: array, items: {$ref: '#/components/schemas/DataQualityStageRule'}, description: 'Optional (0.15.1064); omitted keeps the stored value.' }
+    DataQualityStageRule:
+      type: object
+      required: [register_key, field_code, stage]
+      additionalProperties: false
+      properties:
+        register_key: { type: string }
+        field_code: { type: string }
+        stage: { type: string, enum: [entry, in_review, in_approval, approved] }
+    DataDictionary:
+      type: object
+      description: 0.15.1064 (GR-11). Generated from the field definitions of the registers; no record value.
+      required: [registers]
+      properties:
+        registers:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, name_ar, module_key, owner, fields]
+            properties:
+              register_key: { type: string }
+              name_en: { type: string }
+              name_ar: { type: [string, 'null'] }
+              module_key: { type: string }
+              owner: { type: [string, 'null'], description: The data owner set in Settings. }
+              fields: { type: array, items: { type: object, additionalProperties: true } }
+    DataCompleteness:
+      type: object
+      description: 0.15.1064 (GR-11). Completeness % by the stage rules of Settings; derived, read only.
+      required: [rules, by_register, by_region, by_contractor, trend]
+      properties:
+        rules: { type: integer }
+        by_register: { type: array, items: {$ref: '#/components/schemas/DataCompletenessRow'} }
+        by_region: { type: array, items: {$ref: '#/components/schemas/DataCompletenessRow'} }
+        by_contractor: { type: array, items: {$ref: '#/components/schemas/DataCompletenessRow'} }
+        trend: { type: array, items: {$ref: '#/components/schemas/DataCompletenessRow'}, description: 'By the month the record was created, last 12 months.' }
+    DataCompletenessRow:
+      type: object
+      required: [total, complete, pct]
+      additionalProperties: true
+      properties:
+        register_key: { type: string }
+        region_id: { type: [integer, 'null'] }
+        party_id: { type: string }
+        name: { type: string }
+        month: { type: string }
+        total: { type: integer }
+        complete: { type: integer }
+        pct: { type: number }
     DataQualityReport:
       type: object
       required: [enabled, max_rows, checks]
@@ -38988,7 +39071,7 @@ components:
             type: object
             required: [check, count, truncated, rows]
             properties:
-              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] }
+              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, stale_sites] }
               count: { type: integer }
               truncated: { type: boolean }
               rows: { type: array, items: { type: object, additionalProperties: true } }

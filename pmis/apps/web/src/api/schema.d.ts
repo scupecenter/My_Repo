@@ -9230,6 +9230,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/data-dictionary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The data dictionary with the data owner per register (0.15.1064)
+         * @description Needs the `sites` view, the same right as the Data quality report. Derived and read only; no record value is returned.
+         */
+        get: operations["getDataDictionary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/data-completeness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Completeness % by register, region and contractor, with a trend (0.15.1064)
+         * @description Needs the `sites` view, the same right as the Data quality report. Derived and read only; no record value is returned.
+         */
+        get: operations["getDataCompleteness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/media/items": {
         parameters: {
             query?: never;
@@ -28683,9 +28723,17 @@ export interface components {
         /** @description 0.15.538. Setting `data_quality.report` (migration 0476). */
         DataQualitySettings: {
             enabled: boolean;
-            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos")[];
+            checks: ("site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "stale_sites")[];
             required_site_fields: ("name_ar" | "latitude" | "longitude" | "address" | "site_type" | "site_scenario" | "sub_region" | "cluster_id" | "rf_survey_date" | "acquisition_date" | "project_phase")[];
             max_rows: number;
+            /** @description 0.15.1064 (GR-11): days without a change after which a site is stale (0 = off). */
+            stale_days?: number;
+            /** @description 0.15.1064 (GR-11): the data owner (a name or role) per register key. */
+            register_owners?: {
+                [key: string]: string;
+            };
+            /** @description 0.15.1064 (GR-11): a field is required once a record reaches the stage. */
+            stage_rules?: components["schemas"]["DataQualityStageRule"][];
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -28699,13 +28747,62 @@ export interface components {
             checks: string[];
             required_site_fields: string[];
             max_rows: number;
+            /** @description Optional (0.15.1064); omitted keeps the stored value. */
+            stale_days?: number;
+            /** @description Optional (0.15.1064); omitted keeps the stored value. */
+            register_owners?: {
+                [key: string]: string;
+            };
+            /** @description Optional (0.15.1064); omitted keeps the stored value. */
+            stage_rules?: components["schemas"]["DataQualityStageRule"][];
+        };
+        DataQualityStageRule: {
+            register_key: string;
+            field_code: string;
+            /** @enum {string} */
+            stage: "entry" | "in_review" | "in_approval" | "approved";
+        };
+        /** @description 0.15.1064 (GR-11). Generated from the field definitions of the registers; no record value. */
+        DataDictionary: {
+            registers: {
+                register_key: string;
+                name_en: string;
+                name_ar: string | null;
+                module_key: string;
+                /** @description The data owner set in Settings. */
+                owner: string | null;
+                fields: {
+                    [key: string]: unknown;
+                }[];
+            }[];
+        };
+        /** @description 0.15.1064 (GR-11). Completeness % by the stage rules of Settings; derived, read only. */
+        DataCompleteness: {
+            rules: number;
+            by_register: components["schemas"]["DataCompletenessRow"][];
+            by_region: components["schemas"]["DataCompletenessRow"][];
+            by_contractor: components["schemas"]["DataCompletenessRow"][];
+            /** @description By the month the record was created, last 12 months. */
+            trend: components["schemas"]["DataCompletenessRow"][];
+        };
+        DataCompletenessRow: {
+            register_key?: string;
+            region_id?: number | null;
+            party_id?: string;
+            name?: string;
+            month?: string;
+            total: number;
+            complete: number;
+            pct: number;
+        } & {
+            [key: string]: unknown;
         };
         DataQualityReport: {
             enabled: boolean;
             max_rows: number;
             checks: {
                 /** @enum {string} */
-                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "stale_sites";
                 count: number;
                 truncated: boolean;
                 rows: {
@@ -52168,7 +52265,7 @@ export interface operations {
     getDataQualityReport: {
         parameters: {
             query?: {
-                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
+                check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos" | "stale_sites";
                 region_id?: number;
             };
             header?: never;
@@ -52189,6 +52286,50 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDataDictionary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataDictionary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getDataCompleteness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DataCompleteness"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     listMediaItems: {
