@@ -500,6 +500,7 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      'GET /pmo-integration/connectors', 'PATCH /pmo-integration/connectors/:key', 'GET /pmo-integration/wiring', 'POST /pmo-integration/wiring/verify', 'GET /pmo-integration/error-states',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

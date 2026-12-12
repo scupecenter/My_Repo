@@ -782,6 +782,54 @@ const mpaRelView = (r: MpaRel) => { const why = mpaCompat(r); return { ...r, com
 const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
+/** PMO-15 (migration 9614): the connector registry mock — the five connectors verified live 2026-12-11, all pending with unmerged_dependency. */
+type PmoMockConnector = { key: string; kind: string; display_name_en: string; display_name_ar: string; source_pr: number | null; source_ref: string | null; state: string; health: string; error_code: string | null; error_message: string | null; error_since: string | null; last_seen_at: string | null; sort_order: number; updated_at: string };
+const pmoConnectors: PmoMockConnector[] = [
+  { key: 'erp', kind: 'erp', display_name_en: 'ERP', display_name_ar: 'نظام تخطيط الموارد', source_pr: 3781, source_ref: 'PR-A #3781 head 4995bbdd48a8; gaps #3854 head 1057c67fe0', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'ERP backend PR #3781 is open and unmerged; ERP data is not live yet.', error_since: null, last_seen_at: null, sort_order: 10, updated_at: '2026-12-11T00:00:00.000Z' },
+  { key: 'dashboard', kind: 'erp_screens', display_name_en: 'Dashboard (ERP screens)', display_name_ar: 'لوحة التحكم (شاشات النظام)', source_pr: 3784, source_ref: 'PR-B #3784 head 691d3cb5d619, mergeable false, needs rebase', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'ERP screens PR #3784 is open, unmerged and needs a rebase; the inbound binding shows data-unavailable until it lands.', error_since: null, last_seen_at: null, sort_order: 20, updated_at: '2026-12-11T00:00:00.000Z' },
+  { key: 'connect', kind: 'connect', display_name_en: 'Connect', display_name_ar: 'الاتصال', source_pr: 3813, source_ref: 'PRs #3812, #3813 (head c18f69d84b2e), #3814', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'Connect PRs #3812/#3813/#3814 are open and unmerged; Connect data is not live yet.', error_since: null, last_seen_at: null, sort_order: 30, updated_at: '2026-12-11T00:00:00.000Z' },
+  { key: 'mobile', kind: 'mobile', display_name_en: 'Mobile', display_name_ar: 'الجوال', source_pr: 3856, source_ref: 'PR #3856 (Mobile Connect, Capacitor conversion)', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'Mobile PR #3856 is open and unmerged; mobile data is not live yet.', error_since: null, last_seen_at: null, sort_order: 40, updated_at: '2026-12-11T00:00:00.000Z' },
+  { key: 'odata_bi', kind: 'odata', display_name_en: 'OData / BI feed', display_name_ar: 'تغذية البيانات', source_pr: 3849, source_ref: 'PR #3849 (9789, odata.datasets); BI feed #1751 over the Report Center', state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'OData setting PR #3849 is open and unmerged; the BI feed is not live yet.', error_since: null, last_seen_at: null, sort_order: 50, updated_at: '2026-12-11T00:00:00.000Z' },
+];
+const PMO_WIRING_MODULES = [
+  { key: 'entry', title: 'PMO entry + portfolio dashboard', pr: 3870, migration: null, status: 'pending', detail: 'PR #3870 is open; this module has no database object to probe.', evidence: 'Web only (Pmo.tsx, api/pmo.ts): no database object to probe; verify by opening the PMO entry page after #3870 merges.' },
+  { key: 'demand', title: 'Intake + scoring + funding + scenarios', pr: 3863, migration: 9612, status: 'pending', detail: 'PR #3863 is open and unmerged: none of its 3 probes exist yet.', evidence: 'Missing: pmo_demands, pmo_demand_scores, pmo_funding_scenarios' },
+  { key: 'gates', title: 'Stage gates + decision rights + maturity ladder', pr: 3871, migration: 9795, status: 'pending', detail: 'PR #3871 is open and unmerged: none of its 2 probes exist yet.', evidence: 'Missing: pmo_stage_gate_definitions, pmo_stage_gate_decisions' },
+  { key: 'allocation', title: 'Allocation + skills + levelling + request-and-commit', pr: 3868, migration: 9647, status: 'pending', detail: 'PR #3868 is open and unmerged: none of its 2 probes exist yet.', evidence: 'Missing: pmo_allocations, pmo_allocation_simulations' },
+  { key: 'risk', title: 'Cross-project risk response + aggregation', pr: 3869, migration: 9794, status: 'pending', detail: 'PR #3869 is open and unmerged: none of its 2 probes exist yet.', evidence: 'Missing: pmo_risk_responses, pmo_risk_exposure_snapshots' },
+  { key: 'wbs', title: 'WBS + what-if + resource-levelled scheduling', pr: 3873, migration: 9648, status: 'pending', detail: 'PR #3873 is open and unmerged: none of its 3 probes exist yet.', evidence: 'Missing: pmo_wbs_nodes, pmo_wbs_dependencies, pmo_schedule_runs' },
+  { key: 'finance', title: 'Finance (funding + currencies + CapEx/OpEx + ledger)', pr: 3872, migration: 9613, status: 'pending', detail: 'PR #3872 is open and unmerged: none of its 3 probes exist yet.', evidence: 'Missing: pmo_funding_sources, pmo_ledger_entries, pmo_fx_rates' },
+  { key: 'reports', title: 'Reports (metrics dictionary + OData v4 + scheduled)', pr: 3874, migration: 9649, status: 'pending', detail: 'PR #3874 is open and unmerged: none of its 2 probes exist yet.', evidence: 'Missing: pmo_report_runs, pmo_reports_state()' },
+  { key: 'exports', title: 'Export (site PDF package + bulk export)', pr: 3866, migration: 9630, status: 'pending', detail: 'PR #3866 is open and unmerged: none of its 1 probes exist yet.', evidence: 'Missing: pmo_export_settings_json()' },
+  { key: 'benefits', title: 'Benefits realization (BRM)', pr: 3864, migration: 9628, status: 'pending', detail: 'PR #3864 is open and unmerged: none of its 1 probes exist yet.', evidence: 'Missing: benefits_realization_rules()' },
+  { key: 'contracts', title: 'Contract lifecycle', pr: 3867, migration: 9636, status: 'pending', detail: 'PR #3867 is open and unmerged: none of its 2 probes exist yet.', evidence: 'Missing: pmo_contracts, pmo_contract_events' },
+  { key: 'pmo_type', title: 'PMO type + admin settings', pr: 3865, migration: 9629, status: 'pending', detail: 'PR #3865 is open and unmerged: none of its 2 probes exist yet.', evidence: 'Missing: pmo_type_get(), pmo_types_all()' },
+  { key: 'erp_silence', title: 'ERP verification fixes (alert muting)', pr: 3862, migration: 9793, status: 'pending', detail: 'PR #3862 is open and unmerged: none of its 1 probes exist yet.', evidence: 'Missing: integration_links' },
+];
+const PMO_WIRING_LINKS = [
+  { key: 'entry->demand', from: 'entry', to: 'demand', via: 'The entry page opens the intake of the picked project/site.', status: 'pending', detail: 'Waiting on the unmerged end (entry: pending, demand: pending).', evidence: 'entry: pending; demand: pending' },
+  { key: 'demand->gates', from: 'demand', to: 'gates', via: 'An approved demand enters the first stage gate (idea) of the same site.', status: 'pending', detail: 'Waiting on the unmerged end (demand: pending, gates: pending).', evidence: 'demand: pending; gates: pending' },
+  { key: 'gates->allocation', from: 'gates', to: 'allocation', via: 'A gate decision to go releases the allocation request of the same site.', status: 'pending', detail: 'Waiting on the unmerged end (gates: pending, allocation: pending).', evidence: 'gates: pending; allocation: pending' },
+  { key: 'allocation->wbs', from: 'allocation', to: 'wbs', via: 'Committed allocations feed the WBS effort and skill of the same site.', status: 'pending', detail: 'Waiting on the unmerged end (allocation: pending, wbs: pending).', evidence: 'allocation: pending; wbs: pending' },
+  { key: 'wbs->finance', from: 'wbs', to: 'finance', via: 'WBS work packages carry the cost class the finance ledger reconciles.', status: 'pending', detail: 'Waiting on the unmerged end (wbs: pending, finance: pending).', evidence: 'wbs: pending; finance: pending' },
+  { key: 'finance->risk', from: 'finance', to: 'risk', via: 'Funding and ledger gaps surface as cross-project risk exposure.', status: 'pending', detail: 'Waiting on the unmerged end (finance: pending, risk: pending).', evidence: 'finance: pending; risk: pending' },
+  { key: 'risk->reports', from: 'risk', to: 'reports', via: 'Risk exposure snapshots feed the metrics dictionary and the scheduled reports.', status: 'pending', detail: 'Waiting on the unmerged end (risk: pending, reports: pending).', evidence: 'risk: pending; reports: pending' },
+  { key: 'reports->exports', from: 'reports', to: 'exports', via: 'A scheduled report run is what the site PDF package exports.', status: 'pending', detail: 'Waiting on the unmerged end (reports: pending, exports: pending).', evidence: 'reports: pending; exports: pending' },
+  { key: 'exports->contracts', from: 'exports', to: 'contracts', via: 'The exported package carries the contract state (expiry, renewal) of the site.', status: 'pending', detail: 'Waiting on the unmerged end (exports: pending, contracts: pending).', evidence: 'exports: pending; contracts: pending' },
+  { key: 'contracts->benefits', from: 'contracts', to: 'benefits', via: 'A contract delivers the benefits registered against the same site.', status: 'pending', detail: 'Waiting on the unmerged end (contracts: pending, benefits: pending).', evidence: 'contracts: pending; benefits: pending' },
+  { key: 'benefits->pmo_type', from: 'benefits', to: 'pmo_type', via: 'Benefit reviews follow the governance of the current PMO type setting.', status: 'pending', detail: 'Waiting on the unmerged end (benefits: pending, pmo_type: pending).', evidence: 'benefits: pending; pmo_type: pending' },
+];
+const pmoWiringView = () => ({ checked_at: new Date().toISOString(), modules: PMO_WIRING_MODULES, links: PMO_WIRING_LINKS, connectors: pmoConnectors, gaps: 29 });
+const pmoErrorStatesView = () => ({
+  unavailable: true,
+  dashboard_rule: 'Show data-unavailable, never zero, for any module, link or connector that is not verified.',
+  gaps: 29,
+  errors: [
+    ...PMO_WIRING_MODULES.map((m) => ({ scope: 'module', key: m.key, title: m.title, code: 'unmerged_dependency', message: m.detail, pr: m.pr })),
+    ...PMO_WIRING_LINKS.map((l) => ({ scope: 'link', key: l.key, title: l.key, code: 'unmerged_dependency', message: l.detail, pr: null })),
+    ...pmoConnectors.filter((c) => c.error_code).map((c) => ({ scope: 'connector', key: c.key, title: c.display_name_en, code: c.error_code, message: c.error_message, pr: null })),
+  ],
+});
 export const settingsHandlers = [
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
@@ -3597,6 +3645,24 @@ export const settingsHandlers = [
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
   }),
+  http.get(`${B}/pmo-integration/connectors`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoConnectors); }),
+  http.patch(`${B}/pmo-integration/connectors/:key`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const c = pmoConnectors.find((x) => x.key === params.key); if (!c) return problem(404, 'not_found', 'Unknown connector');
+    const b = await body<{ state?: string; health?: string; error_code?: string | null; error_message?: string | null; reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!['pending', 'active', 'paused', 'down', 'not_configured'].includes(b.state ?? '')) return problem(422, 'validation', 'Unknown connector state');
+    if (!['ok', 'degraded', 'down', 'unknown'].includes(b.health ?? '')) return problem(422, 'validation', 'Unknown connector health');
+    if (b.state === 'active' && b.health === 'ok' && b.error_code) return problem(422, 'validation', 'An active and healthy connector carries no error');
+    c.state = b.state as PmoMockConnector['state']; c.health = b.health as PmoMockConnector['health'];
+    c.error_code = b.error_code ?? null; c.error_message = b.error_code ? (b.error_message ?? null) : null;
+    c.error_since = c.error_code ? (c.error_since ?? new Date().toISOString()) : null;
+    c.updated_at = new Date().toISOString();
+    return HttpResponse.json(c);
+  }),
+  http.get(`${B}/pmo-integration/wiring`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoWiringView()); }),
+  http.post(`${B}/pmo-integration/wiring/verify`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoWiringView()); }),
+  http.get(`${B}/pmo-integration/error-states`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoErrorStatesView()); }),
 ];
 
 import { SEC_LOG } from './settingsData';

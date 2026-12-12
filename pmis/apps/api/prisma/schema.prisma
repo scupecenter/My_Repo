@@ -3026,3 +3026,17 @@ model IntakeStaged {
   @@index([batch])
   @@map("intake_staged")
 }
+
+
+model PmoWiringCheck {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  checked_at DateTime @default(now()) @db.Timestamptz(6)
+  checked_by String?
+  kind       String
+  item_key   String
+  status     String
+  detail     String?
+  evidence   String?
+
+  @@map("pmo_wiring_checks")
+}

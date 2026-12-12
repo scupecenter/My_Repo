@@ -4,6 +4,106 @@
  */
 
 export interface paths {
+    "/pmo-integration/connectors": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external connector registry
+         * @description 0.15.9614. PMO-15. The registry of the external connectors the PMO depends on (ERP, Dashboard screens, Connect, mobile, OData/BI feed), each with its state, health and error state.
+         */
+        get: operations["listPmoConnectors"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-integration/connectors/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change one connector state (audited)
+         * @description 0.15.9614. PMO-15. Needs a settings admin for all regions and a reason. Audit `pmo_connector_update`.
+         */
+        patch: operations["updatePmoConnector"];
+        trace?: never;
+    };
+    "/pmo-integration/wiring": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The wiring status of every PMO module and link
+         * @description 0.15.9614. PMO-15. Every module of PMO-01..PMO-13 with its live probes, every cross-module link of the intake-to-type chain, the connectors, and the gap count.
+         */
+        get: operations["getPmoWiring"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-integration/wiring/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the wiring verification and journal it (audited)
+         * @description 0.15.9614. PMO-15. Recomputes the wiring status and writes one journal row per module and link into `pmo_wiring_checks` (24 rows per run). Rate-limited to 10 runs per minute per user.
+         */
+        post: operations["verifyPmoWiring"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo-integration/error-states": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The unified error states for the PMO dashboard
+         * @description 0.15.9614. PMO-15. One entry per module, link and connector that is not verified, with a code and a message. Dashboard rule: show data-unavailable, never zero.
+         */
+        get: operations["getPmoErrorStates"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -20956,6 +21056,85 @@ export interface components {
             /** @description No stage counts as shorter than this many days (default 0). */
             min_duration_days?: number;
         };
+        /** @description 0.15.9614 (PMO-15): the state of one external connector. */
+        PmoConnectorState: "pending" | "active" | "paused" | "down" | "not_configured";
+        /** @description 0.15.9614 (PMO-15): the health of one external connector. */
+        PmoConnectorHealth: "ok" | "degraded" | "down" | "unknown";
+        /** @description 0.15.9614 (PMO-15): the error code of one connector or error state. */
+        PmoConnectorErrorCode: "unmerged_dependency" | "connector_down" | "missing_erp_contract" | "data_unavailable" | "not_configured";
+        /** @description 0.15.9614 (PMO-15): one external connector the PMO depends on, with its state, health and error state. */
+        PmoConnector: {
+            key: string;
+            kind: string;
+            display_name_en: string;
+            display_name_ar: string;
+            source_pr: number | null;
+            source_ref: string | null;
+            state: components["schemas"]["PmoConnectorState"];
+            health: components["schemas"]["PmoConnectorHealth"];
+            error_code: components["schemas"]["PmoConnectorErrorCode"] | null;
+            error_message: string | null;
+            /** Format: date-time */
+            error_since: string | null;
+            /** Format: date-time */
+            last_seen_at: string | null;
+            sort_order: number;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description 0.15.9614 (PMO-15): change one connector state; needs a settings admin and a reason. */
+        PmoConnectorUpdateInput: {
+            state: components["schemas"]["PmoConnectorState"];
+            health: components["schemas"]["PmoConnectorHealth"];
+            error_code?: components["schemas"]["PmoConnectorErrorCode"] | null;
+            error_message?: string | null;
+            reason: string;
+        };
+        /** @description 0.15.9614 (PMO-15): one PMO module with its live probe result. */
+        PmoWiringModule: {
+            key: string;
+            title: string;
+            pr: number;
+            migration: number | null;
+            status: "verified" | "pending" | "missing" | "error";
+            detail: string;
+            evidence: string;
+        };
+        /** @description 0.15.9614 (PMO-15): one cross-module link of the intake-to-type chain. */
+        PmoWiringLink: {
+            key: string;
+            from: string;
+            to: string;
+            via: string;
+            status: "verified" | "pending" | "missing" | "error";
+            detail: string;
+            evidence: string;
+        };
+        /** @description 0.15.9614 (PMO-15): the wiring status of every PMO module and link, the connectors, and the gap count. */
+        PmoWiringStatus: {
+            /** Format: date-time */
+            checked_at: string;
+            modules: components["schemas"]["PmoWiringModule"][];
+            links: components["schemas"]["PmoWiringLink"][];
+            connectors: components["schemas"]["PmoConnector"][];
+            gaps: number;
+        };
+        /** @description 0.15.9614 (PMO-15): one error state for the PMO dashboard (module, link or connector). */
+        PmoErrorState: {
+            scope: "module" | "link" | "connector";
+            key: string;
+            title: string;
+            code: components["schemas"]["PmoConnectorErrorCode"];
+            message: string | null;
+            pr: number | null;
+        };
+        /** @description 0.15.9614 (PMO-15): the unified error states. When unavailable is true the dashboard shows data-unavailable, never zero. */
+        PmoErrorStates: {
+            unavailable: boolean;
+            dashboard_rule: string;
+            gaps: number;
+            errors: components["schemas"]["PmoErrorState"][];
+        };
         /** @description 0.15.946 (UX-5): the phone layout (Settings > Screens > Interface). */
         UiFieldFirst: {
             /** @description A bottom tab bar on phones. */
@@ -35472,6 +35651,121 @@ export interface components {
 }
 export type $defs = Record<string, never>;
 export interface operations {
+    listPmoConnectors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The connectors, in registry order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoConnector"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    updatePmoConnector: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoConnectorUpdateInput"];
+            };
+        };
+        responses: {
+            /** @description The updated connector. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoConnector"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoWiring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wiring status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWiringStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    verifyPmoWiring: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The wiring status that was journaled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoWiringStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getPmoErrorStates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The error states. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoErrorStates"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
     getExternalIntegrations: {
         parameters: {
             query?: never;

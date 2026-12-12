@@ -570,6 +570,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
 | baseline_entries | Baseline dates per site. |
+| pmo_wiring_checks | The PMO wiring verification journal (migration 9614): deleted with the sites part. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
 | change_requests | Change Control. |
