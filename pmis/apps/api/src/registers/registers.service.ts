@@ -1038,13 +1038,13 @@ export class RegistersService {
     await setVia(this.db.tx, body.via);
     const stepOk = Boolean(await this.stepUp.validUntil(auth));
     // Separation of duties (approvals.separation_of_duties, seeded by 9920): the creator may not review/approve
-    // their own record on the configured registers (finance/closure by default; empty list = every register).
+    // their own record on the configured registers (every register by default; empty list = every register, an admin may narrow it in Settings).
     // Applies to System Admins too unless apply_to_admins is off. Break-glass needs an explicit reason + step-up
     // and is written into the decision note, so history/audit show it was a self-approval.
     if ((action === 'approve' || action === 'review') && row.created_by === auth.user.id) {
       const cfgRows = await this.db.tx.$queryRaw<{ value: Record<string, unknown> }[]>(
         Prisma.sql`SELECT value FROM settings WHERE key = 'approvals.separation_of_duties'`);
-      const cfg = cfgRows[0]?.value ?? { enabled: true, registers: ['invoices', 'financial_advances', 'warranty_dlp', 'contract_boq'], apply_to_admins: true, break_glass_allowed: true };
+      const cfg = cfgRows[0]?.value ?? { enabled: true, registers: [], apply_to_admins: true, break_glass_allowed: true };
       const regs = Array.isArray(cfg.registers) ? cfg.registers : [];
       const applies = cfg.enabled === true && (regs.length === 0 || regs.includes(key))
         && !(auth.state.isAdmin && cfg.apply_to_admins === false);
