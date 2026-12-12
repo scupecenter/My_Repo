@@ -130,6 +130,8 @@ import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
+import { SectionImpacts } from './SettingImpact';
+import { formatGroupValue, useGroupValues } from '@/api/settingsLiveValues';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
 
@@ -262,6 +264,7 @@ function TabFrame({ tab }: { tab: string }) {
         {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
       <WhereUsed id={`${tab}/${section}`} />
+      <SectionImpacts tab={tab} section={section} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
       {tab === 'security' ? <Outlet /> : <DraftRegion id={`settings.${tab}.${section}`} scope="settings"><Outlet /></DraftRegion>}
     </div>
@@ -280,14 +283,17 @@ function SettingsIndex() {
   const me = useMe(true);
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
+  const values = useGroupValues();
   return (
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
       {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
         const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
+        const live = formatGroupValue(t, values.data?.tabs[tab.key]?.value ?? null);
         return (
           <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
             <h2 className="font-bold"><NavLink to={`/admin/settings/${tab.key}`} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
             <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
+            {live && <p className="text-xs font-semibold" data-testid={`settings-index-${tab.key}-value`}>{live}</p>}
             {sections.length > 0 && (
               <ul className="flex flex-wrap gap-1">
                 {sections.map((s) => <li key={s.key}><NavLink to={`/admin/settings/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}</NavLink></li>)}
