@@ -76,6 +76,7 @@ const scoreOf = () => {
 };
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
+let enginesState = { import: { enabled: true, paste_max_rows: 5000, inbox_enabled: true }, export: { enabled: true, notify_on_done: true, retention_days: 7 }, templates: { enabled: true, render_preview: true, sanitize_html: true }, version: 0, can_edit: true };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
 let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
 const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
@@ -2300,6 +2301,24 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     flState = { ...flState, company_file_max_mb: b.company_file_max_mb as number, media_export_max_items: b.media_export_max_items as number, presence_minutes: b.presence_minutes as number, finance_scan_max_rows: b.finance_scan_max_rows as number, version: flState.version + 1, updated_at: new Date().toISOString() };
     return HttpResponse.json({ ...flState, ranges: FL_RANGES, environment: flEnv }, tag(flState.version));
+  }),
+  // ------------------------------------------------------------------ unified engines settings (contract 0.15.10900)
+  http.get(`${B}/engines/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(enginesState, tag(enginesState.version)); }),
+  http.put(`${B}/engines/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, enginesState.version); if (p) return p;
+    const b = (await request.json()) as { import?: Record<string, unknown>; export?: Record<string, unknown>; templates?: Record<string, unknown>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const bool = (path: string, v: unknown) => { if (typeof v !== 'boolean') errs.push({ path, code: 'invalid' }); };
+    const int = (path: string, v: unknown, min: number, max: number) => { if (!Number.isInteger(v) || (v as number) < min || (v as number) > max) errs.push({ path, code: 'invalid' }); };
+    bool('/import/enabled', b.import?.enabled); bool('/import/inbox_enabled', b.import?.inbox_enabled); int('/import/paste_max_rows', b.import?.paste_max_rows, 1, 50000);
+    bool('/export/enabled', b.export?.enabled); bool('/export/notify_on_done', b.export?.notify_on_done); int('/export/retention_days', b.export?.retention_days, 1, 90);
+    bool('/templates/enabled', b.templates?.enabled); bool('/templates/render_preview', b.templates?.render_preview); bool('/templates/sanitize_html', b.templates?.sanitize_html);
+    if (errs.length) return fields(...errs);
+    enginesState = { import: b.import as typeof enginesState.import, export: b.export as typeof enginesState.export, templates: b.templates as typeof enginesState.templates, version: enginesState.version + 1, can_edit: true };
+    return HttpResponse.json(enginesState, tag(enginesState.version));
   }),
   // ------------------------------------------------------------------ settings lists and inheritance (contract 0.15.9152, P-18)
   http.get(`${B}/settings/scoped`, ({ request }) => {

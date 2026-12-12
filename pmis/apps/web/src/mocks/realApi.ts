@@ -619,6 +619,8 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.6021 (migration 6021; apps/api: meeting-carry): the carry-over switch and the Carry open actions button of a meeting.
   ['get', '/settings/meeting-carry-over'],
   ['put', '/settings/meeting-carry-over'],
+  ['get', '/engines/settings'],
+  ['put', '/engines/settings'],
   ['get', '/settings/system-values/:group'],
   ['put', '/settings/system-values/:group'],
   ['get', '/settings/schedules'],

@@ -108,6 +108,6 @@ storage, rights, region scope and audit rows. Nothing existing is deleted and no
 - Search: registry keys/labels are code, not indexed rows; imported/exported records keep their existing search
   indexing through their own doors. No new table, so no new RLS policy; the setting row is door-only.
 - API/OpenAPI: contract 0.15.10900 paths and schemas in `contracts/openapi.yaml`. i18n: EN/AR labels live in the
-  registries; no web screen is added in this PR, so no web string keys change.
+  registries. The admin entry is Settings > Data > Engines (one card per engine, reason + step-up + If-Match + audit), with EN/AR labels and a mock door for tests.
 - Tests: `test/engine-unification-g.test.ts` (staging/paste/inbox, kind registry and carrier registration,
   placeholder/render/sanitize/validate, field-forms parity) and the extended export-lock coverage.
