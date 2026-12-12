@@ -96,7 +96,7 @@ describe('settings registry (audit P17)', () => {
 
   it('the completeness check flags unregistered keys and stops flagging them once registered', async () => {
     await db.query(`INSERT INTO settings (key, value, updated_at) VALUES ($1, $2::jsonb, now()) ON CONFLICT (key) DO NOTHING`, [KEY, '"x"']);
-    await db.query(`INSERT INTO settings_scoped (key, scope, value, updated_at) VALUES ($1, 'system', $2::jsonb, now()) ON CONFLICT (key, scope) DO NOTHING`, [SCOPED_KEY, '"y"']);
+    await db.query(`INSERT INTO settings_scoped (key, scope, value, updated_at) VALUES ($1, 'system', $2::jsonb, now()) ON CONFLICT DO NOTHING`, [SCOPED_KEY, '"y"']);
     let c = await admin.api.call('get', '/settings/registry/completeness');
     expect(c.status).toBe(200);
     expect(c.body.complete).toBe(false);

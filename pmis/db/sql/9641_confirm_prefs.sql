@@ -2,7 +2,7 @@
 -- Renumbered from 1390 (stale: main is at 9611; see must-have م-3). Mirror: db/sql/9641_confirm_prefs.sql (kept byte-identical).
 --
 -- WHAT THIS ADDS. `show_confirmations` ('on', 'off'; default 'on') and `confirm_countdown` ('0', '3', '5', '8', '10', '15', '30'
--- seconds; default '5') in ui_pref_options() and ui_pref_defaults().
+-- seconds; default '0', off until the user chooses a delay) in ui_pref_options() and ui_pref_defaults().
 --   show_confirmations 'off' skips the bulk-action confirmation (the bulk guard runs at once); destructive confirmations still show.
 --   confirm_countdown is the delay on the submit button of destructive confirmations (0 = no delay); the countdown reads this
 --   preference, there is no second implementation.
@@ -53,7 +53,7 @@ BEGIN
        '{"control":"switch","section":"screens/interface","label_en":"Show confirmations","label_ar":"إظهار التأكيدات","order":0}'::jsonb,
        '{"reason_required":false,"step_up":false,"confirm":false}'::jsonb,
        '[{"surface":"web","route":"/settings/interface","en":"Confirmation dialogs on the web","ar":"حوارات التأكيد في الويب"},{"surface":"mobile","route":null,"en":"Confirmation dialogs on mobile","ar":"حوارات التأكيد في الموبايل"},{"surface":"connect","route":null,"en":"Confirmation dialogs in Connect","ar":"حوارات التأكيد في Connect"}]'::jsonb),
-      ('ui.confirm_countdown', 'ui', 'text', '"5"'::jsonb, NULL, '/settings/interface',
+      ('ui.confirm_countdown', 'ui', 'text', '"0"'::jsonb, NULL, '/settings/interface',
        'Seconds a destructive confirmation waits before its submit button enables; 0 is no delay.',
        'confirmation preferences (9641)', ARRAY['user'], '{"enum":["0","3","5","8","10","15","30"]}'::jsonb,
        '{"control":"select","section":"screens/interface","label_en":"Confirmation countdown","label_ar":"العد التنازلي للتأكيد","order":1}'::jsonb,

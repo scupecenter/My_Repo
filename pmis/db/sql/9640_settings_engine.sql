@@ -79,7 +79,7 @@ ON CONFLICT (key) DO NOTHING;
 -- organisation default, enum-validated, edited on the Interface section.
 INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, consumers) VALUES
   ('ui.show_confirmations', 'ui', 'text', '"on"'::jsonb, NULL, '/settings/ui-features', 'Confirmation dialogs shown (on) or skipped for bulk actions (off).', 'settings engine declaration (9640)', now(), ARRAY['global','user','device'], '{"enum":["on","off"]}'::jsonb, '{"control":"select","section":"screens/interface","label_en":"Confirmation dialogs","label_ar":"حوارات التأكيد","order":0}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/interface","en":"Bulk-action confirmation","ar":"تأكيد إجراءات المجموعة"}]'::jsonb),
-  ('ui.confirm_countdown', 'ui', 'text', '"5"'::jsonb, NULL, '/settings/ui-features', 'Seconds a destructive confirmation waits before its button works (0 = no wait).', 'settings engine declaration (9640)', now(), ARRAY['global','user','device'], '{"enum":["0","3","5","8","10","15","30"]}'::jsonb, '{"control":"select","section":"screens/interface","label_en":"Confirmation countdown","label_ar":"العد التنازلي للتأكيد","order":1}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/interface","en":"Destructive confirmation delay","ar":"انتظار تأكيد الإجراءات المتلِفة"}]'::jsonb)
+  ('ui.confirm_countdown', 'ui', 'text', '"0"'::jsonb, NULL, '/settings/ui-features', 'Seconds a destructive confirmation waits before its button works (0 = no wait).', 'settings engine declaration (9640)', now(), ARRAY['global','user','device'], '{"enum":["0","3","5","8","10","15","30"]}'::jsonb, '{"control":"select","section":"screens/interface","label_en":"Confirmation countdown","label_ar":"العد التنازلي للتأكيد","order":1}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/interface","en":"Destructive confirmation delay","ar":"انتظار تأكيد الإجراءات المتلِفة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 -- settings_changed event switch (off by default): when enabled, the one write door emits
@@ -380,11 +380,41 @@ BEGIN
   RETURN jsonb_build_object('key', key_, 'scope', p_scope, 'deleted', deleted_);
 END $$;
 
--- The 9152 scoped doors become wrappers over the one write door (same signatures, one semantics; global included
--- through admin_save_setting, so the scoped route no longer refuses the global layer).
+-- The 9152 scoped doors keep their contract (the global layer is refused here; it is written through
+-- admin_save_setting) and delegate registered keys to the one write door, so declared scopes and
+-- validation apply. A key not yet declared in the registry keeps the 9152 behaviour (admin, reason,
+-- audit) so existing scoped keys never break before they are registered; the completeness check flags
+-- them until they are.
 CREATE OR REPLACE FUNCTION admin_save_scoped_setting(p_key text, p_scope text, p_project text, p_user uuid, p_device text, p_value jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN RETURN public.admin_save_setting(p_key, p_scope, p_project, p_user, p_device, p_value, p_reason, NULL); END $$;
+DECLARE key_ text := btrim(coalesce(p_key, '')); before jsonb;
+        proj text := nullif(btrim(coalesce(p_project, '')), ''); dev text := nullif(btrim(coalesce(p_device, '')), '');
+BEGIN
+  IF p_scope = 'global' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/scope', 'invalid', 'the global layer is written through the settings engine door, not the scoped door.')));
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.settings_registry WHERE key = key_) THEN
+    RETURN public.admin_save_setting(p_key, p_scope, p_project, p_user, p_device, p_value, p_reason, NULL);
+  END IF;
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  PERFORM public.settings_scope_owner_check(p_scope, p_project, p_user, p_device);
+  IF key_ !~ '^[a-z][a-z0-9._-]{0,127}$' OR p_value IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/key', 'invalid', 'key is lowercase letters, digits, . - and _, 128 characters at most, and a value is required.')));
+  END IF;
+  SELECT jsonb_build_object('value', value) INTO before FROM public.settings_scoped
+   WHERE key = key_ AND scope = p_scope AND scope_project IS NOT DISTINCT FROM proj
+     AND scope_user IS NOT DISTINCT FROM p_user AND scope_device IS NOT DISTINCT FROM dev;
+  INSERT INTO public.settings_scoped (key, scope, scope_project, scope_user, scope_device, value, updated_by)
+  VALUES (key_, p_scope, proj, p_user, dev, p_value, public.app_actor()) ON CONFLICT DO NOTHING;
+  UPDATE public.settings_scoped SET value = p_value, updated_by = public.app_actor(), updated_at = clock_timestamp()
+   WHERE key = key_ AND scope = p_scope AND scope_project IS NOT DISTINCT FROM proj
+     AND scope_user IS NOT DISTINCT FROM p_user AND scope_device IS NOT DISTINCT FROM dev;
+  PERFORM public.log_audit_write('setting_update', 'setting', key_, before,
+    jsonb_build_object('key', key_, 'scope', p_scope, 'value', p_value), btrim(p_reason));
+  PERFORM public.settings_changed_emit(key_, p_scope, 'update');
+  RETURN jsonb_build_object('key', key_, 'scope', p_scope, 'value', p_value, 'registered', false);
+END $$;
 CREATE OR REPLACE FUNCTION admin_delete_scoped_setting(p_key text, p_scope text, p_project text, p_user uuid, p_device text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN RETURN public.admin_delete_setting(p_key, p_scope, p_project, p_user, p_device, p_reason); END $$;
@@ -436,11 +466,11 @@ BEGIN
               UNION SELECT entity_id FROM public.audit_log WHERE entity_type = 'setting') e
         LEFT JOIN public.settings_registry r ON r.key = e.key
         LEFT JOIN public.settings s ON s.key = e.key
-        LEFT JOIN LATERAL (SELECT a.after FROM public.audit_log a
+        LEFT JOIN LATERAL (SELECT CASE WHEN a.after ? 'scope' AND a.after ->> 'key' = e.key THEN a.after -> 'value' ELSE a.after END AS after FROM public.audit_log a
            WHERE a.entity_type = 'setting' AND a.entity_id = e.key ORDER BY a.id ASC LIMIT 1) ea ON true
-        LEFT JOIN LATERAL (SELECT a.before FROM public.audit_log a
+        LEFT JOIN LATERAL (SELECT CASE WHEN a.before ? 'value' AND (a.before - 'value') = '{}'::jsonb THEN a.before -> 'value' ELSE a.before END AS before FROM public.audit_log a
            WHERE a.entity_type = 'setting' AND a.entity_id = e.key AND a.before IS NOT NULL ORDER BY a.id ASC LIMIT 1) eb ON true
-        LEFT JOIN LATERAL (SELECT a.after, a.at, u.display_name AS changed_by FROM public.audit_log a
+        LEFT JOIN LATERAL (SELECT CASE WHEN a.after ? 'scope' AND a.after ->> 'key' = e.key THEN a.after -> 'value' ELSE a.after END AS after, a.at, u.display_name AS changed_by FROM public.audit_log a
             LEFT JOIN public.users u ON u.id = a.actor_id
            WHERE a.entity_type = 'setting' AND a.entity_id = e.key ORDER BY a.id DESC LIMIT 1) lat ON true
         LEFT JOIN LATERAL (SELECT count(*)::int AS n FROM public.audit_log a

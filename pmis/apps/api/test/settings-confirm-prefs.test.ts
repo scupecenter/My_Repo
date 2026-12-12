@@ -27,12 +27,12 @@ const etagOf = async (api: Api): Promise<string> => {
 };
 
 describe('profile: confirmation preferences (9641)', () => {
-  it('a new user reads the shipped defaults (confirmations on, 5-second countdown)', async () => {
+  it('a new user reads the shipped defaults (confirmations on, countdown off)', async () => {
     const u: TestUser = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);
     const r = await api.call('get', '/me/profile');
     expect(r.status).toBe(200);
-    expect(r.body.appearance).toMatchObject({ show_confirmations: 'on', confirm_countdown: '5' });
+    expect(r.body.appearance).toMatchObject({ show_confirmations: 'on', confirm_countdown: '0' });
   });
 
   it('saves both dimensions, refuses values outside their lists, and audits the change', async () => {

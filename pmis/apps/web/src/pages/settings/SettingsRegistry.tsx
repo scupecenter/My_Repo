@@ -65,7 +65,7 @@ interface EditState {
 
 function initialText(item: SettingsRegistryItem, scope: string): string {
   if (item.sensitive) return '';
-  const layer = item.layers.find((l) => l.scope === scope);
+  const layer = (item.layers ?? []).find((l) => l.scope === scope);
   const v = scope === 'global' ? item.current_value : layer?.value ?? item.default;
   if (item.kind === 'text') return typeof v === 'string' ? v : '';
   return JSON.stringify(v ?? null, null, item.kind === 'object' || item.kind === 'array' ? 2 : 0);
@@ -95,10 +95,10 @@ export function SettingsRegistryScreen() {
   const rows = useMemo(() => {
     const needle = search.trim().toLowerCase();
     return (q.data?.items ?? []).filter((i) => {
-      if (scope && !i.scopes.includes(scope)) return false;
+      if (scope && !(i.scopes ?? []).includes(scope)) return false;
       if (!needle) return true;
       const hay = [i.key, i.group, i.description ?? '', i.editor?.label_en ?? '', i.editor?.label_ar ?? '',
-        i.owner_door ?? '', i.screen ?? '', ...i.consumers.flatMap((c) => [c.surface, c.en ?? '', c.ar ?? ''])]
+        i.owner_door ?? '', i.screen ?? '', ...(i.consumers ?? []).flatMap((c) => [c.surface, c.en ?? '', c.ar ?? ''])]
         .join(' ').toLowerCase();
       return hay.includes(needle);
     });
@@ -111,7 +111,7 @@ export function SettingsRegistryScreen() {
   if (!q.data) return <QueryFallback queries={[q]} testid="settings-registry-loading" />;
 
   const openEdit = (item: SettingsRegistryItem) => {
-    const first = item.scopes.includes('global') ? 'global' : item.scopes[0] ?? 'global';
+    const first = (item.scopes ?? []).includes('global') ? 'global' : item.scopes[0] ?? 'global';
     setDeleting(false);
     setEdit({ item, scope: first, project: '', user: '', device: '', text: initialText(item, first), confirmed: false });
   };
@@ -121,8 +121,8 @@ export function SettingsRegistryScreen() {
   const ownerOk = !!edit && (edit.scope === 'project' ? edit.project.trim().length >= 2
     : edit.scope === 'user' ? /^[0-9a-f-]{36}$/i.test(edit.user.trim())
     : edit.scope === 'device' ? edit.device.trim() !== '' : true);
-  const confirmOk = !!edit && (!edit.item.audit_policy.confirm || edit.confirmed);
-  const layer = edit?.item.layers.find((l) => l.scope === edit.scope
+  const confirmOk = !!edit && (!edit.item.audit_policy?.confirm || edit.confirmed);
+  const layer = edit?.(item.layers ?? []).find((l) => l.scope === edit.scope
     && (edit.scope !== 'project' || l.project === edit.project.trim())
     && (edit.scope !== 'user' || l.user === edit.user.trim())
     && (edit.scope !== 'device' || l.device === edit.device.trim()));
@@ -184,25 +184,25 @@ export function SettingsRegistryScreen() {
           {i.description && <p className="text-sm text-mute">{i.description}</p>}
           <dl className="grid gap-2 text-sm sm:grid-cols-2 xl:grid-cols-4">
             <div><dt className="text-xs text-mute">{t('settingsRegistry.group_kind')}</dt><dd>{i.group} · {i.kind}</dd></div>
-            <div><dt className="text-xs text-mute">{t('settingsRegistry.scopes')}</dt><dd>{i.scopes.map((s) => t(`settingsRegistry.scope_${s}`)).join('، ')}</dd></div>
+            <div><dt className="text-xs text-mute">{t('settingsRegistry.scopes')}</dt><dd>{(i.scopes ?? []).map((s) => t(`settingsRegistry.scope_${s}`)).join('، ')}</dd></div>
             <div><dt className="text-xs text-mute">{t('settingsRegistry.default')}</dt><dd className="break-all font-mono text-xs" dir="ltr">{i.sensitive ? t('settingsRegistry.masked') : fmt(i.default)}</dd></div>
             <div><dt className="text-xs text-mute">{t('settingsRegistry.current')}</dt><dd className="break-all font-mono text-xs" dir="ltr">{i.sensitive ? t('settingsRegistry.masked') : fmt(i.current_value)}{i.is_set ? '' : ` (${t('settingsRegistry.not_set')})`}</dd></div>
             <div><dt className="text-xs text-mute">{t('settingsRegistry.screen')}</dt><dd className="break-all font-mono text-xs" dir="ltr">{i.screen ?? t('settingsRegistry.unverified')}</dd></div>
             <div><dt className="text-xs text-mute">{t('settingsRegistry.owner_door')}</dt><dd className="break-all font-mono text-xs" dir="ltr">{i.owner_door ?? t('settingsRegistry.unverified')}</dd></div>
             <div className="sm:col-span-2"><dt className="text-xs text-mute">{t('settingsRegistry.where_used')}</dt>
-              <dd>{i.consumers.length ? i.consumers.map((c) => `${c.surface}: ${(ar ? c.ar : c.en) || c.route || ''}`).join(' · ') : '—'}</dd></div>
+              <dd>{(i.consumers ?? []).length ? (i.consumers ?? []).map((c) => `${c.surface}: ${(ar ? c.ar : c.en) || c.route || ''}`).join(' · ') : '—'}</dd></div>
           </dl>
-          {i.layers.length > 0 && (
+          {(i.layers ?? []).length > 0 && (
             <ul className="text-xs text-mute" data-testid={`settings-registry-layers-${i.key}`}>
-              {i.layers.map((l, n) => (
+              {(i.layers ?? []).map((l, n) => (
                 <li key={n}>{t(`settingsRegistry.scope_${l.scope}`)}{l.project ? ` ${l.project}` : ''}{l.device ? ` ${l.device}` : ''}: <span className="font-mono" dir="ltr">{i.sensitive ? t('settingsRegistry.masked') : fmt(l.value)}</span></li>
               ))}
             </ul>
           )}
-          {(i.audit_policy.step_up || i.audit_policy.confirm || i.sensitive) && (
+          {(i.audit_policy?.step_up || i.audit_policy?.confirm || i.sensitive) && (
             <p className="text-xs text-mute">
-              {[i.audit_policy.step_up ? t('settingsRegistry.policy_step_up') : '',
-                i.audit_policy.confirm ? t('settingsRegistry.policy_confirm') : '',
+              {[i.audit_policy?.step_up ? t('settingsRegistry.policy_step_up') : '',
+                i.audit_policy?.confirm ? t('settingsRegistry.policy_confirm') : '',
                 i.sensitive ? t('settingsRegistry.policy_sensitive') : ''].filter(Boolean).join(' · ')}
             </p>
           )}
@@ -272,7 +272,7 @@ export function SettingsRegistryScreen() {
             </label>
             {!valueOk && <p role="alert" className="text-sm text-lateInk" data-testid="settings-registry-dialog-invalid">{t('settingsRegistry.invalid')}</p>}
             {edit.item.audit_policy.step_up && <p className="text-sm text-mute">{t('registryCards.step_up_note')}</p>}
-            {edit.item.audit_policy.confirm && (
+            {edit.item.audit_policy?.confirm && (
               <label className="flex items-start gap-2 text-sm">
                 <input type="checkbox" className="mt-1" data-testid="settings-registry-dialog-confirm" checked={edit.confirmed}
                   onChange={(e) => setEdit({ ...edit, confirmed: e.target.checked })} />
