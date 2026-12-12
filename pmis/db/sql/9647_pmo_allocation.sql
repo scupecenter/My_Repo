@@ -114,7 +114,7 @@ BEGIN
   IF jsonb_typeof(p_body -> 'notify_decisions') <> 'boolean' THEN
     PERFORM public.wfe_err1('/notify_decisions', 'invalid', 'Decision notifications are on or off.');
   END IF;
-  nxt := jsonb_build_object(p_body ->> 'default_mode', p_body ->> 'default_mode',
+  nxt := jsonb_build_object('default_mode', p_body ->> 'default_mode',
                             'default_weekly_hours', (p_body ->> 'default_weekly_hours')::int,
                             'over_allocation_pct', (p_body ->> 'over_allocation_pct')::int,
                             'request_ttl_days', (p_body ->> 'request_ttl_days')::int,
