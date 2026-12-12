@@ -12300,6 +12300,29 @@
     "revoke_title": "Revoke \"{{label}}\"?",
     "revoke_failed": "The link could not be revoked."
   },
+  "contractorMerge": {
+    "title": "Merge duplicate contractors",
+    "note": "Name the contractor that stays and the duplicate. Every register row that points at the duplicate moves to the contractor that stays, its aliases follow, and the duplicate is hidden, never deleted. A reason is required and the counts are audited. The same people may merge as for sites.",
+    "keep": "Contractor that stays",
+    "duplicate": "Duplicate contractor",
+    "preview": "Preview",
+    "moves": "Rows that move",
+    "aliases": "Aliases that follow: {{n}}",
+    "merge": "Merge",
+    "done": "{{dup}} was merged into {{keep}}.",
+    "log": "Merge log",
+    "log_row": "{{dup}} merged into {{keep}} by {{by}} on {{at}}",
+    "log_none": "No merges yet.",
+    "conflict": {
+      "same_contractor": "Both names are the same contractor.",
+      "keep_hidden": "The contractor that stays is hidden.",
+      "duplicate_already_hidden": "The duplicate is already hidden or merged.",
+      "different_type": "The two contractors have different types.",
+      "both_have_row": "Both contractors have a row in a table that holds one row per contractor.",
+      "no_access": "A column that points at contractors cannot be updated by the merge.",
+      "unknown_contractor": "A contractor was not found."
+    }
+  },
   "siteMerge": {
     "clashes": "Rows both sites have",
     "clashes_note": "The default winner is the row with progress. When both have progress, pick the winner yourself or another method. Nothing is deleted: the losing row stays on the hidden duplicate.",

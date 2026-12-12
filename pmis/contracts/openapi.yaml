@@ -142,6 +142,7 @@ info:
 
     - 0.15.1630 (2026-11-29): data intake DI-4, learned mappings (migration 5061, mirror `db/sql/5061_learned_mappings.sql`; builds on 1629). Additive. A name accepted in the review queue is kept as an entity alias with `source` `learned`, so the next file that writes it is known at once; `ImportAlias` gains the optional `source` (`manual` or `learned`). No permission change.
     - 0.15.1629 (2026-11-29): data intake DI-3, the staging table and the review queue (migration 1629, mirror `db/sql/1629_intake_staging.sql`; builds on 0930 and 0931). Additive. `GET /import-intake`, `POST /import-intake/stage` and `POST /import-intake/decide`, all for `templates` edit for all regions (403 `action_forbidden` otherwise; no permission added). Staging scores names with the match engine and links nothing. A match is pre-selected, there is no automatic acceptance; accepting writes only an entity alias (0930) and the decision on the row, and a name that already means another record becomes `conflict`.
+    - 0.15.8460 (2026-12-06): data intake, contractor merge (migration 8460, mirror `db/sql/8460_contractor_merge.sql`; builds on 1630 and 0823). Additive, no new permission key. `GET /settings/contractor-merge/preview`, `POST /settings/contractor-merge` and `GET /settings/contractor-merge/log` merge a duplicate contractor into the one that stays, the way 0823 does for sites: every column that references the contractor (found from the catalog) is repointed in one transaction, the entity aliases of the duplicate follow, the duplicate is hidden with `merged_into_party_id` (never deleted), a reason is required and the counts are audited. Same door as the site merge. A unique clash refuses the whole merge. The match engine no longer offers a hidden contractor.
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
@@ -9333,6 +9334,61 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/contractor-merge/preview:
+    get:
+      tags: [settings]
+      operationId: getContractorMergePreview
+      summary: Preview the merge of a duplicate contractor (read only)
+      description: '0.15.3151. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. System Admin (`admin.settings` edit); 403 `action_forbidden` otherwise.'
+      x-db-path: contractor_merge_preview
+      parameters:
+      - {name: keep, in: query, required: true, schema: {type: string, maxLength: 200}}
+      - {name: duplicate, in: query, required: true, schema: {type: string, maxLength: 200}}
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractorMergePreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/contractor-merge:
+    post:
+      tags: [settings]
+      operationId: mergeContractors
+      summary: Merge a duplicate contractor into the one that stays (reason, audited)
+      description: '0.15.3151. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for.'
+      x-db-path: admin_merge_contractors
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractorMergeInput'}
+      responses:
+        '200':
+          description: Merged.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractorMergeResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/contractor-merge/log:
+    get:
+      tags: [settings]
+      operationId: getContractorMergeLog
+      summary: The log of contractor merges
+      description: '0.15.3151. For the people who may merge (403 otherwise).'
+      x-db-path: contractor_merge_log
+      responses:
+        '200':
+          description: The latest 50 merges.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractorMergeLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/site-merge/preview:
     get:
       tags: [settings]
@@ -38847,6 +38903,64 @@ components:
               id: { type: string, format: uuid }
               value: { type: string }
               reason: { type: string, enum: [no_candidate, target_not_found, target_ambiguous] }
+    ContractorRef:
+      type: object
+      required: [id, name, type]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        type: { type: string }
+    ContractorMergePreview:
+      type: object
+      required: [ok, conflicts]
+      properties:
+        ok: { type: boolean }
+        keep: { $ref: '#/components/schemas/ContractorRef' }
+        duplicate: { $ref: '#/components/schemas/ContractorRef' }
+        moves:
+          type: array
+          items:
+            type: object
+            required: [table, column, rows]
+            properties:
+              table: { type: string }
+              column: { type: string }
+              rows: { type: integer }
+        aliases: { type: integer }
+        conflicts:
+          type: array
+          items:
+            type: object
+            required: [code]
+            properties:
+              code: { type: string }
+              table: { type: string }
+              column: { type: string }
+    ContractorMergeInput:
+      type: object
+      additionalProperties: false
+      required: [keep, duplicate, reason]
+      properties:
+        keep: { type: string, minLength: 1, maxLength: 200, description: An exact contractor name or id. }
+        duplicate: { type: string, minLength: 1, maxLength: 200 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ContractorMergeResult:
+      type: object
+      required: [ok, keep, duplicate, moved, aliases]
+      properties:
+        ok: { type: boolean }
+        keep: { $ref: '#/components/schemas/ContractorRef' }
+        duplicate: { $ref: '#/components/schemas/ContractorRef' }
+        moved:
+          type: array
+          items:
+            type: object
+            required: [table, column, rows]
+            properties:
+              table: { type: string }
+              column: { type: string }
+              rows: { type: integer }
+        aliases: { type: integer }
     ImportsMerge:
       type: object
       description: '0.15.935. The setting `imports.merge`.'
@@ -38881,6 +38995,22 @@ components:
               duplicate_name: { type: string }
               keep_id: { type: string, format: uuid }
               keep_code: { type: string }
+              keep_name: { type: string }
+              merged_at: { type: [string, 'null'], format: date-time }
+              merged_by: { type: [string, 'null'] }
+    ContractorMergeLog:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [duplicate_id, duplicate_name, keep_id, keep_name]
+            properties:
+              duplicate_id: { type: string, format: uuid }
+              duplicate_name: { type: string }
+              keep_id: { type: string, format: uuid }
               keep_name: { type: string }
               merged_at: { type: [string, 'null'], format: date-time }
               merged_by: { type: [string, 'null'] }
