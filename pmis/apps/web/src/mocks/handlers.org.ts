@@ -188,7 +188,9 @@ function resolve(a: AnnouncementAudience, sender: string): string[] {
 }
 const counts = (r: MockAnnRow) => {
   const agree = r.recipients.filter((i) => r.answers[i]?.decision === 'agree').length, dis = r.recipients.filter((i) => r.answers[i]?.decision === 'disagree').length;
-  return { recipient_count: r.recipients.length, agree_count: agree, disagree_count: dis, pending_count: r.recipients.length - agree - dis };
+  // GAP-5: stand-in for the sessions-derived read count (everyone but the last recipient was "active after the send").
+  const read = r.recipients.length - (r.recipients.length > 1 ? 1 : 0);
+  return { recipient_count: r.recipients.length, agree_count: agree, disagree_count: dis, pending_count: r.recipients.length - agree - dis, read_count: read };
 };
 const annSummary = (r: MockAnnRow) => ({ id: r.id, title: r.title, created_at: r.created_at, created_by: refOf(r.created_by), ...counts(r) });
 const deptRef = (id: string | null | undefined) => {

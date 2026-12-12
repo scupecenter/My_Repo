@@ -22,6 +22,7 @@ import { ConnectAskSettings } from './ConnectAskSettings';
 import { ConnectExternalSettings } from './ConnectExternalSettings';
 import { ConnectLinkPreviewsSettings } from './ConnectLinkPreviewsSettings';
 import { MeetingsSettings } from './MeetingsSettings';
+import { AnnouncementAnalytics } from './AnnouncementAnalytics';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
@@ -160,7 +161,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
   { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
   // Connect (the 2026-12-02 communication program): Chat and Channels settings live here; Mail, Meetings, Calls and Attendance join with their modules
-  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'meetings' }] },
+  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'announcements', adminOnly: true }, { key: 'meetings' }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
@@ -391,6 +392,7 @@ export function SettingsRoutes() {
           <Route path="connect/ask" element={<ConnectAskSettings />} />
           <Route path="connect/external" element={<ConnectExternalSettings />} />
           <Route path="connect/meetings" element={<MeetingsSettings />} />
+          <Route path="connect/announcements" element={<AnnouncementAnalytics />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
