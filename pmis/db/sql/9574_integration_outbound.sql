@@ -137,9 +137,9 @@ DECLARE o public.integration_outbox%ROWTYPE; l public.integration_links%ROWTYPE;
 BEGIN
   SELECT * INTO o FROM public.integration_outbox WHERE id = p_outbox_id;
   IF NOT FOUND THEN RETURN 0; END IF;
-  FOR l IN SELECT * FROM public.integration_links
-    WHERE enabled AND archived_at IS NULL AND mode = 'live'
-      AND (o.register_key IS NULL OR l.registers ? o.register_key) LOOP
+  FOR l IN SELECT * FROM public.integration_links lk
+    WHERE lk.enabled AND lk.archived_at IS NULL AND lk.mode = 'live'
+      AND (o.register_key IS NULL OR lk.registers ? o.register_key) LOOP
     did := gen_random_uuid();
     INSERT INTO public.integration_deliveries (id, link_id, outbox_id, register_key, record_id, op, payload, contract)
     VALUES (did, l.id, o.id, o.register_key, o.record_id, o.op,
