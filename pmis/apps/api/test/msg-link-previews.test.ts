@@ -208,6 +208,30 @@ describe('the fetch worker', () => {
     const dnsFail = await fetchPreview('https://nope.invalid/x', { timeoutMs: 1000, allowedSchemes: ['https'], ownHosts: [], fetchImpl: okFetch, lookupImpl: async () => { throw new Error('nxdomain'); } });
     expect(dnsFail.state).toBe('failed');
     const resolvedPrivate = await fetchPreview('https://sneaky.example/x', { timeoutMs: 1000, allowedSchemes: ['https'], ownHosts: [], fetchImpl: okFetch, lookupImpl: async () => [{ address: '10.9.9.9' }] });
+    // SSRF via redirect: a public URL bouncing to a private/own host is refused at that hop, never fetched.
+    const fetched: string[] = [];
+    const bounce = (async (u: string) => {
+      fetched.push(String(u));
+      if (String(u).includes('/robots.txt')) return new Response('', { status: 404 });
+      return new Response('', { status: 302, headers: { location: 'https://169.254.169.254/latest/meta-data/' } });
+    }) as typeof fetch;
+    const bounced = await fetchPreview('https://example.com/a', { timeoutMs: 1000, allowedSchemes: ['https'], ownHosts: [], fetchImpl: bounce, ...pub });
+    expect(bounced.state).toBe('refused');
+    expect(fetched.some((u) => u.includes('169.254'))).toBe(false);
+    // A redirect to another public host is followed by hand and re-checked (DNS + guard) at the new hop.
+    const hopFetch = (async (u: string) => {
+      if (String(u).includes('/robots.txt')) return new Response('', { status: 404 });
+      if (String(u).startsWith('https://example.com/')) return new Response('', { status: 301, headers: { location: 'https://cdn.example.net/final' } });
+      return new Response('<html><head><title>Final</title></head></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+    }) as typeof fetch;
+    const followed = await fetchPreview('https://example.com/a', { timeoutMs: 1000, allowedSchemes: ['https'], ownHosts: [], fetchImpl: hopFetch, ...pub });
+    expect(followed).toMatchObject({ state: 'ok', title: 'Final' });
+    // A redirect loop stops at the hop cap instead of spinning.
+    const loop = (async (u: string) => String(u).includes('/robots.txt')
+      ? new Response('', { status: 404 })
+      : new Response('', { status: 302, headers: { location: 'https://example.com/a' } })) as typeof fetch;
+    const looped = await fetchPreview('https://example.com/a', { timeoutMs: 1000, allowedSchemes: ['https'], ownHosts: [], fetchImpl: loop, ...pub });
+    expect(looped.state).toBe('failed');
     expect(resolvedPrivate.state).toBe('refused');
   });
 
