@@ -60,7 +60,7 @@ export function overall(levels: Level[]): Level {
 /**
  * Contractor performance (migration 0180): computed on read from data that already exists, nothing is typed by a person and nothing is stored.
  *   delay days and issues  from `issues` of the party; snags from `snags` (responsible party; cancelled ones are not counted); quality from
- *   `quality_inspections` (a result of Pass or Fail counts, N/A and Pending do not); orders from `procurement_records` (open = the order status is
+ *   the quality register (a result of Pass or Fail counts, N/A and Pending do not); orders from the procurement register (open = the order status is
  *   not one of the closing statuses of the contractor rules); contract from the active rows of `external_party_contracts`, else the party's own end date.
  * The rows are those the caller's regions let it read (row security). The thresholds are the setting `contractors.performance`, edited in Settings.
  */
@@ -140,10 +140,10 @@ export class ContractorPerformanceService {
                     (count(*) FILTER (WHERE return_count > 0))::int AS returned
              FROM snags WHERE responsible_party_id IS NOT NULL AND status::text <> 'cancelled' ${inPhase('site_id')} GROUP BY responsible_party_id),
       q AS (SELECT party_id, count(*)::int AS total, (count(*) FILTER (WHERE lower(btrim(result)) = 'fail'))::int AS failed
-            FROM quality_inspections WHERE party_id IS NOT NULL AND lower(btrim(result)) IN ('pass', 'fail') ${inPhase('site_id')} GROUP BY party_id),
+            FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.record_type, r.external_party_id AS party_id, r.data ->> 'record_code' AS record_code, r.data ->> 'stage' AS stage, r.data ->> 'activity' AS activity, r.data ->> 'point_type' AS point_type, r.data ->> 'description' AS description, r.data ->> 'severity' AS severity, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, NULLIF(r.data ->> 'raised_date', '')::date AS raised_date, NULLIF(r.data ->> 'target_date', '')::date AS target_date, r.data ->> 'result' AS result, NULLIF(r.data ->> 'closed_date', '')::date AS closed_date, r.data ->> 'approved_by' AS approved_by, r.data ->> 'root_cause' AS root_cause, r.data ->> 'linked_record' AS linked_record, r.data ->> 'na_reason' AS na_reason, r.data ->> 'na_approved_by' AS na_approved_by, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'quality' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) WHERE party_id IS NOT NULL AND lower(btrim(result)) IN ('pass', 'fail') ${inPhase('site_id')} GROUP BY party_id),
       o AS (SELECT pr.party_id, count(*)::int AS total,
                    (count(*) FILTER (WHERE NOT EXISTS (SELECT 1 FROM cfg, unnest(cfg.cl) x WHERE public.p4b_norm(x) = public.p4b_norm(pr.order_status))))::int AS open
-            FROM procurement_records pr WHERE pr.party_id IS NOT NULL ${inPhase('pr.site_id')} GROUP BY pr.party_id),
+            FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.site_id, r.region_id, r.id AS register_record_id, r.data ->> 'scope' AS scope, r.data ->> 'delivery' AS delivery, r.data ->> 'pr_no' AS pr_no, NULLIF(r.data ->> 'pr_date', '')::date AS pr_date, r.data ->> 'po_wo_no' AS po_wo_no, NULLIF(r.data ->> 'po_wo_date', '')::date AS po_wo_date, r.external_party_id AS party_id, NULLIF(r.data ->> 'team_id', '')::uuid AS team_id, r.data ->> 'order_status' AS order_status, NULLIF(r.data ->> 'hlc_approval_date', '')::date AS hlc_approval_date, r.data ->> 'remark' AS remark, r.custom FROM register_records r WHERE r.register_key = 'procurement' AND r.state = 'approved' ORDER BY r.entity_id, r.version_no DESC) pr WHERE pr.party_id IS NOT NULL ${inPhase('pr.site_id')} GROUP BY pr.party_id),
       c AS (SELECT party_id, (count(*))::int AS active, min(end_date) FILTER (WHERE end_date IS NOT NULL) AS end_date
             FROM external_party_contracts WHERE status = 'active' GROUP BY party_id)
       SELECT p.id::text AS party_id, p.name, p.type::text AS type, p.is_active,
