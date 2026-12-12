@@ -10,8 +10,8 @@ Source: unification proposal U-26 (unification-opportunities-2026-12-02).
 - `master_header_aliases` stays for history and is no longer read (comment says so). It is dropped in a later migration once a release has run on the new source.
 
 ## Plan
-1. Migration 4030 (mirror `db/sql/4030_master_header_aliases_unified.sql`): kind check, `target_key`, nullable `target_id`, shape check, backfill, `mi_stage_open` reads `entity_aliases` (body of 0132, two lookups changed).
-2. API: `GET /import-aliases` accepts `kind=master_header` (read only). Saving stays by migration or System Admin SQL as in 0070; `PUT` still refuses the kind.
+1. Migration 4030 (mirror `db/sql/4030_master_header_aliases_unified.sql`): kind check, `target_key`, nullable `target_id`, shape check, backfill (a renamed header listed for two columns is refused by name, never dropped), `mi_stage_open` patched in place from `pg_get_functiondef()` so only its two alias lookups move to `entity_aliases` and the 5000-row cap 9611 removed stays removed.
+2. API: `GET /import-aliases` accepts `kind=master_header` (read only, `can_edit` is false for this kind). Saving stays by migration or System Admin SQL as in 0070; `PUT` still refuses the kind.
 3. Contract 0.15.4030, `schema.d.ts` regenerated, prisma model updated.
 4. Test: `master-import.test.ts` checks the copied row and the listing.
 

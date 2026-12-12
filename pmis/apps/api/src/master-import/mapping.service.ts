@@ -153,7 +153,8 @@ export class MappingService {
             UNION ALL SELECT e.name::text, e.name::text FROM external_parties e WHERE a.kind = 'contractor' AND e.id = a.target_id
             UNION ALL SELECT u.email::text, u.display_name::text FROM users u WHERE a.kind = 'user' AND u.id = a.target_id) t
           WHERE a.kind = ${kind}::text ORDER BY a.label, a.alias`);
-    return { items, can_edit: await this.canEdit() };
+    // master_header is read only on this door (PUT refuses the kind), so it never reports can_edit
+    return { items, can_edit: kind === 'master_header' ? false : await this.canEdit() };
   }
 
   /** GET /import-header-aliases?register= : the column names a register import also accepts (DI-15). */
