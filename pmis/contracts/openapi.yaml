@@ -273,7 +273,7 @@ info:
     - 0.15.371 (2026-11-27): weight item measure rule checked (migration 0552, mirror `db/sql/551_weight_rule_check.sql`; Settings review gap 1). Additive, no new path. `PUT /settings/weight-sets/{id}`: a measure rule that looks like JSON but does not parse is 422 `validation_failed` (it was 500). Publish and preview: `weight_set_errors` adds `measure_rule_invalid` (path `/activities/{n}/items`) for a rule that is not an object, has an unknown method (none, tasks, register), names no task, names a task code that is in no workflow, has a plan outside MS1 to MS10, or has a `central` that is not true/false.
     - 0.15.456 (2026-11-28): five extra register links declared in `register_links` (L10; migration 0596, mirror `db/sql/595_extra_register_links.sql`). Additive, no endpoint change. Optional fields `lessons_learned.incident_id`, `lessons_learned.issue_id` and `incidents.permit_id` (same site, declared with the check off); the generic picker, the Related records panel on both sides, the orphan report and the filters pick them up through the declaration.
     - 0.15.435 (2026-11-28): the health index bands are editable (Settings review gap 8; migration 0574, mirror `db/sql/573_health_bands.sql`). Additive. (1) `GET /settings/dashboard/health-bands` (`getHealthBands`, needs `dashboard.view`) and `PUT /settings/dashboard/health-bands` (`setHealthBands`, `admin.settings` edit for all regions, reason, If-Match, audited as `health_bands_update` with before and after): the existing setting `dashboard.health_bands` (green from this score, amber from this score, red below; default 85 and 70). Whole numbers: green 1 to 100, amber 0 to 99, green above amber (422 `invalid`, `invalid_order`). The bands colour the live health index from the save on; the stored weekly and month-end snapshots are not rewritten. No new table.
-    - 0.15.9752 (2026-11-28): site health score (migration 0884, mirror `db/sql/884_site_health_score.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`) and `GET /dashboard/site-health/{site_id}` (`getSiteHealth`), both `dashboard.view` and limited to the caller's dashboard regions: one score 0 to 100 and a colour per site from four factors (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the new setting `dashboard.site_health_weights` (default 40, 20, 25, 15). No new table.
+    - 0.15.884 (2026-11-28): site health score (migration 0884, mirror `db/sql/884_site_health_score.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`) and `GET /dashboard/site-health/{site_id}` (`getSiteHealth`), both `dashboard.view` and limited to the caller's dashboard regions: one score 0 to 100 and a colour per site from four factors (tasks on time, documents, open snags, delay periods), coloured by the existing `dashboard.health_bands`. `GET`/`PUT /settings/dashboard/site-health-weights` (`getSiteHealthWeights`, `setSiteHealthWeights`, `admin.settings` edit, reason, If-Match, audited `site_health_weights_update`): the new setting `dashboard.site_health_weights` (default 40, 20, 25, 15). No new table.
     - 0.15.593 (2026-11-28): the warehouse stock card of the dashboard (migration 0885, mirror `db/sql/885_dash_stock_card.sql`). Additive. `GET /dashboard/warehouse-stock` (`getDashboardWarehouseStock`, `dashboard.view` and `warehouse.view`): per item group the quantities received, issued and returned in a period (`from`, `to`, default the last 30 days) and the stock on hand, reserved and available today, with issued and returned split by region. The card code `warehouse_stock` joins the dashboard settings catalogue. No table or setting.
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
@@ -18142,8 +18142,8 @@ paths:
     get:
       tags: [settings]
       operationId: getSiteHealthWeights
-      summary: The weights of the site health factors (0.15.4928)
-      description: '0.15.4928. The setting `dashboard.site_health_weights`: how much tasks, documents, snags and delay count (default 40, 20, 25, 15). `version` is 0 until the first save. Needs `dashboard.view`.'
+      summary: The weights of the site health factors (0.15.884)
+      description: '0.15.884. The setting `dashboard.site_health_weights`: how much tasks, documents, snags and delay count (default 40, 20, 25, 15). `version` is 0 until the first save. Needs `dashboard.view`.'
       responses:
         '200':
           description: The weights.
@@ -18159,7 +18159,7 @@ paths:
       operationId: setSiteHealthWeights
       summary: Save the site health weights (reason, If-Match, audited)
       description: |
-        0.15.4928. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each weight is a whole number from 0 to 100 and at least one must be above 0
+        0.15.884. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each weight is a whole number from 0 to 100 and at least one must be above 0
         (422 `invalid`, `all_zero`). One audit row `site_health_weights_update` with before and after values and the reason. The score is computed live, so the new weights apply at once.
       x-db-path: admin_save_site_health_weights
       parameters:
@@ -25902,9 +25902,9 @@ paths:
     get:
       tags: [dashboard]
       operationId: listSiteHealth
-      summary: Health score and colour per site (0.15.4928)
+      summary: Health score and colour per site (0.15.884)
       description: |
-        0.15.4928. One score (0 to 100, higher is better) and a colour per active site, worst first. Four factors: `tasks` (share of SLA clocks inside the limit), `docs` (approved share of mandatory
+        0.15.884. One score (0 to 100, higher is better) and a colour per active site, worst first. Four factors: `tasks` (share of SLA clocks inside the limit), `docs` (approved share of mandatory
         document slots of approved tasks), `snags` (100 minus 30 per open critical, 15 per open major, 5 per other open snag) and `delay` (100 minus 10 per delay-period day in the last 30 days).
         A factor with no data is left out and its weight shared by the others. The colour uses `dashboard.health_bands`. Needs `dashboard.view`; only sites of the caller's dashboard regions are listed.
         422 `invalid_enum_value` for an unknown band.
@@ -25927,8 +25927,8 @@ paths:
     get:
       tags: [dashboard]
       operationId: getSiteHealth
-      summary: The factors behind one site's health score (0.15.4928)
-      description: '0.15.4928. The four factors of one site with their weight, value and the number of items behind them. 404 for a site outside the caller''s dashboard regions.'
+      summary: The factors behind one site's health score (0.15.884)
+      description: '0.15.884. The four factors of one site with their weight, value and the number of items behind them. 404 for a site outside the caller''s dashboard regions.'
       parameters:
       - {name: site_id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
@@ -40699,7 +40699,7 @@ components:
         snags: { type: integer, minimum: 0, maximum: 100 }
         delay: { type: integer, minimum: 0, maximum: 100 }
     SiteHealthWeights:
-      description: '0.15.4928. The setting dashboard.site_health_weights (default 40, 20, 25, 15).'
+      description: '0.15.884. The setting dashboard.site_health_weights (default 40, 20, 25, 15).'
       allOf:
       - $ref: '#/components/schemas/SiteHealthWeightsInput'
       - type: object

@@ -37,12 +37,12 @@ No separate spec document covers this slice; this note is its spec.
 - ar (18): title, hint, filter_hint, unscored, unscored_hint, search, empty, col_site, col_score, shown, excluded, weight_count, tasks, docs, snags, delay, note, invalid
 
 ## Tests added
-- site health score (contract 0.15.591) (`apps/api/test/site-health.test.ts`)
+- site health score (contract 0.15.884) (`apps/api/test/site-health.test.ts`)
 - lists scores with the bands and weights, validates the filters, and 404s an unknown site (`apps/api/test/site-health.test.ts`)
 - the weights: default, admin-only write, rules, version, audit, and the card is in the dashboard catalogue (`apps/api/test/site-health.test.ts`)
-- Dashboard: site health card (0.15.591) (`apps/web/src/pages/dashboardSiteHealth.test.tsx`)
+- Dashboard: site health card (0.15.884) (`apps/web/src/pages/dashboardSiteHealth.test.tsx`)
 - lists the sites worst first with colour counts, filters by colour and shows the factors of a site (`apps/web/src/pages/dashboardSiteHealth.test.tsx`)
-- Settings > Dashboard: site health weights (0.15.591) (`apps/web/src/pages/dashboardSiteHealth.test.tsx`)
+- Settings > Dashboard: site health weights (0.15.884) (`apps/web/src/pages/dashboardSiteHealth.test.tsx`)
 - the rule: whole numbers 0 to 100 and one above 0 (`apps/web/src/pages/dashboardSiteHealth.test.tsx`)
 - saves new weights with a reason and moves the version (`apps/web/src/pages/dashboardSiteHealth.test.tsx`)
 

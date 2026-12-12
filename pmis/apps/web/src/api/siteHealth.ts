@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 import type { components } from "./schema";
 
-/** Site health score (contract 0.15.591, migration 0884): one score and colour per site, and the weights of its four factors. */
+/** Site health score (contract 0.15.884, migration 0884): one score and colour per site, and the weights of its four factors. */
 type S = components["schemas"];
 export type SiteHealthList = S["SiteHealthList"];
 export type SiteHealthItem = S["SiteHealthItem"];

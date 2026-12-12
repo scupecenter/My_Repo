@@ -14,7 +14,7 @@ const BANDS: SiteHealthBand[] = ["red", "amber", "green"];
 const FACTORS = ["tasks", "docs", "snags", "delay"] as const;
 
 /**
- * Site health score (contract 0.15.591): one number and colour per site, worst first, from tasks on time, documents, open snags and delay periods.
+ * Site health score (contract 0.15.884): one number and colour per site, worst first, from tasks on time, documents, open snags and delay periods.
  * The bands are Settings > Dashboard > health bands, the weights are Settings > Dashboard > site health weights. Read only. Click a site to see the
  * factors behind its score.
  */

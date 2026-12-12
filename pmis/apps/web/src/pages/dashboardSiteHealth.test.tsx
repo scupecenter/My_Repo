@@ -9,7 +9,7 @@ import { SettingsRoutes } from './settings/Settings';
 
 vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: string; testid?: string }) => <div role="img" aria-label={label} data-testid={testid} /> }));
 
-describe('Dashboard: site health card (0.15.591)', () => {
+describe('Dashboard: site health card (0.15.884)', () => {
   it('lists the sites worst first with colour counts, filters by colour and shows the factors of a site', async () => {
     await signIn('pm');
     const u = userEvent.setup();
@@ -29,7 +29,7 @@ describe('Dashboard: site health card (0.15.591)', () => {
   }, 30_000);
 });
 
-describe('Settings > Dashboard: site health weights (0.15.591)', () => {
+describe('Settings > Dashboard: site health weights (0.15.884)', () => {
   it('the rule: whole numbers 0 to 100 and one above 0', () => {
     expect(weightsInvalid({ tasks: 40, docs: 20, snags: 25, delay: 15 })).toBe(false);
     expect(weightsInvalid({ tasks: 0, docs: 0, snags: 0, delay: 0 })).toBe(true);

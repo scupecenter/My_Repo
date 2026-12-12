@@ -1,4 +1,4 @@
--- 0884_site_health_score (contract 0.15.591): one health number and colour per site. Mirror: db/sql/884_site_health_score.sql (kept byte-identical).
+-- 0884_site_health_score (contract 0.15.884): one health number and colour per site. Mirror: db/sql/884_site_health_score.sql (kept byte-identical).
 --
 -- Reuses what exists: the colour bands are the setting dashboard.health_bands (green from 85, amber from 70, editable since 0574); the factors are read
 -- from the same tables as the project health index (task_instances with the SLA clock, document_slots, snags, task_delay_periods). No second band

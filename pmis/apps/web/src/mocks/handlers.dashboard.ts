@@ -273,7 +273,7 @@ export const dashboardHandlers = [
     const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
     return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
   }),
-  // 0.15.591: site health score, a fixed demo set; the real score is computed by the API from tasks, documents, snags and delay periods
+  // 0.15.884: site health score, a fixed demo set; the real score is computed by the API from tasks, documents, snags and delay periods
   http.get(`${B}/dashboard/site-health`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');

@@ -7,7 +7,7 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * Site health score (contract 0.15.591, migration 0884): the list and detail need dashboard.view, the weights are an admin.settings setting with a
+ * Site health score (contract 0.15.884, migration 0884): the list and detail need dashboard.view, the weights are an admin.settings setting with a
  * reason, If-Match and an audit row, the colours come from the existing dashboard.health_bands, and the card is in the dashboard catalogue.
  */
 let app: NestExpressApplication;
@@ -24,7 +24,7 @@ afterAll(async () => {
 
 const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[] => (body.errors ?? []).map((e) => `${e.path}:${e.code}`).sort();
 
-describe("site health score (contract 0.15.591)", () => {
+describe("site health score (contract 0.15.884)", () => {
   it("lists scores with the bands and weights, validates the filters, and 404s an unknown site", async () => {
     const admin = await plainAdmin(app, db);
     const list = await admin.api.call("get", "/dashboard/site-health");
@@ -58,7 +58,7 @@ describe("site health score (contract 0.15.591)", () => {
 
   it("the weights: default, admin-only write, rules, version, audit, and the card is in the dashboard catalogue", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "grid", "grid", 7);
     const cur = await admin.api.call("get", "/settings/dashboard/site-health-weights");
     expect(cur.status).toBe(200);
     expect(cur.body).toMatchObject({ tasks: 40, docs: 20, snags: 25, delay: 15, version: 0 });

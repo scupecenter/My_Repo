@@ -9,7 +9,7 @@ import { DbService } from "../db/db.service";
 import { siteHealthQuerySchema, siteHealthWeightsPutSchema } from "./site-health.schema";
 
 /**
- * Site health score (contract 0.15.591, migration 0884): one number and colour per site from four factors (tasks on time, documents, open snags,
+ * Site health score (contract 0.15.884, migration 0884): one number and colour per site from four factors (tasks on time, documents, open snags,
  * delay periods). Bands are the existing setting dashboard.health_bands, weights are dashboard.site_health_weights (Settings > Dashboard).
  * Reads need dashboard.view and show only sites of the caller's dashboard regions; the weights are written with admin.settings, a reason and If-Match.
  */

@@ -672,7 +672,7 @@ type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat'; label: string; t
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
 
-/** Site health weights (contract 0.15.591): the setting dashboard.site_health_weights, default 40, 20, 25, 15, version 0 until the first save. */
+/** Site health weights (contract 0.15.884): the setting dashboard.site_health_weights, default 40, 20, 25, 15, version 0 until the first save. */
 let shwState = { version: 0, tasks: 40, docs: 20, snags: 25, delay: 15, updated_at: null as string | null, updated_by: null as null };
 
 /** Goals (contract 0.15.160): the list in memory; the progress is a fixed demo count against each goal. */

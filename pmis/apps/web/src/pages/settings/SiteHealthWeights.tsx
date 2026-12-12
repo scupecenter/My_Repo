@@ -14,7 +14,7 @@ export function weightsInvalid(w: Record<K, number>): boolean {
   return KEYS.some((k) => !Number.isInteger(w[k]) || w[k] < 0 || w[k] > 100) || KEYS.every((k) => w[k] === 0);
 }
 
-/** Settings, Dashboard, site health weights (contract 0.15.591): how much tasks, documents, snags and delay count in a site's score. Own save, reason and audit row. */
+/** Settings, Dashboard, site health weights (contract 0.15.884): how much tasks, documents, snags and delay count in a site's score. Own save, reason and audit row. */
 export function SiteHealthWeights() {
   const { t } = useTranslation();
   const toast = useToast();
