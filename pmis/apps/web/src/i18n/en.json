@@ -1737,6 +1737,8 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_settings-health": "Settings health",
+    "section_data_external-services": "External services",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -13009,5 +13011,36 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "externalServicesSet": {
+    "title": "External services",
+    "note": "Every external service in one checklist, with its status and the one settings door that owns it.",
+    "off_by_default": "All external services are off by default and admin-entered. Secrets stay write-only in their own doors.",
+    "not_registered": "No settings keys registered yet",
+    "status": "{{keys}} settings keys · {{on}} switches on",
+    "open_door": "Open settings",
+    "mail": "Mail (SMTP)",
+    "mail_note": "Outgoing and incoming mail server.",
+    "push": "Push notifications (VAPID)",
+    "push_note": "Web push keys and delivery.",
+    "calls": "Calls (LiveKit)",
+    "calls_note": "External LiveKit server for voice and video calls.",
+    "mobile": "Mobile (FCM / APNs / stores)",
+    "mobile_note": "Firebase, Apple push and store accounts for the mobile app.",
+    "ai": "AI provider / local model",
+    "ai_note": "AI key or a local model endpoint.",
+    "sso": "Single sign-on (SSO)",
+    "sso_note": "Identity provider: OIDC, SAML and SCIM provisioning."
+  },
+  "settingsHealthSet": {
+    "title": "Settings health",
+    "note": "How complete the settings registry is: screens, off-by-default switches and screen-less keys.",
+    "with_screen": "{{n}} of {{total}} keys have a screen",
+    "off_default": "{{n}} of {{total}} switches are off by default",
+    "complete_yes": "Complete",
+    "complete_no": "Gaps",
+    "completeness": "Registry completeness check",
+    "screen_less": "Keys without a screen",
+    "none": "None — every key has a screen."
   }
 }
