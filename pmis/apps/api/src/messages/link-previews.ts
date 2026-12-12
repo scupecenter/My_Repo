@@ -121,38 +121,54 @@ async function robotsAllow(fetchImpl: typeof fetch, origin: string, path: string
   }
 }
 
-/** One metadata fetch: guard, DNS re-check, robots, GET, OG/title parse. Never throws; the outcome is the row. */
+export const MAX_PREVIEW_REDIRECTS = 5;
+
+/** One metadata fetch: guard, DNS re-check, robots, GET, OG/title parse. Never throws; the outcome is the row.
+ * Redirects are followed by hand (never `redirect: 'follow'`): every hop re-runs the full guard — scheme/host
+ * refusal, DNS resolution with private-address refusal, and the robots pass for a new origin — so a public URL
+ * cannot bounce the fetcher onto a loopback, RFC-1918, link-local or own host (SSRF via redirect). */
 export async function fetchPreview(url: string, opts: FetcherOptions): Promise<FetchOutcome> {
   const fetchImpl = opts.fetchImpl ?? fetch;
-  const refused = refusedReason(url, opts.allowedSchemes, opts.ownHosts);
-  if (refused) return { state: 'refused' };
-  const u = new URL(url);
-  const host = u.hostname.toLowerCase();
-  try {
-    const lookup = opts.lookupImpl ?? (async (h: string) => {
-      const { promises: dns } = await import('node:dns');
-      const r = await dns.lookup(h, { all: true });
-      return r.map((x) => ({ address: x.address }));
-    });
-    const addrs = await lookup(host);
-    if (!addrs.length || addrs.some((a) => isPrivateAddress(a.address))) return { state: 'refused' };
-  } catch {
-    return { state: 'failed' };
-  }
-  if (!(await robotsAllow(fetchImpl, u.origin, u.pathname || '/', opts.timeoutMs))) return { state: 'refused' };
-  let html: string;
-  try {
-    const res = await fetchImpl(url, {
-      signal: AbortSignal.timeout(opts.timeoutMs),
-      redirect: 'follow',
-      headers: { 'user-agent': 'ShamPMIS-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
-    });
+  const lookup = opts.lookupImpl ?? (async (h: string) => {
+    const { promises: dns } = await import('node:dns');
+    const r = await dns.lookup(h, { all: true });
+    return r.map((x) => ({ address: x.address }));
+  });
+  let current = url;
+  let html: string | undefined;
+  for (let hop = 0; hop <= MAX_PREVIEW_REDIRECTS; hop++) {
+    if (refusedReason(current, opts.allowedSchemes, opts.ownHosts)) return { state: 'refused' };
+    const u = new URL(current);
+    if (u.username || u.password) return { state: 'refused' };
+    try {
+      const addrs = await lookup(u.hostname.toLowerCase());
+      if (!addrs.length || addrs.some((a) => isPrivateAddress(a.address))) return { state: 'refused' };
+    } catch {
+      return { state: 'failed' };
+    }
+    if (!(await robotsAllow(fetchImpl, u.origin, u.pathname || '/', opts.timeoutMs))) return { state: 'refused' };
+    let res: Response;
+    try {
+      res = await fetchImpl(current, {
+        signal: AbortSignal.timeout(opts.timeoutMs),
+        redirect: 'manual',
+        headers: { 'user-agent': 'ShamPMIS-LinkPreview/1.0', accept: 'text/html,application/xhtml+xml' },
+      });
+    } catch {
+      return { state: 'failed' };
+    }
+    if ([301, 302, 303, 307, 308].includes(res.status)) {
+      const location = res.headers.get('location');
+      if (!location || hop === MAX_PREVIEW_REDIRECTS) return { state: 'failed' };
+      try { current = new URL(location, current).toString(); } catch { return { state: 'failed' }; }
+      continue;
+    }
     const type = res.headers.get('content-type') ?? '';
     if (!res.ok || !/text\/html|application\/xhtml/i.test(type)) return { state: 'failed' };
-    html = (await res.text()).slice(0, 512_000);
-  } catch {
-    return { state: 'failed' };
+    try { html = (await res.text()).slice(0, 512_000); } catch { return { state: 'failed' }; }
+    break;
   }
+  if (html === undefined) return { state: 'failed' };
   const titleTag = /<title[^>]*>([^<]*)<\/title>/i.exec(html)?.[1]?.trim();
   const title = OG(html, 'title') ?? titleTag;
   if (!title) return { state: 'failed' };
@@ -160,7 +176,7 @@ export async function fetchPreview(url: string, opts: FetcherOptions): Promise<F
   const description = OG(html, 'description') ?? /<meta[^>]+name=["']description["'][^>]*>/i.exec(html)?.[0]?.match(/content=["']([^"']*)["']/i)?.[1]?.trim();
   if (description) out.description = description.slice(0, 500);
   const image = OG(html, 'image');
-  if (image && /^https?:\/\//i.test(image) && !isPrivateAddress(hostOf(image))) out.image_url = image.slice(0, 1000);
+  if (image && /^https?:\/\//i.test(image) && !refusedReason(image, opts.allowedSchemes, opts.ownHosts) && !isPrivateAddress(hostOf(image))) out.image_url = image.slice(0, 1000);
   const site = OG(html, 'site_name');
   if (site) out.site_name = site.slice(0, 120);
   return out;
