@@ -429,8 +429,13 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''integration_field_ownership''' IN def) = 0 THEN
-    IF position('''integration_links''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: integration_links anchor was not found'; END IF;
-    def := replace(def, '''integration_links'', ''integration_identities''', '''integration_links'', ''integration_identities'', ''integration_field_ownership''');
+    IF position('''integration_links'', ''integration_identities'', ''integration_connectors''' IN def) > 0 THEN
+      def := replace(def, '''integration_links'', ''integration_identities'', ''integration_connectors''', '''integration_links'', ''integration_identities'', ''integration_connectors'', ''integration_field_ownership''');
+    ELSIF position('''integration_links'', ''integration_identities''' IN def) > 0 THEN
+      def := replace(def, '''integration_links'', ''integration_identities''', '''integration_links'', ''integration_identities'', ''integration_field_ownership''');
+    ELSE
+      RAISE EXCEPTION 'data_reset_plan: integration_links anchor was not found';
+    END IF;
     EXECUTE def;
   END IF;
 END $$;

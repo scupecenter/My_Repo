@@ -230,3 +230,16 @@ BEGIN
       public.admin_register_integration_connector(text,text,text,text,jsonb,text,text,boolean,text,integer) TO pmis_app;
   END IF;
 END $$;
+
+-- Data reset (0152): the connector catalogue is configuration, KEEP, next to integration_links.
+-- data_reset_plan() is patched in place (0361 pattern), never redefined.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''integration_connectors''' IN def) = 0 THEN
+    IF position('''integration_links'', ''integration_identities''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: integration_links anchor was not found'; END IF;
+    def := replace(def, '''integration_links'', ''integration_identities''', '''integration_links'', ''integration_identities'', ''integration_connectors''');
+    EXECUTE def;
+  END IF;
+END $$;
