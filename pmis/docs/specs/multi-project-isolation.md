@@ -23,9 +23,8 @@ The three helpers (`app_project_isolation_on`, `app_project_visible`, `app_site_
 EXECUTE stays with PUBLIC like `app_actor()`. The helper reads `multi_project.config` and fails closed on the `isolation` key: absent means off (the default), a boolean means what it says, and any other value that is present (a bad manual edit) means on, so a mistake can only tighten access; it never raises inside a query. `enabled` must be the boolean true. By design a non-boolean master switch means off, and a non-boolean `isolation` key means on.
 Migrations 9432 and 9433 change no role, grant, existing policy or function signature.
 
-The stacked 9183 commit of the same pull request does revoke INSERT, UPDATE, DELETE and TRUNCATE on `projects` and `project_members` from `pmis_app` (migration and `app_grants.sql`).
-While the database role rename (#3490) is open, that line names `pmis_app` only; the sweep that lands with #3490 makes it `sham_app, pmis_app`, as for the marketplace tables.
-The role guards in 9432 (`pmis_definer`) use the old name, which #3490 keeps as an alias.
+The stacked 9183 commit of the same pull request does revoke INSERT, UPDATE, DELETE and TRUNCATE on `projects` and `project_members` (migration and `app_grants.sql`); in `app_grants.sql` that line names `sham_app, pmis_app`.
+The role guards in 9432 name `pmis_definer`.
 
 Isolation follows membership (all projects a person belongs to), not the project chosen in the switcher; the switcher stays a convenience (`project_members.is_default`),
 so the signed session context (`app_begin`) is untouched.

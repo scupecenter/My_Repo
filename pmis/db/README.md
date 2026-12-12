@@ -12,6 +12,8 @@ There are two places where SQL lives, and they are kept the same on purpose.
 ## 2. `db/sql/` (the readable mirror, and the deployment grants)
 
 - Each migration that carries SQL also has a mirror file here. **From migration 1291 the mirror has the same number and name** as the migration (`1291_dash_role_views` is `db/sql/1291_dash_role_views.sql`), and `tools/checks/check-mirrors.sh` (CI, job `contract`) checks that it exists and is **byte-identical**. Older mirrors keep their numbers: most are numbered one less than the migration (`0380_invoices_relation` is `db/sql/379_invoices_relation.sql`), 44 have the same number. The mirror is **byte-identical** to the migration. The review checks this with `cmp` (some mirrors also have a test).
+**Mirror-naming rule (2026-12-12): a mirror carries its migration number.** From migration 1291 `check-mirrors.sh` enforces it; older mirrors are brought to the same number when they are touched, one file per PR and without changing their content — the mirror stays byte-identical to its migration, and a recorded migration is never edited. Two mirrors still carry a number one less than their migration, separate work: `622_stage_times.sql` (migration 0623) and `775_prefill_from_last.sql` (migration 0776).
+
 - The mirror exists so a reviewer or a database engineer can read and run the SQL without the Prisma folder layout.
 - `db/sql/app_grants.sql` is not a mirror. It is the deployment step that narrows the application role `sham_app`, and the installer runs it after every migration run.
 

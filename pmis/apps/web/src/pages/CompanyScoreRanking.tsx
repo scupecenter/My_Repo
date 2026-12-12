@@ -8,6 +8,7 @@ import { bestFirst, scoreTone, typeSummary } from '@/lib/companyScoreGroups';
 import { useRagThresholds } from '@/api/ragThresholds';
 import { ragContext } from '@/lib/rag';
 import { MonthRanking } from '@/components/ScoreHistory';
+import { QueryFallback } from '@/components/States';
 
 const VIEW_KEY = 'sham.companyScoreView';
 
@@ -48,6 +49,7 @@ export function CompanyScoreRanking() {
         </span>
       </div>
       <p className="text-sm text-mute">{t('companyScore.note')}</p>
+      {!q.data && <QueryFallback queries={[q]} testid="cr-score-loading" />}
       {!!all.length && (
         <div className="flex flex-wrap gap-2 text-sm" role="tablist" aria-label={t('companyScore.by_type')} data-testid="rank-types">
           <button type="button" role="tab" aria-selected={type === ''} className={`chip border border-line ${type === '' ? 'ring-2 ring-accent' : ''}`} title={t('companyScore.type_all_hint')} data-testid="rank-type-all" onClick={() => setType('')}>

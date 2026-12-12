@@ -98,7 +98,7 @@ describe('inbound integrations (migration 4084)', () => {
 
   it('the app role cannot read or write the inbound tables directly (C3: app_grants revoke)', async () => {
     // A denied statement aborts its transaction, so every probe runs in its own: ROLLBACK also undoes the SET ROLE.
-    for (const t of ['inbound_sources', 'inbound_keys', 'inbound_requests']) {
+    for (const t of ['inbound_sources', 'inbound_keys', 'inbound_requests', 'inbound_proposals']) {
       for (const sql of [
         `SELECT count(*) FROM ${t}`,
         `INSERT INTO ${t} DEFAULT VALUES`,

@@ -5,7 +5,10 @@ import {
   useAddInboundKey,
   useArchiveInboundSource,
   useInbound,
+  useDecideInboundProposal,
+  useInboundProposals,
   useInboundRequests,
+  useSetInboundMode,
   useRetryInboundRequest,
   useRevokeInboundKey,
   useSaveInboundSource,
@@ -23,6 +26,8 @@ type Dlg =
   | { t: "revoke"; keyId: string }
   | { t: "archive"; src: InboundSource }
   | { t: "retry"; id: string }
+  | { t: "mode"; src: InboundSource }
+  | { t: "decide"; id: string; apply: boolean }
   | { t: "flip"; src: InboundSource; over: Partial<InboundSource> };
 
 const mapText = (m: { from: string; to: string }[]) => m.map((x) => `${x.from}=${x.to}`).join("\n");
@@ -43,6 +48,11 @@ export function InboundSettings() {
   const addKey = useAddInboundKey();
   const revoke = useRevokeInboundKey();
   const retry = useRetryInboundRequest();
+  const setMode = useSetInboundMode();
+  const decide = useDecideInboundProposal();
+  const [props, setProps] = useState<string | null>(null);
+  const pq = useInboundProposals(props);
+  const [mode, setModeV] = useState<{ mode: "create_draft" | "propose_change"; match: string }>({ mode: "create_draft", match: "" });
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [watch, setWatch] = useState<string | null>(null);
   const log = useInboundRequests(watch);
@@ -83,6 +93,8 @@ export function InboundSettings() {
             <button className="btn" onClick={() => openSource(s)}>{t("inbound.edit")}</button>
             <button className="btn" data-testid={`inbound-newkey-${s.code}`} onClick={() => setDlg({ t: "key", src: s })}>{t("inbound.new_key")}</button>
             <button className="btn" data-testid={`inbound-log-${s.code}`} onClick={() => setWatch(watch === s.id ? null : s.id)}>{t("inbound.log")}</button>
+            <button className="btn" data-testid={`inbound-mode-${s.code}`} onClick={() => { setModeV({ mode: s.mode, match: s.match_field ?? "" }); setDlg({ t: "mode", src: s }); }}>{t("inbound.mode")}</button>
+            <button className="btn" data-testid={`inbound-props-${s.code}`} onClick={() => setProps(props === s.id ? null : s.id)}>{t("inbound.proposals", { count: s.pending_proposals })}</button>
             <button className="btn" onClick={() => setDlg({ t: "archive", src: s })}>{t("inbound.archive")}</button>
           </div>
           <ul className="space-y-1 text-xs">
@@ -104,6 +116,26 @@ export function InboundSettings() {
             }}>{t("inbound.test_run")}</button>
             {result && <pre className="mono whitespace-pre-wrap text-xs" dir="ltr" data-testid="inbound-test-result">{result}</pre>}
           </div>
+          {props === s.id && (
+            <ul className="space-y-1 text-xs" data-testid="inbound-proposals">
+              {(pq.data?.items ?? []).map((x) => (
+                <li key={x.id} className="space-y-1 rounded border border-line p-2" data-testid={`inbound-proposal-${x.id}`}>
+                  <div>{t(`inbound.prop_${x.status}`)} · <span className="mono" dir="ltr">{x.created_at.slice(0, 16).replace("T", " ")}</span></div>
+                  <ul className="mono" dir="ltr">
+                    {Object.entries(x.patch).map(([k, v]) => (
+                      <li key={k}>{k}: {String(x.current_data?.[k] ?? "")} → {String(v)}</li>
+                    ))}
+                  </ul>
+                  {x.status === "pending" && (
+                    <div className="flex gap-2">
+                      <button className="btn btn-accent px-2 py-0.5 text-xs" data-testid={`inbound-apply-${x.id}`} onClick={() => setDlg({ t: "decide", id: x.id, apply: true })}>{t("inbound.apply")}</button>
+                      <button className="btn px-2 py-0.5 text-xs" data-testid={`inbound-decline-${x.id}`} onClick={() => setDlg({ t: "decide", id: x.id, apply: false })}>{t("inbound.decline")}</button>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
           {watch === s.id && (
             <table className="w-full text-xs" data-testid="inbound-requests">
               <tbody>
@@ -184,6 +216,35 @@ export function InboundSettings() {
         <FormDialog open onClose={close} testid="inbound-archive-dialog" title={t("inbound.archive")} busy={archive.isPending} error={archive.isError ? errText(archive.error, t) : null}
           onSubmit={(reason) => archive.mutate({ id: dlg.src.id, reason }, { onSuccess: done })}>
           <p className="text-sm">{t("inbound.confirm_archive", { label: dlg.src.label })}</p>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "mode" && (
+        <FormDialog open onClose={close} testid="inbound-mode-dialog" title={t("inbound.mode")} busy={setMode.isPending} disabled={mode.mode === "propose_change" && !mode.match}
+          error={setMode.isError ? errText(setMode.error, t) : null}
+          onSubmit={(reason) => setMode.mutate({ id: dlg.src.id, mode: mode.mode, match_field: mode.mode === "propose_change" ? mode.match : null, reason }, { onSuccess: done })}>
+          <div className="space-y-2">
+            <label className="block text-sm">{t("inbound.mode")}
+              <select className="input mt-1 w-full" data-testid="inbound-mode-select" value={mode.mode} onChange={(e) => setModeV({ ...mode, mode: e.target.value === "propose_change" ? "propose_change" : "create_draft" })}>
+                <option value="create_draft">{t("inbound.mode_create")}</option>
+                <option value="propose_change">{t("inbound.mode_update")}</option>
+              </select></label>
+            {mode.mode === "propose_change" && (
+              <label className="block text-sm">{t("inbound.match_field")}
+                <select className="input mt-1 w-full" data-testid="inbound-match-field" value={mode.match} onChange={(e) => setModeV({ ...mode, match: e.target.value })}>
+                  <option value="">-</option>
+                  {dlg.src.field_map.map((m) => <option key={m.to} value={m.to}>{m.to}</option>)}
+                </select>
+                <span className="text-xs text-mute">{t("inbound.match_hint")}</span></label>
+            )}
+          </div>
+        </FormDialog>
+      )}
+
+      {dlg?.t === "decide" && (
+        <FormDialog open onClose={close} testid="inbound-decide-dialog" title={dlg.apply ? t("inbound.apply") : t("inbound.decline")} busy={decide.isPending} error={decide.isError ? errText(decide.error, t) : null}
+          onSubmit={(reason) => decide.mutate({ id: dlg.id, apply: dlg.apply, reason }, { onSuccess: done })}>
+          <p className="text-sm">{dlg.apply ? t("inbound.apply_note") : t("inbound.decline_note")}</p>
         </FormDialog>
       )}
 
