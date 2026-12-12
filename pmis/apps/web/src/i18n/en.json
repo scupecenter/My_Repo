@@ -11428,6 +11428,8 @@
     "extra_table_options_hint": "Adds Then-sort in the column menu (several sort columns), pinning a row to the top, and arrow keys between rows.",
     "extra_chart_png": "Chart download button",
     "extra_chart_png_hint": "Shows a small download button on each chart that saves it as a PNG picture.",
+    "extra_chart_polish": "Smooth chart updates",
+    "extra_chart_polish_hint": "A chart fills in once when it first appears. When its numbers refresh, the bars and lines slide to the new values instead of drawing again. Off by default; reduced motion always wins.",
     "extra_totals_row": "Totals row in grids",
     "extra_totals_row_hint": "Shows a totals row (sum, average, count, min or max, your choice per column) at the foot of a register grid with number columns.",
     "guard_title": "Unsaved changes",
