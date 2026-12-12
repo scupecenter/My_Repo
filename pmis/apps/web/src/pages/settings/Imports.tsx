@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useTranslation } from 'react-i18next';
 import { useImportsMatch, useImportsMerge, useSetImportsMerge, useSiteMergeLog, useImportsSettings, useImportsUploadPolicy, useSetImportsMatch, useSetImportsSettings, useTestImportsMatch, useSetImportsUploadPolicy, useSetTemplateNoticeSettings, useTemplateNoticeSettings, type ImportsUploadPolicy } from '@/api/settings';
+import { useEmailInboxSettings, useSetEmailInboxSettings } from '@/api/emailIntake';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
@@ -22,6 +23,7 @@ export function Imports() {
       <UploadPolicy />
       <MatchSettings />
       <MergeSettings />
+      <EmailInboxSettings />
     </div>
   );
 }
@@ -270,6 +272,77 @@ function MergeSettings() {
           ))}
           {log.data && !log.data.items.length && <p className="text-sm text-mute">{t('importsSettings.merge_log_none')}</p>}
         </div>
+      )}
+    </section>
+  );
+}
+
+/**
+ * Settings, Imports / Email inbox (C5-7, migration 10520): the dedicated mailbox that receives forwarded mail with a
+ * spreadsheet attachment. Off by default. The sender allowlist is full addresses or @domains; the mailbox address empty
+ * means any address the gateway accepts. Changed by a System Admin or a delegate of settings edit for all regions, with
+ * a reason (audited). The gateway token itself lives in Settings > Security > Email-in (migration 0901).
+ */
+function EmailInboxSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useEmailInboxSettings(), set = useSetEmailInboxSettings();
+  const [draft, setDraft] = useState<{ enabled: boolean; mailbox_address: string; allowed_senders: string; max_attachment_mb: string; reply_on_reject: boolean; quarantine_on_reject: boolean } | null>(null);
+  const [open, setOpen] = useState(false);
+  if (!q.data) return <QueryFallback queries={[q]} testid="email-inbox-loading" />;
+  const cur = q.data;
+  const v = draft ?? {
+    enabled: cur.enabled, mailbox_address: cur.mailbox_address, allowed_senders: cur.allowed_senders.join('\n'),
+    max_attachment_mb: String(cur.max_attachment_mb), reply_on_reject: cur.reply_on_reject, quarantine_on_reject: cur.quarantine_on_reject,
+  };
+  const patch = (p: Partial<typeof v>) => setDraft({ ...v, ...p });
+  const senders = v.allowed_senders.split('\n').map((x) => x.trim().toLowerCase()).filter(Boolean);
+  const senderOk = senders.every((x) => /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(x.toLowerCase()) || /^@[^@\s]+\.[^@\s]+$/.test(x.toLowerCase()));
+  const mailOk = v.mailbox_address.trim() === '' || /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(v.mailbox_address.trim().toLowerCase());
+  const max = Number(v.max_attachment_mb);
+  const maxOk = /^[0-9]+$/.test(v.max_attachment_mb.trim()) && max >= 1 && max <= 50;
+  const invalid = !senderOk || !mailOk || !maxOk;
+  const dirty = draft !== null && !invalid && (v.enabled !== cur.enabled || v.mailbox_address.trim().toLowerCase() !== cur.mailbox_address
+    || JSON.stringify(senders) !== JSON.stringify(cur.allowed_senders) || max !== cur.max_attachment_mb
+    || v.reply_on_reject !== cur.reply_on_reject || v.quarantine_on_reject !== cur.quarantine_on_reject);
+  return (
+    <section className="card space-y-3 p-4" data-testid="page-email-inbox-settings">
+      <h2 className="font-bold">{t('emailInbox.title')}</h2>
+      <p className="text-sm text-mute">{t('emailInbox.note')}</p>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" data-testid="email-inbox-enabled" checked={v.enabled} disabled={!cur.can_edit} onChange={(e) => patch({ enabled: e.target.checked })} />
+        <span className="font-semibold">{t('emailInbox.enabled')}</span>
+      </label>
+      <label className="block text-sm font-semibold">{t('emailInbox.mailbox_address')}
+        <input className="input mt-1 block w-80 max-w-full" dir="ltr" data-testid="email-inbox-mailbox" value={v.mailbox_address} disabled={!cur.can_edit} onChange={(e) => patch({ mailbox_address: e.target.value })} />
+      </label>
+      <p className="text-xs text-mute">{t('emailInbox.mailbox_address_hint')}</p>
+      {v.mailbox_address.trim() !== '' && !mailOk && <p role="alert" className="text-sm text-lateInk">{t('emailInbox.mailbox_address_hint')}</p>}
+      <label className="block text-sm font-semibold">{t('emailInbox.allowed_senders')}
+        <textarea className="input mt-1 block w-80 max-w-full" rows={3} dir="ltr" data-testid="email-inbox-senders" value={v.allowed_senders} disabled={!cur.can_edit} onChange={(e) => patch({ allowed_senders: e.target.value })} />
+      </label>
+      <p className="text-xs text-mute">{t('emailInbox.allowed_senders_hint')}</p>
+      {!senderOk && <p role="alert" className="text-sm text-lateInk">{t('emailInbox.allowed_senders_hint')}</p>}
+      <label className="block w-40 text-sm font-semibold">{t('emailInbox.max_attachment_mb')}
+        <input type="number" min={1} max={50} className="input mt-1 w-full" dir="ltr" data-testid="email-inbox-max-mb" value={v.max_attachment_mb} disabled={!cur.can_edit} onChange={(e) => patch({ max_attachment_mb: e.target.value })} />
+      </label>
+      <p className="text-xs text-mute">{t('emailInbox.max_attachment_hint')}</p>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" data-testid="email-inbox-reply" checked={v.reply_on_reject} disabled={!cur.can_edit} onChange={(e) => patch({ reply_on_reject: e.target.checked })} />
+        <span>{t('emailInbox.reply_on_reject')}</span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" className="mt-1" data-testid="email-inbox-quarantine" checked={v.quarantine_on_reject} disabled={!cur.can_edit} onChange={(e) => patch({ quarantine_on_reject: e.target.checked })} />
+        <span>{t('emailInbox.quarantine_on_reject')}</span>
+      </label>
+      {cur.can_edit
+        ? <button className="btn btn-accent" data-testid="email-inbox-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+        : <p className="text-sm text-mute" data-testid="email-inbox-readonly">{t('importsSettings.readonly')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="email-inbox-dialog" title={t('emailInbox.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
+          onSubmit={(reason) => set.mutate({ version: cur.version, enabled: v.enabled, mailbox_address: v.mailbox_address.trim().toLowerCase(), allowed_senders: senders, max_attachment_mb: max, reply_on_reject: v.reply_on_reject, quarantine_on_reject: v.quarantine_on_reject, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          <p className="text-sm text-mute">{t('emailInbox.confirm')}</p>
+        </FormDialog>
       )}
     </section>
   );

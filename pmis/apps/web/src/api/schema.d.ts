@@ -9217,6 +9217,131 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+
+    "/settings/imports/email-inbox": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The email inbox setting (C5-7)
+         * @description Every signed-in user may read it (the Imports screen uses it). `can_edit` is true for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getEmailInboxSettings"];
+        /**
+         * Set the email inbox setting (reason, step-up, If-Match, audited) (C5-7)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up and `If-Match` are required. Unknown keys and values outside the ranges are 422. One audit row `email_inbox_settings_update` with before and after.
+         */
+        put: operations["setEmailInboxSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/email-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Receive one forwarded mail with a spreadsheet attachment (mail gateway, token) (C5-7)
+         * @description The public door the dedicated intake mailbox uses (migration 10520). No session: the gateway authenticates with the shared token of the `mail.email_in` setting and the sender must be on the `imports.email_inbox` allowlist. The attachment (multipart `file`, plain .xlsx only) is guarded and read with the free-layout reader, its tables are scored against the `imports.inbox` rules, classified tables are staged in the review queue (never auto-accepted) and a table that matched no rule but holds one column of names is kept as a paste preview. A repeat `message_id` answers the existing log row (`dedup: true`). A rejected or quarantined attachment is quarantined with an automatic reply that explains the reason. Rate limited per address.
+         */
+        post: operations["receiveEmailInbox"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/email/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The email inbox log (sender, file, result) (C5-7)
+         * @description 0.15.10520. `templates` edit for all regions (403 `action_forbidden` otherwise). One row per mail the gateway delivered; `counts` is the number of rows per result.
+         */
+        get: operations["getEmailInboxLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/email/previews/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The paste preview of one mail (C5-7)
+         * @description `templates` edit for all regions. The names of one sheet that matched no rule, waiting for the editable preview (M5-8); nothing is staged from them by reading.
+         */
+        get: operations["getEmailInboxPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/email/previews/{id}/sheet": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Choose the sheet the paste preview shows (C5-7)
+         * @description `templates` edit for all regions. The names were extracted for every sheet at receive time, so choosing a sheet re-reads nothing; the choice is audited `email_inbox_sheet`.
+         */
+        post: operations["setEmailInboxPreviewSheet"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/import-intake/email/previews/{id}/stage": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage the preview names of one mail in the review queue (C5-7)
+         * @description `templates` edit for all regions. Stages the selected sheet's preview names of one kind through `intake_stage` (the queue decides; nothing is linked).
+         */
+        post: operations["stageEmailInboxPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
         /**
          * The read-only Data quality report (0.15.538)
          * @description Needs the `sites` view and reads only the regions of the caller. Writes nothing. Rows name the site and what is wrong, never a field value. The `orphan_ids` check (constraint names and counts) needs a settings viewer, else 403. Each check is switched on in the settings; `max_rows` caps the rows of a check and `truncated` says more exist.
@@ -28712,6 +28837,93 @@ export interface components {
                     [key: string]: unknown;
                 }[];
             }[];
+        };
+
+        /** @description C5-7. Setting `imports.email_inbox` (migration 10520). */
+        EmailInboxSettings: {
+            enabled: boolean;
+            mailbox_address: string;
+            allowed_senders: string[];
+            max_attachment_mb: number;
+            reply_on_reject: boolean;
+            quarantine_on_reject: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        EmailInboxSettingsInput: components["schemas"]["WithReason"] & {
+            reason?: string;
+            enabled: boolean;
+            mailbox_address: string;
+            allowed_senders: string[];
+            max_attachment_mb: number;
+            reply_on_reject: boolean;
+            quarantine_on_reject: boolean;
+        };
+        EmailInboxLogItem: {
+            id: string;
+            message_id?: string | null;
+            sender: string;
+            filename: string;
+            sheets: string[];
+            selected_sheet?: string | null;
+            /** @enum {string} */
+            result: "staged" | "preview" | "quarantined" | "rejected";
+            staged_count: number;
+            matched_rules: number;
+            reason?: string | null;
+            batch?: string | null;
+            reply_queued: boolean;
+            /** Format: date-time */
+            received_at: string;
+            preview_count: number;
+        };
+        EmailInboxLog: {
+            counts: {
+                [key: string]: number;
+            };
+            items: components["schemas"]["EmailInboxLogItem"][];
+        };
+        EmailInboxPreviewNames: {
+            sheet: string;
+            names: string[];
+        };
+        EmailInboxPreview: {
+            id: string;
+            message_id?: string | null;
+            sender: string;
+            filename: string;
+            sheets: string[];
+            selected_sheet?: string | null;
+            result: string;
+            staged_count: number;
+            matched_rules: number;
+            reason?: string | null;
+            batch?: string | null;
+            /** Format: date-time */
+            received_at: string;
+            extracted_names: components["schemas"]["EmailInboxPreviewNames"][];
+        };
+        EmailInboxReceiveResult: {
+            log_id: string;
+            /** @enum {string} */
+            result: "staged" | "preview" | "quarantined" | "rejected";
+            staged: number;
+            preview_names: number;
+            sheets: string[];
+            batch?: string | null;
+            reason?: string;
+            dedup?: boolean;
+        };
+        EmailInboxPreviewSheetInput: {
+            sheet: string;
+        };
+        EmailInboxStageInput: {
+            /** @enum {string} */
+            kind: "site" | "contractor" | "user";
         };
         /** @description 0.15.292. Setting `media.gallery` (migration 0396). */
         MediaSettings: {
@@ -52171,6 +52383,203 @@ export interface operations {
                 check?: "site_required_empty" | "dates_out_of_order" | "site_without_contractor" | "orphan_ids" | "missing_photos";
                 region_id?: number;
             };
+
+    getEmailInboxSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInboxSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setEmailInboxSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInboxSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInboxSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    receiveEmailInbox: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    token: string;
+                    message_id?: string;
+                    from: string;
+                    to: string;
+                    subject?: string;
+                    /** @description The sheet the paste preview shows first (a multi-sheet attachment). */
+                    sheet?: string;
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The log row and what happened to the mail. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInboxReceiveResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getEmailInboxLog: {
+        parameters: {
+            query?: {
+                result?: "staged" | "preview" | "quarantined" | "rejected";
+                sender?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInboxLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEmailInboxPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInboxPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setEmailInboxPreviewSheet: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInboxPreviewSheetInput"];
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmailInboxPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    stageEmailInboxPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EmailInboxStageInput"];
+            };
+        };
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IntakeStageResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
             header?: never;
             path?: never;
             cookie?: never;
