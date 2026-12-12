@@ -15,8 +15,9 @@
 --   5. pmo_portfolio_rollup(portfolio, ref_date, user): the N-agnostic rollup over projects (never over sites directly), with
 --      the partial/excluded semantics of #3620 (migration 9395): a site is excluded when its region is not viewable by the
 --      caller or its project is not in the caller's membership; partial is true when any active, non-cancelled site is excluded.
---      It does NOT call portfolio_rollup() (migration 2640, unmerged): when #2488 merges, the rollup is reconciled with 2640
---      and this function delegates to it; until then it computes directly from projects and sites.
+--      It calls portfolio_rollup() (migration 2640, #2488) through a to_regprocedure guard when that
+--      function exists and carries its result under 'portfolio_rollup'; until #2488 merges the key is
+--      null with source 'pending_2488' and the totals above compute directly from projects and sites.
 --   6. The PMO settings document ('pmo.settings'): one versioned JSON holding export, allocation, reports, rounding,
 --      reconciliation, strategy and contracts settings, read through pmo_setting() with documented defaults. No secret is ever
 --      stored here (keys are entered by the customer admin at install through Settings; the isolated-env trial uses a test double).
@@ -208,7 +209,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 -- One project as the API serves it, with its sites and its portfolio. A caller who may not view the project gets not_found.
 CREATE OR REPLACE FUNCTION public.pmo_project_json(p_project uuid, p_user uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r jsonb;
+DECLARE r jsonb; DECLARE base_rollup jsonb;
 BEGIN
   IF NOT public.pmo_can_view_project(p_user, p_project) THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT jsonb_build_object(
@@ -247,7 +248,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 
 CREATE OR REPLACE FUNCTION public.pmo_portfolio_json(p_portfolio uuid, p_user uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r jsonb; admin boolean; member boolean;
+DECLARE r jsonb; DECLARE base_rollup jsonb; admin boolean; member boolean;
 BEGIN
   admin := public.app_user_is_system_admin(p_user);
   member := EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_user);
@@ -290,7 +291,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
 
 CREATE OR REPLACE FUNCTION public.pmo_portfolio_members_json(p_portfolio uuid, p_user uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r jsonb; admin boolean; member boolean;
+DECLARE r jsonb; DECLARE base_rollup jsonb; admin boolean; member boolean;
 BEGIN
   admin := public.app_user_is_system_admin(p_user);
   member := EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_user);
@@ -306,7 +307,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_portfolio_sites_json(p_portfolio uuid, p_user uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r jsonb; admin boolean; member boolean;
+DECLARE r jsonb; DECLARE base_rollup jsonb; admin boolean; member boolean;
 BEGIN
   admin := public.app_user_is_system_admin(p_user);
   member := EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_user);
@@ -324,13 +325,13 @@ END $$;
 -- active, non-cancelled site of this portfolio is hidden from the caller because its region is not viewable; excluded
 -- carries that count and the regions, never the names of what the caller may not see. A site of another portfolio is
 -- simply not part of this portfolio, never an exclusion.
--- When #2488 (migration 2640) merges, this function is reconciled with portfolio_rollup() and delegates to it.
+-- Seam to #2488: guarded call to portfolio_rollup(date) when present (see tail of the function).
 CREATE OR REPLACE FUNCTION public.pmo_portfolio_rollup(p_portfolio uuid, p_ref_date date, p_user uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE ref date := coalesce(p_ref_date, public.cal_today());
 DECLARE regs int[] := public.wf_actor_regions('sites', 'view');
 DECLARE admin boolean := public.app_user_is_system_admin(p_user);
-DECLARE r jsonb;
+DECLARE r jsonb; DECLARE base_rollup jsonb;
 BEGIN
   IF NOT admin AND NOT EXISTS (SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = p_portfolio AND m.user_id = p_user) THEN
     PERFORM public.wf_err('not_found');
@@ -367,6 +368,17 @@ BEGIN
         JOIN public.pmo_portfolio_projects pp ON pp.project_id = s.project_id AND pp.portfolio_id = p_portfolio
         WHERE s.is_active AND s.overall_status <> 'cancelled' AND regs IS NOT NULL AND NOT (s.region_id = ANY (regs)))))
     INTO r;
+  -- One rollup engine: when #2488 portfolio_rollup(date) is present, call it and carry its
+  -- result; membership/partial/excluded above stay this function's (per-portfolio, per-caller).
+  IF to_regprocedure('public.portfolio_rollup(date)') IS NOT NULL THEN
+    BEGIN
+      EXECUTE 'SELECT public.portfolio_rollup($1)' USING ref INTO base_rollup;
+    EXCEPTION WHEN OTHERS THEN base_rollup := NULL;
+    END;
+    r := r || jsonb_build_object('portfolio_rollup', base_rollup, 'portfolio_rollup_source', '2488');
+  ELSE
+    r := r || jsonb_build_object('portfolio_rollup', NULL, 'portfolio_rollup_source', 'pending_2488');
+  END IF;
   RETURN r;
 END $$;
 
