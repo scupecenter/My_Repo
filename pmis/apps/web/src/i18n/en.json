@@ -4463,7 +4463,7 @@
     },
     "tabs": {
       "label": "Dashboard sections",
-      "pmo": "PMO",
+      "pmo": "Whole project",
       "cw": "CW",
       "te": "TE",
       "unavailable": "This tab is not set up for this workflow."
