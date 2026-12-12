@@ -7,6 +7,10 @@
 //     (app_actor(), the signed context, an admin/right/region helper). Pass: such a call, or the comment
 //     "-- grant-gate: <reason>" in the body for a reviewed internal function.
 //  3. Every SECURITY DEFINER function sets search_path (CWE-426).
+//  5. A table REVOKE from pmis_app must also name sham_app (SWEEP-3490-DUAL-REVOKE). app_grants.sql grants the blanket rights directly
+//     to sham_app, so a REVOKE that names only pmis_app leaves sham_app's own grant in place. Applies to db/sql/app_grants.sql and every
+//     migration; statements already on main are in the baseline as revoke_single_role:<file>:<hash>. Function, schema and sequence
+//     REVOKEs are not checked (those rights reach sham_app through the pmis_app membership, which the REVOKE does remove).
 //  4. Every table named in a REVOKE of app_grants.sql exists after the migrations: the file runs after GRANT ... ON ALL
 //     TABLES, so a REVOKE on a renamed or dropped table stops it with the broad grant already applied (fail open).
 //     A rename done by a DO block through EXECUTE format('ALTER TABLE ... RENAME TO %I', pg_temp.map(name)) is followed too
@@ -15,6 +19,7 @@
 // are warnings until the open-PR backlog is triaged; pass --strict to fail on them too. Remove a line
 // from the baseline when you fix it (stale lines are reported, not failed). Run: node tools/checks/check-db-grants.mjs
 import { readdirSync, readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -146,6 +151,27 @@ for (const [name, f] of [...fns.entries()].sort()) {
 
 for (const t of topLevel) if (t && !/\s/.test(t) && !tables.has(t.toLowerCase())) findings.push(`revoke_missing_table:${t}`);
 
+// Rule 5: a table REVOKE from pmis_app that does not also name sham_app. Run on app_grants.sql and every migration (comments stripped).
+const sha = (x) => createHash('sha1').update(x).digest('hex').slice(0, 8);
+function singleRoleRevokes(file, raw) {
+  const out = [];
+  const re = /REVOKE\s+([A-Z][A-Z, ]*?)\s+ON\s+(?!(?:ALL\s+)?(?:FUNCTIONS?|PROCEDURES?|ROUTINES?|SCHEMAS?|SEQUENCES?|TABLES|DATABASE|DOMAIN|TYPE|LANGUAGE)\b)(?:TABLE\s+)?([^;]*?)\s+FROM\s+([^;]*)/gi;
+  for (const m of strip(raw).matchAll(re)) {
+    const roles = m[3].split(/[\s,'";()]+/).map((r) => r.toLowerCase());
+    if (!roles.includes('pmis_app') || roles.includes('sham_app')) continue;
+    out.push(`revoke_single_role:${file}:${sha(`${m[1]} ${m[2]} ${m[3]}`.replace(/\s+/g, ' ').trim().toLowerCase())}`);
+  }
+  return out;
+}
+findings.push(...singleRoleRevokes('app_grants.sql', read('db/sql/app_grants.sql')));
+for (const dir of dirs) {
+  try {
+    findings.push(...singleRoleRevokes(dir, readFileSync(join(migDir, dir, 'migration.sql'), 'utf8')));
+  } catch {
+    /* no migration.sql */
+  }
+}
+
 const fresh = findings.filter((f) => !baseline.has(f));
 const stale = [...baseline].filter((b) => !findings.includes(b));
 if (stale.length) console.log(`db grants: ${stale.length} baseline line(s) are fixed now; remove them: ${stale.join(', ')}`);
@@ -160,6 +186,8 @@ if (blocking.length) {
       console.error(`  - ${f}: no RLS and still writable by pmis_app. Enable RLS, or add "REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ${f.slice(6)} FROM sham_app, pmis_app;" to db/sql/app_grants.sql.`);
     else if (f.startsWith('revoke_missing_table:'))
       console.error(`  - ${f}: app_grants.sql revokes on a table that no longer exists (renamed or dropped). The script stops there after granting every table. Rename the REVOKE in the same change.`);
+    else if (f.startsWith('revoke_single_role:'))
+      console.error(`  - ${f}: a table REVOKE from pmis_app that does not name sham_app. app_grants.sql grants sham_app directly, so the right stays. Write "FROM sham_app, pmis_app" (guard the sham_app part with a pg_roles check inside a migration DO block).`);
     else if (f.startsWith('search_path:'))
       console.error(`  - ${f}: SECURITY DEFINER without SET search_path. Add "SET search_path = pg_catalog, public".`);
     else
