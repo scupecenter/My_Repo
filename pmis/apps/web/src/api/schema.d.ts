@@ -59157,6 +59157,8 @@ export interface operations {
                     "application/json": components["schemas"]["ProjectDirectory"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     setDefaultProject: {
@@ -59183,6 +59185,9 @@ export interface operations {
                     "application/json": components["schemas"]["ProjectDirectory"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getMultiProjectSettings: {
@@ -59203,6 +59208,8 @@ export interface operations {
                     "application/json": components["schemas"]["MultiProjectSettings"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     setMultiProjectSettings: {
@@ -59229,6 +59236,11 @@ export interface operations {
                     "application/json": components["schemas"]["MultiProjectSettings"];
                 };
             };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getPortfolioRollup: {

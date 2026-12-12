@@ -17,6 +17,7 @@ let siteNone: string;
 let before: { value: unknown; had: boolean };
 let lockDb: PgClient;
 const LOCK = 770601; // one test file at a time may change multi_project.config on the shared database
+const ON = { enabled: true, isolation: true }; // Multi Project and project isolation both on
 
 const writeConfig = async (v: Record<string, unknown> | null) => {
   if (v === null) {
@@ -153,12 +154,11 @@ const tryAs = async (
     await db.query("ROLLBACK");
   }
 };
-const insertSite = (project: string) =>
-  [
-    `INSERT INTO sites (site_code, name, region_id, workflow_version_id, project_id, updated_at)
+const insertSite = (project: string): [string, unknown[]] => [
+  `INSERT INTO sites (site_code, name, region_id, workflow_version_id, project_id, updated_at)
    SELECT $1, $1, 1, id, $2, now() FROM workflow_definitions WHERE version = 1`,
-    [`ZZ-ISO-${TAG}-W`, project],
-  ] as const;
+  [`ZZ-ISO-${TAG}-W`, project],
+];
 
 describe("project isolation", () => {
   it("is off by default: everyone sees every site", async () => {

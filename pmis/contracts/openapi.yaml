@@ -19831,6 +19831,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectDirectory'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /projects/default:
     put:
       operationId: setDefaultProject
@@ -19852,6 +19854,9 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ProjectDirectory'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/multi-project:
     get:
       operationId: getMultiProjectSettings
@@ -19863,6 +19868,8 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MultiProjectSettings'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
     put:
       operationId: setMultiProjectSettings
       summary: Save the full Multi Project settings (admin.settings, reason, If-Match, audited)
@@ -19884,6 +19891,11 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/MultiProjectSettings'
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /portfolio/rollup:
     get:
       tags: [dashboard]
