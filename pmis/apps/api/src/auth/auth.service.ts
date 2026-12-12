@@ -493,7 +493,7 @@ export class AuthService {
         await this.twoFactor.logFailure(userId, e.reason === 'locked' ? 'locked' : 'bad', 'enrol_code', ip, 'enrol_start', requestId, e.reason === 'expired' ? 'expired' : undefined);
         return { fail: e.reason } as const;
       }
-      return { ok: { secret: e.secret, otpauth_uri: e.otpauth_uri, issuer: TWO_FACTOR_PARAMS.issuer, account: email, algorithm: TWO_FACTOR_PARAMS.algorithm, digits: TWO_FACTOR_PARAMS.digits, period: TWO_FACTOR_PARAMS.period } } as const;
+      return { ok: { secret: e.secret, otpauth_uri: e.otpauth_uri, issuer: e.issuer, account: email, algorithm: TWO_FACTOR_PARAMS.algorithm, digits: TWO_FACTOR_PARAMS.digits, period: TWO_FACTOR_PARAMS.period } } as const;
     }, signInCtx(ip, undefined, requestId));
     this.states.invalidate(userId);
     if (out.fail !== undefined) throw this.twoFactor.enrolProblem(out.fail, false);

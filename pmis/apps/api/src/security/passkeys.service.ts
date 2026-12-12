@@ -12,6 +12,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
+import { DEFAULT_PRODUCT_NAME, productName } from '../settings/product-name';
 import {
   authenticationOptions, finishAuthentication, finishRegistration, publicKeyFromText, publicKeyToText, registrationOptions, type RpConfig,
 } from './webauthn';
@@ -54,15 +55,20 @@ export class PasskeyService {
   ) {}
 
   /** The relying party comes from the public address of the workspace (APP_BASE_URL). Not set, or not https (other than localhost): the feature cannot be used. */
-  rp(): RpConfig | null {
+  rp(rpName: string = DEFAULT_PRODUCT_NAME): RpConfig | null {
     const base = this.config.appBaseUrl;
     if (!base) return null;
     try {
       const u = new URL(base);
       const local = u.hostname === 'localhost' || u.hostname === '127.0.0.1';
       if (u.protocol !== 'https:' && !(local && u.protocol === 'http:')) return null;
-      return { rpId: u.hostname, rpName: 'GSDN Workspace', origins: [u.origin] };
+      return { rpId: u.hostname, rpName, origins: [u.origin] };
     } catch { return null; }
+  }
+
+  /** The relying party with the workspace display name (ui.product_name) as its name, for the passkey prompt. */
+  private async rpNamed(): Promise<RpConfig | null> {
+    return this.rp(await productName(this.db));
   }
 
   private need(): RpConfig {
@@ -121,7 +127,7 @@ export class PasskeyService {
   }
 
   async registerOptions(auth: AuthContext): Promise<Record<string, unknown>> {
-    const rp = this.need();
+    const rp = (await this.rpNamed()) ?? this.need();
     const wait = await this.limiter.hit(`passkey-enrol:${auth.user.id}`, ENROL_PER_MINUTE);
     if (wait) throw problems.rateLimited(wait);
     await this.stepUp.require(auth);
@@ -162,7 +168,7 @@ export class PasskeyService {
   // ------------------------------------------------------------------ sign-in (inside a transaction whose signed context names the user)
   /** Options for the second step, or null when the account has no active passkey (or the feature is off): the page then shows only the code. */
   async signInOptions(userId: string): Promise<Record<string, unknown> | null> {
-    const rp = this.rp();
+    const rp = await this.rpNamed();
     if (!rp) return null;
     const creds = await this.db.tx.$queryRaw<{ credential_id: string }[]>(Prisma.sql`SELECT credential_id FROM auth_passkey_creds(${userId}::uuid)`);
     if (creds.length === 0) return null;
