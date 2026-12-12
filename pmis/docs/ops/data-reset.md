@@ -298,6 +298,13 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | Table | Decision | Reason |
 |---|---|---|
 | api_tokens | KEEP | The personal API tokens of Settings > Security > API tokens (migration 0890): hash, prefix, scopes, end date, who made and who ended them. Access control and evidence, never deleted by a reset; the end of a token is a flag, not a delete. |
+| ext_integration_settings | KEEP | External integration settings (migration 4296): SCIM, e-signature, ERP and release switches, config and encrypted secrets. Organisation configuration, off by default. |
+| scim_identities | KEEP | SCIM identity links (migration 4296): the IdP identity behind each provisioned account. Identity evidence. |
+| esign_envelopes | KEEP | E-signature envelopes (migration 4296): provider, signers, status, certificate and signed-copy references. Signing evidence. |
+| sync_links | KEEP | External-system sync links (migration 4296): local and external ids and versions. Integration history. |
+| sync_events | KEEP | External-system sync events (migration 4296): the deduplicated inbound/outbound event log. Integration audit history. |
+| releases | KEEP | Releases (migration 4296): version labels, status and target dates. Organisation records. |
+| release_items | KEEP | Release items (migration 4296): the work grouped into each release. Organisation records. |
 | guest_accounts | KEEP | The guest accounts of Settings > Security > Guest access (migration 0872): who may see what and until when. Access control and evidence, never deleted by a reset; the end of a guest is a flag, not a delete. |
 | local_credentials | KEEP | Passwords: users sign in as before. |
 | user_totp | KEEP | Two-factor secrets and the enforced flag. |
@@ -307,6 +314,7 @@ records of the Contractors register (companies, teams, contracts) and the vehicl
 | auth_device_pass | KEEP | New-device email code (0292): one-time passes. |
 | auth_device_bypass | KEEP | New-device email code (0292): per-user bypass flags. |
 | auth_pending | KEEP | Pending sign-ins (5 minutes, single use); identity, expires by itself. |
+| rate_limit_events | KEEP | Rate-limit windows and failed sign-in counts (migration 1380): transient request state with no site data, expires by itself and is swept by rl_sweep; written only through the rl_* definer functions. |
 | idempotency_keys | KEEP | Idempotency-Key entries (migrations 1405, 1406): transient request state, no site data; expires by itself. |
 | user_sessions | KEEP | Rows stay; every open session is ended (revoked, reason `project_data_reset`). Safer: nobody keeps a page of deleted data open. |
 | record_edit_presence | KEEP | Transient "is editing this record" presence rows; they expire on their own (0345). |
@@ -365,6 +373,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | mail_shared_inboxes | KEEP | Shared inboxes (2200): kept with mail_accounts. |
 | mail_shared_members | KEEP | Shared inbox membership (2200): kept with mail_accounts. |
 | mail_shared_items | KEEP | Shared mail items (2200): kept with mail_accounts. |
+| goals | KEEP | Goals (I-7, migration 4245): company configuration. |
+| goal_key_results | KEEP | Key results of the goals. |
+| goal_links | KEEP | Links of the goals. |
 | workflow_streams | KEEP | Streams of a version. |
 | workflow_views | KEEP | Stream views. |
 | workflow_view_members | KEEP | Stream view members. |
@@ -383,9 +394,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
+| audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
+| sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
+| sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
@@ -447,6 +461,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | team_scope_match_meta | KEEP | Team scope rules version. |
 | team_scope_match_scopes | KEEP | Team scope rules. |
 | data_reset_marker | KEEP | The marker of a running reset (migration 0146): empty outside the reset's own transaction. |
+| inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
+| inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
@@ -467,6 +483,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
 | announcement_responses | KEEP | Answers (append-only). |
+| email_in_drafts | KEEP | Inbound mail staged for review (0901). Discarding one is a review decision, not a reset. |
 | saved_views | KEEP | Saved views (user preferences). |
 | intake_forms | KEEP | Public intake forms (configuration, token stored as a hash; 0730). |
 | intake_submissions | KEEP | Public intake submissions log (sender hash, reporter name and contact; 0730). |
@@ -476,12 +493,15 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
+| github_repos | KEEP | GitHub repositories (4263): the webhook configuration and the PR link history survive a data reset; the link history is the audit trail of what changed a task or a record. |
+| github_links | KEEP | GitHub PR links (4263): kept with github_repos. |
+| github_events | KEEP | GitHub webhook deliveries (4263): kept with github_repos. |
 
 ### Logs (KEEP, append-only)
 
 | Table | Decision | Reason |
 |---|---|---|
-| audit_log | KEEP | Audit Log, 10 years, never deleted. Grows by the reset row only. |
+| audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
 | security_log | KEEP | Sign-in and security log. Grows by one `session_ended` row per ended session. |
@@ -498,6 +518,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
+| inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |
 
 ### MIXED
 
@@ -512,6 +534,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | document_slots | slots of kept records | Company and team documents stay; slots of tasks and project records go. |
 | document_files | files of kept slots | Same; the files of project data are quarantined. |
 | document_record_snapshots | of kept records | Snapshot of a record's documents. |
+| record_pages | pages of kept records | A record's page (migration 4245) is kept when its record is kept. |
 | comments | comments on kept records | Task comments and comments on project records go. |
 | comment_mentions | mentions of kept comments | Follow their comment. |
 | comment_reactions | MIXED | Reactions on a comment; they follow the comment’s parts (0346). |
@@ -535,6 +558,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
+| attendance_entries, attendance_adjustments | Clock-in and clock-out punches with GPS and their audited adjustments (M4, migration 9416); they go with their site. |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |
@@ -584,6 +608,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wiki_pages | Wiki pages of the Library (FT-08, migrations 4250/8066): project knowledge, hidden pages included; they go with the documents part. |
 | wiki_page_versions | The saved history of the wiki pages (8066); they follow their page. |
 | wiki_page_sites | The site links of the wiki pages (8066); they follow their page. |
+| media_annotations | Review pins on stored images and PDFs (FT-13, migration 4266); they go with the documents part. |
+| annotation_rounds | Approval rounds of a review pin (FT-13, migration 4266); they follow their pin. |
 | import_batch_jobs | Background runs of batches. |
 | import_uploads | Background uploads. |
 | master_reconciliation_runs | Legacy Master uploads (stored file quarantined). |
