@@ -12,7 +12,8 @@ import { FormDialog } from './FormDialog';
 import { RecordVideo } from './RecordVideo';
 import { RejectDialog } from './RejectDialog';
 import { useTablePrefs } from './TableKit';
-import { displayAttrs, ExportCsvButton, SearchBox, TableCount, TableToolbar } from './TableStandard';
+import { displayAttrs, SearchBox, TableCount, TableToolbar } from './TableStandard';
+import { ExportMenu } from '@/components/RecordTools';
 import { useToast } from './Toast';
 import { LoadingSkeleton } from '@/components/States';
 
@@ -234,8 +235,8 @@ export function SiteSnags({ siteId, highlightId }: { siteId: string; highlightId
         search={<SearchBox value={search} onChange={setSearch} testid="site-snags-search" placeholder={t('tstd.search_table')} />}
         count={<TableCount testid="site-snags-count" noun="items" total={all.length} filtered={items.length} active={!!needle} onClear={() => setSearch('')} />}
         primary={!raising ? <button className="btn" data-testid="snag-raise" onClick={() => setRaising(true)}><Plus size={14} />{t('snags.raise')}</button> : undefined}
-        exporter={<ExportCsvButton testid="site-snags-export" name="site-snags" head={[t('snags.title'), t('snags.scope'), t('docs.c_status'), t('snags.severity')]}
-          rows={() => items.map((s) => [s.title, s.scope, t(`snagState.${s.state}`), s.severity ?? ''])} />} />
+        exporter={<ExportMenu testid="site-snags-export-menu" csv={{ testid: 'site-snags-export', name: 'site-snags', head: [t('snags.title'), t('snags.scope'), t('docs.c_status'), t('snags.severity')],
+          rows: () => items.map((s) => [s.title, s.scope, t(`snagState.${s.state}`), s.severity ?? '']) }} />} />
       <p className="text-sm text-mute" data-testid="snag-open-count">{t('snags.open_count', { count: q.data?.open_count ?? 0 })}</p>
       {raising && <RaiseForm siteId={siteId} onDone={() => setRaising(false)} />}
       {q.isLoading ? <LoadingSkeleton rows={3} />
