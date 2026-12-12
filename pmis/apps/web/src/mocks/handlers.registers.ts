@@ -262,6 +262,27 @@ export const registerHandlers = [
       && (!triage || r.triage?.state === triage)
       && (!q || `${r.site_code ?? ''} ${Object.values(r.data).filter((x) => typeof x === 'string').join(' ')}`.toLowerCase().includes(q))
       && (!pasted || pasted.includes((r.site_code ?? '').toUpperCase())));
+    // 0.15.1373 (grid Excel b1): the multi-column sort, the same rules as the server (whitelist, blanks last, max 4 keys, the fixed order breaks ties).
+    const sortParam = u.get('sort') ?? '';
+    if (sortParam) {
+      const keys = sortParam.split(',').map((x) => { const i = x.lastIndexOf('.'); return { col: x.slice(0, i), dir: x.slice(i + 1) }; });
+      const SYS: Record<string, (r: (typeof all)[number]) => unknown> = { site_code: (r) => r.site_code, state: (r) => r.state, record_type: (r) => r.record_type, created_at: (r) => r.created_at, updated_at: (r) => r.updated_at };
+      const bad = keys.length > 4 ? keys[4].col : (keys.find((k) => (k.dir !== 'asc' && k.dir !== 'desc') || (!SYS[k.col] && !def.fields.some((x) => x.code === k.col && ['text', 'number', 'date', 'list'].includes(x.type))))?.col ?? null);
+      if (keys.length > 4 || bad) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/sort', code: 'invalid' }] });
+      const val = (r: (typeof all)[number], col: string): string => { const v = SYS[col] ? SYS[col](r) : (r.data as Record<string, unknown>)[col]; return v === null || v === undefined ? '' : String(v); };
+      all.sort((ra, rb) => {
+        for (const k of keys) {
+          const va = val(ra, k.col), vb = val(rb, k.col);
+          if (va === vb) continue;
+          if (va === '') return 1;
+          if (vb === '') return -1;
+          const na = Number(va), nb = Number(vb);
+          const c = va !== '' && vb !== '' && !Number.isNaN(na) && !Number.isNaN(nb) ? na - nb : va.localeCompare(vb, undefined, { numeric: true });
+          if (c !== 0) return k.dir === 'desc' ? -c : c;
+        }
+        return rb.id < ra.id ? -1 : 1;
+      });
+    }
     const items = all.slice(start, start + limit);
     // W8 item 6: total = the latest records of the register, filtered = those above
     const screenTotal = R().records.filter((r) => r.register_key === def.register_key && (allVersions || entity || isLatest(r))).length;

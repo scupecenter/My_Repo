@@ -189,6 +189,45 @@ interface CatalogueInfo {
   options: { value: string; label_en: string; label_ar: string | null; groups?: string[]; colour?: string | null }[];
   all: Set<string>;
 }
+/**
+ * Grid Excel b1 (0.15.1373, spec docs/plans/specs/grid-excel-features.md): the sortable columns of a register list - the system columns
+ * plus the register's own single-value fields (a multi-value list has no order). The value expression is the filter catalog's own:
+ * the versioned data accessor with the try-casts, so a bad stored value is NULL and sorts last, never an error.
+ */
+const SORT_SYSTEM: Record<string, Prisma.Sql> = {
+  site_code: Prisma.sql`s.site_code`,
+  state: Prisma.sql`r.state`,
+  record_type: Prisma.sql`r.record_type`,
+  created_at: Prisma.sql`r.created_at`,
+  updated_at: Prisma.sql`r.updated_at`,
+};
+const SORT_TYPES = new Set(['text', 'number', 'date', 'list', 'list_code']);
+
+function sortKeys(param: string, fields: { code: string; field_type: string; options: unknown }[]): Prisma.Sql[] {
+  const parts = param.split(',').map((x) => x.trim());
+  if (!parts.length || parts.length > 4)
+    throw problems.validation([{ path: '/sort', code: 'invalid', message: 'sort is up to 4 keys, each <column>.asc or <column>.desc.' }]);
+  const byCode = new Map(
+    fields
+      .filter((f) => SORT_TYPES.has(f.field_type) && !(f.field_type === 'list_code' && (f.options as { multiple?: boolean } | null)?.multiple === true))
+      .map((f) => [f.code, f.field_type] as const),
+  );
+  const data = Prisma.sql`reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data)`;
+  return parts.map((part) => {
+    const m = /^([a-z0-9_]{1,60})\.(asc|desc)$/.exec(part);
+    if (!m) throw problems.validation([{ path: '/sort', code: 'invalid', message: 'sort is up to 4 keys, each <column>.asc or <column>.desc.' }]);
+    const col = m[1]!, dir = m[2] === 'desc' ? Prisma.sql`DESC` : Prisma.sql`ASC`;
+    const sys = SORT_SYSTEM[col];
+    if (sys) return Prisma.sql`${sys} ${dir} NULLS LAST`;
+    const t = byCode.get(col);
+    if (!t)
+      throw problems.validation([{ path: '/sort', code: 'invalid', message: `sort column must be one of ${[...Object.keys(SORT_SYSTEM)].join(', ')} or an active single-value text, number, date or list field of the register.` }]);
+    const expr = Prisma.sql`(${data} ->> ${col})`;
+    const typedExpr = t === 'number' ? Prisma.sql`sv_try_numeric(${expr})` : t === 'date' ? Prisma.sql`sv_try_date(${expr})` : expr;
+    return Prisma.sql`${typedExpr} ${dir} NULLS LAST`;
+  });
+}
+
 const childColumns = (f: { field_type: string; options: unknown }): ChildColumn[] =>
   f.field_type === 'child_list' && f.options && typeof f.options === 'object' && Array.isArray((f.options as { columns?: unknown }).columns)
     ? ((f.options as { columns: ChildColumn[] }).columns)
@@ -461,6 +500,20 @@ export class RegistersService {
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
+    // Grid Excel b1 (0.15.1373): an optional multi-column sort, whitelisted and applied before pagination. With a sort the cursor is
+    // an offset ('off', n): a keyset over mixed directions and nulls would mislead, and the tie-break keeps the order total.
+    const sortParam = oneParam(q, 'sort');
+    let orderBy = Prisma.sql`r.created_at DESC, r.id DESC`;
+    let offset = 0;
+    if (sortParam !== undefined) {
+      const fields = await this.db.tx.$queryRaw<{ code: string; field_type: string; options: unknown }[]>`
+        SELECT code, field_type, options FROM register_fields WHERE register_key = ${key} AND is_active`;
+      orderBy = Prisma.join([...sortKeys(sortParam, fields), Prisma.sql`r.created_at DESC`, Prisma.sql`r.id DESC`], ', ');
+    }
+    if (sortParam !== undefined && cursor && cursor[0] === 'off') {
+      offset = Number(cursor[1]);
+      if (!Number.isInteger(offset) || offset < 0) throw problems.validation([{ path: '/cursor', code: 'invalid', message: 'The cursor is not valid.' }]);
+    }
     const site = oneParam(q, 'site_id');
     if (site !== undefined) {
       if (!uuidSchema.safeParse(site).success) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a uuid.' }]);
@@ -511,17 +564,18 @@ export class RegistersService {
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
-    if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
+    if (cursor && cursor[0] !== 'off') conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY ${orderBy} LIMIT ${limit + 1} OFFSET ${offset}`);
     const rows = ids.length
       ? await this.db.tx.$queryRaw<RecordRow[]>(
-        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
+        this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY ${orderBy}`))
       : [];
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
-    return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+    const nextCursor = rows.length > limit && last ? (sortParam !== undefined ? encodeCursor(['off', String(offset + limit)]) : encodeCursor([last.ts, last.id])) : null;
+    return { items: await this.dtos(auth, page), page: { limit, next_cursor: nextCursor }, counts, ...(pasted ? { search: pasted } : {}) };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {
