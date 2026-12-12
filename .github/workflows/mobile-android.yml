@@ -2,9 +2,11 @@
 # Builds the Capacitor Android app from pmis/apps/web and uploads the
 # installable debug-signed APK and AAB as a workflow artifact, listed for
 # download in the in-system App Marketplace (mobile:connect-mobile-android).
-# Release signing stays external: the keystore is never committed; see
-# pmis/apps/web/android/app/build.gradle (CONNECT_KEYSTORE_PATH env).
-# Secrets: none.
+# Release signing: the keystore is never committed. When the admin seals the
+# CI secrets CONNECT_KEYSTORE_BASE64, CONNECT_STORE_PASSWORD, CONNECT_KEY_ALIAS
+# and CONNECT_KEY_PASSWORD, this workflow builds the official signed release
+# APK/AAB; without them it builds the debug-signed test APK/AAB. The
+# mobile.features release settings hold only the non-secret state/metadata.
 name: Connect Mobile Android
 
 on:
@@ -53,9 +55,30 @@ jobs:
           npm run build
           npx cap sync android
 
+      - name: Decode release keystore (only when sealed secrets exist)
+        env:
+          CONNECT_KEYSTORE_BASE64: ${{ secrets.CONNECT_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$CONNECT_KEYSTORE_BASE64" ]; then
+            echo "$CONNECT_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/connect-release.keystore"
+            echo "CONNECT_KEYSTORE_PATH=$RUNNER_TEMP/connect-release.keystore" >> "$GITHUB_ENV"
+            echo "release signing: official keystore present"
+          else
+            echo "release signing: no keystore secret, debug-signed test build"
+          fi
+
       - name: Build APK and AAB
         working-directory: pmis/apps/web/android
-        run: ./gradlew assembleDebug bundleDebug --stacktrace
+        env:
+          CONNECT_STORE_PASSWORD: ${{ secrets.CONNECT_STORE_PASSWORD }}
+          CONNECT_KEY_ALIAS: ${{ secrets.CONNECT_KEY_ALIAS }}
+          CONNECT_KEY_PASSWORD: ${{ secrets.CONNECT_KEY_PASSWORD }}
+        run: |
+          if [ -n "$CONNECT_KEYSTORE_PATH" ]; then
+            ./gradlew assembleRelease bundleRelease --stacktrace
+          else
+            ./gradlew assembleDebug bundleDebug --stacktrace
+          fi
 
       - name: List build outputs
         run: |
@@ -65,7 +88,7 @@ jobs:
         with:
           name: connect-mobile-android
           path: |
-            pmis/apps/web/android/app/build/outputs/apk/debug/*.apk
-            pmis/apps/web/android/app/build/outputs/bundle/debug/*.aab
+            pmis/apps/web/android/app/build/outputs/apk/**/*.apk
+            pmis/apps/web/android/app/build/outputs/bundle/**/*.aab
           if-no-files-found: error
           retention-days: 30

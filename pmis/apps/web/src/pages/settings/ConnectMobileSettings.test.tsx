@@ -16,7 +16,7 @@ describe('Connect Mobile settings', () => {
     await signIn('pm');
     render();
     expect(await screen.findByTestId('page-connect-mobile-settings')).toBeInTheDocument();
-    for (const section of ['general', 'distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer', 'attendance']) {
+    for (const section of ['general', 'distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer', 'attendance', 'release']) {
       expect(screen.getByTestId(`cmset-section-${section}`)).toBeInTheDocument();
     }
     // Off by default: the app, external channels, location tracking, bearer scope.
@@ -26,6 +26,10 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-connect-smsEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-connect-telegramEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-bearer-writeScopeEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-android-signingEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-ios-signingEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-marketplace-androidState')).toHaveValue('test');
+    expect(screen.getByTestId('cmset-f-release-marketplace-iosState')).toHaveValue('built');
     expect(screen.getByTestId('cmset-f-location-trackingMode')).toHaveValue('off');
     expect(screen.getByTestId('cmset-f-attendance-enabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-attendance-offSiteClockEnabled')).not.toBeChecked();

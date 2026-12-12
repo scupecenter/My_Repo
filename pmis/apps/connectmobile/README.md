@@ -66,3 +66,21 @@ at every switch), and the offline sync ledger
 The encrypted offline store is `src/offline-store.ts`: AES-256-GCM sealed
 briefcase entries and queued actions over a shell-supplied key/value backend,
 the device key in the platform keystore, no plaintext fallback.
+
+Release signing, store listing and version governance live in the
+`release` section of the settings contract (off by default): Android
+keystore alias/fingerprint, Play track and listing switch; iOS team id,
+distribution certificate and provisioning profile names, TestFlight and
+App Store switches; version name/code, update check/prompt and release
+notes (Arabic/English); marketplace card states (built/test/official);
+and store metadata (name, descriptions, category, keywords, privacy /
+support / marketing URLs, screenshot slots) in Arabic and English.
+Secret material is never in settings or the repository: the admin seals
+CI secrets `CONNECT_KEYSTORE_BASE64`, `CONNECT_STORE_PASSWORD`,
+`CONNECT_KEY_ALIAS`, `CONNECT_KEY_PASSWORD` (Android) and
+`IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`,
+`IOS_PROVISIONING_PROFILE_BASE64`, `IOS_TEAM_ID`, `IOS_PROFILE_NAME`
+(iOS); the workflows then build the official signed APK/AAB and IPA,
+and without them the debug-signed test APK/AAB and unsigned IPA.
+Remaining external items only: the Play Console and Apple Developer
+accounts, the official keystore/certificate themselves, and store review.

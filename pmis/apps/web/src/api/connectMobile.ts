@@ -170,6 +170,73 @@ export interface ConnectMobileSettings {
     managePermissionKey: 'admin.settings';
     historyEnabled: boolean;
   };
+  release: {
+    /** Release signing, store listing and version/update governance. Signing and
+     * store switches are OFF by default. Secret material (keystore, certificate,
+     * provisioning profile, passwords) is never stored in these settings or in
+     * the repository: an admin seals it as CI secrets (names below); only the
+     * non-secret state and metadata live here. */
+    android: {
+      /** Official release signing with the admin keystore. OFF: debug/test signing only. */
+      signingEnabled: boolean;
+      /** Key alias inside the release keystore (metadata only, never the keystore or its passwords). */
+      keystoreAlias: string;
+      /** SHA-256 fingerprint of the release signing certificate, for assetlinks/store verification. */
+      signingCertSha256: string;
+      /** Google Play release track used when store listing is enabled. */
+      playTrack: 'internal' | 'closed' | 'open' | 'production';
+      /** Publish to Google Play. OFF by default; needs the Play Console account (external). */
+      playListingEnabled: boolean;
+    };
+    ios: {
+      /** Official signing with the Apple distribution certificate. OFF: unsigned build only. */
+      signingEnabled: boolean;
+      /** Apple Developer team id (metadata only). Empty until the Apple account exists (external). */
+      teamId: string;
+      /** Distribution certificate name as recorded by the admin (metadata only, never the certificate). */
+      distributionCertificateName: string;
+      /** Provisioning profile name as recorded by the admin (metadata only, never the profile). */
+      provisioningProfileName: string;
+      /** Distribute through TestFlight. OFF by default; needs the Apple account (external). */
+      testFlightEnabled: boolean;
+      /** Publish to the App Store. OFF by default; needs the Apple account (external). */
+      appStoreListingEnabled: boolean;
+    };
+    version: {
+      versionName: string;
+      versionCode: number;
+      /** CI increments the build number on every release build. */
+      autoIncrementBuildNumber: boolean;
+      updateCheckEnabled: boolean;
+      updatePromptMode: 'optional' | 'forced' | 'silent';
+      releaseNotesAr: string;
+      releaseNotesEn: string;
+    };
+    marketplace: {
+      /** Release-card state: built (file exists), test (installable test build), official (signed store release). */
+      androidState: 'built' | 'test' | 'official';
+      iosState: 'built' | 'test' | 'official';
+    };
+    store: {
+      nameAr: string;
+      nameEn: string;
+      shortDescriptionAr: string;
+      shortDescriptionEn: string;
+      fullDescriptionAr: string;
+      fullDescriptionEn: string;
+      category: string;
+      keywordsAr: string;
+      keywordsEn: string;
+      privacyUrl: string;
+      supportUrl: string;
+      marketingUrl: string;
+      /** Screenshot slots prepared per form factor (0-10 each); the images are store assets, uploaded at listing time. */
+      screenshotsAndroidPhone: number;
+      screenshotsAndroidTablet: number;
+      screenshotsIosPhone: number;
+      screenshotsIosTablet: number;
+    };
+  };
 }
 
 export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
@@ -303,6 +370,54 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     managePermissionKey: 'admin.settings',
     historyEnabled: true,
   },
+  release: {
+    android: {
+      signingEnabled: false,
+      keystoreAlias: 'connect-mobile',
+      signingCertSha256: '',
+      playTrack: 'internal',
+      playListingEnabled: false,
+    },
+    ios: {
+      signingEnabled: false,
+      teamId: '',
+      distributionCertificateName: '',
+      provisioningProfileName: '',
+      testFlightEnabled: false,
+      appStoreListingEnabled: false,
+    },
+    version: {
+      versionName: '1.0.0',
+      versionCode: 1,
+      autoIncrementBuildNumber: false,
+      updateCheckEnabled: true,
+      updatePromptMode: 'optional',
+      releaseNotesAr: '',
+      releaseNotesEn: '',
+    },
+    marketplace: {
+      androidState: 'test',
+      iosState: 'built',
+    },
+    store: {
+      nameAr: 'كونكت موبايل',
+      nameEn: 'Connect Mobile',
+      shortDescriptionAr: '',
+      shortDescriptionEn: '',
+      fullDescriptionAr: '',
+      fullDescriptionEn: '',
+      category: 'business',
+      keywordsAr: '',
+      keywordsEn: '',
+      privacyUrl: '',
+      supportUrl: '',
+      marketingUrl: '',
+      screenshotsAndroidPhone: 0,
+      screenshotsAndroidTablet: 0,
+      screenshotsIosPhone: 0,
+      screenshotsIosTablet: 0,
+    },
+  },
 };
 
 const clamp = (value: number, min: number, max: number, fallback: number): number =>
@@ -332,6 +447,16 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const lifecycle = section('lifecycle');
   const bearer = section('bearer');
   const attendance = section('attendance');
+  const release = section('release');
+  const relAndroid = (release.android ?? {}) as Record<string, unknown>;
+  const relIos = (release.ios ?? {}) as Record<string, unknown>;
+  const relVersion = (release.version ?? {}) as Record<string, unknown>;
+  const relMarket = (release.marketplace ?? {}) as Record<string, unknown>;
+  const relStore = (release.store ?? {}) as Record<string, unknown>;
+  const optText = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 4000) : '');
+  const cardState = (v: unknown, fallback: 'built' | 'test' | 'official'): 'built' | 'test' | 'official' =>
+    v === 'built' || v === 'test' || v === 'official' ? v : fallback;
+
   const androidPackages = Array.isArray(distribution.androidPackageTypes)
     ? distribution.androidPackageTypes.filter((p): p is 'apk' | 'aab' => p === 'apk' || p === 'aab')
     : [];
@@ -482,6 +607,60 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       readPermissionKey: 'attendance.read',
       managePermissionKey: 'admin.settings',
       historyEnabled: bool(attendance.historyEnabled, d.attendance.historyEnabled),
+    },
+    release: {
+      android: {
+        signingEnabled: bool(relAndroid.signingEnabled, d.release.android.signingEnabled),
+        keystoreAlias: text(relAndroid.keystoreAlias, d.release.android.keystoreAlias),
+        signingCertSha256: optText(relAndroid.signingCertSha256),
+        playTrack:
+          relAndroid.playTrack === 'closed' || relAndroid.playTrack === 'open' || relAndroid.playTrack === 'production'
+            ? relAndroid.playTrack
+            : 'internal',
+        playListingEnabled: bool(relAndroid.playListingEnabled, d.release.android.playListingEnabled),
+      },
+      ios: {
+        signingEnabled: bool(relIos.signingEnabled, d.release.ios.signingEnabled),
+        teamId: optText(relIos.teamId),
+        distributionCertificateName: optText(relIos.distributionCertificateName),
+        provisioningProfileName: optText(relIos.provisioningProfileName),
+        testFlightEnabled: bool(relIos.testFlightEnabled, d.release.ios.testFlightEnabled),
+        appStoreListingEnabled: bool(relIos.appStoreListingEnabled, d.release.ios.appStoreListingEnabled),
+      },
+      version: {
+        versionName: text(relVersion.versionName, d.release.version.versionName),
+        versionCode: clamp(Number(relVersion.versionCode), 1, 2100000000, d.release.version.versionCode),
+        autoIncrementBuildNumber: bool(relVersion.autoIncrementBuildNumber, d.release.version.autoIncrementBuildNumber),
+        updateCheckEnabled: bool(relVersion.updateCheckEnabled, d.release.version.updateCheckEnabled),
+        updatePromptMode:
+          relVersion.updatePromptMode === 'forced' || relVersion.updatePromptMode === 'silent'
+            ? relVersion.updatePromptMode
+            : 'optional',
+        releaseNotesAr: optText(relVersion.releaseNotesAr),
+        releaseNotesEn: optText(relVersion.releaseNotesEn),
+      },
+      marketplace: {
+        androidState: cardState(relMarket.androidState, d.release.marketplace.androidState),
+        iosState: cardState(relMarket.iosState, d.release.marketplace.iosState),
+      },
+      store: {
+        nameAr: text(relStore.nameAr, d.release.store.nameAr),
+        nameEn: text(relStore.nameEn, d.release.store.nameEn),
+        shortDescriptionAr: optText(relStore.shortDescriptionAr),
+        shortDescriptionEn: optText(relStore.shortDescriptionEn),
+        fullDescriptionAr: optText(relStore.fullDescriptionAr),
+        fullDescriptionEn: optText(relStore.fullDescriptionEn),
+        category: text(relStore.category, d.release.store.category),
+        keywordsAr: optText(relStore.keywordsAr),
+        keywordsEn: optText(relStore.keywordsEn),
+        privacyUrl: optText(relStore.privacyUrl),
+        supportUrl: optText(relStore.supportUrl),
+        marketingUrl: optText(relStore.marketingUrl),
+        screenshotsAndroidPhone: clamp(Number(relStore.screenshotsAndroidPhone), 0, 10, 0),
+        screenshotsAndroidTablet: clamp(Number(relStore.screenshotsAndroidTablet), 0, 10, 0),
+        screenshotsIosPhone: clamp(Number(relStore.screenshotsIosPhone), 0, 10, 0),
+        screenshotsIosTablet: clamp(Number(relStore.screenshotsIosTablet), 0, 10, 0),
+      },
     },
   };
 }

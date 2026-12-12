@@ -558,6 +558,186 @@ const SECTIONS: SectionDef[] = [
         "kind": "bool"
       }
     ]
+  },
+  {
+    "key": "release",
+    "fields": [
+      {
+        "path": "release.android.signingEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "release.android.keystoreAlias",
+        "kind": "text"
+      },
+      {
+        "path": "release.android.signingCertSha256",
+        "kind": "text"
+      },
+      {
+        "path": "release.android.playTrack",
+        "kind": "sel",
+        "options": [
+          "internal",
+          "closed",
+          "open",
+          "production"
+        ]
+      },
+      {
+        "path": "release.android.playListingEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "release.ios.signingEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "release.ios.teamId",
+        "kind": "text"
+      },
+      {
+        "path": "release.ios.distributionCertificateName",
+        "kind": "text"
+      },
+      {
+        "path": "release.ios.provisioningProfileName",
+        "kind": "text"
+      },
+      {
+        "path": "release.ios.testFlightEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "release.ios.appStoreListingEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "release.version.versionName",
+        "kind": "text"
+      },
+      {
+        "path": "release.version.versionCode",
+        "kind": "num",
+        "min": 1,
+        "max": 2100000000
+      },
+      {
+        "path": "release.version.autoIncrementBuildNumber",
+        "kind": "bool"
+      },
+      {
+        "path": "release.version.updateCheckEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "release.version.updatePromptMode",
+        "kind": "sel",
+        "options": [
+          "optional",
+          "forced",
+          "silent"
+        ]
+      },
+      {
+        "path": "release.version.releaseNotesAr",
+        "kind": "text"
+      },
+      {
+        "path": "release.version.releaseNotesEn",
+        "kind": "text"
+      },
+      {
+        "path": "release.marketplace.androidState",
+        "kind": "sel",
+        "options": [
+          "built",
+          "test",
+          "official"
+        ]
+      },
+      {
+        "path": "release.marketplace.iosState",
+        "kind": "sel",
+        "options": [
+          "built",
+          "test",
+          "official"
+        ]
+      },
+      {
+        "path": "release.store.nameAr",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.nameEn",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.shortDescriptionAr",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.shortDescriptionEn",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.fullDescriptionAr",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.fullDescriptionEn",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.category",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.keywordsAr",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.keywordsEn",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.privacyUrl",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.supportUrl",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.marketingUrl",
+        "kind": "text"
+      },
+      {
+        "path": "release.store.screenshotsAndroidPhone",
+        "kind": "num",
+        "min": 0,
+        "max": 10
+      },
+      {
+        "path": "release.store.screenshotsAndroidTablet",
+        "kind": "num",
+        "min": 0,
+        "max": 10
+      },
+      {
+        "path": "release.store.screenshotsIosPhone",
+        "kind": "num",
+        "min": 0,
+        "max": 10
+      },
+      {
+        "path": "release.store.screenshotsIosTablet",
+        "kind": "num",
+        "min": 0,
+        "max": 10
+      }
+    ]
   }
 ];
 
