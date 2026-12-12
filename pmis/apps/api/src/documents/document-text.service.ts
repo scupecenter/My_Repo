@@ -8,6 +8,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService, Tx } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
+import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
 import { extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
@@ -41,7 +42,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => { void this.indexBatch().then(() => this.ocrBatch()).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); }, TEXT_INDEX_EVERY_MS);
+    this.timer = setInterval(() => { void gated(this.db, 'document_text_index', () => this.indexBatch()).then(() => gated(this.db, 'document_ocr', () => this.ocrBatch())).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); }, TEXT_INDEX_EVERY_MS);
     this.timer.unref();
   }
 

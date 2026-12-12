@@ -16,6 +16,15 @@ const meetingsOn = async (over: Record<string, unknown> = {}) => {
   });
   expect(put.status).toBe(200);
 };
+// 8072 base repair: the availability doors now sit behind the connect presence master (off by default); the test turns it on.
+const presenceOn = async () => {
+  await api.post('/__mock/step-up');
+  const put = await fetch(`${API_BASE}/settings/connect-presence`, {
+    method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
+    body: JSON.stringify({ reason: 'The test turns presence on', value: { enabled: true } }),
+  });
+  expect(put.status).toBe(200);
+};
 const at = (route = '/connect/meetings') => renderApp(
   <Routes><Route path="/connect/chat" element={<Connect />} /><Route path="/connect/chat/:threadId" element={<Connect />} /><Route path="/connect/meetings" element={<Connect />} /><Route path="/connect/meetings/:meetingId" element={<Connect />} /></Routes>, { route });
 
@@ -116,6 +125,7 @@ describe('connect meetings (M3)', () => {
   it('sets my availability status from the Connect header', async () => {
     await signIn('pm');
     await meetingsOn();
+    await presenceOn();
     const u = userEvent.setup();
     at();
     await u.click(await screen.findByTestId('presence-open'));

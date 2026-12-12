@@ -20,6 +20,13 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_sessions FROM sham_app, pmis_app
 GRANT UPDATE (last_activity_at, stepup_at, current_screen, revoked_at, revoked_by, revoke_reason) ON user_sessions TO sham_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON departments, message_threads, message_participants, messages, announcements,
   announcement_targets, announcement_recipients, announcement_responses FROM sham_app, pmis_app;  -- 010: only through idm_*, msg_*, ann_*
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 2100: only through msg_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 2110: only through msg_set_thread_pref
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_reactions FROM sham_app, pmis_app;  -- 8067: only through msg_react / msg_unreact
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_pins FROM sham_app, pmis_app;  -- 8069: only through msg_pin
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_previews FROM sham_app, pmis_app;  -- 8074: only through msg_link_preview_store
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_link_hides FROM sham_app, pmis_app;  -- 8074: only through msg_link_preview_hide
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_drafts FROM sham_app, pmis_app;  -- 8077: only through msg_draft_put
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM sham_app, pmis_app;  -- 014: the approval engine writes only through wf_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON comment_reactions FROM sham_app, pmis_app;  -- 0346: reactions are written only through comment_react / comment_unreact
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_checklist_items FROM sham_app, pmis_app;  -- 0887: checklist items are written only through task_checklist_add / task_checklist_set / task_checklist_remove
@@ -33,6 +40,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON matrix_cells, matrix_cell_assignees, 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movements, wh_movement_lines, wh_movement_lots, warehouse_item_need_rules, warehouse_items, warehouse_serials, warehouse_site_qty, as_built_items FROM sham_app, pmis_app;  -- 0026, 0027: warehouse and As-Built items only through admin_save_* and wh_* / reg_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notifications FROM sham_app, pmis_app;  -- 0031: rows are created only by the definer functions; the owner of a row changes only read_at and snoozed_until (RLS limits them to their own rows)
 GRANT UPDATE (read_at, snoozed_until) ON notifications TO sham_app;
+GRANT UPDATE (read_at, snoozed_until) ON notifications TO pmis_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON watches, status_updates FROM sham_app, pmis_app;  -- 0031: only through x_follow, x_unfollow, x_status_post and x_status_edit
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON template_definitions, template_versions, import_batches, import_batch_rows FROM sham_app, pmis_app;  -- 0037: templates, versions, batches and rows are written only by tpl_sync*, imp_stage_batch, imp_submit_batch and imp_decide_batch
 REVOKE ALL ON user_totp, user_recovery_codes, auth_pending FROM sham_app, pmis_app;  -- 0033: encrypted TOTP secrets, recovery-code hashes and pending sign-ins only through auth_totp_*, auth_pending_* and idm_*_two_factor
@@ -58,6 +66,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON levels_conversions FROM sham_app, pmi
 REVOKE ALL ON mail_outbox, log_integrity_runs FROM sham_app, pmis_app;  -- 0055 (P9): the mail queue only through mail_send_to_user, mail_send_to_address, mail_claim, mail_mark, mail_outbox_read, mail_stats, mail_test_enqueue, mail_retry and mail_purge; the integrity runs only through log_integrity_start, _step, _finish, _set_anchor, _fail and log_integrity_runs_read. roles stays read-only for sham_app (capabilities only through idm_role_set_capabilities)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag's L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON snag_severities, snag_level_voters FROM sham_app, pmis_app;  -- 0056 (P6): the snag severity catalogue only through admin_save_snag_severities, the all-members votes of a snag L2 only through qc_transition_snag; the documents and QC settings only through admin_save_documents_qc (audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON sla_e2e_bounds, sla_e2e_state FROM sham_app, pmis_app;  -- 5080 (D40): the three E2E-B bounds only through admin_save_sla_e2e_bounds (owner pmis_definer)
 -- P5 (migration 0057, Q104): the list catalogue is written only through admin_save_list_catalogue and admin_save_list_value (fields.edit for all regions, a reason, If-Match, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON list_catalogues, list_values FROM sham_app, pmis_app;
 -- P8 (0058): identity and profile
@@ -121,7 +130,7 @@ REVOKE ALL ON daily_plans, daily_plan_rows FROM sham_app, pmis_app;  -- 0149 (W7
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON nav_item_catalogue FROM sham_app, pmis_app;  -- 0081: the keys of the side menu (validation of nav.layout) are written only by migrations; the layout itself changes only through admin_set_nav_layout
 REVOKE ALL ON admin_overrides FROM sham_app, pmis_app;  -- 0088: direct admin edits of a site and admin date overrides of a task, with their revert, only through site_admin_edit, task_override_create and admin_override_revert (owner sham_definer); read through task_overrides_json and site_admin_edits_json
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON status_transitions FROM sham_app, pmis_app;  -- 0098 (F1): written only by the step triggers and the backfill functions (owner: the table owner); read only
-REVOKE ALL ON staff_registry, staff_registry_visibility_state, staff_registry_visibility_fields, staff_registry_visibility_entries FROM sham_app, pmis_app;  -- 0142: the staff registry (phone and email are personal data) and its field-visibility settings only through people_staff_card (visibility applied in the database), people_staff_visibility_get, people_save_staff_visibility and people_save_staff (owner sham_definer, audited); never read directly, so a hidden phone or email cannot leak
+REVOKE ALL ON staff_registry, staff_registry_visibility_state, staff_registry_visibility_fields, staff_registry_visibility_entries FROM sham_app, pmis_app;  -- 0142: the staff registry (phone and email are personal data) and its field-visibility settings only through people_staff_card (visibility applied in the database), people_staff_visibility_get, people_save_staff_visibility, people_save_staff, people_staff_list, people_create_staff, people_set_staff_status and people_import_staff (owner sham_definer, audited); never read directly, so a hidden phone or email cannot leak
 REVOKE ALL ON user_mfa_exemptions FROM sham_app, pmis_app;  -- 0143: the per-user MFA exemption only through idm_set_mfa_exempt (write) and idm_mfa_exemption_state / auth_mfa_required (read) (owner sham_identity_owner)
 REVOKE ALL ON me_admin_requests FROM sham_app, pmis_app;  -- 0143: the requests of POST /me/notify-admins (and their cooldown) only through me_notify_admins (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON dlp_versions FROM sham_app, pmis_app;  -- 0145: DLP versions only through admin_publish_dlp (owner sham_definer); read through dlp_settings_json and dlp_months_at. The settings notifications.policy and tasks.idle_alert change only through admin_set_notification_policy and admin_set_idle_task_alert (guarded keys); the rows of a TPL-HOLIDAYS file only through admin_import_holidays
@@ -137,16 +146,6 @@ REVOKE ALL ON task_sla_choices FROM sham_app, pmis_app;  -- 0170: the explicit n
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON issue_task_map FROM sham_app, pmis_app;  -- 0171: the task -> issue category map only through admin_issue_task_map_save
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM sham_app, pmis_app;  -- 0255: the file text only through document_text_put (owner sham_definer)
 
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app;  -- 0256: browsers are written only through the push_* functions
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
-REVOKE ALL ON rate_limit_events FROM sham_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM sham_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner sham_definer, audited)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM sham_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner sham_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM sham_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner sham_definer)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM sham_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner sham_definer, audited)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM sham_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner sham_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when sham_app writes the rules
-REVOKE ALL ON settings_scoped FROM sham_app;  -- 9152: the scoped settings are read and written only through settings_resolve, settings_scoped_list, admin_save_scoped_setting and admin_delete_scoped_setting (owner sham_definer; each checks the System Admin right)
-REVOKE ALL ON api_tokens FROM sham_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner sham_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app, pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app, pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
 REVOKE ALL ON rate_limit_events FROM sham_app, pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
@@ -163,6 +162,7 @@ REVOKE ALL ON mail_account_secrets, mail_accounts, mail_messages, mail_message_a
 REVOKE ALL ON email_in_drafts FROM sham_app, pmis_app;  -- 0901: inbound mail drafts only through the email_in_* definer doors (email_in_receive, email_in_drafts, email_in_draft_review, admin_set_email_in; owner sham_definer); RLS has no policy, so the table reads as empty to the app role
 REVOKE ALL ON approval_quorum_policies, approval_quorum_votes, vendor_sla_rules, vendor_sla_deductions, vendor_scorecards, document_version_reviews, document_review_stamps, incident_investigations, incident_capa_actions FROM sham_app, pmis_app;  -- 9120: GAP2-06..09 doors only through the advanced-ops definer functions (approval_quorum_vote, vendor_sla_rule_save, vendor_sla_assess, vendor_scorecard_generate, vendor_scorecards_json, document_review_compare, document_review_stamp, document_review_stamps_json, incident_investigation_save, incident_capa_save, incident_investigation_close, incident_safety_indicators_json; owner pmis_definer)
 
+REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
 -- future policy mistake) is the rest. SELECT stays (the blanket grant). The RL-INV-05 allowlist (19 names) is unchanged. Every door named
@@ -184,14 +184,11 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON field_form_submissions, intake_forms,
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON media_geo, plan_freezes, plan_freeze_rows, record_edit_presence FROM sham_app, pmis_app;  -- 476 / 620 / 344: only through media_geo_put, plan_freeze_create / plan_freeze_hide and edit_presence_ping / edit_presence_stop (all SECURITY DEFINER, checked)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON warehouse_item_suppliers, warehouse_reorder_limits, wh_rma FROM sham_app, pmis_app;  -- 1541 / 412 / 1517: only through admin_save_item_supplier, admin_save_reorder_limit and wh_rma_create / wh_rma_set_status (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON gate_passed_events FROM sham_app, pmis_app;  -- 8108 / 9156: stored gate-passed events are written only by gate_passed_scan (owner sham_definer); reads stay row-scoped to the site's region (RLS)
-REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
-REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
-
--- branch narrowing (kept from the branch on top of main, P-M1 dual form)
--- branch narrowing (kept from the branch on top of main, P-M1 dual form)
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_attachments, message_links, message_versions, message_reads FROM sham_app, pmis_app;  -- 2100: only through msg_* functions
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON message_thread_prefs FROM sham_app, pmis_app;  -- 2110: only through msg_set_thread_pref
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meetings FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 2120: only through presence_set
+REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
+REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_channel_invites FROM sham_app, pmis_app;  -- 8078: only through the msg_external_* doors
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ask_threads, ask_messages FROM sham_app, pmis_app;  -- 8080: only through the ask_* doors

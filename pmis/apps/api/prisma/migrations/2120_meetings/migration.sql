@@ -480,3 +480,26 @@ BEGIN
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
   END LOOP;
 END $$;
+
+-- Data reset plan (house pattern 0370): connect_meetings, connect_meeting_participants, connect_meeting_decisions, user_presence are KEEP like their messages siblings (0011). Without a row in data_reset_plan() the
+-- coverage guard of data_reset_core refuses any reset ("tables without a decision"). The stored function text is patched in place, idempotent;
+-- the anchor must be found exactly once.
+DO $$
+DECLARE def text; anchor text := $q$'messages', 'message_threads', 'message_participants',$q$; n int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('connect_meetings' IN def) = 0 THEN
+    n := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF n <> 1 THEN RAISE EXCEPTION 'data_reset_plan: messages anchor found % times, expected exactly 1', n; END IF;
+    def := replace(def, anchor, $q$'messages', 'message_threads', 'message_participants', 'connect_meetings', 'connect_meeting_participants', 'connect_meeting_decisions', 'user_presence',$q$);
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- The reset owner reads and marks the KEEP tables (0152 pattern).
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    GRANT SELECT, UPDATE ON public.connect_meetings, public.connect_meeting_participants, public.connect_meeting_decisions, public.user_presence TO pmis_reset_owner;
+  END IF;
+END $$;
