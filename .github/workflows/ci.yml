@@ -319,6 +319,12 @@ jobs:
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
 
+      - name: Changelog fragments and release notes
+        working-directory: pmis
+        run: |
+          bash tools/release/test-release-notes.sh
+          bash tools/release/release-notes.sh --check
+
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
         run: bash infra/backup/test-files-backup.sh
