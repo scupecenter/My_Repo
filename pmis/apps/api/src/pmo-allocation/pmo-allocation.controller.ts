@@ -15,6 +15,14 @@ export class PmoAllocationController {
     return this.svc.list(q);
   }
 
+  @Get('export')
+  async exportCsv(@Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<string> {
+    const csv = await this.svc.exportCsv(q);
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', 'attachment; filename="pmo-allocations.csv"');
+    return csv;
+  }
+
   @Get('conflicts')
   conflicts(@Query() q: Record<string, unknown>) {
     return this.svc.conflicts(q);

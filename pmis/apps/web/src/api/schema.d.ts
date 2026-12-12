@@ -9441,6 +9441,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/allocations/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The allocations as a CSV download (0.15.9647)
+         * @description The same region scope and filters as the list, as CSV. Reads need `sites` view on the region.
+         */
+        get: operations["exportPmoAllocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/allocations/conflicts": {
         parameters: {
             query?: never;
@@ -9481,7 +9501,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo/allocations/simulations": {
+    "/pmo/allocation-simulations": {
         parameters: {
             query?: never;
             header?: never;
@@ -9505,7 +9525,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/pmo/allocations/simulations/{id}": {
+    "/pmo/allocation-simulations/{id}": {
         parameters: {
             query?: never;
             header?: never;
@@ -29091,6 +29111,8 @@ export interface components {
             over_allocation_pct: number;
             request_ttl_days: number;
             simulation_weeks: number;
+            /** @description Tell the requester and the allocated person of a commit, release, cancel or resolve (off by default). */
+            notify_decisions: boolean;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -29107,6 +29129,7 @@ export interface components {
             over_allocation_pct: number;
             request_ttl_days: number;
             simulation_weeks: number;
+            notify_decisions: boolean;
         };
         PmoAllocation: {
             id: string;
@@ -52845,6 +52868,32 @@ export interface operations {
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportPmoAllocations: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+                status?: "requested" | "committed" | "released" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };

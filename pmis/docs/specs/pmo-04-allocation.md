@@ -43,6 +43,10 @@ setting is available in every type. The other values:
 - `request_ttl_days` (1 to 30, default 7): a request past this age without a
   decision is flagged expired.
 - `simulation_weeks` (1 to 26, default 8): the horizon a simulation reports.
+- `notify_decisions` (default off): a commit, release, cancel or resolve
+  tells the requester and the allocated person in the inbox (kind
+  `pmo_allocation`, registered in the notification catalogue), linking to
+  the allocation page.
 
 Guarded like `capacity.plan` (`settings_guarded_keys`): a System Admin edits it
 with a reason, a step-up and If-Match; the save is audited `pmo_allocation_update`.
@@ -84,9 +88,11 @@ Decisions are audited (`pmo_allocation_applied`).
 6. **Simulation.** `POST /pmo/allocations/simulate` runs up to 20 proposals
    against the committed allocations and reports per-person weekly loads
    (ok up to 85%, tight up to the threshold, over above). It writes nothing.
-   A run can be saved as a scenario (`GET`/`POST /pmo/allocations/simulations`,
-   `GET`/`PUT /pmo/allocations/simulations/{id}`, `DELETE` hides it);
+   A run can be saved as a scenario (`GET`/`POST /pmo/allocation-simulations`,
+   `GET`/`PUT /pmo/allocation-simulations/{id}`, `DELETE` hides it);
    saving needs `overrides.reassign` administer.
+7. **Export.** `GET /pmo/allocations/export` downloads the list (the same
+   region scope and filters) as CSV.
 
 ## Weekly load
 
@@ -98,8 +104,9 @@ load exceeds `over_allocation_pct`.
 
 Page `pmo/allocation` (nav `pmo_allocation`, work group): the conflicts section,
 the allocations table with commit, release, cancel and resolve, the request
-form, the simulation run with save, and the settings section (PMO type select
-and the defaults, saved through the guarded settings dialog).
+form, the simulation run with save, the CSV export, and the settings section
+(PMO type select, the defaults and the decision-notification switch, saved
+through the guarded settings dialog).
 
 ## Tests
 
@@ -119,6 +126,6 @@ and the defaults, saved through the guarded settings dialog).
 `POST /pmo/allocations/{id}/commit`, `/release`, `/cancel`, `/resolve`,
 `GET /pmo/allocations/conflicts`,
 `GET /pmo/allocations/skills/{person_id}/{skill}`,
-`POST /pmo/allocations/simulate`,
-`GET`/`POST /pmo/allocations/simulations`,
-`GET`/`PUT`/`DELETE /pmo/allocations/simulations/{id}`.
+`POST /pmo/allocations/simulate`, `GET /pmo/allocations/export`,
+`GET`/`POST /pmo/allocation-simulations`,
+`GET`/`PUT`/`DELETE /pmo/allocation-simulations/{id}`.

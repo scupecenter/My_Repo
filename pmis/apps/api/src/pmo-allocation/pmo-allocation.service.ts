@@ -76,6 +76,7 @@ const settingsBody = z.object({
   over_allocation_pct: z.number().int().min(50).max(200),
   request_ttl_days: z.number().int().min(1).max(30),
   simulation_weeks: z.number().int().min(1).max(26),
+  notify_decisions: z.boolean(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
@@ -86,6 +87,7 @@ export interface PmoAllocationSettingsDto {
   over_allocation_pct: number;
   request_ttl_days: number;
   simulation_weeks: number;
+  notify_decisions: boolean;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
@@ -130,6 +132,13 @@ export class PmoAllocationService {
     if (person !== null && !uuidSchema.safeParse(person).success) throw problems.notFound();
     if (site !== null && !uuidSchema.safeParse(site).success) throw problems.notFound();
     return this.call(Prisma.sql`SELECT pmo_alloc_list(${region}::integer, ${status}::text, ${person}::uuid, ${site}::uuid, ${from}::date, ${to}::date) AS j`);
+  }
+
+  async exportCsv(q: Record<string, unknown>): Promise<string> {
+    const region = q.region_id === undefined ? null : Number(q.region_id);
+    if (region !== null && (!Number.isInteger(region) || region < 1)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'A region id.' }]);
+    const status = typeof q.status === 'string' ? q.status : null;
+    return this.call(Prisma.sql`SELECT pmo_alloc_export(${region}::integer, ${status}::text) AS j`) as Promise<string>;
   }
 
   async get(id: string): Promise<unknown> {

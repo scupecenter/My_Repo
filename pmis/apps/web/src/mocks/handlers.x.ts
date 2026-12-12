@@ -25,7 +25,7 @@ const PMO_WEEK_CAP = 40;
 const pmoMonday = (d: string) => { const dt = new Date(`${d}T00:00:00Z`); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7)); return dt.toISOString().slice(0, 10); };
 const pmoWeeks = (a: string, b: string) => { const out: string[] = []; const d = new Date(`${pmoMonday(a)}T00:00:00Z`); const end = new Date(`${pmoMonday(b)}T00:00:00Z`); while (d <= end) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 7); } return out; };
 const pmoWeekly = (x: { mode: string; hours?: number | null; pct?: number | null; start_date: string; end_date: string }) => x.mode === 'percentages' ? Math.round(((x.pct ?? 0) * PMO_WEEK_CAP) / 100 * 100) / 100 : Math.round(((x.hours ?? 0) / Math.max(1, pmoWeeks(x.start_date, x.end_date).length)) * 100) / 100;
-const pmoAllocSettingsView = () => ({ pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
+const pmoAllocSettingsView = () => ({ pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
 const pmoAllocations: PmoAllocRow[] = [
   { id: 'a0000000-0000-4000-8000-000000000001', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1003'), person_name: 'Omar Khalid', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 40, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'requested', note: null, decision_reason: null, version: 1, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: null, decided_at: null, created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T10:00:00.000Z', expired: false },
   { id: 'a0000000-0000-4000-8000-000000000002', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1004'), person_name: 'Layla Mansour', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 100, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'committed', note: null, decision_reason: 'December cover', version: 2, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: 'Admin', decided_at: '2026-12-10T11:00:00.000Z', created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T11:00:00.000Z', expired: false },
@@ -505,6 +505,15 @@ export const xHandlers = [
     const region = q.get('region_id'), status = q.get('status');
     const items = pmoAllocations.filter((a) => (!region || String(a.region_id) === region) && (!status || a.status === status));
     return HttpResponse.json({ items, can_write: isLead(), settings: pmoAllocSettingsView() });
+  }),
+  http.get(`${B}/pmo/allocations/export`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const q = new URL(request.url).searchParams;
+    const region = q.get('region_id'), status = q.get('status');
+    const rows = pmoAllocations.filter((a) => (!region || String(a.region_id) === region) && (!status || a.status === status))
+      .map((a) => [a.id, a.site_code, a.region_id, `"${String(a.person_name ?? '').replace(/"/g, '""')}"`, a.skill_code, a.mode, a.hours ?? '', a.pct ?? '', a.start_date, a.end_date, a.status, a.version, a.expired].join(','));
+    return new HttpResponse(['id,site_code,region_id,person_name,skill_code,mode,hours,pct,start_date,end_date,status,version,expired', ...rows].join('\n') + '\n',
+      { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="pmo-allocations.csv"' } });
   }),
   http.get(`${B}/pmo/allocations/conflicts`, ({ request }) => {
     const g = guard(); if (g) return g;

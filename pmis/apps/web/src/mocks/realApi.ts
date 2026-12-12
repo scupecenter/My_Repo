@@ -647,6 +647,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/allocations/:id/release'],
   ['post', '/pmo/allocations/:id/cancel'],
   ['post', '/pmo/allocations/:id/resolve'],
+  ['get', '/pmo/allocations/export'],
   ['get', '/pmo/allocations/conflicts'],
   ['get', '/pmo/allocations/skills/:person_id/:skill'],
   ['post', '/pmo/allocations/simulate'],

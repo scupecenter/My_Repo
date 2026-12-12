@@ -25,11 +25,11 @@ let allocBefore: unknown;
 
 const CAP = {
   skills: [{ code: 'civil', name_en: 'Civil', name_ar: 'مدني' }],
-  crews: [{ id: 'c1', region_id: 8, name: 'Crew A', size: 4, skills: ['civil'] }],
+  crews: [{ id: 'c1', region_id: 1, name: 'Crew A', size: 4, skills: ['civil'] }],
   efforts: [{ task_code: 'civil_works', skill: 'civil', person_days: 2 }],
   days_per_week: 5, utilization_pct: 80, horizon_weeks: 6,
 };
-const SETTINGS = { pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8 };
+const SETTINGS = { pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false };
 
 beforeAll(async () => {
   app = await startApp();
@@ -91,7 +91,7 @@ describe('pmo allocation', () => {
   it('reads the settings default, refuses bad requests and enforces the region scope', async () => {
     const settings = await reader.api.call('get', '/settings/pmo-allocation');
     expect(settings.status).toBe(200);
-    expect(settings.body).toMatchObject({ pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8 });
+    expect(settings.body).toMatchObject({ pmo_type: 'controlling', default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false });
     expect((await req(reader, base())).status).toBe(403);
     expect((await req(outsider, base())).status).toBe(403);
     expect((await req(requester, base({ skill_code: 'nope' }))).status).toBe(422);
@@ -191,5 +191,25 @@ describe('pmo allocation', () => {
     expect((await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, pmo_type: 'chaotic', reason: REASON }, { 'If-Match': tag })).status).toBe(422);
     expect((await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, reason: REASON })).status).toBe(428);
     expect((await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, reason: REASON }, { 'If-Match': tag })).status).toBe(409);
+  });
+
+  it('notifies the requester on a decision when the setting is on, and exports the list as CSV', async () => {
+    const cur = await admin.api.call('get', '/settings/pmo-allocation');
+    const on = await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, notify_decisions: true, reason: REASON }, { 'If-Match': String(cur.headers.etag) });
+    expect(on.status).toBe(200);
+    expect(on.body.notify_decisions).toBe(true);
+    const d = await req(requester, base({ hours: 10, start_date: '2027-01-04', end_date: '2027-01-08' }));
+    expect(d.status).toBe(201);
+    expect((await admin.api.call('post', `/pmo/allocations/${d.body.id}/commit`, { version: 1, reason: REASON })).status).toBe(200);
+    const notes = await q<{ kind: string; title: string; link: string }>(db,
+      `SELECT kind, title, link FROM notifications WHERE user_id = $1 AND kind = 'pmo_allocation'`, [requester.user.id]);
+    expect(notes).toEqual([{ kind: 'pmo_allocation', title: 'Allocation committed', link: '/pmo/allocation' }]);
+    const csv = await reader.api.call('get', '/pmo/allocations/export?region_id=8');
+    expect(csv.status).toBe(200);
+    expect(csv.text).toContain('id,site_code,region_id,person_name,skill_code');
+    expect(csv.text).toContain(',civil,hours,');
+    expect((await outsider.api.call('get', '/pmo/allocations/export?region_id=8')).status).toBe(403);
+    const back = await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, reason: REASON }, { 'If-Match': String(on.headers.etag) });
+    expect(back.status).toBe(200);
   });
 });

@@ -21,6 +21,9 @@
 --   releasing, cancelling and saving or hiding a simulation need the existing `overrides.reassign` grant (administer; a System Admin has it
 --   for every region) and, when it is limited to regions, the allocation's region must be one of them. The requester cannot commit an own
 --   request. No new permission key. Hide, never delete. Every request, decision and simulation save or hide is one audit row.
+-- NOTIFY. With the `notify_decisions` setting on (off by default), a commit, release, cancel or resolve tells the requester and the
+--   allocated person through notify_emit (kind pmo_allocation, registered in notif_catalogue below, link to the allocation page).
+--   The CSV export door reads the same region scope as the list.
 -- SETTING. `pmo.allocation` holds the PMO type (`pmo_type`: supportive, controlling, directive, strategic; default controlling) and the
 --   allocation defaults. The type is a setting only: no feature is gated by it and no behaviour changes with it. Changed only through
 --   admin_set_pmo_allocation (System Admin, reason, step-up, If-Match, audited).
@@ -28,7 +31,8 @@
 --   SELECT only; no grant to the application role; written only by the definer functions); functions pmo_allocation_cfg, pmo_allocation_state,
 --   admin_set_pmo_allocation, pmo_alloc_scope, pmo_alloc_person_weekly_hours, pmo_alloc_proposal_errors, pmo_alloc_loads, pmo_alloc_conflicts,
 --   pmo_alloc_request, pmo_alloc_commit, pmo_alloc_release, pmo_alloc_cancel, pmo_alloc_resolve, pmo_alloc_list, pmo_alloc_get, pmo_alloc_skills,
---   pmo_alloc_simulate, pmo_alloc_simulations_json, pmo_alloc_simulation_get, pmo_alloc_simulation_save, pmo_alloc_simulation_hide.
+--   pmo_alloc_simulate, pmo_alloc_simulations_json, pmo_alloc_simulation_get, pmo_alloc_simulation_save, pmo_alloc_simulation_hide,
+--   pmo_alloc_notify, pmo_alloc_export.
 --   Data reset: all three tables go with the plan freezes (sites part). No new permission key, role or grant beyond the doors below.
 
 SELECT set_config('app.region_ids', '*', true);
@@ -37,8 +41,8 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pmo.allocation',
-        '{"pmo_type": "controlling", "default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8}'::jsonb,
-        'PMO allocation (9647): {pmo_type, default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks}. Changed only through admin_set_pmo_allocation.', now())
+        '{"pmo_type": "controlling", "default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb,
+        'PMO allocation (9647): {pmo_type, default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions}. Changed only through admin_set_pmo_allocation.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_pmo_allocation ON settings;
@@ -54,7 +58,7 @@ CREATE TRIGGER b_settings_pmo_allocation_delete BEFORE DELETE ON settings FOR EA
 -- The setting as stored (only the door writes it); a damaged value reads as the default.
 CREATE OR REPLACE FUNCTION public.pmo_allocation_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"pmo_type": "controlling", "default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"pmo_type": "controlling", "default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'pmo.allocation';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
@@ -85,7 +89,7 @@ BEGIN
     PERFORM public.wfe_err1('/', 'invalid', 'The allocation settings must be an object.');
   END IF;
   SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p_body) key
-   WHERE key NOT IN ('pmo_type', 'default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks');
+   WHERE key NOT IN ('pmo_type', 'default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions');
   IF bad IS NOT NULL THEN PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad)); END IF;
   IF NOT (p_body ->> 'pmo_type') IN ('supportive', 'controlling', 'directive', 'strategic') THEN
     PERFORM public.wfe_err1('/pmo_type', 'invalid', 'The PMO type is supportive, controlling, directive or strategic.');
@@ -109,14 +113,18 @@ BEGIN
      OR (p_body ->> 'simulation_weeks')::numeric <> trunc((p_body ->> 'simulation_weeks')::numeric) THEN
     PERFORM public.wfe_err1('/simulation_weeks', 'invalid', 'The simulation horizon is a whole number of weeks from 1 to 26.');
   END IF;
+  IF jsonb_typeof(p_body -> 'notify_decisions') <> 'boolean' THEN
+    PERFORM public.wfe_err1('/notify_decisions', 'invalid', 'Decision notifications are on or off.');
+  END IF;
   nxt := jsonb_build_object('pmo_type', p_body ->> 'pmo_type', 'default_mode', p_body ->> 'default_mode',
                             'default_weekly_hours', (p_body ->> 'default_weekly_hours')::int,
                             'over_allocation_pct', (p_body ->> 'over_allocation_pct')::int,
                             'request_ttl_days', (p_body ->> 'request_ttl_days')::int,
-                            'simulation_weeks', (p_body ->> 'simulation_weeks')::int);
+                            'simulation_weeks', (p_body ->> 'simulation_weeks')::int,
+                            'notify_decisions', (p_body -> 'notify_decisions')::boolean);
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('pmo.allocation',
-          '{"pmo_type": "controlling", "default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8}'::jsonb,
+          '{"pmo_type": "controlling", "default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb,
           'PMO allocation (9647). Changed only through admin_set_pmo_allocation.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'pmo.allocation' FOR UPDATE;
@@ -326,7 +334,7 @@ BEGIN
                    WHERE p_extra IS NOT NULL) x
             LEFT JOIN public.users u ON u.id = x.person_id
            WHERE x.week BETWEEN public.pmo_alloc_week_monday(from_d) AND public.pmo_alloc_week_monday(to_d)
-           GROUP BY x.person_id, x.week) g;
+           GROUP BY x.person_id, CASE WHEN x.person_id IS NULL THEN x.person_name END, x.week) g;
   RETURN rows;
 END $$;
 
@@ -355,6 +363,20 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     LEFT JOIN public.users rb ON rb.id = a.requested_by LEFT JOIN public.users db ON db.id = a.decided_by
   WHERE s.id = a.site_id
 $$;
+
+
+-- Tell the requester and the allocated person about a decision, when the setting is on. One notice per person, never to the actor.
+CREATE OR REPLACE FUNCTION public.pmo_alloc_notify(a public.pmo_allocations, p_title text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE actor uuid := public.app_actor(); rcpts uuid[];
+BEGIN
+  IF NOT coalesce((public.pmo_allocation_cfg() ->> 'notify_decisions')::boolean, false) THEN RETURN; END IF;
+  SELECT array_agg(DISTINCT u) INTO rcpts FROM unnest(ARRAY[a.requested_by, a.person_id]) u WHERE u IS NOT NULL AND u <> actor;
+  IF rcpts IS NULL THEN RETURN; END IF;
+  PERFORM public.notify_emit(rcpts, 'pmo_allocation', p_title,
+    coalesce(a.person_name, 'A person') || ' - ' || a.skill_code || ', ' || a.start_date::text || ' to ' || a.end_date::text || ' (' || a.status || ').',
+    '/pmo/allocation', NULL, a.region_id, 'pmo_allocation');
+END $$;
 
 -- Request capacity: a dated allocation in status requested. The answer also lists the weeks the request would push over capacity.
 CREATE OR REPLACE FUNCTION public.pmo_alloc_request(p_site uuid, p_person uuid, p_person_name text, p_skill text, p_mode text, p_hours numeric, p_pct integer, p_start date, p_end date, p_note text) RETURNS jsonb
@@ -416,6 +438,7 @@ BEGIN
   PERFORM public.log_audit_write('pmo_allocation_commit', 'pmo_allocation', p_id::text, jsonb_build_object('status', 'requested'),
     jsonb_build_object('status', 'committed'), btrim(p_reason));
   SELECT * INTO a FROM public.pmo_allocations WHERE id = p_id;
+  PERFORM public.pmo_alloc_notify(a, 'Allocation committed');
   RETURN public.pmo_alloc_row_json(a);
 END $$;
 
@@ -434,6 +457,7 @@ BEGIN
   UPDATE public.pmo_allocations SET status = 'released', decision_reason = btrim(p_reason), decided_by = actor, decided_at = now(), version = version + 1, updated_at = now() WHERE id = p_id;
   PERFORM public.log_audit_write('pmo_allocation_release', 'pmo_allocation', p_id::text, jsonb_build_object('status', 'committed'), jsonb_build_object('status', 'released'), btrim(p_reason));
   SELECT * INTO a FROM public.pmo_allocations WHERE id = p_id;
+  PERFORM public.pmo_alloc_notify(a, 'Allocation released');
   RETURN public.pmo_alloc_row_json(a);
 END $$;
 
@@ -451,6 +475,7 @@ BEGIN
   UPDATE public.pmo_allocations SET status = 'cancelled', decision_reason = btrim(p_reason), decided_by = actor, decided_at = now(), version = version + 1, updated_at = now() WHERE id = p_id;
   PERFORM public.log_audit_write('pmo_allocation_cancel', 'pmo_allocation', p_id::text, jsonb_build_object('status', 'requested'), jsonb_build_object('status', 'cancelled'), btrim(p_reason));
   SELECT * INTO a FROM public.pmo_allocations WHERE id = p_id;
+  PERFORM public.pmo_alloc_notify(a, 'Allocation cancelled');
   RETURN public.pmo_alloc_row_json(a);
 END $$;
 
@@ -498,6 +523,7 @@ BEGIN
     jsonb_build_object('action', p_action, 'start_date', a.start_date, 'end_date', a.end_date, 'hours', a.hours, 'pct', a.pct, 'person_id', a.person_id),
     jsonb_build_object('action', p_action, 'start_date', n_start, 'end_date', n_end, 'hours', n_hours, 'pct', n_pct, 'person_id', n_person), btrim(p_reason));
   SELECT * INTO a FROM public.pmo_allocations WHERE id = p_id;
+  PERFORM public.pmo_alloc_notify(a, 'Allocation resolved');
   RETURN public.pmo_alloc_row_json(a);
 END $$;
 
@@ -536,6 +562,29 @@ BEGIN
   RETURN public.pmo_alloc_row_json(a);
 END $$;
 
+
+-- The allocations of the caller's regions as CSV (the same scope and filters as the list), for download.
+CREATE OR REPLACE FUNCTION public.pmo_alloc_export(p_region integer, p_status text) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE regs int[]; body text;
+BEGIN
+  regs := public.pmo_alloc_scope(false);
+  IF p_region IS NOT NULL AND regs IS NOT NULL AND NOT (p_region = ANY (regs)) THEN PERFORM public.wf_err('action_forbidden'); END IF;
+  IF p_status IS NOT NULL AND NOT p_status IN ('requested', 'committed', 'released', 'cancelled') THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/status', 'code', 'invalid', 'message', 'requested, committed, released or cancelled.')))); END IF;
+  SELECT coalesce(string_agg(line, E'\n' ORDER BY ord), '') INTO body FROM (
+    SELECT 0 AS ord, 'id,site_code,region_id,person_name,skill_code,mode,hours,pct,start_date,end_date,status,version,expired' AS line
+    UNION ALL
+    SELECT 1, a.id::text || ',' || coalesce(s.site_code, '') || ',' || a.region_id::text || ',"' ||
+           replace(coalesce(a.person_name, u.display_name, ''), '"', '""') || '",' || a.skill_code || ',' || a.mode || ',' ||
+           coalesce(a.hours::text, '') || ',' || coalesce(a.pct::text, '') || ',' || a.start_date::text || ',' || a.end_date::text || ',' ||
+           a.status || ',' || a.version::text || ',' ||
+           (a.status = 'requested' AND a.created_at < now() - ((public.pmo_allocation_cfg() ->> 'request_ttl_days')::int || ' days')::interval)::text
+      FROM public.pmo_allocations a JOIN public.sites s ON s.id = a.site_id LEFT JOIN public.users u ON u.id = a.person_id
+     WHERE a.removed_at IS NULL AND (regs IS NULL OR a.region_id = ANY (regs))
+       AND (p_region IS NULL OR a.region_id = p_region) AND (p_status IS NULL OR a.status = p_status)) x;
+  RETURN body || E'\n';
+END $$;
+
 -- Skills matching for one person and one skill: the skill in the capacity plan, and the person's Competencies rows (8616) with their level and
 -- whether the certificate is still valid. A direct match is a competency code equal to the skill code (case-insensitive).
 CREATE OR REPLACE FUNCTION public.pmo_alloc_skills(p_person uuid, p_skill text) RETURNS jsonb
@@ -558,7 +607,8 @@ BEGIN
      AND ((r.data ->> 'holder_user') = p_person::text OR (emp IS NOT NULL AND (r.data ->> 'employee_no') = emp));
   SELECT EXISTS (SELECT 1 FROM jsonb_array_elements(comps) c WHERE lower(c ->> 'competency') = lower(p_skill)) INTO direct;
   SELECT c ->> 'level' INTO best FROM jsonb_array_elements(comps) c
-   WHERE (c ->> 'level') IN ('Trainer', 'Advanced', 'Practitioner', 'Awareness')
+   WHERE lower(c ->> 'competency') = lower(p_skill) AND NOT coalesce((c ->> 'expired')::boolean, false)
+     AND (c ->> 'level') IN ('Trainer', 'Advanced', 'Practitioner', 'Awareness')
    ORDER BY CASE c ->> 'level' WHEN 'Trainer' THEN 4 WHEN 'Advanced' THEN 3 WHEN 'Practitioner' THEN 2 ELSE 1 END DESC LIMIT 1;
   RETURN jsonb_build_object('person_id', p_person, 'person_name', u.display_name, 'employee_no', emp,
     'skill_code', p_skill, 'skill_name', skill_name, 'in_plan', in_plan,
@@ -600,15 +650,15 @@ BEGIN
            round(((b.allocated_hours::numeric + coalesce(p.added, 0)) / b.capacity_hours * 100)) AS load_pct
       FROM (SELECT (v ->> 'person_id')::uuid AS person_id, v ->> 'person_name' AS person_name, (v ->> 'week')::date AS week,
                    (v ->> 'capacity_hours')::int AS capacity_hours, (v ->> 'allocated_hours')::numeric AS allocated_hours FROM jsonb_array_elements(base) v) b
-      LEFT JOIN (SELECT person_id, week, sum(weekly) AS added FROM prop GROUP BY person_id, week) p
-        ON p.person_id IS NOT DISTINCT FROM b.person_id AND p.week = b.week
+      LEFT JOIN (SELECT person_id, person_name, week, sum(weekly) AS added FROM prop GROUP BY person_id, CASE WHEN person_id IS NULL THEN person_name END, person_name, week) p
+        ON p.person_id IS NOT DISTINCT FROM b.person_id AND (b.person_id IS NOT NULL OR p.person_name = b.person_name) AND p.week = b.week
     UNION ALL
     SELECT p.person_id, coalesce(max(p.person_name), u.display_name, p.person_id::text), p.week,
            public.pmo_alloc_person_weekly_hours(p.person_id), round(sum(p.weekly), 2),
            round(sum(p.weekly) / public.pmo_alloc_person_weekly_hours(p.person_id) * 100)
       FROM prop p LEFT JOIN public.users u ON u.id = p.person_id
-     WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(base) v WHERE (v ->> 'person_id')::uuid IS NOT DISTINCT FROM p.person_id AND (v ->> 'week')::date = p.week)
-     GROUP BY p.person_id, p.week
+     WHERE NOT EXISTS (SELECT 1 FROM jsonb_array_elements(base) v WHERE (v ->> 'person_id')::uuid IS NOT DISTINCT FROM p.person_id AND (p.person_id IS NOT NULL OR (v ->> 'person_name') = p.person_name) AND (v ->> 'week')::date = p.week)
+     GROUP BY p.person_id, CASE WHEN p.person_id IS NULL THEN p.person_name END, p.week
   )
   SELECT jsonb_build_object(
     'as_of', from_d, 'region_id', p_region, 'weeks', (cfg ->> 'simulation_weeks')::int, 'proposals', jsonb_array_length(coalesce(p_alloc, '[]'::jsonb)),
@@ -747,7 +797,8 @@ BEGIN
                            'pmo_alloc_resolve(uuid,integer,text,date,date,numeric,integer,uuid,text,text)',
                            'pmo_alloc_list(integer,text,uuid,uuid,date,date)', 'pmo_alloc_get(uuid)', 'pmo_alloc_skills(uuid,text)',
                            'pmo_alloc_simulate(jsonb,integer)', 'pmo_alloc_simulations_json()', 'pmo_alloc_simulation_get(uuid)',
-                           'pmo_alloc_simulation_save(uuid,text,text,integer,jsonb,integer)', 'pmo_alloc_simulation_hide(uuid)'] LOOP
+                           'pmo_alloc_simulation_save(uuid,text,text,integer,jsonb,integer)', 'pmo_alloc_simulation_hide(uuid)',
+                           'pmo_alloc_notify(pmo_allocations,text)', 'pmo_alloc_export(integer,text)'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
@@ -759,12 +810,37 @@ BEGIN
       public.pmo_alloc_resolve(uuid, integer, text, date, date, numeric, integer, uuid, text, text),
       public.pmo_alloc_list(integer, text, uuid, uuid, date, date), public.pmo_alloc_get(uuid), public.pmo_alloc_skills(uuid, text),
       public.pmo_alloc_simulate(jsonb, integer), public.pmo_alloc_simulations_json(), public.pmo_alloc_simulation_get(uuid),
-      public.pmo_alloc_simulation_save(uuid, text, text, integer, jsonb, integer), public.pmo_alloc_simulation_hide(uuid) TO pmis_app;
+      public.pmo_alloc_simulation_save(uuid, text, text, integer, jsonb, integer), public.pmo_alloc_simulation_hide(uuid),
+      public.pmo_alloc_export(integer, text) TO pmis_app;
     REVOKE ALL ON FUNCTION public.pmo_alloc_scope(boolean), public.pmo_alloc_person_weekly_hours(uuid), public.pmo_alloc_week_monday(date),
       public.pmo_alloc_weekly_hours(text, numeric, integer, date, date, uuid), public.pmo_alloc_proposal_errors(jsonb),
-      public.pmo_alloc_loads(integer, date, date, jsonb, uuid), public.pmo_alloc_row_json(pmo_allocations) FROM pmis_app;
+      public.pmo_alloc_loads(integer, date, date, jsonb, uuid), public.pmo_alloc_row_json(pmo_allocations),
+      public.pmo_alloc_notify(pmo_allocations, text) FROM pmis_app;
     REVOKE ALL ON public.pmo_allocations, public.pmo_allocation_simulations, public.pmo_allocation_simulation_items FROM pmis_app;
   END IF;
+END $$;
+
+
+-- Register the allocation kind in the notification catalogue (one governed type), wrapping the catalogue that exists.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_9647' AND pronamespace = 'public'::regnamespace) THEN
+    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_base_9647;
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT public.notif_catalogue_base_9647() || jsonb_build_array(jsonb_build_object(
+    'code', 'pmo_allocation_decided', 'category', 'approvals', 'label_en', 'Allocation decision',
+    'label_ar', 'قرار التخصيص', 'kind', 'pmo_allocation', 'default_recipients', '["affected_user"]'::jsonb,
+    'eligible_roles', '"all"'::jsonb, 'system_admins_only', false, 'mandatory', false, 'immediate', false,
+    'default_channels', jsonb_build_object('in_app', true, 'email', false)))
+$$;
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.notif_catalogue() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO pmis_definer';
 END $$;
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
