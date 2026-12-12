@@ -981,7 +981,7 @@ server {
   # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
   # sign-in limiter still applies inside. These locations set no add_header, so they inherit the server security headers.
   location /api/v1/auth/ {
-    limit_req zone=gsdn_auth burst=20 nodelay;
+    limit_req zone=sham_auth burst=20 nodelay;
     proxy_pass http://127.0.0.1:$API_PORT;
     proxy_http_version 1.1;
     proxy_set_header Host \$host;
@@ -991,7 +991,7 @@ server {
     client_max_body_size 1m;
   }
   location /api/v1/email-in {
-    limit_req zone=gsdn_auth burst=20 nodelay;
+    limit_req zone=sham_auth burst=20 nodelay;
     proxy_pass http://127.0.0.1:$API_PORT;
     proxy_http_version 1.1;
     proxy_set_header Host \$host;
@@ -1001,7 +1001,29 @@ server {
     client_max_body_size 25m;
   }
   location /api/v1/public/ {
-    limit_req zone=gsdn_auth burst=20 nodelay;
+    limit_req zone=sham_auth burst=20 nodelay;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 25m;
+  }
+  # Defence in depth: the CSP report and inbound intake endpoints are open to unauthenticated posts, so they get the same strict per-address limit.
+  # The API's own limits stay in place.
+  location /api/v1/csp-report {
+    limit_req zone=sham_auth burst=20 nodelay;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 1m;
+  }
+  location /api/v1/inbound/ {
+    limit_req zone=sham_auth burst=20 nodelay;
     proxy_pass http://127.0.0.1:$API_PORT;
     proxy_http_version 1.1;
     proxy_set_header Host \$host;
@@ -1089,7 +1111,7 @@ EOF
 # also covers a flooded address before the API spends work on it.
 cat > /etc/nginx/conf.d/sham-limits.conf <<EOF
 limit_req_zone \$binary_remote_addr zone=gsdn_api:10m rate=30r/s;
-limit_req_zone \$binary_remote_addr zone=gsdn_auth:10m rate=10r/m;
+limit_req_zone \$binary_remote_addr zone=sham_auth:10m rate=10r/m;
 limit_conn_zone \$binary_remote_addr zone=gsdn_conn:10m;
 EOF
 ln -sf "$SITE" /etc/nginx/sites-enabled/sham
