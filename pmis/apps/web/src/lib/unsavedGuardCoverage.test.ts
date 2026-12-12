@@ -8,6 +8,7 @@ import { describe, expect, it } from 'vitest';
 const EXCLUDED: Record<string, string> = {
   // the edit state only selects the row whose edit dialog is open: the dialog is a FormDialog, which guards its own typed input
   'components/AnnotatePhoto.tsx': 'arrows and circles drawn on a photo in a short in-memory step with explicit Use and Cancel buttons; nothing typed, redrawn in seconds (follow-up if wanted)',
+  'components/PmoExportDialog.tsx': 'the format is a radio selection and the started job is server state; nothing typed is lost when the dialog closes',
   'pages/settings/SiteMasterColumns.tsx': 'row selector for a FormDialog',
   'components/FieldRegistersPanel.tsx': 'the Field mode entry form: a short step on a narrow screen with explicit Queue and Cancel buttons; the entry is queued on the device, nothing is typed into a long-lived draft',
   'pages/DailyPlan.tsx': 'row selector for a FormDialog',

@@ -358,6 +358,9 @@ import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
 import { ExportSchedulesService } from './exports/export-schedules.service';
+import { PmoExportsController } from './pmo-exports/pmo-exports.controller';
+import { PmoExportsService } from './pmo-exports/pmo-exports.service';
+import { PmoExportKinds } from './pmo-exports/pmo-export.kind'; // 0.15.10900
 import { ExportDoorController } from './exports/export-door.controller'; // 0.15.10900 engine unification G
 import { ExportDoorService } from './exports/export-door.service'; // 0.15.10900
 import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
@@ -470,6 +473,7 @@ GuestAccessController,
       WikiSettingsController, // 0.15.8066 (FT-08 wiki settings)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
+      PmoExportsController, // PMO-10: site PDF package + bulk export
       ExportDoorController, EnginesController, // 0.15.10900 engine unification G
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
       DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
@@ -557,6 +561,7 @@ GuestAccessService,
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
       MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, ExportKindRegistry, ImportProfileRegistry, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
+      PmoExportsService, PmoExportKinds, // PMO-10 export kinds (10900)
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
       StaffRegistryService, // 0.15.56 (0142)

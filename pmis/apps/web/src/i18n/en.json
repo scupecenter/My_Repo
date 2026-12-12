@@ -10864,6 +10864,28 @@
     "unattended": "Run when due without me signed in",
     "unattended_off": "Unattended runs are off in this system: this schedule starts when you open Exports until a System Admin turns them on."
   },
+  "pmoExports": {
+    "title": "PMO export",
+    "body": "One package for site {{site}}: its tasks and registers in the chosen format.",
+    "body_bulk": "One package per site for {{count}} sites, in a zip.",
+    "format": "File format",
+    "format_pdf": "PDF package",
+    "format_xlsx": "Spreadsheet",
+    "format_docx": "Word document",
+    "format_png": "Picture",
+    "note": "Only the parts you may export for each site, and only the columns you may read. Voided records are left out.",
+    "start": "Start the export",
+    "cancel": "Cancel",
+    "status": "Status: {{status}}",
+    "status_queued": "queued",
+    "status_running": "running",
+    "status_done": "done",
+    "status_failed": "failed",
+    "status_expired": "expired",
+    "download": "Download",
+    "started": "The export started. It appears here when it is done.",
+    "invalid": "Check the format and the sites, then try again."
+  },
   "onairboard": {
     "title": "On-Air board of the regions",
     "note": "Sites that reached On-Air in {{month}}, and the months in a row each region has taken at least one site On-Air.",
