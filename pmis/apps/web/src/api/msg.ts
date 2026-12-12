@@ -5,7 +5,7 @@ import { usePollMs } from './uiFeatures';
 import { useEffect, useRef } from 'react';
 import type {
   AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, ChannelFeatures, ChannelFeaturesState, Department, DepartmentInput, MessageAttachment, MessageContacts, MessageItem, MessageLinkInput, ChannelThreadRootList, ConnectChannelThreads, ConnectChannelThreadsState, ConnectPins, ConnectPinsState, ConnectSearch, ConnectSearchState, ConnectDrafts, ConnectDraftsState, ConnectExternalChannels, ConnectExternalChannelsState, ExternalChannelGuests, ExternalAcceptResult, ConnectLinkPreviews, ConnectLinkPreviewsState, ConnectPresence, ConnectPresenceState, PresenceRef, MessageSearchPage, MessageThread, MessageThreadSummary,
-  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, UserDetail, UserRef,
+  MessagingFeatures, MessagingFeaturesState, MessagingReactions, MessagingReactionsState, Page, PendingAnnouncement, SavedReply, UserDetail, UserRef,
 } from './types';
 
 const LIVE = { 'X-Sham-Live': '1' };
@@ -168,6 +168,25 @@ export function useUpdateDepartment() {
 
 /** The switch and the windows for the composer (any signed-in user). */
 export const useMessageFeatures = (enabled = true) => useQuery({ queryKey: ['msg-features'], enabled, queryFn: () => api.get<MessagingFeaturesState>('/messages/features') });
+
+// ------------------------------------------------------------------ MSG-1 GAP-2 (2894): personal saved replies
+export const useSavedReplies = (enabled = true) => useQuery({ queryKey: ['saved-replies'], enabled, queryFn: () => api.get<SavedReply[]>('/messages/saved-replies') });
+
+export const useSaveSavedReply = () => {
+  const qc = useQueryClient();
+  return useMutation<SavedReply, ApiError, { title: string; body: string }>({
+    mutationFn: (b) => api.post<SavedReply>('/messages/saved-replies', { body: b }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['saved-replies'] }); },
+  });
+};
+
+export const useDeleteSavedReply = () => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/messages/saved-replies/${id}`),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['saved-replies'] }); },
+  });
+};
 
 /** Chat search (8068): the switch and the paging options for the boxes (any signed-in user). */
 export const useConnectSearchFeatures = (enabled = true) => useQuery({ queryKey: ['connect-search-features'], enabled, queryFn: () => api.get<ConnectSearch>('/messages/search/features'), staleTime: 30_000 });

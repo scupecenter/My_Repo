@@ -1,4 +1,4 @@
-import { Archive, ArchiveRestore, ArrowLeft, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
+import { Archive, ArchiveRestore, ArrowLeft, Bookmark, Bell, BellOff, ExternalLink, Forward, Globe, Hash, Link2, LogOut, MessagesSquare, Mic, Paperclip, Pencil, Pin, PinOff, Send, SmilePlus, Square, SquarePen, Trash2, UserPlus, UserMinus, Users, X } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -7,7 +7,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useMe, useSession } from '@/api/hooks';
 import { downloadFile } from '@/api/client';
 import {
-  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
+  downloadChatAttachment, useArchiveChannel, useChannelAddMember, useChannelRemoveMember, useChannelsFeatures, useDeleteMessage, useDeleteSavedReply, useEditMessage, useForwardMessage, useLeaveChannel, useMarkRead, useMessageContacts, useMessageFeatures, useMessageSearch, useChannelThreadRoots, useChannelThreadsFeatures, useFollowThread, usePinMessage, usePinsFeatures, usePinThread, useStartChannelThread, useReactionsFeatures, useReactToMessage, useRemoveReaction, useMessageThreads, useRenameChannel, useReply, useSavedReplies, useSaveSavedReply, useSetThreadPrefs, useStartChannel, useStartThread, useThread, useUploadAttachment, useUploadChatAttachment,
   useConnectSearchFeatures, type ConnectSearchFilters, type MessageExtras, useDraftFeatures, useExternalFeatures, useExternalGuests, useHideLinkPreview, useInviteExternal, useLinkPreviewFeatures, usePresenceFeatures, usePutDraft, useRemoveExternalGuest, useRevokeExternalInvite } from '@/api/msg';
 import { LinkPreviewCards } from '@/components/LinkPreviewCard';
 import { extractPreviewUrls, normalizePreviewUrl, previewDomain, previewUrlHash } from '@/lib/linkPreview';
@@ -743,6 +743,40 @@ function ThreadPanel({ id, features, meId, targets, onClose }: { id: string; fea
   );
 }
 
+// MSG-1 GAP-2 (2894): my saved replies - insert one into the draft, save the draft as one, delete one.
+function SavedRepliesBar({ draft, onInsert }: { draft: string; onInsert: (body: string) => void }) {
+  const { t } = useTranslation();
+  const replies = useSavedReplies();
+  const save = useSaveSavedReply();
+  const del = useDeleteSavedReply();
+  const [open, setOpen] = useState(false);
+  const [title, setTitle] = useState('');
+  const rows = replies.data ?? [];
+  return (
+    <div>
+      <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="saved-replies-toggle" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
+        <Bookmark size={12} aria-hidden />{t('messages.saved_replies')}</button>
+      {open && (
+        <div className="mt-1 space-y-1 rounded border border-line p-2" data-testid="saved-replies-panel">
+          {rows.length === 0 && <p className="text-xs text-mute" data-testid="saved-replies-empty">{t('messages.saved_empty')}</p>}
+          {rows.map((r) => (
+            <div key={r.id} className="flex items-center gap-2" data-testid={`saved-reply-${r.id}`}>
+              <button type="button" className="text-start text-sm underline" data-testid={`saved-insert-${r.id}`} onClick={() => onInsert(r.body)}>{r.title}</button>
+              <button type="button" className="btn ms-auto px-1 py-0 text-xs" data-testid={`saved-delete-${r.id}`} aria-label={t('messages.saved_delete')} onClick={() => del.mutate(r.id)}>
+                <Trash2 size={12} aria-hidden /></button>
+            </div>
+          ))}
+          <div className="flex items-center gap-1 pt-1">
+            <input className="input flex-1 px-1 py-0.5 text-xs" data-testid="saved-reply-title" maxLength={80} placeholder={t('messages.saved_title_placeholder')} value={title} onChange={(e) => setTitle(e.target.value)} />
+            <button type="button" className="btn px-2 py-0.5 text-xs" data-testid="saved-reply-save" disabled={!title.trim() || !draft.trim() || save.isPending}
+              onClick={() => save.mutate({ title: title.trim(), body: draft.trim() }, { onSuccess: () => setTitle('') })}>{t('messages.saved_save')}</button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function ThreadView({ id, features }: { id: string; features?: MessagingFeaturesState }) {
   const { t } = useTranslation();
   const [params, setParams] = useSearchParams();
@@ -959,6 +993,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       {th.archived && <p className="rounded-md bg-waitBg p-2 text-sm text-waitInk" data-testid="thread-readonly">{t('channels.archived_note')}</p>}
       {!th.archived && <div className="card p-3" data-testid="reply-box">
         <label htmlFor="reply-body" className="text-sm font-semibold">{t('messages.reply')}</label>
+        <SavedRepliesBar draft={body} onInsert={(txt) => setBody((cur) => (cur.trim() ? `${cur.replace(/\s+$/, '')}\n${txt}` : txt))} />
         <MentionTextarea id="reply-body" testid="reply-body" className="input mt-1 min-h-20" maxLength={draftsOn && draftsFx.data?.max_draft_chars ? Math.min(BODY_MAX, draftsFx.data.max_draft_chars) : BODY_MAX} placeholder={t('messages.reply_placeholder')} value={body} onChange={setBody} targets={targets}
           onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); void send(); } }} />
         <p className="mt-1 text-xs text-mute" data-testid="reply-mention-hint">{t('messages.mention_hint')}</p>

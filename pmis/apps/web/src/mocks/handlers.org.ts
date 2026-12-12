@@ -5,7 +5,7 @@ import type { AnnouncementAudience, MessageThread } from '@/api/types';
 import { accountKeyOf, db, save, stepUpValid, viewer } from './db';
 import { detail, uref, userBy } from './handlers.admin';
 import { guard, page, problem, stepUp } from './handlers';
-import type { MockAnnRow, MockMeetingRow, MockMsg, MockThreadRow } from './orgData';
+import type { MockAnnRow, MockMeetingRow, MockMsg, MockSavedReply, MockThreadRow } from './orgData';
 import { O } from './orgState';
 import { uid } from './ids';
 
@@ -299,6 +299,40 @@ export const orgHandlers = [
     };
     O().threads.push(t); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
+  }),
+  // ---- MSG-1 GAP-2 (2894): personal saved replies
+  http.get(`${B}/messages/saved-replies`, () => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    return HttpResponse.json(O().savedReplies.filter((r) => r.user_id === me).sort((a, b) => a.title.localeCompare(b.title)));
+  }),
+  http.post(`${B}/messages/saved-replies`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    const b = (await request.json()) as { title?: string; body?: string };
+    if (!lenOk(b.title, 80)) return bad('/title', 'required');
+    if (!lenOk(b.body, 2000)) return bad('/body', 'required');
+    if (O().savedReplies.filter((r) => r.user_id === me).length >= 50) return bad('/title', 'too_many');
+    const at = now(), r: MockSavedReply = { id: crypto.randomUUID(), user_id: me, title: b.title.trim(), body: b.body.trim(), created_at: at, updated_at: at };
+    O().savedReplies.push(r); save();
+    return HttpResponse.json(r, { status: 201 });
+  }),
+  http.put(`${B}/messages/saved-replies/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), r = O().savedReplies.find((x) => x.id === params.id && x.user_id === me);
+    if (!r) return problem(404, 'not_found', 'Saved reply not found');
+    const b = (await request.json()) as { title?: string; body?: string };
+    if (!lenOk(b.title, 80)) return bad('/title', 'required');
+    if (!lenOk(b.body, 2000)) return bad('/body', 'required');
+    r.title = b.title.trim(); r.body = b.body.trim(); r.updated_at = now(); save();
+    return HttpResponse.json(r);
+  }),
+  http.delete(`${B}/messages/saved-replies/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), i = O().savedReplies.findIndex((x) => x.id === params.id && x.user_id === me);
+    if (i < 0) return problem(404, 'not_found', 'Saved reply not found');
+    O().savedReplies.splice(i, 1); save();
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get(`${B}/messages/threads/:id`, ({ params }) => {
     const g = guard(); if (g) return g;

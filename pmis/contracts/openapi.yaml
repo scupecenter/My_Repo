@@ -87,6 +87,7 @@ info:
     - 0.15.1502 (2026-11-29): Offline register entry in Field mode (migration 1502, mirror `db/sql/1502_field_registers.sql`). Additive. `ui.features` gains the section `field_registers` {keys} (default none). No endpoint change, no permission change: a queued entry is sent through the normal register record endpoints.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
+    - 0.15.2894 (2026-12-02): MSG-1 GAP-2, personal saved replies (migration 2894, mirror `db/sql/2894_msg_saved_replies.sql`; plan `docs/plans/2026-12-02-msg1-gap2-saved-replies.md`). Additive and personal, the shape of 0.15.620: a saved reply (a title and a text) belongs to the person who wrote it and only that person ever sees it. New: `GET`/`POST /messages/saved-replies` and `PUT`/`DELETE /messages/saved-replies/{reply_id}` (at most 50 per person); the composer of Connect > Chat inserts one into the draft. New table `message_saved_replies` (RLS: own rows; writes only through the doors `msg_saved_reply_list/save/delete`). No permission key, role or grant.
     - 0.15.8056 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 8056, mirror `db/sql/8056_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/actions/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/actions/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
     - 0.15.2120 (2026-12-02): M3 of the communication program, meetings in Connect (migration 2120, mirror `db/sql/2120_meetings.sql`; plan `docs/plans/2026-12-02-m3-connect-meetings.md`). Additive and OFF by default: the guarded setting `meetings.features` (Settings > Connect > Meetings) turns it on; while off, no meeting can be created or changed. A meeting has a title, a body, an optional site, a start and an end, a join link (`provider` none, zoom, google_meet, teams or other; `join_url` https only) and participants with roles (organizer, required, optional) and an RSVP (pending, yes, no, maybe; `maybe` while `allow_maybe`). New: `GET /meetings` (`listMeetings`: my meetings, upcoming or past, cursor), `POST /meetings` (`createMeeting`, x-db-path `meeting_create`: me plus at least one other active invitee; every invitee is notified `meeting_invite`), `GET /meetings/{meeting_id}` (`getMeeting`), `PATCH /meetings/{meeting_id}` (`updateMeeting`, `meeting_update`: the organizer, If-Match; invitees are re-notified), `POST /meetings/{meeting_id}/cancel` (`cancelMeeting`, `meeting_cancel`), `POST /meetings/{meeting_id}/respond` (`respondMeeting`, `meeting_respond`; the organizer is notified `meeting_rsvp`), `PUT /meetings/{meeting_id}/minutes` (`setMeetingMinutes`, `meeting_minutes_set`: the organizer, or every participant while `minutes_edit` = participants; If-Match), `POST /meetings/{meeting_id}/decisions` (`addMeetingDecision`, `meeting_decision_add`) and `POST /meetings/decisions/{decision_id}/task` (`linkMeetingDecisionTask`, `meeting_decision_link_task`: a decision is linked to an existing task the caller can see, on the same site when the meeting has one; the system has no ad-hoc task creation). Meetings join the personal calendar feed under the existing `meeting` feed switch, gated on the module; `meeting_invite` and `meeting_rsvp` join the mail kind catalogue (nothing is mailed until an admin lists them in `mail.notification_kinds`). The availability status (the M7 picker, shipped here): `user_presence`, `PUT /me/presence` (`setMyPresence`, `presence_set`: available, busy, away or dnd, an optional message and an optional until) and `GET /meetings/presence` (`getPresenceOf`, `presence_of`: any signed-in user reads any user's status for pickers; an expired until reads as available). `GET /meetings/features` (the switches) and `GET`/`PUT /settings/meetings-features` (same door shape as channels: reason, If-Match, step-up, audited `meetings_features_update`; the PUT merges the sent keys). `NotificationKind` gains `meeting_invite` and `meeting_rsvp`. No new permission key, role or grant: any signed-in user creates a meeting while the module is on and the organizer administers their own.
     - 0.15.2121 (2026-12-03): site-level reading of meeting minutes (migration 2121, mirror `db/sql/2121_meeting_site_minutes.sql`; owner decision 2026-12-03). Additive and behind the same `meetings.features` switch. Any caller whose session regions cover a site's region (the same rule the Site page itself uses) reads the meetings of that site and their minutes: `GET /meetings/site/{site_id}/minutes` (`listSiteMinutes`, x-db-path `meeting_site_minutes_list`: the headers of every meeting of the site, `mine` flags the caller's own) and `GET /meetings/{meeting_id}/site-view` (`getSiteMeetingView`, x-db-path `meeting_site_minutes_read`: the header and the minutes of one meeting; no participants or decisions, those stay participant-only). Every site-level read writes one `audit_log` row (`meeting_minutes_site_list` / `meeting_minutes_site_read`) through the doors; the RLS of 0.15.2120 is unchanged (participants and the organizer only for the ordinary reads) and the caller-scoped `GET /meetings` keeps its shape. No new table, permission key or role; EXECUTE on the three new doors goes to the application role, same shape as 0.15.2120.
@@ -3292,6 +3293,84 @@ paths:
         '204': { description: 'Marked.' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
+  /messages/saved-replies:
+    get:
+      tags: [messages]
+      operationId: listSavedReplies
+      summary: My saved replies, by title
+      description: '0.15.2894. Personal: only my own rows (`message_saved_replies`, RLS).'
+      x-db-path: msg_saved_reply_list
+      responses:
+        '200':
+          description: My saved replies.
+          content:
+            application/json:
+              schema: { type: array, items: { $ref: '#/components/schemas/MessageSavedReply' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [messages]
+      operationId: createSavedReply
+      summary: Save a reply of mine (at most 50)
+      description: '0.15.2894.'
+      x-db-path: msg_saved_reply_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, body]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 80 }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '201':
+          description: The saved reply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageSavedReply' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /messages/saved-replies/{reply_id}:
+    parameters:
+      - { name: reply_id, in: path, required: true, schema: { type: string, format: uuid } }
+    put:
+      tags: [messages]
+      operationId: updateSavedReply
+      summary: Edit one of my saved replies
+      description: '0.15.2894. My own rows only.'
+      x-db-path: msg_saved_reply_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [title, body]
+              properties:
+                title: { type: string, minLength: 1, maxLength: 80 }
+                body: { type: string, minLength: 1, maxLength: 2000 }
+      responses:
+        '200':
+          description: The saved reply.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageSavedReply' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      tags: [messages]
+      operationId: deleteSavedReply
+      summary: Remove one of my saved replies
+      description: '0.15.2894. My own rows only.'
+      x-db-path: msg_saved_reply_delete
+      responses:
+        '204': { description: 'Removed.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /messages/reactions/features:
     get:
       tags: [messages]
@@ -36487,6 +36566,15 @@ components:
         hits: { type: array, items: { $ref: '#/components/schemas/MessageSearchHit' } }
         next_cursor: { type: [string, 'null'] }
         fuzzy: { type: boolean }
+    MessageSavedReply:
+      type: object
+      required: [id, title, body, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
     MessageThread:
       type: object
       required: [id, subject, participants, original, replies]

@@ -38,6 +38,25 @@ describe('connect chat (M1)', () => {
     expect(screen.queryByTestId('reply-voice')).toBeNull();
   });
 
+  it('saves a reply, inserts it into the draft and deletes it (GAP-2)', async () => {
+    featuresOn();
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    await u.click(screen.getByTestId('saved-replies-toggle'));
+    await screen.findByTestId('saved-replies-empty');
+    await u.type(screen.getByTestId('reply-body'), 'I will check and come back to you.');
+    await u.type(screen.getByTestId('saved-reply-title'), 'Follow-up');
+    await u.click(screen.getByTestId('saved-reply-save'));
+    await screen.findByTestId(/^saved-insert-/);
+    await u.clear(screen.getByTestId('reply-body'));
+    await u.click(screen.getByTestId(/^saved-insert-/));
+    await waitFor(() => expect(screen.getByTestId('reply-body')).toHaveValue('I will check and come back to you.'));
+    await u.click(screen.getByTestId(/^saved-delete-/));
+    await screen.findByTestId('saved-replies-empty');
+  });
+
   const sendReply = async (u: ReturnType<typeof userEvent.setup>, text: string) => {
     await u.type(await screen.findByTestId('reply-body'), text);
     await u.click(screen.getByTestId('reply-send'));

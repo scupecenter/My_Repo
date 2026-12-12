@@ -49,6 +49,7 @@ const startSchema = z.object({
 }).strict();
 const replySchema = z.object({ body: z.string().trim().min(1).max(5000), ...extrasSchema }).strict();
 const editSchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
+const savedReplySchema = z.object({ title: z.string().trim().min(1).max(80), body: z.string().trim().min(1).max(2000) }).strict();
 const forwardSchema = z.object({ to_user_id: z.guid() }).strict();
 const channelStartSchema = z.object({
   member_ids: z.array(z.guid()).min(2).max(500),
@@ -226,6 +227,8 @@ export interface MessageThreadDto {
   my_draft: MessageDraftDto | null;
   is_external: boolean;
 }
+
+export interface MessageSavedReplyDto { id: string; title: string; body: string; created_at: Date; updated_at: Date }
 export interface MessageThreadSummaryDto {
   id: string;
   kind: 'direct' | 'channel';
@@ -1540,6 +1543,52 @@ export class MessagesService {
       file: new StreamableFile(await this.storage.store.get(a.key), { type: a.mime, disposition: attachmentHeader(a.name), length: Number(a.size) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
+  }
+
+  // ---------------------------------------------------------------- MSG-1 GAP-2 (2894): personal saved replies
+
+  /** GET /messages/saved-replies: my own saved replies, by title. */
+  async savedReplies(): Promise<MessageSavedReplyDto[]> {
+    const rows = await this.db.tx.$queryRaw<{ r: MessageSavedReplyDto[] }[]>`SELECT msg_saved_reply_list() AS r`;
+    return rows[0]!.r ?? [];
+  }
+
+  /** POST /messages/saved-replies: save a new reply of mine (at most 50). */
+  async savedReplyCreate(raw: unknown): Promise<MessageSavedReplyDto> {
+    const b = parse(savedReplySchema, raw);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: MessageSavedReplyDto }[]>(
+        Prisma.sql`SELECT msg_saved_reply_save(NULL, ${b.title}::text, ${b.body}::text) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** PUT /messages/saved-replies/:id: edit one of mine. */
+  async savedReplyUpdate(id: string, raw: unknown): Promise<MessageSavedReplyDto> {
+    const b = parse(savedReplySchema, raw);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: MessageSavedReplyDto | null }[]>(
+        Prisma.sql`SELECT msg_saved_reply_save(${id}::uuid, ${b.title}::text, ${b.body}::text) AS r`);
+      if (!rows[0]!.r) throw problems.notFound();
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** DELETE /messages/saved-replies/:id: remove one of mine. */
+  async savedReplyDelete(id: string): Promise<void> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    try {
+      const rows = await this.db.tx.$queryRaw<{ ok: boolean }[]>(
+        Prisma.sql`SELECT msg_saved_reply_delete(${id}::uuid) AS ok`);
+      if (!rows[0]!.ok) throw problems.notFound();
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
   }
 }
 
