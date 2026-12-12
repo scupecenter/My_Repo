@@ -27,25 +27,33 @@ export function InlineCell({ value, display, kind = 'text', options, min, max, d
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const ref = useRef<HTMLInputElement & HTMLSelectElement>(null);
+  const box = useRef<HTMLSpanElement>(null);
   const cur = value === null || value === undefined ? '' : String(value);
   useEffect(() => { if (edit) ref.current?.focus(); }, [edit]);
 
   const start = () => { if (disabled || busy) return; setV(cur); setErr(null); setEdit(true); };
   const cancel = () => { setEdit(false); setErr(null); };
-  const commit = async () => {
-    if (busy) return;
-    if (v === cur) return cancel();
+  const commit = async (): Promise<boolean> => {
+    if (busy) return false;
+    if (v === cur) { cancel(); return true; }
     if (kind === 'number' && v !== '' && (Number.isNaN(Number(v)) || (min !== undefined && Number(v) < min) || (max !== undefined && Number(v) > max))) {
       setErr(`${min ?? ''}-${max ?? ''}`);
-      return;
+      return false;
     }
     setBusy(true);
-    try { await onCommit(v); setEdit(false); setErr(null); }
-    catch (e) { setErr(e instanceof Error ? e.message : String(e)); }
+    try { await onCommit(v); setEdit(false); setErr(null); return true; }
+    catch (e) { setErr(e instanceof Error ? e.message : String(e)); return false; }
     finally { setBusy(false); }
   };
+  // E10: after Enter the same column of the next row opens for editing (the cell's own click path, so rights and the save path are the same)
+  const goDown = () => {
+    const td = box.current?.closest('td'); const tr = td?.parentElement; if (!td || !tr) return;
+    const i = [...tr.children].indexOf(td);
+    const next = tr.nextElementSibling?.children[i]?.querySelector<HTMLButtonElement>('button[aria-label]');
+    if (next) window.setTimeout(() => next.click(), 0);
+  };
   const onKey = (e: React.KeyboardEvent) => {
-    if (e.key === 'Enter') { e.preventDefault(); void commit(); }
+    if (e.key === 'Enter') { e.preventDefault(); void commit().then((ok) => { if (ok) goDown(); }); }
     else if (e.key === 'Escape') { e.preventDefault(); cancel(); }
   };
 
@@ -59,7 +67,7 @@ export function InlineCell({ value, display, kind = 'text', options, min, max, d
     );
   }
   return (
-    <span className="block">
+    <span className="block" ref={box}>
       {kind === 'select' ? (
         <select ref={ref} className="input w-full" aria-label={label} data-testid={testid ? `${testid}-input` : undefined} value={v} disabled={busy} onChange={(e) => setV(e.target.value)} onKeyDown={onKey} onBlur={() => void commit()}>
           {(options ?? []).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

@@ -10519,6 +10519,10 @@
     "new_link": "Ask for a new link"
   },
   "shortcuts": {
+    "save": "Save the page",
+    "submit": "Save the open form",
+    "fields": "Next field in a form (Enter also moves down a table column while editing a cell)",
+    "esc": "Close a form; it asks first when something was typed",
     "dash_cards": "On the dashboard (when switched on in Settings): move between the cards",
     "title": "Keyboard shortcuts",
     "palette": "Search and go to a page",
