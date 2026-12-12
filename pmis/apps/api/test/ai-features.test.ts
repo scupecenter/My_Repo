@@ -113,7 +113,7 @@ describe('POST /ai/search', () => {
     const noRight = await viewer.api.call('post', '/ai/search', { question: 'anything' });
     expect(noRight.status).toBe(403);
     const empty = await aiUser.api.call('post', '/ai/search', { question: '  ' });
-    expect(empty.status).toBe(400);
+    expect(empty.status).toBe(422);
   });
 });
 
@@ -127,7 +127,7 @@ describe('POST /ai/data-quality', () => {
     const noRight = await viewer.api.call('post', '/ai/data-quality', { scope: 'sites' });
     expect(noRight.status).toBe(403);
     const badScope = await aiUser.api.call('post', '/ai/data-quality', { scope: 'tasks' });
-    expect(badScope.status).toBe(400);
+    expect(badScope.status).toBe(422);
   });
 });
 
@@ -140,7 +140,7 @@ describe('POST /ai/doc-reading', () => {
     expect(b.text).toBe('generated draft');
     expect(b.sources).toEqual([{ entity: 'upload', id: 'note.png', display: 'note.png' }]);
     const badMime = await aiUser.api.call('post', '/ai/doc-reading', { filename: 'x.gif', mime: 'image/gif', content_base64: PNG });
-    expect(badMime.status).toBe(400);
+    expect(badMime.status).toBe(422);
     const noRight = await viewer.api.call('post', '/ai/doc-reading', { filename: 'note.png', mime: 'image/png', content_base64: PNG });
     expect(noRight.status).toBe(403);
   });

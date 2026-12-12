@@ -315,7 +315,7 @@ describe('hybrid mode list', () => {
       'GET /audit-log/integrity', 'GET /security-log', 'POST /security-log/exports', 'GET /security-log/exports/:id/download', 'GET /security-log/integrity',
       'GET /system-log', 'GET /sessions/active', 'POST /sessions/:id/revoke', 'POST /users/:id/sessions/revoke', 'GET /admin/sessions',
       'POST /admin/sessions/:id/end', 'GET /admin/job-runs', 'GET /admin/deployments', 'GET /admin/security-alerts', 'POST /admin/security-alerts/:id/ack',
-      'GET /settings/log-retention', 'PUT /settings/log-retention', 'GET /settings/security-alerts', 'PUT /settings/security-alerts', 'GET /reports/activity',
+      'GET /settings/log-retention', 'PUT /settings/log-retention', 'GET /settings/log-legal-hold', 'PUT /settings/log-legal-hold', 'GET /settings/security-alerts', 'PUT /settings/security-alerts', 'GET /reports/activity',
       'GET /admin/mail/status', 'POST /admin/mail/test', 'GET /admin/mail/outbox', 'POST /admin/mail/outbox/:id/retry', 'GET /admin/log-integrity/runs',
       // contract 0.11.1: the documents follow-up (Q130 to Q132)
       'POST /admin/log-integrity/runs', 'GET /admin/log-integrity/runs/:id', 'GET /health', 'POST /csp-report', 'PATCH /sites/:id',
@@ -355,7 +355,11 @@ describe('hybrid mode list', () => {
       'GET /list-catalogues', 'POST /list-catalogues', 'GET /list-catalogues/:code', 'PATCH /list-catalogues/:code', 'POST /list-catalogues/:code/values',
       'PATCH /list-catalogues/:code/values/:valueId', 'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion', 'POST /registers/:key/records/:id/legacy-conversion',
       // contract 0.12.6 (P8): email code, phone change and its decision
-      'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change', 'GET /phone-change-requests',
+      'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change', 'GET /me/attendance',
+      'GET /me/attendance/sites', 'POST /me/attendance/clock-in', 'POST /me/attendance/clock-out',
+      'GET /admin/attendance/config', 'PUT /admin/attendance/config', 'GET /admin/attendance/daily',
+      'GET /admin/attendance/exceptions', 'GET /admin/attendance/approvals', 'GET /admin/attendance/payroll', 'GET /admin/attendance/payroll.csv',
+      'POST /admin/attendance/entries/:id/decide', 'POST /admin/attendance/entries/:id/adjust', 'GET /phone-change-requests',
       'POST /phone-change-requests/:id/decide',
       // contract 0.12.10: P4a (Q225 site change proposals)
       'POST /sites/:id/change-proposals', 'GET /saved-views', 'POST /saved-views', 'POST /saved-views/import', 'GET /saved-views/filter-fields',

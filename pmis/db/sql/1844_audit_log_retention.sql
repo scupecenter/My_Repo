@@ -120,11 +120,134 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 3b. Legal hold (off by default): while active, the purge deletes nothing in scope, whatever the
+-- retention days say. Full settings in logs.legal_hold {enabled, scope, matter, hold_until,
+-- notify_on_release}: enabling needs a matter and a non-empty scope; releasing, narrowing the scope
+-- or bringing hold_until earlier needs step-up; every change is audited (legal_hold_set /
+-- legal_hold_released) with reason and If-Match version, and a release raises the System Admin
+-- alert when notify_on_release was on. Scope enforcement covers all three purge doors in this
+-- carrier: audit_log (section 4 below) and the security_log/system_log purges redefined in
+-- section 4b with the same guard, so no scope waits for a later merge.
+-- ---------------------------------------------------------------------------------------------------------------------
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('logs.legal_hold',
+        '{"enabled":false,"scope":["audit_log"],"matter":"","hold_until":null,"notify_on_release":true,"version":1}'::jsonb,
+        'Legal hold on log purge (off by default).', now())
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.log_legal_hold_active(p_scope text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce((SELECT (value ->> 'enabled')::boolean
+                     AND (value -> 'scope') @> to_jsonb(p_scope)
+                     AND ((value ->> 'hold_until') IS NULL OR (value ->> 'hold_until')::timestamptz > now())
+                   FROM public.settings WHERE key = 'logs.legal_hold'), false)
+$$;
+
+CREATE OR REPLACE FUNCTION public.log_legal_hold_json() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object(
+    'enabled', coalesce((v ->> 'enabled')::boolean, false),
+    'scope', coalesce(v -> 'scope', '["audit_log"]'::jsonb),
+    'matter', coalesce(v ->> 'matter', ''),
+    'hold_until', v -> 'hold_until',
+    'notify_on_release', coalesce((v ->> 'notify_on_release')::boolean, true),
+    'active', (public.log_legal_hold_active('audit_log') OR public.log_legal_hold_active('security_log') OR public.log_legal_hold_active('system_log')),
+    'version', coalesce((v ->> 'version')::int, 1),
+    'updated_at', s.updated_at, 'updated_by', s.updated_by)
+  FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'logs.legal_hold'), '{}'::jsonb) AS v) x
+  LEFT JOIN public.settings s ON s.key = 'logs.legal_hold'
+$$;
+
+CREATE OR REPLACE FUNCTION public.log_set_legal_hold(p_cfg jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur jsonb; errs jsonb := '[]'::jsonb; nv int; aid bigint; releasing boolean; weakening boolean;
+  new_scope jsonb := coalesce(p_cfg -> 'scope', '["audit_log"]'::jsonb);
+BEGIN
+  IF NOT public.app_actor_is_admin('admin.settings', 'edit') THEN RAISE EXCEPTION 'legal hold: admin.settings edit required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_reason IS NULL OR length(trim(p_reason)) < 3 THEN errs := errs || jsonb_build_object('path', '/reason', 'code', 'required', 'message', 'A reason is required.'); END IF;
+  IF p_cfg IS NULL OR jsonb_typeof(p_cfg) <> 'object' OR jsonb_typeof(p_cfg -> 'enabled') IS DISTINCT FROM 'boolean' THEN
+    errs := errs || jsonb_build_object('path', '/enabled', 'code', 'invalid', 'message', 'enabled is a boolean.');
+  END IF;
+  IF coalesce((p_cfg ->> 'enabled')::boolean, false) AND length(trim(coalesce(p_cfg ->> 'matter', ''))) < 3 THEN
+    errs := errs || jsonb_build_object('path', '/matter', 'code', 'required', 'message', 'A matter is required while the hold is on.');
+  END IF;
+  IF jsonb_typeof(new_scope) <> 'array'
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(new_scope) e WHERE e NOT IN ('audit_log', 'security_log', 'system_log'))
+       OR (coalesce((p_cfg ->> 'enabled')::boolean, false) AND jsonb_array_length(new_scope) = 0) THEN
+    errs := errs || jsonb_build_object('path', '/scope', 'code', 'invalid', 'message', 'scope is a non-empty list of audit_log, security_log, system_log while the hold is on.');
+  END IF;
+  IF (p_cfg ->> 'hold_until') IS NOT NULL AND (p_cfg ->> 'hold_until')::timestamptz <= now() THEN
+    errs := errs || jsonb_build_object('path', '/hold_until', 'code', 'out_of_range', 'message', 'hold_until is in the future, or null for no expiry.');
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  PERFORM 1 FROM public.settings WHERE key = 'logs.legal_hold' FOR UPDATE;
+  cur := public.log_legal_hold_json();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::int THEN PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The legal hold changed since you read it.')); END IF;
+  releasing := coalesce((cur ->> 'enabled')::boolean, false) AND NOT coalesce((p_cfg ->> 'enabled')::boolean, false);
+  weakening := coalesce((cur ->> 'enabled')::boolean, false) AND (releasing
+    OR NOT (new_scope @> coalesce(cur -> 'scope', '[]'::jsonb))
+    OR ((p_cfg ->> 'hold_until') IS NOT NULL AND ((cur ->> 'hold_until') IS NULL OR (p_cfg ->> 'hold_until')::timestamptz < (cur ->> 'hold_until')::timestamptz)));
+  IF weakening AND NOT public.log_actor_stepped_up() THEN PERFORM public.wf_err('step_up_required', '{}'::jsonb); END IF;
+  nv := (cur ->> 'version')::int + 1;
+  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+  VALUES ('logs.legal_hold', jsonb_build_object(
+      'enabled', (p_cfg ->> 'enabled')::boolean,
+      'scope', new_scope,
+      'matter', left(trim(coalesce(p_cfg ->> 'matter', '')), 500),
+      'hold_until', p_cfg -> 'hold_until',
+      'notify_on_release', coalesce((p_cfg ->> 'notify_on_release')::boolean, true),
+      'version', nv), 'Legal hold on log purge', public.app_actor(), now())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now();
+  aid := public.log_audit_write(CASE WHEN releasing THEN 'legal_hold_released' ELSE 'legal_hold_set' END,
+    'setting', 'logs.legal_hold', cur - 'updated_at' - 'updated_by',
+    public.log_legal_hold_json() - 'updated_at' - 'updated_by', p_reason);
+  IF releasing AND coalesce((cur ->> 'notify_on_release')::boolean, true) THEN
+    PERFORM public.sec_alert_raise('legal_hold_released', 'high', 'Legal hold on log purge was released',
+      jsonb_build_object('audit_id', aid, 'matter', cur ->> 'matter', 'scope', cur -> 'scope', 'reason', p_reason),
+      'legal_hold_released:' || aid::text, public.app_actor(), public.log_ctx_inet('ip'));
+  END IF;
+  RETURN public.log_legal_hold_json();
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 3b. The purge deletes audit_log rows, so the two foreign keys into audit_log go: the chain entries stay as the
+--     verification anchor past purged_through (the security_log_chain shape, whose security_id has no foreign key),
+--     and the field changes stay as their own evidence (they carry at/actor/field and are read by entity, not by audit row).
+--     The legal-hold release alert rule joins security_alerts_rule_check and the configurable severities, patched in
+--     place from the stored text (the 0420 pattern), so rules added by other migrations stay.
+-- ---------------------------------------------------------------------------------------------------------------------
+ALTER TABLE public.audit_log_chain DROP CONSTRAINT IF EXISTS audit_log_chain_audit_id_fkey;
+ALTER TABLE public.audit_field_changes DROP CONSTRAINT IF EXISTS audit_field_changes_audit_id_fkey;
+
+DO $$
+DECLARE def text;
+BEGIN
+  SELECT pg_get_constraintdef(c.oid) INTO def FROM pg_constraint c WHERE c.conrelid = 'public.security_alerts'::regclass AND c.conname = 'security_alerts_rule_check';
+  IF def IS NOT NULL AND def NOT LIKE '%legal_hold_released%' THEN
+    def := replace(def, '''retention_reduced''::text', '''retention_reduced''::text, ''legal_hold_released''::text');
+    IF def NOT LIKE '%legal_hold_released%' THEN RAISE EXCEPTION 'security_alerts_rule_check: unexpected definition'; END IF;
+    ALTER TABLE public.security_alerts DROP CONSTRAINT security_alerts_rule_check;
+    EXECUTE 'ALTER TABLE public.security_alerts ADD CONSTRAINT security_alerts_rule_check ' || def;
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text;
+BEGIN
+  SELECT pg_get_functiondef('public.sec_rule_default_severities()'::regprocedure) INTO def;
+  IF def NOT LIKE '%legal_hold_released%' THEN
+    def := replace(def, '"backup_missing": "high"', '"backup_missing": "high", "legal_hold_released": "high"');
+    IF def NOT LIKE '%legal_hold_released%' THEN RAISE EXCEPTION 'sec_rule_default_severities: unexpected definition'; END IF;
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 4. The purge: archive the expired prefix, then delete it, chain-aware (the security-log precedent)
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int, 365), 365); upto bigint; n bigint := 0; h bigint;
+DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int, 365), 365); upto bigint; n bigint := 0; h bigint; purged0 bigint;
 BEGIN
   -- Door rule: the purge runs only as the signed log_purge job (job-runs.service.ts purge()); there is no person on this path.
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
@@ -132,25 +255,95 @@ BEGIN
       USING ERRCODE = 'insufficient_privilege';
   END IF;
 
+  IF public.log_legal_hold_active('audit_log') THEN RETURN 0; END IF;
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
-  SELECT seq, purged_through INTO h, upto FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
+  SELECT seq, purged_through INTO h, purged0 FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
+  upto := purged0;
   SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.audit_log_chain c JOIN public.audit_log a ON a.id = c.audit_id
-  WHERE c.seq > (SELECT purged_through FROM public.log_chain_heads WHERE log = 'audit') AND a."at" >= now() - make_interval(days => days);
-  IF upto <= (SELECT purged_through FROM public.log_chain_heads WHERE log = 'audit') THEN RETURN 0; END IF;
+  WHERE c.seq > purged0 AND a."at" >= now() - make_interval(days => days);
+  IF upto <= purged0 THEN RETURN 0; END IF;
   -- export before purge: the prefix lands in the archive in the same transaction
   INSERT INTO public.audit_log_archive (id, "at", actor_id, on_behalf_of, action, entity_type, entity_id, site_id, region_id, "before", "after", reason,
     is_admin_override, ip, user_agent, request_id, module_key, session_id, auth_method, mfa, stepup_verified, via, batch_id, batch_row, device, job_name)
   SELECT a.id, a."at", a.actor_id, a.on_behalf_of, a.action, a.entity_type, a.entity_id, a.site_id, a.region_id, a."before", a."after", a.reason,
     a.is_admin_override, a.ip, a.user_agent, a.request_id, a.module_key, a.session_id, a.auth_method, a.mfa, a.stepup_verified, a.via, a.batch_id, a.batch_row, a.device, a.job_name
-  FROM public.audit_log a JOIN public.audit_log_chain c ON c.audit_id = a.id WHERE c.seq <= upto;
+  FROM public.audit_log a JOIN public.audit_log_chain c ON c.audit_id = a.id WHERE c.seq > purged0 AND c.seq <= upto;
   PERFORM set_config('pmis.log_purge', 'audit_log', true);
-  DELETE FROM public.audit_log a USING public.audit_log_chain c WHERE c.audit_id = a.id AND c.seq <= upto;
+  DELETE FROM public.audit_log a USING public.audit_log_chain c WHERE c.audit_id = a.id AND c.seq > purged0 AND c.seq <= upto;
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM set_config('pmis.log_purge', '', true);
   UPDATE public.log_chain_heads SET purged_through = upto, updated_at = clock_timestamp() WHERE log = 'audit';
-  PERFORM public.log_audit_write('audit_log.purge', 'audit_log', NULL, NULL,
-    jsonb_build_object('purged_through', upto, 'rows', n, 'retention_days', days), NULL);
+  -- The purge runs as the signed job with no signed-in actor, so the audit row is written directly
+  -- (the deployment_recorded pattern), carrying via/job_name instead of an actor.
+  INSERT INTO public.audit_log (action, entity_type, after, via, job_name)
+  VALUES ('audit_log.purge', 'audit_log',
+    jsonb_build_object('purged_through', upto, 'rows', n, 'retention_days', days), 'job', 'log_purge');
   RETURN n;
+END $$;
+
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 4b. The security_log and system_log purge doors (044) gain the same legal-hold guard and the
+--     same signed-job door rule as the audit purge above, redefined here so every scope in
+--     logs.legal_hold is enforced by this carrier. Bodies are the 044 bodies unchanged apart
+--     from the two guards and the security delete's lower bound (purged_through, as in
+--     section 4); ownership and grants are re-asserted exactly as 044 set them
+--     (system: pmis_definer; security: pmis_identity_owner), and the identity owner gains
+--     EXECUTE on log_legal_hold_active, which its definer purge now calls.
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.log_purge_system_log() RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'system_log_days')::int, 365), 90); n bigint;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed log_purge job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF public.log_legal_hold_active('system_log') THEN RETURN 0; END IF;
+  PERFORM set_config('pmis.log_purge', 'system_log', true);
+  DELETE FROM public.system_log WHERE at < now() - make_interval(days => days);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM set_config('pmis.log_purge', '', true);
+  RETURN n;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.log_purge_security_log() RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'security_log_days')::int, 730), 365); upto bigint; n bigint := 0; h bigint; purged0 bigint;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed log_purge job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF public.log_legal_hold_active('security_log') THEN RETURN 0; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.security'));
+  SELECT seq, purged_through INTO h, purged0 FROM public.log_chain_heads WHERE log = 'security' FOR UPDATE;
+  SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.security_log_chain c JOIN public.security_log s ON s.id = c.security_id
+  WHERE c.seq > purged0 AND s.at >= now() - make_interval(days => days);
+  IF upto <= purged0 THEN RETURN 0; END IF;
+  PERFORM set_config('pmis.log_purge', 'security_log', true);
+  -- Only the newly expired prefix (purged0, upto]: rows at or below purged0 are already accounted
+  -- as purged and must not be re-deleted (the append-only guard rightly refuses the young ones).
+  DELETE FROM public.security_log s USING public.security_log_chain c WHERE c.security_id = s.id AND c.seq > purged0 AND c.seq <= upto;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM set_config('pmis.log_purge', '', true);
+  UPDATE public.log_chain_heads SET purged_through = upto, updated_at = clock_timestamp() WHERE log = 'security';
+  RETURN n;
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.log_purge_system_log() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.log_purge_system_log() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_purge_system_log() TO pmis_definer';
+  EXECUTE 'ALTER FUNCTION public.log_purge_security_log() OWNER TO pmis_identity_owner';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.log_purge_security_log() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_purge_security_log() TO pmis_identity_owner, pmis_definer';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_legal_hold_active(text) TO pmis_identity_owner';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_purge_system_log() TO pmis_app';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_purge_security_log() TO pmis_app';
+  END IF;
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -174,10 +367,24 @@ BEGIN
   ORDER BY a."at" DESC, a.id DESC LIMIT lim;
 END $$;
 
--- Data reset (0146): audit_log_archive is KEEP in the plan; the reset role needs SELECT/UPDATE on it.
+-- --------------------------------------------------------------------------------------------------------------------
+-- 6. Ownership and rights (the 0045 pattern): the new doors are owned by pmis_definer, never PUBLIC; the purge deletes
+--    audit_log rows only through the guard exception above, and writes/reads the archive only through these doors.
+-- --------------------------------------------------------------------------------------------------------------------
+GRANT DELETE ON public.audit_log TO pmis_definer;
+GRANT SELECT, INSERT ON public.audit_log_archive TO pmis_definer;
 DO $$
+DECLARE f text;
 BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
-    EXECUTE 'GRANT SELECT, UPDATE ON public.audit_log_archive TO pmis_reset_owner';
-  END IF;
+  FOREACH f IN ARRAY ARRAY[
+    'log_set_retention(integer,integer,integer,text,integer)', 'log_purge_audit_log()', 'audit_archive_read(jsonb,integer)',
+    'log_legal_hold_json()', 'log_legal_hold_active(text)', 'log_set_legal_hold(jsonb,text,integer)'
+  ] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
 END $$;
