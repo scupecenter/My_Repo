@@ -92,14 +92,12 @@ CREATE TRIGGER a_pmo_risk_response_touch BEFORE UPDATE ON pmo_risk_responses
   FOR EACH ROW EXECUTE FUNCTION pmo_risk_response_touch();
 
 -- ---------------------------------------------------------------------------
--- Settings: pmo.risk (this item) and pmo.type (seeded only; the switch is PMO-13)
+-- Settings: pmo.risk only. PMO type owned solely by #3865; read-only consumer, no seed/default/enum copy.
 -- ---------------------------------------------------------------------------
 
 INSERT INTO public.settings (key, value, description, updated_at) VALUES
   ('pmo.risk', '{"trend_weeks": 12, "snapshot_weekday": 1, "top_risks": 10, "include_closed": false}'::jsonb,
-   'Cross-project risk (PMO-05): the default trend window in weeks, the weekday a snapshot is taken (0 = Sunday, 1 = Monday), how many top risks the roll-up lists, and whether closed risks count in the risk total.', now()),
-  ('pmo.type', '"controlling"'::jsonb,
-   'The PMO type (supportive, controlling, directive, strategic). A setting, never a gate: every feature is available in every type. The type switch itself belongs to PMO-13.', now())
+   'Cross-project risk (PMO-05): the default trend window in weeks, the weekday a snapshot is taken (0 = Sunday, 1 = Monday), how many top risks the roll-up lists, and whether closed risks count in the risk total.', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- The settings of this item: only these keys, each in its range. A stored row that breaks them is refused on save;
@@ -146,7 +144,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
                            FROM public.settings s WHERE s.key = 'pmo.risk'), 10),
     'include_closed', coalesce((SELECT (s.value ->> 'include_closed')::boolean
                                 FROM public.settings s WHERE s.key = 'pmo.risk' AND jsonb_typeof(s.value -> 'include_closed') = 'boolean'), false),
-    'pmo_type', coalesce(nullif(btrim((SELECT t.value #>> '{}' FROM public.settings t WHERE t.key = 'pmo.type')), ''), 'controlling'))
+    'pmo_type', nullif(btrim((SELECT t.value #>> '{}' FROM public.settings t WHERE t.key = 'pmo.type')), ''))
 $$;
 
 -- Saves the pmo.risk settings (admin.settings edit only, reason, audited). pmo.type is not written here: its switch belongs to PMO-13.
@@ -295,7 +293,7 @@ BEGIN
     'as_of', today,
     'scope', jsonb_build_object('portfolio_id', p_portfolio_id, 'site_id', p_site_id),
     'portfolio_membership_applied', member_ids IS NOT NULL,
-    'pmo_type', coalesce(public.pmo_risk_settings() ->> 'pmo_type', 'controlling'),
+    'pmo_type', public.pmo_risk_settings() ->> 'pmo_type',
     'portfolio', jsonb_build_object(
       'risk_total', (now_ ->> 'risk_total')::int,
       'open_total', (now_ ->> 'open_total')::int,

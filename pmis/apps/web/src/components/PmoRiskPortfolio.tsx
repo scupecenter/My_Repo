@@ -23,7 +23,7 @@ export function PmoRiskPortfolio({ aggregation, trend, onOpenRisk }: Props) {
   const { portfolio, sites, top_risks: topRisks } = aggregation;
   const bands = portfolio.by_band;
   const sortedSites = sortSitesByExposure(sites);
-  const typeKey = aggregation.pmo_type ?? "controlling";
+  const typeKey = aggregation.pmo_type ?? null;
 
   return (
     <div data-testid="pmo-risk-portfolio">
@@ -37,9 +37,7 @@ export function PmoRiskPortfolio({ aggregation, trend, onOpenRisk }: Props) {
         <p>
           {t("pmoRisk.unassigned")}: {portfolio.unassigned_total}
         </p>
-        <p>
-          {t("pmoRisk.pmo_type")}: {t(`pmoRisk.type_${typeKey}`, { defaultValue: typeKey })}
-        </p>
+        {typeKey && <p>{t("pmoRisk.pmo_type")}: {typeKey}</p>}
         <div>
           {BAND_ORDER.map((band) => (
             <span key={band} data-testid={`pmo-risk-band-${band}`} className={BAND_TONE[band]}>

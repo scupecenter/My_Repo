@@ -152,7 +152,7 @@ describe('GET /pmo/risks/aggregation', () => {
     expect(res.body.portfolio.by_band.critical).toBeGreaterThanOrEqual(1);
     expect(res.body.portfolio.by_band.low).toBeGreaterThanOrEqual(1);
     expect(res.body.portfolio.by_band.unrated).toBeGreaterThanOrEqual(1);
-    expect(res.body.pmo_type).toBe('controlling');
+    expect(res.body.pmo_type).toBeNull();
     const siteACode = res.body.sites.find((s: any) => s.site_code === siteA.code);
     expect(siteACode.open_total).toBe(2);
     expect(siteACode.total_exposure).toBe(29);
@@ -293,13 +293,13 @@ describe('settings', () => {
   it('reads the defaults, saves a value, refuses a bad value and a missing reason', async () => {
     const read = await admin.api.call('get', '/pmo/risks/settings');
     expect(read.status).toBe(200);
-    expect(read.body.pmo_type).toBe('controlling');
+    expect(read.body.pmo_type).toBeNull();
     expect(read.body.trend_weeks).toBe(12);
 
     const save = await admin.api.call('put', '/pmo/risks/settings', { settings: { trend_weeks: 8 }, reason: 'PMO-05 test save' });
     expect(save.status).toBe(200);
     expect(save.body.trend_weeks).toBe(8);
-    expect(save.body.pmo_type).toBe('controlling');
+    expect(save.body.pmo_type).toBeNull();
 
     // No weeks parameter: the stored trend_weeks setting decides.
     const trend = await a.api.call('get', `/pmo/risks/exposure-trend?site_id=${siteA.id}`);

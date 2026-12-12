@@ -52,7 +52,7 @@ export interface PmoAggregation {
     by_strategy: Array<{ strategy: string; count: number }>;
     by_status: Array<{ status: string; count: number }>;
   };
-  pmo_type?: string;
+  pmo_type?: string | null;
 }
 
 /** The band order for display, worst first. */

@@ -85,12 +85,13 @@ describe("effective settings", () => {
     expect(out.trend_weeks).toBe(8);
     expect(out.snapshot_weekday).toBe(1);
     expect(out.include_closed).toBe(true);
-    expect(out.pmo_type).toBe("supportive");
+    expect(out.pmo_type).toBe("supportive"); // consumer pass-through, no enum copy
     expect(out.top_risks).toBe(10);
   });
 
-  it("keeps the default type for an unknown stored type", () => {
-    expect(effectivePmoRiskSettings({ pmo_type: "weird" }).pmo_type).toBe("controlling");
+  it("passes a stored type through without enumerating it (#3865 owns the enum)", () => {
+    expect(effectivePmoRiskSettings({ pmo_type: "weird" }).pmo_type).toBe("weird");
+    expect(effectivePmoRiskSettings({}).pmo_type).toBeNull();
   });
 });
 

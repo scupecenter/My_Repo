@@ -44,10 +44,6 @@ export function isResponseStatus(v: unknown): v is ResponseStatus {
   return typeof v === "string" && (RESPONSE_STATUSES as readonly string[]).includes(v);
 }
 
-export function isPmoType(v: unknown): v is PmoType {
-  return typeof v === "string" && (PMO_TYPES as readonly string[]).includes(v);
-}
-
 /** A response is open while it is planned or in progress. */
 export function isOpenResponse(status: string): boolean {
   return status === "planned" || status === "in_progress";
@@ -87,7 +83,7 @@ export interface PmoRiskSettings {
   snapshot_weekday: number;
   top_risks: number;
   include_closed: boolean;
-  pmo_type: PmoType;
+  pmo_type: string | null; // read-only from #3865; null until it merges
 }
 
 export const PMO_RISK_SETTINGS_DEFAULTS: PmoRiskSettings = {
@@ -95,7 +91,7 @@ export const PMO_RISK_SETTINGS_DEFAULTS: PmoRiskSettings = {
   snapshot_weekday: 1,
   top_risks: 10,
   include_closed: false,
-  pmo_type: "controlling",
+  pmo_type: null,
 };
 
 const SETTING_RANGES = {
@@ -150,7 +146,7 @@ export function effectivePmoRiskSettings(stored: unknown): PmoRiskSettings {
     if (isWholeNumberInRange(row[key], key)) out[key] = row[key] as number;
   }
   if (typeof row.include_closed === "boolean") out.include_closed = row.include_closed;
-  if (isPmoType(row.pmo_type)) out.pmo_type = row.pmo_type;
+  if (typeof row.pmo_type === "string" && row.pmo_type) out.pmo_type = row.pmo_type;
   return out;
 }
 
