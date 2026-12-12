@@ -141,4 +141,13 @@ export class MeetingCarryService {
       throw e;
     }
   }
+
+  /** GET /registers/meetings/records/:id/carried-to (contract 0.15.9877): the later meetings the open actions of this meeting were carried to. Derived from the carried_from tags, read only; admin.settings view. */
+  async carriedTo(_auth: AuthContext, id: string) {
+    await this.access.requireAdmin('admin.settings', 'view');
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    const r = await this.db.tx.$queryRaw<{ j: { row: number; record_id: string; title: string | null; meeting_date: string | null }[] }[]>`
+      SELECT meeting_carried_to(${id}::uuid) AS j`;
+    return { items: r[0]?.j ?? [] };
+  }
 }

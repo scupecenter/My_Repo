@@ -10545,6 +10545,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/meetings/records/{record_id}/carried-to": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The later meetings the open actions of this meeting were carried to (0.15.9877)
+         * @description 0.15.9877. Read only and derived from the `carried_from` tags (`<entity id>#<row number>`) written by the 0.15.6021 carry: one item per carried action. Needs the `admin.settings` view. An empty list when nothing was carried.
+         */
+        get: operations["getMeetingCarriedTo"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/file-limits": {
         parameters: {
             query?: never;
@@ -29709,6 +29732,16 @@ export interface components {
             skipped: number;
             /** Format: uuid */
             previous_entity_id: string | null;
+        };
+        MeetingCarriedTo: {
+            items: {
+                /** @description 0.15.9877. The row number of the action in this meeting (its side of the carried_from tag). */
+                row: number;
+                /** Format: uuid */
+                record_id: string;
+                title: string | null;
+                meeting_date: string | null;
+            }[];
         };
         FileLimitsInput: {
             company_file_max_mb: number;
@@ -54452,6 +54485,32 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getMeetingCarriedTo: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register record. */
+                record_id: components["parameters"]["RegisterRecordId"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The carried-to rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingCarriedTo"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
     getFileLimits: {
         parameters: {
             query?: never;
@@ -59583,6 +59642,8 @@ export interface operations {
                 triage?: components["schemas"]["TriageState"];
                 /** @description All versions of one logical record. */
                 entity_id?: string;
+                /** @description 0.15.9877 (spec #1571): only the records that recur from the given previous record; the value is the previous record's id or its entity id. Needs the `admin.settings` view. */
+                recurrence_of?: string;
                 /** @description Default false = the latest version of each logical record. */
                 all_versions?: boolean;
                 /** @description 0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller's regions and row security still apply; the answer carries `search` for a list. */

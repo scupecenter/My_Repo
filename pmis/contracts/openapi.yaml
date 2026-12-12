@@ -100,6 +100,7 @@ info:
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1876 (2026-12-03): DAY1-50 phase 1, the dependency report of a register column (migration 1876, mirror `db/sql/1876_column_delete_dependencies.sql`). Additive. `getRegisterColumnImpact` answers `dependencies`: the computed columns of the register whose formula names the column, the derive rules that read it (the target's link field or the named source value), the link triggers that watch it, and whether the current register template carries it. Shown in the delete dialog before the reason; a delete or a deactivation is unchanged.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
+    - 0.15.9877 (2026-12-10): item 29 follow-up, the carried-to read of a meeting (migration 8076, mirror `db/sql/8076_recurrence_carry_over.sql`). Additive. `GET /registers/meetings/records/{record_id}/carried-to` (`admin.settings` view): the later meetings the open actions of this meeting were carried to, derived from the `carried_from` child column (`<entity id>#<row number>`) written by the 0.15.6021 carry; read only, one item per carried action (`row`, `record_id`, `title`, `meeting_date`). New database function `meeting_carried_to(uuid)`. Also reclaimed: the `recurrence_of` list filter of `GET /registers/{register_key}/records` (spec #1571, `admin.settings` view). No grant, role or permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -16610,6 +16611,25 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/meetings/records/{record_id}/carried-to:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterRecordId'}
+    get:
+      tags: [registers]
+      operationId: getMeetingCarriedTo
+      summary: The later meetings the open actions of this meeting were carried to (0.15.9877)
+      description: |
+        0.15.9877. Read only and derived from the `carried_from` tags (`<entity id>#<row number>`) written by the 0.15.6021 carry: one item per carried action. Needs the `admin.settings` view. An empty list when nothing was carried.
+      x-db-path: meeting_carried_to
+      responses:
+        '200':
+          description: The carried-to rows.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MeetingCarriedTo'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/file-limits:
     get:
       tags: [settings]
@@ -20808,6 +20828,10 @@ paths:
       - name: entity_id
         in: query
         description: All versions of one logical record.
+        schema: {type: string, format: uuid}
+      - name: recurrence_of
+        in: query
+        description: '0.15.9877 (spec #1571): only the records that recur from the given previous record; the value is the previous record''s id or its entity id. Needs the `admin.settings` view.'
         schema: {type: string, format: uuid}
       - name: all_versions
         in: query
@@ -30556,6 +30580,20 @@ components:
           type: [object, 'null']
           required: [id, display_name]
           properties: { id: {type: string}, display_name: {type: string} }
+    MeetingCarriedTo:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [row, record_id, title, meeting_date]
+            properties:
+              row: {type: integer, minimum: 1, description: '0.15.9877. The row number of the action in this meeting (its side of the carried_from tag).'}
+              record_id: {type: string, format: uuid}
+              title: {type: [string, 'null']}
+              meeting_date: {type: [string, 'null']}
     RecycleBin:
       type: object
       required: [retention_days, version, items]
