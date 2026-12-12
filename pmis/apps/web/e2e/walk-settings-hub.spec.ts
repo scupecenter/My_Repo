@@ -36,7 +36,7 @@ async function tour(page: Page, lang: 'en' | 'ar') {
 }
 
 test('admin: Access tab, mapping and alerts in Settings, gears, old URL redirect, EN and AR', async ({ page }) => {
-  await login(page, '9001', 'Walk-Admin-Pass-2026');
+  await login(page, '9001', (process.env.WALK_ADMIN_PASSWORD ?? 'Walk-Fixture-Pass-Local-1'));
   await page.goto('/templates/mapping');
   await expect(page).toHaveURL(/\/admin\/settings\/data\/mapping$/);
   await expect(page.getByTestId('tmap-fields')).toBeVisible();
