@@ -27,6 +27,14 @@ const writable = (g: Record<string, unknown>) => ({
   jit_provision: g.jit_provision, allowed_domains: g.allowed_domains, oidc_client_id: g.oidc_client_id,
   oidc_scopes: g.oidc_scopes, saml_entity_id: g.saml_entity_id, saml_idp_sso_url: g.saml_idp_sso_url,
   saml_idp_entity_id: g.saml_idp_entity_id, saml_nameid_format: g.saml_nameid_format,
+  ldap_enabled: g.ldap_enabled, ldap_url: g.ldap_url, ldap_start_tls: g.ldap_start_tls,
+  ldap_bind_dn: g.ldap_bind_dn, ldap_base_dn: g.ldap_base_dn, ldap_user_filter: g.ldap_user_filter,
+  ldap_username_attribute: g.ldap_username_attribute, ldap_email_attribute: g.ldap_email_attribute,
+  ldap_display_name_attribute: g.ldap_display_name_attribute, ldap_group_base_dn: g.ldap_group_base_dn,
+  ldap_group_filter: g.ldap_group_filter, ldap_timeout_ms: g.ldap_timeout_ms,
+  ldap_tls_reject_unauthorized: g.ldap_tls_reject_unauthorized, ldap_bind_mode: g.ldap_bind_mode,
+  ldap_direct_bind_dn: g.ldap_direct_bind_dn, ldap_group_sync_enabled: g.ldap_group_sync_enabled,
+  ldap_group_name_attribute: g.ldap_group_name_attribute,
 });
 
 describe('SSO settings (9632)', () => {
@@ -53,6 +61,13 @@ describe('SSO settings (9632)', () => {
   it('OIDC login when disabled is refused', async () => {
     const r = await request(app.getHttpServer()).get(`${API}/auth/sso/oidc/login`);
     expect(r.status).toBe(403);
+  });
+
+  it('LDAP login when disabled is a plain refusal with no session (9632)', async () => {
+    const r = await request(app.getHttpServer()).post(`${API}/auth/sso/ldap/login`)
+      .send({ username: 'john', password: 'secret' });
+    expect(r.status).toBe(403);
+    expect(r.headers['set-cookie']).toBeUndefined();
   });
 
   it('SAML metadata is public and the ACS is refused (9632 boundary)', async () => {
@@ -128,5 +143,42 @@ describe('SSO settings (9632)', () => {
 
     const noToken = await request(app.getHttpServer()).get(`${API}/scim/v2/Groups/${ext}`);
     expect(noToken.status).toBe(401);
+  });
+
+  it('LDAP enabled with a test address refuses sign-in without a network call; direct mode needs its template (9632)', async () => {
+    const { api } = await adminApi(app, db);
+    const got = await api.call('get', '/settings/sso');
+    const saved = await api.call('put', '/settings/sso', {
+      ...writable(got.body), enabled: true, ldap_enabled: true, ldap_bind_mode: 'search',
+      ldap_url: 'ldaps://dc.example.invalid', ldap_base_dn: 'DC=example,DC=com',
+      ldap_user_filter: '(sAMAccountName={username})', ldap_bind_dn: '',
+      reason: 'ldap sign-in test',
+    }, { 'If-Match': `"${got.body.version}"` });
+    expect(saved.status).toBe(200);
+    expect(saved.body.ldap_enabled).toBe(true);
+    expect(saved.body.ldap_bind_mode).toBe('search');
+
+    const login = await request(app.getHttpServer()).post(`${API}/auth/sso/ldap/login`)
+      .send({ username: 'john', password: 'secret' });
+    expect(login.status).toBe(502); // fake-safe: the test address never gets a network call
+    expect(login.headers['set-cookie']).toBeUndefined();
+
+    const got2 = await api.call('get', '/settings/sso');
+    const noTemplate = await api.call('put', '/settings/sso', {
+      ...writable(got2.body), ldap_bind_mode: 'direct', ldap_direct_bind_dn: '',
+      reason: 'ldap direct template test',
+    }, { 'If-Match': `"${got2.body.version}"` });
+    expect(noTemplate.status).toBe(422);
+
+    const got3 = await api.call('get', '/settings/sso');
+    const direct = await api.call('put', '/settings/sso', {
+      ...writable(got3.body), ldap_bind_mode: 'direct',
+      ldap_direct_bind_dn: 'uid={username},OU=People,DC=example,DC=com',
+      ldap_group_sync_enabled: true, ldap_group_name_attribute: 'cn',
+      reason: 'ldap direct mode test',
+    }, { 'If-Match': `"${got3.body.version}"` });
+    expect(direct.status).toBe(200);
+    expect(direct.body.ldap_bind_mode).toBe('direct');
+    expect(direct.body.ldap_group_sync_enabled).toBe(true);
   });
 });

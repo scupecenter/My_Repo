@@ -18,6 +18,8 @@ type Draft = {
   ldap_bind_password: string; clear_ldap_bind_password: boolean; ldap_base_dn: string; ldap_user_filter: string;
   ldap_username_attribute: string; ldap_email_attribute: string; ldap_display_name_attribute: string;
   ldap_group_base_dn: string; ldap_group_filter: string; ldap_timeout_ms: number; ldap_tls_reject_unauthorized: boolean;
+  ldap_bind_mode: 'search' | 'direct'; ldap_direct_bind_dn: string;
+  ldap_group_sync_enabled: boolean; ldap_group_name_attribute: string;
 };
 
 const NAMEID_FORMATS = [
@@ -54,6 +56,8 @@ export function SsoSettings() {
     ldap_display_name_attribute: cur.ldap_display_name_attribute, ldap_group_base_dn: cur.ldap_group_base_dn,
     ldap_group_filter: cur.ldap_group_filter, ldap_timeout_ms: cur.ldap_timeout_ms,
     ldap_tls_reject_unauthorized: cur.ldap_tls_reject_unauthorized,
+    ldap_bind_mode: cur.ldap_bind_mode, ldap_direct_bind_dn: cur.ldap_direct_bind_dn,
+    ldap_group_sync_enabled: cur.ldap_group_sync_enabled, ldap_group_name_attribute: cur.ldap_group_name_attribute,
   };
   const domains = v.allowed_domains.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
   const clean = { ...v, tenant_id: v.tenant_id.trim(), oidc_client_id: v.oidc_client_id.trim(), oidc_scopes: v.oidc_scopes.trim(),
@@ -75,7 +79,10 @@ export function SsoSettings() {
     || clean.ldap_display_name_attribute.trim() !== cur.ldap_display_name_attribute
     || clean.ldap_group_base_dn.trim() !== cur.ldap_group_base_dn || clean.ldap_group_filter.trim() !== cur.ldap_group_filter
     || clean.ldap_timeout_ms !== cur.ldap_timeout_ms
-    || clean.ldap_tls_reject_unauthorized !== cur.ldap_tls_reject_unauthorized;
+    || clean.ldap_tls_reject_unauthorized !== cur.ldap_tls_reject_unauthorized
+    || clean.ldap_bind_mode !== cur.ldap_bind_mode || clean.ldap_direct_bind_dn.trim() !== cur.ldap_direct_bind_dn
+    || clean.ldap_group_sync_enabled !== cur.ldap_group_sync_enabled
+    || clean.ldap_group_name_attribute.trim() !== cur.ldap_group_name_attribute;
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
@@ -102,6 +109,8 @@ export function SsoSettings() {
       ldap_display_name_attribute: c.ldap_display_name_attribute.trim(),
       ldap_group_base_dn: c.ldap_group_base_dn.trim(), ldap_group_filter: c.ldap_group_filter.trim(),
       ldap_timeout_ms: c.ldap_timeout_ms, ldap_tls_reject_unauthorized: c.ldap_tls_reject_unauthorized,
+      ldap_bind_mode: c.ldap_bind_mode, ldap_direct_bind_dn: c.ldap_direct_bind_dn.trim(),
+      ldap_group_sync_enabled: c.ldap_group_sync_enabled, ldap_group_name_attribute: c.ldap_group_name_attribute.trim(),
       reason,
     }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); done?.(true); }, onError: () => done?.(false) });
   };
@@ -281,6 +290,8 @@ export function SsoSettings() {
             ['ldap_display_name_attribute', 'ldap_display_name_attribute', 'displayName'],
             ['ldap_group_base_dn', 'ldap_group_base_dn', 'OU=Groups,DC=example,DC=com'],
             ['ldap_group_filter', 'ldap_group_filter', '(member={dn})'],
+            ['ldap_direct_bind_dn', 'ldap_direct_bind_dn', 'uid={username},OU=People,DC=example,DC=com'],
+            ['ldap_group_name_attribute', 'ldap_group_name_attribute', 'cn'],
           ] as const).map(([field, key, ph]) => (
             <div key={field}>
               <label className="block text-sm font-semibold" htmlFor={`sso-${field}`}>{t(`sso.${key}`)}</label>
@@ -318,6 +329,22 @@ export function SsoSettings() {
               onChange={(e) => patch({ ldap_enabled: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.ldap_enabled')}</span>
               <span className="block text-xs text-mute">{t('sso.ldap_enabled_note')}</span></span>
+          </label>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-ldap-bind-mode">{t('sso.ldap_bind_mode')}</label>
+            <select id="sso-ldap-bind-mode" className="input mt-1 w-full" data-testid="sso-ldap-bind-mode"
+              value={v.ldap_bind_mode} disabled={ro}
+              onChange={(e) => patch({ ldap_bind_mode: e.target.value as Draft['ldap_bind_mode'] })}>
+              <option value="search">{t('sso.ldap_bind_mode_search')}</option>
+              <option value="direct">{t('sso.ldap_bind_mode_direct')}</option>
+            </select>
+            <p className="mt-1 text-xs text-mute">{t('sso.ldap_bind_mode_note')}</p>
+          </div>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" data-testid="sso-ldap-group-sync" checked={v.ldap_group_sync_enabled} disabled={ro}
+              onChange={(e) => patch({ ldap_group_sync_enabled: e.target.checked })} />
+            <span><span className="font-semibold">{t('sso.ldap_group_sync')}</span>
+              <span className="block text-xs text-mute">{t('sso.ldap_group_sync_note')}</span></span>
           </label>
           <label className="flex items-center gap-2 text-sm">
             <input type="checkbox" data-testid="sso-ldap-start-tls" checked={v.ldap_start_tls} disabled={ro}

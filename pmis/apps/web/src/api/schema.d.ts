@@ -794,6 +794,36 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/auth/sso/ldap/login": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Sign in with a directory user name and password (LDAP, migration 9632)
+         * @description No session. The password is verified against the configured LDAP / Active Directory server
+         *     (search + bind, or direct bind through the DN template, per Settings > Security > SSO; StartTLS or
+         *     LDAPS as configured). The username, email and display-name attributes map to the local account
+         *     exactly like the OIDC callback: a first sign-in links by the directory email, an unknown address is
+         *     created only when just-in-time provisioning is on and always waits for an assignment, and the session
+         *     is the same proof-checked SSO session (cookie `sham_session`). When group mapping is on, directory
+         *     groups map to local groups of the same name. LDAP is off by default: off or incompletely configured
+         *     answers 403 before any network call. A wrong password, an unknown user, an unlinked account and a
+         *     refused domain all answer the same 401 `invalid_credentials`; an unreachable directory answers 502.
+         *     Rate limited like local sign-in (progressive per address, capped per identifier, 429 `rate_limited`),
+         *     and every attempt writes an audit row (a failure records only a hash of the user name).
+         */
+        post: operations["ldapLogin"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/auth/local/login": {
         parameters: {
             query?: never;
@@ -19371,6 +19401,17 @@ export interface components {
             ldap_group_filter: string;
             ldap_timeout_ms: number;
             ldap_tls_reject_unauthorized: boolean;
+            /**
+             * @description search = find the entry with the user filter, then bind as it; direct = bind through the DN template.
+             * @enum {string}
+             */
+            ldap_bind_mode: "search" | "direct";
+            /** @description Direct-bind DN template; contains {username}. */
+            ldap_direct_bind_dn: string;
+            /** @description Map directory groups to local groups of the same name on each sign-in. Off by default. */
+            ldap_group_sync_enabled: boolean;
+            /** @description Group attribute that names the local group, for example cn. */
+            ldap_group_name_attribute: string;
             version: number;
             can_edit: boolean;
         };
@@ -19406,6 +19447,11 @@ export interface components {
             ldap_group_filter?: string;
             ldap_timeout_ms?: number;
             ldap_tls_reject_unauthorized?: boolean;
+            /** @enum {string} */
+            ldap_bind_mode?: "search" | "direct";
+            ldap_direct_bind_dn?: string;
+            ldap_group_sync_enabled?: boolean;
+            ldap_group_name_attribute?: string;
             reason: string;
         };
         MailModule: {
@@ -36893,6 +36939,56 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             429: components["responses"]["TooManyRequests"];
+        };
+    };
+    ldapLogin: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    username: string;
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Signed in; the session cookie is set. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {boolean} */
+                        authenticated: true;
+                        /** @enum {string} */
+                        auth_method: "ldap";
+                        /** @enum {string} */
+                        status: "active" | "pending_assignment";
+                        user: {
+                            /** Format: uuid */
+                            id: string;
+                            display_name: string;
+                        };
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            429: components["responses"]["TooManyRequests"];
+            /** @description The LDAP directory cannot be reached. */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
         };
     };
     localLogin: {

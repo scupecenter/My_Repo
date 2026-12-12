@@ -1,9 +1,9 @@
 import { AlertTriangle, Info, LifeBuoy, LogIn } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useLoginPagePublic, useSigninBlockPublic } from '@/api/settings';
+import { useLoginPagePublic, useSigninBlockPublic, useSsoPublic } from '@/api/settings';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { isPending, useLocalLogin } from '@/api/auth';
+import { isPending, useLdapLogin, useLocalLogin } from '@/api/auth';
 import { API_BASE, ApiError } from '@/api/client';
 import { AuthShell, PasswordField } from '@/components/AuthShell';
 import { PostLogin } from '@/components/PostLogin';
@@ -47,6 +47,21 @@ export function Login() {
   const [params] = useSearchParams();
   const nav = useNavigate();
   const login = useLocalLogin();
+  // 9632: LDAP directory sign-in, shown only when an admin turned it on (off by default).
+  const ssoPublic = useSsoPublic().data;
+  const ldapLogin = useLdapLogin();
+  const [ldapUser, setLdapUser] = useState('');
+  const [ldapPw, setLdapPw] = useState('');
+  const [ldapErr, setLdapErr] = useState(false);
+  const submitLdap = (e: FormEvent) => {
+    e.preventDefault();
+    if (ldapLogin.isPending) return;
+    setLdapErr(false);
+    ldapLogin.mutate({ username: ldapUser.trim(), password: ldapPw }, {
+      onSuccess: () => { setLdapPw(''); setEntering(true); },
+      onError: () => { setLdapPw(''); setLdapErr(true); },
+    });
+  };
   const keepId = () => { if (remember && showRemember) writeRememberedId(id); else clearRememberedId(); };
   const submit = (e: FormEvent) => {
     e.preventDefault();
@@ -108,6 +123,23 @@ export function Login() {
         {showHelp && <p className="flex items-start gap-2 border-t border-line pt-3 text-xs text-faint" data-testid="login-help"><LifeBuoy size={14} className="mt-0.5 shrink-0" aria-hidden />{t('login.note')}</p>}
         <p className="text-xs text-faint">{t('login.need_access')}</p>
       </form>
+      {ssoPublic?.ldap_enabled && (
+        <form onSubmit={submitLdap} className="card auth-card auth-enter mt-4 space-y-4 p-6 sm:p-8" data-testid="ldap-login-form" aria-busy={ldapLogin.isPending}>
+          <div>
+            <h2 className="text-lg font-bold" data-testid="ldap-login-title">{t('sso.ldap_login_title')}</h2>
+            <p className="mt-1 text-sm text-mute">{t('sso.ldap_login_note')}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="ldap-username">{t('sso.ldap_username')}</label>
+            <input id="ldap-username" data-testid="ldap-login-username" className="input mt-1 w-full" dir="ltr" autoComplete="username" value={ldapUser} onChange={(e) => setLdapUser(e.target.value)} />
+          </div>
+          <PasswordField id="ldap-password" label={t('login.password')} testid="ldap-login-password" autoComplete="current-password" value={ldapPw} onChange={setLdapPw} />
+          {ldapErr && <p role="alert" data-testid="ldap-login-error" className="flex items-start gap-2 text-lateInk"><AlertTriangle size={16} className="mt-0.5 shrink-0" aria-hidden />{t('sso.ldap_login_failed')}</p>}
+          <button className="btn w-full gap-2" data-testid="ldap-login-submit" type="submit" disabled={ldapLogin.isPending || !ldapUser.trim() || !ldapPw}>
+            <LogIn size={16} aria-hidden />{ldapLogin.isPending ? t('login.busy') : t('sso.ldap_login_submit')}
+          </button>
+        </form>
+      )}
     </AuthShell>
   );
 }

@@ -25,6 +25,14 @@
 --   4. The SSO settings read (sso_settings_state) also reports the SCIM status from the 4296 ext settings (enabled,
 --      token stored) and the callback paths; the SCIM token itself stays managed in Settings > Integrations, so there
 --      is exactly one writer for it. The stale scim_enabled inside the 8109 preset is ignored.
+--   5. LDAP sign-in: the settings above (server, StartTLS/LDAPS, service bind, base DN, user filter, attribute
+--      names, group search) plus the bind mode (search then bind as the entry, or direct bind through a DN
+--      template), the optional group sync (directory groups mapped to local groups of the same name through
+--      sso_ldap_group_links, membership replaced on each sign-in, a group SCIM owns is never touched) and the
+--      sign-in audit door (sso_signin_audit). The identity link, the proof and the session creator are the OIDC
+--      ones with provider 'ldap': first sign-in links by the directory email, a new address is created only when
+--      just-in-time provisioning is on, always pending_assignment, and the session is the same proof-checked
+--      'm365' session. Off by default like every carrier here.
 -- Secrets are never returned: the state door returns only client_secret_set / saml_idp_cert_set; the server-only door
 -- sso_settings_for (a signed job, or a System Admin) returns the encrypted envelopes for the API to decrypt.
 -- No table, grant, role or permission change beyond the doors below. Additive. SAFE TO REPEAT.
@@ -33,7 +41,7 @@ SELECT set_config('app.region_ids', '*', true);
 CREATE TABLE IF NOT EXISTS public.sso_identities (
   id          uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id     uuid NOT NULL REFERENCES public.users (id),
-  provider    text NOT NULL CHECK (provider IN ('oidc', 'saml')),
+  provider    text NOT NULL CHECK (provider IN ('oidc', 'saml', 'ldap')),
   external_id text NOT NULL CHECK (char_length(btrim(external_id)) BETWEEN 1 AND 512),
   email       text NOT NULL CHECK (email ~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$'),
   display_name text NOT NULL DEFAULT '',
@@ -54,7 +62,7 @@ CREATE TABLE IF NOT EXISTS public.sso_auth_states (
 );
 CREATE TABLE IF NOT EXISTS public.sso_signin_proofs (
   user_id     uuid PRIMARY KEY REFERENCES public.users (id),
-  provider    text NOT NULL CHECK (provider IN ('oidc', 'saml')),
+  provider    text NOT NULL CHECK (provider IN ('oidc', 'saml', 'ldap')),
   external_id text NOT NULL CHECK (char_length(btrim(external_id)) BETWEEN 1 AND 512),
   verified_at timestamptz NOT NULL DEFAULT now()
 );
@@ -66,11 +74,18 @@ CREATE TABLE IF NOT EXISTS public.sso_scim_group_links (
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.sso_ldap_group_links (
+  ldap_name   text PRIMARY KEY CHECK (char_length(btrim(ldap_name)) BETWEEN 1 AND 200),
+  group_id    uuid NOT NULL UNIQUE REFERENCES public.groups (id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
 -- The new tables change only through their audited doors (the ext_guarded rule of migration 4296).
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links'] LOOP
+  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
     EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
@@ -90,7 +105,7 @@ GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links'] LOOP
+  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
@@ -115,7 +130,9 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'ldap_user_filter', '(sAMAccountName={username})', 'ldap_username_attribute', 'sAMAccountName',
     'ldap_email_attribute', 'mail', 'ldap_display_name_attribute', 'displayName',
     'ldap_group_base_dn', '', 'ldap_group_filter', '(member={dn})',
-    'ldap_timeout_ms', 5000, 'ldap_tls_reject_unauthorized', true)
+    'ldap_timeout_ms', 5000, 'ldap_tls_reject_unauthorized', true,
+    'ldap_bind_mode', 'search', 'ldap_direct_bind_dn', '',
+    'ldap_group_sync_enabled', false, 'ldap_group_name_attribute', 'cn')
     || COALESCE((SELECT value FROM public.settings WHERE key = 'security.m365_sso'), '{}'::jsonb)
 $$;
 
@@ -168,12 +185,17 @@ BEGIN
     'ldap_group_filter', coalesce(c ->> 'ldap_group_filter', '(member={dn})'),
     'ldap_timeout_ms', coalesce((c ->> 'ldap_timeout_ms')::int, 5000),
     'ldap_tls_reject_unauthorized', coalesce((c ->> 'ldap_tls_reject_unauthorized')::boolean, true),
+    'ldap_bind_mode', coalesce(c ->> 'ldap_bind_mode', 'search'),
+    'ldap_direct_bind_dn', coalesce(c ->> 'ldap_direct_bind_dn', ''),
+    'ldap_group_sync_enabled', coalesce((c ->> 'ldap_group_sync_enabled')::boolean, false),
+    'ldap_group_name_attribute', coalesce(c ->> 'ldap_group_name_attribute', 'cn'),
     'callback_paths', jsonb_build_object(
       'oidc', '/api/v1/auth/sso/oidc/callback',
       'saml_acs', '/api/v1/auth/sso/saml/acs',
       'saml_metadata', '/api/v1/auth/sso/saml/metadata',
       'scim_users', '/api/v1/scim/v2/Users',
-      'scim_groups', '/api/v1/scim/v2/Groups'),
+      'scim_groups', '/api/v1/scim/v2/Groups',
+      'ldap_login', '/api/v1/auth/sso/ldap/login'),
     'scim', jsonb_build_object(
       'enabled', public.ext_enabled('scim'),
       'has_token', EXISTS (SELECT 1 FROM public.ext_integration_settings WHERE kind = 'scim' AND secret_enc IS NOT NULL)),
@@ -221,13 +243,15 @@ BEGIN
                      'ldap_enabled', 'ldap_url', 'ldap_start_tls', 'ldap_bind_dn', 'ldap_bind_password_enc',
                      'clear_ldap_bind_password', 'ldap_base_dn', 'ldap_user_filter', 'ldap_username_attribute',
                      'ldap_email_attribute', 'ldap_display_name_attribute', 'ldap_group_base_dn',
-                     'ldap_group_filter', 'ldap_timeout_ms', 'ldap_tls_reject_unauthorized');
+                     'ldap_group_filter', 'ldap_timeout_ms', 'ldap_tls_reject_unauthorized',
+                     'ldap_bind_mode', 'ldap_direct_bind_dn', 'ldap_group_sync_enabled',
+                     'ldap_group_name_attribute');
   IF bad IS NOT NULL THEN
     PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad));
   END IF;
   nxt := cur;
   FOR d IN SELECT key FROM jsonb_object_keys(p_body) key LOOP
-    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert', 'ldap_enabled', 'ldap_start_tls', 'clear_ldap_bind_password', 'ldap_tls_reject_unauthorized') THEN
+    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert', 'ldap_enabled', 'ldap_start_tls', 'clear_ldap_bind_password', 'ldap_tls_reject_unauthorized', 'ldap_group_sync_enabled') THEN
       IF jsonb_typeof(p_body -> d) <> 'boolean' THEN PERFORM public.wfe_err1('/' || d, 'invalid', 'Say yes or no.'); END IF;
       nxt := jsonb_set(nxt, ARRAY[d], p_body -> d);
     END IF;
@@ -312,7 +336,7 @@ BEGIN
     nxt := jsonb_set(nxt, '{saml_idp_cert_enc}', p_body -> 'saml_idp_cert_enc');
   END IF;
   -- LDAP (off by default): plain text fields, validated here; the bind password is only an envelope.
-  FOR d IN SELECT k FROM (VALUES ('ldap_bind_dn'), ('ldap_base_dn'), ('ldap_group_base_dn')) AS t(k) LOOP
+  FOR d IN SELECT k FROM (VALUES ('ldap_bind_dn'), ('ldap_base_dn'), ('ldap_group_base_dn'), ('ldap_direct_bind_dn')) AS t(k) LOOP
     IF p_body ? d THEN
       IF jsonb_typeof(p_body -> d) <> 'string' OR char_length(btrim(p_body ->> d)) > 500 THEN
         PERFORM public.wfe_err1('/' || d, 'invalid', 'A DN of at most 500 characters (empty clears it).');
@@ -341,7 +365,7 @@ BEGIN
     END IF;
     nxt := jsonb_set(nxt, '{ldap_group_filter}', to_jsonb(btrim(p_body ->> 'ldap_group_filter')));
   END IF;
-  FOR d IN SELECT k FROM (VALUES ('ldap_username_attribute'), ('ldap_email_attribute'), ('ldap_display_name_attribute')) AS t(k) LOOP
+  FOR d IN SELECT k FROM (VALUES ('ldap_username_attribute'), ('ldap_email_attribute'), ('ldap_display_name_attribute'), ('ldap_group_name_attribute')) AS t(k) LOOP
     IF p_body ? d THEN
       IF jsonb_typeof(p_body -> d) <> 'string' OR btrim(p_body ->> d) !~ '^[A-Za-z][A-Za-z0-9-]{0,99}$' THEN
         PERFORM public.wfe_err1('/' || d, 'invalid', 'An LDAP attribute name, for example mail or displayName.');
@@ -349,6 +373,12 @@ BEGIN
       nxt := jsonb_set(nxt, ARRAY[d], to_jsonb(btrim(p_body ->> d)));
     END IF;
   END LOOP;
+  IF p_body ? 'ldap_bind_mode' THEN
+    IF (p_body ->> 'ldap_bind_mode') NOT IN ('search', 'direct') THEN
+      PERFORM public.wfe_err1('/ldap_bind_mode', 'invalid', 'The LDAP bind mode is search (find the entry, then bind as it) or direct (bind through the DN template).');
+    END IF;
+    nxt := jsonb_set(nxt, '{ldap_bind_mode}', p_body -> 'ldap_bind_mode');
+  END IF;
   IF p_body ? 'ldap_timeout_ms' THEN
     IF jsonb_typeof(p_body -> 'ldap_timeout_ms') <> 'number'
        OR (p_body ->> 'ldap_timeout_ms')::numeric <> trunc((p_body ->> 'ldap_timeout_ms')::numeric)
@@ -375,10 +405,14 @@ BEGIN
     PERFORM public.wfe_err1('/enabled', 'invalid', 'Turn on OIDC, SAML or LDAP before the master switch.');
   END IF;
   IF coalesce((nxt ->> 'ldap_enabled')::boolean, false)
-     AND (coalesce(nxt ->> 'ldap_url', '') = '' OR coalesce(nxt ->> 'ldap_base_dn', '') = ''
-          OR position('{username}' in coalesce(nxt ->> 'ldap_user_filter', '')) = 0
+     AND (coalesce(nxt ->> 'ldap_url', '') = ''
+          OR (coalesce(nxt ->> 'ldap_bind_mode', 'search') = 'direct'
+              AND position('{username}' in coalesce(nxt ->> 'ldap_direct_bind_dn', '')) = 0)
+          OR (coalesce(nxt ->> 'ldap_bind_mode', 'search') <> 'direct'
+              AND (coalesce(nxt ->> 'ldap_base_dn', '') = ''
+                   OR position('{username}' in coalesce(nxt ->> 'ldap_user_filter', '')) = 0))
           OR (coalesce(nxt ->> 'ldap_bind_dn', '') <> '' AND nxt ->> 'ldap_bind_password_enc' IS NULL)) THEN
-    PERFORM public.wfe_err1('/ldap_enabled', 'invalid', 'LDAP needs a server address, a base DN and a user filter with {username} first; a bind DN also needs its bind password.');
+    PERFORM public.wfe_err1('/ldap_enabled', 'invalid', 'LDAP needs a server address first, then either a base DN and a user filter with {username} (search mode) or a direct-bind DN template with {username}; a bind DN also needs its bind password.');
   END IF;
   IF (nxt ->> 'oidc_enabled')::boolean
      AND ((nxt ->> 'tenant_id') = '' OR (nxt ->> 'oidc_client_id') = '' OR (nxt ->> 'oidc_client_secret_enc') IS NULL) THEN
@@ -478,8 +512,8 @@ BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'sso_callback' THEN
     RAISE EXCEPTION 'permission denied: this door runs only as the signed sso_callback job' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF p_provider NOT IN ('oidc', 'saml') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The SSO provider is oidc or saml.'));
+  IF p_provider NOT IN ('oidc', 'saml', 'ldap') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The SSO provider is oidc, saml or ldap.'));
   END IF;
   IF v_ext = '' OR v_mail !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'external_id and a usable email are required.'));
@@ -496,7 +530,7 @@ BEGIN
     SELECT * INTO u FROM public.users WHERE lower(email) = v_mail FOR UPDATE;
     IF FOUND THEN
       IF EXISTS (SELECT 1 FROM public.sso_identities WHERE user_id = u.id AND provider = p_provider) THEN
-        PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This account is already linked to another Microsoft account.'));
+        PERFORM public.wf_err('conflict', jsonb_build_object('detail', 'This account is already linked to another external account.'));
       END IF;
     ELSE
       IF NOT p_create THEN RETURN NULL; END IF;
@@ -521,8 +555,8 @@ BEGIN
   IF coalesce(current_setting('app.user_id', true), '') <> p_user::text THEN
     RAISE EXCEPTION 'the SSO proof must be recorded for the signing-in user' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  IF p_provider NOT IN ('oidc', 'saml') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The SSO provider is oidc or saml.'));
+  IF p_provider NOT IN ('oidc', 'saml', 'ldap') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The SSO provider is oidc, saml or ldap.'));
   END IF;
   IF char_length(btrim(p_external_id)) NOT BETWEEN 1 AND 512 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The external id is required.'));
@@ -557,6 +591,79 @@ BEGIN
   VALUES (p_token_hash, p_user, 'm365', p_csrf, now() + interval '12 hours', p_ip, left(p_user_agent, 400))
   RETURNING id INTO sid;
   RETURN sid;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- LDAP sign-in audit and group mapping (the identity link, proof and session creator above are shared with OIDC).
+-- ---------------------------------------------------------------------------------------------------------------------
+-- One audit row per LDAP sign-in attempt. A failure is recorded by the signed sso_callback job with a hashed
+-- identifier (never the password, never the typed name); a success is recorded inside the session transaction,
+-- where the signed context names the user.
+CREATE OR REPLACE FUNCTION public.sso_signin_audit(p_user uuid, p_provider text, p_external_id text,
+  p_outcome text, p_reason text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'sso_callback'
+     AND (p_user IS NULL OR coalesce(current_setting('app.user_id', true), '') <> p_user::text) THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed sso_callback job or for the signing-in user'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_provider NOT IN ('oidc', 'saml', 'ldap') OR p_outcome NOT IN ('success', 'failure') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The SSO provider and outcome are required.'));
+  END IF;
+  PERFORM public.sso_audit('sso_signin_' || p_outcome, 'sso_identity', left(coalesce(p_external_id, ''), 200), NULL,
+    jsonb_build_object('provider', p_provider, 'user_id', p_user, 'reason', left(coalesce(p_reason, ''), 200)),
+    'SSO sign-in.');
+END $$;
+
+-- Maps the directory groups of one sign-in to local groups of the same name: a linked group is adopted or
+-- created (never a group SCIM owns), the user joins every listed group and leaves every LDAP-linked group
+-- that is no longer listed. Manual memberships of unlinked groups are never touched, and a mapped group
+-- grants nothing by itself: rights still come from assignments an administrator made.
+CREATE OR REPLACE FUNCTION public.sso_ldap_groups_sync(p_user uuid, p_groups text[]) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_name text; g public.groups%ROWTYPE; l public.sso_ldap_group_links%ROWTYPE;
+  v_synced text[] := ARRAY[]::text[]; v_skipped text[] := ARRAY[]::text[];
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'sso_callback' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed sso_callback job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_user) THEN
+    PERFORM public.wf_err('not_found');
+  END IF;
+  FOR v_name IN
+    SELECT DISTINCT btrim(x) FROM unnest(coalesce(p_groups, ARRAY[]::text[])) AS x
+     WHERE btrim(x) <> '' AND char_length(btrim(x)) <= 200
+     ORDER BY 1 LIMIT 100
+  LOOP
+    SELECT * INTO l FROM public.sso_ldap_group_links WHERE ldap_name = v_name FOR UPDATE;
+    IF FOUND THEN
+      SELECT * INTO g FROM public.groups WHERE id = l.group_id FOR UPDATE;
+    ELSE
+      SELECT * INTO g FROM public.groups WHERE name = v_name FOR UPDATE;
+      IF FOUND AND EXISTS (SELECT 1 FROM public.sso_scim_group_links WHERE group_id = g.id) THEN
+        v_skipped := v_skipped || v_name;
+        CONTINUE;
+      END IF;
+      IF NOT FOUND THEN
+        INSERT INTO public.groups (name, is_active) VALUES (v_name, true) RETURNING * INTO g;
+      END IF;
+      INSERT INTO public.sso_ldap_group_links (ldap_name, group_id) VALUES (v_name, g.id)
+      ON CONFLICT (ldap_name) DO NOTHING;
+      IF NOT EXISTS (SELECT 1 FROM public.sso_ldap_group_links WHERE ldap_name = v_name AND group_id = g.id) THEN
+        v_skipped := v_skipped || v_name;
+        CONTINUE;
+      END IF;
+    END IF;
+    INSERT INTO public.group_members (group_id, user_id) VALUES (g.id, p_user) ON CONFLICT DO NOTHING;
+    v_synced := v_synced || v_name;
+  END LOOP;
+  DELETE FROM public.group_members gm USING public.sso_ldap_group_links lk
+   WHERE gm.group_id = lk.group_id AND gm.user_id = p_user AND NOT (lk.ldap_name = ANY (v_synced));
+  PERFORM public.sso_audit('sso_ldap_group_sync', 'user', p_user::text, NULL,
+    jsonb_build_object('groups', to_jsonb(v_synced), 'skipped', to_jsonb(v_skipped)), 'LDAP sign-in group mapping.');
+  RETURN jsonb_build_object('groups', to_jsonb(v_synced), 'skipped', to_jsonb(v_skipped));
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -745,7 +852,8 @@ BEGIN
   FOREACH f IN ARRAY ARRAY[
     'sso_settings_cfg()', 'sso_audit(text,text,text,jsonb,jsonb,text)', 'sso_settings_state()', 'sso_settings_for()',
     'admin_set_sso_settings(jsonb,text,integer)', 'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)',
-    'auth_sso_result(uuid,text,text)',
+    'auth_sso_result(uuid,text,text)', 'sso_signin_audit(uuid,text,text,text,text)',
+    'sso_ldap_groups_sync(uuid,text[])',
     'scim_group_json(uuid)', 'scim_group_set_members(uuid,text[])', 'scim_group_upsert(jsonb)', 'scim_group_get(text)',
     'scim_group_patch(jsonb)', 'scim_group_deactivate(text)', 'scim_groups_json()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -770,6 +878,7 @@ BEGIN
       'sso_settings_state()', 'sso_settings_for()', 'admin_set_sso_settings(jsonb,text,integer)',
       'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)', 'sso_identity_lookup(text,text)',
       'sso_identity_provision(text,text,text,text,boolean)', 'auth_sso_result(uuid,text,text)',
+      'sso_signin_audit(uuid,text,text,text,text)', 'sso_ldap_groups_sync(uuid,text[])',
       'auth_session_create_sso(uuid,text,text,inet,text)',
       'scim_group_upsert(jsonb)', 'scim_group_get(text)', 'scim_group_patch(jsonb)', 'scim_group_deactivate(text)',
       'scim_groups_json()'] LOOP
@@ -788,5 +897,7 @@ VALUES ('sso_carriers_applied', 'workflow', NULL,
           'oidc', jsonb_build_object('login', '/auth/sso/oidc/login', 'callback', '/auth/sso/oidc/callback'),
           'saml', jsonb_build_object('available', false, 'metadata', '/auth/sso/saml/metadata', 'acs', '/auth/sso/saml/acs'),
           'scim_groups', jsonb_build_object('list', '/scim/v2/Groups', 'create', '/scim/v2/Groups', 'patch', '/scim/v2/Groups/:id'),
+          'ldap', jsonb_build_object('login', '/auth/sso/ldap/login', 'bind_modes', jsonb_build_array('search', 'direct'),
+            'group_sync', 'sso_ldap_groups_sync'),
           'read', 'sso_settings_state', 'write', 'admin_set_sso_settings', 'audit', jsonb_build_array('sso_settings_update')),
-        'Migration 9632: OIDC carrier (Entra ID, PKCE) + SCIM group provisioning + SSO settings doors; SAML settings surface and metadata only, sign-in not available yet (boundary).');
+        'Migration 9632: OIDC carrier (Entra ID, PKCE) + LDAP sign-in (search or direct bind, group mapping) + SCIM group provisioning + SSO settings doors; SAML settings surface and metadata only, sign-in not available yet (boundary).');

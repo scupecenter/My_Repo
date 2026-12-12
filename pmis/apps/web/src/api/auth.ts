@@ -16,6 +16,25 @@ export type LoginResult = Session | PendingSignIn;
 /** The password was right but a code (or the enrolment) is still to do: no session yet (contract 0.5.0). */
 export const isPending = (r: LoginResult): r is PendingSignIn => r.authenticated === false && 'next' in r;
 
+export interface LdapLoginResult {
+  authenticated: true;
+  auth_method: 'ldap';
+  status: 'active' | 'pending_assignment';
+  user: { id: string; display_name: string };
+}
+
+/** LDAP directory sign-in (migration 9632): the session cookie is set by the API; the session query refetches it. */
+export function useLdapLogin() {
+  const qc = useQueryClient();
+  return useMutation<LdapLoginResult, ApiError, { username: string; password: string }>({
+    mutationFn: (body) => api.post<LdapLoginResult>('/auth/sso/ldap/login', { body }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ['session'] });
+      void qc.invalidateQueries({ queryKey: ['me'] });
+    },
+  });
+}
+
 export function useLocalLogin() {
   const adopt = useAdoptSession();
   return useMutation<LoginResult, ApiError, { identifier: string; password: string }>({

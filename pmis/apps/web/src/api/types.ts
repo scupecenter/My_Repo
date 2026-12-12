@@ -175,7 +175,11 @@ export interface SsoSettings {
   ldap_group_filter: string;
   ldap_timeout_ms: number;
   ldap_tls_reject_unauthorized: boolean;
-  callback_paths: { oidc: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string };
+  ldap_bind_mode: 'search' | 'direct';
+  ldap_direct_bind_dn: string;
+  ldap_group_sync_enabled: boolean;
+  ldap_group_name_attribute: string;
+  callback_paths: { oidc: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string; ldap_login?: string };
   scim: { enabled: boolean; has_token: boolean };
   redirect_uris: { oidc_callback: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string } | null;
   updated_at: string | null;
@@ -215,6 +219,10 @@ export interface SsoSettingsInput {
   ldap_group_filter: string;
   ldap_timeout_ms: number;
   ldap_tls_reject_unauthorized: boolean;
+  ldap_bind_mode: 'search' | 'direct';
+  ldap_direct_bind_dn: string;
+  ldap_group_sync_enabled: boolean;
+  ldap_group_name_attribute: string;
   reason: string;
 }
 export interface SsoTestResult {
@@ -232,6 +240,7 @@ export interface SsoPublic {
   ldap_enabled: boolean;
   saml_available: boolean;
   oidc_login_url: string | null;
+  ldap_login_url: string | null;
 }
 export type LoginPageInput = Omit<S['LoginPageInput'], never>;
 export type LoginBgSlot = S['LoginBgSlot'];

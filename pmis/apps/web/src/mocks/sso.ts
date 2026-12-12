@@ -7,6 +7,8 @@ export const sso: {
   ldap_base_dn: string; ldap_user_filter: string; ldap_username_attribute: string; ldap_email_attribute: string;
   ldap_display_name_attribute: string; ldap_group_base_dn: string; ldap_group_filter: string;
   ldap_timeout_ms: number; ldap_tls_reject_unauthorized: boolean;
+  ldap_bind_mode: 'search' | 'direct'; ldap_direct_bind_dn: string;
+  ldap_group_sync_enabled: boolean; ldap_group_name_attribute: string;
   version: number; updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
 } = {
@@ -18,5 +20,6 @@ export const sso: {
   ldap_base_dn: '', ldap_user_filter: '(sAMAccountName={username})', ldap_username_attribute: 'sAMAccountName',
   ldap_email_attribute: 'mail', ldap_display_name_attribute: 'displayName', ldap_group_base_dn: '',
   ldap_group_filter: '(member={dn})', ldap_timeout_ms: 5000, ldap_tls_reject_unauthorized: true,
+  ldap_bind_mode: 'search', ldap_direct_bind_dn: '', ldap_group_sync_enabled: false, ldap_group_name_attribute: 'cn',
   version: 1, updated_at: null, updated_by: null,
 };

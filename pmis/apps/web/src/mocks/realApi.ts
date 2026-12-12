@@ -46,6 +46,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/auth/sso/oidc/callback'],
   ['get', '/auth/sso/saml/metadata'],
   ['post', '/auth/sso/saml/acs'],
+  ['post', '/auth/sso/ldap/login'],
   ['get', '/me'],
   ['get', '/users'],
   ['get', '/users/picker'],

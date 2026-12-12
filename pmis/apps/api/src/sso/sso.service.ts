@@ -16,7 +16,8 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext, UA_MAX } from '../logs/context';
 import { checkDiscovery, fetchDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
-import { ldapBindTest } from './ldap';
+import { ldapAuthenticate, ldapBindTest } from './ldap';
+import { loginLimits } from '../ops/ops-limits';
 
 type Json = Record<string, unknown>;
 
@@ -71,10 +72,18 @@ const putBody = z.object({
   ldap_group_filter: z.string().trim().max(500).optional(),
   ldap_timeout_ms: z.number().int().min(500).max(30000).optional(),
   ldap_tls_reject_unauthorized: z.boolean().optional(),
+  ldap_bind_mode: z.enum(['search', 'direct']).optional(),
+  ldap_direct_bind_dn: z.string().trim().max(500).optional(),
+  ldap_group_sync_enabled: z.boolean().optional(),
+  ldap_group_name_attribute: z.string().trim().max(100).optional(),
   reason,
 }).strict();
 
 const testBody = z.object({ provider: z.enum(['oidc', 'saml', 'scim', 'ldap']) }).strict();
+const ldapLoginBody = z.object({
+  username: z.string().trim().min(1).max(254),
+  password: z.string().min(1).max(512),
+}).strict();
 
 export interface SsoStored {
   enabled: boolean;
@@ -106,6 +115,10 @@ export interface SsoStored {
   ldap_group_filter: string;
   ldap_timeout_ms: number;
   ldap_tls_reject_unauthorized: boolean;
+  ldap_bind_mode: string;
+  ldap_direct_bind_dn: string;
+  ldap_group_sync_enabled: boolean;
+  ldap_group_name_attribute: string;
 }
 
 export interface SsoSettingsDto extends Record<string, unknown> {
@@ -235,6 +248,7 @@ export class SsoService {
       ldap_enabled: on && cfg.ldap_enabled === true,
       saml_available: false,
       oidc_login_url: on && cfg.oidc_enabled === true ? '/api/v1/auth/sso/oidc/login' : null,
+      ldap_login_url: on && cfg.ldap_enabled === true ? '/api/v1/auth/sso/ldap/login' : null,
     };
   }
 
@@ -273,8 +287,13 @@ export class SsoService {
       if (!cfg.enabled || !cfg.ldap_enabled) {
         return { provider: 'ldap', ok: false, detail: 'LDAP is off. Turn on single sign-on and LDAP in Settings first.' };
       }
-      if (!cfg.ldap_url || !cfg.ldap_base_dn || !(cfg.ldap_user_filter || '').includes('{username}')) {
-        return { provider: 'ldap', ok: false, detail: 'LDAP is not fully configured: a server address, a base DN and a user filter with {username} are all needed.' };
+      const direct = cfg.ldap_bind_mode === 'direct';
+      if (!cfg.ldap_url || (direct
+        ? !(cfg.ldap_direct_bind_dn || '').includes('{username}')
+        : !cfg.ldap_base_dn || !(cfg.ldap_user_filter || '').includes('{username}'))) {
+        return { provider: 'ldap', ok: false, detail: direct
+          ? 'LDAP is not fully configured: a server address and a direct-bind DN template with {username} are both needed.'
+          : 'LDAP is not fully configured: a server address, a base DN and a user filter with {username} are all needed.' };
       }
       const password = cfg.ldap_bind_dn ? this.secret(cfg.ldap_bind_password_enc, 'sso:ldap') : null;
       if (cfg.ldap_bind_dn && !password) {
@@ -433,6 +452,167 @@ export class SsoService {
       if (e instanceof ProblemException && e.code === 'sign_in_paused') return fail('sign_in_paused');
       if (e instanceof ProblemException) return fail('token_failed');
       throw e;
+    }
+  }
+
+  // ---- LDAP sign-in ----
+  /**
+   * POST /auth/sso/ldap/login: verifies the password against the directory (search + bind, or direct bind,
+   * per the stored settings), then links or provisions the local account exactly like the OIDC callback
+   * (first sign-in links by the directory email; an unknown address is created only when JIT is on, always
+   * pending_assignment) and issues the same proof-checked SSO session. Off or incompletely configured is a
+   * plain 403 refusal before any network call; a wrong password, an unknown user and an unlinked account
+   * all answer the same 401. Rate limiting is the local sign-in one (progressive per address, capped per
+   * identifier), so repeated LDAP failures slow down exactly like repeated local failures; the directory
+   * keeps its own account lockout for the password itself.
+   */
+  async ldapLogin(ip: string | null, userAgent: string | undefined, requestId: string,
+    raw: unknown): Promise<{ token: string; body: Record<string, unknown> }> {
+    const b = parse(ldapLoginBody, raw);
+    const username = b.username;
+    const ipKey = `ldap:ip:${ip ?? 'unknown'}`;
+    const release = this.limiter.progressiveBegin(ipKey);
+    const limits = loginLimits();
+    let ipWait = 0;
+    let idWait = 0;
+    try {
+      ipWait = await this.limiter.progressiveWait(ipKey, limits.perIp, limits.windowMs, limits.baseSeconds, limits.maxSeconds, 1);
+      idWait = ipWait ? 0 : await this.limiter.hit(`ldap:id:${sha256Hex(username.toLowerCase())}`, limits.perIdentifier);
+    } catch (e) {
+      release();
+      throw e;
+    }
+    if (ipWait || idWait) {
+      release();
+      throw problems.rateLimited(Math.max(ipWait, idWait));
+    }
+    const failed = async (): Promise<void> => {
+      try {
+        await this.limiter.progressiveFail(ipKey, limits.windowMs);
+      } finally {
+        release();
+      }
+    };
+    const auditFailure = async (reason: string): Promise<void> => {
+      // Best effort: a failed audit write never changes the sign-in answer.
+      await this.doorJob(
+        Prisma.sql`SELECT sso_signin_audit(NULL::uuid, ${'ldap'}::text, ${sha256Hex(username.toLowerCase())}::text, ${'failure'}::text, ${reason}::text)`,
+        'sso_callback',
+      ).catch(() => undefined);
+    };
+    try {
+      const cfg = await this.settingsForJob('sso_callback');
+      if (!cfg.enabled || !cfg.ldap_enabled) {
+        throw problems.forbidden('action_forbidden', 'LDAP sign-in is off. A System Admin turns it on in Settings first.');
+      }
+      const direct = cfg.ldap_bind_mode === 'direct';
+      const complete = !!cfg.ldap_url && (direct
+        ? (cfg.ldap_direct_bind_dn || '').includes('{username}')
+        : !!cfg.ldap_base_dn && (cfg.ldap_user_filter || '').includes('{username}'))
+        && (direct || !cfg.ldap_bind_dn || !!cfg.ldap_bind_password_enc);
+      if (!complete) {
+        throw problems.forbidden('action_forbidden', 'LDAP sign-in is not fully configured. A System Admin completes it in Settings first.');
+      }
+      const servicePassword = cfg.ldap_bind_dn ? this.secret(cfg.ldap_bind_password_enc, 'sso:ldap') : null;
+      const result = await ldapAuthenticate({
+        url: cfg.ldap_url, start_tls: cfg.ldap_start_tls !== false, bind_dn: cfg.ldap_bind_dn || '',
+        bind_password: servicePassword, timeout_ms: cfg.ldap_timeout_ms || 5000,
+        tls_reject_unauthorized: cfg.ldap_tls_reject_unauthorized !== false,
+        bind_mode: direct ? 'direct' : 'search', direct_bind_dn: cfg.ldap_direct_bind_dn || '',
+        base_dn: cfg.ldap_base_dn || '', user_filter: cfg.ldap_user_filter || '',
+        username_attribute: cfg.ldap_username_attribute || 'sAMAccountName',
+        email_attribute: cfg.ldap_email_attribute || 'mail',
+        display_name_attribute: cfg.ldap_display_name_attribute || 'displayName',
+        group_sync_enabled: cfg.ldap_group_sync_enabled === true,
+        group_base_dn: cfg.ldap_group_base_dn || '', group_filter: cfg.ldap_group_filter || '',
+        group_name_attribute: cfg.ldap_group_name_attribute || 'cn',
+      }, username, b.password);
+      if (!result.ok) {
+        await failed();
+        await auditFailure(result.reason);
+        if (result.reason === 'invalid') throw problems.invalidCredentials();
+        throw new ProblemException(502, 'internal_error', { detail: 'The LDAP directory cannot be reached. Try again later.' });
+      }
+      const attr = (name: string): string => (result.attributes[name.toLowerCase()]?.[0] ?? '').trim();
+      const externalId = (attr(cfg.ldap_username_attribute || 'sAMAccountName') || username).toLowerCase();
+      const email = (attr(cfg.ldap_email_attribute || 'mail') || (username.includes('@') ? username : '')).toLowerCase();
+      const displayName = attr(cfg.ldap_display_name_attribute || 'displayName') || username;
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+        await failed();
+        await auditFailure('no_email');
+        throw problems.invalidCredentials();
+      }
+      const domains = (cfg.allowed_domains ?? []) as string[];
+      if (domains.length > 0 && !domains.includes(email.split('@')[1] ?? '')) {
+        await failed();
+        await auditFailure('domain_refused');
+        throw problems.invalidCredentials();
+      }
+      let linked: Json;
+      try {
+        linked = await this.doorJob(
+          Prisma.sql`SELECT sso_identity_provision(${'ldap'}::text, ${externalId}::text, ${email}::text, ${displayName}::text, ${cfg.jit_provision === true}::boolean) AS r`,
+          'sso_callback',
+        );
+      } catch (e) {
+        await failed();
+        await auditFailure(e instanceof ProblemException && e.code === 'conflict' ? 'already_linked' : 'provision_failed');
+        throw problems.invalidCredentials();
+      }
+      if (typeof linked.user_id !== 'string' || typeof linked.status !== 'string'
+        || (linked.status !== 'active' && linked.status !== 'pending_assignment')) {
+        await failed();
+        await auditFailure(typeof linked.status === 'string' ? 'account_disabled' : 'not_linked');
+        throw problems.invalidCredentials();
+      }
+      const userId = linked.user_id;
+      if (cfg.ldap_group_sync_enabled === true) {
+        // Fail closed: a session with stale group memberships is worse than a refused sign-in.
+        try {
+          await this.doorJob(
+            Prisma.sql`SELECT sso_ldap_groups_sync(${userId}::uuid, ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(result.groups)}::jsonb))) AS r`,
+            'sso_callback',
+          );
+        } catch {
+          await auditFailure('group_sync_failed');
+          throw new ProblemException(502, 'internal_error', { detail: 'LDAP group mapping failed. Try again later.' });
+        }
+      }
+      const ctx = {
+        ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId ?? null,
+        sessionId: null, authMethod: 'oidc' as const, via: 'manual' as const,
+      };
+      try {
+        const created = await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, { ...ctx, userId });
+          await tx.$executeRaw`SELECT auth_sso_result(${userId}::uuid, ${'ldap'}::text, ${externalId}::text)`;
+          return this.db.runIn(tx, async () => {
+            const blocked = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
+            if (blocked[0]?.b === true) {
+              throw problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
+            }
+            const session = await this.sessions.createSso(userId, ip, userAgent);
+            await tx.$executeRaw`SELECT sso_signin_audit(${userId}::uuid, ${'ldap'}::text, ${externalId}::text, ${'success'}::text, ${''}::text)`;
+            return session;
+          });
+        });
+        return {
+          token: created.token,
+          body: {
+            authenticated: true, auth_method: 'ldap', status: linked.status,
+            user: { id: userId, display_name: typeof linked.display_name === 'string' ? linked.display_name : displayName },
+          },
+        };
+      } catch (e) {
+        if (e instanceof ProblemException && e.code === 'sign_in_paused') {
+          await auditFailure('sign_in_paused');
+          throw e;
+        }
+        await auditFailure('session_failed');
+        throw problems.invalidCredentials();
+      }
+    } finally {
+      release();
     }
   }
 

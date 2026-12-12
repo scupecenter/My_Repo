@@ -46,8 +46,8 @@ export class SsoSettingsController {
 }
 
 /**
- * The SSO sign-in flow: OIDC login start + callback (Entra ID, PKCE), the SAML metadata (public, for the Entra app
- * registration) and the SAML ACS, which always refuses until SAML sign-in is built (9632 boundary).
+ * The SSO sign-in flow: OIDC login start + callback (Entra ID, PKCE), the LDAP login (search + bind or direct bind),
+ * the SAML metadata (public, for the Entra app registration) and the SAML ACS, which always refuses until SAML sign-in is built (9632 boundary).
  */
 @Controller('auth/sso')
 export class SsoAuthController {
@@ -78,6 +78,15 @@ export class SsoAuthController {
     res.clearCookie(SSO_STATE_COOKIE, { httpOnly: true, sameSite: 'lax', path: '/api' });
     if (r.token) this.sessions.setCookie(res, r.token);
     res.redirect(r.redirect);
+  }
+
+  /** POST /auth/sso/ldap/login: directory user name + password; the same session cookie as the OIDC callback. */
+  @Public()
+  @Post('ldap/login')
+  async ldapLogin(@Req() req: Request, @Body() body: unknown, @Res({ passthrough: true }) res: Response): Promise<Record<string, unknown>> {
+    const r = await this.svc.ldapLogin(req.ip ?? null, req.header('user-agent'), req.id ?? '', body);
+    this.sessions.setCookie(res, r.token);
+    return r.body;
   }
 
   /** GET /auth/sso/saml/metadata: the SP metadata Entra needs for the app registration. */
