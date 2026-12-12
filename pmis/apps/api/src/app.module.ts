@@ -33,6 +33,8 @@ import { TaskSourceRulesController } from './registers/task-source-rules.control
 import { TaskSourceRulesService } from './registers/task-source-rules.service';
 import { RegisterLinksController } from './registers/register-links.controller';
 import { JobRegistryController } from './jobs/job-registry.controller';
+import { ApprovalEngineController } from './approvals-engine/approval-engine.controller';
+import { ApprovalEngineService } from './approvals-engine/approval-engine.service';
 import { JobRegistryService } from './jobs/job-registry.service';
 import { SiteMergeController } from './sites/site-merge.controller';
 import { SiteMergeService } from './sites/site-merge.service';
@@ -402,7 +404,7 @@ export function appModuleFor(config: AppConfig) {
 TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController,
 OpsLimitsController, 
 StartChecklistController,
-      JobRegistryController, LinkFillsController,
+      JobRegistryController, LinkFillsController, ApprovalEngineController,
       WeeklyDraftController, 
 LinkTriggersController, 
 GuestAccessController,
@@ -492,7 +494,7 @@ GuestAccessController,
 TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService,
 OpsLimitsService, 
 StartChecklistService,
-      JobRegistryService, LinkFillsService,
+      JobRegistryService, LinkFillsService, ApprovalEngineService,
       WeeklyDraftService, 
 LinkTriggersService, 
 GuestAccessService,

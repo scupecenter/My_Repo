@@ -1,0 +1,66 @@
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import type { Client as PgClient } from 'pg';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { startApp, superDb } from './helpers';
+import { G } from './reg-helpers';
+import { Actor, actor, plainAdmin } from './wf-helpers';
+
+/** Migration 10920 (engine F), contract 0.15.10920: one approval record/inbox, scheduler registry codes, cal_* wrappers, entity_lock_state. */
+let app: NestExpressApplication;
+let db: PgClient;
+let admin: Actor;
+let plain: Actor;
+beforeAll(async () => {
+  app = await startApp();
+  db = await superDb();
+  admin = await plainAdmin(app, db);
+  plain = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [4], modules: null });
+});
+afterAll(async () => {
+  await db.end();
+  await app.close();
+});
+
+describe('approval engine (10920)', () => {
+  it('is off by default, lists areas incl. consumer areas, and guards writes with the one ETag convention', async () => {
+    const cur = await plain.api.call('get', '/approval-engine');
+    expect(cur.status).toBe(200);
+    expect(cur.body.enabled).toBe(false);
+    expect(cur.body.can_edit).toBe(false);
+    const keys = (cur.body.areas as { key: string }[]).map((a) => a.key);
+    expect(keys).toContain('workflow_task');
+    expect(keys).toContain('pmo_stage_gate');
+    expect(keys).toContain('funding');
+    const ad = await admin.api.call('get', '/approval-engine');
+    expect(ad.body.can_edit).toBe(true);
+    const v = ad.body.version as number;
+    expect((await plain.api.call('put', '/approval-engine', { enabled: true, stages: [], reason: 'Not allowed' }, { 'If-Match': `"${v}"` })).status).toBe(403);
+    expect((await admin.api.call('put', '/approval-engine', { enabled: true, stages: [], reason: 'No tag here' })).status).toBe(428);
+    expect((await admin.api.call('put', '/approval-engine', { enabled: true, stages: [] }, { 'If-Match': `"${v}"` })).status).toBe(422);
+    expect((await admin.api.call('put', '/approval-engine', { enabled: true, stages: [], reason: 'Stale tag here' }, { 'If-Match': `"${v + 9}"` })).status).toBe(412);
+  });
+
+  it('one inbox and decision record answer; escalation tick is a no-op while off', async () => {
+    const inbox = await admin.api.call('get', '/approval-engine/inbox');
+    expect(inbox.status).toBe(200);
+    expect(Array.isArray(inbox.body.items)).toBe(true);
+    const dec = await admin.api.call('get', '/approval-engine/decisions');
+    expect(dec.status).toBe(200);
+    expect(dec.body.enabled).toBe(false);
+    const tick = await admin.api.call('post', '/approval-engine/escalation-tick', {});
+    expect(tick.status).toBe(200);
+    expect(tick.body.notified).toBe(0);
+  });
+
+  it('registers every consumer tick once and exposes cal/lock consumer surfaces', async () => {
+    const codes = (await db.query(
+      "SELECT code FROM job_registry WHERE code IN ('task_due','pmo_ticks','client_setup_overdue','pmo_report_schedules','ext_sync','jira_sync','approval_escalation') ORDER BY code",
+    )).rows.map((r: { code: string }) => r.code);
+    expect(codes).toEqual(['approval_escalation', 'client_setup_overdue', 'ext_sync', 'jira_sync', 'pmo_report_schedules', 'pmo_ticks', 'task_due']);
+    const cal = (await db.query("SELECT cal_overdue_workdays(DATE '2031-03-03', DATE '2031-03-03') AS n, cal_due_date(DATE '2031-03-03', 0) AS d")).rows[0];
+    expect(cal.n).toBe(0);
+    expect(new Date(cal.d).toISOString().slice(0, 10)).toBe('2031-03-03');
+    const quorum = (await db.query("SELECT to_regclass('public.approval_quorum_policies') IS NOT NULL AS ok")).rows[0];
+    expect(quorum.ok).toBe(true);
+  });
+});

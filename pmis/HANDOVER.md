@@ -1,5 +1,7 @@
 # Workspace: Handover to the implementation developer
 
+> **Engine F (2026-12-12, migration 10920, contract 0.15.10920):** one approval decision record/inbox over the quorum tables (9120), quorum hook in wf_complete_hw/wf_reject, consumer ticks registered once in job_registry/job-gate, cal_* wrappers, entity_lock_state/guard, one ETag convention. OFF by default (approvals.engine). Spec: `docs/specs/engine-f-state-time-locks.md`.
+
 > **Start here:** For the latest published item and pull request status, see [STATUS.md](docs/STATUS.md) and its export date. For merged changes, see [CHANGELOG.md](CHANGELOG.md) and `main`. Dated snapshots and active handover notes below are kept in place. For current merge checks, see [Contributing](../CONTRIBUTING.md#ci).
 
 > **G10, generic ready notices (2026-12-05, migration 4216, contract 0.15.4997):** setting `registers.ready_notify` (Settings > Registers > Ready notices, `GET/PUT /settings/ready-notify`). The Procurement-HLC notice is the seeded first rule (on); warehouse, quality, dismantle and issues are proposed off. Notices go to the Matrix entry holders with kind `register_assigned`; no new trigger, table or grant. Five derive rules for invoices, meetings and contract_boq are proposed off. Plan: `docs/plans/2026-12-05-ready-notify-generic.md`.
