@@ -32,6 +32,8 @@ register, the documents, the imports, the Daily Plan and the KPI snapshots with 
 
 | Code | Part | Depends on (reset with) | Tables (rows that go) |
 |---|---|---|---|
+| `sites` | Sites, tasks, milestones, gates and baselines | none | sites, clusters, task_instances and their steps, level holders and votes, delay periods, cover decisions, admin overrides, gate state and events, site snapshots, the cached site weather, workflow migrations, site drafts, baselines; follows of sites (watches); task comments, task drafts, two-level conversions of tasks; the site creation register. |
+| `documents` | Documents and generated forms (Library) | sites | document slots and files of tasks and sites, task and record snapshots, site overrides, Library generated documents; also the documents of project records (a record's documents go with its register too). Company and team documents stay. |
 | `sites` | Sites, tasks, milestones, gates and baselines | none | sites, clusters, task_instances and their steps, level holders and votes, delay periods, cover decisions, admin overrides, gate state and events, site snapshots, workflow migrations, site drafts, baselines; follows of sites (watches); task comments, task drafts, two-level conversions of tasks; the site creation register. |
 | `documents` | Documents and generated forms (Library) | sites | document slots and files of tasks and sites, task and record snapshots, site overrides, Library generated documents, wiki pages with their history and site links; also the documents of project records (a record's documents go with its register too). Company and team documents stay. |
 | `imports` | Imports, upload batches and exports | sites | import batches no kept row points at, their rows and background runs, uploads, the legacy Master reconciliation, export jobs, transient markers. A batch that tasks, site drafts or register records point at goes only with them. |
@@ -565,6 +567,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | gate_passed_events | Stored gate_passed emit events, one per site, gate and gate date (migration 8108); rederived from the gates after a reset. |
 | site_scope_exceptions | Scope exceptions per site. |
 | site_snapshots | Weekly site snapshots (KPI). |
+| site_weather | Cached weather forecast per site (2770); a cache of the site, it goes with it. |
 | site_workflow_migrations | Site moves between workflow versions. |
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
