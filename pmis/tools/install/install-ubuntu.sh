@@ -9,6 +9,8 @@
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
+#   - the PDF engine (Chromium and the Arabic fonts, install-chromium.sh), so PDF export works from the first day;
+#     skipped only when the operator says so: SHAM_PDF_ENGINE=off (kept in sham.env as PDF_ENGINE=off on every update)
 #   - optional: ClamAV virus scan of uploads, and a nightly encrypted backup of the stored files (install-clamav.sh, install-file-backup.sh)
 #   - the web app (apps/web) served by nginx over HTTPS, built for the real API only (no sample data; SHAM_DEMO=1 builds a demo on purpose)
 #
@@ -429,6 +431,19 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq curl ca-certificates gnupg lsb-release git python3 nginx openssl
 
+# The PDF engine is part of the installation, not an extra: PDF export needs Chromium and an Arabic font on this
+# host. It is installed here, before the API first starts, so the health gate can require pdf=ok. The operator can
+# leave it out only on purpose: SHAM_PDF_ENGINE=off on the command line, or PDF_ENGINE=off already in sham.env
+# (an earlier explicit choice, kept on every update). PDF export then answers 503 and health shows pdf=missing.
+if [[ ${SHAM_PDF_ENGINE-} == off ]] || { [[ -r $CONF_DIR/sham.env ]] && grep -q '^PDF_ENGINE=off' "$CONF_DIR/sham.env"; }; then
+  PDF_ENGINE=off
+  echo "PDF engine: OFF by the operator's choice (SHAM_PDF_ENGINE=off). PDF export will not work on this host."
+else
+  PDF_ENGINE=on
+  say "Installing the PDF engine (Chromium and Arabic fonts)"
+  bash "$SCRIPT_DIR/install-chromium.sh"
+fi
+
 if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 24 )); then
   # Node.js 24 LTS, the major CI tests (NODE_VERSION in .github/workflows/ci.yml), from the NodeSource apt
   # repository. No downloaded script is run as root: the repository signing key is fetched, its fingerprint
@@ -715,13 +730,17 @@ TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
 # could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits are kept
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
-KEEP_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES|PDF_CHROMIUM_PATH|PDF_CHROMIUM_NO_SANDBOX)=' "$CONF_DIR/sham.env" || true )
+KEEP_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES|PDF_CHROMIUM_PATH|PDF_CHROMIUM_NO_SANDBOX|PDF_ENGINE)=' "$CONF_DIR/sham.env" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
 # The PDF Chromium sandbox stays on unless the operator explicitly set PDF_CHROMIUM_NO_SANDBOX=1 in sham.env
 # (only for a host that runs the API as root); the explicit choice above is kept, the default is written as 0.
 grep -q '^PDF_CHROMIUM_NO_SANDBOX=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }PDF_CHROMIUM_NO_SANDBOX=0"
+# The PDF engine choice made above is the one kept: on unless the operator turned it off.
+KEEP_LINES=$(grep -v '^PDF_ENGINE=' <<<"$KEEP_LINES" || true)
+KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
+}PDF_ENGINE=$PDF_ENGINE"
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
 # they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
 MAIL_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$CONF_DIR/sham.env" || true )

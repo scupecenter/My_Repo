@@ -51,8 +51,15 @@ Only the certificate question is skipped. Every other question is still asked.
 ## Health gate
 
 After the API restarts, the installer (and so `update.sh`) runs `health-gate.sh <api-port>`. It reads `GET /api/v1/health` and stops the install when the database, the
-migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped) or the document storage is
-not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The same endpoint is for an outside monitor.
+migrations (the level the installer recorded in the database setting `sham.migration_level` against the newest migration folder shipped), the document storage or
+the PDF engine is not `ok`. Mail, jobs and integrity are shown, not required. The same endpoint is for an outside monitor.
+
+## PDF engine
+
+The installer installs the PDF engine (Chromium and the Arabic fonts, `install-chromium.sh`) before the API first starts, so PDF export works from the first day and
+`update.sh` brings it to an older installation too. Leave it out only on purpose: `SHAM_PDF_ENGINE=off` on the command line (kept in `/etc/sham/sham.env` as
+`PDF_ENGINE=off` on every update; the health gate then does not require `pdf=ok`, and PDF export answers 503). `PDF_CHROMIUM_PATH` in `sham.env` points at a Chromium
+binary in another place, and `PDF_CHROMIUM_NO_SANDBOX=1` is only for a host that runs the API as root.
 
 ## Database backup (pgBackRest, optional, Q196)
 
