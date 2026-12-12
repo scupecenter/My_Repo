@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
-import type { ServerTotals } from '@/lib/selectionTotals';
 import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
 export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
@@ -22,7 +21,7 @@ export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true
 export const useRegisterTotals = (key: string, f: RecordFilters, enabled = true) =>
   useQuery({
     queryKey: ['register-totals', key, f], enabled, retry: false, staleTime: 30_000,
-    queryFn: () => api.get<ServerTotals>(`/registers/${key}/records/totals`, { query: { ...f } }),
+    queryFn: () => api.get<RegisterTotals>(`/registers/${key}/records/totals`, { query: { ...f } }),
   });
 
 export const useRegisterRecord = (key: string, id: string | null) =>
@@ -175,6 +174,8 @@ export function useNewVersion(key: string) {
 /** P3 (0.15.203): what changed between two versions of a template (default: the current one and the one before). */
 import type { components } from './schema';
 export type TemplateChanges = components['schemas']['TemplateChanges'];
+export type RegisterTotals = components['schemas']['RegisterTotals'];
+export type RegisterTotalsColumn = components['schemas']['RegisterTotalsColumn'];
 export const useTemplateChanges = (templateId: string, enabled = true) =>
   useQuery({ queryKey: ['template-changes', templateId], enabled, staleTime: 60_000, queryFn: () => api.get<TemplateChanges>(`/templates/${templateId}/changes`) });
 

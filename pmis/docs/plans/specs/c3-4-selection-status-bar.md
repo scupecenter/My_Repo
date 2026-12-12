@@ -51,3 +51,16 @@ source — one number, not two; the local bar figure is never their input.
 C3-6 (#3959) has a grid-view status line with cells/numbers/sum only; G3-3 (#4014) explicitly
 deferred the live status bar and totals export; G3-2 (#4012) owns the server totals endpoint,
 which this item consumes and does not rebuild.
+
+
+## Package I — one totals carrier (2026-12-12)
+
+The server totals endpoint of G3-2 (`GET /registers/:key/records/totals`,
+shared `recordConds` filter, permission-filtered by module view + region,
+latest version only, five functions, 422 on unknown/non-numeric/derived/
+duplicate/>20 columns) is carried into this PR, with its API test and mock.
+This PR is the ONE totals carrier (server figure + selection bar + export
+block + PMO headline, one five-function semantics); the duplicate totals
+PR #4012 is closed as carried into here. The totals-row surface of #4012 is
+superseded by the status bar's server figure; `grid_menus` settings stay
+with G3-1 (#3938).

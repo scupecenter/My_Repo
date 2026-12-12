@@ -269,19 +269,36 @@ export const registerHandlers = [
     const search = pasted ? { pasted: pasted.length, found: pasted.filter((c) => codes.has(c)).length, not_found: pasted.filter((c) => !codes.has(c)) } : undefined;
     return HttpResponse.json({ items, page: { limit, next_cursor: start + limit < all.length ? String(start + limit) : null, total: all.length }, counts: { total: screenTotal, filtered: all.length }, ...(search ? { search } : {}) });
   }),
-  // C3-4: the server total over the filtered set, the reference figure beside the local selection bar
   http.get(`${B}/registers/:key/records/totals`, ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
     if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
     const u = new URL(request.url).searchParams;
-    const state = u.get('state'), type = u.get('record_type'), region = u.get('region_id');
-    const rows = R().records.filter((r) => r.register_key === def.register_key && isLatest(r))
-      .filter((r) => (!state || r.state === state) && (!type || r.record_type === type) && (!region || String((r as { region_id?: unknown }).region_id ?? '') === region));
-    const columns = def.fields.filter((f) => f.type === 'number').map((f) => {
-      const v = rows.map((r) => (r.data as Record<string, unknown>)[f.code]).filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
-      const sum = v.reduce((a, b) => a + b, 0);
-      return { code: f.code, count: v.length, sum, avg: v.length ? sum / v.length : null, min: v.length ? Math.min(...v) : null, max: v.length ? Math.max(...v) : null };
+    // G3-2: the totals of the numeric columns over the same filtered rows the list shows (the list's filter, over the mock's records:
+    // latest version, state, record type, site, region, triage and the contains search on the record values).
+    const state = u.get('state'), type = u.get('record_type'), site = u.get('site_id'), region = u.get('region_id'), triage = u.get('triage');
+    const q = (u.get('q') ?? '').trim().toLowerCase();
+    const rows = R().records.filter((r) => r.register_key === def.register_key && isLatest(r)
+      && (!state || r.state === state) && (!type || r.record_type === type) && (!site || r.site_id === site)
+      && (!region || String(r.region_id) === region) && (!triage || r.triage?.state === triage)
+      && (!q || Object.values(r.data).filter((x) => typeof x === 'string' || typeof x === 'number').join(' ').toLowerCase().includes(q)));
+    const codes = (u.get('columns') ?? '').split(',').map((c) => c.trim()).filter(Boolean);
+    const numeric = def.fields.filter((f) => (f.type === 'number' || (f.type as string) === 'currency' || (f.type as string) === 'percentage') && !f.read_only);
+    const wanted = codes.length ? codes : numeric.map((f) => f.code);
+    if (wanted.length > 20) return invalid([{ path: '/columns', code: 'too_many_columns' }]);
+    const seen = new Set<string>();
+    for (const code of wanted) {
+      if (seen.has(code)) return invalid([{ path: '/columns', code: 'duplicate_column' }]);
+      seen.add(code);
+      const field = def.fields.find((f) => f.code === code);
+      if (!field) return invalid([{ path: '/columns', code: 'unknown_column' }]);
+      if (field.read_only) return invalid([{ path: '/columns', code: 'derived_column' }]);
+      if (field.type !== 'number' && (field.type as string) !== 'currency' && (field.type as string) !== 'percentage') return invalid([{ path: '/columns', code: 'not_numeric' }]);
+    }
+    const columns = wanted.map((code) => {
+      const values = rows.map((r) => (r.data as Record<string, unknown>)[code]).filter((v): v is number => typeof v === 'number');
+      const sum = values.reduce((a, b) => a + b, 0);
+      return { code, count: values.length, sum, avg: values.length ? sum / values.length : null, min: values.length ? Math.min(...values) : null, max: values.length ? Math.max(...values) : null };
     });
     return HttpResponse.json({ key: def.register_key, filtered: rows.length, columns });
   }),

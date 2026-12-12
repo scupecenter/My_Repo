@@ -36,6 +36,9 @@ export interface TransitionInfo {
 
 const STATES = ['entry', 'in_review', 'in_approval', 'approved', 'voided'];
 const TRIAGE_STATES = ['pending', 'accepted', 'rejected', 'duplicate', 'deferred'];
+
+/** G3-2 (0.15.10183, carried into C3-4 by package I): the joins of the register list queries — the record, its site, and its workflow task — shared by the list and the totals endpoint. */
+const REGISTER_JOINS = Prisma.sql`FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id`;
 /** 0340: one triage decision (accept / reject / merge duplicate / defer). The note is required for reject and merge (the database checks again). */
 const triageSchema = z
   .object({
@@ -455,11 +458,14 @@ export class RegistersService {
     return { row, def };
   }
 
-  async listRecords(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {
-    const def = await this.definition(key);
-    const regs = await this.access.requireRegions(def.module_key, 'view');
-    const limit = parseLimit(oneParam(q, 'limit'));
-    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+  /**
+   * G3-2 (0.15.10183, carried into C3-4 by package I): the WHERE conditions of the register list, shared by the list and the totals endpoint so the two can never disagree about which
+   * rows count: the register scope (register key, region visibility, latest-version-only) plus the caller's filters (site, region, state, record type,
+   * triage, entity, site search, saved-view tree). `conds` is the full filter (the filtered count); `scope` is the base scope (the total count);
+   * `search` is the parsed site search (the list's pasted found/not-found). `latest` false keeps every version (the list's all_versions/entity case);
+   * the totals endpoint always totals the latest version of each record.
+   */
+  private async recordConds(key: string, q: Record<string, unknown>, regs: number[] | null, opts: { latest: boolean }): Promise<{ conds: Prisma.Sql[]; scope: Prisma.Sql[]; search: ReturnType<typeof parseSiteSearch> }> {
     const conds: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
     const site = oneParam(q, 'site_id');
     if (site !== undefined) {
@@ -494,7 +500,7 @@ export class RegistersService {
     else if (search.kind === 'list') conds.push(Prisma.sql`(upper(s.site_code) = ANY(${search.codes}::text[]) OR upper(s.owner_site_id) = ANY(${search.codes}::text[]))`);
     // the screen: the latest version of each record of the register the caller may see (W8 item 6: the total counts these)
     const scope: Prisma.Sql[] = [Prisma.sql`r.register_key = ${key}`, this.visibility(regs)];
-    if (oneParam(q, 'all_versions') !== 'true' && entity === undefined) {
+    if (opts.latest) {
       const latest = Prisma.sql`NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)`;
       conds.push(latest);
       scope.push(latest);
@@ -502,19 +508,27 @@ export class RegistersService {
     // F3 (0.15.31): the AND/OR filter of a saved view, compiled on the server against the register's whitelist; the visibility above stays
     const adv = await this.filters.fromQuery(`register-${key}`, q);
     if (adv) conds.push(adv);
+    return { conds, scope, search };
+  }
+
+  async listRecords(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{ items: unknown[]; page: { limit: number; next_cursor: string | null }; counts: { total: number; filtered: number }; search?: PastedSearchDto }> {
+    const def = await this.definition(key);
+    const regs = await this.access.requireRegions(def.module_key, 'view');
+    const limit = parseLimit(oneParam(q, 'limit'));
+    const cursor = decodeCursor(oneParam(q, 'cursor'), 2);
+    const { conds, scope, search } = await this.recordConds(key, q, regs, { latest: oneParam(q, 'all_versions') !== 'true' && oneParam(q, 'entity_id') === undefined });
     // W8 item 6 (0.15.68): the counts, read with the caller's rights (the visibility above and row security), before the cursor narrows the rows.
     // D62: one pass over the register for both numbers (it used to be two full count(*) queries)
-    const JOINS = Prisma.sql`FROM register_records r LEFT JOIN sites s ON s.id = r.site_id LEFT JOIN task_instances ti ON ti.id = r.task_id LEFT JOIN task_definitions td ON td.id = ti.task_def_id`;
     const cn = (await this.db.tx.$queryRaw<{ total: bigint; filtered: bigint }[]>(Prisma.sql`
       SELECT count(*) FILTER (WHERE ${Prisma.join(scope, ' AND ')}) AS total, count(*) FILTER (WHERE ${Prisma.join(conds, ' AND ')}) AS filtered
-      ${JOINS} WHERE r.register_key = ${key} AND ${this.visibility(regs)}`))[0];
+      ${REGISTER_JOINS} WHERE r.register_key = ${key} AND ${this.visibility(regs)}`))[0];
     const counts = { total: Number(cn?.total ?? 0), filtered: Number(cn?.filtered ?? 0) };
     // found / not found: sites in the register's regions AND in the caller's Sites view regions (never a region where the caller cannot see sites)
     const pasted = search.kind === 'list' ? await pastedSearchResult(this.db.tx, search, siteScope(regs, await this.access.regions('sites', 'view'))) : undefined;
     if (cursor) conds.push(Prisma.sql`(r.created_at, r.id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)`);
     // D62: choose the page first (ids only, same filter, same sort), then compute the per-row workflow functions for those rows alone (the same pattern as GET /users, #408)
     const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT r.id::text AS id ${JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
+      SELECT r.id::text AS id ${REGISTER_JOINS} WHERE ${Prisma.join(conds, ' AND ')} ORDER BY r.created_at DESC, r.id DESC LIMIT ${limit + 1}`);
     const rows = ids.length
       ? await this.db.tx.$queryRaw<RecordRow[]>(
         this.baseSelect(auth, Prisma.sql`r.id = ANY(${ids.map((x) => x.id)}::uuid[])`, Prisma.sql`ORDER BY r.created_at DESC, r.id DESC`))
@@ -522,6 +536,64 @@ export class RegistersService {
     const page = rows.slice(0, limit);
     const last = page[page.length - 1];
     return { items: await this.dtos(auth, page), page: { limit, next_cursor: rows.length > limit && last ? encodeCursor([last.ts, last.id]) : null }, counts, ...(pasted ? { search: pasted } : {}) };
+  }
+
+  /**
+   * G3-2 (0.15.10183, carried into C3-4 by package I): the totals of the numeric columns of a register, computed server-side over the permitted, filtered, latest-version records — the
+   * same rows the list shows (recordConds), so a totals row can never disagree with the page. No new permission: the caller needs `view` on the
+   * register's module (requireRegions); a record in a region the caller cannot see is not counted. All five functions (count/sum/avg/min/max) come from
+   * one SQL pass per column; `count` counts filled numeric values only, an empty or non-numeric cell is skipped, `sum` of no values is 0, avg/min/max
+   * of no values are null. Derived columns are refused (their values are not stored); currency and percentage columns are totalled like numbers (the
+   * total is formatted per type on the web). At most 20 columns; without `columns` every numeric non-derived column is totalled, in field order.
+   */
+  async recordTotals(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<{
+    key: string; filtered: number;
+    columns: { code: string; count: number; sum: number; avg: number | null; min: number | null; max: number | null }[];
+  }> {
+    const def = await this.definition(key);
+    const regions = await this.access.requireRegions(def.module_key, 'view');
+    const { rows: fields } = await this.fieldRows(key);
+    const numeric = fields.filter((f) => !f.derived && (f.field_type === 'number' || f.field_type === 'currency' || f.field_type === 'percentage'));
+    const MAX_TOTALS_COLUMNS = 20;
+    let codes: string[];
+    const raw = oneParam(q, 'columns');
+    if (raw !== undefined) {
+      codes = raw.split(',').map((c) => c.trim()).filter(Boolean);
+      if (codes.length > MAX_TOTALS_COLUMNS) throw problems.validation([{ path: '/columns', code: 'too_many_columns', message: `At most ${MAX_TOTALS_COLUMNS} totals columns.` }]);
+      const seen = new Set<string>();
+      for (const code of codes) {
+        if (seen.has(code)) throw problems.validation([{ path: '/columns', code: 'duplicate_column', message: `Column ${code} is listed twice.` }]);
+        seen.add(code);
+        const field = fields.find((f) => f.code === code);
+        if (!field) throw problems.validation([{ path: '/columns', code: 'unknown_column', message: `Unknown column ${code}.` }]);
+        if (field.derived) throw problems.validation([{ path: '/columns', code: 'derived_column', message: `Column ${code} is derived and has no stored value to total.` }]);
+        if (!numeric.some((f) => f.code === code)) throw problems.validation([{ path: '/columns', code: 'not_numeric', message: `Column ${code} is not numeric.` }]);
+      }
+    } else {
+      codes = numeric.slice(0, MAX_TOTALS_COLUMNS).map((f) => f.code);
+    }
+    const { conds } = await this.recordConds(key, q, regions, { latest: true });
+    const where = Prisma.sql`${Prisma.join(conds, ' AND ')}`;
+    const cnt = await this.db.tx.$queryRaw<{ c: bigint }[]>(Prisma.sql`
+      SELECT count(*) AS c ${REGISTER_JOINS} WHERE ${where}`);
+    const filtered = Number(cnt[0]?.c ?? 0);
+    if (!codes.length) return { key, filtered, columns: [] };
+    const branches = codes.map((code) => Prisma.sql`
+      (SELECT ${code} AS code,
+              count(*) FILTER (WHERE num IS NOT NULL)::int AS "count",
+              COALESCE(sum(num), 0)::text AS sum, avg(num)::text AS avg, min(num)::text AS min, max(num)::text AS max
+         FROM (SELECT CASE WHEN r.data ->> ${code} ~ '^-?[0-9]+([.][0-9]+)?$' THEN (r.data ->> ${code})::numeric END AS num
+                 ${REGISTER_JOINS} WHERE ${where}) t)`);
+    const rows = await this.db.tx.$queryRaw<{ code: string; count: number; sum: string; avg: string | null; min: string | null; max: string | null }[]>(
+      Prisma.join(branches, ' UNION ALL '));
+    const byCode = new Map(rows.map((r) => [r.code, r]));
+    return {
+      key, filtered,
+      columns: codes.map((code) => {
+        const r = byCode.get(code)!;
+        return { code, count: r.count, sum: Number(r.sum), avg: r.avg === null ? null : Number(r.avg), min: r.min === null ? null : Number(r.min), max: r.max === null ? null : Number(r.max) };
+      }),
+    };
   }
 
   async get(auth: AuthContext, key: string, id: string, info?: TransitionInfo): Promise<Record<string, unknown>> {

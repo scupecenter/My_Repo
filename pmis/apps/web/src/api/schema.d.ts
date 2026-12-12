@@ -21046,6 +21046,21 @@ export interface components {
             next_cursor: string | null;
             total?: number;
         };
+        /** @description G3-2 (0.15.10183). The totals of the numeric columns of a register over the permitted, filtered, latest-version records. `filtered` is the count of those records; `columns` holds one entry per totalled column, in the requested (or field) order. */
+        RegisterTotals: {
+            key: string;
+            filtered: number;
+            columns: components["schemas"]["RegisterTotalsColumn"][];
+        };
+        /** @description G3-2 (0.15.10183). The five functions over one numeric column. `count` counts filled numeric values only; `sum` of no values is 0; `avg`, `min` and `max` of no values are null. */
+        RegisterTotalsColumn: {
+            code: string;
+            count: number;
+            sum: number;
+            avg: number | null;
+            min: number | null;
+            max: number | null;
+        };
         VersionedRef: {
             /** Format: uuid */
             id: string;
