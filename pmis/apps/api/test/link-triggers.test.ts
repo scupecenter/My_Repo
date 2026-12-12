@@ -70,8 +70,10 @@ describe('link triggers', () => {
     await db.query('ROLLBACK');
   });
 
-  it('guards the run: pmis_app has EXECUTE but a direct call outside the change trigger is refused', async () => {
-    await db.query('SET ROLE pmis_app');
+  it('guards the run: sham_app has EXECUTE but a direct call outside the change trigger is refused', async () => {
+    // 8856 (role repair) copies pmis_app's grants to sham_app and then revokes them from pmis_app, so the app role
+    // that holds EXECUTE on link_triggers_run_record is sham_app, not pmis_app.
+    await db.query('SET ROLE sham_app');
     try {
       await expect(db.query(`SELECT link_triggers_run_record('00000000-0000-0000-0000-000000000000'::uuid)`)).rejects.toThrow(/trigger context required/);
     } finally {
