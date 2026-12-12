@@ -42,7 +42,7 @@ const graphBody = z.object({
  * only gathers and reports — it activates nothing and stores nothing.
  */
 @Injectable()
-export class EnginesService {
+export class EnginesCatalogueService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
   async catalogue(): Promise<Record<string, unknown>> {
