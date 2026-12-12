@@ -117,6 +117,19 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
+  // ------------------------------------------------------------------ due date escalation (migration 9886)
+  /** GET /settings/due-date-escalation (view on admin.settings) */
+  dueDateEscalation(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT due_date_escalation_json() AS j`);
+  }
+
+  /** PUT /settings/due-date-escalation (If-Match) */
+  setDueDateEscalation(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.one(Prisma.sql`SELECT admin_set_due_date_escalation(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
   // ------------------------------------------------------------------ notification policy
   /** GET /settings/notification-policy (view on admin.settings) */
   policy(): Promise<{ version: number }> {

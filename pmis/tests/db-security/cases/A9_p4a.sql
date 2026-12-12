@@ -76,12 +76,12 @@ UPDATE as_built_type_sources SET item_group = 'CORE' WHERE field_code = 'router_
 -- @end
 
 -- @case P4A-09
--- @title Alice writes the issues and risks projections (health index inputs)
+-- @title Alice writes the issues register rows directly (register writes go through the guarded functions)
 -- @category p4a_feeds
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-UPDATE issues SET status = 'closed' WHERE site_id = '{{SITE_TRI}}';
+UPDATE register_records SET state = 'voided' WHERE register_key = 'issues' AND site_id = '{{SITE_TRI}}';
 -- @end
 
 -- @case P4A-10
