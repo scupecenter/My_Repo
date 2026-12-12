@@ -499,6 +499,10 @@ BEGIN
   ALTER TABLE public.connect_mobile_devices OWNER TO pmis_definer;
   ALTER TABLE public.connect_mobile_push_secrets OWNER TO pmis_definer;
   ALTER TABLE public.connect_mobile_sync_actions OWNER TO pmis_definer;
+  -- mobile_sync_action (owner pmis_definer) marks the actor's own notification read; notifications UPDATE is
+  -- otherwise revoked from the app roles, so the definer gets the one column. The rls_update policy on
+  -- notifications (user_id = app_actor()) still limits it to the actor's own row.
+  GRANT UPDATE (read_at) ON public.notifications TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT SELECT ON public.connect_mobile_devices, public.connect_mobile_sync_actions TO pmis_app;
     REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.connect_mobile_devices, public.connect_mobile_sync_actions FROM pmis_app;
