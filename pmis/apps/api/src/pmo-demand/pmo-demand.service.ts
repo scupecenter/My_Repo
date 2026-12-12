@@ -166,7 +166,8 @@ export class PmoDemandService {
   async withdraw(auth: AuthContext, rawId: string, raw: unknown): Promise<Json> {
     const id = parse(uuidSchema, rawId);
     const b = parse(withdrawSchema, raw ?? {});
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT me_pmo_demand_withdraw(${id}::uuid, ${b.reason ?? null}::text)`);
+    // $executeRaw, not $queryRaw: the door returns void, which Prisma cannot deserialize as a column.
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT me_pmo_demand_withdraw(${id}::uuid, ${b.reason ?? null}::text)`);
     return this.one(auth, id);
   }
 
@@ -183,7 +184,8 @@ export class PmoDemandService {
     await this.access.requireAdmin('settings', 'edit');
     const b = parse(scenarioSchema, raw);
     await this.stepUp.require(auth);
-    const version = parseIfMatch(ifMatch);
+    // If-Match guards an update only; a create has no version yet (428 would refuse every new scenario).
+    const version = b.id ? parseIfMatch(ifMatch) : null;
     const r = await this.db.tx.$queryRaw<{ r: string }[]>(Prisma.sql`
       SELECT admin_save_pmo_funding_scenario(${b.id ?? null}::uuid, ${b.name}::text, ${b.funding_level}::numeric, ${b.note ?? null}::text, ${b.is_active ?? null}::boolean, ${b.reason}::text, ${version}::int) AS r`);
     return this.scenario(auth, r[0]!.r);
