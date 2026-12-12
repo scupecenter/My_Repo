@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
-import { guardedWorkbookSource, inboxToStagedRows, parsePastedRows, runStagedImport, stagedCounts, IMPORT_PROFILES, type StagingImportProfile } from '../src/imports/import-runner';
-import { doorKindOf, EXPORT_KINDS, ExportKindRegistry } from '../src/exports/kinds';
+import { guardedWorkbookSource, inboxToStagedRows, parsePastedRows, runStagedImport, stagedCounts, IMPORT_PROFILES, ImportProfileRegistry, type StagingImportProfile } from '../src/imports/import-runner';
+import { doorKindOf, EXPORT_KINDS, ExportKindRegistry, exportCsvCell } from '../src/exports/kinds';
 import { columnToFieldDef, placeholderErrors, placeholdersIn, renderTemplate, sanitizeHtml, validateAnswers, TEMPLATE_KINDS } from '../src/template-engine/template-engine';
 import { checkAnswers, type FieldForm } from '../src/field-forms/field-forms.service';
 
@@ -126,6 +126,23 @@ describe('remaining consumers migrated in the open carrier', () => {
       { guardFallback: 'The file is not accepted.', repack: () => null },
     )).rejects.toThrow(/not_xlsx|macros_not_allowed/);
     expect(reject).toHaveBeenCalledOnce();
+  });
+
+  it('a carrier import profile registers and reads migrated; the CSV cell guards formulas', () => {
+    const registry = new ImportProfileRegistry();
+    expect(registry.profiles().find((p) => p.key === 'client_setup_migration')?.status).toBe('carrier');
+    registry.register(IMPORT_PROFILES.find((p) => p.key === 'client_setup_migration')!);
+    expect(registry.profiles().find((p) => p.key === 'client_setup_migration')?.status).toBe('migrated');
+    expect(exportCsvCell('=2+2')).toBe("'=2+2");
+    expect(exportCsvCell('@SUM(A1)')).toBe("'@SUM(A1)");
+    expect(exportCsvCell('a,b')).toBe('"a,b"');
+    expect(exportCsvCell(null)).toBe('');
+  });
+
+  it('the sanitizer cannot be reassembled by nesting and refuses svg data URIs', () => {
+    expect(sanitizeHtml('<scr<script>ipt>alert(1)</script>')).not.toContain('<script');
+    expect(sanitizeHtml('<img src="data:image/svg+xml;base64,PHN2Zz4=">')).not.toContain('data:image');
+    expect(sanitizeHtml('<img src="data:image/png;base64,iVBORw0KGgo=">')).toContain('data:image/png');
   });
 
   it('mail placeholders render through the engine and unknown ones stay', () => {

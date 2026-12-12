@@ -22,6 +22,8 @@ storage, rights, region scope and audit rows. Nothing existing is deleted and no
   the engines settings. Inbox alignment (`inboxToStagedRows`): email-in / intake / mailbox messages normalise to
   staged rows with source identity kept; sender verification, rate limits and the target door stay with the caller.
 - Registry read: `GET /engines/import/profiles` (signed-in; keys, EN/AR labels, module, staged, undo, status).
+  A carrier registers its descriptor at module init (`ImportProfileRegistry.register`) and then reads `migrated`,
+  exactly as carrier export kinds register; the client-setup carrier does this in its own PR.
 - Also migrated: register import batches share `openWorkbook` (guard, repack, unreadable explanation) in
   `templates/import.service.ts`; Master import shares `guardedWorkbookSource` in
   `master-import/master-import.service.ts` (its OOXML reader stays); intake submissions validate through the
@@ -47,7 +49,8 @@ storage, rights, region scope and audit rows. Nothing existing is deleted and no
   while the lock is on. The `engines.export.enabled` setting additionally refuses new door starts when off;
   per-feature routes and downloads keep their own rules.
 - Delivery: async jobs keep their handler's storage, expiry purge and owner read; notify-on-done follows the kind
-  flag and the central notifications unit, with the handler's existing mail notice unchanged. Scheduled exports
+  flag and the central notifications unit, with the handler's existing mail notice unchanged. CSV a kind or a
+  carrier report writes goes through the one `exportCsvCell` (quoting + formula-injection guard). Scheduled exports
   keep `export-schedules.service.ts` and start the same kinds.
 - Remaining exact: Report Center export (`report` kind, status `remaining`) registers when its carrier lands —
   its export handoff belongs to package E and is not edited here. Dashboard/daily-plan print sheets on the web
@@ -70,7 +73,10 @@ storage, rights, region scope and audit rows. Nothing existing is deleted and no
 - One answer validator (`validateAnswers`): unknown keys refused, required filled, typed values; field-forms
   wording preserved. Migrated: field forms (`field-forms.service.ts` `checkAnswers`) and the consumers below.
 - Render preview: `POST /engines/templates/render` renders the caller's own body/data, stores nothing, refuses
-  disallowed placeholders; gated by the engines settings.
+  disallowed placeholders; gated by the engines settings. HTML mode is only ever answered sanitized: with
+  `templates.sanitize_html` off the html mode is refused (403), never answered as raw markup. The sanitizer
+  repeats block removal until stable (nested spellings cannot reassemble a tag) and allows `data:image` only
+  for png/jpeg/gif/webp (never svg).
 - Also migrated: intake answer validation (`intake/intake.service.ts`, coercions and plain-text rule preserved),
   mail bodies render through the engine (`mail/mail.service.ts`, unknown placeholders kept), custom-field and
   register-column reads carry the shared `field_def`, record templates carry `template_def`, and the library
@@ -80,7 +86,14 @@ storage, rights, region scope and audit rows. Nothing existing is deleted and no
 
 - Setting `engines` (migration 10900, guarded by trigger): import {enabled, paste_max_rows 1–50000,
   inbox_enabled}, export {enabled, notify_on_done, retention_days 1–90}, templates {enabled, render_preview,
-  sanitize_html}. Defaults keep every engine on, matching migrated behaviour. Change only through
+  sanitize_html}. Defaults keep every engine on, matching migrated behaviour. What each switch actually gates:
+  `import.enabled` refuses template imports in the runner, the paste preview and the email-in inbox;
+  `import.inbox_enabled` refuses email-in; `import.paste_max_rows` caps the paste preview; `export.enabled`
+  refuses new door starts (per-feature routes and finished-job downloads keep their own rules);
+  `templates.enabled` + `render_preview` gate the render preview and `sanitize_html` gates its html mode (above).
+  `export.notify_on_done` / `retention_days` are the door defaults a newly registering kind inherits in its
+  registry entry; a migrated handler keeps its own notice and expiry, which the registry records per kind.
+  Change only through
   `PUT /engines/settings`: System Admin (`settings` edit, no region filter), reason, step-up, If-Match;
   audited `engines_settings_update` with before/after. Read `GET /engines/settings` with ETag and `can_edit`.
 - Rights: no new permission key, role or grant. Registry reads are signed-in only and expose no data. Every
