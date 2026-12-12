@@ -824,7 +824,7 @@ if (( NEED_ADMIN )); then
   printf 'SELECT idm_bootstrap_admin(%s, %s, nullif(%s, %s), nullif(%s, %s), %s);\n' \
     "$(sql_lit "$ADMIN_EMAIL")" "$(sql_lit "$ADMIN_NAME")" "$(sql_lit "$ADMIN_EMP")" "''" "$(sql_lit "$ADMIN_PHONE")" "''" "$(sql_lit "$ADMIN_HASH")" \
     | psql_su -d "$DB_NAME" >/dev/null
-  unset ADMIN_PASSWORD ADMIN_HASH
+  unset ADMIN_HASH   # ADMIN_PASSWORD is dropped after the smoke test below
   echo "Created. Sign in with $ADMIN_EMAIL${ADMIN_EMP:+ or $ADMIN_EMP} and the password you typed."
   echo "Two-factor (TOTP) is off for this account. Nobody turns it on or off for themselves: create a second System Admin, who can turn it on for you in Users & Roles."
   echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $SHAM_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
@@ -1165,6 +1165,16 @@ EOF2
     fi
   fi
 fi
+# ---------------------------------------------------------------- smoke test
+# The main screens and the guarded API routes, from outside through nginx. A failure is a warning: the install itself finished.
+say "Smoke test of the main screens"
+SMOKE_URL="https://127.0.0.1"; [[ $HTTPS_PORT == 443 ]] || SMOKE_URL="https://127.0.0.1:$HTTPS_PORT"
+# With the account created in this run, the signed-in screens are checked too (the password stays in this process only).
+if (( NEED_ADMIN )); then export SMOKE_IDENTIFIER="$ADMIN_EMAIL" SMOKE_PASSWORD="$ADMIN_PASSWORD"; fi
+unset ADMIN_PASSWORD
+bash "$SCRIPT_DIR/smoke-test.sh" "$SMOKE_URL" || warn "The smoke test reported problems (above). Check: journalctl -u sham-api -n 100; then run: bash $SCRIPT_DIR/smoke-test.sh"
+
+unset SMOKE_IDENTIFIER SMOKE_PASSWORD
 
 # ---------------------------------------------------------------- done
 say "Done"
