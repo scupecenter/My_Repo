@@ -50,7 +50,7 @@ function codeInput(b: { code?: string; recovery_code?: string }): CodeInput | nu
 const employeeIdSchema = z.object({ employee_id: z.string().regex(/^[0-9]{4}$/) }).strict();
 const changePasswordSchema =z.object({ current_password: z.string().max(128), new_password: z.string().max(1024) }).strict();
 
-/** Sign-in rate limits (Q168, progressive per address): the numbers are in Settings > Security > Limits (migration 0563); the defaults are 10 failures over 15 minutes, then a wait that doubles from 2 s up to 60 s, and 5 attempts per account. */
+/** Sign-in rate limits (Q168, progressive per address): the numbers are in Settings > Security > Limits (migration 0563); the defaults are 10 failures over 15 minutes, then a wait that doubles from 2 s up to 60 s, and 5 attempts per account. L-1: two-factor attempts carry their own per-account limit (login.two_factor_attempts, 5 by default), independent of the per-address one; its Settings row comes with the limits consolidation migration. */
 export const PASSWORD_CHANGE_LIMIT = 10;
 
 interface LookupRow {
@@ -374,7 +374,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().twoFactorPerUser);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {
@@ -405,7 +405,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().twoFactorPerUser);
     if (userWait) throw problems.rateLimited(userWait);
     const options = await this.asUser(userId, () => this.passkeys.signInOptions(userId), signInCtx(ip, undefined, requestId));
     return { available: options !== null, options };
@@ -417,7 +417,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'two_factor');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().twoFactorPerUser);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const r = await this.passkeys.signInVerify(userId, body.response);
@@ -483,7 +483,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().twoFactorPerUser);
     if (userWait) throw problems.rateLimited(userWait);
     const out = await this.asUser(userId, async () => {
       const rows = await this.db.tx.$queryRaw<{ email: string }[]>`SELECT email FROM users WHERE id = ${userId}::uuid`;
@@ -506,7 +506,7 @@ export class AuthService {
     const ipWait = await this.limiter.hit(`2fa:ip:${ip ?? 'unknown'}`, loginLimits().perIp);
     if (ipWait) throw problems.rateLimited(ipWait);
     const { userId } = await this.pendingOf(pendingToken, 'enrol');
-    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().perIp);
+    const userWait = await this.limiter.hit(`2fa:user:${userId}`, loginLimits().twoFactorPerUser);
     if (userWait) throw problems.rateLimited(userWait);
 
     const out = await this.asUser(userId, async () => {

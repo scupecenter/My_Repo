@@ -24,6 +24,7 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.ip_base_seconds': 2,
   'login.ip_max_seconds': 60,
   'login.identifier_attempts': 5,
+  'login.two_factor_attempts': 5,
   'media.thumbnails_per_minute': 120,
   // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
   'rate.export_per_minute': 10,
@@ -65,7 +66,7 @@ export function resetLimits(): void {
 }
 
 /** The sign-in rate-limit numbers (migration 0563). The longest wait is never shorter than the first wait, whatever is stored. */
-export function loginLimits(): { perIp: number; windowMs: number; baseSeconds: number; maxSeconds: number; perIdentifier: number } {
+export function loginLimits(): { perIp: number; windowMs: number; baseSeconds: number; maxSeconds: number; perIdentifier: number; twoFactorPerUser: number } {
   const base = limit('login.ip_base_seconds');
-  return { perIp: limit('login.ip_attempts'), windowMs: limit('login.ip_window_seconds') * 1000, baseSeconds: base, maxSeconds: Math.max(limit('login.ip_max_seconds'), base), perIdentifier: limit('login.identifier_attempts') };
+  return { perIp: limit('login.ip_attempts'), windowMs: limit('login.ip_window_seconds') * 1000, baseSeconds: base, maxSeconds: Math.max(limit('login.ip_max_seconds'), base), perIdentifier: limit('login.identifier_attempts'), twoFactorPerUser: limit('login.two_factor_attempts') };
 }

@@ -126,7 +126,7 @@ describe('sign-in rate limits (migration 0563)', () => {
     const r = await read(admin);
     const byKey = Object.fromEntries((r.body.items as { key: string; value: number; group: string }[]).map((i) => [i.key, i]));
     expect(['login.ip_attempts', 'login.ip_window_seconds', 'login.ip_base_seconds', 'login.ip_max_seconds', 'login.identifier_attempts'].map((k) => byKey[k]?.value)).toEqual([10, 900, 2, 60, 5]);
-    expect(loginLimits()).toEqual({ perIp: 10, windowMs: 900_000, baseSeconds: 2, maxSeconds: 60, perIdentifier: 5 });
+    expect(loginLimits()).toEqual({ perIp: 10, windowMs: 900_000, baseSeconds: 2, maxSeconds: 60, perIdentifier: 5, twoFactorPerUser: 5 });
     const tag = etag(r);
     expect((await put(admin, { values: { 'login.ip_attempts': 1 }, reason: REASON }, tag)).status).toBe(422);
     expect((await put(admin, { values: { 'login.ip_base_seconds': 30, 'login.ip_max_seconds': 10 }, reason: REASON }, tag)).status).toBe(422);
