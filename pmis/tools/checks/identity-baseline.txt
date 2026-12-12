@@ -1,0 +1,57 @@
+# Identity baseline — every author/committer email in main history at the
+# census recorded in pmis/docs/audits/identity-census.md
+# (main head 490bead900c28ed4e15e866da6043eeb061a09f8, 2026-12-12).
+#
+# Format: <email> <classification>   (# starts a comment)
+# Classifications: owner | known-person | known-agent | unknown
+#
+# Membership is grandfathering, not verification: it records that the identity
+# already exists in history so the check gates only NEW identities. A new
+# identity is added here only in the same change that documents it with
+# evidence in the census document — never to make the check pass alone.
+274085065+scupecenter@users.noreply.com owner
+274085065+scupecenter@users.noreply.github.com owner
+49699333+dependabot[bot]@users.noreply.github.com known-agent
+a@b.c unknown
+a@e.invalid unknown
+agent3@example.invalid unknown
+agent@instinct.com known-agent
+agent@users.noreply.github.com unknown
+ahmed-agent@users.noreply.github.com known-agent
+ahmed@scupecenter.com known-person
+b@x.test unknown
+bot@example.com unknown
+bot@users.noreply.github.com unknown
+build-agent@users.noreply.github.com unknown
+build-worker@local unknown
+build@example.com unknown
+build@example.invalid unknown
+build@gsdn.invalid unknown
+build@users.noreply.github.com unknown
+build@x unknown
+builder8@users.noreply.github.com unknown
+builder@example.invalid unknown
+builder@localhost unknown
+builder@users.noreply.github.com known-agent
+ci@example.invalid unknown
+d@e.invalid unknown
+dev@example.com unknown
+dev@example.invalid unknown
+fix@sham.local unknown
+instinct@example.invalid known-agent
+instinct@users.noreply.github.com known-agent
+merger@example.invalid unknown
+muse@example.com known-agent
+muse@local known-agent
+noreply@anthropic.com known-agent
+noreply@example.invalid known-agent
+noreply@github.com known-agent
+noreply@instinct.invalid known-agent
+noreply@users.noreply.github.com known-person
+pmis@example.invalid unknown
+registers-agent@users.noreply.github.com unknown
+s@x unknown
+scupecenter@gmail.com owner
+scupecenter@users.noreply.github.com owner
+worker@localhost known-agent
+y.gashot@mscit.ly known-person
