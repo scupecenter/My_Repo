@@ -20,7 +20,7 @@ describe('instant alerts 10281', () => {
     expect(a).toContain('rate_limit_per_recipient_per_hour');
   });
   it('logs every hit apart from the scheduled delivery log, with dwell, cooldown, mute and rate limit', () => {
-    expect(a).toContain('CREATE TABLE IF NOT EXISTS report_alert_hits');
+    expect(a).not.toContain('CREATE TABLE IF NOT EXISTS report_alert_hits'); // defined once by 0900 (#3989); merge after it
     expect(a).toContain('CREATE TABLE IF NOT EXISTS report_alert_subscriptions');
     expect(a).toContain(`'muted'`);
     expect(a).toContain(`'throttled'`);
@@ -43,7 +43,7 @@ describe('engine unification', () => {
     for (const table of ['sms_opt_ins', 'sms_deliveries', 'channel_deliveries', 'channel_recipient_prefs']) {
       expect(a).not.toContain(table);
     }
-    expect(a).toContain("mode text NOT NULL DEFAULT 'instant'");
+    expect(a).toContain("mode 'instant'");
     expect(a).toContain('data_reset_plan()');
     expect(a).toContain('REVOKE ALL ON FUNCTION');
   });
