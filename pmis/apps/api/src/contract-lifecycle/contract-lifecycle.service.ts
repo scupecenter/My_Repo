@@ -445,8 +445,10 @@ export class ContractLifecycleService {
     const b = parse(createSchema, raw);
     if (b.start_date && b.end_date && b.end_date < b.start_date) invalid('The end date is before the start date.', '/end_date');
     if (b.renewal_due_date && b.end_date && b.renewal_due_date > b.end_date) invalid('The renewal date is after the end date.', '/renewal_due_date');
-    if (b.site_id && !(await this.resolveSite(b.site_id))) invalid('No site with that id.', '/site_id', 'not_found');
+    // Region first: a site outside the caller's regions is not visible to the existence check either,
+    // and the answer for writing onto it is 403, not a misleading 422.
     await this.checkSiteRegionId(b.site_id ?? null);
+    if (b.site_id && !(await this.resolveSite(b.site_id))) invalid('No site with that id.', '/site_id', 'not_found');
     if (b.contractor_record_id && !(await this.registerRecordExists('contractors', b.contractor_record_id))) {
       invalid('No contractor record with that id.', '/contractor_record_id', 'not_found');
     }
@@ -490,8 +492,8 @@ export class ContractLifecycleService {
       if (extra.length > 0) invalid(`A ${row.state} contract changes only through amendments; only the renewal fields can be edited (${extra.join(', ')}).`, '/state');
     }
     checkIfMatch(ifMatch, row.version);
-    if (b.site_id !== undefined && b.site_id !== null && !(await this.resolveSite(b.site_id))) invalid('No site with that id.', '/site_id', 'not_found');
     if (b.site_id) await this.checkSiteRegionId(b.site_id);
+    if (b.site_id !== undefined && b.site_id !== null && !(await this.resolveSite(b.site_id))) invalid('No site with that id.', '/site_id', 'not_found');
     if (b.contractor_record_id !== undefined && b.contractor_record_id !== null && !(await this.registerRecordExists('contractors', b.contractor_record_id))) {
       invalid('No contractor record with that id.', '/contractor_record_id', 'not_found');
     }
