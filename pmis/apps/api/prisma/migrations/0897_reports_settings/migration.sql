@@ -63,7 +63,7 @@ BEGIN
   END IF;
   FOR k IN SELECT jsonb_object_keys(p_cfg) LOOP
     IF k NOT IN ('logo', 'header_en', 'header_ar', 'formats', 'row_limit', 'hidden', 'retention_days', 'snapshot_retention_days',
-                 'default_recipients_per_team', 'default_format', 'mail_language', 'scope', 'certified_sources') THEN
+                 'default_recipients_per_team', 'default_format', 'mail_language', 'scope', 'certified_sources', 'catalogue_entries') THEN
       errs := errs || jsonb_build_object('path', '/' || left(k, 40), 'code', 'unknown_key', 'message', 'Unknown key.');
     END IF;
   END LOOP;
