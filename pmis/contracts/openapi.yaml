@@ -412,6 +412,7 @@ info:
     - 0.15.600 (2026-11-28): public intake forms (expert suggestion list, owner approval 2026-11-28 13:16 "implement fully"; migration 0730, mirror `db/sql/730_public_intake_forms.sql`). A manager makes a shareable form for one triage-enabled register (Issue Log, Change Control Log) and one site: `GET/POST /intake-forms`, `PATCH/DELETE /intake-forms/{id}`, `POST /intake-forms/{id}/replace-link`, `GET /intake-forms/{id}/submissions`. Outsiders open `GET /public/intake/{token}` and send `POST /public/intake/{token}` without a session. A submission creates the register record as the form owner (the register's own rules, the owner's live rights, the audit and the triage queue apply), and is limited per form, per sender and per address. The link is shown once, stored hashed, refused while the lock `block_public_sharing` is on. Additive.
     - 0.15.640 (2026-11-28): Settings screen of the expiry radar (migration 0760, mirror `db/sql/759_expiry_radar_screen.sql`). `GET` and `PUT /settings/expiry-radar` read and save the existing setting `expiry.radar` (the switch, and for each register the date field and the lead times in days, 1 to 6 times of 1 to 365). The notice job (0360), its recipients and the mail kind are unchanged. Additive.
     - 0.15.584 (2026-11-28): scheduled export, unattended run and mail (Data entry proposal P7(b); migration 0659, mirror `db/sql/658_scheduled_export_mail.sql`). Additive. A schedule (`/exports/schedules`) gains `mail` (the owner gets a text mail, kind `export_ready`, when the export is done or failed, no file attached) and `unattended` (an hourly API job starts it when due, as the owner with `via = job`, rights derived live), and `spec.view` (one register or Master view, the body of `POST /exports/master`). New `GET`/`PUT /exports/unattended`: the system switch `export.unattended` (default OFF; reason, If-Match, audited `export_unattended_update`). No permission change: the export start path and the lock `disable_export` apply unchanged.
+    - 0.15.603 (2026-11-28): planned dates proposed from the predecessors and the work calendars (Data entry proposals A4; migration 0603, mirror `db/sql/603_planned_date_proposals.sql`). `GET /sites/{site_id}/planned-dates` computes, per task of the site, a proposed planned date (latest predecessor date: actual, else planned, else the proposal of that predecessor when the cascade is on, plus the SLA maximum or minimum working days on the calendar of the rule); nothing is stored. `POST /sites/{site_id}/planned-dates/apply` is the engineer's confirmation of chosen tasks (edit on sites in the region, audited per task). `GET/PUT /settings/plan-rules` holds enabled, basis (max or min) and cascade. Additive; `planned_date` is still hand-patchable.
     - 0.15.461 (2026-11-28): the site pack (D5, spec #521; no migration, the reserved 0601 stays unused). Additive. `POST /exports/master` takes `site_pack: { site_id, parts? }` (alone): the job writes a zip with one workbook per part for that site and a README, `kind` = `site_pack`, downloaded with `GET /exports/master/{id}/download` (`application/zip`). Same export lock, same per part and per region export grant, same column rules as the other exports (a hidden site custom field and a column of a part the caller may not export are left out); voided records, project-wide figures and the dismantle part are not in the pack. Start, completion and download are audited with the site id. Settings: no new setting; which columns a register exports is the existing Settings > Registers > columns (`in_export`), and who may export is the export grant of the Matrix.
     - 0.15.457 (2026-11-28): the Tools & Equipment register (C4, spec #517; migration 0597, mirror `db/sql/596_tools_equipment_register.sql`): the tools and equipment of the project, with the custodian (a user column) and the next calibration or inspection due date. Register key and module `tools_equipment` (`RegisterKey`, export parts); site-scoped, several per site, two levels; its Matrix row is empty in the seed (the admin names the holders; no permission is granted); lists EquipmentCategory, EquipmentStatus and EquipmentDueKind; template TPL-TOOLS-EQUIPMENT; one data reset part; the due date `next_due_date` is added to the expiry radar setting (30, 14 and 7 days). No new endpoint. Additive.
     - 0.15.571 (2026-11-28): the data upload validates link fields (L7; migration 0642, mirror `db/sql/641_import_link_validation.sql`). No path or field changes. A link cell that is not an id, or is the id of no record, is now a row error on its own column in the error report: the Procurement link of HLC, Car Dispatcher and Financial Advances, the vehicle and the booking to extend of Car Dispatcher, and the advance to extend of Financial Advances (codes `invalid`, `link_not_found`). An error that a rule of the register raises on the probe record (the links of invoices, issues, quality, change control, dismantle, risks) now keeps its own column and message instead of one generic line under Record ID. Blank cells are not errors. Additive.
@@ -5554,6 +5555,55 @@ paths:
         '412': { $ref: '#/components/responses/PreconditionFailed' }
         '422': { $ref: '#/components/responses/Unprocessable' }
         '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /sites/{site_id}/planned-dates:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    get:
+      tags: [sites]
+      operationId: getSitePlannedDates
+      summary: Proposed planned dates of the tasks of a site, from predecessors and work calendars (0.15.603, A4)
+      description: '0.15.603 (migration 0603). Needs `sites` view in the site''s region (404 otherwise). Computed on read. `reason` explains a task without a proposal: `no_predecessor`, `predecessor_undated`, `no_rule`, `has_actual`, `closed`. Empty `items` when the rules are switched off.'
+      responses:
+        '200':
+          description: The proposals.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PlannedDates' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /sites/{site_id}/planned-dates/apply:
+    parameters:
+      - $ref: '#/components/parameters/SiteId'
+    post:
+      tags: [sites]
+      operationId: applySitePlannedDates
+      summary: Confirm the proposed planned dates of chosen tasks (0.15.603, A4)
+      description: '0.15.603 (migration 0603). Needs `sites` edit in the site''s region (403 `action_forbidden`). Each task takes the proposal current at the time of the call; a task without a proposal or already on it is counted in `skipped`. One audit record per task (`task_planned_date_proposal_applied`).'
+      x-db-path: plan_apply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [task_ids]
+              properties:
+                task_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: Counts.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [applied, skipped]
+                properties:
+                  applied: { type: integer }
+                  skipped: { type: integer }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /sites/{site_id}/applicability:
     parameters:
       - $ref: '#/components/parameters/SiteId'
@@ -10583,6 +10633,53 @@ paths:
                     items:
                       type: array
                       items: {$ref: '#/components/schemas/ReassignmentAlert'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/plan-rules:
+    get:
+      tags: [settings]
+      operationId: getPlanRules
+      summary: Rules of the proposed planned dates (0.15.603, A4)
+      description: '0.15.603 (migration 0603). Every signed-in user. Without a saved value: enabled, basis `max`, cascade true.'
+      responses:
+        '200':
+          description: Setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlanRules'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setPlanRules
+      summary: Set the rules of the proposed planned dates (Administration > Settings > Planned dates)
+      description: '0.15.603 (migration 0603): System Admin or a delegate of `admin.settings` edit for all regions (403), a reason of at least 3 characters and If-Match. Closed body: enabled, basis (`max` or `min`), cascade. Audited (`plan_rules_update`).'
+      x-db-path: admin_save_plan_rules
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [enabled, basis, cascade]
+                additionalProperties: false
+                properties:
+                  enabled: {type: boolean}
+                  basis: {type: string, enum: [max, min]}
+                  cascade: {type: boolean}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PlanRules'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /settings/table-display:
@@ -36253,6 +36350,39 @@ components:
         wrap: { type: boolean }
         zebra: { type: boolean }
         groupbar: { type: boolean, description: '0.15.561 (0652). The count and status distribution bar on the header of each group of a grouped table (My Work). Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
+    PlanRules:
+      type: object
+      required: [enabled, basis, cascade, version]
+      properties:
+        enabled: {type: boolean}
+        basis: {type: string, enum: [max, min]}
+        cascade: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    PlannedDates:
+      type: object
+      required: [rules, items]
+      properties:
+        rules: {$ref: '#/components/schemas/PlanRules'}
+        items:
+          type: array
+          items:
+            type: object
+            required: [task_id, task_code, state, planned_date, proposed_date, slip_days, reason, basis_task_code, basis_kind, working_days, name_en, name_ar]
+            properties:
+              task_id: {type: string, format: uuid}
+              task_code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              state: {type: string}
+              planned_date: {type: [string, 'null'], format: date}
+              proposed_date: {type: [string, 'null'], format: date}
+              slip_days: {type: [integer, 'null'], description: 'Proposed minus planned, in calendar days; null without a planned date.'}
+              reason: {type: [string, 'null'], enum: [no_predecessor, predecessor_undated, no_rule, has_actual, closed, null]}
+              basis_task_code: {type: [string, 'null']}
+              basis_kind: {type: [string, 'null'], enum: [actual, planned, proposed, null]}
+              working_days: {type: [integer, 'null']}
         select_all_max: { type: integer, minimum: 100, maximum: 5000, description: '0.15.852 (0852). The most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it (default 2000).' }
         rangeedit: { type: boolean, description: '0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true).' }
     TableDisplaySetting:

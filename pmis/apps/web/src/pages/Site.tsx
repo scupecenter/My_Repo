@@ -1,4 +1,5 @@
 import { useUiFeatures } from '@/api/uiFeatures';
+import { SitePlannedDates } from '@/components/SitePlannedDates';
 import { MapPinOff } from 'lucide-react';
 import { validCoords } from '@/lib/libya';
 import { LabelPicker } from '@/components/LabelPicker';
@@ -154,6 +155,7 @@ export function Site() {
           </div>
           <SiteSummaryStrip site={s} />
           <SiteGantt site={s} cpm={uiCpm} />
+          <SitePlannedDates siteId={s.id} />
           <SitePendingChanges siteId={s.id} />
           {/* DS-10: identity, edit and details sit in one header row instead of three wide stacked cards (each hides itself when it has nothing to show) */}
           <div className="mt-3 grid items-start gap-3 [grid-template-columns:repeat(auto-fit,minmax(min(100%,20rem),1fr))] [&>section]:mt-0" data-testid="site-header-row">
