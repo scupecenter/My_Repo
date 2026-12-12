@@ -7,6 +7,7 @@ import { problems } from "../common/problem";
 import { isCalendarDate, oneParam } from "../common/query";
 import { DbService } from "../db/db.service";
 import { TaskDetailService } from "../workflow/task-detail.service";
+import { auditTaskStateHistoryCte } from "../logs/audit-read";
 import { TaskViewService, UserRefDto } from "../workflow/task-view.service";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -19,13 +20,10 @@ type Kind = (typeof KINDS)[number];
  * (a task that started open has no row for that). `ids` is a SQL list of task ids as text.
  */
 function visits(ids: Prisma.Sql): Prisma.Sql {
+  // The audit reading itself is the logs read door (logs/audit-read.ts);
+  // this module owns only the visit aggregation above it.
   return Prisma.sql`
-    r AS (
-      SELECT al.entity_id AS task_id, al.id, al.at, al.actor_id,
-        CASE al.after->>'state' WHEN 'open' THEN 'entry' WHEN 'entry' THEN 'entry' WHEN 'rejected' THEN 'entry'
-          WHEN 'in_review' THEN 'review' WHEN 'in_approval' THEN 'approve' ELSE 'other' END AS kind
-      FROM audit_log al WHERE al.entity_type = 'task' AND al.entity_id IN (${ids}) AND (al.after->>'state') IS NOT NULL
-    ), f AS (
+    ${auditTaskStateHistoryCte(ids)}, f AS (
       SELECT r.*, CASE WHEN r.kind IS DISTINCT FROM lag(r.kind) OVER (PARTITION BY r.task_id ORDER BY r.id) THEN 1 ELSE 0 END AS chg FROM r
     ), g AS (
       SELECT f.*, sum(f.chg) OVER (PARTITION BY f.task_id ORDER BY f.id) AS isl FROM f
