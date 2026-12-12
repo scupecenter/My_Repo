@@ -8,9 +8,9 @@ import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * PMO-04 (migration 9647): dated resource allocation by hours or percentages, with skills matching, a request-and-commit workflow,
- * conflict resolution and a simulation that never writes. Region 18 (its own, so parallel suites cannot delete its grants). The capacity plan is set for the suite and put back at the end.
+ * conflict resolution and a simulation that never writes. Region 7 (an existing region, so global region counts stay true). The capacity plan is set for the suite and put back at the end.
  */
-const REGION = 18;
+const REGION = 7;
 const REASON = 'PMO-04 test decision';
 let app: NestExpressApplication;
 let db: PgClient;
@@ -34,7 +34,6 @@ const SETTINGS = { pmo_type: 'controlling', default_mode: 'hours', default_weekl
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (18, 'TEST18', 'Test 18') ON CONFLICT (id) DO NOTHING`);
   const s = await makeSite(db, REGION);
   siteId = s.id;
   admin = await plainAdmin(app, db);
@@ -52,30 +51,9 @@ afterAll(async () => {
   if (allocBefore !== undefined) await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'pmo.allocation'`, [JSON.stringify(allocBefore)]);
   await db.query(`DELETE FROM pmo_allocation_simulation_items WHERE simulation_id IN (SELECT id FROM pmo_allocation_simulations WHERE region_id = ${REGION})`);
   await db.query(`DELETE FROM pmo_allocation_simulations WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM pmo_allocations WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM procurement_records WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM baseline_entries WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM task_instances WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM notifications WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM status_updates WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM watches WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM progress_snapshots WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM site_snapshots WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM task_delay_periods WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM site_drafts WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM daily_plan_rows WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM daily_plans WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM doc_sequences WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM sla_rules WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM warehouse_region_vendors WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM saved_view_region_targets WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM task_cover_decisions WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM delegation_regions WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM role_default_regions WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM user_role_assignments WHERE id IN (SELECT assignment_id FROM user_role_assignment_regions WHERE region_id = ${REGION})`);
-  await db.query(`DELETE FROM region_aliases WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM sites WHERE region_id = ${REGION}`);
-  await db.query(`DELETE FROM regions WHERE id = ${REGION}`);
+  await db.query(`DELETE FROM pmo_allocations WHERE site_id = $1`, [siteId]);
+  await db.query(`DELETE FROM notifications WHERE kind = 'pmo_allocation'`);
+  await db.query(`DELETE FROM sites WHERE id = $1`, [siteId]);
   await db.end();
   await app.close();
 });
