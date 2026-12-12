@@ -336,6 +336,8 @@ import { HealthChecks } from './health/health-checks';
 import { JobRunsService } from './logs/job-runs.service';
 import { ScenarioSettingsController, SiteApplicabilityController } from './scenario/scenario.controller';
 import { ScenarioService } from './scenario/scenario.service';
+import { PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController } from './pmo-demand/pmo-demand.controller';
+import { PmoDemandService } from './pmo-demand/pmo-demand.service';
 import { IntegrityService } from './logs/integrity.service';
 import { HealthController, MailController } from './mail/mail.controller';
 import { MailService } from './mail/mail.service';
@@ -450,6 +452,7 @@ GuestAccessController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
+      PmoDemandSettingsController, PmoDemandsController, PmoFundingScenariosController, // PMO-02 (9612)
       MailController, HealthController,
       ListCataloguesController,
       MasterImportController, TemplateMappingController,
@@ -536,6 +539,7 @@ GuestAccessService,
       DuplicateRowsSettingsService,
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
+      PmoDemandService, // PMO-02 (9612)
       ListCataloguesService,
       // P8 mails (MailPort) go through P9's mail outbox
       { provide: MailPort, useClass: OutboxMail },

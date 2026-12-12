@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9612 (2026-12-12): PMO-02, demand intake, weighted scoring, funding decisions and funding scenarios (migration 9612, mirror `db/sql/9612_pmo_demand_intake_scoring.sql`). Additive. Tables `pmo_demands`, `pmo_demand_scores`, `pmo_funding_scenarios` (RLS, no policy; SECURITY DEFINER doors, owner pmis_definer). Any signed-in user submits a project demand for a site (`POST /pmo-demands`, code `PMO-D-0001` and up) and withdraws an own demand while submitted or scored; the full list needs `admin.settings` view, `mine=1` lists the caller's own. Scoring and deciding are System Admin doors (step-up, reason, If-Match, audited): one score of 0 to 5 per criterion in force, weights from settings adding to 100, the weighted total stored with the weight in force; accept needs a score and funding within the requested amount and the cumulative funding ceiling when one is set, the requester never decides an own demand, and the requester is notified. Funding scenarios are named what-if levels whose allocation is computed on read (accepted = committed, then scored demands in total-score order until the level runs out; a scenario never moves money). Settings `GET`/`PUT /settings/pmo-demand` (key `pmo.demand`: scoring criteria and weights, funding ceiling). CG-07: the PMO type is read live from the `pmo.type` setting (PMO-13) whenever that row exists and a save carrying a different type is refused; the type gates nothing, every feature and setting stays available under every type. Accepting a demand creates no project here: the demand links an existing site, and the project object with the demand-to-project conversion belongs to the foundation and pipeline bundles.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
@@ -703,6 +704,8 @@ tags:
     description: "Personal templates of register records: saved field values that fill a new form (0.15.621)."
   - name: saved-views
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
+  - name: pmo
+    description: "PMO demand intake, scoring, funding decisions and funding scenarios (PMO-02, 0.15.9612)."
 
 paths:
   /settings/integrations/external:
@@ -29198,6 +29201,283 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo-demand:
+    get:
+      tags: [settings]
+      operationId: getPmoDemandSettings
+      summary: The PMO demand intake and scoring settings (PMO-02)
+      description: |
+        0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). The scoring criteria with their weights
+        (adding to 100), the funding ceiling (null = no ceiling) and the PMO type read live from the `pmo.type`
+        setting (PMO-13) whenever that row exists; the stored `pmo.demand` value is only the fallback until then.
+        The type gates nothing: every feature and every setting stays available under every type. Read only.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemandSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: savePmoDemandSettings
+      summary: Save the PMO demand settings (step-up, reason, If-Match, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match. The criteria weights
+        must add to 100 (422 `validation_failed` otherwise). A `pmo_type` different from the live `pmo.type`
+        setting is refused: the type lives in the PMO type settings (PMO-13) and is switched there. One audit row
+        `pmo_settings_update`.
+      x-step-up: true
+      x-db-path: admin_save_pmo_settings
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandSettingsInput' }
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: { $ref: '#/components/headers/ETag' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemandSettings' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo-demands:
+    get:
+      tags: [pmo]
+      operationId: listPmoDemands
+      summary: List project demands (PMO-02)
+      description: |
+        0.15.9612. The full list needs `admin.settings` view (403 `action_forbidden`); `mine=1` lists the caller's
+        own demands for any signed-in user. `status` filters to submitted, scored, accepted, deferred, rejected or
+        withdrawn. Newest first.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [submitted, scored, accepted, deferred, rejected, withdrawn] } }
+        - { name: mine, in: query, required: false, schema: { type: string, enum: ['1'] }, description: '1 = only the caller''s own demands.' }
+      responses:
+        '200':
+          description: The demands.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PmoDemand' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [pmo]
+      operationId: submitPmoDemand
+      summary: Submit a project demand for a site (PMO-02)
+      description: |
+        0.15.9612. Any signed-in user. The demand links an existing site (the project/site structure; there is no
+        projects table yet) and the requester, and gets a code `PMO-D-0001` and up. Audited
+        `pmo_demand_submitted`.
+      x-db-path: me_pmo_demand_submit
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandInput' }
+      responses:
+        '201':
+          description: Submitted.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo-demands/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoDemand
+      summary: One project demand with its per-criterion scores (PMO-02)
+      description: |
+        0.15.9612. `admin.settings` view sees every demand; anyone else sees only an own demand (404 otherwise).
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The demand.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /pmo-demands/{id}/score:
+    post:
+      tags: [pmo]
+      operationId: scorePmoDemand
+      summary: Score a demand against the criteria in force (step-up, reason, If-Match, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match. One score of 0 to 5
+        per criterion in force, all of them; the weighted total (0 to 5) is stored with the weight in force when
+        scored. A submitted demand becomes scored; a scored demand may be re-scored while undecided. One audit row
+        `pmo_demand_scored`.
+      x-step-up: true
+      x-db-path: pmo_demand_score
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandScoreInput' }
+      responses:
+        '200':
+          description: Scored.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo-demands/{id}/decide:
+    post:
+      tags: [pmo]
+      operationId: decidePmoDemand
+      summary: Accept, defer or reject a demand (step-up, reason, If-Match, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason, If-Match; the requester may
+        not decide an own demand. Accept needs a scored demand and a funding amount within the requested amount,
+        and the cumulative accepted funding may not exceed the funding ceiling when one is set; defer and reject
+        carry no funding. A governance/quorum decision attaches by `governance_decision_id` when one exists
+        (`decision_source` `governance_quorum`, otherwise `pmo_direct`). The requester is notified in-app. One
+        audit row `pmo_demand_decided`. Acceptance creates no project here: the demand links an existing site, and
+        the demand-to-project conversion belongs to the pipeline bundle.
+      x-step-up: true
+      x-db-path: pmo_demand_decide
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandDecideInput' }
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo-demands/{id}/withdraw:
+    post:
+      tags: [pmo]
+      operationId: withdrawPmoDemand
+      summary: Withdraw an own demand (PMO-02)
+      description: |
+        0.15.9612. The requester withdraws an own demand that is still submitted or scored. Audited
+        `pmo_demand_withdrawn`.
+      x-db-path: me_pmo_demand_withdraw
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoDemandWithdrawInput' }
+      responses:
+        '200':
+          description: Withdrawn.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoDemand' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /pmo-funding-scenarios:
+    get:
+      tags: [pmo]
+      operationId: listPmoFundingScenarios
+      summary: List funding scenarios (PMO-02)
+      description: '0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). Newest first.'
+      responses:
+        '200':
+          description: The scenarios.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/PmoFundingScenario' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      tags: [pmo]
+      operationId: savePmoFundingScenario
+      summary: Create or update a funding scenario (step-up, reason, If-Match on update, audited)
+      description: |
+        0.15.9612. System Admin (403 `action_forbidden` otherwise), step-up, reason; the name is unique. A scenario
+        is a named what-if funding level; it never moves money. Audited `pmo_funding_scenario_created` /
+        `pmo_funding_scenario_updated`.
+      x-step-up: true
+      x-db-path: admin_save_pmo_funding_scenario
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/PmoFundingScenarioInput' }
+      responses:
+        '200':
+          description: Saved, with its computed allocation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoScenarioAllocation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+        '428': { $ref: '#/components/responses/PreconditionRequired' }
+  /pmo-funding-scenarios/{id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoFundingScenario
+      summary: One funding scenario with its computed allocation (PMO-02)
+      description: |
+        0.15.9612. Needs `admin.settings` view (403 `action_forbidden`). The allocation is computed on read:
+        accepted demands are committed funding, then scored demands are taken in total-score order until the level
+        runs out. Each line carries its site, region and the crew count of the region from the capacity plan.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The scenario and its allocation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/PmoScenarioAllocation' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
 components:
   securitySchemes:
     cookieAuth:
@@ -45439,3 +45719,170 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+    PmoScoringCriterion:
+      type: object
+      additionalProperties: false
+      required: [code, label_en, weight]
+      description: '0.15.9612 (PMO-02). One scoring criterion; the weights of all criteria add to 100.'
+      properties:
+        code: { type: string, pattern: '^[a-z][a-z0-9_]{1,40}$' }
+        label_en: { type: string, minLength: 1, maxLength: 80 }
+        label_ar: { type: [string, 'null'], maxLength: 80 }
+        weight: { type: integer, minimum: 1, maximum: 100 }
+    PmoDemandSettings:
+      type: object
+      required: [pmo_type, scoring_criteria, funding_ceiling, version]
+      description: '0.15.9612 (PMO-02). `pmo_type` is read live from the `pmo.type` setting (PMO-13) whenever that row exists.'
+      properties:
+        pmo_type: { type: string, enum: [supportive, controlling, directive, strategic] }
+        scoring_criteria: { type: array, minItems: 1, maxItems: 12, items: { $ref: '#/components/schemas/PmoScoringCriterion' } }
+        funding_ceiling: { type: [number, 'null'], minimum: 0, description: 'Null = no ceiling.' }
+        version: { type: integer }
+    PmoDemandSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [pmo_type, scoring_criteria, funding_ceiling, reason]
+      properties:
+        pmo_type: { type: string, enum: [supportive, controlling, directive, strategic], description: 'Must equal the live `pmo.type` setting when that row exists; switch the type in the PMO type settings.' }
+        scoring_criteria: { type: array, minItems: 1, maxItems: 12, items: { $ref: '#/components/schemas/PmoScoringCriterion' } }
+        funding_ceiling: { type: [number, 'null'], minimum: 0 }
+        reason: { $ref: '#/components/schemas/Reason' }
+    PmoDemandScore:
+      type: object
+      required: [criterion_code, label_en, label_ar, weight, score, scored_by, scorer_name, scored_at]
+      description: '0.15.9612 (PMO-02). One criterion score, with the weight in force when scored.'
+      properties:
+        criterion_code: { type: string }
+        label_en: { type: string }
+        label_ar: { type: [string, 'null'] }
+        weight: { type: integer }
+        score: { type: integer, minimum: 0, maximum: 5 }
+        scored_by: { type: string, format: uuid }
+        scorer_name: { type: string }
+        scored_at: { type: string, format: date-time }
+    PmoDemand:
+      type: object
+      required: [id, code, title, description, site_id, site_name, region_id, requested_by, requester_name, requested_amount, status, total_score, scored_at, decided_by, decider_name, decided_at, decision_reason, decision_source, governance_decision_id, funding_amount, created_at, updated_at, row_version]
+      description: '0.15.9612 (PMO-02). A project demand for a site. `scores` is present on the single-demand read.'
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, description: 'PMO-D-0001 and up.' }
+        title: { type: string }
+        description: { type: [string, 'null'] }
+        site_id: { type: string, format: uuid }
+        site_name: { type: string }
+        region_id: { type: integer }
+        requested_by: { type: string, format: uuid }
+        requester_name: { type: string }
+        requested_amount: { type: number }
+        status: { type: string, enum: [submitted, scored, accepted, deferred, rejected, withdrawn] }
+        total_score: { type: [number, 'null'], minimum: 0, maximum: 5 }
+        scored_at: { type: [string, 'null'], format: date-time }
+        decided_by: { type: [string, 'null'], format: uuid }
+        decider_name: { type: [string, 'null'] }
+        decided_at: { type: [string, 'null'], format: date-time }
+        decision_reason: { type: [string, 'null'] }
+        decision_source: { type: string, enum: [pmo_direct, governance_quorum] }
+        governance_decision_id: { type: [string, 'null'], format: uuid }
+        funding_amount: { type: [number, 'null'], description: 'Set exactly when the demand is accepted.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        row_version: { type: integer }
+        scores: { type: array, items: { $ref: '#/components/schemas/PmoDemandScore' } }
+    PmoDemandInput:
+      type: object
+      additionalProperties: false
+      required: [title, site_id, requested_amount]
+      properties:
+        title: { type: string, minLength: 3, maxLength: 200 }
+        description: { type: [string, 'null'], maxLength: 4000 }
+        site_id: { type: string, format: uuid }
+        requested_amount: { type: number, exclusiveMinimum: 0 }
+    PmoDemandScoreInput:
+      type: object
+      additionalProperties: false
+      required: [scores, reason]
+      properties:
+        scores:
+          type: array
+          minItems: 1
+          maxItems: 12
+          description: 'One score per criterion in force, all of them, each once.'
+          items:
+            type: object
+            additionalProperties: false
+            required: [criterion_code, score]
+            properties:
+              criterion_code: { type: string, pattern: '^[a-z][a-z0-9_]{1,40}$' }
+              score: { type: integer, minimum: 0, maximum: 5 }
+        reason: { $ref: '#/components/schemas/Reason' }
+    PmoDemandDecideInput:
+      type: object
+      additionalProperties: false
+      required: [decision, reason]
+      properties:
+        decision: { type: string, enum: [accept, defer, reject] }
+        funding_amount: { type: [number, 'null'], minimum: 0, description: 'Required on accept, within the requested amount; absent or 0 on defer/reject.' }
+        reason: { $ref: '#/components/schemas/Reason' }
+        governance_decision_id: { type: [string, 'null'], format: uuid }
+    PmoDemandWithdrawInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: { type: string, maxLength: 1000 }
+    PmoFundingScenario:
+      type: object
+      required: [id, name, funding_level, note, is_active, created_by, creator_name, created_at, updated_at, row_version]
+      description: '0.15.9612 (PMO-02). A named what-if funding level; it never moves money.'
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        funding_level: { type: number }
+        note: { type: [string, 'null'] }
+        is_active: { type: boolean }
+        created_by: { type: string, format: uuid }
+        creator_name: { type: string }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        row_version: { type: integer }
+    PmoFundingScenarioInput:
+      type: object
+      additionalProperties: false
+      required: [name, funding_level, reason]
+      properties:
+        id: { type: [string, 'null'], format: uuid, description: 'Absent or null creates; present updates (If-Match required).' }
+        name: { type: string, minLength: 3, maxLength: 120 }
+        funding_level: { type: number, exclusiveMinimum: 0 }
+        note: { type: [string, 'null'], maxLength: 1000 }
+        is_active: { type: boolean }
+        reason: { $ref: '#/components/schemas/Reason' }
+    PmoScenarioLine:
+      type: object
+      required: [id, code, title, site_id, site_name, region_id, crews_in_region, requested_amount, status, total_score, funding_amount, included, committed]
+      description: '0.15.9612 (PMO-02). One demand in a scenario allocation, computed on read.'
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string }
+        title: { type: string }
+        site_id: { type: string, format: uuid }
+        site_name: { type: string }
+        region_id: { type: integer }
+        crews_in_region: { type: [integer, 'null'], description: 'Crew count of the region from the capacity plan.' }
+        requested_amount: { type: number }
+        status: { type: string, enum: [submitted, scored, accepted, deferred, rejected, withdrawn] }
+        total_score: { type: [number, 'null'] }
+        funding_amount: { type: [number, 'null'] }
+        included: { type: boolean }
+        committed: { type: boolean, description: 'True for accepted demands (committed funding).' }
+    PmoScenarioAllocation:
+      type: object
+      required: [id, name, funding_level, note, is_active, remaining, lines]
+      description: '0.15.9612 (PMO-02). A funding scenario with its allocation computed on read.'
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        funding_level: { type: number }
+        note: { type: [string, 'null'] }
+        is_active: { type: boolean }
+        remaining: { type: number }
+        lines: { type: array, items: { $ref: '#/components/schemas/PmoScenarioLine' } }

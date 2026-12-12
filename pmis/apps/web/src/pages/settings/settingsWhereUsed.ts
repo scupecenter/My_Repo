@@ -108,6 +108,8 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
 
   'screens/capacity': { en: 'The crews, their skills and the person-days each task needs, used by the capacity planning screen to compare planned work with what the crews can give. Tasks without an effort entry add no load.', ar: 'الفرق ومهاراتها وأيام العمل التي تحتاجها كل مهمة، وتستخدمها شاشة تخطيط القدرة للمقارنة بين العمل المخطط وما تستطيع الفرق تقديمه. المهام دون تقدير جهد لا تضيف أي حمل.' },
 
+  'screens/pmo-demand': { en: 'The PMO demand intake and scoring: the PMO type, the scoring criteria and weights, the funding ceiling, and the funding scenarios, used by the PMO demands screen for intake, scoring and decisions. System administrators only.', ar: 'استقبال طلبات مكتب إدارة المشاريع وتقييمها: نوع مكتب إدارة المشاريع ومعايير التقييم وأوزانها وسقف التمويل وسيناريوهات التمويل، وتستخدمها شاشة طلبات مكتب إدارة المشاريع للاستقبال والتقييم والقرارات. لمديري النظام فقط.' },
+
   'screens/time-tracking': { en: 'The weekly timesheet in My Work: hours per task and day, an optional timer, submit for the week. Off by default; the daily maximum, week start and note rule are set here. Nothing changes for anyone while it is off.', ar: 'سجل الساعات الأسبوعي في عملي: ساعات لكل مهمة ولكل يوم، ومؤقت اختياري، وإرسال الأسبوع. متوقف افتراضيًا؛ يُضبط هنا الحد الأقصى اليومي وبداية الأسبوع وشرط الملاحظة. لا يتغير شيء لأي شخص ما دام متوقفًا.' },
 
   'screens/map': { en: 'The site map: base layer, colours and pins, on the dashboard and the sites screen.', ar: 'خريطة المواقع: الطبقة الأساسية والألوان والدبابيس في لوحة المعلومات وشاشة المواقع.', to: '/dashboard' },

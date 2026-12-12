@@ -1230,6 +1230,18 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // PMO-02 (migration 9612): demand intake and scoring, funding scenarios.
+  ['get', '/pmo-demands'],
+  ['get', '/pmo-demands/:x'],
+  ['get', '/pmo-funding-scenarios'],
+  ['get', '/pmo-funding-scenarios/:x'],
+  ['get', '/settings/pmo-demand'],
+  ['post', '/pmo-demands'],
+  ['post', '/pmo-demands/:x/decide'],
+  ['post', '/pmo-demands/:x/score'],
+  ['post', '/pmo-demands/:x/withdraw'],
+  ['post', '/pmo-funding-scenarios'],
+  ['put', '/settings/pmo-demand'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
