@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
 import { beginAs, startApp } from './helpers';
 import { G } from './reg-helpers';
-import { Actor, actor } from './wf-helpers';
+import { Actor, actor, makeSite } from './wf-helpers';
 
 /** AI features (contract 0.15.1661 door, citations spec): POST /ai/draft-text reads one site the caller can see, answers through the fake model, cites the site; the door refuses a hidden site, a switched-off feature and a user without the ai right. The suite puts the setting back at the end. */
 let app: NestExpressApplication;
@@ -22,7 +22,7 @@ beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AIF as string });
   db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AIF });
   await db.connect();
-  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
+  aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: null, modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   server = createServer((req, res) => {
     req.resume();
@@ -35,8 +35,8 @@ beforeAll(async () => {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
   const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, draft_text: true, summarize: true, nl_search: true, data_quality: true, doc_reading: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
-  const rows = await q<{ id: string; site_code: string; name: string }>(db, `SELECT id, site_code, name FROM sites WHERE region_id = 5 ORDER BY site_code LIMIT 1`);
-  site = rows[0]!;
+  const made = await makeSite(db, 5);
+  site = { id: made.id, site_code: made.code, name: `Site ${made.code}` };
 });
 afterAll(async () => {
   await db.query(`DELETE FROM ai_calls`).catch(() => undefined);
