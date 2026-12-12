@@ -9407,7 +9407,14 @@
     "open_register": "Open the register",
     "remove": "Remove schedule",
     "add": "Add schedule",
-    "save_title": "Save the schedules"
+    "save_title": "Save the schedules",
+    "unit_day": "days",
+    "unit_quarter": "quarters",
+    "unit_year": "years",
+    "repeat": "Repeat this record",
+    "repeat_name": "Repeat of {{name}}",
+    "repeat_note": "Prefilled from the record. Review it, then save with a reason. Nothing is created until a person presses Create draft.",
+    "repeat_missing": "The record could not be read, so nothing was prefilled."
   },
   "fmt": {
     "title": "Formatting rules",

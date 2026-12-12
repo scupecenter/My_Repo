@@ -725,9 +725,9 @@ const MATRIX_COVERAGE = {
 };
 
 /** Preventive-maintenance schedules (contract 0.15.161): the list in memory; "Create draft" only moves the next due date (the mock saves no record). */
-type MockPm = { id: string; name_en: string; name_ar?: string | null; register_key: string; site_id?: string | null; record_type?: string | null; data: Record<string, unknown>; every: number; unit: 'week' | 'month'; next_due: string; active?: boolean; last_generated_at?: string; last_record_id?: string };
+type MockPm = { id: string; name_en: string; name_ar?: string | null; register_key: string; site_id?: string | null; record_type?: string | null; data: Record<string, unknown>; every: number; unit: 'day' | 'week' | 'month' | 'quarter' | 'year'; next_due: string; active?: boolean; last_generated_at?: string; last_record_id?: string };
 let pmState = { version: 0, schedules: [] as MockPm[], updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string } };
-const PM_CATALOGUE = { registers: [{ key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', site_scoped: false }], units: ['week', 'month'] };
+const PM_CATALOGUE = { registers: [{ key: 'procurement', name_en: 'Procurement', name_ar: 'المشتريات', site_scoped: false }], units: ['day', 'week', 'month', 'quarter', 'year'] };
 const pmView = () => ({ ...pmState, today: tripoliToday(), catalogue: PM_CATALOGUE });
 
 const DR = { default: 'first' as 'first' | 'last', registers: {} as Record<string, 'first' | 'last'>, version: 1, updated_at: null as string | null };
@@ -943,7 +943,7 @@ export const settingsHandlers = [
     const today = tripoliToday();
     if (x.active === false || x.next_due > today) return problem(409, 'invalid_transition', 'This schedule is not due.');
     let d = new Date(`${x.next_due}T00:00:00Z`);
-    while (d.toISOString().slice(0, 10) <= today) { if (x.unit === 'week') d = new Date(d.getTime() + 7 * x.every * 86400000); else d.setUTCMonth(d.getUTCMonth() + x.every); }
+    while (d.toISOString().slice(0, 10) <= today) { if (x.unit === 'day') d = new Date(d.getTime() + x.every * 86400000); else if (x.unit === 'week') d = new Date(d.getTime() + 7 * x.every * 86400000); else if (x.unit === 'year') d.setUTCFullYear(d.getUTCFullYear() + x.every); else d.setUTCMonth(d.getUTCMonth() + (x.unit === 'quarter' ? 3 : 1) * x.every); }
     x.next_due = d.toISOString().slice(0, 10); x.last_generated_at = new Date().toISOString(); x.last_record_id = crypto.randomUUID();
     pmState = { ...pmState, version: pmState.version + 1 };
     return HttpResponse.json({ record_id: x.last_record_id, register_key: x.register_key, next_due: x.next_due }, { status: 201 });

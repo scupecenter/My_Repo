@@ -8882,7 +8882,7 @@ export interface paths {
         };
         /**
          * The preventive-maintenance schedules the caller may see (0.15.161)
-         * @description 0.15.161. Schedules kept in the settings table as `pm.schedules`. A schedule says: every `every` weeks or months create a DRAFT record in register `register_key`
+         * @description 0.15.161. Schedules kept in the settings table as `pm.schedules`. A schedule says: every `every` days, weeks, months, quarters or years create a DRAFT record in register `register_key`
          *     (for `site_id`, with the field values in `data`). `next_due` is the next date a draft is due; `today` is the calendar day of the system. A schedule never creates
          *     anything by itself. A caller sees the schedules of the registers the caller may view; an administrator with `admin.settings` edit sees all of them.
          */
@@ -20152,8 +20152,11 @@ export interface components {
                 [key: string]: unknown;
             };
             every: number;
-            /** @enum {string} */
-            unit: "week" | "month";
+            /**
+             * @description 0.15.953: day, quarter and year join week and month.
+             * @enum {string}
+             */
+            unit: "day" | "week" | "month" | "quarter" | "year";
             /** Format: date */
             next_due: string;
             active?: boolean;

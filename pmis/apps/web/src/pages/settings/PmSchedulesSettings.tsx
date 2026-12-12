@@ -1,18 +1,18 @@
 import { Plus, Trash2 } from "lucide-react";
 import { UnsavedGuard } from '@/lib/unsavedGuard';
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { Link } from "react-router-dom";
-import { useRegisterDefs } from "@/api/registers";
+import { Link, useSearchParams } from "react-router-dom";
+import { useRegisterDefs, useRegisterRecord } from "@/api/registers";
 import { useSite } from "@/api/sites";
-import { dueSchedules, scheduleId, useGeneratePmDraft, usePmSchedules, useSetPmSchedules, type PmScheduleInput } from "@/api/pmSchedules";
+import { dueSchedules, repeatFromRecord, scheduleId, useGeneratePmDraft, usePmSchedules, useSetPmSchedules, type PmScheduleInput } from "@/api/pmSchedules";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { fieldLabel, SitePicker } from "@/components/RegisterFields";
 import { QueryFallback } from "@/components/States";
 import { useToast } from "@/components/Toast";
 import { DateInput } from '@/components/DateInput';
 
-const UNITS = ["week", "month"] as const;
+const UNITS = ["day", "week", "month", "quarter", "year"] as const;
 /** Field types a schedule can pre-fill as plain text. */
 const FILLABLE = ["text", "number", "date", "list", "yes_no"];
 
@@ -26,6 +26,8 @@ function SiteCell({ id, onChange }: { id: string | null | undefined; onChange: (
  * Settings, Screens, Preventive maintenance (contract 0.15.161). A schedule says: every N weeks or months a draft record is due in a register (for a site,
  * with the field values below). Nothing is created by a timer: a person who may create records in that register presses "Create draft" (here, or on the
  * register's own screen), the draft is saved as that person and goes through the normal review and approval. Needs admin.settings edit and a reason.
+ * R2-8: the units are days, weeks, months, quarters and years, and `?from=<register>:<record id>` (the "Repeat this record" button of a record) opens a new
+ * schedule prefilled from that record, as an unsaved draft the admin reviews and saves like any other row.
  */
 export function PmSchedulesSettings() {
   const { t, i18n } = useTranslation();
@@ -34,8 +36,22 @@ export function PmSchedulesSettings() {
   const defs = useRegisterDefs();
   const set = useSetPmSchedules();
   const gen = useGeneratePmDraft();
-  const [draft, setDraft] = useState<PmScheduleInput[] | null>(null);
+  const [edited, setEdited] = useState<PmScheduleInput[] | null>(null);
   const [open, setOpen] = useState(false);
+  const [sp, setSp] = useSearchParams();
+  const from = /^([a-z][a-z_]{1,30}):([0-9a-f-]{36})$/i.exec(sp.get("from") ?? "");
+  const src = useRegisterRecord(from?.[1] ?? "", from?.[2] ?? null);
+  const srcDef = defs.data?.find((d) => d.register_key === from?.[1]);
+  // "Repeat this record": the prefilled row is the starting point of the edit until the admin saves or discards it.
+  const seeded = useMemo(() => {
+    if (!from || !q.data || !src.data || !srcDef) return null;
+    const rows0: PmScheduleInput[] = q.data.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }));
+    const regLabel = (i18n.language.startsWith("ar") && q.data.catalogue.registers.find((x) => x.key === srcDef.register_key)?.name_ar) || srcDef.name_en;
+    return [...rows0, repeatFromRecord(srcDef, src.data, rows0.map((g) => g.id), q.data.today, t("pm.repeat_name", { name: `${src.data.site_code ?? ""} ${regLabel}`.trim() }))];
+  }, [from, q.data, src.data, srcDef, i18n.language, t]);
+  const draft = edited ?? seeded;
+  const setDraft = setEdited;
+  const leave = () => { setEdited(null); if (from) setSp((p) => { const n = new URLSearchParams(p); n.delete("from"); return n; }, { replace: true }); };
   if (!q.data) return <section className="card p-4" data-testid="page-pm-settings"><QueryFallback queries={[q]} testid="pm-settings-loading" /></section>;
   const s = q.data;
   const rows: PmScheduleInput[] = draft ?? s.schedules.map(({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }) => ({ id, name_en, name_ar, register_key, site_id, record_type, data, every, unit, next_due, active }));
@@ -53,6 +69,8 @@ export function PmSchedulesSettings() {
     <section className="card space-y-4 p-4" data-testid="page-pm-settings">
       <h2 className="font-bold">{t("pm.settings_title")}</h2>
       <p className="text-sm text-mute">{t("pm.settings_note")}</p>
+      {from && src.isError && <p className="text-sm text-late" role="alert" data-testid="pm-repeat-missing">{t("pm.repeat_missing")}</p>}
+      {seeded && draft === seeded && <p className="text-xs text-mute" data-testid="pm-repeat-note">{t("pm.repeat_note")}</p>}
       <p className="mono text-xs text-mute" data-testid="pm-version">
         {t("scopeMatch.version", { version: s.version })}
         {draft && <span className="chip ms-2">{t("scopeMatch.unsaved")}</span>}
@@ -121,12 +139,12 @@ export function PmSchedulesSettings() {
       <div className="flex flex-wrap gap-2">
         <button className="btn" data-testid="pm-add" disabled={rows.length >= 100 || s.catalogue.registers.length === 0} onClick={add}><Plus size={16} aria-hidden="true" /> {t("pm.add")}</button>
         <button className="btn btn-accent" data-testid="pm-save" disabled={!draft || invalid} onClick={() => setOpen(true)}>{t("common.save")}</button>
-        {draft && <button className="btn" data-testid="pm-discard" onClick={() => setDraft(null)}>{t("common.cancel")}</button>}
+        {draft && <button className="btn" data-testid="pm-discard" onClick={leave}>{t("common.cancel")}</button>}
       </div>
-      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={!!draft} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } }, { onSuccess: () => { leave(); res(true); }, onError: () => res(false) }))} />
       <FormDialog inline open={open} onClose={() => setOpen(false)} title={t("pm.save_title")} testid="pm-save-dialog" busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
         onSubmit={(reason) => set.mutate({ version: s.version, body: { schedules: rows.map((g) => ({ ...g, name_en: g.name_en.trim(), name_ar: g.name_ar?.trim() || null })), reason } },
-          { onSuccess: () => { setDraft(null); setOpen(false); toast(t("settings.audited")); } })} />
+          { onSuccess: () => { leave(); setOpen(false); toast(t("settings.audited")); } })} />
     </section>
   );
 }
