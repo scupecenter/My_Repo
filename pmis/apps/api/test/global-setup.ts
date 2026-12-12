@@ -347,6 +347,13 @@ async function setupInner(): Promise<() => Promise<void>> {
   // (the rate-limiter-db reds of 2026-12-08; nine suites call the reset on the shared database). It shares no database.
   const rl = `${dbName}_rl`;
   const rlDb = await buildDatabase(adminUrl, rl, appPassword);
+  // The audit-retention database (migrations 1844/1845): the suite advances purged_through, seals backdated audit rows,
+  // changes the retention and runs the purge; on the shared database parallel suites seal younger audit rows into the
+  // expired prefix (the append-only guard then refuses the purge) and rotate the session-context key mid-test.
+  const audret = `${dbName}_audret`;
+  const audretDb = await buildDatabase(adminUrl, audret, appPassword);
+  process.env.TEST_DATABASE_URL_AUDRET = audretDb.appUrl;
+  process.env.TEST_SUPER_URL_AUDRET = audretDb.superUrl;
   process.env.TEST_DATABASE_URL_RL = rlDb.appUrl;
   process.env.TEST_SUPER_URL_RL = rlDb.superUrl;
   process.env.TEST_DATABASE_URL = main.appUrl;
@@ -411,6 +418,7 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
     await a.end();
   };
 }

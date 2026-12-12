@@ -311,11 +311,11 @@ describe('hybrid mode list', () => {
       'PATCH /me/preferences', 'POST /me/password', 'POST /me/email-change', 'DELETE /me/email-change', 'POST /me/two-factor/enrol/start',
       'POST /me/two-factor/enrol/confirm', 'POST /me/two-factor/disable', 'GET /email-change-requests', 'POST /email-change-requests/:id/decide', 'PUT /users/:id/two-factor/enforced',
       // contract 0.10.0: the logs core
-      'GET /audit-log', 'POST /audit-log/exports', 'GET /audit-log/exports/:id/download', 'GET /audit-log/field-changes', 'GET /audit-log/field-history',
+      'GET /audit-log', 'POST /audit-log/exports', 'GET /audit-log/exports/:id/download', 'GET /audit-log/archive', 'POST /audit-log/archive/exports', 'GET /audit-log/archive/exports/:id/download', 'GET /audit-log/field-changes', 'GET /audit-log/field-history',
       'GET /audit-log/integrity', 'GET /security-log', 'POST /security-log/exports', 'GET /security-log/exports/:id/download', 'GET /security-log/integrity',
       'GET /system-log', 'GET /sessions/active', 'POST /sessions/:id/revoke', 'POST /users/:id/sessions/revoke', 'GET /admin/sessions',
       'POST /admin/sessions/:id/end', 'GET /admin/job-runs', 'GET /admin/deployments', 'GET /admin/security-alerts', 'POST /admin/security-alerts/:id/ack',
-      'GET /settings/log-retention', 'PUT /settings/log-retention', 'GET /settings/security-alerts', 'PUT /settings/security-alerts', 'GET /reports/activity',
+      'GET /settings/log-retention', 'PUT /settings/log-retention', 'GET /settings/log-legal-hold', 'PUT /settings/log-legal-hold', 'GET /settings/security-alerts', 'PUT /settings/security-alerts', 'GET /reports/activity',
       'GET /admin/mail/status', 'POST /admin/mail/test', 'GET /admin/mail/outbox', 'POST /admin/mail/outbox/:id/retry', 'GET /admin/log-integrity/runs',
       // contract 0.11.1: the documents follow-up (Q130 to Q132)
       'POST /admin/log-integrity/runs', 'GET /admin/log-integrity/runs/:id', 'GET /health', 'POST /csp-report', 'PATCH /sites/:id',
