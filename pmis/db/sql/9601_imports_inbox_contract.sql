@@ -1,0 +1,4 @@
+-- 9601_imports_inbox_contract (route-sweep contract sync, PR #2852)
+-- Mirror: apps/api/prisma/migrations/9601_imports_inbox_contract/migration.sql (kept byte-identical).
+-- Contract sync only: documents GET/PUT /settings/imports/inbox (DI-7) in
+-- contracts/openapi.yaml (contract 0.15.9601). No DDL, no data change, no grant.
