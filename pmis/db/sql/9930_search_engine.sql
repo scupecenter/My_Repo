@@ -332,7 +332,7 @@ DECLARE r record; def text; marker text := '''baseline_entries'', ''baseline_ver
 BEGIN
   FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
     def := pg_get_functiondef(r.oid);
-    IF position('search_index_entries' IN def) = 0 AND position(marker IN def) > 0 THEN
+    IF position('''search_index_entries''' IN def) = 0 AND position(marker IN def) > 0 THEN
       EXECUTE replace(def, marker, '''search_index_entries'', ' || marker);
     END IF;
   END LOOP;
