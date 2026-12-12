@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
+import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { StepUpService } from '../auth/step-up.service';
@@ -46,6 +47,7 @@ export class SigninBlockService {
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
     private readonly limiter: RateLimiter,
+    private readonly access: AccessService,
   ) {}
 
   private async one(sql: Prisma.Sql): Promise<SigninBlockDto> {
@@ -58,6 +60,8 @@ export class SigninBlockService {
   }
 
   async set(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<SigninBlockDto> {
+    // Authorization before body validation: an unauthorized caller gets 403, never the request schema (422).
+    await this.access.requireAdmin('settings', 'edit');
     const b = parse(putBody, raw);
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);

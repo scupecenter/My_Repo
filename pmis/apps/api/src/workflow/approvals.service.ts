@@ -36,6 +36,8 @@ export interface BulkResultDto {
   done: { id: string; skipped_levels?: number[] }[];
   skipped: BulkIssue[];
   failed: BulkIssue[];
+  counts: { done: number; skipped: number; failed: number; total: number };
+  partial: boolean;
 }
 
 interface InboxExtra {
@@ -187,12 +189,13 @@ export class ApprovalsService {
    * A task that cannot take the action now (wrong level, claimed by another holder) is skipped; everything else that fails is failed.
    */
   async bulk(auth: AuthContext, raw: unknown, idempotencyKey: string | undefined): Promise<BulkResultDto> {
-    const body = parse(bulkSchema, raw);
+    // Authorization before body validation: an unauthorized caller gets 403, never the request schema (422).
     await this.access.requireRegions('approvals', 'view');
+    const body = parse(bulkSchema, raw);
     await this.stepUp.require(auth);
     await setVia(this.db.tx, body.via ?? 'bulk');
     return this.idem.run(auth.user.id, 'bulkApprovals', idempotencyKey, body, async () => {
-      const result: BulkResultDto = { bulk_action_id: randomUUID(), done: [], skipped: [], failed: [] };
+      const result: BulkResultDto = { bulk_action_id: randomUUID(), done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
       const seen = new Set<string>();
       for (const item of body.items) {
         if (seen.has(item.id)) {
@@ -214,6 +217,9 @@ export class ApprovalsService {
           else result.failed.push(issue);
         }
       }
+      result.counts = { done: result.done.length, skipped: result.skipped.length, failed: result.failed.length,
+        total: result.done.length + result.skipped.length + result.failed.length };
+      result.partial = result.failed.length > 0 || result.skipped.length > 0;
       return result;
     });
   }
