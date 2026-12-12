@@ -17,6 +17,9 @@ import { checkWebhookUrl } from './outbound.service';
 type Json = Record<string, unknown>;
 export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
+/** One integration engine: ERP registers in the connector registry (#3862, kind erp); this carrier
+ *  only adds its company_code gate + scheduled sync tick over the shared sync_links/outbox doors. */
+export const ERP_CONNECTOR_REGISTRATION = { kind: 'erp', category: 'erp', owner_engine: 'integration', capabilities: ['sync', 'scheduled_tick'] } as const;
 
 /** One scheduled-sync pass for one system (migration 9626). */
 export interface ExtSyncTickResult {
