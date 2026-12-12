@@ -13,3 +13,29 @@ describe('RegisterGrid evidence dot', () => {
     expect(screen.queryByTestId('register-grid-dot-r2')).toBeNull();
   });
 });
+
+describe('RegisterGrid totals footer (FT-25)', () => {
+  const rows = [
+    { id: 'r1', state: 'draft', data: { qty: 2 } },
+    { id: 'r2', state: 'draft', data: { qty: 3 } },
+    { id: 'r3', state: 'draft', data: {} },
+  ] as unknown as RegisterRecord[];
+  const totals = {
+    numeric: (id: string) => id === 'f:qty',
+    value: (id: string, r: RegisterRecord) => {
+      const v = (r.data as Record<string, unknown> | undefined)?.qty;
+      return typeof v === 'number' && Number.isFinite(v) ? v : null;
+    },
+    storeKey: 'test.ft25',
+  };
+  it('shows the sum of a number column in the footer, and nothing for the other columns', () => {
+    render(<RegisterGrid columns={[{ id: 'f:qty', label: 'Qty' }, { id: 'site', label: 'Site' }]} rows={rows} cell={() => 'x'} onOpen={() => {}} totals={totals} />);
+    expect(screen.getByTestId('register-grid-totals')).toBeInTheDocument();
+    expect(screen.getByTestId('wide-totals-value-f:qty')).toHaveTextContent('5');
+    expect(screen.queryByTestId('wide-totals-cell-site')).toBeNull();
+  });
+  it('hides the footer when no column is numeric', () => {
+    render(<RegisterGrid columns={[{ id: 'site', label: 'Site' }]} rows={rows} cell={() => 'x'} onOpen={() => {}} totals={{ ...totals, numeric: () => false }} />);
+    expect(screen.queryByTestId('register-grid-totals')).toBeNull();
+  });
+});

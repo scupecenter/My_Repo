@@ -1235,6 +1235,15 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               />
             );
           }}
+          totals={{
+            numeric: (id) => fieldCols.find((x) => `f:${x.code}` === id)?.type === 'number',
+            value: (id, row) => {
+              const f = fieldCols.find((x) => `f:${x.code}` === id);
+              const v = f ? row.data[f.code] : undefined;
+              return typeof v === 'number' && Number.isFinite(v) ? v : null;
+            },
+            storeKey: `reg.${key}.list`,
+          }}
         />
       )}
       {view === "vertical" && (

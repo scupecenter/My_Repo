@@ -2,6 +2,8 @@ import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterRecord } from '@/api/types';
 import { EvidenceDot } from './EvidenceDot';
+import { useExtra } from '@/lib/uiExtras';
+import { WideTotalCell, type WideTotals } from './WideTable';
 import { useVirtualRows } from './useVirtual';
 
 export interface GridColumn { id: string; label: string }
@@ -11,7 +13,7 @@ export interface GridColumn { id: string; label: string }
  * sticky header and first column. It reads the same records as the Vertical list, so it adds no store and no request; a click or Enter opens
  * the record drawer like the list does. A cell that canEdit takes an inline editor on click (the save goes through the record update).
  */
-export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, testid = 'register-grid' }: {
+export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, onStartEdit, renderEditor, totals, testid = 'register-grid' }: {
   columns: GridColumn[];
   rows: RegisterRecord[];
   cell: (columnId: string, r: RegisterRecord) => ReactNode;
@@ -21,10 +23,14 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
   editing?: { id: string; col: string } | null;
   onStartEdit?: (id: string, col: string) => void;
   renderEditor?: (columnId: string, r: RegisterRecord) => ReactNode;
+  /** FT-25: per-column footer aggregates (sum/average/min/max/count), mirroring the wide table: which columns are numeric, and the number a row has in one. `storeKey` keeps each person's choice of function per column on the device. The footer totals only the rows loaded in the grid, and appears only when the person kept the `totals_row` display extra on and at least one column is numeric. */
+  totals?: WideTotals<RegisterRecord>;
   testid?: string;
 }) {
   const { t } = useTranslation();
   const vr = useVirtualRows(rows.length);   // N-022: a long register renders only the rows near the viewport
+  const showTotals = useExtra('totals_row');
+  const numericCols = showTotals && totals ? columns.filter((c) => totals.numeric(c.id)) : [];
   return (
     <div className="card relative max-h-[calc(100vh-18rem)] min-h-40 overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" data-testid={testid} onScroll={vr.onScroll} tabIndex={0} aria-label={t('viewMode.grid')}>
       <table className="w-full border-collapse text-sm">
@@ -59,6 +65,18 @@ export function RegisterGrid({ columns, rows, cell, onOpen, canEdit, editing, on
           ); })}
           {vr.padBottom > 0 && <tr aria-hidden="true" data-testid={`${testid}-pad-bottom`} style={{ height: vr.padBottom }}><td colSpan={columns.length + 1} className="p-0" /></tr>}
         </tbody>
+        {numericCols.length > 0 && totals && (
+          <tfoot className="sticky bottom-0 z-10 border-t-2 border-line bg-card" data-testid={`${testid}-totals`}>
+            <tr>
+              <th scope="row" className="whitespace-nowrap px-2 py-1 text-end text-xs font-semibold text-mute" title={t('totals.of_rows', { count: rows.length })}>{t('totals.label')}</th>
+              {columns.map((c) => (
+                <td key={c.id} data-col={c.id} className="min-w-0 px-2 py-1">
+                  {totals.numeric(c.id) ? <WideTotalCell col={c.id} label={c.label} rows={rows} totals={totals} /> : null}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        )}
       </table>
     </div>
   );
