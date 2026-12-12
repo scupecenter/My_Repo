@@ -39,7 +39,6 @@ function:dash_sec_health
 function:dash_snapshot_scheduled
 function:dash_snapshot_take
 function:data_reset_cooloff_notify
-function:data_reset_delete_unkept
 function:data_reset_expire
 function:doc_apply_spec
 function:doc_job_fail_stale
