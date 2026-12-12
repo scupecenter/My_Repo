@@ -62,6 +62,11 @@ export class WeightsService {
       const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${by}::uuid`;
       who = userRef(by, u[0]?.display_name ?? null, u[0]?.employee_id ?? null);
     }
+    return this.compose(j, who);
+  }
+
+  /** The body of one weight set: the JSON of the database with `changed_by` replaced by the person reference. */
+  private compose(j: Json, who: Json | undefined): { body: Json; version: number } {
     const body = { ...j, ...(who ? { changed_by: who } : { changed_by: undefined }) };
     return { body, version: contentVersion(j.activities) };
   }
@@ -72,11 +77,19 @@ export class WeightsService {
     const status = oneParam(q, 'status');
     if (code_ !== undefined && !(CODES as readonly string[]).includes(code_)) throw problems.validation([{ path: '/code', code: 'invalid', message: 'Unknown weight set code.' }]);
     if (status !== undefined && status !== 'draft' && status !== 'published') throw problems.validation([{ path: '/status', code: 'invalid', message: 'status is draft or published.' }]);
-    const ids = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT id::text AS id FROM weight_sets WHERE true ${code_ ? Prisma.sql`AND code::text = ${code_}` : Prisma.empty} ${status ? Prisma.sql`AND status::text = ${status}` : Prisma.empty}
+    // One query for the sets and one for the people who changed them (it was one query per set plus one per person).
+    const sets = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      SELECT weight_set_json(id) AS j FROM weight_sets WHERE true ${code_ ? Prisma.sql`AND code::text = ${code_}` : Prisma.empty} ${status ? Prisma.sql`AND status::text = ${status}` : Prisma.empty}
       ORDER BY code::text, version DESC`);
-    const items: Json[] = [];
-    for (const { id } of ids) items.push((await this.dto(id)).body);
+    const byIds = [...new Set(sets.map((x) => x.j.changed_by as string | null).filter((x): x is string => !!x))];
+    const people = byIds.length
+      ? await this.db.tx.$queryRaw<{ id: string; display_name: string; employee_id: string | null }[]>(Prisma.sql`SELECT id::text AS id, display_name, employee_id FROM users WHERE id = ANY(${byIds}::uuid[])`)
+      : [];
+    const items: Json[] = sets.map(({ j }) => {
+      const by = j.changed_by as string | null;
+      const u = by ? people.find((p) => p.id === by) : undefined;
+      return this.compose(j, by ? userRef(by, u?.display_name ?? null, u?.employee_id ?? null) : undefined).body;
+    });
     return { items };
   }
 
