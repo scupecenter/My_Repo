@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Sham PMIS: reset (or switch off) a user's two-factor on the server, for the case where the only System Admin lost the authenticator
-# and no other admin can do it in Users & Roles (ADR 0014). Run as root on the server:
+# and no other admin can do it in Users & Roles (ADR 0014). Both modes also clear the password sign-in lock (migration 1852), so a user
+# locked out after too many wrong passwords is let back in by the same command. Run as root on the server:
 #   sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com            reset: the user enrols again with a new one-time code
 #   sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com --disable   switch two-factor off for the user
 #
@@ -36,6 +37,8 @@ sql_lit() { printf "'%s'" "${1//\'/\'\'}"; }
 
 UID_=$(printf 'SELECT id FROM users WHERE email = lower(btrim(%s)) AND NOT is_break_glass;\n' "$(sql_lit "$EMAIL")" | psql_su -d "$DB_NAME")
 [[ $UID_ =~ ^[0-9a-f-]{36}$ ]] || die "No user with the email $EMAIL."
+
+printf 'SELECT idm_installer_unlock(%s);\n' "$(sql_lit "$EMAIL")" | psql_su -d "$DB_NAME" >/dev/null
 
 if [[ $MODE == --disable ]]; then
   printf 'SELECT idm_installer_reset_two_factor(%s, true);\n' "$(sql_lit "$EMAIL")" | psql_su -d "$DB_NAME" >/dev/null

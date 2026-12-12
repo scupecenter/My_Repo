@@ -23,6 +23,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'workflow/levels': { en: 'How each kind of record is approved: the two fixed levels and the matrix rules in use. Read only, it changes nothing.', ar: 'كيف يُعتمد كل نوع من السجلات: المستويان الثابتان وقواعد المصفوفة المستخدمة. للقراءة فقط ولا يغير شيئاً.' },
   'workflow/advanced-ops': { en: 'Approval quorum, vendor SLA penalties and scorecards, document version review, and incident investigation. Off by default.', ar: 'نصاب الاعتماد وغرامات وبطاقات أداء المقاولين ومراجعة إصدارات المستندات والتحقيق في الحوادث. معطّل افتراضيًا.' },
   'workflow/simulate': { en: 'A what-if view of who approves a step. Read only, it changes nothing.', ar: 'عرض افتراضي لمن يعتمد خطوة ما. للقراءة فقط ولا يغير شيئًا.' },
+  'workflow/approval-limits': { en: 'The most a role may approve at each level, per register. A record above the maximum needs a higher level; an empty list refuses nothing.', ar: 'أقصى مبلغ يمكن للدور اعتماده في كل مستوى ولكل سجل؛ السجل الذي يتجاوز الحد يحتاج مستوى أعلى، والقائمة الفارغة لا ترفض شيئاً.' },
   'registers/columns': { en: 'The columns and forms of every register, the import templates and the exports.', ar: 'أعمدة ونماذج كل سجل وقوالب الاستيراد والتصدير.' },
   'registers/custom': { en: 'Registers the administrator adds. Each one appears in the menu and in the dashboard custom metrics.', ar: 'السجلات التي يضيفها المسؤول. يظهر كل منها في القائمة وفي المؤشرات المخصصة للوحة المعلومات.' },
   'registers/intake': { en: 'Public intake forms: a shareable link per site of a register with a triage queue; outsiders fill the form without an account and the records wait in triage. The link is shown once; replacing it ends the old one.', ar: 'نماذج الاستقبال العامة: رابط قابل للمشاركة لكل موقع من سجل له قائمة فرز؛ يعبئه الخارجيون دون حساب وتنتظر السجلات في الفرز. يظهر الرابط مرة واحدة؛ واستبداله يلغي القديم.' },
@@ -117,3 +118,4 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
 };
+

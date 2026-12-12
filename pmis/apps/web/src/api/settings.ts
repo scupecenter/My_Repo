@@ -939,6 +939,16 @@ export const useSetReminderDays = () => {
   });
 }; 
 
+// 0.15.1420 (FINAL-S5): approval limits per register, role, level and amount
+export type ApprovalLimitsDoc = import('./schema').components['schemas']['ApprovalLimits'];
+export type ApprovalLimitRow = import('./schema').components['schemas']['ApprovalLimitRow'];
+export const useApprovalLimits = () => useQuery({ queryKey: ['approval-limits'], retry: false, queryFn: () => api.get<ApprovalLimitsDoc>('/settings/approvals/limits') });
+export const useSetApprovalLimits = () => {
+  const qc = useQueryClient();
+  return useMutation<ApprovalLimitsDoc, ApiError, { version: number; reason: string; rows: ApprovalLimitRow[] }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/approvals/limits', { version, body }), onSettled: () => refresh(qc, 'approval-limits'),
+  });
+};
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
 export const useSetWarehouseLots = () => {
@@ -957,3 +967,4 @@ export const useSetCalendarEngine = () => {
     onSettled: () => refresh(qc, 'calendar-engine'),
   });
 };
+

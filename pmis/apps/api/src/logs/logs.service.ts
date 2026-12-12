@@ -464,7 +464,7 @@ export class LogsService {
     const status = oneParam(q, 'status');
     if (status && !['online', 'idle'].includes(status)) throw fieldError('/status', 'status is online or idle.');
     const text = oneParam(q, 'q');
-    const conds: Prisma.Sql[] = [Prisma.sql`s.revoked_at IS NULL`, Prisma.sql`s.expires_at > now()`, Prisma.sql`s.last_activity_at > now() - interval '8 hours'`];
+    const conds: Prisma.Sql[] = [Prisma.sql`s.revoked_at IS NULL`, Prisma.sql`s.expires_at > now()`, Prisma.sql`s.last_activity_at > now() - make_interval(hours => ${limit('session.idle_hours')}::int)`];
     if (status === 'online') conds.push(Prisma.sql`s.last_activity_at > now() - make_interval(mins => ${fileLimit('presence_minutes')}::int)`);
     if (status === 'idle') conds.push(Prisma.sql`s.last_activity_at <= now() - make_interval(mins => ${fileLimit('presence_minutes')}::int)`);
     if (text) conds.push(Prisma.sql`(u.display_name ILIKE ${'%' + text.replace(/[\\%_]/g, (x) => '\\' + x) + '%'} OR trim(u.employee_id) = ${text})`);
