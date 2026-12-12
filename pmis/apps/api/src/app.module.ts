@@ -59,6 +59,8 @@ import { WikiController, WikiSettingsController } from './wiki/wiki.controller';
 import { WikiService } from './wiki/wiki.service';
 import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
+import { ReportLibraryController } from './reports/report-library.controller';
+import { ReportLibraryService } from './reports/report-library.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
 import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
@@ -465,6 +467,7 @@ GuestAccessController,
       CompanyRecordsController, CompanyOnboardingController,
       PresenceController,
       SavedViewsController,
+      ReportLibraryController, // C1-1 (migration 10260): report library folders and tags
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
       WikiController, // 0.15.4250 (FT-08 wiki)
@@ -553,6 +556,7 @@ GuestAccessService,
       CompanyScoreService,
       AdvancedOpsService, // 9120 GAP2-06..09
       SavedViewsService, FilterCatalogService,
+      ReportLibraryService, // C1-1 (migration 10260)
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250

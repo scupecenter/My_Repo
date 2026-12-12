@@ -1739,6 +1739,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_report-library": "Report library",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12685,7 +12686,39 @@
     "schedule": "Schedule",
     "scheduled": "Scheduled. It runs with your rights each time.",
     "rights_note": "Every run checks your export right, your regions and the field rules again, so a report never gives anyone more than they may see.",
-    "manage_schedules": "Manage scheduled exports"
+    "manage_schedules": "Manage scheduled exports",
+    "library": {
+      "title": "Report library",
+      "search": "Search the library",
+      "search_placeholder": "Report, folder or tag",
+      "folders": "Folders",
+      "tags": "Tags",
+      "recent": "Recent",
+      "favourites": "Favourites",
+      "no_folders": "No folders yet.",
+      "no_tags": "No tags yet.",
+      "no_reports": "No reports here yet.",
+      "assign": "Organise this report",
+      "folder": "Folder",
+      "unassigned": "No folder",
+      "save_folder": "Save folder",
+      "save_tags": "Save tags",
+      "suggested": "Suggested tags",
+      "manage": "Manage folders and tags",
+      "reason": "Reason",
+      "reason_default": "Library organisation",
+      "new_folder": "New folder name",
+      "parent": "Parent folder",
+      "no_parent": "Top level",
+      "new_tag": "New tag name",
+      "create": "Create",
+      "merge": "Merge tags",
+      "keep_tag": "Keep this tag",
+      "drop_tag": "Merge this tag away",
+      "delete_folder": "Delete this folder",
+      "delete_tag": "Delete this tag",
+      "saved": "Library saved."
+    }
   },
   "health": {
     "title": "System health",
@@ -13053,5 +13086,18 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "reportLibrarySet": {
+    "title": "Report library settings",
+    "note": "Folders and tags that organise the report library, in one clear place.",
+    "off_by_default": "Nothing is organised by itself. An admin only adds data; no coding is needed.",
+    "counts": "{{folders}} folders · {{tags}} tags · {{reports}} reports",
+    "folders": "Folders",
+    "tags": "Tags",
+    "remove": "Remove",
+    "new_folder": "New folder name",
+    "add_folder": "Add folder",
+    "new_tag": "New tag name",
+    "add_tag": "Add tag"
   }
 }

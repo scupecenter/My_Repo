@@ -26002,6 +26002,237 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/library:
+    get:
+      tags: [reports]
+      operationId: listReportLibrary
+      summary: The report library — folders, tags and the reports the caller may read (C1-1, migration 10260)
+      description: |
+        Folders as a flat list (the web nests them into a tree and rolls the counts up), tags with counts, and
+        the active reports the caller may read, filtered by folder_id, tag_id and q (name, folder name, tag
+        name or slug). A folder is listed when the caller manages the library, owns it, or can read at least
+        one report in it or below it; counts count only the reports the caller may read. Favourite flags come
+        from the caller's home pins. A report the caller may not read never appears, in any count or list.
+      parameters:
+      - {name: folder_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: tag_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        '200':
+          description: Folders, tags and reports.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLibrary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/library/suggest:
+    get:
+      tags: [reports]
+      operationId: suggestReportTags
+      summary: Tag suggestions for one report (C1-1, migration 10260)
+      description: The tags already used on reports of the same screen, most used first. A report the caller may not read answers 404.
+      parameters:
+      - {name: report_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Suggested tags.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [tags]
+                properties:
+                  tags: {type: array, items: {$ref: '#/components/schemas/ReportTagSuggestion'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/library/folders:
+    post:
+      tags: [reports]
+      operationId: saveReportFolder
+      summary: Create or rename / move a report folder (C1-1, migration 10260)
+      description: |
+        Managing folders needs the reports.manage_folders action (saved-view managers and System Admins).
+        A move that would create a cycle is refused; a rename applies everywhere the folder is shown. Reason
+        is required and the change is audited. If-Match on row_version for an existing folder.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportFolderInput'}
+      responses:
+        '200':
+          description: The folder.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportFolder'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/library/folders/{id}/delete:
+    post:
+      tags: [reports]
+      operationId: deleteReportFolder
+      summary: Delete a report folder (C1-1, migration 10260)
+      description: |
+        Managing folders needs the reports.manage_folders action. A folder that still holds reports or child
+        folders is refused (422 `not_empty`): move them first; a delete never orphans a report. Reason is
+        required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id: {type: string, format: uuid}
+                  deleted: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/library/tags:
+    post:
+      tags: [reports]
+      operationId: saveReportTag
+      summary: Create or rename a report tag (C1-1, migration 10260)
+      description: |
+        Managing tags needs the reports.manage_folders action. A rename applies to every report carrying the
+        tag, because reports link to the tag row, not to its name. Creating a tag that already exists returns
+        the existing tag. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTagInput'}
+      responses:
+        '200':
+          description: The tag.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportTag'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/library/tags/merge:
+    post:
+      tags: [reports]
+      operationId: mergeReportTags
+      summary: Merge two report tags into one (C1-1, migration 10260)
+      description: |
+        Managing tags needs the reports.manage_folders action. Every report carrying the dropped tag carries
+        the kept tag instead, then the dropped tag is deleted. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportTagMergeInput'}
+      responses:
+        '200':
+          description: The kept tag and how many links moved.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, merged_links, dropped_tag_id]
+                properties:
+                  id: {type: string, format: uuid}
+                  merged_links: {type: integer}
+                  dropped_tag_id: {type: string, format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/library/tags/{id}/delete:
+    post:
+      tags: [reports]
+      operationId: deleteReportTag
+      summary: Delete a report tag (C1-1, migration 10260)
+      description: Managing tags needs the reports.manage_folders action. The links to reports go with the tag. Reason is required and the change is audited.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportReasonInput'}
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [id, deleted]
+                properties:
+                  id: {type: string, format: uuid}
+                  deleted: {type: boolean, enum: [true]}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/library/assign-folder:
+    post:
+      tags: [reports]
+      operationId: assignReportFolder
+      summary: Put a report in a folder, or remove it from folders (C1-1, migration 10260)
+      description: The caller must read the report and either own it or manage the library. folder_id null removes the report from folders. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportAssignFolderInput'}
+      responses:
+        '200':
+          description: The assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [report_id, folder_id]
+                properties:
+                  report_id: {type: string, format: uuid}
+                  folder_id: {type: [string, 'null'], format: uuid}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/library/assign-tags:
+    post:
+      tags: [reports]
+      operationId: assignReportTags
+      summary: Set the tags of a report, replacing all of them (C1-1, migration 10260)
+      description: The caller must read the report and either own it or manage the library. At most 50 tags; unknown tag ids are refused. Reason is required and the change is audited.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportAssignTagsInput'}
+      responses:
+        '200':
+          description: The assignment.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [report_id, tag_ids]
+                properties:
+                  report_id: {type: string, format: uuid}
+                  tag_ids: {type: array, items: {type: string, format: uuid}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/state-durations:
     get:
       tags: [insights]
@@ -44237,6 +44468,94 @@ components:
         name: {type: string}
         layouts: {$ref: '#/components/schemas/UserDashboardTemplateLayouts'}
         created_at: {type: string, format: date-time}
+    ReportFolder:
+      type: object
+      required: [id, parent_id, name, slug, owner_id, report_count, row_version]
+      properties:
+        id: {type: string, format: uuid}
+        parent_id: {type: [string, 'null'], format: uuid}
+        name: {type: string}
+        slug: {type: string}
+        owner_id: {type: [string, 'null'], format: uuid}
+        report_count: {type: integer, description: 'Reports the caller may read, in this folder and below it.'}
+        row_version: {type: integer}
+    ReportFolderInput:
+      type: object
+      required: [name, reason]
+      properties:
+        id: {type: string, format: uuid, description: 'Null or absent creates a folder.'}
+        parent_id: {type: [string, 'null'], format: uuid, description: 'Null puts the folder at the root.'}
+        name: {type: string, minLength: 1, maxLength: 80}
+        version: {type: integer, description: 'If-Match on row_version for an existing folder.'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportTag:
+      type: object
+      required: [id, slug, name, report_count, row_version]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        report_count: {type: integer, description: 'Reports the caller may read that carry this tag.'}
+        row_version: {type: integer}
+    ReportTagInput:
+      type: object
+      required: [name, reason]
+      properties:
+        id: {type: string, format: uuid, description: 'Null or absent creates a tag.'}
+        name: {type: string, minLength: 1, maxLength: 80}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportTagMergeInput:
+      type: object
+      required: [keep_id, drop_id, reason]
+      properties:
+        keep_id: {type: string, format: uuid}
+        drop_id: {type: string, format: uuid}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportTagSuggestion:
+      type: object
+      required: [id, slug, name, used_by]
+      properties:
+        id: {type: string, format: uuid}
+        slug: {type: string}
+        name: {type: string}
+        used_by: {type: integer, description: 'Reports of the same screen already carrying this tag.'}
+    ReportReasonInput:
+      type: object
+      required: [reason]
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportAssignFolderInput:
+      type: object
+      required: [report_id, folder_id, reason]
+      properties:
+        report_id: {type: string, format: uuid}
+        folder_id: {type: [string, 'null'], format: uuid, description: 'Null removes the report from folders.'}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportAssignTagsInput:
+      type: object
+      required: [report_id, tag_ids, reason]
+      properties:
+        report_id: {type: string, format: uuid}
+        tag_ids: {type: array, maxItems: 50, items: {type: string, format: uuid}}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ReportLibraryItem:
+      type: object
+      required: [id, name, screen_key, folder, tags, favourite, updated_at]
+      properties:
+        id: {type: string, format: uuid}
+        name: {type: string}
+        screen_key: {type: string}
+        folder: {type: ['object', 'null'], properties: {id: {type: string, format: uuid}, name: {type: string}, slug: {type: string}}}
+        tags: {type: array, items: {$ref: '#/components/schemas/ReportTag'}}
+        favourite: {type: boolean, description: 'The caller pinned this report on the home dashboard.'}
+        updated_at: {type: string, format: date-time}
+    ReportLibrary:
+      type: object
+      required: [folders, tags, reports]
+      properties:
+        folders: {type: array, items: {$ref: '#/components/schemas/ReportFolder'}}
+        tags: {type: array, items: {$ref: '#/components/schemas/ReportTag'}}
+        reports: {type: array, items: {$ref: '#/components/schemas/ReportLibraryItem'}}
     SavedView:
       type: object
       required: [id, screen_key, name, filters, columns, sort, stripped_columns, owner, owner_left, is_owner, shared, can_edit, can_share, is_active, version, imported, created_at, updated_at]
