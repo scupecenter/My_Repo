@@ -91,6 +91,7 @@ info:
     - 0.15.1601 (2026-12-01): R7 add-on (migration 1601, mirror `db/sql/1601_outbound_more_kinds_2.sql`). Additive. A webhook or email destination may also list the notification kinds team_safety_cert, alert_rule, snag_raised, snag_closed, risk_raised, risk_changed. Nothing is sent until a destination lists one. No other operation changes.
     - 0.15.1575 (2026-12-01): R7 outbound event kinds (migration 1575, mirror `db/sql/1575_outbound_more_kinds.sql`). Additive. A webhook or email destination may also list the notification kinds sla_not_started, sla_missing_attachment, sla_escalation, sla_near_max, sla_exceeded, sla_record_breach, sla_record_warning, sla_record_overdue, sla_task_warning, sla_task_overdue, due_date, expiry_radar. Nothing is sent until a destination lists one. No other operation changes.
     - 0.15.1541 (2026-12-01): suppliers per warehouse item (WH-10; migration 1541, mirror `db/sql/1541_wh_item_suppliers.sql`). Additive. `GET /warehouse/items/{item_id}/suppliers` (preferred first) and `PUT /warehouse/items/{item_id}/suppliers/{party_id}` (`state` listed, preferred or removed; System Admin or a delegate of warehouse.items.edit for all regions, a reason, audited; at most one preferred per item). New schema `WarehouseItemSupplier`. New admin function `admin_save_item_supplier` (same door and role as the reorder limit).
+    - 0.15.1513 (2026-12-01): personal labels reach snags, companies and warehouse items (WH-26, consolidated list item 26; migration 1513, mirror `db/sql/1513_label_kinds_more.sql`). Additive and personal: the `kind` enum of `POST /labels/{id}/assign`, `POST /labels/{id}/unassign` and `GET /labels/links` gains `snag`, `company` and `warehouse_item`. A label and its links still belong to the person who made them; the screens read the record through their own checks. No grant, role or permission change.
     - 0.15.1494 (2026-12-01): compare two sites side by side (migration 1494, mirror `db/sql/1494_site_compare.sql`; spec `docs/plans/2026-11-28-spec-compare-sites.md`). Additive, read only, no table. `GET /reports/site-compare?a=&b=` (needs `view` on `sites`, caller's regions; a site outside them answers 404 for the pair, the same site twice is 422). Per site the identity, the task counts that apply, approved, open and overdue with the worst delay in calendar days, and the stages of `getSiteStageTimes` merged by code with the days of each side and the difference (b minus a). No grant, role or permission change.
     - 0.15.1462 (2026-12-01): pin proposal item 6, pinned dashboard cards (migration 1462, mirror `db/sql/1462_dash_pinned_cards_card.sql`). Additive. The dashboard card catalogue gains the card `pinned_cards` (the caller's pinned dashboard cards, ordered and unpinned on the dashboard home; the pins themselves are the caller's own nav pins). No operation changes.
     - 0.15.1446 (2026-12-01): ENG-9a, personal labels on tasks and document slots (migration 1446, mirror `db/sql/1446_label_task_document.sql`). Additive, personal. The label `kind` (assign, unassign, `GET /labels/links`) also accepts `task` (a task id) and `document` (a document slot id). Same rules as 0.15.620: only the person who made a label sees it and its links, no grant, role or permission change, no new route.
@@ -28070,7 +28071,7 @@ paths:
       operationId: listLabelLinks
       summary: The caller's labels on records of one kind (0.15.620)
       parameters:
-        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, task, document]}}
+        - {name: kind, in: query, required: true, schema: {type: string, enum: [site, register_record, task, document, snag, company, warehouse_item]}}
         - {name: ref_id, in: query, required: false, schema: {type: string, format: uuid}}
       responses:
         '200':
@@ -28155,7 +28156,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record, task, document]}
+                  kind: {type: string, enum: [site, register_record, task, document, snag, company, warehouse_item]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -28184,7 +28185,7 @@ paths:
                 properties:
                   context: {type: [string, 'null']}
                   label_id: {type: string, format: uuid}
-                  kind: {type: string, enum: [site, register_record, task, document]}
+                  kind: {type: string, enum: [site, register_record, task, document, snag, company, warehouse_item]}
                   ref_id: {type: string, format: uuid}
                   'on': {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
@@ -30051,7 +30052,7 @@ components:
       required: [kind, ref_id]
       additionalProperties: false
       properties:
-        kind: {type: string, enum: [site, register_record, task, document]}
+        kind: {type: string, enum: [site, register_record, task, document, snag, company, warehouse_item]}
         ref_id: {type: string, format: uuid}
         context: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$', description: The register key; only for a register_record.}
     SiteMergeSite:

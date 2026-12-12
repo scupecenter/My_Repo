@@ -147,7 +147,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 **Anomaly alerts (0801, dashboard item 6).** Three more kinds of the generic alert rules (`Settings > Alerts > Rules`): `region_progress_drop` reads `progress_snapshots`, `stuck_site` reads `sites` and `task_instances`, `contractor_rejection_spike` counts `task_reject` rows of `audit_log` per `external_parties` company. Weekly, notifications only, same audience, templates and journal (`alert_rule_fires`) as 0342. Spec: `docs/spec/anomaly-alerts.md`.
 
-**Personal labels (0740).** `user_labels` and `user_label_links` belong to the caller (`users`). A link names a record or a site by id and a context, so a label never changes the record and is never seen by others.
+**Personal labels (0740, kinds widened by 1513).** `user_labels` and `user_label_links` belong to the caller (`users`). A link names a site, a register record (with the register key as context), a snag, a company or a warehouse item by id, so a label never changes the record and is never seen by others.
 **Context menu.** No table and no link. It only offers the controls the row already shows to the caller, so it cannot widen a right.
 
 **Card swipe.** No table and no link. A swipe triggers the same action the card's own control triggers, so rights are unchanged.

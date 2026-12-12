@@ -9471,6 +9471,12 @@
     "max": "Largest"
   },
   "labels": {
+    "column": "Labels",
+    "filter_kind": "Filter by my label",
+    "filter_all": "Every label",
+    "snag_item": "Snag at",
+    "company_item": "Company",
+    "warehouse_item": "Warehouse item",
     "button": "Labels",
     "personal": "Your own coloured labels. Only you see them; they change nobody's access.",
     "hide": "Hide",
