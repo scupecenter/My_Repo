@@ -15,7 +15,7 @@ import { callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, t
 
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
 
-/** The AI Ask settings defaults (9929): today's behaviour until an admin changes them in Settings > AI. */
+/** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
 export const AI_ASK_DEFAULTS = {
   max_records: 0, max_question_chars: 2000, max_answer_chars: 8000, require_citations: true,
   answer_language: "auto" as const, allow_unanchored: true, scope_kinds: [] as string[],

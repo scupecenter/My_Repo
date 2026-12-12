@@ -1,6 +1,6 @@
 # AI Ask settings
 
-Migration 9929: `ai.config` gains the complete `ask` settings object, edited in Settings > AI.
+Migration 9937: `ai.config` gains the complete `ask` settings object, edited in Settings > AI.
 The ask feature itself stays off by default; every default below is today's behaviour.
 
 - `max_records` — records one ask may read (0 = the `ai.reader` cap).

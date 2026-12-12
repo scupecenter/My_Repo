@@ -1,5 +1,5 @@
--- 9929_ai_ask_settings: the complete AI Ask settings inside ai.config.
--- Mirror: db/sql/9929_ai_ask_settings.sql (byte-identical). Additive only, stacked on 9588.
+-- 9937_ai_ask_settings: the complete AI Ask settings inside ai.config.
+-- Mirror: db/sql/9937_ai_ask_settings.sql (byte-identical). Additive only, stacked on 9588.
 -- ai.config gains the ask object: max_records (0 = the ai.reader cap), max_question_chars, max_answer_chars,
 -- require_citations, answer_language (auto/ar/en), allow_unanchored, scope_kinds, per_user_daily for Ask
 -- (0 = the shared cap), temperature and system_prompt_extra. Everything defaults to today's behaviour and
@@ -126,6 +126,6 @@ BEGIN
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('ai_ask_settings_applied', 'workflow', NULL, jsonb_build_object('migration', 9929, 'note', 'Complete AI Ask settings in ai.config (records, lengths, citations, language, scope, daily cap, temperature, system prompt), ask off by default.'),
-        'Global-comparison gaps (migration 9929): Complete AI Ask settings in ai.config (records, lengths, citations, language, scope, daily cap, temperature, system prompt), ask off by default.');
+VALUES ('ai_ask_settings_applied', 'workflow', NULL, jsonb_build_object('migration', 9937, 'note', 'Complete AI Ask settings in ai.config (records, lengths, citations, language, scope, daily cap, temperature, system prompt), ask off by default.'),
+        'Global-comparison gaps (migration 9937): Complete AI Ask settings in ai.config (records, lengths, citations, language, scope, daily cap, temperature, system prompt), ask off by default.');
 
