@@ -3662,6 +3662,8 @@ export const settingsHandlers = [
     s.settings.updated_at = new Date().toISOString();
     return HttpResponse.json(s.settings);
   }),
+  http.get(`${B}/pmo-features/governance/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', discount_rate_pct: 8, hurdle_rate_pct: 10, require_red_narrative: true, red_narrative_min_chars: 80, tolerance_defaults: { cost_pct: 10, schedule_days: 10, scope_pct: 5, benefit_pct: 10, risk_exposure_pct: 15 }, escalation_roles: ['sponsor', 'programme_manager', 'pmo_lead'] }, version: 1, updated_at: null }); }),
+  http.put(`${B}/pmo-features/governance/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
   http.get(`${B}/pmo-features/refs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ dependencies: PF().refs }); }),
   http.get(`${B}/pmo-features/programmes`, () => { const g = guard(); if (g) return g; const s = PF(); return HttpResponse.json({ programmes: s.programmes, total: s.programmes.length }); }),
   http.post(`${B}/pmo-features/programmes`, async ({ request }) => {

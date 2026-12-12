@@ -461,3 +461,19 @@ export function useLinkPmoComment() {
 export function useSavePmoPortalGrant() {
   return usePmoMutation<unknown, PmoPortalGrantInput>((body) => api.post("/pmo-features/portal/grants", { body }));
 }
+
+/** PMO governance settings (9922): delegation limits, tolerances, NPV/IRR appraisal and the red-status narrative. Off by default. */
+export interface PmoGovernanceSettings {
+  enabled: boolean; currency: string; discount_rate_pct: number; hurdle_rate_pct: number;
+  require_red_narrative: boolean; red_narrative_min_chars: number;
+  tolerance_defaults: { cost_pct: number; schedule_days: number; scope_pct: number; benefit_pct: number; risk_exposure_pct: number };
+  escalation_roles: string[];
+}
+export interface PmoGovernanceSettingsState { settings: PmoGovernanceSettings; version: number; updated_at: string | null }
+export const usePmoGovernanceSettings = () =>
+  useQuery({ queryKey: [KEY, "governance-settings"], queryFn: () => api.get<PmoGovernanceSettingsState>("/pmo-features/governance/settings") });
+export function useSavePmoGovernanceSettings() {
+  return usePmoMutation<PmoGovernanceSettingsState, { settings: PmoGovernanceSettings; reason: string; version?: number }>((body) =>
+    api.put("/pmo-features/governance/settings", { body }),
+  );
+}

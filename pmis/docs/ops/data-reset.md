@@ -569,6 +569,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_delegation_limits | Deleted with the sites part | The financial delegation limits (9922). |
+| pmo_tolerances | Deleted with the sites part | The management-by-exception tolerances (9922). |
+| pmo_investment_appraisals | Deleted with the sites part | The NPV/IRR investment appraisals (9922). |
+| pmo_status_reports | Deleted with the sites part | The status reports with the red narrative (9922). |
 | pmo_programmes | KEEP | The programmes (configuration). |
 | pmo_programme_projects | Deleted with the sites part | Which projects sit in which programme. |
 | pmo_project_dependencies | Deleted with the sites part | The cross-project dependencies. |

@@ -5,7 +5,9 @@ import {
   useCreatePmoProgramme,
   usePmoFeaturesRefs,
   usePmoFeaturesSettings,
+  usePmoGovernanceSettings,
   usePmoProgrammes,
+  useSavePmoGovernanceSettings,
   useSavePmoFeaturesSettings,
   type PmoFeaturesSettingsPutInput,
 } from "@/api/pmoFeatures";
@@ -52,6 +54,82 @@ const NUMS: { section: string; field: string; key: string }[] = [
   { section: "monte_carlo", field: "confidence_pct", key: "monte_carlo_confidence" },
   { section: "capacity", field: "forecast_horizon_weeks", key: "capacity_forecast_horizon" },
 ];
+
+
+function GovernanceSettingsCard() {
+  const { t } = useTranslation();
+  const q = usePmoGovernanceSettings();
+  const save = useSavePmoGovernanceSettings();
+  if (!q.data) return null;
+  const st = q.data.settings;
+  const num = (name: string, label: string, value: number, step = "any") => (
+    <label className={labelCls}>{label}
+      <input type="number" name={name} defaultValue={value} step={step} min={0} className={inputCls} data-testid={`pmo-governance-${name}`} />
+    </label>
+  );
+  return (
+    <form
+      className="space-y-3 rounded-lg border border-line bg-card p-4"
+      data-testid="pmo-governance-settings"
+      onSubmit={(e) => {
+        const { values, form } = formValues(e);
+        save.mutate({
+          settings: {
+            enabled: "enabled" in values,
+            currency: (values.currency || "USD").toUpperCase(),
+            discount_rate_pct: Number(values.discount_rate_pct || 0),
+            hurdle_rate_pct: Number(values.hurdle_rate_pct || 0),
+            require_red_narrative: "require_red_narrative" in values,
+            red_narrative_min_chars: Math.trunc(Number(values.red_narrative_min_chars || 0)),
+            tolerance_defaults: {
+              cost_pct: Number(values.tol_cost_pct || 0),
+              schedule_days: Math.trunc(Number(values.tol_schedule_days || 0)),
+              scope_pct: Number(values.tol_scope_pct || 0),
+              benefit_pct: Number(values.tol_benefit_pct || 0),
+              risk_exposure_pct: Number(values.tol_risk_exposure_pct || 0),
+            },
+            escalation_roles: (values.escalation_roles || "").split(",").map((x) => x.trim()).filter(Boolean),
+          },
+          reason: values.reason,
+          version: q.data.version,
+        }, { onSuccess: () => form.reset() });
+      }}
+    >
+      <h3 className="font-semibold">{t("pmoFeatures.governance_title")}</h3>
+      <p className="text-sm text-mute">{t("pmoFeatures.governance_note")}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="enabled" defaultChecked={st.enabled} data-testid="pmo-governance-enabled" />
+        {t("pmoFeatures.governance_enabled")}
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={labelCls}>{t("pmoFeatures.governance_currency")}
+          <input name="currency" defaultValue={st.currency} maxLength={3} className={inputCls} dir="ltr" data-testid="pmo-governance-currency" />
+        </label>
+        {num("discount_rate_pct", t("pmoFeatures.governance_discount"), st.discount_rate_pct)}
+        {num("hurdle_rate_pct", t("pmoFeatures.governance_hurdle"), st.hurdle_rate_pct)}
+        {num("red_narrative_min_chars", t("pmoFeatures.governance_red_min"), st.red_narrative_min_chars, "1")}
+        {num("tol_cost_pct", t("pmoFeatures.governance_tol_cost"), st.tolerance_defaults.cost_pct)}
+        {num("tol_schedule_days", t("pmoFeatures.governance_tol_schedule"), st.tolerance_defaults.schedule_days, "1")}
+        {num("tol_scope_pct", t("pmoFeatures.governance_tol_scope"), st.tolerance_defaults.scope_pct)}
+        {num("tol_benefit_pct", t("pmoFeatures.governance_tol_benefit"), st.tolerance_defaults.benefit_pct)}
+        {num("tol_risk_exposure_pct", t("pmoFeatures.governance_tol_risk"), st.tolerance_defaults.risk_exposure_pct)}
+        <label className={labelCls}>{t("pmoFeatures.governance_roles")}
+          <input name="escalation_roles" defaultValue={st.escalation_roles.join(", ")} className={inputCls} dir="ltr" data-testid="pmo-governance-roles" />
+        </label>
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="require_red_narrative" defaultChecked={st.require_red_narrative} data-testid="pmo-governance-require-red" />
+        {t("pmoFeatures.governance_require_red")}
+      </label>
+      <label className={labelCls}>{t("pmoFeatures.reason")}
+        <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("pmoFeatures.reason_ph")} />
+      </label>
+      <button type="submit" className="rounded-md bg-primary px-3 py-1 text-sm text-white" data-testid="pmo-governance-save">
+        {t("pmoFeatures.save")}
+      </button>
+    </form>
+  );
+}
 
 /**
  * Settings > Data > PMO features (PMO bundle J-4, migrations 9690-9699). A System Admin page for the
@@ -144,6 +222,8 @@ export function PmoFeaturesSettings() {
           {t("pmoFeatures.save")}
         </button>
       </form>
+
+      <GovernanceSettingsCard />
 
       <div className="rounded-lg border border-line bg-card p-4" data-testid="pmo-features-refs">
         <h3 className="font-semibold">{t("pmoFeatures.refs")}</h3>

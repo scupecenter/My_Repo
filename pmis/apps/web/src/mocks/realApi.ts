@@ -623,6 +623,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/system-values/:group'],
   ['get', '/settings/pmo-features'],
   ['put', '/settings/pmo-features'],
+  ['get', '/pmo-features/governance/settings'],
+  ['put', '/pmo-features/governance/settings'],
   ['get', '/pmo-features/refs'],
   ['get', '/pmo-features/programmes'],
   ['post', '/pmo-features/programmes'],

@@ -630,7 +630,21 @@
   "toggle_benefits_rollup_enabled": "تجميع المنافع",
   "toggle_comments_enabled": "التعليقات",
   "toggle_documents_controlled_enabled": "الوثائق المضبوطة",
-  "toggle_portal_enabled": "بوابة التنفيذيين"
+  "toggle_portal_enabled": "بوابة التنفيذيين",
+  "governance_title": "حوكمة مكتب إدارة المشاريع",
+  "governance_note": "حدود التفويض المالي، وحدود التحمل للإدارة بالاستثناء، وتقييم الاستثمار بصافي القيمة الحالية ومعدل العائد الداخلي، والسرد الإلزامي للحالة الحمراء. معطّل افتراضيًا؛ والمسؤول يختار ويفعّل ويضيف البيانات فقط.",
+  "governance_enabled": "تفعيل حوكمة مكتب إدارة المشاريع",
+  "governance_currency": "العملة",
+  "governance_discount": "معدل الخصم الافتراضي %",
+  "governance_hurdle": "معدل العائد المطلوب %",
+  "governance_red_min": "الحد الأدنى لأحرف سرد الحالة الحمراء",
+  "governance_tol_cost": "حد التحمل: التكلفة %",
+  "governance_tol_schedule": "حد التحمل: أيام الجدول",
+  "governance_tol_scope": "حد التحمل: النطاق %",
+  "governance_tol_benefit": "حد التحمل: المنفعة %",
+  "governance_tol_risk": "حد التحمل: التعرض للمخاطر %",
+  "governance_roles": "أدوار التصعيد (مفصولة بفواصل)",
+  "governance_require_red": "اشتراط السرد وخطة التعافي والقرار عند احمرار أي بُعد"
 },
   "toast": {
     "done": "تم",

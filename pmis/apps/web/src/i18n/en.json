@@ -630,7 +630,21 @@
   "toggle_benefits_rollup_enabled": "Benefits rollup",
   "toggle_comments_enabled": "Comments",
   "toggle_documents_controlled_enabled": "Controlled documents",
-  "toggle_portal_enabled": "Executive portal"
+  "toggle_portal_enabled": "Executive portal",
+  "governance_title": "PMO governance",
+  "governance_note": "Delegation limits, management-by-exception tolerances, NPV/IRR appraisal and the mandatory red-status narrative. Off by default; the admin only chooses, activates and adds data.",
+  "governance_enabled": "Enable PMO governance",
+  "governance_currency": "Currency",
+  "governance_discount": "Default discount rate %",
+  "governance_hurdle": "Hurdle rate %",
+  "governance_red_min": "Red narrative minimum characters",
+  "governance_tol_cost": "Tolerance: cost %",
+  "governance_tol_schedule": "Tolerance: schedule days",
+  "governance_tol_scope": "Tolerance: scope %",
+  "governance_tol_benefit": "Tolerance: benefit %",
+  "governance_tol_risk": "Tolerance: risk exposure %",
+  "governance_roles": "Escalation roles (comma separated)",
+  "governance_require_red": "Require a narrative, recovery plan and decision when a dimension is red"
 },
   "toast": {
     "done": "Done",
