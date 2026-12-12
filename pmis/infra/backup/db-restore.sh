@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: point-in-time restore of GSDN Workspace database into a SCRATCH cluster (owner answer Q196; RTO 4 hours, owner-answers-2026-11-04.md).
+# Sham PMIS: point-in-time restore of Sham PMIS database into a SCRATCH cluster (owner answer Q196; RTO 4 hours, owner-answers-2026-11-04.md).
 # It never touches the live cluster: the data directory must be new or empty and outside DB_LIVE_PGDATA, and the port must be neither
 # 5432 nor the live PMIS port. The restored server runs on the given port, is verified, then stopped (unless --keep-running).
 #

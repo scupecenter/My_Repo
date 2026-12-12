@@ -1,6 +1,6 @@
 -- Staff absence and the lead decisions on tasks (migration 0140, owner-answers-2026-11-04.md B12b and B14, contract 0.15.54). Absences and decisions are written only through the
--- doors ops_save_absence, ops_delete_absence, ops_reassign_tasks and ops_act_on_behalf (SECURITY DEFINER, owner pmis_definer), which take the actor from the verified
--- session, check the lead right (overrides.reassign + administer, B12b) per region and audit before and after; the tables have no right for pmis_app. Acting on
+-- doors ops_save_absence, ops_delete_absence, ops_reassign_tasks and ops_act_on_behalf (SECURITY DEFINER, owner sham_definer), which take the actor from the verified
+-- session, check the lead right (overrides.reassign + administer, B12b) per region and audit before and after; the tables have no right for sham_app. Acting on
 -- behalf rides on a marker row of hgd_marks (kind rsn_cover) that only definer code writes, so neither a session setting nor a direct insert stands in for it.
 -- Alice: CW Team Lead in Tripoli at Data Entry, WITHOUT the reassign grant. Bob: active, no assignment. ADMIN: the System Admin. Each case is rolled back.
 
@@ -152,12 +152,12 @@ SELECT CASE WHEN (ops_reassign_tasks(jsonb_build_object('scope', 'task', 'task_i
 -- @end
 
 -- @case CVR-11
--- @title The shape: the doors and helpers (SECURITY DEFINER, search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked), only the doors for pmis_app, the redefined engine functions kept internal, the tables without rights and with row security forced
+-- @title The shape: the doors and helpers (SECURITY DEFINER, search_path ending in pg_temp, owner sham_definer, PUBLIC revoked), only the doors for sham_app, the redefined engine functions kept internal, the tables without rights and with row security forced
 -- @category absences-reassignment
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, coalesce(p.proconfig::text, '') AS cfg, pg_get_userbyid(p.proowner) AS owner,
-         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('public', p.oid, 'EXECUTE') AS pub, has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND (p.proname LIKE 'rsn\_%' OR p.proname IN ('ops_save_absence', 'ops_delete_absence', 'ops_reassign_tasks', 'ops_act_on_behalf',
                                                                          'wf_require_actor', 'wf_step', 'wf_audit', 'wf_complete_hw'))
@@ -167,15 +167,15 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) <> 26 THEN 'functions: ' || (SELECT count(*) FROM f)::text
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef) THEN 'not SECURITY DEFINER'
   WHEN EXISTS (SELECT 1 FROM f WHERE cfg NOT ILIKE '%search_path=pg_catalog, public, pg_temp%') THEN 'search_path'
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner'
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner'
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC'
-  WHEN EXISTS (SELECT 1 FROM f WHERE app AND proname NOT IN (SELECT proname FROM doors)) THEN 'internal granted to pmis_app'
+  WHEN EXISTS (SELECT 1 FROM f WHERE app AND proname NOT IN (SELECT proname FROM doors)) THEN 'internal granted to sham_app'
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT app AND proname IN (SELECT proname FROM doors)) THEN 'door not granted'
-  WHEN has_table_privilege('pmis_app', 'public.absences', 'SELECT') OR has_table_privilege('pmis_app', 'public.absences', 'INSERT')
-    OR has_table_privilege('pmis_app', 'public.task_cover_decisions', 'SELECT') OR has_table_privilege('pmis_app', 'public.task_cover_decisions', 'INSERT') THEN 'tables'
+  WHEN has_table_privilege('sham_app', 'public.absences', 'SELECT') OR has_table_privilege('sham_app', 'public.absences', 'INSERT')
+    OR has_table_privilege('sham_app', 'public.task_cover_decisions', 'SELECT') OR has_table_privilege('sham_app', 'public.task_cover_decisions', 'INSERT') THEN 'tables'
   WHEN NOT (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = 'public.absences'::regclass)
     OR NOT (SELECT relrowsecurity AND relforcerowsecurity FROM pg_class WHERE oid = 'public.task_cover_decisions'::regclass) THEN 'row security'
-  WHEN has_column_privilege('pmis_app', 'public.task_instances', 'ball_in_court_user_id', 'UPDATE') THEN 'pin writable'
+  WHEN has_column_privilege('sham_app', 'public.task_instances', 'ball_in_court_user_id', 'UPDATE') THEN 'pin writable'
   ELSE 'ok' END;
 -- @end
 

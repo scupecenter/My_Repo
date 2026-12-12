@@ -19,7 +19,7 @@
 //
 // Usage:  node tests/ops/reset-project-data.test.mjs [--keep-db]
 // Env:    TEST_PG_ADMIN_URL     superuser URL (default postgresql://postgres:ci-test-pw@127.0.0.1:5432/postgres; container-only credentials)
-//         TEST_PG_APP_PASSWORD  password of the role pmis_app (created with it when missing; default ci-app-pw)
+//         TEST_PG_APP_PASSWORD  password of the role sham_app (created with it when missing; default ci-app-pw)
 //         TEST_DB_NAME          scratch database (default pmis_api_rst; dropped at the end unless --keep-db)
 // Exit:   0 = every check passed, 1 = a check failed, 2 = setup failed.
 
@@ -51,7 +51,7 @@ const urlFor = (db, user, password) => {
   return u.toString();
 };
 const superUrl = urlFor(dbName);
-const appUrl = urlFor(dbName, 'pmis_app', appPassword);
+const appUrl = urlFor(dbName, 'sham_app', appPassword);
 
 function psql(url, { input, file, vars = {}, check = true } = {}) {
   const a = ['-X', '-q', '-At', '-F', '|', '-v', 'ON_ERROR_STOP=1', '-d', url];
@@ -75,8 +75,8 @@ function build() {
   const admin = urlFor('postgres');
   q(`DROP DATABASE IF EXISTS ${dbName} WITH (FORCE);`, admin);
   q(`CREATE DATABASE ${dbName};`, admin);
-  if (q(`SELECT count(*) FROM pg_roles WHERE rolname = 'pmis_app';`, admin) === '0') {
-    q(`CREATE ROLE pmis_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}';`, admin);
+  if (q(`SELECT count(*) FROM pg_roles WHERE rolname = 'sham_app';`, admin) === '0') {
+    q(`CREATE ROLE sham_app LOGIN PASSWORD '${appPassword.replace(/'/g, "''")}';`, admin);
   }
   const dirs = readdirSync(migrationsDir, { withFileTypes: true }).filter((d) => d.isDirectory() && /^0/.test(d.name)).map((d) => d.name).sort();
   for (const d of dirs) {
@@ -246,13 +246,13 @@ function main() {
   console.log(`database ${dbName} built and seeded`);
 
   // ---- 0. the System Log source backup (0146, 0153): the server's backup scripts run as the postgres superuser and must write it; the API
-  // (pmis_app) never may. pg_has_role answers true for a superuser on every role, which made 0146 refuse the scripts too (owner report
+  // (sham_app) never may. pg_has_role answers true for a superuser on every role, which made 0146 refuse the scripts too (owner report
   // 2026-11-25: "db-backup: could not write the System Log row"). The probe row uses event backup_probe, so it never counts as a backup.
   const probe = `SELECT log_system_write('info', 'backup', 'probe', '{"script":"db-backup","event":"backup_probe"}'::jsonb, NULL, NULL);`;
   const su = psql(superUrl, { input: probe, check: false });
   check('backup log: the postgres superuser (the backup scripts) writes a System Log row of source backup', su.status === 0, (su.err || '').trim());
   const app = psql(appUrl, { input: probe, check: false });
-  check('backup log: pmis_app (the API) is still refused the source backup', app.status !== 0 && /backup scripts only/.test(app.err), (app.err || app.out).trim());
+  check('backup log: sham_app (the API) is still refused the source backup', app.status !== 0 && /backup scripts only/.test(app.err), (app.err || app.out).trim());
 
   // ---- 1. dry run through the shell script: plan printed, nothing changed --------------------------------------------------------------
   const conf = mkdtempSync(join(tmpdir(), 'sham-reset-conf-'));

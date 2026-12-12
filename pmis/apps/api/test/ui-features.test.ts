@@ -199,7 +199,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
       const c = await db.query('SELECT critical FROM list_catalogues WHERE code = $1', [code]);
       expect(c.rows[0].critical).toBe(true);
       // as the app role, never the migration superuser (the guard lets migrations write)
-      await db.query('SET ROLE pmis_app');
+      await db.query('SET ROLE sham_app');
       await expect(db.query('DELETE FROM list_values WHERE catalogue_code = $1', [code])).rejects.toThrow();
       await expect(db.query("INSERT INTO list_values (catalogue_code, code, label_en) VALUES ($1, 'Zzz', 'Zzz')", [code])).rejects.toThrow();
       await expect(db.query('UPDATE list_values SET is_active = false WHERE catalogue_code = $1', [code])).rejects.toThrow();
@@ -209,10 +209,10 @@ describe('Settings > Screens > Interface (ui.features)', () => {
 
   it('the setting cannot be written around its door (the app role changes nothing; the guard trigger refuses)', async () => {
     const before = (await db.query("SELECT value FROM settings WHERE key = 'ui.features'")).rows[0]?.value;
-    try { await db.query("SET ROLE pmis_app; UPDATE settings SET value = '{}' WHERE key = 'ui.features'"); } catch { /* refused */ }
+    try { await db.query("SET ROLE sham_app; UPDATE settings SET value = '{}' WHERE key = 'ui.features'"); } catch { /* refused */ }
     await db.query('RESET ROLE');
     expect((await db.query("SELECT value FROM settings WHERE key = 'ui.features'")).rows[0]?.value).toEqual(before);
-    try { await db.query("SET ROLE pmis_app; DELETE FROM settings WHERE key = 'ui.features'"); } catch { /* refused */ }
+    try { await db.query("SET ROLE sham_app; DELETE FROM settings WHERE key = 'ui.features'"); } catch { /* refused */ }
     await db.query('RESET ROLE');
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
   });

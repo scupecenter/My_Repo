@@ -383,7 +383,7 @@ describe('Q473: the Site ID never changes', () => {
     await db.query('BEGIN');
     try {
       await beginAs(db, adminA.user.id);                                                         // the signed context of a System Admin: the policy lets every row through
-      await db.query('SET LOCAL ROLE pmis_definer');
+      await db.query('SET LOCAL ROLE sham_definer');
       await expect(db.query('UPDATE sites SET site_code = $1 WHERE id = $2', [`X-${tag()}`, site.id])).rejects.toThrow(/never changes/);
     } finally {
       await db.query('ROLLBACK');
@@ -400,7 +400,7 @@ describe('Q473: no direct write path is left', () => {
   });
   afterAll(async () => { await appDb.end(); });
 
-  it('pmis_app cannot update the identity columns of a site, and cannot call the old region-transfer function', async () => {
+  it('sham_app cannot update the identity columns of a site, and cannot call the old region-transfer function', async () => {
     const site = await makeSite(db, R, { prefix: 'SI' });
     const before = await siteRow(site.id);
     for (const col of ['site_code', 'name', 'name_ar', 'region_id', 'cluster_id', 'latitude', 'longitude']) {
@@ -410,8 +410,8 @@ describe('Q473: no direct write path is left', () => {
     await expect(appDb.query('SELECT admin_transfer_site_region($1, $2, $3)', [site.id, TO, 'direct'])).rejects.toThrow(/does not exist/);
     expect(await siteRow(site.id)).toEqual(before);
     // the other columns keep their update right (the calculation and the other approved paths write them)
-    expect(((await db.query(`SELECT has_column_privilege('pmis_app', 'sites', 'overall_status', 'UPDATE') AS ok`)).rows[0] as { ok: boolean }).ok).toBe(true);
-    expect(((await db.query(`SELECT has_table_privilege('pmis_app', 'sites', 'UPDATE') AS ok`)).rows[0] as { ok: boolean }).ok).toBe(false);
+    expect(((await db.query(`SELECT has_column_privilege('sham_app', 'sites', 'overall_status', 'UPDATE') AS ok`)).rows[0] as { ok: boolean }).ok).toBe(true);
+    expect(((await db.query(`SELECT has_table_privilege('sham_app', 'sites', 'UPDATE') AS ok`)).rows[0] as { ok: boolean }).ok).toBe(false);
   });
 
   it('PATCH /sites/{id} and site_save_custom write the custom values only', async () => {
@@ -432,15 +432,15 @@ describe('Q473: no direct write path is left', () => {
 
   it('the application role cannot call the writers of the approved path', async () => {
     for (const fn of ['si_apply_identity(uuid)', 'p4a_apply_site_change(uuid)', 'si_check_item(uuid,text,text,text)', 'p4a_site_parse(uuid,text,text)', 'si_require_admin(text)', 'sites_identity_guard()']) {
-      const ok = (await db.query(`SELECT has_function_privilege('pmis_app', '${fn}', 'EXECUTE') AS ok`)).rows[0] as { ok: boolean };
+      const ok = (await db.query(`SELECT has_function_privilege('sham_app', '${fn}', 'EXECUTE') AS ok`)).rows[0] as { ok: boolean };
       expect(ok.ok, fn).toBe(false);
     }
-    expect(((await db.query(`SELECT has_function_privilege('pmis_app', 'site_propose_identity(uuid,jsonb,text)', 'EXECUTE') AS ok`)).rows[0] as { ok: boolean }).ok).toBe(true);
+    expect(((await db.query(`SELECT has_function_privilege('sham_app', 'site_propose_identity(uuid,jsonb,text)', 'EXECUTE') AS ok`)).rows[0] as { ok: boolean }).ok).toBe(true);
     const owners = await q<{ f: string; o: string; sd: boolean; cfg: string[] | null }>(db, `SELECT p.proname AS f, pg_get_userbyid(p.proowner) AS o, p.prosecdef AS sd, p.proconfig AS cfg FROM pg_proc p
       WHERE p.proname IN ('si_apply_identity', 'si_check_item', 'site_propose_identity', 'si_require_admin', 'p4a_site_parse', 'p4a_site_current', 'p4a_site_change_errors', 'p4a_apply_site_change') AND p.pronamespace = 'public'::regnamespace`);
     expect(owners.length).toBeGreaterThanOrEqual(8);
     for (const o of owners) {
-      expect(o.o, o.f).toBe('pmis_definer');
+      expect(o.o, o.f).toBe('sham_definer');
       expect(o.sd, o.f).toBe(true);
       expect(o.cfg, o.f).toContain('search_path=pg_catalog, public, pg_temp');
     }

@@ -1,7 +1,7 @@
 -- Identity and profile follow-up (migration 0058, work package P8: D156, Q158, Q161). A phone change is a request that only a System Admin, or
 -- a delegate holding users.edit for all regions, decides, never on their own account and a delegate never for an admin; the phone is no
 -- longer self-edited. An email change is approved only once the new address is verified (mailed code) or the admin records the identity
--- check. pmis_app has no right on phone_change_requests or email_change_requests; the internal helpers are not callable.
+-- check. sham_app has no right on phone_change_requests or email_change_requests; the internal helpers are not callable.
 
 -- @case P8-01
 -- @title Alice reads every phone change request directly

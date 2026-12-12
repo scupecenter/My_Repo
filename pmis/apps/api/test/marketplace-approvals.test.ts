@@ -76,6 +76,12 @@ describe('marketplace requests', () => {
   });
 });
 
+describe('marketplace expire step (9465)', () => {
+  it('refuses a session with no signed-in person', async () => {
+    await expect(db.query('SELECT marketplace_requests_expire()')).rejects.toMatchObject({ code: '42501' });
+  });
+});
+
 describe('marketplace releases', () => {
   it('a release that failed its scan cannot be enabled, and a rollback needs a second administrator', async () => {
     const one = await admin();
