@@ -13,6 +13,8 @@ export interface WidgetEntry {
   label_ar?: string | null;
   /** the register a custom widget or a tile reads, when it reads one */
   register_key?: string | null;
+  /** KPI/tile only: the key of the metric in the one metrics dictionary; null for presentation widgets */
+  metric_key?: string | null;
   unit?: string | null;
   defined_in: string;
 }

@@ -26,24 +26,24 @@ CREATE OR REPLACE FUNCTION widget_registry_entries() RETURNS jsonb
   cards AS (
     SELECT jsonb_build_object('code', x ->> 'code', 'kind', CASE WHEN (x ->> 'code') LIKE 'custom\_%' THEN 'custom' ELSE 'card' END,
              'surface', 'dashboard', 'label_en', x ->> 'label_en', 'label_ar', x ->> 'label_ar',
-             'register_key', (SELECT m ->> (x ->> 'code') FROM custom), 'defined_in', 'dashboard_settings_catalogue') AS e, 1 AS g, ord
+             'register_key', (SELECT m ->> (x ->> 'code') FROM custom), 'metric_key', NULL, 'defined_in', 'dashboard_settings_catalogue') AS e, 1 AS g, ord
     FROM cat, jsonb_array_elements(cat.c -> 'cards') WITH ORDINALITY AS t(x, ord)
   ),
   kpis AS (
     SELECT jsonb_build_object('code', x ->> 'code', 'kind', 'kpi', 'surface', 'dashboard', 'label_en', x ->> 'label_en', 'label_ar', x ->> 'label_ar',
-             'unit', x ->> 'unit', 'register_key', NULL, 'defined_in', 'dashboard_settings_catalogue') AS e, 2 AS g, ord
+             'unit', x ->> 'unit', 'register_key', NULL, 'metric_key', x ->> 'code', 'defined_in', 'dashboard_settings_catalogue') AS e, 2 AS g, ord
     FROM cat, jsonb_array_elements(cat.c -> 'kpis') WITH ORDINALITY AS t(x, ord)
   ),
   tiles AS (
     SELECT jsonb_build_object('code', v.code, 'kind', 'tile', 'surface', 'dashboard', 'label_en', v.en, 'label_ar', v.ar,
-             'register_key', v.reg, 'defined_in', 'web dashboardKpis') AS e, 3 AS g, v.ord
+             'register_key', v.reg, 'metric_key', v.code, 'defined_in', 'web dashboardKpis') AS e, 3 AS g, v.ord
     FROM (VALUES (1, 'design', 'Design', 'التصميم', NULL), (2, 'procurement', 'Procurement', 'المشتريات', 'procurement'),
                  (3, 'civil', 'Civil', 'المدني', NULL), (4, 'te', 'TE', 'التركيبات', NULL), (5, 'handover', 'Handover', 'التسليم', NULL),
                  (6, 'power', 'Power readiness', 'جاهزية الكهرباء', 'gecol'), (7, 'fiber', 'Fiber readiness', 'جاهزية الألياف', 'hlc')) AS v(ord, code, en, ar, reg)
   ),
   hubs AS (
     SELECT jsonb_build_object('code', v.code, 'kind', 'hub_widget', 'surface', v.surface, 'label_en', v.en, 'label_ar', v.ar,
-             'register_key', NULL, 'defined_in', 'web ' || v.surface || ' hub') AS e, 4 AS g, v.ord
+             'register_key', NULL, 'metric_key', NULL, 'defined_in', 'web ' || v.surface || ' hub') AS e, 4 AS g, v.ord
     FROM (VALUES (1, 'data_hub', 'batches', 'Batches needing action', 'دفعات تحتاج إجراء'), (2, 'data_hub', 'template_changes', 'Template changes', 'تغييرات القوالب'),
                  (3, 'data_hub', 'recent', 'Recent uploads and exports', 'آخر عمليات الرفع والتصدير'), (4, 'data_hub', 'health', 'Data health', 'سلامة البيانات'),
                  (5, 'data_hub', 'admin', 'Admin', 'الإدارة'),
