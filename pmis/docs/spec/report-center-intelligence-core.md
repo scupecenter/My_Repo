@@ -44,4 +44,4 @@
   p50/p80/p95, non-member `not_found`, purge, audit.
 
 
-Engine unification package C: health is contributed to the one metrics dictionary (`health_score` in `pmo_metric_definitions`, #3913) through `pmo_metric_value_record` with coverage (present subscores / 6) and ref_date; unavailable is recorded with a reason, never zero. This recomputer defines no metric of its own.
+Engine unification package C: health subscores are contributed as input metrics (`health_schedule` … `health_benefits` in `pmo_metric_definitions`, #3913) through `pmo_metric_value_record` with coverage and ref_date; unavailable is recorded with a reason, never zero. `health_score` itself is recorded only by the one health computation (#3921, thresholds store #1944). This recomputer defines no metric of its own.
