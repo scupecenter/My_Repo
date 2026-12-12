@@ -117,6 +117,7 @@ info:
 
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
 
+    - 0.15.1078 (2026-12-01): the Create-plan door gains its third source (decX10 remainder, owner decision 2026-11-28; migration 1078, mirror `db/sql/1078_plan_open_trip.sql`; spec `docs/specs/plan-open-trip.md`). Additive. A site with an open field trip - a trip-linked booking not returned/cancelled, a trip-linked advance not settled/closed/cancelled, or a trip-linked Site Requests record still waiting, on the 0824 latest-version read - now appears in `GET /daily-plans/needs-action` with the new `why` reason `open_trip` even when its work is completed and it has no open problem, and the plan row's request entry also opens an access-permit or exploratory-visit draft of the Site Requests register (prefill only; the register's own entry rights gate the create). Presentation only: same entry gate, same region filter, no permission or visibility change.
     - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
@@ -11075,7 +11076,7 @@ paths:
       operationId: dailyPlanNeedsAction
       summary: The Create-plan candidates of a region (every site that needs action)
       description: |
-        0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
+        0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`, and since 0.15.1078 `open_trip` - an open field trip keeps a completed site listed). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
       x-db-path: dp_needs_action
       parameters:
       - {name: region_id, in: query, required: true, schema: {type: integer}}
@@ -36979,7 +36980,7 @@ components:
               site_code: {type: string}
               site_name: {type: [string, 'null']}
               overall_status: {type: string}
-              why: {type: array, items: {type: string, enum: [open_work, open_problem]}}
+              why: {type: array, items: {type: string, enum: [open_work, open_problem, open_trip]}}
               open_problems: {type: integer}
               blockers: {$ref: '#/components/schemas/FieldTripBlockers'}
               cw: {type: boolean}

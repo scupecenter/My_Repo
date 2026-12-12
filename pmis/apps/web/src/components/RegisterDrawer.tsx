@@ -170,22 +170,25 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   // A10: a shortage row of the dashboard opens a new Procurement record with the site, the request type and a remark that names the item; nothing is saved until the person submits
   const [shortageSp] = useSearchParams();
   const fromShortage = !record && rawDef.register_key === 'procurement' && ['shortage', 'reorder'].includes(shortageSp.get('from') ?? '');
+  // 1078: the plan row's request entry opens a new Site Requests record with the site and the request kind (access permit / exploratory
+  // visit) prefilled; the register's own entry rights gate the create, and nothing is saved until the person submits.
   // L6: "+ New" in the Related records panel of another record opens this form with the link field already naming that record (and its site); nothing is saved until the person saves or submits
+  const fromTrip = !record && rawDef.register_key === 'permits_hse' && shortageSp.get('from') === 'trip';
   const linkField = !record && !copyOf ? shortageSp.get('link_field') : null;
   const linkTo = linkField && /^[0-9a-f-]{8,40}$/i.test(shortageSp.get('link_to') ?? '') && rawDef.fields.some((f) => f.code === linkField && !f.read_only) && declaredLinks?.some((l) => l.field === linkField) ? shortageSp.get('link_to') : null;
   const linkSite = linkTo ? shortageSp.get('link_site') : null;
   const [data, setData] = useState<Data>(() => {
     const base = record?.data ?? (copyOf ? copyData(rawDef, copyOf) : defaultsFor(rawDef.register_key, rawDef));
     const remark = shortageSp.get('remark');
+    const kind = shortageSp.get('kind');
     const withLink = linkTo && linkField ? { ...base, [linkField]: linkTo } : base;
-    return fromShortage && remark ? { ...withLink, remark: remark.slice(0, 500) } : withLink;
-  });
+    const withTrip = fromTrip && kind ? { ...withLink, request_kind: kind } : withLink;
+    return fromShortage && remark ? { ...withTrip, remark: remark.slice(0, 500) } : withTrip;  });
   // 0.15.88: the Contractor company of a Procurement / GECOL / HLC record (record column external_party_id; Procurement picks it, GECOL and HLC show it read-only)
   const hasContractor = ['procurement', 'gecol', 'hlc', 'issues', 'quality'].includes(rawDef.register_key);
   const [party, setParty] = useState<string>((record ?? copyOf)?.external_party?.id ?? '');
   const companies = useContractorCompanies(rawDef.register_key === 'procurement');
-  const [site, setSite] = useState<SiteSel>(linkSite ? { id: linkSite, code: shortageSp.get('link_site_code') ?? '' } : (fromShortage || (!record && !copyOf)) && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);
-  const [rtype, setRtype] = useState<string>((record ?? copyOf)?.record_type ?? (fromShortage ? 'pr' : ''));
+  const [site, setSite] = useState<SiteSel>(linkSite ? { id: linkSite, code: shortageSp.get('link_site_code') ?? '' } : (fromShortage || fromTrip || (!record && !copyOf)) && shortageSp.get('site') ? { id: shortageSp.get('site') as string, code: shortageSp.get('site_code') ?? '' } : (record ?? copyOf)?.site_id ? { id: (record ?? copyOf)!.site_id as string, code: (record ?? copyOf)!.site_code ?? '', region_id: (record ?? copyOf)!.region_id as number | undefined } : null);  const [rtype, setRtype] = useState<string>((record ?? copyOf)?.record_type ?? (fromShortage ? 'pr' : ''));
   // 0.15.103: the columns prefilled from the admin's defaults on a new record; a column leaves the set when the person edits it
   const [prefilled, setPrefilled] = useState<Set<string>>(() => (record || copyOf ? new Set() : new Set(Object.keys(columnDefaults(rawDef)))));
   // B3 (0.15.731): a NEW record with a chosen site prefills the flagged columns (register_fields.prefill_from_last, seeded on the team columns) and, on the

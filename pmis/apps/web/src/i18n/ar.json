@@ -262,6 +262,9 @@
     "open_bookings": "الحجوزات",
     "letter": "خطاب التكليف",
     "print_letter": "اطبع الخطاب",
+    "site_requests": "طلب موقع",
+    "open_access": "تصريح وصول",
+    "open_visit": "زيارة استكشافية",
     "blocked": {
       "procurement": "المشتريات في هذا الموقع غير معتمدة بعد، لذلك طلب الزيارة الميدانية ينتظر.",
       "access": "ما فيه طلب وصول أو تصريح للموقع بعد، لذلك طلب الزيارة الميدانية ينتظر."
@@ -10144,6 +10147,7 @@
     "create_added": "أُضيف",
     "why_open_work": "عمل مفتوح",
     "why_open_problem": "مشكلة مفتوحة",
+    "why_open_trip": "زيارة ميدانية مفتوحة",
     "discipline_view": "العرض",
     "discipline_all": "الكل",
     "discipline_cw": "مدني",

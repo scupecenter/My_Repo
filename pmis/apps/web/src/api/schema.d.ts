@@ -6904,7 +6904,7 @@ export interface paths {
         };
         /**
          * The Create-plan candidates of a region (every site that needs action)
-         * @description 0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
+         * @description 0.15.805 (migration 0826). A site needs action while it is not closed: closed = `overall_status` `completed` (derived by the system from the workflow's final milestone, e.g. PAC) AND no open problem (a snag of the site in open / fix_uploaded / in_review, not cancelled); cancelled sites never appear. The rule is computed live, so a completed site reappears the moment a problem opens. `why` says why each site is listed (`open_work`, `open_problem`, and since 0.15.1078 `open_trip` - an open field trip keeps a completed site listed). The caller needs entry on the Daily Plan of the region. `discipline.default` is the caller's default view (cw / te / all) from the SITE_ENG_CW / SITE_ENG_TE Matrix roles and the `discipline_view` setting - a view default, never a permission; sites with no scope flag show in every view.
          */
         get: operations["dailyPlanNeedsAction"];
         put?: never;
@@ -26618,7 +26618,7 @@ export interface components {
                 site_code: string;
                 site_name: string | null;
                 overall_status: string;
-                why: ("open_work" | "open_problem")[];
+                why: ("open_work" | "open_problem" | "open_trip")[];
                 open_problems: number;
                 blockers?: components["schemas"]["FieldTripBlockers"];
                 cw: boolean;

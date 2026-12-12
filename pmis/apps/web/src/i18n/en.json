@@ -262,6 +262,9 @@
     "open_bookings": "Bookings",
     "letter": "Assignment letter",
     "print_letter": "Print letter",
+    "site_requests": "Site request",
+    "open_access": "Access permit",
+    "open_visit": "Exploratory visit",
     "blocked": {
       "procurement": "Procurement at this site is not approved yet, so a field-trip request is waiting.",
       "access": "The site has no access request or permit yet, so a field-trip request is waiting."
@@ -10044,6 +10047,7 @@
     "create_added": "Added",
     "why_open_work": "Open work",
     "why_open_problem": "Open problem",
+    "why_open_trip": "Open field trip",
     "discipline_view": "View",
     "discipline_all": "All",
     "discipline_cw": "CW",
