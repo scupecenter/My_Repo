@@ -12,6 +12,12 @@ What it does, in order: `builddb.sh` creates `pmis_walk` (every prisma migration
 
 Processes started with `setsid nohup ... &` survive the end of a tool call. Logs: `~/walk/api.log`, `~/walk/web.log`.
 
+## Environment variables of the walkthrough scripts
+
+- `WALK_ENV` (required by `seed.cjs`): the path of the env file that holds `SHAM_CONTEXT_KEY`; `seed.cjs` reads the key from it and installs it in the database. `start.sh` sets it to `$WALK_DIR/api.env` (`~/walk/api.env` by default).
+- `WALK_SUPER_URL` (optional): the superuser connection `seed.cjs` uses for the scratch database. Default `postgresql://postgres@127.0.0.1:5433/pmis_walk`.
+- `DEMO_SEED_SUPER_URL`: the superuser connection of `tools/demo-seed/seed.mjs` (see `tools/demo-seed/README.md`).
+
 ## Run a spec against it
 
     cd pmis/apps/web
