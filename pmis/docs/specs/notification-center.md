@@ -1,7 +1,8 @@
 # The centralized notification module (N-063 follow-up)
 
-Status: built. The notifications of the system live in one module (`pmis/apps/api/src/notifications/`) with one channel
-registry; Connect stays a channel, not the owner.
+Status: built. The notifications of the system live in one separate central unit
+(`pmis/apps/api/src/notifications/`) with one channel registry; it is not part of Connect, and Connect
+stays a channel, not the owner.
 
 ## Why
 
@@ -77,3 +78,29 @@ absolutized; SMS 480 / others 1000 cut), the recipient shape, and the routing de
 Nothing is sent by this PR alone: it adds the module, the registry and the client. The channels activate only when the
 admin enters values and flips a toggle, after open PR #2819 (migration 4038) merges. No deploy, no destructive change,
 no permission, role, grant or default change.
+
+## The one engine contract
+
+Every emitter, in every module, goes through the engine: `NotificationCenterService.emit()` in the API
+(over `notify()`) and `notify_emit` / `notify_one` in SQL. A raw insert into `notifications`, a
+module-owned channel table, a second opt-in or delivery log, or a second quiet-hours rule is a defect,
+not a shortcut. Report alerts are modes of this engine (instant, scheduled, condition) and share the
+one `report_alert_hits` log; they own no SMS, chat or WhatsApp store.
+
+| Concern | The one home |
+|---|---|
+| Type x method matrix (in-app, push, email, SMS, WhatsApp, Telegram, webhook, chat) | notification policy matrix and its settings page |
+| Channel configuration, provider, sender, templates, attempts, backoff | the channel rows read by this registry |
+| Personal preferences, opt-outs, snooze, quiet hours | personal notification preferences; `notif_user_quiet` is the only quiet test |
+| Digest and escalation | the policy catalogue types and their scheduled steps, emitted through the engine |
+| Templates | channel templates with title/event/link/at placeholders, rendered once by the registry |
+| Delivery, retry, dead letters, held-for-quiet | the outbound delivery log and worker doors |
+| Audit | the audit log rows written by the settings and delivery doors |
+| Permissions | admin settings for configuration, own-row doors for personal preferences |
+| API and contract | the settings, channels, policy and personal-preference doors in OpenAPI |
+| Database | `notifications`, channel rows, delivery log, preferences, `report_alert_hits` |
+| Tests and i18n | engine, matrix, channel and alert-mode tests; Arabic and English labels for every surface |
+
+Links and relations stay on the notice itself (task, record, report or settings deep link) and on the
+hit or delivery row that produced it, so a notice can always be traced to its trigger, its type, the
+methods the matrix chose, and the delivery outcome per method.
