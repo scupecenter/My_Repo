@@ -115,6 +115,7 @@ const mineOf = (): Record<string, MineTab> => (S().mine[who()] ??= {});
 const tplsOf = (): Tpl[] => (S().tpls[who()] ??= []);
 const dupCards = (o: string[], h: string[]) => new Set([...o, ...h]).size !== o.length + h.length;
 const widgetHandlers = [
+  http.get(`${B}/dashboard/share-links`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: [] }); }), // 0.15.402: none shared by default
   http.get(`${B}/me/dashboard-layout`, () => { const g = guard(); if (g) return g; if (!canUse()) return problem(403, 'forbidden', 'No access'); return HttpResponse.json({ tabs: mineOf() }); }),
   http.put(`${B}/me/dashboard-layout/:tab`, async ({ params, request }) => {
     const g = guard(); if (g) return g;

@@ -236,6 +236,8 @@ export const registerHandlers = [
     }) });
   }),
 
+  // 0.15.224 (migration 0324): the related-records drawer of a record; nothing links to anything by default, so the section stays hidden
+  http.get(`${B}/registers/:key/:entity_id/related`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ groups: [] }); }),
   // B2: how many other current records of the register hold the typed PR / PO number (warn only)
   http.get(`${B}/registers/:key/duplicate-check`, ({ params, request }) => {
     const g = guard(); if (g) return g;

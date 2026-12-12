@@ -950,6 +950,7 @@ export const settingsHandlers = [
   }),
   // ------------------------------------------------------------------ dashboard settings (F20, contract 0.15.24)
   // ------------------------------------------------------------------ 0.15.367: the target policy (manual override of the typed dashboard targets, off by default)
+  http.get(`${B}/settings/partial-credit`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: false, version: 1, updated_at: null, updated_by: null }); }), // 0543: off by default
   http.get(`${B}/settings/dashboard-target-policy`, () => { const g = guard(); if (g) return g; const j = targetPolicyView(); return HttpResponse.json(j, tag(j.version)); }),
   http.put(`${B}/settings/dashboard-target-policy`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
