@@ -1043,6 +1043,18 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/test:
+    post:
+      operationId: testAiConnection
+      summary: Test one saved AI provider connection (local server or paid provider)
+      description: Admin and step-up. A fixed ping with no workspace data, using the saved endpoint, default model and sealed key. The external lock still applies. Wire style is detected from the endpoint host (Anthropic, Azure OpenAI, or chat-completions compatible).
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [provider], properties: { provider: { type: string, enum: [local, external] } } } } } }
+      responses:
+        '201': { description: Connection OK., content: { application/json: { schema: { type: object, required: [ok, provider, style, model, ms], properties: { ok: { type: boolean }, provider: { type: string, enum: [local, external] }, style: { type: string, enum: [openai_compatible, anthropic, azure_openai] }, model: { type: string }, ms: { type: integer } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/integrations/external:
     get:
       tags: [settings]

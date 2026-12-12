@@ -12943,7 +12943,18 @@
     "c_feature": "Feature",
     "c_provider": "Provider",
     "c_status": "Status",
-    "c_bytes": "Bytes out/in"
+    "c_bytes": "Bytes out/in",
+      "preset": "Ready-made connection",
+      "preset_pick": "Pick a provider (fills the endpoint only)",
+      "preset_ollama": "Local: Ollama",
+      "preset_lmstudio": "Local: LM Studio",
+      "preset_vllm": "Local: vLLM",
+      "preset_openai": "Paid: OpenAI",
+      "preset_anthropic": "Paid: Anthropic",
+      "preset_azure": "Paid: Azure OpenAI",
+      "preset_gemini": "Paid: Google Gemini",
+      "test": "Test connection",
+      "test_ok": "Connection OK: {{model}} in {{ms}} ms"
   },
   "ai": {
     "title": "AI",

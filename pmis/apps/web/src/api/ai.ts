@@ -16,6 +16,10 @@ export const useSetAiKey = () => {
     mutationFn: (body) => api.put('/settings/ai/key', { body }), onSettled: () => { void qc.invalidateQueries({ queryKey: ['ai-config'] }); },
   });
 };
+export interface AiTestResult { ok: true; provider: 'local' | 'external'; style: string; model: string; ms: number }
+export const useTestAiConnection = () => useMutation<AiTestResult, ApiError, { provider: 'local' | 'external' }>({
+  mutationFn: (body) => api.post('/settings/ai/test', { body }),
+});
 export const useAiCalls = (enabled: boolean) => useQuery({
   queryKey: ['ai-calls'], enabled, queryFn: () => api.get<{ items: AiCallRow[] }>('/settings/ai/calls'),
 });

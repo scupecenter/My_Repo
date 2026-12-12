@@ -11,7 +11,7 @@ import { problems } from "../common/problem";
 import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
-import { callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { aiProviderStyle, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
 
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
 
@@ -116,6 +116,22 @@ export class AiService {
     await this.stepUp.require(auth);
     const key = this.encKey();
     return this.one(Prisma.sql`SELECT admin_set_ai_key(${b.provider}::text, ${encryptSecret(key, "ai_provider", Buffer.from(b.key, "utf8"))}::text, ${b.reason}::text) AS r`);
+  }
+
+  /** Connection test for one saved provider (admin + step-up): a fixed ping with no workspace data, so it may run
+   * before the mode is switched on. The external lock still applies: nothing leaves the network while it is off. */
+  async testConnection(auth: AuthContext, raw: unknown): Promise<{ ok: true; provider: AiProviderKind; style: string; model: string; ms: number }> {
+    const b = parse(z.object({ provider: z.enum(["local", "external"]) }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    const { cfg, keys } = await this.connection();
+    const p = cfg.providers[b.provider];
+    const model = providerModel(p);
+    if (!p?.endpoint_url || !model) throw problems.validation([{ path: `/providers/${b.provider}`, code: "invalid", message: "Save an endpoint and a default model first." }]);
+    if (b.provider === "external" && !cfg.external_allowed) throw problems.validation([{ path: "/external_allowed", code: "invalid", message: "The external provider is locked (external_allowed is off)." }]);
+    const started = Date.now();
+    await callModel(b.provider, p, model, keys[b.provider], "Reply with the single word: OK");
+    return { ok: true, provider: b.provider, style: aiProviderStyle(p.endpoint_url), model, ms: Date.now() - started };
   }
 
   async callsOfDay(day: string | undefined): Promise<{ items: unknown[] }> {

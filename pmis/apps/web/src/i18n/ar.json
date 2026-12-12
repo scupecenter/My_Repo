@@ -13057,7 +13057,18 @@
     "c_feature": "الميزة",
     "c_provider": "المزوّد",
     "c_status": "الحالة",
-    "c_bytes": "بايت خارج/داخل"
+    "c_bytes": "بايت خارج/داخل",
+      "preset": "اتصال جاهز",
+      "preset_pick": "اختر مزوّدًا جاهزًا (يملأ العنوان فقط)",
+      "preset_ollama": "محلي: Ollama",
+      "preset_lmstudio": "محلي: LM Studio",
+      "preset_vllm": "محلي: vLLM",
+      "preset_openai": "مدفوع: OpenAI",
+      "preset_anthropic": "مدفوع: Anthropic",
+      "preset_azure": "مدفوع: Azure OpenAI",
+      "preset_gemini": "مدفوع: Google Gemini",
+      "test": "اختبار الاتصال",
+      "test_ok": "الاتصال ناجح: {{model}} خلال {{ms}} ميلي ثانية"
   },
   "ai": {
     "title": "الذكاء الاصطناعي",

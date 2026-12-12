@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey } from '@/api/ai';
+import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey, useTestAiConnection } from '@/api/ai';
 import { AI_ASK_DEFAULTS, type AiAskSettings, type AiConfig, type AiProviderKind } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -9,6 +9,21 @@ import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const FEATURES = ['draft_text', 'summarize', 'nl_search', 'data_quality', 'doc_reading', 'ask'] as const;
+/** Ready-made connections: picking one fills only the endpoint; the admin adds model names and the sealed key.
+ * Local servers and paid providers share this screen; Anthropic/Azure wire shapes are detected server-side. */
+const PRESETS: Record<AiProviderKind, { key: string; endpoint: string }[]> = {
+  local: [
+    { key: 'ollama', endpoint: 'http://localhost:11434/v1' },
+    { key: 'lmstudio', endpoint: 'http://localhost:1234/v1' },
+    { key: 'vllm', endpoint: 'http://localhost:8000/v1' },
+  ],
+  external: [
+    { key: 'openai', endpoint: 'https://api.openai.com/v1' },
+    { key: 'anthropic', endpoint: 'https://api.anthropic.com/v1' },
+    { key: 'azure', endpoint: 'https://RESOURCE.openai.azure.com/openai/deployments/DEPLOYMENT' },
+    { key: 'gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai' },
+  ],
+};
 const trimCfg = (c: AiConfig): AiConfig => ({
   ...c,
   providers: {
@@ -31,7 +46,7 @@ export function AiSettings() {
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
   const toast = useToast();
-  const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey();
+  const q = useAiState(), set = useSetAiConfig(), setKey = useSetAiKey(), testConn = useTestAiConnection();
   const calls = useAiCalls(!!q.data?.can_edit);
   const [draft, setDraft] = useState<AiConfig | null>(null);
   const [keyProvider, setKeyProvider] = useState<AiProviderKind>('external');
@@ -64,6 +79,12 @@ export function AiSettings() {
     return (
       <fieldset className="space-y-2 rounded border border-line p-3" data-testid={`aiset-prov-${kind}`}>
         <legend className="px-1 text-sm font-medium">{t(`aiset.prov_${kind}`)}</legend>
+        <label className="block space-y-1 text-sm"><span>{t('aiset.preset')}</span>
+          <select className="input" data-testid={`aiset-preset-${kind}`} value="" onChange={(e) => { const pr = PRESETS[kind].find((x) => x.key === e.target.value); if (pr) setP(kind, { endpoint_url: pr.endpoint }); }}>
+            <option value="">{t('aiset.preset_pick')}</option>
+            {PRESETS[kind].map((pr) => <option key={pr.key} value={pr.key}>{t(`aiset.preset_${pr.key}`)}</option>)}
+          </select>
+        </label>
         <label className="block space-y-1 text-sm"><span>{t('aiset.endpoint')}</span>
           <input className="input" dir="ltr" maxLength={200} placeholder={kind === 'local' ? 'http://gpu-box:11434/v1' : 'https://api.example.com/v1'} data-testid={`aiset-endpoint-${kind}`} value={p.endpoint_url} onChange={(e) => setP(kind, { endpoint_url: e.target.value })} />
         </label>
@@ -82,6 +103,7 @@ export function AiSettings() {
         <div className="flex items-center gap-2 text-sm text-mute">
           <button type="button" className="btn" data-testid={`aiset-key-open-${kind}`} onClick={() => { setKeyProvider(kind); setKeyOpen(true); }}>{cur.has_key?.[kind] ? t('aiset.key_replace') : t('aiset.key_set')}</button>
           {cur.has_key?.[kind] && <span data-testid={`aiset-key-state-${kind}`}>{t('aiset.key_saved')}</span>}
+          <button type="button" className="btn" data-testid={`aiset-test-${kind}`} disabled={testConn.isPending} onClick={() => testConn.mutate({ provider: kind }, { onSuccess: (r) => toast(t('aiset.test_ok', { model: r.model, ms: r.ms })), onError: (e) => toast(errText(e, t)) })}>{t('aiset.test')}</button>
         </div>
       </fieldset>
     );

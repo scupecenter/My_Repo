@@ -71,6 +71,50 @@ export function redactText(text: string, redact: string[]): string {
 }
 
 export interface AiReply { text: string; requestBytes: number; responseBytes: number }
+
+/** The wire style of an endpoint, from its host: Anthropic and Azure OpenAI speak their own shapes; every other
+ * server (a local Ollama/vLLM/LM Studio box, OpenAI, Gemini's compatible endpoint, any paid compatible provider)
+ * speaks the chat-completions shape. The admin only enters endpoint, model names and the sealed key. */
+export type AiProviderStyle = "openai_compatible" | "anthropic" | "azure_openai";
+export function aiProviderStyle(endpointUrl: string): AiProviderStyle {
+  let host = "";
+  try { host = new URL(endpointUrl).hostname.toLowerCase(); } catch { return "openai_compatible"; }
+  if (host === "api.anthropic.com") return "anthropic";
+  if (host.endsWith(".openai.azure.com")) return "azure_openai";
+  return "openai_compatible";
+}
+
+/** The exact request for one call, per wire style. Pure, so the paid/local shapes are unit-tested without a network. */
+export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, images: AiImage[] = []): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
+  const style = aiProviderStyle(p.endpoint_url);
+  const base = p.endpoint_url.replace(/\/$/, "");
+  if (style === "anthropic") {
+    const content: unknown = images.length
+      ? [{ type: "text", text: prompt }, ...images.map((im) => ({ type: "image", source: { type: "base64", media_type: im.mime, data: im.data_base64 } }))]
+      : prompt;
+    return {
+      style, url: `${base}/messages`,
+      headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...(apiKey ? { "x-api-key": apiKey } : {}) },
+      body: JSON.stringify({ model, max_tokens: 4096, messages: [{ role: "user", content }], stream: true }),
+    };
+  }
+  const content: unknown = images.length
+    ? [{ type: "text", text: prompt }, ...images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mime};base64,${im.data_base64}` } }))]
+    : prompt;
+  const body = JSON.stringify({ model, messages: [{ role: "user", content }], stream: true });
+  if (style === "azure_openai") {
+    return {
+      style, url: `${base}/chat/completions?api-version=2024-10-21`,
+      headers: { "content-type": "application/json", ...(apiKey ? { "api-key": apiKey } : {}) },
+      body,
+    };
+  }
+  return {
+    style, url: `${base}/chat/completions`,
+    headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+    body,
+  };
+}
 /** One image for a vision call, carried as a data URL part (the provider-compatible shape; the local model server and the vision servers read it). */
 export interface AiImage { mime: string; data_base64: string }
 export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[] }
@@ -94,8 +138,8 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
       const data = line.slice(5).trim();
       if (data === "[DONE]") { buf = ""; break; }
       try {
-        const j = JSON.parse(data) as { choices?: { delta?: { content?: unknown }; message?: { content?: unknown } }[] };
-        const piece = String(j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? "");
+        const j = JSON.parse(data) as { choices?: { delta?: { content?: unknown }; message?: { content?: unknown } }[]; delta?: { type?: string; text?: unknown }; content_block?: { text?: unknown } };
+        const piece = String(j.choices?.[0]?.delta?.content ?? j.choices?.[0]?.message?.content ?? (j.delta?.type === "text_delta" ? j.delta.text : undefined) ?? j.content_block?.text ?? "");
         if (piece) {
           text = (text + piece).slice(0, MAX_RESPONSE_CHARS);
           onToken?.(piece);
@@ -120,16 +164,14 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
 export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const content: unknown = opts.images?.length
-    ? [{ type: "text", text: prompt }, ...opts.images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mime};base64,${im.data_base64}` } }))]
-    : prompt;
-  const body = JSON.stringify({ model, messages: [{ role: "user", content }], stream: true });
+  const shape = aiRequestShape(p, model, apiKey, prompt, opts.images ?? []);
+  const body = shape.body;
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
   try {
-    const res = await fetch(`${p.endpoint_url.replace(/\/$/, "")}/chat/completions`, {
+    const res = await fetch(shape.url, {
       method: "POST",
-      headers: { "content-type": "application/json", ...(apiKey ? { authorization: `Bearer ${apiKey}` } : {}) },
+      headers: shape.headers,
       body, signal: ac.signal,
     });
     if (!res.ok) throw new Error(`http ${res.status}`);
