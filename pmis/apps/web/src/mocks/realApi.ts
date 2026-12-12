@@ -649,6 +649,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/data-quality'],
   ['put', '/settings/data-quality'],
   ['get', '/reports/data-quality'],
+  ['get', '/reports/settings-health'],
   ['get', '/media/settings'],
   ['put', '/media/settings'],
   ['get', '/media/items'],

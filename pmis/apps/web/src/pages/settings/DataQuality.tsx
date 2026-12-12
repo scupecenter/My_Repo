@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DQ_CHECKS, DQ_FIELDS, useDataQualityReport, useDataQualitySettings, useSetDataQualitySettings, type DataQualityInput } from '@/api/dataQuality';
+import { SettingsHealth } from './SettingsHealth';
 import { useRegions } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -88,6 +89,7 @@ export function DataQualityScreen() {
               {c.truncated && <p className="text-xs text-mute" data-testid={`dq-more-${c.check}`}>{t('dq.truncated', { n: rep.data?.max_rows })}</p>}
             </div>))}
       </section>
+      <SettingsHealth />
     </div>
   );
 }

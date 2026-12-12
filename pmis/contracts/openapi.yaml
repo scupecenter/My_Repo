@@ -555,6 +555,8 @@ info:
     - 0.15.3822 (2026-12-01): lots with expiry per lot and first-expiry-first for the warehouse, an option off by default (migration 3822, mirror `db/sql/3822_warehouse_lots.sql`; spec `docs/spec/warehouse-lots-fefo.md`). Additive. New paths `GET` and `PUT /settings/warehouse-lots` (the option; System Admin, reason, step-up, If-Match, audited `wh_lots_update`), `GET /warehouse/stock/lots` (stock per lot, oldest expiry first) and `GET /warehouse/lots/suggest` (a first-expiry-first suggestion, nothing reserved). `StockMovementLine` gains optional `lots` [{lot_no, expiry_date, qty}] on receipt (PL, OPEN) and delivery note lines; refused with 422 `lots_off` while the option is off. New table `wh_movement_lots` (row security, written only by `wh_create_movement`). `wh_stock_levels` and the item totals are unchanged.
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
+    - 0.15.4080 (2026-12-03): settings reference health (gap 8 of the links review, with 37, 38 and 41; migration 4080, mirror `db/sql/4080_settings_reference_health.sql`; spec `docs/plans/specs/settings-reference-health.md`). Additive and read only. New `GET /reports/settings-health` (`getSettingsHealth`, settings view) lists the settings that point at a field, register, module, role, group or user that no longer exists. No table, no setting, no key.
+    - 0.15.4081 (2026-12-03): related records for a user, a cluster and a region (gap 1 of the links review; no migration; spec `docs/plans/specs/related-kinds.md`). `GET /entities/{kind}/{id}/related` accepts `user` (records naming the person in a user or multi-user field or holding the ball, plus tasks and snags in their court), `cluster` and `region` (their sites). Additive and read only; the same module view and region checks as the other kinds. No contract entity exists (only the contract reference text of a company), so the company kind covers it.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
     - 0.15.4285 (2026-12-03): the mail queue carries a typed record context (links and relations gap 27; migration 8110, mirror `db/sql/8110_mail_record_context.sql`; spec `docs/plans/specs/mail-record-context.md`). Additive. `mail_outbox` gains `register_key` + `record_id` (a pair, both or neither) and `task_id`, filled by the one door from the caller's `source`; `to_user_id` and `created_by` gain a FOREIGN KEY to users(id) (0182 pattern: NOT VALID, VALIDATE only with no orphans). `GET /admin/mail/outbox` gains the filters `register_key`, `record_id` and `task_id`, and `MailOutboxItem` the three fields. No grant, role or permission change.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
@@ -14659,6 +14661,26 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /reports/settings-health:
+    get:
+      tags: [reports]
+      operationId: getSettingsHealth
+      summary: Settings that point at something that no longer exists (0.15.4080)
+      description: Read only, needs the settings view. Lists each reference by area (register_link, link_trigger, alert_rule, sla_end_event, derive_rule, duplicate_rows, staff_visibility), the reference name and the problem. Never returns record data. Empty list = nothing wrong.
+      responses:
+        '200':
+          description: The list.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [rows]
+                properties:
+                  rows:
+                    type: array
+                    items: {type: object, required: [area, ref, problem], properties: {area: {type: string}, ref: {type: string}, problem: {type: string}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /reports/data-quality:
     get:
       tags: [reports]
@@ -17512,11 +17534,11 @@ paths:
       operationId: listEntityRelated
       summary: The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
       description: |
-        0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
+        0.15.904. Read only. `user`, `cluster` and `region` were added in 0.15.4081 (a region id is its number, not a uuid). Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
         group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
         `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
       parameters:
-      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item]}}
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [site, company, task, snag, document, warehouse_item, user, cluster, region]}}
       - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
       responses:
         '200':

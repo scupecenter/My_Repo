@@ -11388,12 +11388,21 @@
     "denied": "The camera is not available or was not allowed. Type the code instead.",
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
+  "settingsHealth": {
+    "title": "Settings that point at nothing",
+    "help": "Lists settings that name a field, register, module, role, group or user that no longer exists. Read only. It runs when you press the button.",
+    "run": "Run the check",
+    "clean": "Nothing found.",
+    "area": {"register_link": "Register link", "link_trigger": "Link trigger", "alert_rule": "Alert rule", "sla_end_event": "SLA end event", "derive_rule": "Derive rule", "duplicate_rows": "Duplicate rows policy", "staff_visibility": "Staff registry visibility"},
+    "problem": {"link_field_missing": "The link field is hidden or gone", "label_field_missing": "A label field is not a field of the target register", "source_field_missing": "The source field is hidden or gone", "target_field_missing": "The target field is hidden or gone", "audience_module_unknown": "The audience module does not exist, nobody is notified", "register_key_unknown": "The register does not exist", "link_register_unknown": "The link opens a register that does not exist", "end_field_missing": "The end event field is hidden or gone", "register_unknown": "A register named here does not exist", "ref_missing": "The user, role or group no longer exists"}
+  },
   "related": {
     "new_linked": "New {{register}} linked to this record",
     "open": "Related",
     "empty": "Nothing is linked to this record.",
     "error": "Related records could not be loaded.",
     "group": {
+      "site": "Sites",
       "task": "Tasks",
       "snag": "Snags",
       "document": "Documents",

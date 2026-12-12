@@ -23,3 +23,9 @@ export const useDataQualityReport = (check: string, region: string, enabled: boo
   queryKey: ['dq-report', check, region], enabled,
   queryFn: () => api.get<DataQualityReport>('/reports/data-quality', { query: { ...(check ? { check } : {}), ...(region ? { region_id: region } : {}) } }),
 });
+
+/** GET /reports/settings-health (0.15.4080): read only, run on demand. */
+export const useSettingsHealth = (enabled: boolean) => useQuery({
+  queryKey: ['settings-health'], enabled,
+  queryFn: () => api.get<{ rows: { area: string; ref: string; problem: string }[] }>('/reports/settings-health'),
+});

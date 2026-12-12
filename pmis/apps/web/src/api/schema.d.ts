@@ -9210,6 +9210,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/reports/settings-health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings that point at something that no longer exists (0.15.4080)
+         * @description Read only, needs the settings view. Lists each reference by area (register_link, link_trigger, alert_rule, sla_end_event, derive_rule, duplicate_rows, staff_visibility), the reference name and the problem. Never returns record data. Empty list = nothing wrong.
+         */
+        get: operations["getSettingsHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/data-quality": {
         parameters: {
             query?: never;
@@ -11220,7 +11240,7 @@ export interface paths {
         };
         /**
          * The records linked to a site, company, task, snag, document or warehouse item (0.15.904)
-         * @description 0.15.904. Read only. Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
+         * @description 0.15.904. Read only. `user`, `cluster` and `region` were added in 0.15.4081 (a region id is its number, not a uuid). Reads the foreign keys that already exist; nothing is stored. Needs the view right of the module of the record itself (404 when the caller cannot see it). Each
          *     group is checked with the view right and the regions of its own module (register rows also by row-level security); a group the caller may not read is left out whole, with its count.
          *     `truncated` is true when the reader stopped at its row cap, so `count` is then a lower bound.
          */
@@ -52165,6 +52185,34 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getSettingsHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The list. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        rows: {
+                            area: string;
+                            ref: string;
+                            problem: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getDataQualityReport: {
         parameters: {
             query?: {
@@ -55503,7 +55551,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item";
+                kind: "site" | "company" | "task" | "snag" | "document" | "warehouse_item" | "user" | "cluster" | "region";
                 id: string;
             };
             cookie?: never;
