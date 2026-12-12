@@ -29212,6 +29212,7 @@ paths:
           content:
             application/json:
               schema: {type: object, additionalProperties: true}
+        '401': {description: Not signed in}
     put:
       tags: [approvals]
       summary: Set approval engine switch and stages (all-regions settings admin, reason, step-up, If-Match)
@@ -29248,6 +29249,8 @@ paths:
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
       responses:
         '200': {description: Decision rows, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {description: Not signed in}
+        '403': {description: No approvals view}
   /approval-engine/inbox:
     get:
       tags: [approvals]
@@ -29257,6 +29260,7 @@ paths:
         - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
       responses:
         '200': {description: Inbox items, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {description: Not signed in}
   /approval-engine/escalation-tick:
     post:
       tags: [approvals]
@@ -29272,6 +29276,8 @@ paths:
                 required: [notified]
                 properties:
                   notified: {type: integer}
+        '401': {description: Not signed in}
+        '403': {description: Not a settings admin}
 components:
   securitySchemes:
     cookieAuth:
