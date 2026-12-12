@@ -131,6 +131,10 @@ type FieldFormsBody = { code: string; name_en: string; name_ar: string; enabled:
 const formKindOk = (f: FieldFormsBody[number]): boolean => /^[a-z0-9_]{2,30}$/.test(f.code) && !!f.name_en?.trim() && typeof f.enabled === 'boolean' && typeof f.signature === 'boolean' && Array.isArray(f.fields) && f.fields.length <= 30
   && new Set(f.fields.map((x) => x.key)).size === f.fields.length
   && f.fields.every((x) => /^[a-z0-9_]{2,30}$/.test(x.key) && !!x.label_en?.trim() && ['text', 'longtext', 'number', 'yesno', 'choice'].includes(x.type) && typeof x.required === 'boolean' && Array.isArray(x.options) && (x.type === 'choice' ? x.options.length >= 2 && x.options.length <= 20 : x.options.length === 0));
+const RC = { enabled: false, reports: ['company_score'] as string[], text_enabled: true, attachments_enabled: false, allowed_types: ['pdf'] as string[], allow_upload: false, allow_executables: false, max_attachment_kb: 5120, version: 0 };
+const RC_TYPES: Record<string, string> = { pdf: 'document', doc: 'document', docx: 'document', xls: 'document', xlsx: 'document', ppt: 'document', pptx: 'document', csv: 'document', txt: 'document', png: 'image', jpg: 'image', zip: 'archive', exe: 'executable', msi: 'executable', bat: 'executable', cmd: 'executable', sh: 'executable', jar: 'executable', js: 'executable', ps1: 'executable' };
+const rcJson = () => ({ ...RC, catalogue: ['company_score'], file_types: RC_TYPES });
+const RC_CONTACTS = [{ id: '5a3d0c10-0000-4000-8000-000000000001', name: 'Sara Contact', role: 'Manager', email: 'sara@contractor.example', is_primary: true }];
 const needAdmin = () => guard() ?? (isAdmin() ? null : problem(403, 'action_forbidden', 'Administrators only'));
 const fields = (...errors: { path: string; code: string }[]) => problem(422, 'validation_failed', 'Validation failed', { errors });
 const reasonErr = (r?: string) => ((r ?? '').trim().length < 3 || (r ?? '').length > 1000 ? fields({ path: '/reason', code: 'required' }) : null);
@@ -3625,6 +3629,60 @@ export const settingsHandlers = [
     const r = reasonErr((await body<{ reason?: string }>(request)).reason); if (r) return r;
     C().sessions = C().sessions.filter((x) => !rows.includes(x)); save();
     return HttpResponse.json({ user: ref(rows[0]?.emp ?? '1001'), revoked_count: rows.length });
+  }),
+  // ------------------------------------------------------------------ 0903: reports to company contacts (off by default; System Admin saves the setting)
+  http.get(`${B}/settings/report-contacts`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(rcJson(), tag(RC.version));
+  }),
+  http.put(`${B}/settings/report-contacts`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, RC.version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean; reports?: string[]; text_enabled?: boolean; attachments_enabled?: boolean; allowed_types?: string[]; allow_upload?: boolean; allow_executables?: boolean; max_attachment_kb?: number }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (typeof b.enabled !== 'boolean' || (b.reports ?? []).some((x) => x !== 'company_score')) return fields({ path: '/reports', code: 'invalid' });
+    const kb = b.max_attachment_kb ?? RC.max_attachment_kb;
+    if (!Number.isInteger(kb) || kb < 100 || kb > 10240) return fields({ path: '/max_attachment_kb', code: 'invalid' });
+    const te = b.text_enabled ?? RC.text_enabled, ae = b.attachments_enabled ?? RC.attachments_enabled, ax = b.allow_executables ?? RC.allow_executables, ty = b.allowed_types ?? RC.allowed_types;
+    const badType = ty.findIndex((x) => !RC_TYPES[x] || (RC_TYPES[x] === 'executable' && !ax));
+    if (badType >= 0) return fields({ path: `/allowed_types/${badType}`, code: 'unknown_type' });
+    if (b.enabled && !te && (!ae || ty.length === 0)) return fields({ path: '/text_enabled', code: 'format_required' });
+    Object.assign(RC, { enabled: b.enabled, reports: b.reports ?? [], text_enabled: te, attachments_enabled: ae, allowed_types: ty, allow_upload: b.allow_upload ?? RC.allow_upload, allow_executables: ax, max_attachment_kb: kb, version: RC.version + 1 });
+    return HttpResponse.json(rcJson(), tag(RC.version));
+  }),
+  http.get(`${B}/reports/company-contacts/options`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ enabled: RC.enabled, reports: RC.enabled ? RC.reports : [], text_enabled: RC.text_enabled, attachments_enabled: RC.enabled && RC.attachments_enabled, allowed_types: RC.allowed_types, allow_upload: RC.allow_upload && RC.attachments_enabled, pdf_available: true, max_attachment_kb: RC.max_attachment_kb, contacts: RC.enabled ? RC_CONTACTS : [] });
+  }),
+  http.post(`${B}/reports/company-contacts/preview`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
+    const b = await body<{ contact_ids?: string[]; format?: string }>(request);
+    const rec = RC_CONTACTS.filter((c) => (b.contact_ids ?? []).includes(c.id));
+    if (rec.length === 0 || rec.length !== (b.contact_ids ?? []).length) return fields({ path: '/contact_ids', code: 'invalid' });
+    const fm = b.format ?? 'text';
+    const pdf = fm === 'pdf';
+    if (fm === 'text' ? !RC.text_enabled : !RC.attachments_enabled) return fields({ path: '/format', code: fm === 'text' ? 'format_off' : 'attachments_off' });
+    if (pdf && !RC.allowed_types.includes('pdf')) return fields({ path: '/file', code: 'type_not_allowed' });
+    return HttpResponse.json({ format: fm, attachment: pdf ? { filename: 'performance-report.pdf', size_bytes: 20480, source: 'generated' } : null, subject: 'Performance report: Mock Company', body: 'Performance report for Mock Company\n\nOverall score: 82 / 100', recipients: rec.map(({ id, name, email }) => ({ id, name, email })) });
+  }),
+  http.post(`${B}/reports/company-contacts/preview-file`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
+    const b = await body<{ format?: string }>(request);
+    if (b.format !== 'pdf' || !RC.attachments_enabled || !RC.allowed_types.includes('pdf')) return fields({ path: '/format', code: 'format_off' });
+    return new HttpResponse('%PDF-1.4\n%%EOF\n', { headers: { 'Content-Type': 'application/pdf' } });
+  }),
+  http.post(`${B}/reports/company-contacts/send`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!RC.enabled) return problem(409, 'feature_off', 'Switched off');
+    const b = await body<{ contact_ids?: string[]; confirm?: boolean; format?: string }>(request);
+    if ((b.format ?? 'text') === 'text' ? !RC.text_enabled : !RC.attachments_enabled) return fields({ path: '/format', code: 'format_off' });
+    const rec = RC_CONTACTS.filter((c) => (b.contact_ids ?? []).includes(c.id));
+    if (b.confirm !== true || rec.length === 0) return fields({ path: '/confirm', code: 'required' });
+    return HttpResponse.json({ sent: rec.length, results: rec.map((c) => ({ contact_id: c.id, name: c.name, email: c.email, result: 'queued', reason: null })) });
   }),
 ];
 

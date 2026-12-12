@@ -500,6 +500,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
+| report_delivery_contacts | KEEP | The Report Center delivery log of company contacts (migration 0903): one row per contact with the send status of a scheduled report. A log of what was sent to whom, never deleted by a reset. |
 | audit_log | KEEP | Audit Log, 10 years, never deleted. Grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |

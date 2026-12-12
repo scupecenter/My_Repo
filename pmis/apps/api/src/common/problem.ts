@@ -14,7 +14,7 @@ export type ErrorCode =
   | 'gone' | 'conflict'
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
-  | 'list_not_configured' | 'confirmation_mismatch'
+  | 'list_not_configured' | 'confirmation_mismatch' | 'feature_off'
   | 'email_not_verified' | 'email_in_disabled' | 'email_in_unauthorized' | 'email_in_sender_blocked' | 'email_in_auth_failed'
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
   | 'column_in_use' | 'input_already_mapped' | 'field_already_mapped'

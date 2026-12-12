@@ -19445,6 +19445,111 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/report-contacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The setting for reports to company contacts (m166)
+         * @description 0.15.903. System Admin only (403 `action_forbidden`). `enabled` is false until an admin turns it on; `reports` are the report codes allowed to go to contacts.
+         */
+        get: operations["getReportContactsSetting"];
+        /**
+         * Save the setting (System Admin, step-up, reason, If-Match, audited)
+         * @description 0.15.903. Field errors (422 `validation_failed`): `/enabled`, `/reports[/i]` (`unknown_report`, `duplicate`), `unknown_key`. Audited as `report_contacts_update`.
+         */
+        put: operations["setReportContactsSetting"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/company-contacts/options": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The contacts of a company that can receive a report (m166)
+         * @description 0.15.903. While the switch is off the answer is `enabled` false with no contacts. Otherwise the caller needs the view and edit rights of Contractors (403 `action_forbidden`); only active contacts with an email are listed.
+         */
+        get: operations["listReportContactOptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/company-contacts/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The exact text and addresses a send would use (sends nothing)
+         * @description 0.15.903. 409 `feature_off` while the switch is off; 422 `not_allowed` for a report that is not listed in the setting, `contact_not_allowed` for a contact that is not an active contact of the company with an email.
+         */
+        post: operations["previewReportToContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/company-contacts/preview-file": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The PDF a send would attach (sends nothing)
+         * @description 0.15.903. Body as the preview with `format` pdf. 409 `feature_off`; 422 `format_off`, `pdf_unavailable`, `contact_not_allowed`.
+         */
+        post: operations["previewReportFileToContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/company-contacts/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send a report to contacts of a company
+         * @description 0.15.903. `confirm` must be true. The mail goes through the mail door and the Mail policy: each result is `queued` or `suppressed` (with `reason`, for example `external_not_allowed`).
+         *     One audit row per recipient (`report_company_contact_send`). With `format` pdf, xlsx or upload (0.15.903) one file is attached, checked against the Settings.
+         */
+        post: operations["sendReportToContacts"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -20990,6 +21095,7 @@ export interface components {
             conflicts?: components["schemas"]["ScopeConflict"][];
         };
         /** @enum {string} */
+        ErrorCode: "validation_failed" | "feature_off" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         ErrorCode: "validation_failed" | "gone" | "conflict" | "unauthenticated" | "mfa_required" | "step_up_required" | "pending_assignment" | "module_forbidden" | "action_forbidden" | "field_read_only" | "not_eligible_holder" | "self_beneficiary" | "delegate_forbidden" | "guest_read_only" | "last_admin" | "not_found" | "already_claimed" | "already_assigned" | "invalid_transition" | "note_required" | "mandatory_slots_missing" | "mandatory_fields_missing" | "open_snags" | "empty_cell" | "override_not_revertible" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "migration_not_revertible" | "precondition_failed" | "precondition_required" | "file_too_large" | "file_rejected" | "template_rejected" | "duplicate" | "rate_limited" | "account_locked" | "freeze_active" | "plan_locked" | "insufficient_stock" | "item_in_use" | "role_in_use" | "export_expired" | "confirmation_mismatch" | "invalid_credentials" | "invalid_code" | "invalid_enrol_code" | "enrol_code_expired" | "password_change_required" | "weak_password" | "internal_error" | "team_scope_mismatch" | "two_factor_enforced" | "scope_scenario_conflict" | "too_many_rows" | "integrity_too_large" | "mail_not_configured" | "self_approval_forbidden" | "document_rule_pending" | "file_pending_scan" | "list_not_configured" | "list_parent_mismatch" | "email_not_verified" | "batch_processing" | "vehicle_already_reserved" | "procurement_pending" | "permit_missing" | "upload_processing" | "workflow_invalid" | "master_impact_unconfirmed" | "stale_preview" | "invitation_invalid" | "system_field" | "conversion_unconfirmed" | "column_in_use" | "input_already_mapped" | "field_already_mapped" | "single_admin" | "backup_missing" | "request_expired" | "reset_running" | "plan_incomplete" | "archive_required" | "archive_expired" | "email_in_disabled" | "email_in_unauthorized" | "email_in_sender_blocked" | "email_in_auth_failed" | "cooloff_active" | "storage_not_supported" | "quarantine_unavailable" | "maintenance" | "sign_in_paused" | "scope_changed" | "thumbnail_unsupported" | "thumbnails_unavailable" | "mail_off";
         PageEnvelope: {
             items: unknown[];
@@ -29892,6 +29998,89 @@ export interface components {
                     mode: "inherit" | "internal_only" | "internal_external";
                 };
             };
+        };
+        /** @description 0.15.903. The setting `reports.company_contacts`. */
+        ReportContactsSetting: {
+            enabled: boolean;
+            reports: string[];
+            text_enabled: boolean;
+            attachments_enabled: boolean;
+            allowed_types: string[];
+            allow_upload: boolean;
+            allow_executables: boolean;
+            max_attachment_kb: number;
+            /** @description Closed catalogue: extension to group. */
+            file_types: {
+                [key: string]: "document" | "image" | "archive" | "executable";
+            };
+            /** @description The report codes that can be allowed. */
+            catalogue: string[];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            } | null;
+        };
+        ReportContactOptions: {
+            enabled: boolean;
+            reports: string[];
+            text_enabled: boolean;
+            attachments_enabled: boolean;
+            allowed_types: string[];
+            allow_upload: boolean;
+            pdf_available: boolean;
+            max_attachment_kb: number;
+            contacts: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                role?: string | null;
+                email: string;
+                is_primary: boolean;
+            }[];
+        };
+        ReportContactSend: {
+            /** Format: uuid */
+            party_id: string;
+            report: string;
+            contact_ids: string[];
+            /**
+             * @default text
+             * @enum {string}
+             */
+            format: "text" | "pdf" | "xlsx" | "upload";
+        };
+        ReportContactPreview: {
+            /** @enum {string} */
+            format: "text" | "pdf" | "xlsx" | "upload";
+            attachment: {
+                filename: string;
+                size_bytes: number;
+                /** @enum {string} */
+                source: "generated" | "upload";
+            } | null;
+            subject: string;
+            body: string;
+            recipients: {
+                /** Format: uuid */
+                id: string;
+                name: string;
+                email: string;
+            }[];
+        };
+        ReportContactSendResult: {
+            sent: number;
+            results: {
+                /** Format: uuid */
+                contact_id: string;
+                name: string;
+                email: string;
+                result: string;
+                reason?: string | null;
+            }[];
         };
         /** @description 0.15.261. The setting `mail.policy`. */
         MailPolicy: components["schemas"]["MailPolicyInput"] & {
@@ -70331,6 +70520,203 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportContactsSetting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportContactsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setReportContactsSetting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    enabled: boolean;
+                    reports: string[];
+                    text_enabled?: boolean;
+                    attachments_enabled?: boolean;
+                    allowed_types?: string[];
+                    allow_upload?: boolean;
+                    allow_executables?: boolean;
+                    max_attachment_kb?: number;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportContactsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    listReportContactOptions: {
+        parameters: {
+            query: {
+                party_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The picker. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportContactOptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    previewReportToContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportContactSend"];
+                "multipart/form-data": {
+                    party_id: string;
+                    report: string;
+                    /** @description A JSON list of contact ids. */
+                    contact_ids: string;
+                    format?: string;
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportContactPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewReportFileToContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportContactSend"];
+            };
+        };
+        responses: {
+            /** @description The PDF. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/pdf": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sendReportToContacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportContactSend"] & {
+                    /** @enum {boolean} */
+                    confirm: true;
+                };
+                "multipart/form-data": {
+                    party_id: string;
+                    report: string;
+                    /** @description A JSON list of contact ids. */
+                    contact_ids: string;
+                    format?: string;
+                    /** @enum {string} */
+                    confirm: "true";
+                    /** Format: binary */
+                    file?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The result per recipient. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportContactSendResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             422: components["responses"]["Unprocessable"];
         };
     };

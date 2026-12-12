@@ -1,4 +1,5 @@
 {
+  "reportContacts": {"attachments_enabled": "Allow a file attached to the mail", "allow_upload": "Let the sender add a file of their own", "allow_executables": "Allow executable file types (off by default)", "allowed_types": "File types that may be attached", "form_upload": "Text plus a file of my own", "choose_file": "Choose a file (up to {{kb}} KB, of an allowed type)", "attached_upload": "Your file: {{name}} ({{kb}} KB)", "text_enabled": "Allow the text form (the report summary in the mail)", "max_kb": "Largest attachment (KB, 100 to 10240)", "format_required": "Switch on at least one form while sending is on.", "form_text": "Text in the mail", "form_pdf": "PDF attachment", "no_form": "No form of sending is available: ask a System Admin to check Settings.", "attached": "Attached: {{name}} ({{kb}} KB)", "pdf_preview": "PDF preview", "title": "Reports to company contacts", "note": "Let users with the right send the text of a report to a company's own contacts by mail. Off by default. The mail policy still decides whether outside addresses are mailed.", "enabled": "Allow sending reports to company contacts", "report_company_score": "Company score and performance", "confirm_note": "Saving changes who may receive reports by mail. The change is recorded with your reason.", "send": "Send to company contact", "preview": "Preview", "pick_note": "Choose the contacts. You will see the exact text and the addresses before anything is sent.", "confirm_title": "Confirm sending", "to": "To", "external_note": "This goes to outside addresses as plain text, with no attachment. Nothing is sent until you confirm.", "send_now": "Send now", "sent_one": "Sent to {{count}} contact", "sent_other": "Sent to {{count}} contacts", "result_title": "Result", "result_queued": "queued", "result_suppressed": "not sent (blocked by the mail policy)"},
   "bundle": {
     "title": "Settings bundle",
     "note": "Download the settings listed below as one JSON file, and load such a file back here. Before anything is written you see exactly what would change; every change then goes through the normal save of that setting, with your reason and its audit entry.",
@@ -855,7 +856,19 @@
     "unknown_register": "Not a register.",
     "unknown_site": "Not a site.",
     "unknown_metric": "Not a milestone task.",
-    "unknown_region": "Not a region."
+    "unknown_region": "Not a region.",
+    "format_off": "This form of sending is switched off in Settings.",
+    "attachment_too_large": "The PDF is larger than the limit in Settings.",
+    "pdf_unavailable": "The PDF engine is not installed on the server.",
+    "not_a_pdf": "The attachment is not a PDF file.",
+    "upload_off": "This is switched off in Settings.",
+    "attachments_off": "Attachments are switched off in Settings.",
+    "type_not_allowed": "This file type is not allowed in Settings.",
+    "executable_refused": "Executable files are not allowed.",
+    "content_mismatch": "The file content does not match its type.",
+    "bad_file_name": "The file name is not allowed.",
+    "empty_file": "The file is empty.",
+    "feature_off": "This is switched off in Settings."
   },
   "week": {
     "title": "Weekly cycle plan",
