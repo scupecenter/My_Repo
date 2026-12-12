@@ -71,3 +71,5 @@ item id and owned by the schedule owner. No public link is involved.
   reset-list update (same family as saved views).
 - OpenAPI entries for the new routes ride with the schema-regeneration PR
   (#3817, held last); the endpoint contract is this document.
+
+`report_alert_hits` is defined once by migration 0900 (PR #3989); this PR merges after #3989 and only adds its condition-mode policies and writes.

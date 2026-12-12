@@ -168,45 +168,8 @@ CREATE TABLE IF NOT EXISTS report_alert_conditions (
 CREATE INDEX IF NOT EXISTS report_alert_conditions_owner ON report_alert_conditions (owner_id);
 CREATE INDEX IF NOT EXISTS report_alert_conditions_view ON report_alert_conditions (saved_view_id) WHERE saved_view_id IS NOT NULL;
 
--- The one report_alert_hits definition, identical in every alert mode (instant, scheduled, condition):
--- whichever mode lands first creates it, the others find the same table. Mode-specific columns stay
--- nullable; value is jsonb in every mode; delivery is through notify_emit, never a raw insert.
-CREATE TABLE IF NOT EXISTS report_alert_hits (
-  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  mode text NOT NULL DEFAULT 'instant' CHECK (mode IN ('instant', 'scheduled', 'condition')),
-  alert_key text NULL,
-  report_key text NULL,
-  rule uuid NULL,
-  target text NULL,
-  condition_id uuid NULL,
-  value jsonb NOT NULL DEFAULT '{}'::jsonb,
-  previous_value numeric NULL,
-  pct_change numeric NULL,
-  matched jsonb NOT NULL DEFAULT '[]'::jsonb,
-  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'muted', 'throttled', 'rate_limited', 'fired')),
-  channels text NULL,
-  channel text NULL,
-  recipients jsonb NOT NULL DEFAULT '[]'::jsonb,
-  evaluated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  fired_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
-  muted_until timestamptz NULL,
-  note text NULL
-);
-CREATE INDEX IF NOT EXISTS report_alert_hits_key_idx ON report_alert_hits (alert_key, evaluated_at DESC);
-CREATE INDEX IF NOT EXISTS report_alert_hits_report_idx ON report_alert_hits (report_key, evaluated_at DESC);
-CREATE INDEX IF NOT EXISTS report_alert_hits_rule_idx ON report_alert_hits (rule, target, fired_at DESC);
-CREATE INDEX IF NOT EXISTS report_alert_hits_condition ON report_alert_hits (condition_id, created_at DESC);
-ALTER TABLE report_alert_hits ENABLE ROW LEVEL SECURITY;
-ALTER TABLE report_alert_hits FORCE ROW LEVEL SECURITY;
-ALTER TABLE report_alert_hits OWNER TO pmis_definer;
-REVOKE ALL ON report_alert_hits FROM PUBLIC;
-GRANT ALL ON report_alert_hits TO pmis_definer;
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_alert_hits' AND policyname = 'report_alert_hits_door') THEN
-    CREATE POLICY report_alert_hits_door ON report_alert_hits FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
-  END IF;
-END $$;
+-- report_alert_hits is defined once, by migration 0900 in PR #3989 (the scheduled-alerts carrier);
+-- this migration only writes/reads that one log (mode 'condition') and must merge after #3989.
 DROP POLICY IF EXISTS rls_select ON report_alert_hits;
 CREATE POLICY rls_select ON report_alert_hits FOR SELECT USING (app_is_seeding() OR EXISTS (SELECT 1 FROM report_alert_conditions c WHERE c.id = condition_id AND c.owner_id = app_actor()));
 DROP POLICY IF EXISTS rls_seed_write ON report_alert_hits;
