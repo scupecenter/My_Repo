@@ -15,6 +15,9 @@ const KINDS = new Set([
   'delegation', 'mfa_exemption', 'template_updated', 'import_batch', 'system', 'mention', 'task_rejected', 'no_eligible_holder', 'register_assigned',
   'register_rejected', 'gate_closed_again', 'sla_negative_duration', 'followed_change', 'email_change_requested', 'email_change_decided', 'security_alert',
   'levels_converted', 'permit_transferred', 'site_region_moved', 'assignment_request', 'data_reset_request', 'triage_decision', 'alert_rule',
+  // 10000 (R1-1, m-41): the Report Center kinds — a failed schedule run, an alert hit, a share created or opened, a failed
+  // company-contact notice, a failed delivery. The catalogue (notif_catalogue) carries the same six kinds.
+  'report_schedule_failed', 'report_alert_hit', 'report_share_created', 'report_share_opened', 'report_contact_notice_failed', 'report_delivery_failed',
 ]);
 
 const snoozeSchema = z

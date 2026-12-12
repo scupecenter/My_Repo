@@ -151,4 +151,29 @@ export class SettingsScreensService {
     }
     return this.withStepUp(auth, Prisma.sql`SELECT admin_set_notifications_module(${rest.enabled}::boolean, ${reason}::text, ${version}::int) AS j`);
   }
+
+  // ------------------------------------------------------------------ Report Center foundation (10000, R1-1)
+  /** GET /settings/reports-config (view on admin.settings) */
+  reportsConfig(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT reports_config_json() AS j`);
+  }
+
+  /** PUT /settings/reports-config (If-Match; the database door is System Admin or full settings delegate + reason + step-up + audit) */
+  setReportsConfig(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.withStepUp(auth, Prisma.sql`SELECT admin_set_reports_config(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
+
+  /** GET /settings/reports-company-contacts (view on admin.settings) */
+  reportsCompanyContacts(): Promise<{ version: number }> {
+    return this.one(Prisma.sql`SELECT reports_company_contacts_json() AS j`);
+  }
+
+  /** PUT /settings/reports-company-contacts (If-Match; the database door is System Admin or full settings delegate + reason + step-up + audit) */
+  setReportsCompanyContacts(auth: AuthContext, ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+    const version = parseIfMatch(ifMatch);
+    const { reason, rest } = split(raw);
+    return this.withStepUp(auth, Prisma.sql`SELECT admin_set_reports_company_contacts(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+  }
 }

@@ -6,11 +6,12 @@ import { Auth } from '../auth/decorators';
 import { etagHeader } from '../common/etag';
 import { ExportSchedulesService } from './export-schedules.service';
 import { MasterExportService } from './master-export.service';
+import { ReportDeliveriesService } from './report-deliveries.service';
 
 /** Master-format export (contract 0.2.2, 0.2.3, 0.15.34): parts, start (202 job), the caller's exports, download. */
 @Controller('exports')
 export class ExportsController {
-  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService) {}
+  constructor(private readonly exports: MasterExportService, private readonly schedules: ExportSchedulesService, private readonly deliveries: ReportDeliveriesService) {}
 
   @Get('parts')
   parts(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
@@ -63,6 +64,18 @@ export class ExportsController {
   @Delete('schedules/:id')
   removeSchedule(@Param('id') id: string) {
     return this.schedules.remove(id);
+  }
+
+  /** The delivery register (10000, R1-1, 0813): the caller's own deliveries, newest first. */
+  @Get('deliveries')
+  listDeliveries(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
+    return this.deliveries.list(auth, q);
+  }
+
+  /** One delivery of the caller, with its per-contact rows. */
+  @Get('deliveries/:id')
+  getDelivery(@Auth() auth: AuthContext, @Param('id') id: string) {
+    return this.deliveries.get(auth, id);
   }
 
   @ExportAction()

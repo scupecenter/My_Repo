@@ -4173,7 +4173,13 @@
     "p_marketplace": "Marketplace: {{x}}",
     "p_sla_escalation": "SLA escalation: {{x}}",
     "p_reminder": "Reminder: {{x}}",
-    "p_photos_below_min": "Photos below the minimum at {{x}}"
+    "p_photos_below_min": "Photos below the minimum at {{x}}",
+    "t_a_scheduled_report_failed": "A scheduled report failed",
+    "t_a_report_alert_was_hit": "A report alert was hit",
+    "t_a_report_share_was_created": "A report share was created",
+    "t_a_report_share_was_opened": "A report share was opened",
+    "t_a_company_contact_notice_failed": "A company contact notice failed",
+    "t_a_report_delivery_failed": "A report delivery failed"
   },
   "tis": {
     "tab": "Time",
