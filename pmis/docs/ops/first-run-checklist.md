@@ -9,7 +9,7 @@ nothing needs a database edit. The installer prints the sign-in address and crea
 | Work calendar | `std`: Friday and Saturday weekend. The public holidays of 2026 and 2027 from `db/seed/holidays-2026-2027.csv` are loaded; religious dates are marked tentative. | Settings > Calendar: confirm or edit the holidays and the weekend for your country. |
 | Training mode banner | Off (`ui.training_mode`, migration 0829). | Settings, training mode: on with a text and a reason. |
 | Permission profiles, roles, workflow v1, SLA rules | Loaded by migration 0013 (the standard set). Roles can be edited; the workflow is versioned. | Settings > Roles and permissions; Workflow admin. |
-| Outbound mail | Not configured: `SMTP_*` in `/etc/gsdn-pmis/pmis.env` are empty until set. Nothing is sent. | Edit `pmis.env`, then `systemctl restart gsdn-pmis-api`; see the RUNBOOK variable table. |
+| Outbound mail | Not configured: `SMTP_*` in `/etc/sham/sham.env` are empty until set. Nothing is sent. | Edit `sham.env`, then `systemctl restart sham-api`; see the RUNBOOK variable table. |
 | Backups | Installed only if chosen in the installer. | `tools/install/install-db-backup.sh`, `install-file-backup.sh`; RUNBOOK sections 3 and 8. |
 | Alert rules | None are created by the migrations. | Settings > Alert rules. |
 

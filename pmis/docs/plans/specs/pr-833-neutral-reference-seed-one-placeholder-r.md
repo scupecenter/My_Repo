@@ -17,7 +17,6 @@ API:
 Web:
 ## Tests
 - `apps/api/test/global-setup.ts`
-- `apps/api/test/gs-fast.local.ts`
 - `tests/ops/reset-project-data.test.mjs`
 ## Docs
 - `docs/changelog-fragments/2026-11-29-neutral-seed-p9.md`

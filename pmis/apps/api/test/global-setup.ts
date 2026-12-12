@@ -68,9 +68,11 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
       }
     }
     await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions and 5060 trims a fresh install to one; the suites use regions 1 to 7, so this insert sets all seven (it renames region 1).
-    await db.query(`INSERT INTO regions (id, code, name_en, name_ar) VALUES (1,'TRIPOLI','Tripoli','طرابلس'),(2,'MIDDLE','Middle','الوسطى'),(3,'WM','WM','الجبل الغربي'),(4,'ZAWIA','Zawia','الزاوية'),
-      (5,'BENGHAZI','Benghazi','بنغازي'),(6,'GM','GM','الجبل الأخضر'),(7,'SEBHA','Sebha','سبها') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar`);
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions, 0948 gives them the generic
+    // names Region 1 to Region 7 (codes unchanged) and 5060 trims a fresh install to one placeholder; the suites use regions 1 to 7
+    // under the generic names, so this insert sets all seven exactly as 0013 + 0948 leave them.
+    await db.query(`INSERT INTO regions (id, code, name_en, name_ar) VALUES (1,'TRIPOLI','Region 1','منطقة 1'),(2,'MIDDLE','Region 2','منطقة 2'),(3,'WM','Region 3','منطقة 3'),(4,'ZAWIA','Region 4','منطقة 4'),
+      (5,'BENGHAZI','Region 5','منطقة 5'),(6,'GM','Region 6','منطقة 6'),(7,'SEBHA','Region 7','منطقة 7') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar`);
     // Migration 0060 derives the region aliases from the regions it finds (neutral seed: only the placeholder), so the suites seed the
     // aliases of the seven test regions the same way (name, code and the Master "Area" names), idempotently.
     await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
@@ -80,7 +82,8 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
       ON CONFLICT (alias) DO NOTHING`);
     await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
       SELECT lower(v.alias), v.alias, r.id, 'Master Setting list Region'
-      FROM (VALUES ('Tripoli Area', 'TRIPOLI'), ('Middle Area', 'MIDDLE'), ('WM Area', 'WM'), ('Zawia Area', 'ZAWIA'), ('Benghazi Area', 'BENGHAZI'), ('GM Area', 'GM'), ('Sebha Area', 'SEBHA')) AS v(alias, code)
+      FROM (VALUES ('Tripoli Area', 'TRIPOLI'), ('Middle Area', 'MIDDLE'), ('WM Area', 'WM'), ('Zawia Area', 'ZAWIA'), ('Benghazi Area', 'BENGHAZI'), ('GM Area', 'GM'), ('Sebha Area', 'SEBHA'),
+        ('Tripoli', 'TRIPOLI'), ('Middle', 'MIDDLE'), ('Zawia', 'ZAWIA'), ('Benghazi', 'BENGHAZI'), ('Sebha', 'SEBHA')) AS v(alias, code)
       JOIN regions r ON upper(r.code) = v.code
       ON CONFLICT (alias) DO NOTHING`);
 
