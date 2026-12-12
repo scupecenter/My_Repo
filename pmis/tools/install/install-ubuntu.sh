@@ -529,44 +529,9 @@ if (( DB_EXISTED )) && [[ ${SHAM_SKIP_PRE_UPDATE_BACKUP:-0} != 1 ]]; then
 fi
 
 say "Applying migrations"
-# Applied migrations are recorded in <tracking schema>.migrations (outside the public schema, so the app role cannot see it).
-# The tracking schema is sham_admin when it exists, else pmis_admin.
-# It is looked up again for every migration, because the schema in use may differ after a migration runs. A schema is only created when neither exists.
-track_schema() {
-  if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regclass('sham_admin.migrations') IS NOT NULL") == t ]]; then echo sham_admin; else echo pmis_admin; fi
-}
-if [[ $(psql_su -d "$DB_NAME" -c "SELECT to_regnamespace('sham_admin') IS NULL AND to_regnamespace('pmis_admin') IS NULL") == t ]]; then
-  psql_su -d "$DB_NAME" -c "CREATE SCHEMA pmis_admin"
-fi
-TRACK=$(psql_su -d "$DB_NAME" -c "SELECT CASE WHEN to_regnamespace('sham_admin') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END")
-psql_su -d "$DB_NAME" -c "CREATE TABLE IF NOT EXISTS $TRACK.migrations (name text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())"
-sham_ensure_table
-RECORDED=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM $(track_schema).migrations")
-HAS_USERS=$(psql_su -d "$DB_NAME" -c "SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public' AND table_name = 'users'")
-if (( RECORDED == 0 && HAS_USERS == 1 )); then
-  echo "   Adopting the existing database: migrations up to $LEGACY_LAST were applied by the first installer."
-  for d in "$MIGRATIONS_DIR"/[0-9]*/; do
-    n=$(basename "$d"); [[ $n > $LEGACY_LAST ]] && break
-    psql_su -d "$DB_NAME" -c "INSERT INTO $(track_schema).migrations (name) VALUES ('$n') ON CONFLICT DO NOTHING"
-  done
-fi
-SHAM_BACKFILL=1 sham_verify
-APPLIED=0
-APPLIED_NAMES=()
-for d in "$MIGRATIONS_DIR"/[0-9]*/; do
-  n=$(basename "$d")
-  [[ $(psql_su -d "$DB_NAME" -c "SELECT 1 FROM $(track_schema).migrations WHERE name = '$n'") == 1 ]] && continue
-  echo "   $n"
-  # Each migration, its name record and its checksum commit together, or none of them does. Both go to whichever tracking schema exists after the
-  # migration ran, so the inserts are built at run time instead of naming a fixed schema.
-  sum=$(sham_sha "$d/migration.sql")
-  { echo "BEGIN;"; cat "$d/migration.sql"; echo
-    echo "DO \$rec\$ DECLARE s text; BEGIN SELECT CASE WHEN to_regclass('sham_admin.migrations') IS NOT NULL THEN 'sham_admin' ELSE 'pmis_admin' END INTO s; EXECUTE format('INSERT INTO %s.migrations (name) VALUES (%L)', s, '$n'); EXECUTE format('INSERT INTO %s.sham_migration_checksums (name, sha256, source) VALUES (%L, %L, ''apply'') ON CONFLICT (name) DO NOTHING', s, '$n', '$sum'); END \$rec\$;"
-    echo "COMMIT;"; } | psql_su -d "$DB_NAME" >/dev/null
-  APPLIED=$((APPLIED + 1))
-  APPLIED_NAMES+=("$n")
-done
-(( APPLIED )) || echo "   Nothing new."
+# shellcheck source=lib-migrate.sh
+. "$SCRIPT_DIR/lib-migrate.sh"
+sham_apply_migrations
 # The level of the schema, kept as a database setting: GET /health compares it with the newest migration shipped with the code.
 LEVEL=$(find "$MIGRATIONS_DIR" -mindepth 1 -maxdepth 1 -type d -name '0*' -printf '%f\n' | sort | tail -1)
 printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_lit "$LEVEL")" | psql_su >/dev/null
@@ -867,12 +832,9 @@ say "Configuring nginx"
 # SEC-3: Content-Security-Policy (mode resolved above, before install.conf is written). Style elements may only
 # come from this server (style-src-elem); inline style attributes stay allowed (style-src-attr) because React
 # sets dynamic widths and colours as style attributes and a nonce or hash cannot cover those.
-CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
-case $CSP_MODE in
-  report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
-  enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
-  off)         CSP_DIRECTIVE='' ;;
-esac
+# shellcheck source=lib-csp.sh
+. "$SCRIPT_DIR/lib-csp.sh"
+CSP_DIRECTIVE=$(csp_directive "$CSP_MODE")
 if (( HTTPS_PORT == 443 )); then REDIRECT_HOST='$host'; else REDIRECT_HOST="\$host:$HTTPS_PORT"; fi
 # S-4: OCSP stapling asks the CA for the revocation proof and hands it to the client; only for a public CA (Let's Encrypt).
 # A private or self-signed certificate has no public responder, so stapling stays off there. The resolver is systemd-resolved,
@@ -891,7 +853,7 @@ fi
 SITE_BEFORE=$(mktemp)
 if [[ -f $SITE ]]; then cp -f "$SITE" "$SITE_BEFORE"; else rm -f "$SITE_BEFORE"; fi
 render_template "$TEMPLATES/nginx-site.conf.tpl" "$SITE" HTTP_PORT="$HTTP_PORT" HTTPS_PORT="$HTTPS_PORT" SERVER_NAME="$SERVER_NAME" ACME_ROOT="$ACME_ROOT" \
-  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_PORT="$API_PORT" \
+  REDIRECT_HOST="$REDIRECT_HOST" CERT_PATH="$CERT_PATH" KEY_PATH="$KEY_PATH" WEB_ROOT="$WEB_ROOT" API_HOST=127.0.0.1 API_PORT="$API_PORT" \
   CSP_DIRECTIVE="$CSP_DIRECTIVE" HSTS_VALUE="$HSTS_VALUE" STAPLING="$STAPLING" TILES_LOCATION="$TILES_LOCATION" || die "Could not write the nginx site."
 # S-3: per-address request and connection limits. The zones live in conf.d (http context); the site below references them.
 # The API's own limiters (progressive sign-in, per-person heavy routes) stay the primary defence; nginx is the outer layer that

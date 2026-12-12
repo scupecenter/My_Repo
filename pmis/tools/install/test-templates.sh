@@ -10,11 +10,12 @@ ok() { echo "ok   $1"; }; bad() { echo "FAIL $1" >&2; exit 1; }
 CSP="add_header Content-Security-Policy-Report-Only \"default-src 'self'\" always;"
 
 render_template "$T/nginx-site.conf.tpl" "$O/site" HTTP_PORT=80 HTTPS_PORT=8443 SERVER_NAME=ws.example.test ACME_ROOT=/var/www/letsencrypt REDIRECT_HOST='$host:8443' \
-  CERT_PATH=/c/full.pem KEY_PATH=/c/key.pem WEB_ROOT=/var/www/sham API_PORT=3000 CSP_DIRECTIVE="$CSP" HSTS_VALUE=max-age=1 HSTS_VALUE="max-age=1" STAPLING= TILES_LOCATION="$(render_template "$T/nginx-tiles.location.tpl" - TILES_DIR=/srv/tiles CSP_DIRECTIVE="$CSP" HSTS_VALUE="max-age=1")"
+  CERT_PATH=/c/full.pem KEY_PATH=/c/key.pem WEB_ROOT=/var/www/sham API_HOST=127.0.0.1 API_PORT=3000 CSP_DIRECTIVE="$CSP" HSTS_VALUE=max-age=1 HSTS_VALUE="max-age=1" STAPLING= TILES_LOCATION="$(render_template "$T/nginx-tiles.location.tpl" - TILES_DIR=/srv/tiles CSP_DIRECTIVE="$CSP" HSTS_VALUE="max-age=1")"
 ! grep -q '@@' "$O/site" && ok "nginx site: no marker left" || bad "nginx site: marker left"
 grep -q 'listen 8443 ssl;' "$O/site" && grep -q 'proxy_pass http://127.0.0.1:3000;' "$O/site" && grep -q 'return 301 https://$host:8443$request_uri;' "$O/site" && ok "nginx site: values and nginx variables" || bad "nginx site values"
 grep -q 'location /tiles/' "$O/site" && grep -q 'alias /srv/tiles/;' "$O/site" && ok "nginx site: map tiles location is included" || bad "tiles location missing"
-render_template "$T/nginx-site.conf.tpl" "$O/site2" HTTP_PORT=80 HTTPS_PORT=443 SERVER_NAME=a REDIRECT_HOST='$host' CERT_PATH=c KEY_PATH=k WEB_ROOT=/w API_PORT=1 CSP_DIRECTIVE= HSTS_VALUE=x TILES_LOCATION= ACME_ROOT=/a STAPLING=
+render_template "$T/nginx-site.conf.tpl" "$O/site2" HTTP_PORT=80 HTTPS_PORT=443 SERVER_NAME=a REDIRECT_HOST='$host' CERT_PATH=c KEY_PATH=k WEB_ROOT=/w API_HOST=api API_PORT=1 CSP_DIRECTIVE= HSTS_VALUE=x TILES_LOCATION= ACME_ROOT=/a STAPLING=
+grep -q 'proxy_pass http://api:1;' "$O/site2" && ok "nginx site: the API host is a value (a container name works)" || bad "api host"
 ! grep -q 'location /tiles/' "$O/site2" && ok "nginx site: no tiles location without TILES_DIR" || bad "tiles location without TILES_DIR"
 render_template "$T/nginx-acme.conf.tpl" "$O/acme" HTTP_PORT=80 SERVER_NAME=a ACME_ROOT=/a && ! grep -q '@@' "$O/acme" && ok "nginx ACME site" || bad "acme"
 render_template "$T/sham-api.service.tpl" "$O/api" CONF_DIR=/etc/sham SERVICE_USER=sham API_AFTER=" x.service" API_ROOT=/opt/a STORAGE_DIR=/s ANCHOR_DIR=/an

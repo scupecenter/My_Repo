@@ -34,7 +34,7 @@ server {
   # sign-in limiter still applies inside. These locations set no add_header, so they inherit the server security headers.
   location /api/v1/auth/ {
     limit_req zone=sham_auth burst=20 nodelay;
-    proxy_pass http://127.0.0.1:@@API_PORT@@;
+    proxy_pass http://@@API_HOST@@:@@API_PORT@@;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
@@ -44,7 +44,7 @@ server {
   }
   location /api/v1/email-in {
     limit_req zone=sham_auth burst=20 nodelay;
-    proxy_pass http://127.0.0.1:@@API_PORT@@;
+    proxy_pass http://@@API_HOST@@:@@API_PORT@@;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
@@ -54,7 +54,7 @@ server {
   }
   location /api/v1/public/ {
     limit_req zone=sham_auth burst=20 nodelay;
-    proxy_pass http://127.0.0.1:@@API_PORT@@;
+    proxy_pass http://@@API_HOST@@:@@API_PORT@@;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;
@@ -78,7 +78,7 @@ server {
   location /api/ {
     limit_req zone=sham_api burst=60 nodelay;
     limit_conn sham_conn 50;
-    proxy_pass http://127.0.0.1:@@API_PORT@@;
+    proxy_pass http://@@API_HOST@@:@@API_PORT@@;
     proxy_http_version 1.1;
     proxy_set_header Host $host;
     proxy_set_header X-Forwarded-For $remote_addr;

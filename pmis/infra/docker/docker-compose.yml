@@ -1,0 +1,95 @@
+# Sham PMIS with Docker Compose: database, API and web in three containers. A second way to run the same system; the Ubuntu installer
+# (tools/install/install-ubuntu.sh) stays the main path. Read infra/docker/README.md first.
+#   bash infra/docker/setup.sh                       # once: writes infra/docker/.env with new random keys
+#   ADMIN_NAME=... ADMIN_EMAIL=... ADMIN_PASSWORD=... docker compose -f infra/docker/docker-compose.yml up -d --build
+name: sham
+services:
+  db:
+    image: postgres:16-bookworm
+    restart: unless-stopped
+    environment:
+      POSTGRES_PASSWORD: ${DB_SUPER_PASSWORD:?run infra/docker/setup.sh}
+      POSTGRES_DB: ${DB_NAME:-sham}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  migrate:
+    build: {context: ../.., dockerfile: infra/docker/Dockerfile.api}
+    image: sham-api:local
+    restart: "no"
+    depends_on:
+      db: {condition: service_healthy}
+    command: ["bash", "/opt/sham/infra/docker/migrate.sh"]
+    environment:
+      PGHOST: db
+      PGUSER: postgres
+      PGPASSWORD: ${DB_SUPER_PASSWORD}
+      DB_NAME: ${DB_NAME:-sham}
+      DB_APP_PASSWORD: ${DB_APP_PASSWORD:?run infra/docker/setup.sh}
+      SHAM_CONTEXT_KEY: ${SHAM_CONTEXT_KEY:?run infra/docker/setup.sh}
+      # First start only, from the shell. Never written to a file.
+      ADMIN_NAME: ${ADMIN_NAME:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD:-}
+
+  api:
+    image: sham-api:local
+    restart: unless-stopped
+    depends_on:
+      migrate: {condition: service_completed_successfully}
+    environment:
+      NODE_ENV: production
+      HOST: 0.0.0.0
+      PORT: "3000"
+      APP_URL: https://${SERVER_NAME:-localhost}${APP_URL_PORT:-}
+      COOKIE_SECURE: "true"
+      DATABASE_URL: postgresql://pmis_app:${DB_APP_PASSWORD}@db:5432/${DB_NAME:-sham}
+      LOG_HMAC_KEY: ${LOG_HMAC_KEY:?run infra/docker/setup.sh}
+      TOTP_ENC_KEY: ${TOTP_ENC_KEY:?run infra/docker/setup.sh}
+      FILE_ENC_KEY: ${FILE_ENC_KEY:?run infra/docker/setup.sh}
+      FILE_ENC_KEY_ID: ${FILE_ENC_KEY_ID:-k1}
+      SHAM_CONTEXT_KEY: ${SHAM_CONTEXT_KEY}
+      STORAGE_DIR: /var/lib/sham/storage
+      LOG_ANCHOR_DIR: /var/lib/sham/log-anchors
+      MALWARE_SCAN: ${MALWARE_SCAN:-off}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_TLS: ${SMTP_TLS:-starttls}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-}
+    volumes:
+      - storage:/var/lib/sham/storage
+      - anchors:/var/lib/sham/log-anchors
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/api/v1/auth/session').then(r=>process.exit([200,401].includes(r.status)?0:1)).catch(()=>process.exit(1))"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  web:
+    build: {context: ../.., dockerfile: infra/docker/Dockerfile.web}
+    image: sham-web:local
+    restart: unless-stopped
+    depends_on:
+      api: {condition: service_healthy}
+    environment:
+      SERVER_NAME: ${SERVER_NAME:-localhost}
+      PUBLIC_HTTPS_PORT: ${HTTPS_PORT:-443}
+      CSP_MODE: ${CSP_MODE:-report-only}
+    ports:
+      - "${HTTP_PORT:-80}:8080"
+      - "${HTTPS_PORT:-443}:8443"
+    volumes:
+      - certs:/certs
+
+volumes:
+  pgdata:
+  storage:
+  anchors:
+  certs:
