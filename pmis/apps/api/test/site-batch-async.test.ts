@@ -63,13 +63,17 @@ async function bigBatch(who: Actor, count: number): Promise<{ id: string; tag: s
   const file = await fillTemplate((await downloadTemplate(who.api, 'TPL-NEW-SITES')).buffer, codes.map((c, i) => ({
     'Site ID': c, Region: 'Benghazi', 'Site Name (EN)': `Async ${TAG} ${i + 1}`, 'Delivery Scenario': i % 5 === 0 ? 'Hot Swap' : i % 7 === 0 ? 'Expansion' : 'New Build', Latitude: 27.04, Longitude: 14.43,
   })));
+  // C5-5: the upload step reports its own duration and attempt count too, so the two steps can be compared when the timing flakes.
+  const uploadT0 = Date.now();
   const up = await uploadFile(who.api, file);
+  const uploadMs = Date.now() - uploadT0;
   expect(up.status).toBe(202);
   if (up.body.counts.create !== count) {
     // diagnostics for a flaky short count: what the other rows were classified as
     const rows = (await who.api.call('get', `/import-batches/${up.body.id}/rows?limit=200`)).body;
     const items = ((rows as { items?: Record<string, unknown>[] }).items ?? []).filter((r) => r.action !== 'create').slice(0, 8);
-    throw new Error(`staged ${up.body.counts.create} create of ${count}; counts ${JSON.stringify(up.body.counts)}; other rows ${JSON.stringify(items)}`);
+    const diag = await dumpBatchDiagnostics(up.body.id as string);
+    throw new Error(`staged ${up.body.counts.create} create of ${count} after ${uploadMs}ms and 1 attempt; counts ${JSON.stringify(up.body.counts)}; other rows ${JSON.stringify(items)}; diagnostics ${formatDiagnostics(diag)}`);
   }
   expect(up.body.counts.create).toBe(count);
   return { id: up.body.id as string, tag: etag(up), codes };
@@ -84,6 +88,27 @@ const sitesOf = async (codes: string[]): Promise<{ id: string; site_code: string
   q(db, 'SELECT id, site_code FROM sites WHERE site_code = ANY($1::text[])', [codes]);
 const auditCount = async (action: string, entity: string): Promise<number> =>
   Number((await q<{ n: string }>(db, 'SELECT count(*) AS n FROM audit_log WHERE action = $1 AND entity_id = $2', [action, entity]))[0]!.n);
+
+/** C5-5: one shared diagnostic dump for the upload step and the approval step, with one set of limits for both (8 unapproved rows, 8 failed runs, 6 log rows; 1500 chars of failures, 400 of log context). Test only — no production code, no diagnostic endpoint. Reads only, and prints site_code, errors and diff only: no field values, no record values. */
+const DIAG_LIMITS = { unapprovedRows: 8, failedRuns: 8, systemLog: 6, failureChars: 1500, contextChars: 400 } as const;
+
+async function dumpBatchDiagnostics(batchId: string): Promise<{
+  left: { site_code: string; errors: unknown; diff: unknown }[];
+  failed: { state: string; error: string | null; rows_done: number }[];
+  logs: { level: string; source: string; message: string }[];
+}> {
+  const left = await q<{ site_code: string; errors: unknown; diff: unknown }>(db,
+    `SELECT site_code, errors, diff FROM import_batch_rows WHERE batch_id = $1 AND decision IS DISTINCT FROM 'approved' ORDER BY row_no LIMIT ${DIAG_LIMITS.unapprovedRows}`, [batchId]);
+  const failed = await q<{ state: string; error: string | null; rows_done: number }>(db,
+    `SELECT state, error, rows_done FROM import_batch_jobs WHERE batch_id = $1 AND state = 'failed' LIMIT ${DIAG_LIMITS.failedRuns}`, [batchId]);
+  const logs = await q<{ level: string; source: string; message: string }>(db,
+    `SELECT level, source, message FROM system_log WHERE context ->> 'batch_id' = $1 OR message ILIKE '%' || $1 || '%' LIMIT ${DIAG_LIMITS.systemLog}`, [batchId]);
+  return { left, failed, logs };
+}
+
+const formatDiagnostics = (d: Awaited<ReturnType<typeof dumpBatchDiagnostics>>): string =>
+  `unapproved rows ${JSON.stringify(d.left).slice(0, DIAG_LIMITS.failureChars)}; failed runs ${JSON.stringify(d.failed).slice(0, DIAG_LIMITS.failureChars)}; ` +
+  `system log ${JSON.stringify(d.logs.map((l) => ({ ...l, message: l.message.slice(0, DIAG_LIMITS.contextChars) })))}`;
 
 describe('a big New sites batch is sent in the background (self-approval, B5)', () => {
   it('answers 202 processing with the progress, refuses a second send, shows the progress chunk by chunk, resumes after an interruption, ends approved', async () => {
@@ -210,24 +235,27 @@ describe('a big New sites batch: L1 sends (drafts), L2 approves all in the backg
     const ret = await l2.api.call('post', `/import-batches/${b.id}/decisions`, { action: 'reject', scope: 'all', note: 'no' }, { 'If-Match': etag(go) });
     expect(ret.status).toBe(409);
     expect(ret.body.code).toBe('batch_processing');
+    // C5-5: a timer around the wait loop and an attempt counter, so the diagnostic below can say how long the run took.
+    const approveT0 = Date.now();
     await jobs.process(await runOf(b.id));
-    const done = await l2.api.call('get', `/import-batches/${b.id}`);
+    let approveAttempts = 1;
+    let done = await l2.api.call('get', `/import-batches/${b.id}`);
+    while (done.body.status === 'processing' && approveAttempts < 120) {
+      approveAttempts += 1;
+      await new Promise((r) => setTimeout(r, 250));
+      done = await l2.api.call('get', `/import-batches/${b.id}`);
+    }
+    const approveMs = Date.now() - approveT0;
     // Approve-all diagnostics (R5-16, test only): when the run did not end
     // approved with every row approved, print what it left behind - the
     // unapproved rows, the failed runs and the system log of the batch - and
     // fail with them, instead of a bare count mismatch. Reads only, no
     // production code, no diagnostic endpoint, no field values: site_code,
-    // errors and diff only.
+    // errors and diff only. C5-5: the message also carries the run duration
+    // and the attempt count, and the dump comes from the shared helper.
     if (done.body.status !== 'approved' || done.body.counts?.approved !== ROWS) {
-      const left = await q<{ site_code: string; errors: unknown; diff: unknown }>(db,
-        `SELECT site_code, errors, diff FROM import_batch_rows WHERE batch_id = $1 AND decision IS DISTINCT FROM 'approved' ORDER BY row_no LIMIT 8`, [b.id]);
-      const failed = await q<{ state: string; error: string | null; rows_done: number }>(db,
-        `SELECT state, error, rows_done FROM import_batch_jobs WHERE batch_id = $1 AND state = 'failed' LIMIT 8`, [b.id]);
-      const logs = await q<{ level: string; source: string; message: string }>(db,
-        `SELECT level, source, message FROM system_log WHERE context ->> 'batch_id' = $1 OR message ILIKE '%' || $1 || '%' LIMIT 6`, [b.id]);
-      throw new Error(`approve-all ended ${done.body.status} with ${done.body.counts?.approved ?? 0} approved of ${ROWS}; ` +
-        `unapproved rows ${JSON.stringify(left).slice(0, 1500)}; failed runs ${JSON.stringify(failed).slice(0, 1500)}; ` +
-        `system log ${JSON.stringify(logs.map((l) => ({ ...l, message: l.message.slice(0, 400) })))}`);
+      const diag = await dumpBatchDiagnostics(b.id);
+      throw new Error(`approve-all ended ${done.body.status} with ${done.body.counts?.approved ?? 0} approved of ${ROWS} after ${approveMs}ms and ${approveAttempts} attempt(s); ${formatDiagnostics(diag)}`);
     }
     expect(done.body).toMatchObject({ status: 'approved', counts: { approved: ROWS, pending: 0 }, progress: { state: 'done', approved: ROWS } });
     const sites = await sitesOf(b.codes);
