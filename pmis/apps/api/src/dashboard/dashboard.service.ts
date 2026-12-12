@@ -285,15 +285,22 @@ export class DashboardService {
       const n = typeof r.sites_total === 'number' ? r.sites_total : 0;
       if (s !== null && n > 0) { weighted += s * n; sites += n; }
     }
-    // One thresholds store: when the rag.thresholds health_score context is
-    // enabled it owns the bands (Settings > RAG thresholds); otherwise the
-    // rollup's dashboard.health_bands stand. The score itself is never
+    // One thresholds store: the bands are the health_score context of
+    // rag.thresholds (Settings > RAG thresholds, #1944), read resolved —
+    // the stored numbers while enabled, the catalogue defaults otherwise.
+    // Until #1944 lands the rollup's own bands stand (they are the same
+    // numbers the context carries over). The score itself is never
     // recomputed here — only its banding reads the shared store.
-    const rag = await this.db.tx.$queryRaw<{ v: Json | null }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'rag.thresholds'`);
-    const ctx = ((rag[0]?.v ?? {}) as Json).health_score as { enabled?: boolean; green?: number; amber?: number } | undefined;
-    const bands = ctx?.enabled && typeof ctx.green === 'number' && typeof ctx.amber === 'number' && ctx.green > ctx.amber
-      ? { green: ctx.green, amber: ctx.amber }
-      : ((h.bands as Json | undefined) ?? null);
+    const hasRag = await this.db.tx.$queryRaw<{ ok: boolean }[]>(
+      Prisma.sql`SELECT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'rag_contexts_resolved' AND pg_function_is_visible(oid)) AS ok`);
+    let bands = (h.bands as Json | undefined) ?? null;
+    if (hasRag[0]?.ok) {
+      const rows = await this.db.tx.$queryRaw<{ green: number; amber: number }[]>(
+        Prisma.sql`SELECT (c ->> 'green')::numeric AS green, (c ->> 'amber')::numeric AS amber
+                     FROM jsonb_array_elements(rag_contexts_resolved()) c WHERE c ->> 'code' = 'health_score'`);
+      const ctx = rows[0];
+      if (ctx && Number(ctx.green) > Number(ctx.amber)) bands = { green: Number(ctx.green), amber: Number(ctx.amber) };
+    }
     const bandOf = (s: number | null, fallback: string | null): string | null =>
       s === null || !bands ? fallback : s >= Number(bands.green) ? 'green' : s >= Number(bands.amber) ? 'amber' : 'red';
     for (const r of byRegion) r.band = bandOf(r.score, r.band);
