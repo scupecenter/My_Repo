@@ -360,6 +360,7 @@ info:
     - 0.15.954 (2026-11-29): formula expressions for computed register columns (decision 5 item 2; migration 0954, mirror `db/sql/953_register_formula_expr.sql`). Additive. `RegisterColumnFormula` is either the two-column form (`op`, `a`, `b`, unchanged) or `{expr}`: a tree of `{field}`, `{const}` and `{op: add|sub|mul|div|min|max|round, args, digits?}` over the active number columns of the register (at most 40 parts and 6 levels; a missing value or a division by zero leaves the cell empty; the result is rounded to 4 decimals). No new table, no permission change.
     - 0.15.582 (2026-11-28): a default saved view per screen, chosen by each person (migration 0655, table `user_default_views`). Additive. `POST /saved-views/{view_id}/set-default` makes the view the caller's default for its screen (one per screen; a view the caller may not read answers 404, like `GET /saved-views/{view_id}`), `POST /saved-views/{view_id}/clear-default` clears it (a missing default is a no-op) and `GET /me/default-views` lists the caller's defaults (a deactivated or unreadable view drops out, and the screen then opens on its built-in view). Personal display preference: no grant, role, permission, visibility or audit change.
     - 0.15.595 (2026-11-28): resource capacity planning (migration 0666, mirror `db/sql/665_capacity_plan.sql`). Additive. `GET /capacity/plan` (the weekly load per region and skill: capacity days against the demand of the open tasks, by planned date else due date, with the effort entered per task definition; `region_id` filter; needs `sites` and `reports` view, region scoped) and `GET`/`PUT /settings/capacity-plan` (setting `capacity.plan`: skills, crews per region, effort per task definition, days per week, utilization, horizon; written by a System Admin or an all-regions delegate of `settings` edit with a reason, step-up and If-Match, audited `capacity_plan_update`). New navigation entry `capacity`.
+    - 0.15.731 (2026-11-28): workload weighted by the capacity plan (view-mode item 2). Additive. `GET /reports/workload` items and `no_holder` gain `days` (the open tasks summed by the person-days of their effort entries in the `capacity.plan` setting of 0666) and `unestimated` (open tasks with no effort entry); read through `capacity_plan_cfg()`, no endpoint added or removed, no permission change, no migration.
     - 0.15.1496 (2026-11-28): offline field forms with a signature pad (migration 1496, mirror `db/sql/1477_field_forms.sql`). Additive; stacked on Field mode (0.15.340). `GET`/`PUT /settings/field-forms` (setting `field.forms`: up to 20 form kinds, each with up to 30 fields of type text, longtext, number, yesno or choice, and an optional signature; written by a System Admin or an all-regions delegate of `settings` edit with a reason, step-up and If-Match, audited `field_forms_update`). `POST /sites/{site_id}/field-forms` (fill a form; `client_id` is the id of the queued action on the device, a replay returns the first row with `replayed` true; answers are checked against the kind; the signature is a PNG data URL up to 300000 characters), `GET /sites/{site_id}/field-forms` (the filled forms of a site, no image) and `GET /field-forms/{id}/signature`. Filling and reading need the view right on `sites` in the region of the site. New table `field_form_submissions` (door table, kept by the data reset).
     - 0.15.68 (2026-11-24): W8 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 201; renumbered from 0.15.64 at the merge with main, which holds 0.15.62 to 0.15.67). Additive. (1) The search parameter `SiteSearch` (`q`) of the site-data lists reads a pasted list: two or more tokens separated by spaces, new lines, tabs, commas or semicolons match Site ID or Site Owner ID exactly, ignoring case, one row per site; at most 1000 distinct codes (422 `too_many_codes` at `/q`). One token keeps the "contains" search. `GET /sites` and `GET /site-master/{menu}/rows` (new `q`) read it on the server, so paging, counts and Export follow it. (2) `search` (`PastedSearch`: `pasted`, `found`, `not_found`) in the answer when `q` is a list; a code is found when it names a site the caller may see on the screen (region scope, row security), whatever the other filters. (3) `counts` (`ListCounts`: `total` every row the caller may see on the screen, `filtered` the rows matching the filters and the search) in the answer of `GET /sites`; `GET /site-master/{menu}/rows` already had both. (4) `GET`/`PUT /settings/table-display` (migration 0148, mirror `db/sql/147_table_display_settings.sql`): the defaults of the Display menu (`TableDisplay`: size, align, density, wrap, zebra), read by every signed-in user, written by a System Admin or an all-regions delegate of `admin.settings` with a reason and If-Match, audited. (5) `SavedViewColumns.density` takes `normal` and `SavedViewColumns.display` keeps the Display options of a view. (6) The same `q`, `counts` and `search` on `GET /registers/{register_key}/records`, `GET /approvals` and `GET /me/tasks`; the last two also take the `filter` tree (the whitelist of `tasks-board`).
     - 0.15.561 (2026-11-28): item 9, the group summary row of grouped tables. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `groupbar` (default true): the count and a status distribution bar on every group header of a grouped table, on the same framework as text size, wrap and zebra rows (organization default in Settings > Screens > Tables, personal choice per screen in the Layout panel). Migration 0652 (mirror `db/sql/651_group_summary_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
@@ -25973,8 +25974,8 @@ paths:
     get:
       tags: [insights]
       operationId: getWorkload
-      summary: Open and late tasks per holder (0.4.10, X5)
-      description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b).
+      summary: Open and late tasks per holder (0.4.10, X5; effort weight 0.15.731)
+      description: A claimed task counts for its claimant, an unclaimed one for everyone who could act on its level. Late = the SLA is past its maximum. A level nobody can hold is counted under `no_holder`. Needs `view` on `reports` and `sites`, limited to the regions both cover. Reassign with `POST /tasks/reassign` (B12b). 0.15.731 adds `days` and `unestimated`, the open tasks weighted by the effort entries of the `capacity.plan` setting (0666), read through its door, with no permission change.
       parameters:
       - {name: region_id, in: query, schema: {type: integer, minimum: 1, maximum: 99}}
       - {name: stage_code, in: query, schema: {type: string}}
@@ -44183,7 +44184,7 @@ components:
           type: array
           items:
             type: object
-            required: [holder, team, open, late, by_level]
+            required: [holder, team, open, late, by_level, days, unestimated]
             properties:
               holder: {$ref: '#/components/schemas/UserRef'}
               team: {type: string, enum: [cw, te, both, none]}
@@ -44195,12 +44196,16 @@ components:
                   entry: {type: integer}
                   review: {type: integer}
                   approve: {type: integer}
+              days: {type: number, description: '0.15.731. Sum of the person-days of the holder’s open tasks that have an effort entry in the capacity.plan setting (0666), one decimal; a task with several effort entries sums them. Zero when no task has an entry.'}
+              unestimated: {type: integer, description: '0.15.731. Open tasks of the holder with no effort entry in capacity.plan: they carry no days until one is added.'}
         no_holder:
           type: object
-          required: [open, late]
+          required: [open, late, days, unestimated]
           properties:
             open: {type: integer}
             late: {type: integer}
+            days: {type: number, description: '0.15.731. As items.days, for the tasks no one can hold.'}
+            unestimated: {type: integer, description: '0.15.731. As items.unestimated, for the tasks no one can hold.'}
     BlockedBy:
       type: object
       required: [task_id, state, blocked, items]

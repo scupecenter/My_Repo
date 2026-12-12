@@ -627,9 +627,6 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/training-mode'],
   ['put', '/settings/training-mode'],
   ['get', '/settings/login-page/public'],
-  ['get', '/settings/login-page/background/:slot'],
-  ['put', '/settings/login-page/background/:slot'],
-  ['patch', '/settings/login-page/background/:slot'],
   ['get', '/settings/signin-block'],
   ['put', '/settings/signin-block'],
   ['get', '/settings/signin-block/public'],
@@ -637,6 +634,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],
   ['get', '/capacity/plan'],
+  ['get', '/settings/login-page/background/:slot'],
+  ['put', '/settings/login-page/background/:slot'],
+  ['patch', '/settings/login-page/background/:slot'],
   // Contract 0.15.292: the media gallery (apps/api: media; migration 0396).
   // Contract 0.15.535 (migration 0473; apps/api: photo slots of the Daily Plan and Status Updates).
   ['get', '/photo-slots/daily-plan'],

@@ -85,6 +85,8 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Company document expiry rule | `db/sql/8035_company_doc_expiry_alert.sql`, `apps/web/src/pages/settings/AlertRules.tsx` | Alert kind `company_doc_expiry` of the generic alert rules (automation item 1, needs the company documents of 0745); plan `docs/plans/2026-11-28-company-doc-expiry-rule.md`, customer text `docs/customer/company-doc-expiry-rule.md`. |
 | Capacity planning | `docs/plans/2026-11-28-capacity-planning.md` | Migration 0666 views and functions; no new table. |
 | Login screen | `docs/plans/2026-11-29-login-screen.md` | Layout, panel, background images, frozen notice, preview; authentication untouched. |
+| Capacity planning | `docs/plans/2026-11-28-capacity-planning.md` | Migration 0666 views and functions; no new table. |
+| Design | `design/tokens.*`, `design/GSDN_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | Design | `design/tokens.*`, `design/PMIS_Workspace_Prototype_v2.html`, `design/screens/` | Clickable prototype, 120 Playwright checks passing |
 | Map pin clustering | `apps/web/src/lib/tileMapCluster.ts`, `docs/spec/dashboard-map-clusters.md` | Pins group into counted clusters below zoom 12 on the tile map, with a colour legend. Browser only, no migration. |
 | Treemap and funnel cards | `db/sql/801_dash_treemap_funnel.sql`, `apps/web/src/pages/dashboardCharts.tsx`, `docs/spec/dashboard-treemap-funnel.md` | Two dashboard cards (sites by region and status; pipeline funnel) from the numbers the dashboard already returns. Built with migration 0802. |
@@ -128,6 +130,9 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 | Configuration changes (config diff) | `docs/plans/2026-11-29-config-diff.md` | Read-only diff of setting changes from the audit log; no migration. |
 | Inbox triage | `docs/plans/2026-11-29-inbox-triage.md` | Done, Later, grouping, bulk bar and keys on the Inbox; row keys on Approvals and My Work; ui.features section triage (migration 0945, contract 0.15.945) |
 | My Work bulk actions | `docs/plans/2026-11-29-my-work-bulk.md` | Tick tasks on My Work; bulk claim, release, start, submit, planned date, assignee; confirmation above the Settings limit; no new endpoint |
+| Installer health gate (P2) | `tools/install/health-gate.sh`, `apps/api/src/health/health-checks.ts` | /health reports migrations, storage and pdf; the installer records the schema level as gsdn.migration_level and the health gate stops install and update when database, migrations or storage are not ok; no migration, contract 0.15.897 history line only. |
+
+| Workload load by capacity plan | `apps/api` insights, `apps/web` Workload, `docs/plans/2026-11-28-capacity-planning.md` | GET /reports/workload rows carry `days` (open tasks weighted by the capacity.plan effort entries) and `unestimated`; no migration, no permission change. |
 | Installer health gate (P2) | `tools/install/health-gate.sh`, `apps/api/src/health/health-checks.ts` | /health reports migrations, storage and pdf; the installer records the schema level as sham.migration_level and the health gate stops install and update when database, migrations or storage are not ok; no migration, contract 0.15.897 history line only. |
 | Phone layout | `docs/plans/2026-11-29-field-first.md` | Bottom tab bar, pull to refresh, one-hand shortcuts on phones; ui.features section field_first (migration 0946, contract 0.15.946) |
 
