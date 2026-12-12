@@ -153,15 +153,19 @@ describe('POST /auth/local/login', () => {
     expect(row.rows[0].failed_count).toBe(0);
   });
 
-  it('rate limits 5 a minute per identifier and 10 a minute per IP with 429 rate_limited', async () => {
+  it('successful sign-ins never count toward the limit; failures throttle per IP with 429 + Retry-After', async () => {
+    await app.get(RateLimiter).reset();
+    const u = await makeUser(db, { assigned: true });
+    // More correct logins than the old per-identifier cap (5/min): none may answer 429.
+    for (let i = 0; i < 8; i++) expect((await new Api(app).login(u.email, u.password)).status).toBe(200);
     await app.get(RateLimiter).reset();
     const id = 'rate.limit.target@example.test';
     for (let i = 0; i < 5; i++) expect((await new Api(app).login(id, 'Whatever-Pass-123')).status).toBe(401);
-    const sixth = await new Api(app).login(id, 'Whatever-Pass-123'); // another IP, same identifier
-    expect(sixth.status).toBe(429);
-    expect(sixth.body.code).toBe('rate_limited');
-    expect(sixth.headers['content-type']).toMatch(/problem\+json/);
-    expect(Number(sixth.headers['retry-after'])).toBeGreaterThan(0);
+    // The 6th failure for the same identifier is throttled per (identifier,address) with the usual 401, never a lock.
+    const sixth = await new Api(app).login(id, 'Whatever-Pass-123');
+    expect(sixth.status).toBe(401);
+    expect(sixth.body.code).toBe('invalid_credentials');
+    await app.get(RateLimiter).reset();
 
     const ip = new Api(app);
     for (let i = 0; i < 10; i++) expect((await ip.login(`someone.${i}@example.test`, 'Whatever-Pass-123')).status).toBe(401);

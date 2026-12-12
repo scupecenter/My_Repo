@@ -148,21 +148,23 @@ export class AuthService {
 
     const ipKey = `login:ip:${ip ?? 'unknown'}`;
     // Reserved before the first await: parallel attempts from one address count as failures until they end, so they cannot all pass the check below.
+    // Failures only: a successful sign-in is never recorded against any limit (the old per-identifier `hit` counted
+    // successes too, so repeated correct logins from one office/NAT address locked the admin out with 429).
+    // Per-(account,address) and per-account failure throttling lives in loginChecked (9316); the address wait
+    // below answers 429 with Retry-After (problems.rateLimited).
     const release = this.limiter.progressiveBegin(ipKey);
     let ipWait = 0;
-    let idWait = 0;
     try {
       ipWait = await this.limiter.progressiveWait(ipKey, loginLimits().perIp, loginLimits().windowMs, loginLimits().baseSeconds, loginLimits().maxSeconds, 1);
-      idWait = ipWait ? 0 : await this.limiter.hit(`login:id:${masked}`, loginLimits().perIdentifier);
     } catch (e) {
       release();
       throw e;
     }
-    if (ipWait || idWait) {
+    if (ipWait) {
       release();
       await this.syslog.write('warn', 'local_sign_in_rate_limited', { identifier_hmac: masked, ip }, undefined, requestId);
-      await this.securityLog.write({ event: 'sign_in_rate_limited', outcome: 'failure', identifier, ctx, detail: { by: ipWait ? 'ip' : 'identifier' } });
-      throw problems.rateLimited(Math.max(ipWait, idWait));
+      await this.securityLog.write({ event: 'sign_in_rate_limited', outcome: 'failure', identifier, ctx, detail: { by: 'ip' } });
+      throw problems.rateLimited(ipWait);
     }
     const failed = async (): Promise<void> => {
       try {
@@ -603,6 +605,7 @@ export class AuthService {
     }, auth.user.id);
     throw new ProblemException(409, 'invalid_transition', {
       detail: 'The employee-ID link is part of the first Microsoft 365 sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
+      extra: { state: 'not_available', available_when: 'm365_first_sign_in', set_by: 'administrator' },
       commit: true, // the System Log row of the refusal stays
     });
   }
