@@ -12587,6 +12587,7 @@
     "o_running": "Running",
     "o_skipped": "Skipped"
   },
+  "mfa_banner": { "title": "Two-factor is off for your administrator account.", "cta": "Turn it on in My Profile" },
   "emailin": {
     "title": "Email-in",
     "note": "Mail to the workspace's dedicated inbound address waits here as a review draft, never as a record. A reviewer creates the issue through the ordinary form. Off by default.",
