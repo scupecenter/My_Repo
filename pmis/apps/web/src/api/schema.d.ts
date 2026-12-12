@@ -1306,6 +1306,31 @@ export interface paths {
         patch: operations["patchLinkType"];
         trace?: never;
     };
+    "/settings/approvals/limits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The approval limits (0.15.1420)
+         * @description 0.15.1420. Read by every signed-in user. `rows` is empty until a limit is saved. `can_edit` is true for a System Admin.
+         */
+        get: operations["getApprovalLimits"];
+        /**
+         * Save the approval limits (System Admin, step-up, reason, If-Match, audited)
+         * @description 0.15.1420. Replaces the list. A record approved at `level` of `register_key` by a holder of `role` (code or English name) is refused when the number in
+         *     `amount_field` of its data is above `max_amount`. Field errors (422 `validation_failed`): `/rows/i/register_key`, `role`, `level`, `max_amount`, `amount_field`, `unknown_key`.
+         */
+        put: operations["setApprovalLimits"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/users/{user_id}/org": {
         parameters: {
             query?: never;
@@ -6006,6 +6031,66 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/contractor-merge/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Preview the merge of a duplicate contractor (read only)
+         * @description 0.15.3151. `keep` and `duplicate` are an exact contractor name or id. Lists the tables and rows that would move, the aliases that would follow, and the conflicts that make the merge refuse. System Admin (`admin.settings` edit); 403 `action_forbidden` otherwise.
+         */
+        get: operations["getContractorMergePreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractor-merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge a duplicate contractor into the one that stays (reason, audited)
+         * @description 0.15.3151. Nothing is deleted: the duplicate is hidden and points at the contractor that stays. 422 `merge_refused` names the conflict, including a unique key both contractors hold a row for.
+         */
+        post: operations["mergeContractors"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/contractor-merge/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The log of contractor merges
+         * @description 0.15.3151. For the people who may merge (403 otherwise).
+         */
+        get: operations["getContractorMergeLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/site-merge/preview": {
         parameters: {
             query?: never;
@@ -8958,6 +9043,30 @@ export interface paths {
          * @description 0.15.203. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden`). `days` 1 to 365 (422 `validation_failed`, path `/days`), a reason and If-Match. Saving the values in force is 409 `invalid_transition`. Audited as `template_change_notice_update` with the values before and after.
          */
         put: operations["setTemplateChangeNotice"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/imports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The background threshold of the imports (imports.async_rows)
+         * @description 0.14.6. Above `async_rows` rows a send or a decision of a batch runs in the background. Every signed-in user may read it.
+         */
+        get: operations["getImportsSettings"];
+        /**
+         * Change the background threshold (reason, If-Match, audited)
+         * @description 0.14.6. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `async_rows` is 10 to 500 (422 `validation_failed`, path `/async_rows`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_async_rows_update` with before and after.
+         */
+        put: operations["setImportsSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -13170,6 +13279,66 @@ export interface paths {
          * @description 0.15.150. Days a voided record can be restored, 30 to 730. Needs If-Match and a reason; audited as `recycle_bin_retention_update`.
          */
         put: operations["setRecycleBinRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recycle-bin/documents/{id}/restore": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Restore a withdrawn document file (System Admin) (0.15.1454)
+         * @description 0.15.1454. Only a file withdrawn inside the retention window of the recycle bin setting. It returns as the current version of its slot and the slot status is recomputed like a withdraw does. 409 `invalid_transition` while the slot is under review or approved, while a newer version of the file is current, or when the slot already holds its maximum number of files. Needs a reason (422), a step-up, System Admin (403). Audited `document_file_restore`.
+         */
+        post: operations["restoreDocumentFile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recycle-bin/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sites hidden by a merge inside the retention window, read only (0.15.1454)
+         * @description 0.15.1454. System Admin only (403 otherwise). Each item names the site that was kept. A merge re-points the data of the duplicate, so there is no restore here. Newest first, at most 500.
+         */
+        get: operations["listRecycleBinSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/recycle-bin/documents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The withdrawn document files inside the retention window (0.15.1451)
+         * @description 0.15.1451. System Admin only (403 otherwise). Read only: the files withdrawn from a document slot in the last `retention_days` days (the existing recycle bin setting), newest first, at most 500. A withdrawn file is never deleted.
+         */
+        get: operations["listRecycleBinDocuments"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -19670,6 +19839,27 @@ export interface components {
             is_active?: boolean;
             sort_order?: number;
         };
+        ApprovalLimitRow: {
+            register_key: string;
+            /** @description Role code or English name. */
+            role: string;
+            level: number;
+            max_amount: number;
+            /** @description Key of the amount in the record data. */
+            amount_field: string;
+        };
+        ApprovalLimits: {
+            rows: components["schemas"]["ApprovalLimitRow"][];
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: {
+                /** Format: uuid */
+                id?: string;
+                display_name?: string;
+            } | null;
+            can_edit: boolean;
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -20455,6 +20645,53 @@ export interface components {
                 id: string;
                 display_name: string;
             } | null;
+        };
+        /** @description 0.15.1454. The sites hidden by a merge (read only). */
+        RecycleBinSites: {
+            retention_days: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                site_code: string;
+                name: string;
+                name_ar?: string | null;
+                /** Format: uuid */
+                kept_site_id: string;
+                kept_site_code: string;
+                kept_name: string;
+                kept_name_ar?: string | null;
+                /** Format: date-time */
+                merged_at: string;
+                /** Format: uuid */
+                merged_by?: string | null;
+                merged_by_name?: string | null;
+            }[];
+        };
+        /** @description 0.15.1451. The withdrawn document files in the recycle bin (read only). */
+        RecycleBinDocuments: {
+            retention_days: number;
+            items: {
+                /** Format: uuid */
+                id: string;
+                /** Format: uuid */
+                slot_id: string;
+                original_name: string;
+                version: number;
+                size_bytes: number;
+                /** Format: uuid */
+                site_id?: string | null;
+                site_code?: string | null;
+                doc_type_code: string;
+                doc_type_name_en: string;
+                doc_type_name_ar?: string | null;
+                /** Format: date-time */
+                withdrawn_at: string;
+                /** Format: uuid */
+                withdrawn_by?: string | null;
+                withdrawn_by_name?: string | null;
+                /** Format: date-time */
+                restorable_until: string;
+            }[];
         };
         RecycleBin: {
             retention_days: number;
@@ -26729,6 +26966,7 @@ export interface components {
             code: string;
             /** @enum {string} */
             kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry";
+            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365, overdue_days? 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855). */
             /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855). */
             params: {
                 [key: string]: unknown;
@@ -28668,6 +28906,58 @@ export interface components {
                 reason: "no_candidate" | "target_not_found" | "target_ambiguous";
             }[];
         };
+        ContractorRef: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            type: string;
+        };
+        ContractorMergePreview: {
+            ok: boolean;
+            keep?: components["schemas"]["ContractorRef"];
+            duplicate?: components["schemas"]["ContractorRef"];
+            moves?: {
+                table: string;
+                column: string;
+                rows: number;
+            }[];
+            aliases?: number;
+            conflicts: {
+                code: string;
+                table?: string;
+                column?: string;
+            }[];
+        };
+        ContractorMergeInput: {
+            /** @description An exact contractor name or id. */
+            keep: string;
+            duplicate: string;
+            reason: string;
+        };
+        ContractorMergeResult: {
+            ok: boolean;
+            keep: components["schemas"]["ContractorRef"];
+            duplicate: components["schemas"]["ContractorRef"];
+            moved: {
+                table: string;
+                column: string;
+                rows: number;
+            }[];
+            aliases: number;
+        };
+        ContractorMergeLog: {
+            items: {
+                /** Format: uuid */
+                duplicate_id: string;
+                duplicate_name: string;
+                /** Format: uuid */
+                keep_id: string;
+                keep_name: string;
+                /** Format: date-time */
+                merged_at?: string | null;
+                merged_by?: string | null;
+            }[];
+        };
         /** @description 0.15.935. The setting `imports.merge`. */
         ImportsMerge: {
             templates_owner: boolean;
@@ -28852,6 +29142,12 @@ export interface components {
              * @enum {string}
              */
             mode?: "pinned" | "autohide";
+            /** @description 0.15.995 (0995): a screen shown under another heading for this person (menu key to heading id). The web ignores a move of an admin-only screen and a move into an admin heading. */
+            moves?: {
+                [key: string]: string;
+            };
+            /** @description 0.15.995 (0995): this person order of the main headings. */
+            heading_order?: string[];
         };
         UiPrefsSelf: components["schemas"]["UiPrefs"] & {
             /** @description 0.15.231 (0242): the personal sidebar. Never an organization default; a `ui_prefs` body without it keeps the stored sidebar, and a body that names only `sidebar` keeps the stored appearance dimensions. While `identity.allow_user_choice` is false a sidebar-only change stays allowed. */
@@ -30011,9 +30307,9 @@ export interface components {
         /** @description 0.15.312. One operational limit. */
         OpsLimitItem: {
             /** @enum {string} */
-            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute";
+            key: "users.return_claims_on_deactivation" | "session.idle_hours" | "session.absolute_hours" | "stepup.seconds" | "assignments.max_rows" | "import.max_rows" | "master_import.max_rows" | "register_import.max_rows" | "prefill.max_rows" | "prefill.max_sites" | "export.max_rows" | "idempotency.max_entries" | "idempotency.retention_hours" | "login.ip_attempts" | "login.ip_window_seconds" | "login.ip_base_seconds" | "login.ip_max_seconds" | "login.identifier_attempts" | "media.thumbnails_per_minute" | "jobs.alert_lookback_hours";
             /** @enum {string} */
-            group: "sessions" | "rows" | "exports" | "media";
+            group: "sessions" | "rows" | "exports" | "media" | "system";
             /** @enum {string} */
             unit: "hours" | "seconds" | "rows" | "sites" | "entries" | "attempts" | "per_minute" | "switch";
             default: number;
@@ -37966,6 +38262,63 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getApprovalLimits: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setApprovalLimits: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & {
+                    rows: components["schemas"]["ApprovalLimitRow"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalLimits"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
@@ -46225,6 +46578,81 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getContractorMergePreview: {
+        parameters: {
+            query: {
+                keep: string;
+                duplicate: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergePreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mergeContractors: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractorMergeInput"];
+            };
+        };
+        responses: {
+            /** @description Merged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergeResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getContractorMergeLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The latest 50 merges. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractorMergeLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getSiteMergePreview: {
         parameters: {
             query: {
@@ -51853,6 +52281,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["TemplateChangeNotice"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getImportsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setImportsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ImportsSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ImportsSettings"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -59099,6 +59583,85 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    restoreDocumentFile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Restored. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        slot_status: string;
+                        /** Format: uuid */
+                        file_id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listRecycleBinSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The merged sites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecycleBinSites"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listRecycleBinDocuments: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The files. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecycleBinDocuments"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     restoreRegisterRecord: {

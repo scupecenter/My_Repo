@@ -131,6 +131,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/matrix/levels'],
   // Contract 0.4.5: the register framework and its first four registers (apps/api: registers; migration 0019), every action the API implements.
   ['get', '/recycle-bin'],
+  ['get', '/recycle-bin/documents'],
+  ['get', '/recycle-bin/sites'],
+  ['post', '/recycle-bin/documents/:id/restore'],
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
@@ -550,6 +553,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  ['get', '/settings/approvals/limits'],
+  ['put', '/settings/approvals/limits'],
   // Contract 0.15.660: project start checklist
   ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
@@ -830,6 +835,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
+  // Contract 0.15.3151 (migration 8460): the merge of a duplicate contractor.
+  ['get', '/settings/contractor-merge/preview'],
+  ['post', '/settings/contractor-merge'],
+  ['get', '/settings/contractor-merge/log'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],

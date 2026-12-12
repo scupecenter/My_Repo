@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import { useStock, useWhItems } from '@/api/warehouse';
@@ -13,6 +14,7 @@ export function ReorderLimits() {
   const toast = useToast();
   const me = useMe(true).data;
   const admin = isAdmin(me);
+  const canDraft = !!me && (admin || hasGrant(me, 'create'));
   const [below, setBelow] = useState(false);
   const lim = useReorderLimits();
   const items = useWhItems({ q: '', include_inactive: false }, admin);
@@ -56,7 +58,13 @@ export function ReorderLimits() {
                 <td className="px-3 py-2">{r.reorder_level.toLocaleString(i18n.language)}</td>
                 <td className="px-3 py-2">{r.reorder_qty?.toLocaleString(i18n.language) ?? '-'}</td>
                 <td className={`px-3 py-2 ${r.below_reorder ? 'text-lateInk' : ''}`}>{r.available.toLocaleString(i18n.language)}{r.below_reorder && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-rl-flag-${r.item_code}`}>{t('wh.rl_below')}</span>}</td>
-                <td className="px-3 py-2 text-end">{admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
+                <td className="px-3 py-2 text-end">{canDraft && r.below_reorder && (
+                  <Link className="btn me-2 text-xs" data-testid={`wh-rl-draft-${r.item_code}`} aria-label={t('wh.rl_draft_pr_for', { item: r.item_code })} title={t('wh.rl_draft_tip')}
+                    to={`/registers/procurement?${new URLSearchParams({ record: 'new', from: 'reorder', remark: t('wh.rl_draft_remark', { item: `${r.item_code} ${r.item_name}`, available: r.available, level: r.reorder_level, qty: r.reorder_qty ?? '-' }) }).toString()}`}>
+                    {t('wh.rl_draft_pr')}
+                  </Link>
+                )}
+                {admin && <button className="btn" data-testid={`wh-rl-edit-${r.item_code}`} onClick={() => open(r.item_id, r.item_code, r)}>{t('common.edit')}</button>}</td>
               </tr>
             ))}
           </tbody>
