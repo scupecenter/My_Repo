@@ -158,6 +158,21 @@ describe('Q441: the mail notification kinds (Settings, Mail kinds)', () => {
     expect(await errCode(api.get('/settings/mail-policy'))).toBe('403:action_forbidden');
   });
 
+  it('approval limits: empty by default, validated, saved with step-up, read by everyone, written by a System Admin only', async () => {
+    await signIn('pm');
+    const cur = await api.get<{ rows: unknown[]; version: number; can_edit: boolean }>('/settings/approvals/limits');
+    expect(cur).toMatchObject({ rows: [], can_edit: true });
+    const row = { register_key: 'permits_hse', role: 'Safety Officer', level: 1, max_amount: 5000, amount_field: 'amount' };
+    expect(await errCode(api.put('/settings/approvals/limits', { version: cur.version, body: { rows: [row], reason: 'No step-up yet' } }))).toBe('401:step_up_required');
+    await stepUpDone();
+    const errs = await errBody(api.put('/settings/approvals/limits', { version: cur.version, body: { rows: [{ ...row, level: 9, max_amount: -1 }], reason: 'A bad limit' } }));
+    expect(errs).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/rows/0/level' }), expect.objectContaining({ path: '/rows/0/max_amount' })]));
+    const saved = await api.put<{ rows: unknown[]; version: number }>('/settings/approvals/limits', { version: cur.version, body: { rows: [row], reason: 'Set a first limit' } });
+    expect(saved).toMatchObject({ rows: [row], version: cur.version + 1 });
+    await signIn('engineer');
+    expect(await api.get('/settings/approvals/limits')).toMatchObject({ can_edit: false });
+  });
+
   it('the tab is hidden from a user who is not a System Admin', async () => {
     await signIn('engineer');
     settings('calendar');
