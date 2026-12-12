@@ -71,6 +71,7 @@ import { SiteMasterColumns } from './SiteMasterColumns';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
+import { ClientBrandingSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { EmailInSettingsPage } from './EmailIn';
@@ -139,6 +140,9 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 
 /** The tabs of Administration > Settings (F19, and the dashboard tab of F20). Tabs with sections show a sub-navigation inside the tab. */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
+  // Client Setup (migration 10860): everything client-related at installation in one place, first and never advanced-hidden.
+  // Branding and trial live here; migration/import and the commercial checklist join this same tab as their own sections.
+  { key: 'client-setup', sections: [{ key: 'branding', adminOnly: true }, { key: 'trial', adminOnly: true }] },
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
   { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }] },
@@ -333,6 +337,11 @@ export function SettingsRoutes() {
         <Route path="all" element={<SettingsIndex />} />
         <Route path="access" element={<AccessHub />} />
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
+        <Route path="client-setup" element={<TabFrame tab="client-setup" />}>
+          <Route index element={<Navigate to="branding" replace />} />
+          <Route path="branding" element={<ClientBrandingSettings />} />
+          <Route path="trial" element={<ClientTrialSettings />} />
+        </Route>
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />

@@ -49,6 +49,8 @@ import { BottomTabBar } from './BottomTabBar';
 import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
 import { useProductNameText } from '@/lib/useProductName';
+import { useClientBrandingPublic, useClientTrialStatus } from '@/api/clientSetup';
+import { applyClientBranding } from '@/lib/clientBranding';
 import { useToast } from './Toast';
 
 export { NAV };
@@ -113,6 +115,9 @@ function ShellFrame() {
   // 0130: the UI design follows the signed-in user's effective design (independent of the light/dark theme)
   const userBrand = me.data?.user.brand;
   useEffect(() => { if (userBrand) applyBrand(userBrand); }, [userBrand]);
+  // 10860: the client fingerprint (Settings > Client Setup) rides on top of the design while branding is on.
+  const clientBranding = useClientBrandingPublic();
+  useEffect(() => { applyClientBranding(clientBranding.data); }, [clientBranding.data]);
   // 0.15.849 (B-025): the recent-records cap follows the ui.features setting (records.recent_max).
   const recentMax = useUiFeatures().records?.recent_max;
   useEffect(() => { if (recentMax) setRecentRecordsMax(recentMax); }, [recentMax]);
@@ -283,6 +288,7 @@ function ShellFrame() {
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
+        <TrialBanner />
         {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
@@ -393,6 +399,24 @@ function TrainingBanner() {
       <span className="inline-flex items-center gap-2 uppercase tracking-wide"><GraduationCap size={18} aria-hidden />{t('training.label')}</span>
       <span>{text}</span>
       {q.data.can_edit && <Link className="text-sm font-semibold underline" data-testid="training-banner-off" to="/admin/settings/data/training">{t('training.turn_off')}</Link>}
+    </div>
+  );
+}
+
+/** 10860: the trial period strip (Settings > Client Setup): shown while the trial runs or has expired, to the audience the admin chose. */
+function TrialBanner() {
+  const { t } = useTranslation();
+  const q = useClientTrialStatus();
+  const me = useMe(true);
+  const tr = q.data;
+  if (!tr?.enabled || !tr.show_banner || tr.status === 'disabled' || tr.status === 'not_started') return null;
+  if (tr.visible_to === 'admins' && !me.data?.is_system_admin) return null;
+  const text = tr.banner_text || (tr.status === 'expired' ? t('clientSetup.banner_expired') : t('clientSetup.banner_active', { days: tr.days_remaining ?? 0 }));
+  return (
+    <div role="status" aria-live="polite" data-testid="trial-banner" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b-4 border-warnText bg-warnSoft px-4 py-2 text-center text-base font-bold text-warnText">
+      <span className="uppercase tracking-wide">{t('clientSetup.banner_label')}</span>
+      <span>{text}</span>
+      {me.data?.is_system_admin && <Link className="text-sm font-semibold underline" data-testid="trial-banner-open" to="/admin/settings/client-setup/trial">{t('clientSetup.banner_open')}</Link>}
     </div>
   );
 }

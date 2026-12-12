@@ -8,6 +8,8 @@ import { FrozenGate } from './FrozenNotice';
 import { LoginLogo } from './PublicLogo';
 import { applyLocale, applyTheme, currentLocale, currentTheme } from '@/i18n';
 import { useProductNameText } from '@/lib/useProductName';
+import { useClientBrandingPublic } from '@/api/clientSetup';
+import { applyClientBranding } from '@/lib/clientBranding';
 
 /** The language and theme switches of the signed-out pages (same keys and functions as the signed-in shell). */
 export function AuthToolbar() {
@@ -115,7 +117,10 @@ function AuthFooter() {
 
 /** Split layout: a brand panel (hidden on small screens) and the form side. Logical CSS keeps it correct in RTL. */
 export function AuthShell({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
-  const product = useProductNameText();
+  const product = useProductNameText('login');
+  // 10860: the client fingerprint (Settings > Client Setup) on the sign-in pages while branding is on.
+  const clientBranding = useClientBrandingPublic();
+  useEffect(() => { applyClientBranding(clientBranding.data); }, [clientBranding.data]);
   const { t, i18n } = useTranslation();
   const cfg = { data: useLoginCfg() };
   const preview = useLoginPreview();
