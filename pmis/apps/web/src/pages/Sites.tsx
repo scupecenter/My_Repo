@@ -421,7 +421,7 @@ export function Sites() {
         <SitesCalendar query={{ q: f.q || undefined, region_id: f.region_id || undefined, scenario: f.scenario || undefined, status: f.overall_status || undefined, site_code: siteCodes || undefined }} />
       ) : asMap ? (
         // SC-10: the same map as the dashboard; a stream sub-menu shows the sites whose current stream it is
-        <SiteMap testid="sites-map" height={560} outer={{ region_id: f.region_id, scenario: f.scenario, ...(real ? { stream } : {}), ...(adv ? { filter: adv } : {}) }} />
+        <SiteMap testid="sites-map" height={560} screen="sites" outer={{ region_id: f.region_id, scenario: f.scenario, ...(real ? { stream } : {}), ...(adv ? { filter: adv } : {}) }} />
       ) : menu && layout === 'grid' ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-start gap-2">

@@ -1606,6 +1606,7 @@ export function Dashboard() {
                   <SiteMap
                     testid="dash-site-map"
                     height={520}
+                    screen="dashboard"
                     // DB-P10b: the change of the number of sites with this status since the earlier date (the headline of the earlier response), beside the legend count
                     legendChange={(c) => {
                       const key = ({ on_air: "on_air", hold: "on_hold", idle: "not_started", cancelled: "cancelled" } as Record<string, string>)[c];

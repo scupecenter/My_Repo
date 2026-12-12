@@ -11,6 +11,7 @@ import { DrawerFrame } from './DrawerFrame';
 import { EChart } from './EChart';
 import { ScreenSettingsLink } from './ScreenSettingsLink';
 import { TileMap } from './TileMap';
+import { useViewChoice } from './ViewOptions';
 import { tilesOn, useMapSettings } from '@/api/mapSettings';
 import { Holders } from './HolderChip';
 import { RoutePlanner } from './RoutePlanner';
@@ -85,7 +86,7 @@ function FilterChip({ id, label, options, value, onChange }: { id: string; label
  * started; dark grey cancelled (only when the status filter asks). A red ring marks a late site. Drawn by ECharts on a bundled outline of the country: no tiles,
  * nothing is fetched from outside the server. Filters live in the URL (prefix map_); a site card opens in the drawer.
  */
-export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', legendChange }: { outer?: OuterScope; height?: number; testid?: string; legendChange?: (category: string) => ReactNode }) {
+export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', legendChange, screen: screenName }: { outer?: OuterScope; height?: number; testid?: string; legendChange?: (category: string) => ReactNode; /** the screen's key: the map/list choice is kept for it on this device (Unification 2). Left out = the choice resets, as before. */ screen?: string }) {
   const STATUSES = useFixedListCodes('SiteStatus', STATUSES_FALLBACK);
   const { t, i18n } = useTranslation();
   const ar = i18n.language === 'ar';
@@ -99,7 +100,10 @@ export function SiteMap({ outer: outerIn, height = 460, testid = 'site-map', leg
   const regions = useRegions();
   const reduced = useReducedMotion();
   const [full, setFull] = useState(false);
-  const [layout, setLayout] = useState<'map' | 'list'>('map');
+  const [keptLayout, pickLayout] = useViewChoice('map', screenName, ['map', 'list'] as const, 'map');
+  const [layoutState, setLayoutState] = useState<'map' | 'list'>('map');
+  const layout = keptLayout ?? layoutState;
+  const setLayout = (v: 'map' | 'list') => { if (pickLayout) pickLayout(v); else setLayoutState(v); };
   // the tile layer (Settings > Screens > Map): on when the switch is on and a same-origin tile address is set; a person can switch back to the outline
   const mapCfg = useMapSettings();
   const wx = useWeatherForecast();
