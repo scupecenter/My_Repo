@@ -26,6 +26,9 @@ describe('approval engine (9920)', () => {
     const cur = await plain.api.call('get', '/approval-engine');
     expect(cur.status).toBe(200);
     expect(cur.body.enabled).toBe(false);
+    // Separation of duties is ON for every scope by default (empty registers list), so a creator cannot
+    // approve their own risk/finance/any record; break-glass needs a reason + step-up (9920).
+    expect(cur.body.separation_of_duties).toMatchObject({ enabled: true, registers: [], apply_to_admins: true, break_glass_allowed: true });
     expect(cur.body.can_edit).toBe(false);
     const keys = (cur.body.areas as { key: string }[]).map((a) => a.key);
     expect(keys).toContain('workflow_task');
