@@ -151,7 +151,7 @@ export class ReportEmbedsService {
     const regions = await this.access.requireRegions('reports', 'view');
     const env = await this.door(Prisma.sql`SELECT report_embed_resolve(${token}::text) AS r`);
     const secret = String(env.secret ?? '');
-    const [handle, sig] = token.split('.');
+    const [handle = '', sig = ''] = token.split('.');
     const expect = createHmac('sha256', Buffer.from(secret, 'hex')).update(handle).digest('hex');
     if (!secret || sig !== expect) throw problems.notFound();
     if (env.has_password) {

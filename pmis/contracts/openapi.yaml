@@ -26395,6 +26395,7 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/ReportEmbed'
+        '403': { $ref: '#/components/responses/Forbidden' }
     post:
       summary: Create a signed embed for a saved-view report
       operationId: createReportEmbed
@@ -26419,6 +26420,101 @@ paths:
                         type: string
                       path:
                         type: string
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/embeds/{id}/password:
+    post:
+      summary: Set or rotate the embed password
+      operationId: setReportEmbedPassword
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, reason]
+              properties:
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200': { description: The password is set; failed attempts and any lock are cleared. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      summary: Remove the embed password
+      operationId: removeReportEmbedPassword
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200': { description: The password is removed. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reports/embeds/{id}/limit:
+    put:
+      summary: Set or clear the embed view limit
+      operationId: setReportEmbedLimit
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [max_views, reason]
+              properties:
+                max_views:
+                  type: [integer, 'null']
+                  minimum: 1
+                  maximum: 100000
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200': { description: The view limit is saved (never below the opens already counted). }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /reports/embeds/{id}/revoke:
     post:
       summary: Revoke a signed embed
@@ -26446,6 +26542,8 @@ paths:
       responses:
         '200':
           description: The embed is revoked; opening it afterwards answers 410.
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /embed/reports/{token}:
     get:
       summary: Open a signed embed
@@ -44403,24 +44501,25 @@ components:
           type: string
           format: date-time
         expires_at:
-          type: string
+          type: [string, 'null']
           format: date-time
         max_views:
           type: integer
-          nullable: true
         view_count:
-          type: integer
+          type: [integer, 'null']
         last_opened_at:
           type: string
           format: date-time
-          nullable: true
         revoked_at:
-          type: string
+          type: [string, 'null']
           format: date-time
-          nullable: true
         revoked_reason:
-          type: string
-          nullable: true
+          type: [string, 'null']
+        has_password:
+          type: boolean
+        locked_until:
+          type: [string, 'null']
+          format: date-time
         mine:
           type: boolean
     ReportEmbedCreate:
@@ -44451,10 +44550,9 @@ components:
           minimum: 1
           maximum: 365
         max_views:
-          type: integer
+          type: [integer, 'null']
           minimum: 1
           maximum: 100000
-          nullable: true
         reason:
           type: string
           minLength: 3
@@ -44475,11 +44573,10 @@ components:
         row_scope:
           type: object
         expires_at:
-          type: string
+          type: [string, 'null']
           format: date-time
         max_views:
           type: integer
-          nullable: true
         view_count:
           type: integer
     ProjectStatusSnapshot:

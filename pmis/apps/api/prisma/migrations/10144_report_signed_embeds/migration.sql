@@ -251,7 +251,7 @@ CREATE OR REPLACE FUNCTION report_embed_list() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT coalesce(jsonb_agg(to_jsonb(q) ORDER BY q.created_at DESC), '[]'::jsonb)
     FROM (SELECT e.id, e.report_view_id, sv.name AS report_name, e.label, e.row_scope, e.created_by, u.display_name AS created_by_name,
-                 e.created_at, e.expires_at, e.max_views, e.view_count, e.last_opened_at, e.revoked_at, e.revoked_reason, (e.password_hash IS NOT NULL) AS has_password,
+                 e.created_at, e.expires_at, e.max_views, e.view_count, e.last_opened_at, e.revoked_at, e.revoked_reason, e.locked_until, (e.password_hash IS NOT NULL) AS has_password,
                  (e.created_by = public.app_actor()) AS mine
             FROM public.report_embeds e JOIN public.saved_views sv ON sv.id = e.report_view_id
             JOIN public.users u ON u.id = e.created_by
