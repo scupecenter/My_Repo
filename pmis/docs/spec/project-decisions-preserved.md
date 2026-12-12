@@ -345,7 +345,7 @@ Non-functional requirements
 <!-- the decision file line 205 -->
 Brand and UI
 <!-- the decision file line 206 -->
-- Colour tokens follow ERPNext (layout no longer does, see the next rule). Tokens are taken from the official frappe-ui design tokens (`frappe-ui/tailwind/tokens`, MIT, version 1.0.2), never from memory. We take the tokens and layout patterns, not the Vue components, the ERPNext logo or the ERPNext name. The font is Cairo. All tokens live in one file so a later Company brand changes nothing in the screens.
+- Colour tokens follow ERPNext (layout no longer does, see the next rule). Tokens are taken from the official frappe-ui design tokens (`frappe-ui/tailwind/tokens`, MIT, version 1.0.2), never from memory. We take the tokens and layout patterns, not the Vue components, the ERPNext logo or the ERPNext name. The font is Cairo. All tokens live in one file.
 <!-- the decision file line 207 -->
 - **Visual direction (owner decision 2026-11-01).** A calm layout with tabbed, chip-based navigation and interaction (collapsible sidebar, favourites, saved views, filters, column control, drawers, Board/Calendar). ERPNext/frappe-ui supplies the colour tokens and form conventions only, not the overall layout. The accent is the existing petrol `--accent`; green `--done` is reserved for "completed". Cairo and Lucide stay. No visual change may alter permissions, the approval path, SLA, gates, the source of truth, templates or the Master export.
 <!-- the decision file line 208 -->
@@ -365,9 +365,7 @@ Brand and UI
 <!-- the decision file line 221 -->
 - The documents for stages 4 to 10: seeded, to be reviewed in the Document Library.
 <!-- the decision file line 222 -->
-- Real names per role: entered after go-live.
 <!-- the decision file line 223 -->
-- The final Company brand.
 <!-- the decision file line 225 -->
 ## Default stack (change only through an ADR by tech-lead)
 <!-- the decision file line 227 -->
