@@ -615,20 +615,6 @@ const SECTIONS: SectionDef[] = [
         "kind": "text"
       },
       {
-        "path": "release.android.playTrack",
-        "kind": "sel",
-        "options": [
-          "internal",
-          "closed",
-          "open",
-          "production"
-        ]
-      },
-      {
-        "path": "release.android.playListingEnabled",
-        "kind": "bool"
-      },
-      {
         "path": "release.android.keyGeneration.enabled",
         "kind": "bool"
       },
@@ -672,30 +658,6 @@ const SECTIONS: SectionDef[] = [
         "kind": "locked-bool"
       },
       {
-        "path": "release.ios.signingEnabled",
-        "kind": "bool"
-      },
-      {
-        "path": "release.ios.teamId",
-        "kind": "text"
-      },
-      {
-        "path": "release.ios.distributionCertificateName",
-        "kind": "text"
-      },
-      {
-        "path": "release.ios.provisioningProfileName",
-        "kind": "text"
-      },
-      {
-        "path": "release.ios.testFlightEnabled",
-        "kind": "bool"
-      },
-      {
-        "path": "release.ios.appStoreListingEnabled",
-        "kind": "bool"
-      },
-      {
         "path": "release.version.versionName",
         "kind": "text"
       },
@@ -735,8 +697,7 @@ const SECTIONS: SectionDef[] = [
         "kind": "sel",
         "options": [
           "built",
-          "test",
-          "official"
+          "test"
         ]
       },
       {
@@ -744,82 +705,9 @@ const SECTIONS: SectionDef[] = [
         "kind": "sel",
         "options": [
           "built",
-          "test",
-          "official"
+          "test"
         ]
       },
-      {
-        "path": "release.store.nameAr",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.nameEn",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.shortDescriptionAr",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.shortDescriptionEn",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.fullDescriptionAr",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.fullDescriptionEn",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.category",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.keywordsAr",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.keywordsEn",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.privacyUrl",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.supportUrl",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.marketingUrl",
-        "kind": "text"
-      },
-      {
-        "path": "release.store.screenshotsAndroidPhone",
-        "kind": "num",
-        "min": 0,
-        "max": 10
-      },
-      {
-        "path": "release.store.screenshotsAndroidTablet",
-        "kind": "num",
-        "min": 0,
-        "max": 10
-      },
-      {
-        "path": "release.store.screenshotsIosPhone",
-        "kind": "num",
-        "min": 0,
-        "max": 10
-      },
-      {
-        "path": "release.store.screenshotsIosTablet",
-        "kind": "num",
-        "min": 0,
-        "max": 10
-      }
     ]
   }
 ];
@@ -1171,7 +1059,7 @@ function SigningKeyGeneratePanel({ settings }: { settings: ConnectMobileSettings
 /** The two Connect Mobile package files (Android APK/AAB, iOS IPA) as App
  * Marketplace releases with their download links, in the same screen as the
  * settings above. A release is recorded by a System Admin; until then the
- * file shows as not published yet. iOS installs from the App Store. */
+ * file shows as not published yet. Both files download from here. */
 function MobileReleaseCards({ settings }: { settings: ConnectMobileSettings }) {
   const { t } = useTranslation();
   const releases = useMobileAppReleases();
@@ -1190,7 +1078,7 @@ function MobileReleaseCards({ settings }: { settings: ConnectMobileSettings }) {
             <p className="mt-1 text-sm">{t('cmset.release_status')}: {release.scan_status}</p>
             {url ? (
               <a className="btn btn-accent mt-3 inline-block" href={url} target="_blank" rel="noreferrer">
-                {file === 'ios' ? t('cmset.release_appstore') : t('cmset.release_download')}
+                {t('cmset.release_download')}
               </a>
             ) : (
               <p className="mt-3 text-sm text-mute">{t('cmset.release_not_published')}</p>

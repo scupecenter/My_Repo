@@ -113,31 +113,22 @@ test('wrapper is locked to Capacitor and every section resolves from stored valu
   assert.equal(s.bearer.writeScopeEnabled, true);
 });
 
-test('release: signing and store switches off by default, card states built/test, metadata only', () => {
+test('release: Android signing off by default, card states built/test, metadata only', () => {
   const s = resolveConnectMobileSettings(null);
   assert.equal(s.release.android.signingEnabled, false);
-  assert.equal(s.release.android.playListingEnabled, false);
-  assert.equal(s.release.ios.signingEnabled, false);
-  assert.equal(s.release.ios.testFlightEnabled, false);
-  assert.equal(s.release.ios.appStoreListingEnabled, false);
   assert.equal(s.release.marketplace.androidState, 'test');
   assert.equal(s.release.marketplace.iosState, 'built');
-  assert.equal(s.release.store.nameEn, 'Connect Mobile');
   const bad = resolveConnectMobileSettings({
     release: {
-      android: { playTrack: 'everywhere', signingEnabled: true },
+      android: { signingEnabled: true },
       version: { versionCode: 0, updatePromptMode: 'nag' },
-      marketplace: { iosState: 'official-ish' },
-      store: { screenshotsIosPhone: 99, privacyUrl: ' https://example.invalid/privacy ' },
+      marketplace: { iosState: 'unknown-state' },
     },
   });
-  assert.equal(bad.release.android.playTrack, 'internal');
   assert.equal(bad.release.android.signingEnabled, true);
   assert.equal(bad.release.version.versionCode, 1);
   assert.equal(bad.release.version.updatePromptMode, 'optional');
   assert.equal(bad.release.marketplace.iosState, 'built');
-  assert.equal(bad.release.store.screenshotsIosPhone, 10);
-  assert.equal(bad.release.store.privacyUrl, 'https://example.invalid/privacy');
 });
 
 test('server address + push provider placeholders default off and validate https', () => {

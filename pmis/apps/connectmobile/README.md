@@ -18,9 +18,9 @@ This package is the platform-neutral core: the settings contract, the App
 Marketplace card registration (`src/marketplace.ts`) and the sync contract
 aligned with the existing field queue (`apps/web/src/lib/fieldOutbox.ts`,
 `fieldSync.ts`) — ordered groups, idempotency key = client action id,
-attention instead of silent drops. The store entry itself (manifest and icons) is prepared behind the
-`mobile.features` switch, off by default; publishing happens from the store
-accounts. The full contract is stored under `mobile.features.settings` and
+attention instead of silent drops. The manifest and icons sit behind the
+`mobile.features` switch, off by default; the app files are distributed
+only as downloadable files from the system's own App Marketplace. The full contract is stored under `mobile.features.settings` and
 every field is editable from the one Settings > Connect > Mobile screen
 (reason + step-up + If-Match, audited `mobile_features_update`, System Admin
 or all-regions `admin.settings` only).
@@ -53,7 +53,7 @@ continuous tracking.
 
 Next slices, in dependency order: native shell auth/device registration,
 offline briefcase on encrypted SQLite, Connect surfaces on the single chosen
-server carriers, push (APNs/FCM) server transport, store/MDM distribution.
+server carriers, push (APNs/FCM) server transport, App Marketplace distribution.
 
 The server side (migration 9732, contract 0.15.9732) is implemented in the
 API: the device token registry (`POST /connect-mobile/push/register`,
@@ -67,20 +67,16 @@ The encrypted offline store is `src/offline-store.ts`: AES-256-GCM sealed
 briefcase entries and queued actions over a shell-supplied key/value backend,
 the device key in the platform keystore, no plaintext fallback.
 
-Release signing, store listing and version governance live in the
-`release` section of the settings contract (off by default): Android
-keystore alias/fingerprint, Play track and listing switch; iOS team id,
-distribution certificate and provisioning profile names, TestFlight and
-App Store switches; version name/code, update check/prompt and release
-notes (Arabic/English); marketplace card states (built/test/official);
-and store metadata (name, descriptions, category, keywords, privacy /
-support / marketing URLs, screenshot slots) in Arabic and English.
-Secret material is never in settings or the repository: the admin seals
-CI secrets `CONNECT_KEYSTORE_BASE64`, `CONNECT_STORE_PASSWORD`,
-`CONNECT_KEY_ALIAS`, `CONNECT_KEY_PASSWORD` (Android) and
-`IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`,
-`IOS_PROVISIONING_PROFILE_BASE64`, `IOS_TEAM_ID`, `IOS_PROFILE_NAME`
-(iOS); the workflows then build the official signed APK/AAB and IPA,
-and without them the debug-signed test APK/AAB and unsigned IPA.
-Remaining external items only: the Play Console and Apple Developer
-accounts, the official keystore/certificate themselves, and store review.
+Android release signing and version governance live in the `release`
+section of the settings contract (off by default): Android keystore
+alias/fingerprint and the signing-key generation/import state (the key is
+generated in the system or an existing PKCS#12 keystore is imported once,
+stored sealed on the server and reused for every build); version name/code,
+update check/prompt and release notes (Arabic/English); and marketplace
+card states (built/test). The iOS file is the unsigned build file.
+Secret material is never in settings or the repository: the Android build
+reads the sealed CI secrets `CONNECT_KEYSTORE_BASE64`,
+`CONNECT_STORE_PASSWORD`, `CONNECT_KEY_ALIAS` and `CONNECT_KEY_PASSWORD`;
+without them it produces the debug-signed test APK/AAB, and the iOS
+workflow produces the unsigned IPA. Both files are distributed only as
+downloadable files from the system's own App Marketplace.

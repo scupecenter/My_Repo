@@ -16684,7 +16684,7 @@ paths:
         (mobile:connect-mobile-android APK/AAB, mobile:connect-mobile-ios IPA) for every signed-in user while
         Connect Mobile is open; Android also needs the direct-download setting. A settings admin previews the
         releases before the switches are on. The admin records and enables releases from Settings > Screens >
-        Marketplace approvals (card, version, SHA-256 fingerprint, download/App Store link, scan result) and
+        Marketplace approvals (card, version, SHA-256 fingerprint, download link, scan result) and
         turns the module on in Settings > Connect > Mobile; no coding or SQL. The download link rides the
         first line of the release changelog.
       x-db-path: mobile_app_releases

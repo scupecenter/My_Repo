@@ -5,7 +5,7 @@ import { api } from './client';
  * The two Connect Mobile native app files as App Marketplace releases.
  * A System Admin records and enables each release entirely from the
  * settings screens (Settings > Screens > Marketplace approvals > Record a
- * release: card, version, SHA-256 fingerprint, download/App Store link,
+ * release: card, version, SHA-256 fingerprint, download link,
  * scan result; then Enable) and turns Connect Mobile on in
  * Settings > Connect > Mobile. No coding or SQL is needed. The download
  * link the admin enters rides the first line of the release changelog.
@@ -13,7 +13,8 @@ import { api } from './client';
  * - Android app file (APK/AAB): card `mobile:connect-mobile-android`
  * - iOS app file (IPA):         card `mobile:connect-mobile-ios`
  *
- * iOS installs from the App Store; an APK does not work on iPhone.
+ * The iOS IPA is the unsigned build file; an APK does not work on iPhone.
+ * Both files are downloadable only from the system's own App Marketplace.
  * Every signed-in user reads the enabled releases from
  * GET /connect-mobile/app-releases (admins also preview them before the
  * module switch is on); only enabled, scan-passed releases are returned.

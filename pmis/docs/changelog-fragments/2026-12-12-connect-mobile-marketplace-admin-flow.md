@@ -4,7 +4,7 @@ The admin now completes the whole Connect Mobile marketplace flow from the
 settings screens, with no coding or SQL: host the APK at a stable https
 address, record the release in Settings > Screens > Marketplace approvals
 (card picker for the Android/iOS cards, version, SHA-256 fingerprint,
-explicit download/App Store link, English and Arabic notes, scan result),
+explicit download link, English and Arabic notes, scan result),
 enable it there, then turn Connect Mobile (and Direct download for the
 Android APK) on in Settings > Connect > Mobile, which now shows these
 steps. Every signed-in user reads the enabled, scan-passed releases from

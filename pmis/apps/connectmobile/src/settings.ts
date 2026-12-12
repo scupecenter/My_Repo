@@ -191,22 +191,18 @@ export interface ConnectMobileSettings {
     historyEnabled: boolean;
   };
   release: {
-    /** Release signing, store listing and version/update governance. Signing and
-     * store switches are OFF by default. Secret material (keystore, certificate,
-     * provisioning profile, passwords) is never stored in these settings or in
-     * the repository: an admin seals it as CI secrets (names below); only the
-     * non-secret state and metadata live here. */
+    /** Android release signing and version/update governance for the
+     * downloadable app files in the system's own App Marketplace. Signing is
+     * OFF by default. Secret material (keystore, passwords) is never stored
+     * in these settings or in the repository; only the non-secret state and
+     * metadata live here. The iOS file is the unsigned build file. */
     android: {
-      /** Official release signing with the admin keystore. OFF: debug/test signing only. */
+      /** Android release signing with the admin keystore. OFF: debug/test signing only. */
       signingEnabled: boolean;
       /** Key alias inside the release keystore (metadata only, never the keystore or its passwords). */
       keystoreAlias: string;
-      /** SHA-256 fingerprint of the release signing certificate, for assetlinks/store verification. */
+      /** SHA-256 fingerprint of the release signing certificate, for assetlinks verification. */
       signingCertSha256: string;
-      /** Google Play release track used when store listing is enabled. */
-      playTrack: 'internal' | 'closed' | 'open' | 'production';
-      /** Publish to Google Play. OFF by default; needs the Play Console account (external). */
-      playListingEnabled: boolean;
       /** Signing key entered once from Settings > Connect > Mobile, then persisted
        * (sealed server-side, never in these settings) and reused for every build, so
        * the admin never enters it again. OFF by default. Only the non-secret metadata
@@ -235,20 +231,6 @@ export interface ConnectMobileSettings {
         persistedAt: string;
       };
     };
-    ios: {
-      /** Official signing with the Apple distribution certificate. OFF: unsigned build only. */
-      signingEnabled: boolean;
-      /** Apple Developer team id (metadata only). Empty until the Apple account exists (external). */
-      teamId: string;
-      /** Distribution certificate name as recorded by the admin (metadata only, never the certificate). */
-      distributionCertificateName: string;
-      /** Provisioning profile name as recorded by the admin (metadata only, never the profile). */
-      provisioningProfileName: string;
-      /** Distribute through TestFlight. OFF by default; needs the Apple account (external). */
-      testFlightEnabled: boolean;
-      /** Publish to the App Store. OFF by default; needs the Apple account (external). */
-      appStoreListingEnabled: boolean;
-    };
     version: {
       versionName: string;
       versionCode: number;
@@ -260,28 +242,9 @@ export interface ConnectMobileSettings {
       releaseNotesEn: string;
     };
     marketplace: {
-      /** Release-card state: built (file exists), test (installable test build), official (signed store release). */
-      androidState: 'built' | 'test' | 'official';
-      iosState: 'built' | 'test' | 'official';
-    };
-    store: {
-      nameAr: string;
-      nameEn: string;
-      shortDescriptionAr: string;
-      shortDescriptionEn: string;
-      fullDescriptionAr: string;
-      fullDescriptionEn: string;
-      category: string;
-      keywordsAr: string;
-      keywordsEn: string;
-      privacyUrl: string;
-      supportUrl: string;
-      marketingUrl: string;
-      /** Screenshot slots prepared per form factor (0-10 each); the images are store assets, uploaded at listing time. */
-      screenshotsAndroidPhone: number;
-      screenshotsAndroidTablet: number;
-      screenshotsIosPhone: number;
-      screenshotsIosTablet: number;
+      /** Release-card state: built (file exists) or test (installable test build). */
+      androidState: 'built' | 'test';
+      iosState: 'built' | 'test';
     };
   };
 }
@@ -434,8 +397,6 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
       signingEnabled: false,
       keystoreAlias: 'connect-mobile',
       signingCertSha256: '',
-      playTrack: 'internal',
-      playListingEnabled: false,
       keyGeneration: {
         enabled: false,
         keySizeBits: 4096,
@@ -449,14 +410,6 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
         persistedAt: '',
       },
     },
-    ios: {
-      signingEnabled: false,
-      teamId: '',
-      distributionCertificateName: '',
-      provisioningProfileName: '',
-      testFlightEnabled: false,
-      appStoreListingEnabled: false,
-    },
     version: {
       versionName: '1.0.0',
       versionCode: 1,
@@ -469,24 +422,6 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     marketplace: {
       androidState: 'test',
       iosState: 'built',
-    },
-    store: {
-      nameAr: 'كونكت موبايل',
-      nameEn: 'Connect Mobile',
-      shortDescriptionAr: '',
-      shortDescriptionEn: '',
-      fullDescriptionAr: '',
-      fullDescriptionEn: '',
-      category: 'business',
-      keywordsAr: '',
-      keywordsEn: '',
-      privacyUrl: '',
-      supportUrl: '',
-      marketingUrl: '',
-      screenshotsAndroidPhone: 0,
-      screenshotsAndroidTablet: 0,
-      screenshotsIosPhone: 0,
-      screenshotsIosTablet: 0,
     },
   },
 };
@@ -531,10 +466,8 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       ? (relAndroid.keyGeneration as Record<string, unknown>)
       : {}
   );
-  const relIos = (release.ios ?? {}) as Record<string, unknown>;
   const relVersion = (release.version ?? {}) as Record<string, unknown>;
   const relMarket = (release.marketplace ?? {}) as Record<string, unknown>;
-  const relStore = (release.store ?? {}) as Record<string, unknown>;
   const optText = (v: unknown): string => (typeof v === 'string' ? v.trim().slice(0, 4000) : '');
   const httpsUrl = (v: unknown): string => {
     if (typeof v !== 'string') return '';
@@ -542,8 +475,8 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   };
   const apiPath = (v: unknown): string =>
     typeof v === 'string' && /^\/[A-Za-z0-9._~/-]*$/.test(v.trim()) && !v.includes('..') ? v.trim().replace(/\/+$/, '') || '/api/v1' : '/api/v1';
-  const cardState = (v: unknown, fallback: 'built' | 'test' | 'official'): 'built' | 'test' | 'official' =>
-    v === 'built' || v === 'test' || v === 'official' ? v : fallback;
+  const cardState = (v: unknown, fallback: 'built' | 'test'): 'built' | 'test' =>
+    v === 'built' || v === 'test' ? v : fallback;
 
   const androidPackages = Array.isArray(distribution.androidPackageTypes)
     ? distribution.androidPackageTypes.filter((p): p is 'apk' | 'aab' => p === 'apk' || p === 'aab')
@@ -723,11 +656,6 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
         signingEnabled: bool(relAndroid.signingEnabled, d.release.android.signingEnabled),
         keystoreAlias: text(relAndroid.keystoreAlias, d.release.android.keystoreAlias),
         signingCertSha256: optText(relAndroid.signingCertSha256),
-        playTrack:
-          relAndroid.playTrack === 'closed' || relAndroid.playTrack === 'open' || relAndroid.playTrack === 'production'
-            ? relAndroid.playTrack
-            : 'internal',
-        playListingEnabled: bool(relAndroid.playListingEnabled, d.release.android.playListingEnabled),
         keyGeneration: {
           enabled: bool(relKeyGen.enabled, d.release.android.keyGeneration.enabled),
           // The settings screen's select stores a string; accept it and the numeric form alike.
@@ -744,14 +672,6 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
           persistedAt: optText(relKeyGen.persistedAt),
         },
       },
-      ios: {
-        signingEnabled: bool(relIos.signingEnabled, d.release.ios.signingEnabled),
-        teamId: optText(relIos.teamId),
-        distributionCertificateName: optText(relIos.distributionCertificateName),
-        provisioningProfileName: optText(relIos.provisioningProfileName),
-        testFlightEnabled: bool(relIos.testFlightEnabled, d.release.ios.testFlightEnabled),
-        appStoreListingEnabled: bool(relIos.appStoreListingEnabled, d.release.ios.appStoreListingEnabled),
-      },
       version: {
         versionName: text(relVersion.versionName, d.release.version.versionName),
         versionCode: clamp(Number(relVersion.versionCode), 1, 2100000000, d.release.version.versionCode),
@@ -767,24 +687,6 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       marketplace: {
         androidState: cardState(relMarket.androidState, d.release.marketplace.androidState),
         iosState: cardState(relMarket.iosState, d.release.marketplace.iosState),
-      },
-      store: {
-        nameAr: text(relStore.nameAr, d.release.store.nameAr),
-        nameEn: text(relStore.nameEn, d.release.store.nameEn),
-        shortDescriptionAr: optText(relStore.shortDescriptionAr),
-        shortDescriptionEn: optText(relStore.shortDescriptionEn),
-        fullDescriptionAr: optText(relStore.fullDescriptionAr),
-        fullDescriptionEn: optText(relStore.fullDescriptionEn),
-        category: text(relStore.category, d.release.store.category),
-        keywordsAr: optText(relStore.keywordsAr),
-        keywordsEn: optText(relStore.keywordsEn),
-        privacyUrl: optText(relStore.privacyUrl),
-        supportUrl: optText(relStore.supportUrl),
-        marketingUrl: optText(relStore.marketingUrl),
-        screenshotsAndroidPhone: clamp(Number(relStore.screenshotsAndroidPhone), 0, 10, 0),
-        screenshotsAndroidTablet: clamp(Number(relStore.screenshotsAndroidTablet), 0, 10, 0),
-        screenshotsIosPhone: clamp(Number(relStore.screenshotsIosPhone), 0, 10, 0),
-        screenshotsIosTablet: clamp(Number(relStore.screenshotsIosTablet), 0, 10, 0),
       },
     },
   };

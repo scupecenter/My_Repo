@@ -193,16 +193,6 @@ const settingsContract = z.object({
         persisted: z.boolean(),
         persistedAt: z.string().trim().max(64),
       }).strict(),
-      playTrack: z.enum(['internal', 'closed', 'open', 'production']),
-      playListingEnabled: z.boolean(),
-    }).strict(),
-    ios: z.object({
-      signingEnabled: z.boolean(),
-      teamId: z.string().trim().max(32),
-      distributionCertificateName: z.string().trim().max(200),
-      provisioningProfileName: z.string().trim().max(200),
-      testFlightEnabled: z.boolean(),
-      appStoreListingEnabled: z.boolean(),
     }).strict(),
     version: z.object({
       versionName: z.string().trim().min(1).max(32),
@@ -214,26 +204,8 @@ const settingsContract = z.object({
       releaseNotesEn: z.string().trim().max(4000),
     }).strict(),
     marketplace: z.object({
-      androidState: z.enum(['built', 'test', 'official']),
-      iosState: z.enum(['built', 'test', 'official']),
-    }).strict(),
-    store: z.object({
-      nameAr: z.string().trim().min(1).max(200),
-      nameEn: z.string().trim().min(1).max(200),
-      shortDescriptionAr: z.string().trim().max(4000),
-      shortDescriptionEn: z.string().trim().max(4000),
-      fullDescriptionAr: z.string().trim().max(4000),
-      fullDescriptionEn: z.string().trim().max(4000),
-      category: z.string().trim().min(1).max(100),
-      keywordsAr: z.string().trim().max(4000),
-      keywordsEn: z.string().trim().max(4000),
-      privacyUrl: z.string().trim().max(500),
-      supportUrl: z.string().trim().max(500),
-      marketingUrl: z.string().trim().max(500),
-      screenshotsAndroidPhone: z.number().int().min(0).max(10),
-      screenshotsAndroidTablet: z.number().int().min(0).max(10),
-      screenshotsIosPhone: z.number().int().min(0).max(10),
-      screenshotsIosTablet: z.number().int().min(0).max(10),
+      androidState: z.enum(['built', 'test']),
+      iosState: z.enum(['built', 'test']),
     }).strict(),
   }).strict(),
 }).strict();
@@ -486,8 +458,7 @@ export class ConnectMobileService {
     const validityYears = Number.isInteger(keyGeneration.validityYears)
       && (keyGeneration.validityYears as number) >= 1 && (keyGeneration.validityYears as number) <= 50
       ? (keyGeneration.validityYears as number) : 25;
-    const store = (release.store ?? {}) as Record<string, unknown>;
-    const commonName = typeof store.nameEn === 'string' && store.nameEn.trim() !== '' ? store.nameEn.trim() : 'Connect Mobile';
+    const commonName = 'Connect Mobile';
     const generated = await generateAndroidKeystore({
       alias, password: b.password, keySizeBits, validityYears, commonName,
     });

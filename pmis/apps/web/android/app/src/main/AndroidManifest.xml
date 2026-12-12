@@ -23,8 +23,8 @@
             </intent-filter>
 
             <!-- App Links: https://<host>/connect opens the app. Replace the
-                 host string with the production origin and put the Play
-                 signing fingerprint in public/.well-known/assetlinks.json;
+                 host string with the production origin and put the Android
+                 release signing fingerprint in public/.well-known/assetlinks.json;
                  until then autoVerify simply does not verify. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />

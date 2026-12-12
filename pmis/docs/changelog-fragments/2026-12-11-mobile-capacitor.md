@@ -6,4 +6,5 @@
   GPS / geolocation. The web app is unchanged.
 - Both app files are listed in the in-system App Marketplace (Settings >
   Screens > Mobile app) once a System Admin records their releases.
-- iOS installs from the App Store; an APK does not work on iPhone.
+- The iOS IPA is the unsigned build file, downloadable from the App
+  Marketplace; an APK does not work on iPhone.

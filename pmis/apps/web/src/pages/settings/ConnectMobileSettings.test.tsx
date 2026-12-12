@@ -27,7 +27,6 @@ describe('Connect Mobile settings', () => {
     expect(screen.getByTestId('cmset-f-connect-telegramEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-bearer-writeScopeEnabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-android-signingEnabled')).not.toBeChecked();
-    expect(screen.getByTestId('cmset-f-release-ios-signingEnabled')).not.toBeChecked();
     // Signing-key generation is off by default and its panel stays hidden until saved on.
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-enabled')).not.toBeChecked();
     expect(screen.getByTestId('cmset-f-release-android-keyGeneration-keySizeBits')).toHaveValue('4096');

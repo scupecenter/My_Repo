@@ -26,7 +26,7 @@ The gap study asks for a mobile app. Today there is no recorded decision on what
 ## Decisions made (owner, 2026-12-11)
 
 1. **Approach: Capacitor (a PWA grown into native).** The existing React web app / PWA code is reused as-is (no rewrite); one codebase produces two native apps: Android (APK/AAB) and iOS (IPA). This settles decision 1 as the Capacitor path (option A grown into native).
-6. **Distribution: public stores + direct APK + App Marketplace.** Android installs from the APK file directly; iOS installs from the App Store (an APK does not work on iPhone). Both app files are listed in the in-system App Marketplace (Marketplace release records, card keys `mobile:connect-mobile-android` and `mobile:connect-mobile-ios`).
+6. **Distribution: downloadable file only from the system's own App Marketplace.** Android installs from the downloaded APK file directly; the iOS IPA is the unsigned build file (an APK does not work on iPhone). Both app files are listed in the in-system App Marketplace (Marketplace release records, card keys `mobile:connect-mobile-android` and `mobile:connect-mobile-ios`) and distributed nowhere else.
 
 Decisions 2-5, 7, 8 remain open and are not changed by the Capacitor setup: no `bearerAuth` enablement, no `qc.require_in_app_camera` flip, no push-event changes, no HSE / clock-in scope change.
 
@@ -37,7 +37,7 @@ Decisions 2-5, 7, 8 remain open and are not changed by the Capacitor setup: no `
 3. Auth: enable the `bearerAuth` API scope for a public client, or keep the session backend-for-frontend only.
 4. Push notifications: which events, if any (task assigned, approval waiting), and the channel.
 5. Do HSE incidents and clock-in stay deferred to the app, or move to the web.
-6. Distribution for a native app: internal sideload or device management, or the public stores.
+6. Distribution for a native app: settled by decision 6 above (downloadable file only from the system's own App Marketplace).
 7. When `qc.require_in_app_camera` (migration 8034, #2933) may be turned ON (MB-04 enforcement depends on the app existing).
 8. Offline scope beyond the field mode's current three actions.
 
