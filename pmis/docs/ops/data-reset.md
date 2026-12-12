@@ -402,6 +402,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
 | automation_flow_fires | LOG | Automation-rule firing journal: one fire per rule, period key and target (4297), as alert_rule_fires. |
+| governance_automation_runs | LOG | Governance automation journal: one claim per kind, target and period (10930); settings stay in `settings`. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |

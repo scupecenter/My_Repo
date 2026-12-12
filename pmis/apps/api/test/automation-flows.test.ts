@@ -249,4 +249,43 @@ describe('automation-flows routes (4297)', () => {
     });
     expect(restore.status).toBe(200);
   });
+
+  it('governance: five automations OFF by default, complete settings save, preview and off run', async () => {
+    const list = await admin.api.call('get', PATH);
+    expect(list.status).toBe(200);
+    expect(list.body.governance).toMatchObject({
+      enabled: false,
+      approval: { enabled: false, auto_approve_after_days: 0, allow_final: false },
+      duplicate: { enabled: false, min_confidence: 100 },
+      data_quality: { enabled: false, states: ['entry', 'in_review'] },
+      quarantine: { enabled: false, allow_skipped: false },
+      permission: { enabled: false, exclude_system_admins: true },
+    });
+    expect(list.body.governance.doors).toHaveProperty('contractor_merge');
+    const preview = await admin.api.call('get', `${PATH}/governance-preview`);
+    expect(preview.status, JSON.stringify(preview.body)).toBe(200);
+    expect(preview.body).toMatchObject({ dry_run: true, enabled: false });
+    for (const k of ['approval', 'duplicate', 'data_quality', 'quarantine', 'permission']) {
+      expect(typeof preview.body[k]).toBe('number');
+    }
+    const cfg = { ...list.body.governance, reason: 'Keep governance OFF' };
+    delete cfg.version; delete cfg.recent_runs; delete cfg.doors;
+    const saved = await admin.api.call('put', `${PATH}/governance-settings`, cfg);
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(saved.body.enabled).toBe(false);
+    const bad = await admin.api.call('put', `${PATH}/governance-settings`, {
+      ...cfg, data_quality: { ...cfg.data_quality, states: ['approved'] }, reason: 'Bad state',
+    });
+    expect(bad.status).toBe(422);
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, null, { via: 'job', jobName: 'automation_flows' });
+      const run = await db.query('SELECT governance_automation_run() AS j');
+      expect(run.rows[0].j).toMatchObject({ enabled: false, total: 0 });
+      await db.query('ROLLBACK');
+    } catch (e) { await db.query('ROLLBACK'); throw e; }
+    const audit = await q<{ action: string }>(db,
+      `SELECT action FROM audit_log WHERE action='governance_automation_settings_update' ORDER BY id DESC LIMIT 1`);
+    expect(audit[0]?.action).toBe('governance_automation_settings_update');
+  });
 });

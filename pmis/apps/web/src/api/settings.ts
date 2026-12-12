@@ -831,6 +831,16 @@ export const useSetOrchestrationSettings = () => {
     onSettled: () => refresh(qc, 'automationFlows'),
   });
 };
+export type GovernanceSettings = import('./schema').components['schemas']['GovernanceAutomationSettings'];
+export type GovernancePreview = import('./schema').components['schemas']['GovernanceAutomationPreview'];
+export const getGovernancePreview = () => api.get<GovernancePreview>('/settings/automation-flows/governance-preview');
+export const useSetGovernanceSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<GovernanceSettings, ApiError, Omit<GovernanceSettings, 'version' | 'recent_runs' | 'doors'> & { reason: string }>({
+    mutationFn: (body) => api.put('/settings/automation-flows/governance-settings', { body }),
+    onSettled: () => refresh(qc, 'automationFlows'),
+  });
+};
 export const useUpdateAutomationFlow = () => {
   const qc = useQueryClient();
   return useMutation<AutomationFlowSaved, ApiError, { id: string; version: number; body: AutomationFlowInput & { reason: string } }>({

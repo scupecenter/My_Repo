@@ -16,6 +16,16 @@ export class AutomationFlowsController {
     return this.svc.setOrchestration(body);
   }
 
+  @Put('governance-settings')
+  setGovernance(@Body() body: unknown) {
+    return this.svc.setGovernance(body);
+  }
+
+  @Get('governance-preview')
+  governancePreview() {
+    return this.svc.governancePreview();
+  }
+
   @Get(':id/preview')
   preview(@Param('id') id: string) {
     return this.svc.preview(id);

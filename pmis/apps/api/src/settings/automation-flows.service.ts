@@ -59,7 +59,7 @@ export class AutomationFlowsService {
   /** GET /settings/automation-flows: the rules, the alert rules of the two reused kinds and the link triggers (read through), plus the form catalogues. */
   async get() {
     await this.requireAdmin();
-    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() AS j`))[0]!.j;
+    const data = (await this.db.tx.$queryRaw<{ j: { rules: AutomationFlow[]; alert_rules: unknown[]; link_triggers: unknown; orchestration: Record<string, unknown>; governance: Record<string, unknown> } }[]>(Prisma.sql`SELECT automation_flows_json() || jsonb_build_object('governance', governance_automation_settings_json()) AS j`))[0]!.j;
     const registers = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null; module_key: string }[]>(Prisma.sql`
       SELECT register_key, name_en, name_ar, module_key FROM register_definitions WHERE is_active ORDER BY sort_order`);
     const date_fields = await this.db.tx.$queryRaw<{ register_key: string; code: string; label_en: string; label_ar: string | null }[]>(Prisma.sql`
@@ -129,6 +129,36 @@ export class AutomationFlowsService {
     const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT admin_set_automation_orchestration_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
     return out[0]!.j;
+  }
+
+  /** PUT /settings/automation-flows/governance-settings: five governance automations, complete settings, all OFF by default. */
+  async setGovernance(raw: unknown) {
+    await this.requireAdmin();
+    const strings = z.array(z.string().trim().min(1).max(100)).max(200);
+    const base = { enabled: z.boolean(), max_per_run: z.number().int().min(1).max(1000) };
+    const schema = z.object({
+      enabled: z.boolean(), notify_admins: z.boolean(), max_actions_per_run: z.number().int().min(1).max(1000),
+      approval: z.object({ ...base, escalate_after_days: z.number().int().min(0).max(365), auto_approve_after_days: z.number().int().min(0).max(365),
+        allow_final: z.boolean(), registers: strings, max_level: z.number().int().min(1).max(9), exclude_returned: z.boolean(), notify_ball_holder: z.boolean() }).strict(),
+      duplicate: z.object({ ...base, min_confidence: z.number().int().min(50).max(100), party_types: strings }).strict(),
+      data_quality: z.object({ ...base, registers: strings, states: z.array(z.enum(['entry', 'in_review'])).max(2),
+        trim: z.boolean(), collapse_spaces: z.boolean(), empty_to_null: z.boolean(), lower_email: z.boolean() }).strict(),
+      quarantine: z.object({ ...base, min_age_hours: z.number().int().min(0).max(8760), profiles: strings, allow_skipped: z.boolean() }).strict(),
+      permission: z.object({ ...base, renew_within_days: z.number().int().min(0).max(365), extend_days: z.number().int().min(1).max(365),
+        max_renewals: z.number().int().min(0).max(99), include_assignments: z.boolean(), include_delegations: z.boolean(), exclude_system_admins: z.boolean() }).strict(),
+      reason,
+    }).strict();
+    const b = parse(schema, raw);
+    const { reason: r, ...cfg } = b;
+    const out = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT admin_set_governance_automation_settings(${JSON.stringify(cfg)}::jsonb, ${r}::text) AS j`);
+    return out[0]!.j;
+  }
+
+  /** GET /settings/automation-flows/governance-preview: candidate counts, writes nothing. */
+  async governancePreview() {
+    await this.requireAdmin();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT governance_automation_preview() AS j`))[0]!.j;
   }
 
   /** POST /settings/automation-flows: create a rule (starts OFF). */
@@ -215,6 +245,8 @@ export class AutomationFlowsService {
   async runDaily(tx: Tx): Promise<number> {
     const pending = await tx.$queryRaw<PendingRow[]>(Prisma.sql`SELECT * FROM automation_flows_pending()`);
     let total = 0;
+    const gov = await tx.$queryRaw<{ j: { total?: number } }[]>`SELECT governance_automation_run() AS j`;
+    total += Number(gov[0]?.j?.total ?? 0);
     const byRule = new Map<string, PendingRow[]>();
     for (const p of pending) byRule.set(p.rule_id, [...(byRule.get(p.rule_id) ?? []), p]);
     for (const rows of byRule.values()) {

@@ -26631,6 +26631,7 @@ export interface components {
                 }[];
             };
             orchestration: components["schemas"]["OrchestrationSettings"];
+            governance: components["schemas"]["GovernanceAutomationSettings"];
         };
         OrchestrationSettings: {
             /** @description Master switch. All OFF by default. */
@@ -26647,6 +26648,31 @@ export interface components {
             event_intake: boolean;
             version: number;
         };
+        GovernanceAutomationSettings: {
+            /** @description Master switch. All OFF by default. */
+            enabled: boolean;
+            notify_admins: boolean;
+            max_actions_per_run: number;
+            approval: { enabled: boolean; max_per_run: number; escalate_after_days: number; auto_approve_after_days: number; allow_final: boolean; registers: string[]; max_level: number; exclude_returned: boolean; notify_ball_holder: boolean };
+            duplicate: { enabled: boolean; max_per_run: number; min_confidence: number; party_types: string[] };
+            data_quality: { enabled: boolean; max_per_run: number; registers: string[]; states: ("entry" | "in_review")[]; trim: boolean; collapse_spaces: boolean; empty_to_null: boolean; lower_email: boolean };
+            quarantine: { enabled: boolean; max_per_run: number; min_age_hours: number; profiles: string[]; allow_skipped: boolean };
+            permission: { enabled: boolean; max_per_run: number; renew_within_days: number; extend_days: number; max_renewals: number; include_assignments: boolean; include_delegations: boolean; exclude_system_admins: boolean };
+            version: number;
+            recent_runs?: { kind: "approval" | "duplicate" | "data_quality" | "quarantine" | "permission"; target: string; period_key: string; status: "claimed" | "done" | "skipped" | "failed"; detail: { [key: string]: unknown }; created_at: string }[];
+            doors?: { contractor_merge: boolean; attachment_status: boolean; attachments_table: boolean };
+        };
+        GovernanceAutomationPreview: {
+            dry_run: boolean;
+            enabled: boolean;
+            approval: number;
+            duplicate: number;
+            data_quality: number;
+            quarantine: number;
+            permission: number;
+            doors: { [key: string]: boolean };
+        };
+
         AutomationFlowPreview: {
             /** Format: uuid */
             rule_id: string;

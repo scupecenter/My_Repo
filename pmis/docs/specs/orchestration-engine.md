@@ -34,6 +34,25 @@ Each executed new action is audited `automation_action`; emits are audited `auto
 and audited. Rules themselves start OFF; preview (dry run) and fire log per rule.
 Scheduling is the existing `job_registry` (the `automation_flows` loop is gated like every loop).
 
+## Governance automations (10930, Ahmed approved 2026-12-12)
+Settings `automation.governance`, screen Settings > Alerts > Automations, all OFF by default.
+Admin only chooses, activates and adds data; reason + audit on save; preview counts candidates
+and writes nothing; daily `automation_flows` job runs under global/per-kind caps with a
+(kind,target,period) journal, per-action audit and central `notify_emit` notifications.
+1. Approval: escalate after days to ball holder; optional auto-approve after days, one level
+   per run, returned exclusion, register allowlist, max level, final approval only if allowed,
+   never while quorum votes are pending. Uses register workflow doors.
+2. Duplicate merge: normalized exact external-party name + same type, confidence threshold,
+   party-type allowlist; uses `admin_merge_contractors` only (skipped until that carrier merges).
+3. Data-quality repair: entry/review only, never approved; trim/collapse/empty-to-null/email
+   lowercase toggles, register allowlist.
+4. Quarantine release: clean scan, minimum age, profile allowlist; skipped scan only if
+   explicitly allowed, infected/pending never; uses `attachment_set_status` only.
+5. Permission renewal: role assignments + delegations expiring within window, extension days,
+   bounded renewals, System Admin exclusion, parent-delegation bound; revoked/expired never.
+Dependencies: duplicate needs contractor-merge carrier; quarantine needs attachment carrier.
+Their absence is shown as doors OFF and the run skips that kind; no duplicate store is built.
+
 ## Carry proof (duplicates retired without loss)
 - #3405 alert-rule actions assign/transition/create/fill/email/webhook + OFF settings: carried above.
   Alert rules keep their notify behaviour; action execution lives here, one truth.

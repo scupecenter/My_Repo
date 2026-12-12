@@ -69,6 +69,15 @@ const AUTOMATION_FLOWS: AutomationFlowRow[] = [
   },
 ];
 let ORCHESTRATION = { enabled: false, assign: false, transition: false, create: false, fill: false, comment: false, escalate: false, email: false, webhook: false, event_intake: false, version: 0 };
+let GOVERNANCE = {
+  enabled: false, notify_admins: true, max_actions_per_run: 100, version: 0,
+  approval: { enabled: false, escalate_after_days: 3, auto_approve_after_days: 0, allow_final: false, registers: [] as string[], max_level: 9, exclude_returned: true, notify_ball_holder: true, max_per_run: 50 },
+  duplicate: { enabled: false, min_confidence: 100, party_types: [] as string[], max_per_run: 20 },
+  data_quality: { enabled: false, registers: [] as string[], states: ['entry', 'in_review'] as string[], trim: true, collapse_spaces: true, empty_to_null: true, lower_email: true, max_per_run: 100 },
+  quarantine: { enabled: false, min_age_hours: 24, profiles: [] as string[], allow_skipped: false, max_per_run: 100 },
+  permission: { enabled: false, renew_within_days: 7, extend_days: 30, max_renewals: 3, include_assignments: true, include_delegations: true, exclude_system_admins: true, max_per_run: 100 },
+  recent_runs: [] as unknown[], doors: { contractor_merge: false, attachment_status: false, attachments_table: false },
+};
 const AUTOMATION_CATALOGUE = {
   triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event'] }, { kind: 'engine_event', params: ['source', 'event'] }, { kind: 'record_event', params: ['register_key', 'event', 'field'] }, { kind: 'scheduled', params: ['every_hours'] }],
   pmo_events: ['gate_decided', 'demand_accepted'],
@@ -3426,6 +3435,7 @@ export const settingsHandlers = [
       link_triggers: { links: [], triggers: [{ id: '00000000-0000-4000-8000-000000000006', register_key: 'issues', field_code: 'risk_entity_id', source_field: 'risk_entity_id', target_field: 'risk_entity_id', enabled: true, open_proposals: 0 }] },
       catalogue: AUTOMATION_CATALOGUE,
       orchestration: ORCHESTRATION,
+      governance: GOVERNANCE,
     });
   }),
   http.post(`${B}/settings/automation-flows`, async ({ request }) => {
@@ -3452,6 +3462,18 @@ export const settingsHandlers = [
     const { reason: _reason, ...cfg } = b;
     ORCHESTRATION = { ...ORCHESTRATION, ...(cfg as typeof ORCHESTRATION), version: ORCHESTRATION.version + 1 };
     return HttpResponse.json(ORCHESTRATION);
+  }),
+  http.put(`${B}/settings/automation-flows/governance-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const { reason: _reason, ...cfg } = b;
+    GOVERNANCE = { ...GOVERNANCE, ...(cfg as typeof GOVERNANCE), version: GOVERNANCE.version + 1 };
+    return HttpResponse.json(GOVERNANCE);
+  }),
+  http.get(`${B}/settings/automation-flows/governance-preview`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({ dry_run: true, enabled: GOVERNANCE.enabled, approval: 0, duplicate: 0, data_quality: 0, quarantine: 0, permission: 0, doors: GOVERNANCE.doors });
   }),
   http.put(`${B}/settings/automation-flows/:id`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;

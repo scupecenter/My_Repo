@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -10945,6 +10946,38 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/governance-settings:
+    put:
+      tags: [settings]
+      operationId: setGovernanceAutomationSettings
+      summary: Five governance automations, complete settings, all OFF by default (0.15.10930)
+      description: |
+        0.15.10930 (migration 10930): System Admin, a reason. Approval escalation/auto-approval, duplicate merge, data-quality repair, attachment quarantine release and permission renewal; thresholds, allowlists, caps and notification switches. Audited (`governance_automation_settings_update`).
+      x-db-path: admin_set_governance_automation_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/GovernanceAutomationSettings'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/governance-preview:
+    get:
+      tags: [settings]
+      operationId: getGovernanceAutomationPreview
+      summary: Governance automation candidate counts, writes nothing (0.15.10930)
+      x-db-path: governance_automation_preview
+      responses:
+        '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
   /settings/automation-flows/{id}/preview:
     get:
       tags: [settings]
@@ -36831,7 +36864,7 @@ components:
         version: { type: integer }
     AutomationFlowsResponse:
       type: object
-      required: [rules, alert_rules, link_triggers, catalogue, orchestration]
+      required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance]
       properties:
         rules:
           type: array
@@ -36846,6 +36879,8 @@ components:
           description: 'The link triggers, read through (links, triggers).'
         orchestration:
           $ref: '#/components/schemas/OrchestrationSettings'
+        governance:
+          $ref: '#/components/schemas/GovernanceAutomationSettings'
         catalogue:
           type: object
           required: [triggers, pmo_events, record_events, engine_sources, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]
@@ -36946,6 +36981,100 @@ components:
         webhook: { type: boolean }
         event_intake: { type: boolean, description: 'automation_emit_event intake from every engine.' }
         version: { type: integer }
+    GovernanceAutomationSettings:
+      type: object
+      required: [enabled, notify_admins, max_actions_per_run, approval, duplicate, data_quality, quarantine, permission, version]
+      properties:
+        enabled: { type: boolean, description: 'Master switch. All OFF by default.' }
+        notify_admins: { type: boolean }
+        max_actions_per_run: { type: integer, minimum: 1, maximum: 1000 }
+        approval:
+          type: object
+          required: [enabled, max_per_run, escalate_after_days, auto_approve_after_days, allow_final, registers, max_level, exclude_returned, notify_ball_holder]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            escalate_after_days: { type: integer, minimum: 0, maximum: 365 }
+            auto_approve_after_days: { type: integer, minimum: 0, maximum: 365, description: '0 = never.' }
+            allow_final: { type: boolean }
+            registers: { type: array, items: { type: string } }
+            max_level: { type: integer, minimum: 1, maximum: 9 }
+            exclude_returned: { type: boolean }
+            notify_ball_holder: { type: boolean }
+        duplicate:
+          type: object
+          required: [enabled, max_per_run, min_confidence, party_types]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            min_confidence: { type: integer, minimum: 50, maximum: 100 }
+            party_types: { type: array, items: { type: string } }
+        data_quality:
+          type: object
+          required: [enabled, max_per_run, registers, states, trim, collapse_spaces, empty_to_null, lower_email]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            registers: { type: array, items: { type: string } }
+            states: { type: array, items: { type: string, enum: [entry, in_review] } }
+            trim: { type: boolean }
+            collapse_spaces: { type: boolean }
+            empty_to_null: { type: boolean }
+            lower_email: { type: boolean }
+        quarantine:
+          type: object
+          required: [enabled, max_per_run, min_age_hours, profiles, allow_skipped]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            min_age_hours: { type: integer, minimum: 0, maximum: 8760 }
+            profiles: { type: array, items: { type: string } }
+            allow_skipped: { type: boolean }
+        permission:
+          type: object
+          required: [enabled, max_per_run, renew_within_days, extend_days, max_renewals, include_assignments, include_delegations, exclude_system_admins]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            renew_within_days: { type: integer, minimum: 0, maximum: 365 }
+            extend_days: { type: integer, minimum: 1, maximum: 365 }
+            max_renewals: { type: integer, minimum: 0, maximum: 99 }
+            include_assignments: { type: boolean }
+            include_delegations: { type: boolean }
+            exclude_system_admins: { type: boolean }
+        version: { type: integer }
+        recent_runs:
+          type: array
+          items:
+            type: object
+            required: [kind, target, period_key, status, detail, created_at]
+            properties:
+              kind: { type: string, enum: [approval, duplicate, data_quality, quarantine, permission] }
+              target: { type: string }
+              period_key: { type: string }
+              status: { type: string, enum: [claimed, done, skipped, failed] }
+              detail: { type: object, additionalProperties: true }
+              created_at: { type: string, format: date-time }
+        doors:
+          type: object
+          required: [contractor_merge, attachment_status, attachments_table]
+          properties:
+            contractor_merge: { type: boolean }
+            attachment_status: { type: boolean }
+            attachments_table: { type: boolean }
+    GovernanceAutomationPreview:
+      type: object
+      required: [dry_run, enabled, approval, duplicate, data_quality, quarantine, permission, doors]
+      properties:
+        dry_run: { type: boolean }
+        enabled: { type: boolean }
+        approval: { type: integer, minimum: 0 }
+        duplicate: { type: integer, minimum: 0 }
+        data_quality: { type: integer, minimum: 0 }
+        quarantine: { type: integer, minimum: 0 }
+        permission: { type: integer, minimum: 0 }
+        doors: { type: object, additionalProperties: { type: boolean } }
+
     AutomationFlowPreview:
       type: object
       required: [rule_id, dry_run, total, targets, actions]

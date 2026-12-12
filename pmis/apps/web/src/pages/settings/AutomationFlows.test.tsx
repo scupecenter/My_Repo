@@ -26,6 +26,20 @@ describe('Settings, automation flows', () => {
     expect(await screen.findByTestId('am-log-out-issue-approved-notify')).toHaveTextContent('state:approved:0');
   });
 
+  it('shows five governance automations OFF with complete settings and preview', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('am-governance')).toHaveTextContent('Governance automations');
+    for (const kind of ['approval', 'duplicate', 'data_quality', 'quarantine', 'permission']) {
+      expect(screen.getByTestId(`gov-kind-${kind}`)).toBeTruthy();
+      expect(screen.getByTestId(`gov-${kind}.enabled`)).not.toBeChecked();
+    }
+    expect(screen.getByTestId('gov-enabled')).not.toBeChecked();
+    await u.click(screen.getByTestId('gov-preview'));
+    expect(await screen.findByTestId('gov-preview-out')).toHaveTextContent('Nothing was done');
+  });
+
   it('creates a rule after a reason and shows it in the list', async () => {
     const u = userEvent.setup();
     await signIn('pm');

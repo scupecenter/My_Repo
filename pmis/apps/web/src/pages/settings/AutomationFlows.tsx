@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { getAutomationFlowLog, getAutomationFlowPreview, useAutomationFlows, useCreateAutomationFlow, useSetOrchestrationSettings, useUpdateAutomationFlow } from '@/api/settings';
-import type { AutomationFlowLog, AutomationFlowPreview } from '@/api/settings';
+import { getAutomationFlowLog, getAutomationFlowPreview, getGovernancePreview, useAutomationFlows, useCreateAutomationFlow, useSetGovernanceSettings, useSetOrchestrationSettings, useUpdateAutomationFlow } from '@/api/settings';
+import type { AutomationFlowLog, AutomationFlowPreview, GovernancePreview, GovernanceSettings } from '@/api/settings';
 import type { AutomationFlow, AutomationFlowInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
@@ -188,6 +188,145 @@ function RuleProbe({ rule }: { rule: AutomationFlow }) {
   );
 }
 
+type Gov = Omit<GovernanceSettings, 'version' | 'recent_runs' | 'doors'>;
+const GOV_KINDS = ['approval', 'duplicate', 'data_quality', 'quarantine', 'permission'] as const;
+
+/** Five governance automations: complete settings, all OFF by default; admin chooses/activates/adds data only. */
+function Governance({ value }: { value: GovernanceSettings }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const saveGov = useSetGovernanceSettings();
+  const [gov, setGov] = useState<Gov | null>(null);
+  const [ask, setAsk] = useState(false);
+  const [preview, setPreview] = useState<GovernancePreview | null>(null);
+  const cur: Gov = gov ?? {
+    enabled: value.enabled, notify_admins: value.notify_admins, max_actions_per_run: value.max_actions_per_run,
+    approval: value.approval, duplicate: value.duplicate, data_quality: value.data_quality,
+    quarantine: value.quarantine, permission: value.permission,
+  };
+  const setTop = (k: 'enabled' | 'notify_admins', v: boolean) => setGov({ ...cur, [k]: v });
+  const setNum = (path: string, v: string) => {
+    const next = structuredClone(cur) as unknown as Record<string, unknown>;
+    const parts = path.split('.');
+    let o: Record<string, unknown> = next;
+    for (const part of parts.slice(0, -1)) o = o[part] as Record<string, unknown>;
+    o[parts[parts.length - 1]!] = v === '' ? 0 : Number(v);
+    setGov(next as unknown as Gov);
+  };
+  const setBool = (path: string, v: boolean) => {
+    const next = structuredClone(cur) as unknown as Record<string, unknown>;
+    const parts = path.split('.');
+    let o: Record<string, unknown> = next;
+    for (const part of parts.slice(0, -1)) o = o[part] as Record<string, unknown>;
+    o[parts[parts.length - 1]!] = v;
+    setGov(next as unknown as Gov);
+  };
+  const setList = (path: string, v: string) => {
+    const next = structuredClone(cur) as unknown as Record<string, unknown>;
+    const parts = path.split('.');
+    let o: Record<string, unknown> = next;
+    for (const part of parts.slice(0, -1)) o = o[part] as Record<string, unknown>;
+    o[parts[parts.length - 1]!] = v.split(',').map((x) => x.trim()).filter(Boolean);
+    setGov(next as unknown as Gov);
+  };
+  const num = (path: string, val: number, min = 0, max = 1000) => (
+    <label className="text-sm font-semibold">{t(`automationFlows.gov_${path.replaceAll('.', '_')}`)}
+      <input type="number" min={min} max={max} className="input mt-1 w-28 font-normal" data-testid={`gov-${path}`}
+        value={val} onChange={(e) => setNum(path, e.target.value)} /></label>
+  );
+  const bool = (path: string, val: boolean) => (
+    <label className="inline-flex items-center gap-1 text-sm">
+      <input type="checkbox" data-testid={`gov-${path}`} checked={val} onChange={(e) => setBool(path, e.target.checked)} />
+      {t(`automationFlows.gov_${path.replaceAll('.', '_')}`)}</label>
+  );
+  const list = (path: string, val: string[]) => (
+    <label className="text-sm font-semibold">{t(`automationFlows.gov_${path.replaceAll('.', '_')}`)}
+      <input className="input mt-1 font-normal" data-testid={`gov-${path}`} dir="ltr" value={val.join(',')}
+        onChange={(e) => setList(path, e.target.value)} /></label>
+  );
+  return (
+    <div className="card space-y-4 p-4" data-testid="am-governance">
+      <h3 className="font-semibold">{t('automationFlows.gov_title')}</h3>
+      <p className="text-xs text-mute">{t('automationFlows.gov_note')}</p>
+      <div className="flex flex-wrap gap-4">
+        <label className="inline-flex items-center gap-1 text-sm font-semibold">
+          <input type="checkbox" data-testid="gov-enabled" checked={cur.enabled} onChange={(e) => setTop('enabled', e.target.checked)} />
+          {t('automationFlows.gov_enabled')}</label>
+        <label className="inline-flex items-center gap-1 text-sm">
+          <input type="checkbox" data-testid="gov-notify_admins" checked={cur.notify_admins} onChange={(e) => setTop('notify_admins', e.target.checked)} />
+          {t('automationFlows.gov_notify_admins')}</label>
+        {num('max_actions_per_run', cur.max_actions_per_run, 1)}
+      </div>
+      {GOV_KINDS.map((kind) => (
+        <fieldset key={kind} className="space-y-3 rounded border border-line p-3" data-testid={`gov-kind-${kind}`}>
+          <legend className="text-sm font-semibold">{t(`automationFlows.gov_${kind}`)}</legend>
+          <div className="flex flex-wrap gap-4">
+            {bool(`${kind}.enabled`, cur[kind].enabled)}
+            {num(`${kind}.max_per_run`, cur[kind].max_per_run, 1)}
+            {kind === 'approval' && <>
+              {num('approval.escalate_after_days', cur.approval.escalate_after_days, 0, 365)}
+              {num('approval.auto_approve_after_days', cur.approval.auto_approve_after_days, 0, 365)}
+              {num('approval.max_level', cur.approval.max_level, 1, 9)}
+              {bool('approval.allow_final', cur.approval.allow_final)}
+              {bool('approval.exclude_returned', cur.approval.exclude_returned)}
+              {bool('approval.notify_ball_holder', cur.approval.notify_ball_holder)}
+              {list('approval.registers', cur.approval.registers)}
+            </>}
+            {kind === 'duplicate' && <>
+              {num('duplicate.min_confidence', cur.duplicate.min_confidence, 50, 100)}
+              {list('duplicate.party_types', cur.duplicate.party_types)}
+            </>}
+            {kind === 'data_quality' && <>
+              {bool('data_quality.trim', cur.data_quality.trim)}
+              {bool('data_quality.collapse_spaces', cur.data_quality.collapse_spaces)}
+              {bool('data_quality.empty_to_null', cur.data_quality.empty_to_null)}
+              {bool('data_quality.lower_email', cur.data_quality.lower_email)}
+              {list('data_quality.registers', cur.data_quality.registers)}
+              {list('data_quality.states', cur.data_quality.states)}
+            </>}
+            {kind === 'quarantine' && <>
+              {num('quarantine.min_age_hours', cur.quarantine.min_age_hours, 0, 8760)}
+              {bool('quarantine.allow_skipped', cur.quarantine.allow_skipped)}
+              {list('quarantine.profiles', cur.quarantine.profiles)}
+            </>}
+            {kind === 'permission' && <>
+              {num('permission.renew_within_days', cur.permission.renew_within_days, 0, 365)}
+              {num('permission.extend_days', cur.permission.extend_days, 1, 365)}
+              {num('permission.max_renewals', cur.permission.max_renewals, 0, 99)}
+              {bool('permission.include_assignments', cur.permission.include_assignments)}
+              {bool('permission.include_delegations', cur.permission.include_delegations)}
+              {bool('permission.exclude_system_admins', cur.permission.exclude_system_admins)}
+            </>}
+          </div>
+        </fieldset>
+      ))}
+      <p className="text-xs text-mute">{t('automationFlows.gov_doors', {
+        merge: value.doors.contractor_merge ? t('automationFlows.on') : t('automationFlows.off'),
+        attachment: value.doors.attachment_status ? t('automationFlows.on') : t('automationFlows.off'),
+      })}</p>
+      {preview && <p className="text-sm" data-testid="gov-preview-out">{t('automationFlows.gov_preview_result', {
+        approval: preview.approval, duplicate: preview.duplicate, data_quality: preview.data_quality,
+        quarantine: preview.quarantine, permission: preview.permission })}</p>}
+      {(value.recent_runs?.length ?? 0) > 0 && (
+        <ul className="space-y-1 text-xs text-mute">
+          {value.recent_runs.slice(0, 10).map((r, i) => <li key={i}>{r.kind} · {r.status} · {fmtDateTime(r.created_at)}</li>)}
+        </ul>
+      )}
+      <div className="flex gap-2">
+        <button className="btn" data-testid="gov-preview" onClick={() => void getGovernancePreview().then(setPreview)}>{t('automationFlows.preview')}</button>
+        <button className="btn btn-accent" data-testid="gov-save" disabled={saveGov.isPending} onClick={() => setAsk(true)}>{t('common.save')}</button>
+      </div>
+      {ask && (
+        <FormDialog open onClose={() => setAsk(false)} testid="gov-dialog" title={t('automationFlows.gov_title')} busy={saveGov.isPending}
+          error={saveGov.isError ? errText(saveGov.error!, t) : null}
+          onSubmit={(reason) => saveGov.mutate({ ...cur, reason },
+            { onSuccess: () => { toast(t('settings.audited')); setAsk(false); setGov(null); }, onError: () => setAsk(false) })} />
+      )}
+    </div>
+  );
+}
+
+
 export function AutomationFlows() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -201,7 +340,7 @@ export function AutomationFlows() {
   const [askReason, setAskReason] = useState(false);
   if (!q.data) return <section className="card p-4" data-testid="page-automation-flows"><QueryFallback queries={[q]} testid="am-loading" /></section>;
 
-  const { rules, alert_rules, link_triggers, catalogue, orchestration } = q.data;
+  const { rules, alert_rules, link_triggers, catalogue, orchestration, governance } = q.data;
   const orchVal = orch ?? Object.fromEntries(Object.entries(orchestration).filter(([k]) => k !== 'version').map(([k, val]) => [k, val === true]));
   const errs = fieldErrors(create.error ?? update.error);
   const busy = create.isPending || update.isPending;
@@ -268,6 +407,8 @@ export function AutomationFlows() {
         </div>
         <button className="btn" data-testid="am-orch-save" disabled={setOrch.isPending} onClick={() => setAskOrchReason(true)}>{t('common.save')}</button>
       </div>
+
+      <Governance value={governance} />
 
       <div className="card space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
