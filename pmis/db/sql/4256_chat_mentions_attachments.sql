@@ -28,6 +28,7 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 -- grant-gate: internal helper, called only by msg_start/msg_reply (actor-checked)
 DECLARE m uuid;
 BEGIN
+  -- grant-gate: internal definer-to-definer helper. Reached only from msg_start / msg_reply, which check the participant; revoked from pmis_app below.
   FOR m IN SELECT unnest(public.msg_mentions(p_thread, p_mentions)) LOOP
     -- clock_timestamp(), not the transaction start: the mention notification is strictly newer than the message_received
     -- row the door inserted just before, so a newest-first list shows the mention (8072 gate; notification ids are random uuids).
