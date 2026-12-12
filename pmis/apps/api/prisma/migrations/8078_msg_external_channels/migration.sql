@@ -234,6 +234,9 @@ BEGIN
   END LOOP;
   IF n < 2 THEN RAISE EXCEPTION 'a channel needs at least two other people' USING ERRCODE = 'check_violation'; END IF;
   IF n + 1 > (f ->> 'max_members')::int THEN RAISE EXCEPTION 'the channel is over the member limit' USING ERRCODE = 'check_violation'; END IF;
+  IF p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0
+     AND (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_attachments) AND uploaded_by = a AND message_id IS NULL) <> array_length(p_attachments, 1) THEN
+    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.message_threads (subject, created_by, kind, is_external, external_mail_token)
   VALUES (btrim(p_subject), a, 'channel', coalesce(p_external, false),
           CASE WHEN coalesce(p_external, false) THEN encode(public.gen_random_bytes(12), 'hex') END)

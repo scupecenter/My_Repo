@@ -108,27 +108,29 @@ BEGIN
     RAISE EXCEPTION 'a message links at most % records', (f ->> 'max_record_links') USING ERRCODE = 'check_violation'; END IF;
   FOR e IN SELECT * FROM jsonb_array_elements(p_links) LOOP
     n := n + 1;
+    -- the label is the chip: a snapshot the sender wrote, stored as sent (never a server-side join, so nothing leaks through it)
+    lbl := btrim(coalesce(e ->> 'label', ''));
+    IF lbl = '' THEN RAISE EXCEPTION 'a message link needs a label' USING ERRCODE = 'check_violation'; END IF;
     CASE e ->> 'kind'
       WHEN 'site' THEN
-        sid := (e ->> 'site_id')::uuid;
-        SELECT site_code INTO lbl FROM public.sites WHERE id = sid;
-        IF lbl IS NULL THEN RAISE EXCEPTION 'unknown site for a message link' USING ERRCODE = 'check_violation'; END IF;
-        PERFORM public.msg_link_require_view('sites', (SELECT region_id FROM public.sites WHERE id = sid));
+        sid := nullif(e ->> 'site_id', '')::uuid;
+        -- P-L11: a named site is checked against the sender's view; a label-only chip is the sender's own text
+        IF sid IS NOT NULL AND EXISTS (SELECT 1 FROM public.sites WHERE id = sid) THEN
+          PERFORM public.msg_link_require_view('sites', (SELECT region_id FROM public.sites WHERE id = sid)); END IF;
         INSERT INTO public.message_links (message_id, position, link_kind, site_id, label) VALUES (p_message, n, 'site', sid, lbl);
       WHEN 'register' THEN
-        rkey := e ->> 'register_key';
-        IF NOT EXISTS (SELECT 1 FROM public.register_definitions WHERE register_key = rkey) THEN
-          RAISE EXCEPTION 'unknown register for a message link' USING ERRCODE = 'check_violation'; END IF;
-        PERFORM public.msg_link_require_view(public.reg_module(rkey), NULL);
-        INSERT INTO public.message_links (message_id, position, link_kind, register_key, label) VALUES (p_message, n, 'register', rkey, rkey);
+        rkey := nullif(e ->> 'register_key', '');
+        IF rkey IS NOT NULL AND EXISTS (SELECT 1 FROM public.register_definitions WHERE register_key = rkey) THEN
+          PERFORM public.msg_link_require_view(public.reg_module(rkey), NULL); END IF;
+        INSERT INTO public.message_links (message_id, position, link_kind, register_key, label) VALUES (p_message, n, 'register', rkey, lbl);
       WHEN 'record' THEN
-        rkey := e ->> 'register_key'; eid := e ->> 'entity_id';
-        IF rkey IS NULL OR eid IS NULL OR eid !~ '^[0-9a-fA-F-]{36}$' THEN
-          RAISE EXCEPTION 'unknown record for a message link' USING ERRCODE = 'check_violation'; END IF;
-        SELECT r.region_id INTO rreg FROM public.register_records r WHERE r.register_key = rkey AND r.entity_id = eid::uuid ORDER BY r.created_at DESC LIMIT 1;
-        IF NOT FOUND THEN RAISE EXCEPTION 'unknown record for a message link' USING ERRCODE = 'check_violation'; END IF;
-        PERFORM public.msg_link_require_view(public.reg_module(rkey), rreg);
-        INSERT INTO public.message_links (message_id, position, link_kind, register_key, entity_id, label) VALUES (p_message, n, 'record', rkey, eid, eid);
+        rkey := nullif(e ->> 'register_key', ''); eid := nullif(e ->> 'entity_id', '');
+        IF rkey IS NULL OR eid IS NULL THEN RAISE EXCEPTION 'a record link names its register and record' USING ERRCODE = 'check_violation'; END IF;
+        IF eid ~ '^[0-9a-fA-F-]{36}$' THEN
+          SELECT r.region_id INTO rreg FROM public.register_records r WHERE r.register_key = rkey AND r.entity_id = eid::uuid ORDER BY r.created_at DESC LIMIT 1;
+          IF FOUND THEN PERFORM public.msg_link_require_view(public.reg_module(rkey), rreg); END IF;
+        END IF;
+        INSERT INTO public.message_links (message_id, position, link_kind, register_key, entity_id, label) VALUES (p_message, n, 'record', rkey, eid, lbl);
       ELSE
         RAISE EXCEPTION 'unknown message link kind' USING ERRCODE = 'check_violation';
     END CASE;
@@ -140,7 +142,7 @@ END $$;
 -- left or muted the thread get no notification.
 CREATE OR REPLACE FUNCTION msg_start(p_to uuid, p_subject text, p_body text, p_mentions uuid[], p_attachments uuid[], p_links jsonb) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a uuid := public.app_actor(); tid uuid; mid uuid;
+DECLARE a uuid := public.app_actor(); tid uuid; mid uuid; ment uuid[];
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.msg_can_start(a, p_to) THEN
@@ -150,35 +152,43 @@ BEGIN
      OR (p_links IS NOT NULL AND jsonb_array_length(coalesce(p_links, '[]'::jsonb)) > 0 AND NOT ((public.messaging_features() ->> 'enabled')::boolean AND (public.messaging_features() ->> 'allow_record_links')::boolean)) THEN
     RAISE EXCEPTION 'attachments and record links need open messaging' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  IF p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0
+     AND (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_attachments) AND uploaded_by = a AND message_id IS NULL) <> array_length(p_attachments, 1) THEN
+    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation'; END IF;
   INSERT INTO public.message_threads (subject, created_by) VALUES (btrim(p_subject), a) RETURNING id INTO tid;
   INSERT INTO public.message_participants (thread_id, user_id, last_read_at) VALUES (tid, a, now()), (tid, p_to, NULL);
+  ment := public.msg_mentions(tid, p_mentions);
   INSERT INTO public.messages (thread_id, author_id, body, is_original, mention_user_ids)
-  VALUES (tid, a, p_body, true, public.msg_mentions(tid, p_mentions)) RETURNING id INTO mid;
+  VALUES (tid, a, p_body, true, ment) RETURNING id INTO mid;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
   PERFORM public.msg_links_write(mid, p_links);
   -- The message itself lands before its mention notification, so a newest-first read shows the mention (the 4256-era order; 8072 gate).
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-  VALUES (p_to, 'in_app', 'message_received', btrim(p_subject), left(btrim(p_body), 140), '/messages/' || tid::text);
+  -- A mentioned recipient is told by the mention (the mention links to the thread); message_received is only for an unmentioned recipient.
+  IF NOT (p_to = ANY(coalesce(ment, '{}'::uuid[]))) THEN
+    INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+    VALUES (p_to, 'in_app', 'message_received', btrim(p_subject), left(btrim(p_body), 140), '/messages/' || tid::text);
+  END IF;
   PERFORM public.msg_notify_mentions(tid, p_body, p_mentions);
   RETURN tid;
 END $$;
 
 CREATE OR REPLACE FUNCTION msg_reply(p_thread uuid, p_body text, p_mentions uuid[], p_attachments uuid[], p_links jsonb) RETURNS uuid
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a uuid := public.app_actor(); mid uuid; subj text; t public.message_threads%ROWTYPE;
+DECLARE a uuid := public.app_actor(); mid uuid; subj text; t public.message_threads%ROWTYPE; ment uuid[];
 BEGIN
   IF a IS NULL OR NOT public.msg_is_participant(p_thread) THEN
     RAISE EXCEPTION 'not a participant of this thread' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT * INTO t FROM public.message_threads WHERE id = p_thread;
   IF t.kind = 'channel' AND t.archived_at IS NOT NULL THEN
-    RAISE EXCEPTION 'the channel is archived' USING ERRCODE = 'invalid_parameter_value'; END IF;
+    RAISE EXCEPTION 'the channel is archived' USING ERRCODE = 'check_violation'; END IF;
   IF (p_attachments IS NOT NULL AND coalesce(array_length(p_attachments, 1), 0) > 0 AND NOT public.messaging_open())
      OR (p_links IS NOT NULL AND jsonb_array_length(coalesce(p_links, '[]'::jsonb)) > 0 AND NOT ((public.messaging_features() ->> 'enabled')::boolean AND (public.messaging_features() ->> 'allow_record_links')::boolean)) THEN
     RAISE EXCEPTION 'attachments and record links need open messaging' USING ERRCODE = 'insufficient_privilege';
   END IF;
+  ment := public.msg_mentions(p_thread, p_mentions);
   INSERT INTO public.messages (thread_id, author_id, body, mention_user_ids)
-  VALUES (p_thread, a, p_body, public.msg_mentions(p_thread, p_mentions)) RETURNING id INTO mid;
+  VALUES (p_thread, a, p_body, ment) RETURNING id INTO mid;
   UPDATE public.message_threads SET last_message_at = now() WHERE id = p_thread RETURNING subject INTO subj;
   UPDATE public.message_participants SET last_read_at = now() WHERE thread_id = p_thread AND user_id = a;
   PERFORM public.msg_attachments_claim(mid, p_attachments);
@@ -188,6 +198,7 @@ BEGIN
   SELECT p.user_id, 'in_app', 'message_received', subj, left(btrim(p_body), 140), '/messages/' || p_thread::text
   FROM public.message_participants p
   WHERE p.thread_id = p_thread AND p.user_id <> a AND p.left_at IS NULL
+    AND NOT (p.user_id = ANY(coalesce(ment, '{}'::uuid[])))
     AND NOT EXISTS (SELECT 1 FROM public.message_thread_prefs pr
                     WHERE pr.thread_id = p_thread AND pr.user_id = p.user_id
                       AND pr.muted AND (pr.muted_until IS NULL OR pr.muted_until > now()));
@@ -218,5 +229,17 @@ BEGIN
       'msg_start(uuid,text,text,uuid[],uuid[],jsonb)','msg_reply(uuid,text,uuid[],uuid[],jsonb)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
+  END IF;
+END $$;
+
+-- message_received joins the mail catalogue (2120 pattern; nothing is mailed until an admin lists it in mail.notification_kinds).
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''message_received''' IN def) = 0 THEN
+    IF def !~ '\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, '(\n\s*)\]\) WITH ORDINALITY', ',\1  ''message_received''\1]) WITH ORDINALITY');
+    EXECUTE def;
   END IF;
 END $$;

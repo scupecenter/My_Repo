@@ -30,11 +30,24 @@ import type { UserRef } from '../users/users.repo';
 export const CHAT_MAX_FILE_BYTES = 25 * 1024 * 1024;
 const MAX_ATTACHMENTS = 10;
 
-// M1 (8056): record chips of a message - a site, a register, or one record of a register.
+/** The documents sniffer knows no plain-text type, but chat allows txt/csv: a file with no NUL bytes that decodes as UTF-8 is text. */
+function sniffMessageFile(buffer: Buffer, fileName: string): ReturnType<typeof sniff> {
+  const sn = sniff(buffer, fileName);
+  if (sn.ok || sn.reason !== 'unknown_type') return sn;
+  if (buffer.subarray(0, 64 * 1024).includes(0)) return sn;
+  try {
+    new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    return { ok: true, ext: 'txt', mime: 'text/plain', image: false, video: false };
+  } catch {
+    return sn;
+  }
+}
+
+// Record links ride the message as snapshot chips: the label is the sender's own text, stored as sent; the live keys are optional.
 const linkSchema = z.discriminatedUnion('kind', [
-  z.object({ kind: z.literal('site'), site_id: z.guid() }).strict(),
-  z.object({ kind: z.literal('register'), register_key: z.string().trim().min(1).max(40) }).strict(),
-  z.object({ kind: z.literal('record'), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
+  z.object({ kind: z.literal('site'), label: z.string().trim().min(1).max(120), site_id: z.guid().optional() }).strict(),
+  z.object({ kind: z.literal('register'), label: z.string().trim().min(1).max(120), register_key: z.string().trim().min(1).max(40).optional() }).strict(),
+  z.object({ kind: z.literal('record'), label: z.string().trim().min(1).max(120), register_key: z.string().trim().min(1).max(40), entity_id: z.string().trim().min(1).max(120) }).strict(),
 ]);
 const extrasSchema = {
   mention_user_ids: z.array(z.guid()).max(20).optional(),
@@ -526,6 +539,16 @@ export class MessagesService {
   async get(auth: AuthContext, id: string): Promise<MessageThreadDto> {
     const t = await this.thread(auth, id);
     if (!t) throw problems.notFound();
+    // Opening the thread marks it read, but only while open messaging is on: with the module off a read is
+    // read-only (0011 semantics) and the explicit POST .../read is what moves the stamp.
+    const open = await this.db.tx.$queryRaw<{ open: boolean }[]>`SELECT public.messaging_open() AS open`;
+    if (open[0]?.open === true) {
+      try {
+        await this.db.tx.$executeRaw`SELECT msg_mark_read(${id}::uuid)`;
+      } catch (e) {
+        throw mapDbError(e) ?? e;
+      }
+    }
     return t;
   }
 
@@ -664,7 +687,7 @@ export class MessagesService {
   async upload(auth: AuthContext, file: { buffer: Buffer; originalname: string } | undefined): Promise<MessageAttachmentDto> {
     if (!file) throw problems.validation([{ path: '/file', code: 'required', message: 'Send the file as the multipart field "file".' }]);
     const voice = sniffVoice(file.buffer);
-    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniff(file.buffer, file.originalname);
+    const sn = voice ? { ok: true as const, ext: voice.ext, mime: voice.mime } : sniffMessageFile(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason } });
     const sha256 = createHash('sha256').update(file.buffer).digest('hex');
     const key = newObjectKey('docs');
@@ -1442,8 +1465,14 @@ export class MessagesService {
   }
 
   /** GET /messages/search?q=: comms search over the messages of my threads (RLS keeps it to them). */
+  // The settings screens are admin-only (the mail-kinds screen of Q441 sets the pattern).
+  private async requireSystemAdmin(): Promise<void> {
+    if (!(await this.access.isSystemAdmin())) throw new ProblemException(403, 'action_forbidden', { detail: 'Only a System Admin opens the messaging settings.' });
+  }
+
   /** Settings > Messaging (8056). */
   async settingsState(): Promise<Record<string, unknown>> {
+    await this.requireSystemAdmin();
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT messaging_features_state() AS r`;
       return rows[0]!.r;
@@ -1467,6 +1496,7 @@ export class MessagesService {
 
   /** Settings > Connect > Channels (2110): the whole channels shape with version, for admins. */
   async channelsSettingsState(): Promise<Record<string, unknown>> {
+    await this.requireSystemAdmin();
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>`SELECT channels_features_state() AS r`;
       return rows[0]!.r;
@@ -1509,7 +1539,7 @@ export class MessagesService {
     if (file.buffer.length > Math.min(CHAT_MAX_FILE_BYTES, maxMb * 1048576)) {
       throw new ProblemException(413, 'file_too_large', { detail: `A chat file may be ${maxMb} MB at most.`, extra: { max_size_mb: maxMb } });
     }
-    const sn = sniff(file.buffer, file.originalname);
+    const sn = sniffMessageFile(file.buffer, file.originalname);
     if (!sn.ok) throw new ProblemException(422, 'file_rejected', { detail: sn.detail, extra: { reason: sn.reason }, errors: [{ path: '/file', code: sn.reason, message: sn.detail }] });
     if (fx.enabled === true && Array.isArray(fx.allowed_attachment_types) && !fx.allowed_attachment_types.includes(sn.ext)) {
       throw new ProblemException(422, 'file_rejected', { detail: 'Files of this type are not allowed in messages.', extra: { reason: 'type_not_allowed' }, errors: [{ path: '/file', code: 'type_not_allowed', message: 'Files of this type are not allowed in messages.' }] });
