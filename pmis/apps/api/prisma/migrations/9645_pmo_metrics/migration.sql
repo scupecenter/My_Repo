@@ -478,3 +478,32 @@ VALUES ('pmo_metrics_unification_applied', 'workflow', NULL,
     'contributor_door', 'pmo_metric_value_record',
     'consumers', jsonb_build_array('report_center','dashboard','pmo','mobile','bi','odata','scheduling')),
   'Engine unification package C: dictionary tables are the single source (migration 9645).');
+
+-- Audit section 3.5: a definition carries its RAG thresholds (values live in
+-- Settings; the definition names the setting), its time basis and its
+-- region/RLS scope rule, so every consumer scopes the same way.
+ALTER TABLE public.pmo_metric_definitions
+  ADD COLUMN IF NOT EXISTS thresholds_setting text CHECK (thresholds_setting IS NULL OR char_length(btrim(thresholds_setting)) BETWEEN 1 AND 120),
+  ADD COLUMN IF NOT EXISTS time_basis text NOT NULL DEFAULT 'ref_date' CHECK (time_basis IN ('ref_date','as_of','period')),
+  ADD COLUMN IF NOT EXISTS region_scope text NOT NULL DEFAULT 'actor_regions' CHECK (region_scope IN ('actor_regions','portfolio_membership','all_regions'));
+UPDATE public.pmo_metric_definitions SET thresholds_setting = 'reports.config.scope.health_bands'
+ WHERE key = 'health_score';
+-- Health subscores are INPUT metrics: recomputers (#3949/#3983/#3869/#3978)
+-- contribute these; the health computation itself has one source (#3921,
+-- thresholds store #1944) which records health_score. No recomputer writes
+-- health_score directly once #3921 lands.
+INSERT INTO public.pmo_metric_definitions
+  (key, name_en, name_ar, definition_en, definition_ar, formula, unit, scope, recomputable, kind, source, drill) VALUES
+  ('health_schedule','Health: schedule','الصحة: الجدول','Schedule subscore input to the health computation.','درجة الجدول الفرعية المدخلة لحساب الصحة.','weighted progress of the scope','score','all',false,'derived','dictionary','values'),
+  ('health_finance','Health: finance','الصحة: المالية','Finance subscore input to the health computation.','درجة المالية الفرعية المدخلة لحساب الصحة.','min(CPI,1)*100 when EVM is available','score','all',false,'derived','dictionary','values'),
+  ('health_scope','Health: scope','الصحة: النطاق','Scope subscore input to the health computation.','درجة النطاق الفرعية المدخلة لحساب الصحة.','completed sites over non-cancelled sites','score','all',false,'derived','dictionary','values'),
+  ('health_resources','Health: resources','الصحة: الموارد','Resources subscore input to the health computation.','درجة الموارد الفرعية المدخلة لحساب الصحة.','100 less allocation overload over capacity','score','all',false,'derived','dictionary','values'),
+  ('health_risks','Health: risks','الصحة: المخاطر','Risks subscore input to the health computation.','درجة المخاطر الفرعية المدخلة لحساب الصحة.','governance risk subscore','score','all',false,'derived','dictionary','values'),
+  ('health_benefits','Health: benefits','الصحة: المنافع','Benefits subscore input to the health computation.','درجة المنافع الفرعية المدخلة لحساب الصحة.','governance benefits subscore','score','all',false,'derived','dictionary','values')
+ON CONFLICT (key) DO NOTHING;
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('pmo_metrics_definition_scope_applied', 'workflow', NULL,
+  jsonb_build_object('fields', jsonb_build_array('thresholds_setting','time_basis','region_scope'),
+    'health_inputs', jsonb_build_array('health_schedule','health_finance','health_scope','health_resources','health_risks','health_benefits'),
+    'health_source', '#3921 with thresholds store #1944'),
+  'Engine audit 3.5: thresholds/time/region scope inside metric definitions (migration 9645).');
