@@ -39,9 +39,8 @@ export const UI_FEATURES_SEED: UiFeatures = {
   records: { recent_max: 6 },
   charts: { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] },
   contractor_watch: { enabled: true, include_expiring: true, include_missing: true, min_score: 60, min_late_tasks: 3, show_ok: false },
-  // 0.15.9636 (PMO-12): the contract lifecycle thresholds and the PMO type (a setting only, it gates no feature).
+  // 0.15.9636 (PMO-12): the contract lifecycle thresholds (PMO type owned by #3865).
   contract_lifecycle: { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true },
-  pmo: { type: 'Controlling' },
   cpm: { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 },
   triage: { keys: true, later: 'tomorrow', group: 'none', bulk_confirm: 20 },
 };

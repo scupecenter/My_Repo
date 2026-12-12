@@ -100,7 +100,7 @@ export function ContractLifecycle() {
         <div>
           <h1 className="text-lg font-bold">{t('cl.title')}</h1>
           <p className="text-sm text-mute">{t('cl.note')}</p>
-          {summary.data && <p className="text-xs text-mute">{t('cl.pmo_type', { type: summary.data.pmo_type })}</p>}
+          {summary.data?.pmo_type && <p className="text-xs text-mute">{summary.data.pmo_type}</p>}
         </div>
         {enabled && <button className="btn btn-accent" data-testid="cl-new" onClick={() => setShowCreate((v) => !v)}>{t('cl.new')}</button>}
       </div>

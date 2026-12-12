@@ -61,20 +61,18 @@ describe('contract lifecycle (9636)', () => {
     const seed = await db.query(`SELECT ui_features_json() -> 'sections' -> 'contract_lifecycle' AS cl,
       ui_features_json() -> 'sections' -> 'pmo' AS pmo`);
     expect(seed.rows[0].cl).toMatchObject({ enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14 });
-    expect(seed.rows[0].pmo).toMatchObject({ type: 'Controlling' });
+    expect(seed.rows[0].pmo).toBeUndefined();
     await db.query('COMMIT');
   });
 
   it('validates the contract_lifecycle and pmo sections: closed, complete, known keys and ranges', async () => {
     const bad = await putUiFeatures(admin, { sections: { contract_lifecycle: { expiry_warn_days: 0, renewal_warn_days: 400, nope: 1 } }, reason: 'Bad lifecycle' });
     expect(bad.status).toBe(422);
-    const badType = await putUiFeatures(admin, { sections: { pmo: { type: 'Bossy' } }, reason: 'Bad PMO type' });
-    expect(badType.status).toBe(422);
-    const ok = await putUiFeatures(admin, { sections: { contract_lifecycle: { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 2, require_reason: true }, pmo: { type: 'Directive' } }, reason: 'Set lifecycle thresholds' });
+    const ok = await putUiFeatures(admin, { sections: { contract_lifecycle: { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 2, require_reason: true } }, reason: 'Set lifecycle thresholds' });
     expect(ok.status).toBe(200);
     expect(ok.body.sections.contract_lifecycle).toMatchObject({ expiry_warn_days: 30, amendment_approval_levels: 2 });
-    expect(ok.body.sections.pmo).toMatchObject({ type: 'Directive' });
-    const back = await putUiFeatures(admin, { sections: { contract_lifecycle: { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true }, pmo: { type: 'Controlling' } }, reason: 'Back to seed' });
+    expect(ok.body.sections.pmo).toBeUndefined();
+    const back = await putUiFeatures(admin, { sections: { contract_lifecycle: { enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14, default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true } }, reason: 'Back to seed' });
     expect(back.status).toBe(200);
   });
 
@@ -160,7 +158,7 @@ describe('contract lifecycle (9636)', () => {
     expect(sum.body.total).toBe(2);
     expect(sum.body.by_state.active).toBe(1);
     expect(sum.body.by_state.closed).toBe(1);
-    expect(sum.body.pmo_type).toBe('Controlling');
+    expect(sum.body.pmo_type).toBeNull(); // #3865 not merged in this branch: consumer reads null, never a local copy
   });
 
   it('answers 422, never 500, for malformed ids, paging and dates', async () => {

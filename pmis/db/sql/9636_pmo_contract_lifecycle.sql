@@ -1,14 +1,14 @@
 -- 9636_pmo_contract_lifecycle: the contract lifecycle (PMO-12, Phase 4): draft -> award -> active -> amendments -> renewal -> closure.
 -- Mirror: db/sql/9636_pmo_contract_lifecycle.sql (kept identical).
 -- Additive only: one enum, three new tables, one view, six functions, four triggers, one nav row and two ui.features sections
--- (contract_lifecycle, pmo). No existing table, function, grant or permission changes, except the in-place, idempotent seed/validate
+-- (contract_lifecycle only). No existing table, function, grant or permission changes, except the in-place, idempotent seed/validate
 -- patch for the two new ui.features sections (same pattern as 8905).
 -- Rollout: applies to the contract lifecycle only. The lifecycle READS the contractors register (company records, latest version),
 -- the sites table and the financial_advances register (open balance through fin_balance); it writes none of them, and it rebuilds none
 -- of them. There is no projects table on main (9611): a contract carries the 32-character project label, not a project id.
 -- The contractor and advance links are uuids of logical register records with NO foreign key: register rows are versioned and the
 -- project data reset removes them, so a link that no longer resolves reads as null instead of breaking referential integrity.
--- The PMO type (pmo.type: Supportive / Controlling / Directive / Strategic, default Controlling) is a setting only: it changes
+-- The PMO type is owned by #3865 only; contracts read it as consumers and never store/write/enumerate it. It changes
 -- reporting emphasis, never feature availability, and no code path gates on it. Every feature and every setting stays available
 -- in every PMO type.
 SELECT set_config('app.region_ids', '*', true);
@@ -221,17 +221,13 @@ SELECT 'contract_lifecycle', 'registers',
        COALESCE((SELECT max(ord) FROM nav_item_catalogue WHERE default_group = 'registers'), 0) + 1, '9636'
 WHERE NOT EXISTS (SELECT 1 FROM nav_item_catalogue WHERE key = 'contract_lifecycle');
 
--- ui.features (the guarded setting, Settings > Screens) gains two sections, same pattern as 8905 (contractor_watch):
---   contract_lifecycle {enabled, expiry_warn_days, renewal_warn_days, critical_days, default_currency,
---                       amendment_approval_levels, require_reason}
---   pmo {type} — the PMO type setting: Supportive, Controlling, Directive or Strategic (default Controlling).
--- Each section is patched independently, so a later item that already added one of them does not duplicate it.
+-- ui.features gains ONE section (contract_lifecycle). PMO type is owned solely by #3865 (9629 seed/write/enum);
+-- this branch is a consumer only: no pmo section, seed, validator or stored copy here.
 DO $$
 DECLARE
   def text;
   seed_marker text := '"panel": {';
   cl_seed text := '"contract_lifecycle": {"enabled": true, "expiry_warn_days": 30, "renewal_warn_days": 45, "critical_days": 14, "default_currency": "LYD", "amendment_approval_levels": 1, "require_reason": true}, ';
-  pmo_seed text := '"pmo": {"type": "Controlling"}, ';
   list_marker text := ''') THEN errs := errs || public.reg_err_item(''/sections/'' || k, ''unknown_key'', ''Unknown section.'')';
   block_marker text := '  s := p_sections -> ''panel'';';
   cl_block text := $blk$  s := p_sections -> 'contract_lifecycle';
@@ -266,21 +262,6 @@ DECLARE
   END IF;
 
 $blk$;
-  pmo_block text := $blk$  s := p_sections -> 'pmo';
-  IF s IS NOT NULL THEN
-    IF jsonb_typeof(s) <> 'object' THEN
-      errs := errs || public.reg_err_item('/sections/pmo', 'invalid', 'An object.');
-    ELSE
-      FOR kk IN SELECT jsonb_object_keys(s) LOOP
-        IF kk NOT IN ('type') THEN errs := errs || public.reg_err_item('/sections/pmo/' || kk, 'unknown_key', 'Unknown key.'); END IF;
-      END LOOP;
-      IF s -> 'type' IS NOT NULL AND (jsonb_typeof(s -> 'type') IS DISTINCT FROM 'string' OR (s ->> 'type') NOT IN ('Supportive', 'Controlling', 'Directive', 'Strategic')) THEN
-        errs := errs || public.reg_err_item('/sections/pmo/type', 'invalid', 'Supportive, Controlling, Directive or Strategic.');
-      END IF;
-    END IF;
-  END IF;
-
-$blk$;
   n int;
 BEGIN
   def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
@@ -289,11 +270,6 @@ BEGIN
     EXECUTE replace(def, seed_marker, cl_seed || seed_marker);
     def := pg_get_functiondef('public.ui_features_seed()'::regprocedure);
   END IF;
-  IF position('"pmo"' IN def) = 0 THEN
-    IF position(seed_marker IN def) = 0 THEN RAISE EXCEPTION 'ui_features_seed() has no panel section to patch'; END IF;
-    EXECUTE replace(def, seed_marker, pmo_seed || seed_marker);
-  END IF;
-
   def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
   IF position('/sections/contract_lifecycle' IN def) = 0 THEN
     n := (length(def) - length(replace(def, list_marker, ''))) / length(list_marker);
@@ -301,20 +277,10 @@ BEGIN
     EXECUTE replace(def, list_marker, ''', ''contract_lifecycle'') THEN errs := errs || public.reg_err_item(''/sections/'' || k, ''unknown_key'', ''Unknown section.'')');
     def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
   END IF;
-  IF position('/sections/pmo' IN def) = 0 THEN
-    n := (length(def) - length(replace(def, list_marker, ''))) / length(list_marker);
-    IF n <> 1 THEN RAISE EXCEPTION 'ui_features_validate(): the section list tail was found % times', n; END IF;
-    EXECUTE replace(def, list_marker, ''', ''pmo'') THEN errs := errs || public.reg_err_item(''/sections/'' || k, ''unknown_key'', ''Unknown section.'')');
-    def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
-  END IF;
   IF position('p_sections -> ''contract_lifecycle''' IN def) = 0 THEN
     IF position(block_marker IN def) = 0 THEN RAISE EXCEPTION 'ui_features_validate() has no panel block to patch'; END IF;
     EXECUTE replace(def, block_marker, cl_block || block_marker);
     def := pg_get_functiondef('public.ui_features_validate(jsonb)'::regprocedure);
-  END IF;
-  IF position('p_sections -> ''pmo''' IN def) = 0 THEN
-    IF position(block_marker IN def) = 0 THEN RAISE EXCEPTION 'ui_features_validate() has no panel block to patch'; END IF;
-    EXECUTE replace(def, block_marker, pmo_block || block_marker);
   END IF;
 END $$;
 

@@ -20868,13 +20868,6 @@ export interface components {
             require_reason?: boolean;
         };
         /** @description 0.15.9636 (PMO-12): the PMO type (Settings > Screens > Contract lifecycle). A setting only: it gates no feature, and every feature and every setting stays available in every type. */
-        UiPmo: {
-            /**
-             * @description The PMO type (default Controlling).
-             * @enum {string}
-             */
-            type?: "Supportive" | "Controlling" | "Directive" | "Strategic";
-        };
         /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
         UiCpm: {
             /** @description Compute float and mark near critical stages (default true). */
@@ -26233,7 +26226,6 @@ export interface components {
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
             contract_lifecycle: components["schemas"]["UiContractLifecycle"];
-            pmo: components["schemas"]["UiPmo"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -26265,7 +26257,6 @@ export interface components {
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
             contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
-            pmo?: components["schemas"]["UiPmo"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

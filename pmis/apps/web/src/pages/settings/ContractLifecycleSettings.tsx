@@ -3,7 +3,7 @@ import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import {
-  CONTRACT_LIFECYCLE_SEED, PMO_SEED, PMO_TYPES, type ContractLifecycleSettings, type PmoSettings,
+  CONTRACT_LIFECYCLE_SEED, type ContractLifecycleSettings,
 } from '@/api/contractLifecycle';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures, type UiFeaturesPatch } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -13,46 +13,30 @@ import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
 
 /**
- * Administration > Settings > Screens > Contract lifecycle: every contract lifecycle setting in one place, plus the
- * PMO type. Which day counts warn about expiry and renewal, when an expiry is critical, the default currency, how
- * many approval levels an amendment needs, and whether a lifecycle move needs a reason. The PMO type
- * (Supportive / Controlling / Directive / Strategic) is a setting only: it never hides a feature or a setting.
- * Saved with a reason, If-Match and an audit row, like the other interface features (ui.features, sections
- * contract_lifecycle and pmo, migration 9636).
+ * Administration > Settings > Screens > Contract lifecycle. PMO type is owned by #3865 and is not edited here (ui.features section contract_lifecycle, migration 9636).
  */
 export function ContractLifecycleSettings() {
   const { t } = useTranslation();
   const toast = useToast();
   const me = useMe(true).data;
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
-  const [f, setF] = useState<{ lifecycle: ContractLifecycleSettings; pmo: PmoSettings } | null>(null);
+  const [f, setF] = useState<{ lifecycle: ContractLifecycleSettings } | null>(null);
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="cl-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
-  const base: { lifecycle: ContractLifecycleSettings; pmo: PmoSettings } = {
-    lifecycle: { ...CONTRACT_LIFECYCLE_SEED, ...saved.contract_lifecycle },
-    pmo: { ...PMO_SEED, ...saved.pmo, type: PMO_TYPES.includes(saved.pmo?.type as PmoSettings['type']) ? saved.pmo!.type as PmoSettings['type'] : PMO_SEED.type },
-  };
+  const base: { lifecycle: ContractLifecycleSettings } = { lifecycle: { ...CONTRACT_LIFECYCLE_SEED, ...saved.contract_lifecycle } };
   const v = f ?? base;
   const setNum = (key: 'expiry_warn_days' | 'renewal_warn_days' | 'critical_days', raw: string) =>
     setF({ ...v, lifecycle: { ...v.lifecycle, [key]: Number(raw) } });
   const bad = (key: 'expiry_warn_days' | 'renewal_warn_days', n: number) => !Number.isInteger(n) || n < 1 || n > 365;
   const badCritical = !Number.isInteger(v.lifecycle.critical_days) || v.lifecycle.critical_days < 0 || v.lifecycle.critical_days > 90;
   const badCurrency = !/^[A-Z]{3}$/.test(v.lifecycle.default_currency);
-  const sections: UiFeaturesPatch = { ...UI_FEATURES_SEED, ...saved, contract_lifecycle: v.lifecycle, pmo: v.pmo };
+  const sections: UiFeaturesPatch = { ...UI_FEATURES_SEED, ...saved, contract_lifecycle: v.lifecycle };
   return (
     <div className="space-y-4" data-testid="page-cl-settings">
-      <section className="card space-y-3 p-4">
-        <div><h2 className="font-bold">{t('cls.pmo_type_title')}</h2><p className="text-sm text-mute">{t('cls.pmo_type_note')}</p></div>
-        <label className="block max-w-72 text-sm font-semibold">{t('cls.pmo_type')}
-          <select className="input mt-1 font-normal" disabled={!can} data-testid="cls-pmo-type" value={v.pmo.type}
-            onChange={(e) => setF({ ...v, pmo: { type: e.target.value as PmoSettings['type'] } })}>
-            {PMO_TYPES.map((p) => <option key={p} value={p}>{t(`cls.pmo_type_${p.toLowerCase()}`)}</option>)}
-          </select></label>
-      </section>
       <section className="card space-y-3 p-4">
         <div><h2 className="font-bold">{t('cls.thresholds_title')}</h2><p className="text-sm text-mute">{t('cls.thresholds_note')}</p></div>
         <label className="flex items-center gap-2 text-sm">

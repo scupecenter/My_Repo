@@ -105,12 +105,12 @@ export interface ContractLifecycleSettings {
   default_currency: string;
   amendment_approval_levels: number;
   require_reason: boolean;
-  pmo_type: string;
+  pmo_type: string | null;
 }
 
 const SETTINGS_SEED: ContractLifecycleSettings = {
   enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14,
-  default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true, pmo_type: 'Controlling',
+  default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true, pmo_type: null,
 };
 
 export interface ContractListItem {
@@ -165,23 +165,22 @@ function invalid(detail: string, path: string, code = 'invalid'): never {
  * PMO-12 (migration 9636): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
  * The lifecycle itself is new tables; the contractor records, the sites and the finance advances it links to are read,
  * never rebuilt: a contractor is the latest version of a 'contractors' register record, a site is a sites row, an advance
- * is a 'financial_advances' register record whose open balance comes from fin_balance(). The PMO type is a setting
- * (ui.features section pmo); it is returned with the settings and shown on the page, and no code path gates on it.
+ * is a 'financial_advances' register record whose open balance comes from fin_balance(). The PMO type is owned solely by #3865 (settings key pmo.type); this service only reads that key
+ * (null until #3865 merges — never a local seed/enum/copy) and no code path gates on it.
  */
 @Injectable()
 export class ContractLifecycleService {
   constructor(private readonly db: DbService, private readonly access: AccessService) {}
 
-  /** The contract_lifecycle + pmo sections of ui.features, with the seed (migration 9636) as the fallback of each value. */
+  /** contract_lifecycle section of ui.features + read-only PMO type from #3865's settings key. */
   async settings(): Promise<ContractLifecycleSettings> {
-    const rows = await this.db.tx.$queryRaw<{ cl: Record<string, unknown> | null; pmo: Record<string, unknown> | null }[]>(
-      Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'contract_lifecycle' AS cl, ui_features_json() -> 'sections' -> 'pmo' AS pmo`);
+    const rows = await this.db.tx.$queryRaw<{ cl: Record<string, unknown> | null; pmo_type: string | null }[]>(
+      Prisma.sql`SELECT ui_features_json() -> 'sections' -> 'contract_lifecycle' AS cl,
+        (SELECT value #>> '{}' FROM public.settings WHERE key = 'pmo.type') AS pmo_type`);
     const cl = rows[0]?.cl ?? {};
-    const pmo = rows[0]?.pmo ?? {};
     const num = (v: unknown, min: number, max: number, fallback: number) =>
       typeof v === 'number' && Number.isInteger(v) && v >= min && v <= max ? v : fallback;
-    const type = typeof pmo.type === 'string' && ['Supportive', 'Controlling', 'Directive', 'Strategic'].includes(pmo.type)
-      ? pmo.type : SETTINGS_SEED.pmo_type;
+    const type = typeof rows[0]?.pmo_type === 'string' && rows[0].pmo_type ? rows[0].pmo_type : null;
     return {
       enabled: cl.enabled !== false,
       expiry_warn_days: num(cl.expiry_warn_days, 1, 365, SETTINGS_SEED.expiry_warn_days),

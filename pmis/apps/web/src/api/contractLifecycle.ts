@@ -4,13 +4,10 @@ import { useUiFeaturesSetting } from './uiFeatures';
 
 /**
  * PMO-12 (migration 9636): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
- * The two ui.features sections (contract_lifecycle, pmo) are in the OpenAPI UiFeatures schema and the
+ * The ui.features contract_lifecycle section (PMO type owned by #3865, read-only in summary) are in the OpenAPI UiFeatures schema and the
  * generated schema.d.ts (contract 0.15.9636); the lifecycle endpoints are typed here instead of through
  * components['schemas'].
  */
-
-export type PmoType = 'Supportive' | 'Controlling' | 'Directive' | 'Strategic';
-export const PMO_TYPES: readonly PmoType[] = ['Supportive', 'Controlling', 'Directive', 'Strategic'];
 
 export interface ContractLifecycleSettings {
   enabled: boolean;
@@ -22,26 +19,18 @@ export interface ContractLifecycleSettings {
   require_reason: boolean;
 }
 
-export interface PmoSettings {
-  /** The PMO type is a setting only: it never gates a feature. Every feature and every setting stays available in every type. */
-  type: PmoType;
-}
-
 export const CONTRACT_LIFECYCLE_SEED: ContractLifecycleSettings = {
   enabled: true, expiry_warn_days: 30, renewal_warn_days: 45, critical_days: 14,
   default_currency: 'LYD', amendment_approval_levels: 1, require_reason: true,
 };
-export const PMO_SEED: PmoSettings = { type: 'Controlling' };
 
 /** The contract lifecycle settings (Settings > Screens > Contract lifecycle), complete. The save goes through the
- *  generic /settings/ui-features endpoint like the Finance hub settings; the two sections ride in the same
- *  sections object. */
-export function useContractLifecycleSettings(): { lifecycle: ContractLifecycleSettings; pmo: PmoSettings; version: number } {
+ *  generic /settings/ui-features endpoint like the Finance hub settings; the section rides in the sections object. */
+export function useContractLifecycleSettings(): { lifecycle: ContractLifecycleSettings; version: number } {
   const q = useUiFeaturesSetting();
   const saved = q.data?.sections;
   return {
     lifecycle: { ...CONTRACT_LIFECYCLE_SEED, ...saved?.contract_lifecycle },
-    pmo: { ...PMO_SEED, ...saved?.pmo, type: PMO_TYPES.includes(saved?.pmo?.type as PmoType) ? (saved!.pmo.type as PmoType) : PMO_SEED.type },
     version: q.data?.version ?? 0,
   };
 }
@@ -86,7 +75,7 @@ export interface ContractDetail extends Omit<ContractListItem, 'site_code' | 'si
 export interface ContractSummary {
   by_state: Record<ContractState, number>;
   totals: { currency: string; total_value: number; n: number }[];
-  expiring: number; expired: number; renewal_due: number; total: number; pmo_type: PmoType;
+  expiring: number; expired: number; renewal_due: number; total: number; pmo_type: string | null;
 }
 
 export interface ExpiryItem {

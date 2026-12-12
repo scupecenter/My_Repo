@@ -12,7 +12,7 @@ const Routed = () => (<Routes><Route path="/contract-lifecycle" element={<Contra
 const summary = {
   by_state: { draft: 0, awarded: 0, active: 1, suspended: 0, expired: 0, renewal_pending: 0, closed: 1, terminated: 0 },
   totals: [{ currency: 'LYD', total_value: 1250, n: 1 }],
-  expiring: 1, expired: 0, renewal_due: 1, total: 2, pmo_type: 'Controlling',
+  expiring: 1, expired: 0, renewal_due: 1, total: 2, pmo_type: null,
 };
 const list = {
   items: [{
