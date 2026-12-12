@@ -156,14 +156,14 @@ describe('the side menu with a shared layout', () => {
     expect(r3.headings[0]!.children).toEqual(['dismantle']);
   });
 
-  it('a saved Site Master heading holding sites and dismantle renders as the Site Master group: Site 360° then six sub-menus and Dismantle under Registers & Logs', async () => {
+  it('a saved Site Master heading holding sites and dismantle renders as the Site Master group: the Site Master register page then six sub-menus and Dismantle under Registers & Logs', async () => {
     const d = defaultLayout();
     store({ headings: d.headings.map((h) => (h.id === 'site_register' ? { ...h, name_en: 'SITE 360', name_ar: 'سايت 360', children: ['sites', 'dismantle'] } : h.id === 'registers' ? { ...h, children: h.children.filter((k) => k !== 'dismantle') } : h)) });
     await signIn('pm');
     app();
     await screen.findByTestId('nav-sites');
     expect(screen.queryByText('SITE 360')).not.toBeInTheDocument();
-    expect(screen.getByTestId('nav-sites')).toHaveTextContent(/^Site 360°$/);
+    expect(screen.getByTestId('nav-sites')).toHaveTextContent(/^Site Master$/);
     expect(screen.getByTestId('nav-site-master-menus').querySelectorAll('a')).toHaveLength(6);
     expect(screen.queryByTestId('nav-site-master-dismantle')).not.toBeInTheDocument();
     expect(screen.getByTestId('nav-group-registers')).toContainElement(screen.getByTestId('nav-dismantle'));

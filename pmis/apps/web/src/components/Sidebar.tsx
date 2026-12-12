@@ -202,7 +202,7 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
   const renderHeading = (h: NavHead | NavSub, sub: boolean): ReactNode => {
     const visible = keysOf(h).filter((k) => byKey(k));
     if (!visible.length) return null;
-    // "Site Master" is a top-level group with no page of its own: its first child is "Site 360°" (the register), then the six sub-menus.
+    // "Site Master" is a top-level group with no page of its own: its first child is the "Site Master" register page itself (renamed from "Site 360°" in DAY1-6), then the six sub-menus.
     // A heading with one screen and nothing else is still drawn as that single row (Dashboard has its own first row above and is not in any heading).
     const siteGroup = !sub && NO_PAGE_GROUPS.includes(h.id);
     const solo = !sub && h.children.length === 1 && h.id === 'home';
