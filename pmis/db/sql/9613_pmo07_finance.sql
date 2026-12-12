@@ -280,9 +280,12 @@ BEGIN
   LEFT JOIN (
     SELECT d.source_id, count(*) AS n,
            bool_or(public.pmo07_fx_convert(d.amount, d.currency, s2.currency, d.received_date) IS NULL) AS miss_source,
-           bool_or(public.pmo07_fx_convert(d.amount, d.currency, base_cur, d.received_date) IS NULL) AS miss_base,
+           -- Base totals convert through the source currency (disbursement -> source -> base):
+           -- conversion is direct or reciprocal only, never chained inside pmo07_fx_convert itself,
+           -- so a EUR disbursement on a USD source with a LYD base still totals exactly.
+           bool_or(public.pmo07_fx_convert(public.pmo07_fx_convert(d.amount, d.currency, s2.currency, d.received_date), s2.currency, base_cur, d.received_date) IS NULL) AS miss_base,
            sum(public.pmo07_fx_convert(d.amount, d.currency, s2.currency, d.received_date)) AS disbursed,
-           sum(public.pmo07_fx_convert(d.amount, d.currency, base_cur, d.received_date)) AS disbursed_base
+           sum(public.pmo07_fx_convert(public.pmo07_fx_convert(d.amount, d.currency, s2.currency, d.received_date), s2.currency, base_cur, d.received_date)) AS disbursed_base
     FROM public.pmo_funding_disbursements d JOIN public.pmo_funding_sources s2 ON s2.id = d.source_id
     GROUP BY d.source_id
   ) a ON a.source_id = s.id
