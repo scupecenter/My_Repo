@@ -26,8 +26,7 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 4. `docs/adr/P0-gate-report.md`: inconsistencies found, the security limits, and the **P1 breakdown** (§7, with order of work).
 5. `docs/spec/`: the task catalogue (`task-catalogue.csv`, 69 tasks), the business rules (`rules.md`), the user stories with acceptance criteria (`stories-*.md`), the staff registry spec, and `open-questions.md`.
 6. `docs/plans/`: agreed plans, newest decisions first. Start with `2026-10-31-dismantle-stream-views-documents.md`.
-7. `docs/plans/2026-11-28-review-backlog.md`: the review backlog (N-001 to N-109) with class, Settings location, status and related PR. Check it and the open PR list before starting work, and update its row in the same PR.
-8. `docs/archive/db-gaps.md` (archived, historical): schema and SQL work that contract 0.2.5 and 0.2.6 need and the database does not have yet, as a checklist for database-engineer.
+7. `docs/archive/db-gaps.md` (archived, historical): schema and SQL work that contract 0.2.5 and 0.2.6 need and the database does not have yet, as a checklist for database-engineer.
 
 ## 2. What exists
 - **Guest access** (migration 0872, contract 0.15.730, off by default): a System Admin makes a view-only account with an end date for a person outside the staff (Settings > Security > Guest access). Spec and limits: `docs/spec/guest-access.md`. A guest signs in to the calm read-only portal (`/portal`) instead of the staff shell: `docs/spec/client-readonly-portal.md`.

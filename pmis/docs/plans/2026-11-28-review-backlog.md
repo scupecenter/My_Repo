@@ -1,8 +1,10 @@
-# Review backlog: plan and status (2026-11-28)
+# Review backlog: historical snapshot (2026-11-28)
 
-The items below are in build scope. Rules: reuse an existing page or mechanism before adding a new one, everything configurable in Settings, additive migrations only, hide never delete, no permission widening. Every PR lists the places it covers and excludes and its connections to existing records. Check this table and the open PR list before starting an item, to avoid duplicate work. Update the Status and Related PR columns in the same PR as each item.
+> **Historical snapshot, not a current work list.** This file preserves the review backlog exactly as it stood on 2026-11-28 (items N-001 to N-109). Its statuses, related PRs and holds are stale: many items have since been built, superseded or dropped. Do not use it to decide or check current work, and do not update its rows; current work is tracked in the open PR list and the current plans.
 
-Class: REUSE (extend what exists), REWORK (change an existing behaviour), NEW. Status: Not Done, Partial (part exists, see the PR column). Hold: waiting for an owner decision or a security review; do not start.
+As recorded on 2026-11-28, the items below were in build scope. Rules recorded at the time: reuse an existing page or mechanism before adding a new one, everything configurable in Settings, additive migrations only, hide never delete, no permission widening. Every PR lists the places it covers and excludes and its connections to existing records.
+
+Class, as recorded then: REUSE (extend what exists), REWORK (change an existing behaviour), NEW. Status, as recorded then: Not Done, Partial (part exists, see the PR column). Hold, as recorded then: waiting for an owner decision or a security review.
 
 | ID | Item | Class | Area | Settings location | Status | Related PR | Hold |
 |---|---|---|---|---|---|---|---|
@@ -116,14 +118,14 @@ Class: REUSE (extend what exists), REWORK (change an existing behaviour), NEW. S
 | N-108 | Maintenance: who may still sign in | NEW | Access | Screens > Login page | Not Done |  | hold |
 | N-109 | Regions managed in Lists | REUSE | Settings / Lists | Registers > Lists (list "Regions") | Not Done |  |  |
 
-## Notes
+## Notes (as recorded on 2026-11-28)
 
 - Duplicates inside the list, build once: N-053 with N-020 and N-021, N-055 with N-025 and N-026, N-060 with N-012.
 - Items that edit Dashboard.tsx or App.tsx wait until the open PRs on those files merge.
 - Hold items: N-050 (view-only visibility of settings pages, owner decision pending), N-065 (single sign-on), N-092 (security support tools), N-103 (live field status), N-108 (who may sign in while the system is frozen).
 - Roles and permissions items N-040 to N-052 are in scope except N-050. N-044 default for field roles: all regions, each user region is assigned later in Roles and Permissions.
 
-### Login and maintenance items (final scope)
+### Login and maintenance items (scope as recorded on 2026-11-28)
 
 - N-104 Login screen: layout and info panel (REUSE): Extend the Login page settings (setting ui.login_page). Layout: single card or split screen, with the panel on the start or end side. Info panel: title, text and up to 4 bullets in English and Arabic. Render only; sign-in logic unchanged.
 - N-105 Login screen: background images and overlay (REUSE): Up to 6 background images stored in the same image store as the workspace logo (same type and size rules, hide never delete). One transition setting (fade, slide or zoom) and one interval. Overlay colour from the existing accent palette plus one opacity value. Reduced motion follows the existing motion preference. The current animated graphic stays as an option.
