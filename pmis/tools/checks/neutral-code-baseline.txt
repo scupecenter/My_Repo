@@ -96,7 +96,10 @@ db/sql/135_moved_past_site_rfi.sql
 db/sql/142_users_groups_api.sql
 db/sql/143_master_import_na_routing.sql
 db/sql/154_master_create_sites.sql
+db/sql/3032_eng24_producers_sched.sql
+db/sql/3033_eng24_doors_values.sql
 db/sql/711_cw_warehouse_forms.sql
+db/sql/920_product_name.sql
 design/forms/build/make_templates.py
 design/forms/package.json
 design/src/ar.py
