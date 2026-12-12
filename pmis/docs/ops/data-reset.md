@@ -592,7 +592,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_settlements | Deleted with the sites part | The settlements linked to allocations. |
 | pmo_reconciliation_runs | LOG | The scheduled reconciliation runs. |
 | pmo_gate_due_dates | Deleted with the sites part | The gate due dates. |
-| pmo_portfolio_board_members | KEEP | The named members of the portfolio boards. |
+| pmo_portfolio_members | KEEP | The one portfolio membership store (board seats are executive members with a board seat). |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
