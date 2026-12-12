@@ -36,7 +36,7 @@ export interface SearchGroup {
   fuzzy: boolean;
 }
 
-const siteIdsSchema = z.object({ ids: z.array(z.string().max(40)).min(1).max(500) }).strict();
+const siteIdsSchema = z.object({ ids: z.array(z.string().max(40)).min(1) }).strict();
 
 /** LIKE pattern for a normalised term: the wildcards of the term are escaped, the search is a substring match. */
 const likeAll = (norm: string): string => `%${norm.replace(/[\\%_]/g, (m) => `\\${m}`)}%`;

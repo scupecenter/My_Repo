@@ -15,7 +15,7 @@ export const SECURITY_LOOPS = ['security_alerts', 'integrity_chain', 'malware_re
 
 type Json = Record<string, unknown>;
 const saveBody = z.object({
-  jobs: z.array(z.object({ code: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/), is_active: z.boolean() }).strip()).max(100),
+  jobs: z.array(z.object({ code: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/), is_active: z.boolean() }).strip()),
   reason: z.string().trim().min(3).max(1000),
   version: z.number().int().min(0).optional(), can_edit: z.boolean().optional(),
 }).strict();

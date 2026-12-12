@@ -17,7 +17,7 @@ const linkBody = z.object({
 // N-030: PUT accepts what GET returns. `version` and `can_edit` of the GET answer may stay in the body: `can_edit` is ignored, `version` is the
 // precondition when no If-Match header is sent (the header wins). Any other unknown key is still refused.
 const saveBody = z.object({
-  links: z.array(linkBody).max(300), reason: z.string().trim().min(3).max(1000),
+  links: z.array(linkBody), reason: z.string().trim().min(3).max(1000),
   version: z.number().int().min(0).optional(), can_edit: z.boolean().optional(),
 }).strict();
 

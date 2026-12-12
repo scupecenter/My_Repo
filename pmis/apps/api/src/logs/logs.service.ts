@@ -20,7 +20,6 @@ import { attachmentHeader } from '../documents/naming';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { applyContext, jobContext, parseDevice } from './context';
 import { WorkbookInput, activityWorkbook } from './activity-workbook';
-import { limit } from '../ops/ops-limits';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:?\d{2})$/;
@@ -31,7 +30,8 @@ const SEC_EVENTS = ['sign_in_started', 'sign_in_succeeded', 'callback_account_mi
 /** "Online" = real activity inside this window (contract ActiveSession.status). */
 /** Default minutes a person counts as online; the limit an admin sets (Settings > Data > Files and exports limits) is read through fileLimit('presence_minutes'). */
 export const PRESENCE_MINUTES = 5;
-/** Rows per log export file (owner answer Q170): a larger export is refused with 422 `too_many_rows`, never cut. */
+/** A log export has no row limit (owner rule 2026-12-09): the read functions get the largest integer as their row count. */
+const EXPORT_ALL_ROWS = 2_147_483_647;
 const SEVERITIES = ['info', 'low', 'medium', 'high', 'critical'] as const;
 
 type UserRef = { id: string; display_name: string; employee_id: string | null } | null;
@@ -113,7 +113,7 @@ const exportAuditBody = z.object({
   q: z.string().max(200).optional(),
 }).strict();
 const exportSecBody = z.object({
-  from: z.string().optional(), to: z.string().optional(), event: z.array(z.string()).max(30).optional(), outcome: z.string().optional(), q: z.string().max(200).optional(),
+  from: z.string().optional(), to: z.string().optional(), event: z.array(z.string()).optional(), outcome: z.string().optional(), q: z.string().max(200).optional(),
   user_id: z.string().optional(), ip: z.string().optional(),
 }).strict();
 const reasonSchema = z.string().trim().min(3).max(1000);
@@ -127,7 +127,7 @@ const alertInput = z.object({
   // 0.12.3 (Q167, Q168): optional; left out = kept. The database checks the rule names, the networks and the weakening.
   severity: z.record(z.string().max(60), z.enum(SEVERITIES)).optional(),
   email_min_severity: z.enum(SEVERITIES).optional(),
-  trusted_networks: z.array(z.string().trim().min(3).max(64)).max(50).optional(),
+  trusted_networks: z.array(z.string().trim().min(3).max(64)).optional(),
 }).strict();
 const ackInput = z.object({ note: z.string().trim().min(3).max(1000) }).strict();
 const withReason = z.object({ reason: reasonSchema }).strict();
@@ -161,10 +161,6 @@ interface JobRow { id: string; requested_by: string; scope: { kind?: string; fil
 export class LogsService {
   private readonly log = new Logger('Logs');
   private readonly running = new Set<Promise<void>>();
-  private exportMaxRowsOverride: number | undefined;
-  /** The cap per export file: the export.max_rows limit (Settings > Security > Limits). A test sets it instead of writing 100 000 rows. */
-  get exportMaxRows(): number { return this.exportMaxRowsOverride ?? limit('export.max_rows'); }
-  set exportMaxRows(v: number) { this.exportMaxRowsOverride = v; }
 
   constructor(
     private readonly db: DbService,
@@ -435,7 +431,7 @@ export class LogsService {
              s.auth_method::text AS auth_method, host(s.ip) AS ip, s.user_agent, s.two_factor,
              s.last_activity_at > now() - make_interval(mins => ${fileLimit('presence_minutes')}::int) AS online
       FROM user_sessions s JOIN users u ON u.id = s.user_id
-      WHERE ${Prisma.join(conds, ' AND ')} ORDER BY s.last_activity_at DESC, s.id LIMIT 500`);
+      WHERE ${Prisma.join(conds, ' AND ')} ORDER BY s.last_activity_at DESC, s.id`);
   }
 
   /** GET /sessions/active (Users and Roles, Online now tab). */
@@ -665,22 +661,7 @@ export class LogsService {
     for (const [k, v] of Object.entries(body)) asQuery[k] = Array.isArray(v) ? v.join(',') : v === undefined ? undefined : String(v);
     const f = filters(asQuery, kind === 'audit_export' ? AUDIT_FILTERS : SEC_FILTERS);
     return this.idem.run(auth.user.id, kind === 'audit_export' ? 'exportAuditLog' : 'exportSecurityLog', idemKey, body, async () => {
-      // the reader right is checked now (a forbidden reader gets 403 at once), and the exact count of the rows (owner answer Q170: above the cap the export
-      // is refused with the count, never cut; the refusal is audited)
-      const counted = await this.db.tx.$queryRaw<{ n: bigint }[]>(kind === 'audit_export'
-        ? Prisma.sql`SELECT log_audit_count(${JSON.stringify(f)}::jsonb) AS n`
-        : Prisma.sql`SELECT sec_log_count(${JSON.stringify(f)}::jsonb) AS n`);
-      const total = Number(counted[0]?.n ?? 0);
-      if (total > this.exportMaxRows) {
-        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${kind === 'audit_export' ? 'audit_log.export_refused' : 'security_log.export_refused'}::text,
-          ${kind === 'audit_export' ? 'audit_log' : 'security_log'}::text, NULL, NULL, ${JSON.stringify({ filters: f, matching_rows: total, max_rows: this.exportMaxRows })}::jsonb, NULL)`);
-        throw new ProblemException(422, 'too_many_rows', {
-          detail: `${total} rows match, more than ${this.exportMaxRows} per file. Narrow the filters (for example a shorter date range) or export the period in parts.`,
-          extra: { row_count: total, max_rows: this.exportMaxRows },
-          errors: [{ path: '/from', code: 'too_many_rows', message: 'Choose a shorter period or more filters.' }],
-          commit: true,
-        });
-      }
+      // the reader right is checked now (a forbidden reader gets 403 at once); there is no limit on the rows of an export file (owner rule 2026-12-09)
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify({ kind, filters: f })}::jsonb)::text AS id`);
       const id = r[0]!.id;
       await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${kind === 'audit_export' ? 'audit_log.export_start' : 'security_log.export_start'}::text,
@@ -714,8 +695,7 @@ export class LogsService {
         let header: string[];
         let lines: unknown[][];
         if (kind === 'audit_export') {
-          const rows = await this.db.tx.$queryRaw<AuditRow[]>(this.auditSql({ ...f, no_audit: true }, this.exportMaxRows + 1));
-          if (rows.length > this.exportMaxRows) throw new Error(`too_many_rows: more than ${this.exportMaxRows} rows match now; narrow the filters`);
+          const rows = await this.db.tx.$queryRaw<AuditRow[]>(this.auditSql({ ...f, no_audit: true }, EXPORT_ALL_ROWS));
           const u = await this.users(rows.flatMap((r) => [r.actor_id, r.on_behalf_of]));
           header = ['id', 'at', 'actor', 'actor_employee_id', 'on_behalf_of', 'action', 'entity_type', 'entity_id', 'site_code', 'region_id', 'module_key', 'reason', 'admin_override',
             'via', 'ip', 'device', 'session_id', 'auth_method', 'mfa', 'request_id', 'before', 'after'];
@@ -727,8 +707,7 @@ export class LogsService {
         } else {
           const res = await this.db.tx.$queryRaw<{ id: bigint; at_text: string; event: string; outcome: string; user_id: string | null; identifier_hash: string | null; ip: string | null; user_agent: string | null;
             session_id: string | null; request_id: string | null; detail: unknown }[]>(Prisma.sql`
-            SELECT s.*, log_ts_text(s.at) AS at_text FROM sec_log_read(${JSON.stringify({ ...f, no_audit: true })}::jsonb, ${this.exportMaxRows + 1}::int) s ORDER BY s.at DESC, s.id DESC`);
-          if (res.length > this.exportMaxRows) throw new Error(`too_many_rows: more than ${this.exportMaxRows} rows match now; narrow the filters`);
+            SELECT s.*, log_ts_text(s.at) AS at_text FROM sec_log_read(${JSON.stringify({ ...f, no_audit: true })}::jsonb, ${EXPORT_ALL_ROWS}::int) s ORDER BY s.at DESC, s.id DESC`);
           const u = await this.users(res.map((r) => r.user_id));
           header = ['id', 'at', 'event', 'outcome', 'user', 'employee_id', 'identifier_masked', 'ip', 'device', 'session_id', 'request_id', 'details'];
           lines = res.map((r) => [Number(r.id), r.at_text, r.event, r.outcome, r.user_id ? u.get(r.user_id)?.display_name : '', r.user_id ? u.get(r.user_id)?.employee_id : '',

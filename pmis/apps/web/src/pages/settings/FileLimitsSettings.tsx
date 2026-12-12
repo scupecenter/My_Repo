@@ -8,15 +8,14 @@ import { useToast } from "@/components/Toast";
 import { fieldErrors } from "@/lib/fields";
 import { FieldErr } from "./Calendar";
 
-const KEYS = ["company_file_max_mb", "media_export_max_items", "presence_minutes", "finance_scan_max_rows"] as const;
+const KEYS = ["company_file_max_mb", "presence_minutes"] as const;
 const ENV_LABEL: Record<string, string> = {
   SHAM_IMPORT_MAX_BYTES: "env_import_bytes",
   SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES: "env_import_unzipped",
-  SHAM_IMPORT_MAX_ROWS: "env_import_rows",
 };
 
 /**
- * Settings, Data, Files and exports limits (contract 0.15.2771): four numbers that used to sit in the code. Each default is the number used before, so nothing changes until a value
+ * Settings, Data, Files and exports limits (contract 0.15.2771): two numbers that used to sit in the code. Each default is the number used before, so nothing changes until a value
  * is saved. Ceilings are fixed in the code. The import limits that come from the server environment are listed below, read-only. Security limits stay in Settings > Security > Limits.
  * Own save, reason, If-Match and audit row.
  */
@@ -31,7 +30,7 @@ export function FileLimitsSettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="file-limits-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="file-limits-loading" />;
   const s = q.data;
-  const v: FileLimitsInput = draft ?? { company_file_max_mb: s.company_file_max_mb, media_export_max_items: s.media_export_max_items, presence_minutes: s.presence_minutes, finance_scan_max_rows: s.finance_scan_max_rows };
+  const v: FileLimitsInput = draft ?? { company_file_max_mb: s.company_file_max_mb, presence_minutes: s.presence_minutes };
   const bad = KEYS.some((k) => !Number.isInteger(v[k]) || v[k] < s.ranges[k].min || v[k] > s.ranges[k].max);
   return (
     <div className="space-y-4" data-testid="page-file-limits">

@@ -40,7 +40,6 @@ import {
  * The options are loaded only for GET /saved-views/filter-fields, never when a list compiles its filter; and a value that is not in the options of such a
  * field is not an error (the data changes), it matches nothing.
  */
-const CAP = 500;
 
 /**
  * 0.15.368: the `project_phase` quick filter of the dashboard (a comma-separated list of phase values of `sites.project_phase`, as the filter tree
@@ -336,7 +335,7 @@ export class FilterCatalogService {
       field('rel_records_returned', 'Records returned for correction', 'سجلات أُعيدت للتصحيح', 'number', Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.state IN ${open} AND rr.return_count > 0)::numeric`, undefined, G.related),
     );
     const regs = await this.db.tx.$queryRaw<{ register_key: string; name_en: string; name_ar: string | null }[]>`
-      SELECT register_key, name_en, name_ar FROM register_definitions WHERE is_active AND enabled AND site_scoped ORDER BY sort_order, register_key LIMIT 60`;
+      SELECT register_key, name_en, name_ar FROM register_definitions WHERE is_active AND enabled AND site_scoped ORDER BY sort_order, register_key`;
     for (const rg of regs.filter((x) => CODE.test(`rel_open_${x.register_key}`))) {
       out.push(field(`rel_open_${rg.register_key}`, `Open records: ${rg.name_en}`, `سجلات مفتوحة: ${rg.name_ar ?? rg.name_en}`, 'number',
         Prisma.sql`(SELECT count(*) FROM register_records rr WHERE rr.site_id = s.id AND rr.register_key = ${rg.register_key} AND rr.state IN ${open})::numeric`, undefined, G.related));
@@ -410,8 +409,8 @@ export class FilterCatalogService {
         const own = fixed.get(c.ord);
         if (c.list_catalogue) built.wants.set(key, { kind: 'catalogue', code: c.list_catalogue });
         else if (own) {
-          f.options = own.slice(0, CAP).map((v) => ({ value: v, label_en: v }));
-          f.truncated = own.length > CAP;
+          f.options = own.map((v) => ({ value: v, label_en: v }));
+          f.truncated = false;
         }
         built.fields.push(f);
         continue;
@@ -716,8 +715,8 @@ export class FilterCatalogService {
     const set = (key: string, rows: { value: string; label_en?: string; label_ar?: string | null }[]): void => {
       const f = byKey.get(key);
       if (!f) return;
-      f.truncated = rows.length > CAP;
-      f.options = rows.slice(0, CAP).map((r) => ({
+      f.truncated = false;
+      f.options = rows.map((r) => ({
         value: r.value,
         label_en: r.label_en ?? r.value,
         ...(r.label_ar ? { label_ar: r.label_ar } : {}),
@@ -739,7 +738,7 @@ export class FilterCatalogService {
       const got = await distinct(
         siteWants.map(
           ([k, w]) => Prisma.sql`(SELECT ${k}::text AS k, d.v FROM (SELECT DISTINCT (${w.expr})::text AS v FROM sites s WHERE s.is_active ${scope}) d
-        WHERE nullif(btrim(d.v), '') IS NOT NULL ORDER BY d.v LIMIT ${CAP + 1})`,
+        WHERE nullif(btrim(d.v), '') IS NOT NULL ORDER BY d.v)`,
         ),
       );
       for (const [k] of siteWants)
@@ -756,7 +755,7 @@ export class FilterCatalogService {
           ([k, w]) => Prisma.sql`(SELECT ${k}::text AS k, d.v FROM (SELECT DISTINCT (${w.expr})::text AS v FROM register_records r
         WHERE r.register_key = ${w.key} AND ${w.regs === null ? Prisma.sql`true` : Prisma.sql`(r.is_global OR r.region_id = ANY(${w.regs}::int[]))`}
           AND NOT EXISTS (SELECT 1 FROM register_records n WHERE n.entity_id = r.entity_id AND n.version_no > r.version_no)) d
-        WHERE nullif(btrim(d.v), '') IS NOT NULL ORDER BY d.v LIMIT ${CAP + 1})`,
+        WHERE nullif(btrim(d.v), '') IS NOT NULL ORDER BY d.v)`,
         ),
       );
       for (const [k] of regWants)
@@ -784,7 +783,6 @@ export class FilterCatalogService {
           k,
           rows
             .filter((r) => r.catalogue_code === w.code)
-            .slice(0, CAP + 1)
             .map((r) => ({
               value: r.code,
               label_en: r.label_en,
@@ -811,7 +809,6 @@ export class FilterCatalogService {
           k,
           rows
             .filter((r) => r.fcode === w.code)
-            .slice(0, CAP + 1)
             .map((r) => ({
               value: r.code,
               label_en: r.label_en,

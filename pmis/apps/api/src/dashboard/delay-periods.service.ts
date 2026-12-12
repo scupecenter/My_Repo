@@ -97,7 +97,7 @@ export class DelayPeriodsService {
     const can = await this.db.tx.$queryRaw<{ ok: boolean; prop: boolean; me: string | null }[]>`
       SELECT delay_period_can_edit(${t.id}::uuid) AS ok, delay_period_can_propose(${t.id}::uuid) AS prop, app_actor()::text AS me`;
     const parties = await this.db.tx.$queryRaw<{ id: string; name: string; type: string }[]>`
-      SELECT id::text AS id, name, type::text AS type FROM external_parties ORDER BY name LIMIT 500`;
+      SELECT id::text AS id, name, type::text AS type FROM external_parties ORDER BY name`;
     const c = can[0];
     const items = await this.rows(t.id);
     return {

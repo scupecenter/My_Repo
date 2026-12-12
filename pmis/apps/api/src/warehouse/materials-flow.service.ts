@@ -10,7 +10,6 @@ export interface MaterialFlowRow {
   flags: ('received_over_boq' | 'issued_over_received' | 'installed_over_issued' | 'not_installed' | 'received_over_ordered' | 'received_short')[];
 }
 export interface MaterialFlow { orders_included: boolean; installed_included: boolean; items: number; flagged: number; rows: MaterialFlowRow[]; truncated: boolean }
-const MAX_ROWS = 300;
 const NUM = (col: string) => Prisma.sql`CASE WHEN r.data ->> ${col} ~ '^-?[0-9]+(\\.[0-9]+)?$' THEN (r.data ->> ${col})::numeric ELSE 0 END`;
 
 /**
@@ -97,6 +96,6 @@ export class MaterialsFlowService {
       return { item_id: it.id, item_code: it.code, name: it.name, name_ar: it.name_ar, unit: it.unit, boq: b, ordered: o, received, issued, returned, installed, on_hand_site: onSite, flags };
     });
     rows.sort((a, b) => b.flags.length - a.flags.length || a.item_code.localeCompare(b.item_code));
-    return { orders_included: bv !== null, installed_included: installedKnown, items: rows.length, flagged: rows.filter((r) => r.flags.length > 0).length, rows: rows.slice(0, MAX_ROWS), truncated: rows.length > MAX_ROWS };
+    return { orders_included: bv !== null, installed_included: installedKnown, items: rows.length, flagged: rows.filter((r) => r.flags.length > 0).length, rows, truncated: false };
   }
 }

@@ -12,12 +12,12 @@ export const inboundSourceSchema = z
     register_key: z.string().trim().min(1).max(80),
     record_type: z.string().trim().min(1).max(80).nullable().default(null),
     site_id: z.string().uuid().nullable().default(null),
-    field_map: z.array(z.object({ from: fieldKey, to: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/) }).strict()).max(40).default([]),
+    field_map: z.array(z.object({ from: fieldKey, to: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/) }).strict()).default([]),
     enabled: z.boolean().default(false),
     dry_run: z.boolean().default(true),
     daily_cap: z.number().int().min(1).max(5000).default(200),
     rate_per_min: z.number().int().min(1).max(600).default(60),
-    ip_allowlist: z.array(z.string().trim().min(3).max(64)).max(50).default([]),
+    ip_allowlist: z.array(z.string().trim().min(3).max(64)).default([]),
   })
   .strict();
 

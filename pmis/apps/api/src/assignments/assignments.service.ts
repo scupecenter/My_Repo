@@ -18,10 +18,7 @@ import { unknownModuleKeys } from '../permissions/custom-modules';
 import { customModuleKeys } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
 import { ASSIGNMENT_INCLUDE, assignmentVersion, AssignmentDto, AssignmentRow, toAssignmentDto, UsersRepo } from '../users/users.repo';
-import { limit } from '../ops/ops-limits';
 
-/** N-023: upper bound for one person's live assignments read in a copy (a bound against a runaway read, far above real use). */
-const MAX_COPY_ROWS = 1000;
 const LEVELS = ['view', 'entry', 'review', 'approve', 'admin'] as const;
 const TEAMS = ['cw', 'te', 'both', 'none'] as const;
 /** Rows (users x roles) one request may create. The whole request is one transaction with a savepoint per row. */
@@ -33,9 +30,9 @@ const instant = z.string().datetime({ offset: true });
 const patchShape = {
   permission_level: z.enum(LEVELS).optional(),
   team: z.enum(TEAMS).optional(),
-  region_ids: z.union([z.literal('all'), z.array(regionId).min(1).max(99)]).optional(),
-  module_keys: z.union([z.literal('all'), z.array(z.string().min(1).max(60)).min(1).max(100)]).optional(),
-  profile_ids: z.array(z.guid()).min(1).max(50).optional(),
+  region_ids: z.union([z.literal('all'), z.array(regionId).min(1)]).optional(),
+  module_keys: z.union([z.literal('all'), z.array(z.string().min(1).max(60)).min(1)]).optional(),
+  profile_ids: z.array(z.guid()).min(1).optional(),
   valid_from: instant.optional(),
   valid_to: instant.nullable().optional(),
 };
@@ -43,8 +40,8 @@ const patchSchema = z.object(patchShape).strict();
 type Patch = z.infer<typeof patchSchema>;
 
 const bulkAssignSchema = z.object({
-  user_ids: z.array(z.guid()).min(1).max(500),
-  role_ids: z.array(z.guid()).min(1).max(50),
+  user_ids: z.array(z.guid()).min(1),
+  role_ids: z.array(z.guid()).min(1),
   defaults: z.object({ ...patchShape, permission_level: z.enum(LEVELS) }).strict(),
   reason,
   dry_run: z.boolean().default(false),
@@ -52,20 +49,20 @@ const bulkAssignSchema = z.object({
 
 const versionedRef = z.object({ id: z.guid(), version: z.number().int().min(1) }).strict();
 const bulkUpdateSchema = z.object({
-  items: z.array(versionedRef).min(1).max(500),
+  items: z.array(versionedRef).min(1),
   patch: patchSchema.refine((p) => Object.keys(p).length > 0, { message: 'Send at least one field to change.' }),
   reason,
   dry_run: z.boolean().default(false),
 }).strict();
 const bulkEndSchema = z.object({
-  items: z.array(versionedRef).min(1).max(500),
+  items: z.array(versionedRef).min(1),
   valid_to: instant.optional(),
   reason,
   dry_run: z.boolean().default(false),
 }).strict();
 const copySchema = z.object({
   from_user_id: z.guid(),
-  to_user_ids: z.array(z.guid()).min(1).max(200),
+  to_user_ids: z.array(z.guid()).min(1),
   mode: z.enum(['add', 'replace']),
   reason,
   dry_run: z.boolean().default(true),
@@ -232,9 +229,6 @@ export class AssignmentsService {
   private async runAssign(auth: AuthContext, b: z.infer<typeof bulkAssignSchema>, requestId: string | undefined): Promise<BulkResultDto> {
     const userIds = [...new Set(b.user_ids)];
     const roleIds = [...new Set(b.role_ids)];
-    if (userIds.length * roleIds.length > limit('assignments.max_rows')) {
-      throw problems.validation([{ path: '/user_ids', code: 'too_many_rows', message: `One request creates at most ${limit('assignments.max_rows')} assignments (users x roles).` }]);
-    }
     const d = b.defaults;
     await this.checkScope(d, '/defaults');
     const validFrom = d.valid_from ? new Date(d.valid_from) : null;
@@ -437,7 +431,6 @@ export class AssignmentsService {
       where: { user_id: b.from_user_id, valid_from: { lte: new Date() }, OR: [{ valid_to: null }, { valid_to: { gt: new Date() } }] },
       include: ASSIGNMENT_INCLUDE,
       orderBy: [{ is_primary: 'desc' }, { assigned_at: 'asc' }, { id: 'asc' }],
-      take: MAX_COPY_ROWS, // N-023: a person never has this many live assignments; the bound only stops a runaway read
     });
     const targets = [...new Set(b.to_user_ids)];
     const found = await this.db.tx.user.findMany({ where: { id: { in: targets } }, select: { id: true, deleted_at: true } });
@@ -452,7 +445,7 @@ export class AssignmentsService {
       if (target === b.from_user_id) { result.skipped.push({ ref: target, code: 'already_assigned', message: 'That is the person being copied.' }); continue; }
       if (b.mode === 'replace') {
         const current = await this.db.tx.userRoleAssignment.findMany({
-          where: { user_id: target, OR: [{ valid_to: null }, { valid_to: { gt: new Date() } }] }, select: { id: true }, take: MAX_COPY_ROWS,
+          where: { user_id: target, OR: [{ valid_to: null }, { valid_to: { gt: new Date() } }] }, select: { id: true },
         });
         for (const c of current) {
           await this.db.tx.$executeRaw`SAVEPOINT bulk_item`;

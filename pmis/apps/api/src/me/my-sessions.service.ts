@@ -21,7 +21,7 @@ export class MySessionsService {
       SELECT s.id::text AS id, s.created_at, s.last_activity_at, s.auth_method::text AS auth_method, host(s.ip) AS ip, s.user_agent
       FROM user_sessions s
       WHERE s.user_id = ${auth.user.id}::uuid AND s.revoked_at IS NULL AND s.expires_at > now()
-      ORDER BY s.last_activity_at DESC LIMIT 50`);
+      ORDER BY s.last_activity_at DESC`);
     return {
       items: rows.map((r) => ({
         session_id: r.id, signed_in_at: r.created_at, last_activity_at: r.last_activity_at, ip: r.ip, device: parseDevice(r.user_agent),

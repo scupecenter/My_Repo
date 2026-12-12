@@ -15,6 +15,7 @@ import { weatherConfigPutSchema, weatherForecastQuerySchema } from "./weather.sc
 const EVERY_MS = 10 * 60_000;
 const TIMEOUT_MS = 10_000;
 const PER_RUN = 50;
+const FETCH_BATCH = 8;
 const GAP_MS = 200;
 /** MET Norway asks every client to name itself. No contact data of a person goes in. */
 const USER_AGENT = "Sham-PMIS-weather-overlay/1.0 (site planning; non-personal)";
@@ -98,7 +99,7 @@ export class WeatherService implements OnApplicationBootstrap, OnModuleDestroy {
     // the caller's own region rules decide which sites exist for them
     const ids = q.site_ids.length
       ? await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT id::text AS id FROM sites WHERE id = ANY (${q.site_ids}::uuid[])`)
-      : await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM sites WHERE is_active LIMIT 2000`;
+      : await this.db.tx.$queryRaw<{ id: string }[]>`SELECT id::text AS id FROM sites WHERE is_active`;
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT weather_forecast_json(${ids.map((x) => x.id)}::uuid[]) AS j`);
     return r[0]!.j;
   }
@@ -127,7 +128,17 @@ export class WeatherService implements OnApplicationBootstrap, OnModuleDestroy {
     return p;
   }
 
+  /** Every due site is refreshed in one job run: PER_RUN sites at a time (paging, not a limit), until none is due or a pass stores nothing. */
   private async drain(): Promise<{ due: number; stored: number; failed: number }> {
+    const total = { due: 0, stored: 0, failed: 0 };
+    for (;;) {
+      const r = await this.drainPage();
+      total.due += r.due; total.stored += r.stored; total.failed += r.failed;
+      if (r.due < PER_RUN || r.stored === 0) return total;
+    }
+  }
+
+  private async drainPage(): Promise<{ due: number; stored: number; failed: number }> {
     const out = { due: 0, stored: 0, failed: 0 };
     let due: DueJson;
     try {
@@ -143,22 +154,26 @@ export class WeatherService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!due.config.enabled || due.sites.length === 0) return out;
     out.due = due.sites.length;
     const run = await this.runs.start("weather_refresh");
-    for (const s of due.sites) {
+    // the due sites are fetched in parallel batches (BATCH at a time), one pause between batches; every due site is refreshed, none is dropped
+    const one = async (s: DueJson['sites'][number]): Promise<void> => {
       const days = await this.fetchDays(due.config.provider, s.latitude, s.longitude, due.config.days);
       if (!days) {
         out.failed++;
-      } else {
-        try {
-          await this.db.client.$transaction(async (tx) => {
-            await applyContext(tx, jobContext("weather_refresh"));
-            await tx.$queryRaw(Prisma.sql`SELECT weather_store(${s.site_id}::uuid, ${due.config.provider}::text, ${s.latitude}::numeric, ${s.longitude}::numeric, ${JSON.stringify(days)}::jsonb)`);
-          });
-          out.stored++;
-        } catch (e) {
-          out.failed++;
-          this.log.warn(`weather store failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
-        }
+        return;
       }
+      try {
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext("weather_refresh"));
+          await tx.$queryRaw(Prisma.sql`SELECT weather_store(${s.site_id}::uuid, ${due.config.provider}::text, ${s.latitude}::numeric, ${s.longitude}::numeric, ${JSON.stringify(days)}::jsonb)`);
+        });
+        out.stored++;
+      } catch (e) {
+        out.failed++;
+        this.log.warn(`weather store failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+      }
+    };
+    for (let i = 0; i < due.sites.length; i += FETCH_BATCH) {
+      await Promise.all(due.sites.slice(i, i + FETCH_BATCH).map(one));
       await new Promise((r) => setTimeout(r, GAP_MS));
     }
     await this.runs.finish(run, out.failed > 0 && out.stored === 0 ? "failed" : "ok", out.stored, out.failed > 0 ? `${out.failed} site(s) not refreshed` : null, { stored: out.stored, failed: out.failed });

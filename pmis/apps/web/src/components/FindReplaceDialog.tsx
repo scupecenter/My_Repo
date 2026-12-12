@@ -88,11 +88,10 @@ export function FindReplaceDialog({ open, onClose, registerKey, def, rows, admin
         <p className="text-sm text-mute" data-testid="fr-summary">{t('findReplace.summary', { changes: plan.length, skipped: rows.length - editable.length })}</p>
         {plan.length > 0 && done.length === 0 && (
           <ul className="max-h-60 overflow-auto rounded-md border border-line text-sm" data-testid="fr-preview">
-            {plan.slice(0, 100).map((c) => (
+            {plan.map((c) => (
               <li key={c.id} className="flex flex-wrap gap-2 border-b border-line px-2 py-1 last:border-0">
                 <span className="font-semibold">{c.label}</span><del className="text-mute">{c.before}</del><span aria-hidden>→</span><ins className="no-underline">{c.after}</ins>
               </li>))}
-            {plan.length > 100 && <li className="px-2 py-1 text-mute">{t('findReplace.more', { count: plan.length - 100 })}</li>}
           </ul>
         )}
         {done.length > 0 && (

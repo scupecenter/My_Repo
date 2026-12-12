@@ -30,9 +30,9 @@ const docBody = z.object({
 const typesBody = z.object({
   reason: z.string().trim().min(3).max(1000),
   types: z.array(z.object({
-    code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), label_en: text(80).min(1), label_ar: text(80).nullable().optional(), required_for: z.array(z.string().max(40)).max(20).optional(),
+    code: z.string().regex(/^[a-z][a-z0-9_]{1,40}$/), label_en: text(80).min(1), label_ar: text(80).nullable().optional(), required_for: z.array(z.string().max(40)).optional(),
     lead_days: z.number().int().min(0).max(365).optional(), has_expiry: z.boolean().optional(), is_active: z.boolean().optional(),
-  }).strict()).max(60),
+  }).strict()),
 }).strict();
 
 /**

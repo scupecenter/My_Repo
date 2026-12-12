@@ -6,15 +6,12 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { readEnvWithFallback } from '../config/env-fallback';
-import { limit } from '../ops/ops-limits';
 import { applyFileLimits, FILE_LIMIT_DEFAULTS, FILE_LIMIT_RANGES, type FileLimitKey } from './file-limits';
 import { fileLimitsPutSchema } from './file-limits.schema';
 
 interface LimitsJson {
   company_file_max_mb: number;
-  media_export_max_items: number;
   presence_minutes: number;
-  finance_scan_max_rows: number;
   version: number;
   updated_at: string | null;
   updated_by: string | null;
@@ -32,7 +29,6 @@ function environment(): { key: string; value: number; source: 'env' | 'default' 
   return [
     { key: 'SHAM_IMPORT_MAX_BYTES', ...num('SHAM_IMPORT_MAX_BYTES', 'PMIS_IMPORT_MAX_BYTES', 5 * 1024 * 1024) },
     { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', ...num('SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', 'PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES', 50 * 1024 * 1024) },
-    { key: 'SHAM_IMPORT_MAX_ROWS', value: limit('import.max_rows'), source: readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS') ? 'env' : 'default' },
   ];
 }
 

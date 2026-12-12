@@ -239,7 +239,7 @@ export function useBatchRows(id: string, enabled: boolean) {
 export type BatchFilters = { status: string; template_id: string; register_key: string; stream?: string; group_id?: string };
 /** `GET /import-batches`: the batches the caller uploaded, or may see through the register's module. */
 export const useBatches = (f: BatchFilters, enabled = true) =>
-  useQuery({ queryKey: ['import-batches', f], enabled, queryFn: () => api.get<Page<ImportBatch>>('/import-batches', { query: { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), limit: 100 } }) });
+  useQuery({ queryKey: ['import-batches', f], enabled, queryFn: () => api.getAll<Page<ImportBatch>>('/import-batches', { query: { ...Object.fromEntries(Object.entries(f).filter(([, v]) => v)), limit: 100 } }) });
 
 const settleBatch = (qc: QueryClient, id: string) => {
   void qc.invalidateQueries({ queryKey: ['import-batch-rows', id] });
@@ -249,7 +249,7 @@ const settleBatch = (qc: QueryClient, id: string) => {
 
 /** `GET /import-batches/limits` (N-038): the file size and row limits an upload is checked against. */
 export const useImportLimits = (enabled = true) =>
-  useQuery({ queryKey: ['import-limits'], enabled, staleTime: 300_000, queryFn: () => api.get<{ max_bytes: number; max_rows: number }>('/import-batches/limits') });
+  useQuery({ queryKey: ['import-limits'], enabled, staleTime: 300_000, queryFn: () => api.get<{ max_bytes: number }>('/import-batches/limits') });
 
 export function useUploadBatch() {
   const qc = useQueryClient();
@@ -334,7 +334,7 @@ export function useHandoverOpenCounts(siteId: string | null | undefined, enabled
   const site = useQuery({ queryKey: ['site', siteId ?? ''], enabled: on, queryFn: () => api.get<{ counts?: { open_snags?: number; open_issues?: number } }>(`/sites/${siteId}`) });
   const quality = useQuery({
     queryKey: ['handover-open-quality', siteId ?? ''], enabled: on, retry: false,
-    queryFn: () => api.get<Page<RegisterRecord>>('/registers/quality/records', { query: { site_id: siteId, limit: 100 } }).then((r) => r.items.filter((x) => x.state !== 'approved' && x.state !== 'voided').length),
+    queryFn: () => api.getAll<Page<RegisterRecord>>('/registers/quality/records', { query: { site_id: siteId, limit: 100 } }).then((r) => r.items.filter((x) => x.state !== 'approved' && x.state !== 'voided').length),
   });
   const snags = site.data?.counts?.open_snags ?? 0, issues = site.data?.counts?.open_issues ?? 0, q = quality.data ?? 0;
   return { ready: on && !site.isPending && !quality.isPending, snags, issues, quality: q, total: snags + issues + q };

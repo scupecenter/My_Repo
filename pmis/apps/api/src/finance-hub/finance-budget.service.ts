@@ -14,7 +14,7 @@ const line = z.object({
 }).strict();
 const budgetsSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
-  budgets: z.object({ currency: z.string().regex(/^[A-Z]{3}$/), lines: z.array(line).max(500) }).strict(),
+  budgets: z.object({ currency: z.string().regex(/^[A-Z]{3}$/), lines: z.array(line) }).strict(),
 }).strict();
 
 interface BudgetLine { scope: 'site' | 'party'; ref: string; planned: number; note?: string }

@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9585
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
@@ -21,6 +21,7 @@ info:
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
+    - 0.15.9585 (2026-12-09): no limit on the volume of data anywhere (owner rule; migration 9585, mirror `db/sql/9585_remove_volume_limits.sql`). Removed: the settings `assignments.max_rows`, `import.max_rows`, `master_import.max_rows`, `register_import.max_rows`, `prefill.max_rows`, `prefill.max_sites`, `export.max_rows` and `registers.custom_max` (they leave `GET /settings/ops-limits` and its key list; a stored value is ignored); `GET /import-batches/limits` answers `max_bytes` only; `GET /custom-registers` answers `limit.max: null`; template, Master, register, company, daily plan, calendar and list-catalogue uploads accept any number of rows (the file size limit stays); the audit and security log exports have no row ceiling; pasted site-code searches and every `site_ids`, `member_ids`, `file_ids`, `items` and similar list in a request body accept any count; list reads that cut at 50 to 5000 rows now return every row. Additive for clients: a field that was refused with 422 `too_many_rows`, `too_many_codes` or `too_many` is now accepted. Safety limits are unchanged (rate limits, sign-in lockout, upload byte size, idempotency).
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
@@ -1386,7 +1387,6 @@ paths:
               properties:
                 steps:
                   type: array
-                  maxItems: 20
                   items: {$ref: '#/components/schemas/NotificationEscalationStep'}
                 reason: { type: string, minLength: 3, maxLength: 500 }
       responses:
@@ -3611,7 +3611,7 @@ paths:
                   - $ref: '#/components/schemas/PageEnvelope'
                   - type: object
                     properties:
-                      items: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/UserPickerItem' } }
+                      items: { type: array, items: { $ref: '#/components/schemas/UserPickerItem' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /users/{user_id}:
     parameters:
@@ -4229,7 +4229,6 @@ paths:
                 items:
                   type: array
                   minItems: 1
-                  maxItems: 500
                   items: { $ref: '#/components/schemas/VersionedRef' }
                 patch: { $ref: '#/components/schemas/AssignmentPatch' }
                 reason: { $ref: '#/components/schemas/Reason' }
@@ -4267,7 +4266,6 @@ paths:
                 items:
                   type: array
                   minItems: 1
-                  maxItems: 500
                   items: { $ref: '#/components/schemas/VersionedRef' }
                 valid_to: { type: string, format: date-time }
                 reason: { $ref: '#/components/schemas/Reason' }
@@ -4303,7 +4301,6 @@ paths:
                 to_user_ids:
                   type: array
                   minItems: 1
-                  maxItems: 200
                   items: { type: string, format: uuid }
                 mode: { type: string, enum: [add, replace] }
                 reason: { $ref: '#/components/schemas/Reason' }
@@ -4766,7 +4763,7 @@ paths:
               properties:
                 name: { type: string, minLength: 2, maxLength: 120 }
                 description: { type: string, maxLength: 500 }
-                member_ids: { type: array, items: { type: string, format: uuid }, maxItems: 500 }
+                member_ids: { type: array, items: { type: string, format: uuid } }
                 reason: { $ref: '#/components/schemas/Reason' }
       responses:
         '201':
@@ -4851,7 +4848,7 @@ paths:
               type: object
               required: [user_ids, reason]
               properties:
-                user_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+                user_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
                 reason: { $ref: '#/components/schemas/Reason' }
       responses:
         '200':
@@ -6211,7 +6208,7 @@ paths:
               required: [body]
               properties:
                 body: { type: string, minLength: 1, maxLength: 4000 }
-                mention_user_ids: { type: array, maxItems: 20, items: { type: string, format: uuid } }
+                mention_user_ids: { type: array, items: { type: string, format: uuid } }
                 parent_id: { type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).' }
                 cell_key: { type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the task this comment is about.' }
       responses:
@@ -6499,7 +6496,7 @@ paths:
               type: object
               required: [file_names]
               properties:
-                file_names: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 255 } }
+                file_names: { type: array, minItems: 1, items: { type: string, maxLength: 255 } }
       responses:
         '200':
           description: One entry per file name, in order.
@@ -6766,7 +6763,7 @@ paths:
               required: [columns]
               additionalProperties: false
               properties:
-                columns: { type: array, maxItems: 300, items: { type: string, maxLength: 40 } }
+                columns: { type: array, items: { type: string, maxLength: 40 } }
       responses:
         '204': { description: Saved. }
         '401': { $ref: '#/components/responses/Unauthorized' }
@@ -7015,7 +7012,6 @@ paths:
                 items:
                   type: array
                   minItems: 1
-                  maxItems: 200
                   items: { $ref: '#/components/schemas/VersionedRef' }
                 note: { type: string, maxLength: 2000 }
                 via: { description: 'Default bulk; a board drag of several cards sends drag.', $ref: '#/components/schemas/WorkflowVia' }
@@ -8276,7 +8272,7 @@ paths:
       tags: [audit]
       operationId: exportAuditLog
       summary: Export the filtered Audit Log as CSV (job; the export is itself audited)
-      description: Needs the `export` grant on `audit` (or a System Admin) and the reader rules of `GET /audit-log`, which also limit the rows. **At most 100 000 rows per file (Q170, 0.12.3).** A filter that matches more answers 422 `too_many_rows` with `row_count` and `max_rows` (audited as `audit_log.export_refused`); narrow the filters or export the period in parts. Nothing is ever cut; when the rows grew above the cap between the start and the run, the job fails with `too_many_rows`. The job (kind `audit_export`) is polled with `GET /jobs/{job_id}`; when done, `result` holds `export_id`, `row_count`, `size_bytes`, `expires_at` (7 days) and `download_path`. Audit rows `audit_log.export_start`, `audit_log.export_done` (with `row_count`; above the alert threshold it raises `large_export`) and `audit_log.export_download`.
+      description: Needs the `export` grant on `audit` (or a System Admin) and the reader rules of `GET /audit-log`, which also limit the rows. **No limit on the rows of a file (owner rule 2026-12-09, 0.15.9585; it was 100 000 rows with a 422 `too_many_rows`).** Every row that matches is exported, nothing is cut. The job (kind `audit_export`) is polled with `GET /jobs/{job_id}`; when done, `result` holds `export_id`, `row_count`, `size_bytes`, `expires_at` (7 days) and `download_path`. Audit rows `audit_log.export_start`, `audit_log.export_done` (with `row_count`; above the alert threshold it raises `large_export`) and `audit_log.export_download`.
       parameters:
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
@@ -11022,7 +11018,6 @@ paths:
                   enabled: {type: boolean}
                   registers:
                     type: array
-                    maxItems: 40
                     items:
                       type: object
                       required: [register_key, field, lead_days]
@@ -11804,7 +11799,7 @@ paths:
               properties:
                 enabled: {type: boolean}
                 row_cap: {type: integer, minimum: 100, maximum: 5000}
-                owner_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                owner_ids: {type: array, items: {type: string, format: uuid}}
                 reason: {type: string, minLength: 3, maxLength: 900}
       responses:
         '200':
@@ -12070,7 +12065,6 @@ paths:
                 reason: {type: string, minLength: 3, maxLength: 1000}
                 factors:
                   type: array
-                  maxItems: 20
                   items:
                     type: object
                     required: [code, label_en, label_ar, measure, good, bad, weight, party_types, enabled]
@@ -13694,7 +13688,6 @@ paths:
                 parts:
                   type: array
                   minItems: 1
-                  maxItems: 64
                   items: {$ref: '#/components/schemas/DataResetPartCode'}
                   description: '0.15.71. The parts to reset (codes of `DataResetState.plan.parts`). Absent: everything as before (every project part, no identity part). The database adds the dependent parts; unknown codes are 422 `validation_failed` (`/parts`, `unknown_part`).'
                 require_backup: {type: boolean, default: true, description: '0.15.72. True (the default, as before): the run needs a successful database backup within `backup_max_age_hours`. False: the run skips only that check; the deleted data cannot be restored from a backup. Bound into `scope_hash`; never changes after the request.'}
@@ -16616,8 +16609,7 @@ paths:
       operationId: getFileLimits
       summary: The files and exports limits (0.15.2771)
       description: |
-        0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25), `media_export_max_items` (10 to 5000, default 1000), `presence_minutes` (1 to 60, default 5) and
-        `finance_scan_max_rows` (50 to 5000, default 200). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
+        0.15.2771. The setting `files.limits`: `company_file_max_mb` (1 to 200, default 25) and `presence_minutes` (1 to 60, default 5). The media export item count and the finance scan row count were volume limits and are removed (0.15.9585). `ranges` repeats the default and range of each key. `environment` lists the import limits the server reads from its environment
         (numbers only, read-only: a change needs the installer and a restart). `version` is 0 until the first save and moves on every save (the ETag). Reads need `admin.settings` view.
       responses:
         '200':
@@ -16861,7 +16853,7 @@ paths:
               additionalProperties: false
               required: [procurement_entity_ids]
               properties:
-                procurement_entity_ids: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: 'The `entity_id` of each Procurement record (scope HLC).' }
+                procurement_entity_ids: { type: array, items: { type: string, format: uuid }, description: 'The `entity_id` of each Procurement record (scope HLC).' }
       responses:
         '200':
           description: The record, with its `purchase_requests`.
@@ -21933,7 +21925,7 @@ paths:
       tags: [templates]
       operationId: getImportLimits
       summary: The size and row limits a template upload is checked against
-      description: '0.15.895 (N-038): `max_bytes` is the largest accepted file, `max_rows` the most data rows (the setting `import.max_rows`). Any signed-in person may read them; the upload itself still needs `import` on `templates`.'
+      description: '0.15.895 (N-038): `max_bytes` is the largest accepted file. 0.15.9585: there is no row limit any more, so `max_rows` is gone from the answer. Any signed-in person may read it; the upload itself still needs `import` on `templates`.'
       responses:
         '200':
           description: Limits.
@@ -21941,10 +21933,9 @@ paths:
             application/json:
               schema:
                 type: object
-                required: [max_bytes, max_rows]
+                required: [max_bytes]
                 properties:
                   max_bytes: {type: integer}
-                  max_rows: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
   /import-batches/{batch_id}:
     parameters:
@@ -25298,7 +25289,7 @@ paths:
                     type: object
                     required: [max, active]
                     properties:
-                      max: {type: integer, description: The setting registers.custom_max.}
+                      max: {type: [integer, 'null'], description: 'Always null since 0.15.9585: there is no limit on the number of custom registers.'}
                       active: {type: integer}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
@@ -25307,7 +25298,7 @@ paths:
       operationId: createCustomRegister
       x-step-up: true
       summary: Create a custom register (disabled until it has columns and is enabled)
-      description: 0.15.533. The key is generated from the English name (`custom_` and letters). Fails when the limit registers.custom_max is reached.
+      description: 0.15.533. The key is generated from the English name (`custom_` and letters). There is no limit on the number of custom registers (0.15.9585).
       x-db-path: admin_register_create
       requestBody:
         required: true
@@ -25731,7 +25722,7 @@ paths:
               additionalProperties: false
               properties:
                 body: {type: string, minLength: 1, maxLength: 4000}
-                mention_user_ids: {type: array, maxItems: 20, items: {type: string, format: uuid}}
+                mention_user_ids: {type: array, items: {type: string, format: uuid}}
                 parent_id: {type: string, format: uuid, description: '0.15.833. The first comment of the thread this one answers (a reply cannot be answered).'}
                 cell_key: {type: string, minLength: 1, maxLength: 80, description: '0.15.833. The field of the record this comment is about.'}
       responses:
@@ -27001,7 +26992,6 @@ paths:
                 points:
                   type: array
                   minItems: 1
-                  maxItems: 120
                   items: {$ref: '#/components/schemas/ManualPlanPoint'}
                 target_date: {type: string, format: date}
                 start_date: {type: string, format: date, description: 'Only with target_date, before it.'}
@@ -27337,7 +27327,6 @@ paths:
                 screen_key: {$ref: '#/components/schemas/SavedViewScreenKey'}
                 items:
                   type: array
-                  maxItems: 50
                   items:
                     type: object
                     additionalProperties: false
@@ -29453,7 +29442,7 @@ components:
       name: q
       in: query
       required: false
-      description: '0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. At most 1000 distinct codes: 422 `validation_failed` with `too_many_codes` at `/q`. The caller''s regions and row security still apply; the answer carries `search` for a list.'
+      description: '0.15.68 (W8 item 5). The search box of a site-data list. One token: contains, ignoring case, on the Site ID, the Site Owner ID and the name (and the other text columns the list names). Two or more tokens separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel): a pasted list, each token matches the Site ID or the Site Owner ID exactly, ignoring case, one row per site, duplicates ignored. Any number of distinct codes (0.15.9585). The caller''s regions and row security still apply; the answer carries `search` for a list.'
       schema: { type: string, maxLength: 40000 }
     SlaColourFilter:
       name: sla_colour
@@ -29992,7 +29981,6 @@ components:
         reason: {type: string, minLength: 3, maxLength: 1000}
         rows:
           type: array
-          maxItems: 60
           items:
             type: object
             required: [register_key, link_field, target_field, source_field]
@@ -30125,7 +30113,7 @@ components:
         - {type: string, maxLength: 2000}
         - {type: number}
         - {type: boolean}
-        - {type: array, maxItems: 100, items: {type: string, maxLength: 200}}
+        - {type: array, items: {type: string, maxLength: 200}}
         - {type: 'null'}
     RecordTemplate:
       type: object
@@ -30154,8 +30142,8 @@ components:
       properties:
         type: {type: string, enum: [h1, h2, p, quote, ul, ol, check]}
         text: {type: string, maxLength: 5000}
-        items: {type: array, maxItems: 100, items: {type: string, maxLength: 5000}}
-        done: {type: array, maxItems: 100, items: {type: boolean}}
+        items: {type: array, items: {type: string, maxLength: 5000}}
+        done: {type: array, items: {type: boolean}}
     WikiPage:
       type: object
       required: [id, parent_id, team, title, slug, body, body_text, owner, last_verified_at, verified_by, reverify_days, verification_state, due_at, version, created_by, created_at, updated_at, sites]
@@ -30166,7 +30154,7 @@ components:
         team: {type: string, minLength: 1, maxLength: 60}
         title: {type: string, minLength: 1, maxLength: 120}
         slug: {type: string}
-        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+        body: {type: array, items: {$ref: '#/components/schemas/WikiBlock'}}
         body_text: {type: string}
         owner: {type: ['null', object], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
         last_verified_at: {type: [string, 'null'], format: date-time}
@@ -30227,9 +30215,9 @@ components:
         team: {type: string, minLength: 1, maxLength: 60}
         title: {type: string, minLength: 1, maxLength: 120}
         slug: {type: [string, 'null'], pattern: '^[a-z0-9]+(-[a-z0-9]+)*$'}
-        body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
+        body: {type: array, items: {$ref: '#/components/schemas/WikiBlock'}}
         owner_id: {type: [string, 'null'], format: uuid}
-        site_ids: {type: array, maxItems: 200, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
+        site_ids: {type: array, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
@@ -30384,8 +30372,8 @@ components:
           type: object
           additionalProperties: false
           properties:
-            parts: { type: array, maxItems: 40, items: { type: string } }
-            regions: { type: array, minItems: 1, maxItems: 99, items: { type: integer, minimum: 1, maximum: 99 } }
+            parts: { type: array, items: { type: string } }
+            regions: { type: array, minItems: 1, items: { type: integer, minimum: 1, maximum: 99 } }
             view: { type: object, description: '0.15.584. One register or Master view, the body `view` of POST /exports/master (checked when the export starts).' }
             pack: { type: string, enum: [weekly], description: '0.15.861. The executive weekly pack. Alone: not with parts, view or regions (422).' }
             format: { type: string, enum: [xlsx, pdf], description: '0.15.861. File form of the weekly pack (default xlsx); needs pack.' }
@@ -30520,7 +30508,6 @@ components:
       properties:
         schedules:
           type: array
-          maxItems: 100
           items: {$ref: '#/components/schemas/PmScheduleInput'}
     PmSchedule:
       allOf:
@@ -30828,8 +30815,8 @@ components:
       additionalProperties: false
       required: [hidden, order, default_columns, zip_limit]
       properties:
-        hidden: {type: array, items: {type: string}, maxItems: 500}
-        order: {type: array, items: {type: string}, maxItems: 500}
+        hidden: {type: array, items: {type: string}}
+        order: {type: array, items: {type: string}}
         default_columns:
           type: array
           minItems: 1
@@ -31133,7 +31120,6 @@ components:
         not_convertible: { type: integer, minimum: 0 }
         samples:
           type: array
-          maxItems: 50
           items:
             type: object
             additionalProperties: false
@@ -31285,7 +31271,7 @@ components:
       additionalProperties: false
       required: [ids]
       properties:
-        ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, minLength: 1, maxLength: 40 } }
+        ids: { type: array, minItems: 1, items: { type: string, minLength: 1, maxLength: 40 } }
     SiteIdLookupResult:
       type: object
       additionalProperties: false
@@ -31600,7 +31586,7 @@ components:
       properties:
         pasted: { type: integer, minimum: 0, maximum: 1000 }
         found: { type: integer, minimum: 0, maximum: 1000 }
-        not_found: { type: array, maxItems: 1000, items: { type: string } }
+        not_found: { type: array, items: { type: string } }
     PageInfo:
       type: object
       required: [limit, next_cursor]
@@ -32368,8 +32354,8 @@ components:
       required: [user_ids, role_ids, defaults, reason]
       description: Cartesian product of users and roles. By role = 1 role, N users. By person = N roles, 1 user. Missing defaults come from the role definition.
       properties:
-        user_ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
-        role_ids: { type: array, minItems: 1, maxItems: 50, items: { type: string, format: uuid } }
+        user_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
+        role_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
         defaults:
           allOf:
             - $ref: '#/components/schemas/AssignmentPatch'
@@ -32594,7 +32580,7 @@ components:
       properties:
         locked: { type: boolean }
         reason: { type: string, minLength: 3, maxLength: 2000 }
-        site_ids: { type: array, minItems: 1, maxItems: 5000, items: { type: string, format: uuid } }
+        site_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
         master_run_id: { type: string, format: uuid }
         import_batch_id: { type: string, format: uuid }
     SiteWorkflowLocksResult:
@@ -33651,7 +33637,7 @@ components:
       type: object
       description: Either explicit site ids or a filter. Only sites on another version are considered.
       properties:
-        site_ids: { type: array, maxItems: 1000, items: { type: string, format: uuid } }
+        site_ids: { type: array, items: { type: string, format: uuid } }
         filter:
           type: object
           properties:
@@ -33821,7 +33807,7 @@ components:
         max_working_days: { type: integer, minimum: 0, maximum: 365, description: 'Limit. Above it the task is late.' }
         start_event: { $ref: '#/components/schemas/SlaStartEvent' }
         calendar_code: { type: string, description: 'A calendar of `GET /settings/calendars` (weekend days and holidays).' }
-        overrides: { type: array, maxItems: 47, items: { $ref: '#/components/schemas/SlaRuleOverride' } }
+        overrides: { type: array, items: { $ref: '#/components/schemas/SlaRuleOverride' } }
         end_event: { oneOf: [{ $ref: '#/components/schemas/SlaEndEvent' }, { type: 'null' }], description: '0.12.0 (Q13, Q136). Null = the actual date of the task. Omitted in a PATCH = kept as it is in the draft. An unknown value is 422 `unknown_end_event`.' }
         pending_confirmation: { type: boolean, description: '0.12.0 (Q135). An inherited value waiting for the owner''s confirmation. Omitted in a PATCH = kept as it is in the draft.' }
     SlaEndEvent:
@@ -33921,7 +33907,7 @@ components:
       required: [reason, rules]
       properties:
         reason: { $ref: '#/components/schemas/Reason' }
-        rules: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/ScenarioRule' }, description: 'The whole active list (id, version and created_at are ignored). Errors: `unknown_task_code`, `invalid`, `required`, `duplicate`.' }
+        rules: { type: array, items: { $ref: '#/components/schemas/ScenarioRule' }, description: 'The whole active list (id, version and created_at are ignored). Errors: `unknown_task_code`, `invalid`, `required`, `duplicate`.' }
     ScopeConflict:
       type: object
       required: [task_code, scenario, flag_expr, message]
@@ -34032,7 +34018,7 @@ components:
       required: [reason, rules]
       properties:
         reason: { $ref: '#/components/schemas/Reason' }
-        rules: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/components/schemas/SlaTaskRule' }, description: 'Each item replaces the whole rule of its `task_code`.' }
+        rules: { type: array, minItems: 1, items: { $ref: '#/components/schemas/SlaTaskRule' }, description: 'Each item replaces the whole rule of its `task_code`.' }
     SlaRuleSetPublish:
       type: object
       additionalProperties: false
@@ -34069,7 +34055,6 @@ components:
               changed: { type: integer }
         samples:
           type: array
-          maxItems: 20
           items:
             type: object
             required: [task_id, site_code, task_code, due_date_before, due_date_after]
@@ -34110,7 +34095,7 @@ components:
       required: [reason, activities]
       properties:
         reason: { $ref: '#/components/schemas/Reason' }
-        activities: { type: array, minItems: 1, maxItems: 50, items: { $ref: '#/components/schemas/WeightActivityInput' } }
+        activities: { type: array, minItems: 1, items: { $ref: '#/components/schemas/WeightActivityInput' } }
     WeightSetPublish:
       type: object
       additionalProperties: false
@@ -34337,10 +34322,10 @@ components:
       additionalProperties: false
       properties:
         all: { type: boolean, default: false }
-        user_ids: { type: array, maxItems: 500, items: { type: string, format: uuid } }
-        group_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
-        role_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
-        department_ids: { type: array, maxItems: 100, items: { type: string, format: uuid } }
+        user_ids: { type: array, items: { type: string, format: uuid } }
+        group_ids: { type: array, items: { type: string, format: uuid } }
+        role_ids: { type: array, items: { type: string, format: uuid } }
+        department_ids: { type: array, items: { type: string, format: uuid } }
     AnnouncementInput:
       type: object
       additionalProperties: false
@@ -34505,10 +34490,10 @@ components:
         permission_level: { $ref: '#/components/schemas/PermissionLevel' }
         team: { $ref: '#/components/schemas/TeamKind' }
         all_regions: { type: boolean, default: false }
-        region_ids: { type: array, maxItems: 99, items: { $ref: '#/components/schemas/RegionId' }, description: 'Used when all_regions is false.' }
+        region_ids: { type: array, items: { $ref: '#/components/schemas/RegionId' }, description: 'Used when all_regions is false.' }
         all_modules: { type: boolean, default: false }
-        module_keys: { type: array, maxItems: 100, items: { $ref: '#/components/schemas/ModuleKey' }, description: 'Used when all_modules is false.' }
-        profile_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+        module_keys: { type: array, items: { $ref: '#/components/schemas/ModuleKey' }, description: 'Used when all_modules is false.' }
+        profile_ids: { type: array, items: { type: string, format: uuid } }
         valid_from: { type: [string, 'null'], format: date-time }
         valid_to: { type: [string, 'null'], format: date-time }
     UserInvitationCreate:
@@ -34520,10 +34505,10 @@ components:
         display_name: { type: string, minLength: 1, maxLength: 200 }
         employee_id: { type: [string, 'null'], pattern: '^[0-9]{4}$' }
         phone: { type: [string, 'null'], pattern: '^\+[1-9][0-9]{7,14}$' }
-        assignments: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/UserInvitationAssignment' } }
+        assignments: { type: array, items: { $ref: '#/components/schemas/UserInvitationAssignment' } }
         department_id: { type: [string, 'null'], format: uuid }
         manager_id: { type: [string, 'null'], format: uuid }
-        group_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+        group_ids: { type: array, items: { type: string, format: uuid } }
         require_two_factor: { type: boolean, default: false }
         reason: { $ref: '#/components/schemas/Reason' }
     UserInvitation:
@@ -34568,7 +34553,7 @@ components:
         register_key: { type: string, description: 'A register with a triage queue (issues, change_control).' }
         site_id: { type: string, format: uuid }
         record_type: { type: [string, 'null'], maxLength: 40 }
-        field_codes: { type: array, minItems: 1, maxItems: 20, items: { type: string }, description: 'The asked fields, in this order.' }
+        field_codes: { type: array, minItems: 1, items: { type: string }, description: 'The asked fields, in this order.' }
         fixed: { type: object, additionalProperties: { type: [string, number, boolean] }, description: Preset values of other fields; `@today` in a date field. }
         intro_en: { type: [string, 'null'], maxLength: 600 }
         intro_ar: { type: [string, 'null'], maxLength: 600 }
@@ -34583,7 +34568,7 @@ components:
       properties:
         name: { type: string, minLength: 1, maxLength: 80 }
         record_type: { type: [string, 'null'], maxLength: 40 }
-        field_codes: { type: array, minItems: 1, maxItems: 20, items: { type: string } }
+        field_codes: { type: array, minItems: 1, items: { type: string } }
         fixed: { type: object, additionalProperties: { type: [string, number, boolean] } }
         intro_en: { type: [string, 'null'], maxLength: 600 }
         intro_ar: { type: [string, 'null'], maxLength: 600 }
@@ -35417,7 +35402,7 @@ components:
       required: [changes, reason]
       additionalProperties: false
       properties:
-        changes: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/TemplateMappingChange' } }
+        changes: { type: array, minItems: 1, items: { $ref: '#/components/schemas/TemplateMappingChange' } }
         reason: { type: string, maxLength: 500 }
         dry_run: { type: boolean, default: false }
     TemplateMappingResult:
@@ -35583,7 +35568,6 @@ components:
         exempt: { type: boolean, default: false, description: '0.12.9: true = the order needs no team (seed: HLC); a named team is still checked (Q144).' }
         allowed:
           type: array
-          maxItems: 30
           description: 'The specialization codes whose teams may take an order of this scope (a label or alias is accepted on input). Empty with no group = no team is accepted.'
           items: { type: string, minLength: 1, maxLength: 60 }
         allowed_groups:
@@ -35603,7 +35587,7 @@ components:
         label_ar: { type: [string, 'null'], maxLength: 60 }
         group: { anyOf: [{ $ref: '#/components/schemas/SpecializationGroup' }, { type: 'null' }], description: 'Kept for older clients: the first of `groups`, or null. On input `groups` wins when both are sent.' }
         groups: { type: array, maxItems: 2, uniqueItems: true, items: { $ref: '#/components/schemas/SpecializationGroup' }, description: '0.13.0 (Q292): the functional groups of the specialization (CW, TE, both, or none). A scope that allows a group accepts every active specialization of it.' }
-        aliases: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Other names (an old Master value, a spelling) that resolve to this code.' }
+        aliases: { type: array, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Other names (an old Master value, a spelling) that resolve to this code.' }
         is_active: { type: boolean, readOnly: true, description: 'false = not a column any more (kept, never deleted).' }
     TeamScopeMatchInput:
       type: object
@@ -35611,16 +35595,13 @@ components:
       properties:
         specializations:
           type: array
-          maxItems: 30
           description: '0.12.9: the active columns, in order: catalogue codes (or a label or alias of one); a new name becomes a new code; a code that is not listed is deactivated. CW and TE are groups, not columns.'
           items: { type: string, minLength: 1, maxLength: 60 }
         scopes:
           type: array
-          maxItems: 60
           items: { $ref: '#/components/schemas/TeamScopeMatchRow' }
         catalogue:
           type: array
-          maxItems: 60
           description: '0.12.9, optional: labels, group and aliases of listed codes.'
           items: { $ref: '#/components/schemas/TeamSpecialization' }
     TeamScopeMatch:
@@ -35641,10 +35622,10 @@ components:
       required: [safety_cert_lead_days, recipient_roles, cw_delivery_scopes, internal_team_types, closed_order_statuses]
       properties:
         safety_cert_lead_days: { type: integer, minimum: 0, maximum: 365, description: 'D145b: days before the safety certificate expiry at which the team lead and Procurement are alerted (default 30). Information only.' }
-        recipient_roles: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Role codes whose holders get the certificate and mismatch alerts ("Procurement"; default PROC_TEAM). Nobody: the System Admins.' }
-        cw_delivery_scopes: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle).' }
-        internal_team_types: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House).' }
-        closed_order_statuses: { type: array, maxItems: 30, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q145: the order statuses that end an order (default Closed, Cancelled, Completed).' }
+        recipient_roles: { type: array, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Role codes whose holders get the certificate and mismatch alerts ("Procurement"; default PROC_TEAM). Nobody: the System Admins.' }
+        cw_delivery_scopes: { type: array, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q147: the order scopes of the CW Delivery Model (default CW, Tower Erection, Site Adaption, CW Dismantle).' }
+        internal_team_types: { type: array, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q147: the Team Type values of an internal (Sham) team for an In-House order (default Internal, In-House).' }
+        closed_order_statuses: { type: array, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Q145: the order statuses that end an order (default Closed, Cancelled, Completed).' }
     CompanyDocumentType:
       type: object
       required: [code, label_en, label_ar, required_for, lead_days, has_expiry, is_active]
@@ -35735,7 +35716,6 @@ components:
         reason: {type: string, minLength: 3, maxLength: 1000}
         types:
           type: array
-          maxItems: 60
           items:
             type: object
             required: [code, label_en]
@@ -35781,7 +35761,6 @@ components:
         reason: {type: string, minLength: 3, maxLength: 1000}
         items:
           type: array
-          maxItems: 40
           items:
             type: object
             required: [code, label_en]
@@ -35814,7 +35793,7 @@ components:
       type: object
       required: [party_ids, item, status]
       properties:
-        party_ids: {type: array, minItems: 1, maxItems: 200, items: {type: string, format: uuid}}
+        party_ids: {type: array, minItems: 1, items: {type: string, format: uuid}}
         item: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}
         status: {type: string, enum: [not_started, in_progress, approved]}
         note: {type: [string, 'null'], maxLength: 1000}
@@ -35934,7 +35913,7 @@ components:
       required: [currency, lines]
       properties:
         currency: { type: string, pattern: '^[A-Z]{3}$' }
-        lines: { type: array, maxItems: 500, items: {$ref: '#/components/schemas/FinanceBudgetLine'} }
+        lines: { type: array, items: {$ref: '#/components/schemas/FinanceBudgetLine'} }
     FinanceBudgetsSetting:
       type: object
       required: [budgets, version, can_edit]
@@ -36581,7 +36560,7 @@ components:
       description: '0.15.1502: the registers open for offline entry in Field mode (Settings > Screens > Field mode). Empty by default.'
       additionalProperties: false
       properties:
-        keys: { type: array, maxItems: 20, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
+        keys: { type: array, items: { type: string, pattern: '^[a-z0-9_]{2,40}$' } }
     UiRowQuick:
       type: object
       description: '0.15.1068: 0.15.1068: hover quick actions on a list row and key C for a new row (Settings > Screens > Interface).'
@@ -36634,7 +36613,7 @@ components:
         snag_severity: { type: string }
         snag_scope: { type: string, enum: [CW, TE] }
         gate_requires_pass: { type: boolean }
-        gate_codes: { type: array, maxItems: 20, items: { type: string } }
+        gate_codes: { type: array, items: { type: string } }
         pass_rate_in_report: { type: boolean }
         pass_rate_amber: { type: integer, minimum: 0, maximum: 100 }
         pass_rate_red: { type: integer, minimum: 0, maximum: 100 }
@@ -37316,8 +37295,8 @@ components:
       additionalProperties: false
       description: '0.15.265. Narrows the chosen register parts to the entities that match every given key.'
       properties:
-        regions: {type: array, maxItems: 50, items: {type: integer, minimum: 1}, description: 'Region ids (any of).'}
-        batches: {type: array, maxItems: 50, items: {type: string, format: uuid}, description: 'Import batch ids (any of): the record came from the batch directly or through a row.'}
+        regions: {type: array, items: {type: integer, minimum: 1}, description: 'Region ids (any of).'}
+        batches: {type: array, items: {type: string, format: uuid}, description: 'Import batch ids (any of): the record came from the batch directly or through a row.'}
         from: {type: string, format: date, description: 'First-created day, inclusive (Africa/Tripoli).'}
         to: {type: string, format: date, description: 'First-created day, inclusive (Africa/Tripoli).'}
         version: {type: integer, readOnly: true}
@@ -37565,7 +37544,7 @@ components:
         in_filter: { type: boolean }
         in_template: { type: boolean }
         in_export: { type: boolean }
-        import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
+        import_aliases: { type: array, items: { type: string, maxLength: 200 }, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         default_value: { description: '0.15.154. Prefilled on a new record (null or absent = none).' }
         prefill_from_last: { type: boolean, description: '0.15.731 (B3). On a new record the form prefills the column from the latest record of the chosen site (absent = no); never applied by the server.' }
         warn_duplicates: { type: boolean, description: '0.15.8005 (C3-19). The form and the record warn when another current record of the register holds the same value (absent = no); warn only.' }
@@ -37638,7 +37617,7 @@ components:
         in_filter: { type: boolean }
         in_template: { type: boolean }
         in_export: { type: boolean }
-        import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
+        import_aliases: { type: array, items: { type: string, maxLength: 200 }, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         reason: { $ref: '#/components/schemas/Reason' }
     RegisterColumnPatch:
       type: object
@@ -37661,7 +37640,7 @@ components:
         in_filter: { type: boolean }
         in_template: { type: boolean }
         in_export: { type: boolean }
-        import_aliases: { type: array, items: { type: string, maxLength: 200 }, maxItems: 20, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
+        import_aliases: { type: array, items: { type: string, maxLength: 200 }, description: '0.15.520 (migration 0640). Other names of the column that the data upload accepts as its header (sorted, distinct). In a patch the list replaces the old one.' }
         reason: { $ref: '#/components/schemas/Reason' }
     RegisterColumnResult:
       type: object
@@ -37882,7 +37861,7 @@ components:
         code: { type: string, minLength: 1, maxLength: 80 }
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        aliases: { type: array, maxItems: 20, items: { type: string } }
+        aliases: { type: array, items: { type: string } }
         groups: { type: array, maxItems: 10, items: { type: string } }
         sort_order: { type: integer, minimum: 0 }
         is_active: { type: boolean }
@@ -37897,7 +37876,7 @@ components:
       properties:
         label_en: { type: string }
         label_ar: { type: [string, 'null'] }
-        aliases: { type: array, maxItems: 20, items: { type: string } }
+        aliases: { type: array, items: { type: string } }
         groups: { type: array, maxItems: 10, items: { type: string } }
         sort_order: { type: integer, minimum: 0 }
         is_active: { type: boolean }
@@ -38213,7 +38192,7 @@ components:
       properties:
         site_id: {type: string, format: uuid}
         task_id: {type: [string, 'null'], format: uuid, description: 'The origin plan step; null for an ad-hoc request from a plan row or the site page.'}
-        engineer_user_ids: {type: array, items: {type: string, format: uuid}, minItems: 1, maxItems: 20, description: 'The first is the lead and carries the booking; every engineer carries an individual advance.'}
+        engineer_user_ids: {type: array, items: {type: string, format: uuid}, minItems: 1, description: 'The first is the lead and carries the booking; every engineer carries an individual advance.'}
         from_date: {type: string, format: date}
         to_date: {type: string, format: date}
         vehicle: {type: boolean}
@@ -38566,7 +38545,6 @@ components:
         values:
           type: array
           minItems: 1
-          maxItems: 500
           items:
             oneOf:
             - { type: string, maxLength: 200 }
@@ -38592,7 +38570,7 @@ components:
       required: [action, reason]
       properties:
         action: { type: string, enum: [accept, reject] }
-        ids: { type: array, minItems: 1, maxItems: 500, items: { type: string, format: uuid } }
+        ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
         target: { type: string, maxLength: 120 }
         batch: { type: string, maxLength: 80 }
         reason: { type: string, minLength: 3, maxLength: 500 }
@@ -38683,7 +38661,7 @@ components:
       required: [kind, values]
       properties:
         kind: { type: string, enum: [site, contractor, user] }
-        values: { type: array, minItems: 1, maxItems: 50, items: { type: string, maxLength: 200 } }
+        values: { type: array, minItems: 1, items: { type: string, maxLength: 200 } }
     ImportsMatchTest:
       type: object
       required: [thresholds, results]
@@ -38756,7 +38734,6 @@ components:
         icon: { type: [string, 'null'], pattern: '^[a-zA-Z][a-zA-Z0-9]{0,39}$', description: 'A concept of the web icon set (lib/icons.ts), or none.' }
         children:
           type: array
-          maxItems: 200
           items: { type: string, description: 'A screen key of the catalogue.' }
     NavHeading:
       type: object
@@ -38770,7 +38747,6 @@ components:
         icon: { type: [string, 'null'], pattern: '^[a-zA-Z][a-zA-Z0-9]{0,39}$' }
         children:
           type: array
-          maxItems: 200
           items:
             oneOf:
               - { type: string, description: 'A screen key of the catalogue.' }
@@ -38801,10 +38777,10 @@ components:
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
       additionalProperties: false
       properties:
-        hidden: { type: array, maxItems: 200, items: { type: string, pattern: '^[a-z0-9_.]{1,60}$' } }
-        order: { type: array, maxItems: 200, items: { type: string, pattern: '^[a-z0-9_.]{1,60}$' } }
+        hidden: { type: array, items: { type: string, pattern: '^[a-z0-9_.]{1,60}$' } }
+        order: { type: array, items: { type: string, pattern: '^[a-z0-9_.]{1,60}$' } }
         badge_style: { type: string, enum: [full, dot, none] }
-        pins: { type: array, maxItems: 20, items: { type: string, pattern: '^[a-z0-9_.]{1,60}$' } }
+        pins: { type: array, items: { type: string, pattern: '^[a-z0-9_.]{1,60}$' } }
         mode: { type: string, enum: [pinned, autohide], description: '0.15.370 (0527): pinned (the menu stays open, the default) or autohide (a rail that opens on hover, focus or Ctrl+B).' }
     UiPrefsSelf:
       allOf:
@@ -39000,9 +38976,9 @@ components:
         enabled: { type: boolean }
         snag_photos: { type: boolean }
         document_kinds: { type: array, maxItems: 5, items: { type: string, enum: [photo, scanned_document, email, report, excel_template] } }
-        register_keys: { type: array, maxItems: 60, items: { type: string }, description: 'Empty: every register.' }
+        register_keys: { type: array, items: { type: string }, description: 'Empty: every register.' }
         include_site_documents: { type: boolean, description: 'Task and site slots (no register).' }
-        exclude_doc_codes: { type: array, maxItems: 100, items: { type: string } }
+        exclude_doc_codes: { type: array, items: { type: string } }
         image_only: { type: boolean }
         show_withdrawn: { type: boolean, description: 'Whether withdrawn and rejected items can be listed (they are never deleted).' }
         page_size: { type: integer, minimum: 12, maximum: 200 }
@@ -39027,9 +39003,9 @@ components:
             enabled: { type: boolean }
             snag_photos: { type: boolean }
             document_kinds: { type: array, maxItems: 5, items: { type: string } }
-            register_keys: { type: array, maxItems: 60, items: { type: string } }
+            register_keys: { type: array, items: { type: string } }
             include_site_documents: { type: boolean }
-            exclude_doc_codes: { type: array, maxItems: 100, items: { type: string } }
+            exclude_doc_codes: { type: array, items: { type: string } }
             image_only: { type: boolean }
             show_withdrawn: { type: boolean }
             page_size: { type: integer }
@@ -39047,7 +39023,6 @@ components:
         items:
           type: array
           minItems: 1
-          maxItems: 1000
           items:
             type: object
             required: [kind, id]
@@ -39167,7 +39142,7 @@ components:
         panorama: { type: boolean }
         panorama_min_ratio: { type: number, minimum: 1.5, maximum: 4 }
         panorama_min_width_px: { type: integer, minimum: 1000, maximum: 30000 }
-        drone_makes: { type: array, maxItems: 20, items: { type: string } }
+        drone_makes: { type: array, items: { type: string } }
         reason: { type: string, minLength: 3, maxLength: 1000 }
     MediaGeoSettings:
       type: object
@@ -39217,7 +39192,7 @@ components:
         label_ar: { type: string, maxLength: 80 }
         type: { type: string, enum: [text, longtext, number, yesno, choice] }
         required: { type: boolean }
-        options: { type: array, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'The choices of a `choice` field (2 to 20); empty for the other types.' }
+        options: { type: array, items: { type: string, minLength: 1, maxLength: 60 }, description: 'The choices of a `choice` field (2 to 20); empty for the other types.' }
     FieldFormKind:
       type: object
       required: [code, name_en, name_ar, enabled, signature, fields]
@@ -39227,13 +39202,13 @@ components:
         name_ar: { type: string, maxLength: 80 }
         enabled: { type: boolean }
         signature: { type: boolean, description: 'The form is signed on the screen.' }
-        fields: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/FieldFormField' } }
+        fields: { type: array, items: { $ref: '#/components/schemas/FieldFormField' } }
     FieldForms:
       type: object
       description: '0.15.1496. Setting `field.forms` (migration 1496).'
       required: [forms, version, can_edit]
       properties:
-        forms: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/FieldFormKind' } }
+        forms: { type: array, items: { $ref: '#/components/schemas/FieldFormKind' } }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -39244,7 +39219,7 @@ components:
         - type: object
           required: [forms]
           properties:
-            forms: { type: array, maxItems: 20, items: { $ref: '#/components/schemas/FieldFormKind' } }
+            forms: { type: array, items: { $ref: '#/components/schemas/FieldFormKind' } }
     FieldFormSubmit:
       type: object
       required: [client_id, form_code, answers, captured_at]
@@ -39283,7 +39258,7 @@ components:
         region_id: { $ref: '#/components/schemas/RegionId' }
         name: { type: string, minLength: 1, maxLength: 80 }
         size: { type: integer, minimum: 1, maximum: 200, description: People in the crew. }
-        skills: { type: array, maxItems: 30, items: { type: string }, description: Codes from the skills list. }
+        skills: { type: array, items: { type: string }, description: Codes from the skills list. }
     CapacityEffort:
       type: object
       required: [task_code, skill, person_days]
@@ -39296,9 +39271,9 @@ components:
       description: '0.15.595. Setting `capacity.plan` (migration 0666).'
       required: [skills, crews, efforts, days_per_week, utilization_pct, horizon_weeks, version, can_edit]
       properties:
-        skills: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/CapacitySkill' } }
-        crews: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/CapacityCrew' } }
-        efforts: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/CapacityEffort' } }
+        skills: { type: array, items: { $ref: '#/components/schemas/CapacitySkill' } }
+        crews: { type: array, items: { $ref: '#/components/schemas/CapacityCrew' } }
+        efforts: { type: array, items: { $ref: '#/components/schemas/CapacityEffort' } }
         days_per_week: { type: integer, minimum: 1, maximum: 7 }
         utilization_pct: { type: integer, minimum: 10, maximum: 100 }
         horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
@@ -39312,9 +39287,9 @@ components:
         - type: object
           required: [skills, crews, efforts, days_per_week, utilization_pct, horizon_weeks]
           properties:
-            skills: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/CapacitySkill' } }
-            crews: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/CapacityCrew' } }
-            efforts: { type: array, maxItems: 500, items: { $ref: '#/components/schemas/CapacityEffort' } }
+            skills: { type: array, items: { $ref: '#/components/schemas/CapacitySkill' } }
+            crews: { type: array, items: { $ref: '#/components/schemas/CapacityCrew' } }
+            efforts: { type: array, items: { $ref: '#/components/schemas/CapacityEffort' } }
             days_per_week: { type: integer, minimum: 1, maximum: 7 }
             utilization_pct: { type: integer, minimum: 10, maximum: 100 }
             horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
@@ -39535,7 +39510,7 @@ components:
         - type: object
           required: [allowed_role_ids]
           properties:
-            allowed_role_ids: { type: array, maxItems: 200, items: { type: string, format: uuid }, description: Every id must be an active role. }
+            allowed_role_ids: { type: array, items: { type: string, format: uuid }, description: Every id must be an active role. }
     SecurityLocks:
       type: object
       description: '0.15.190. The admin lock keys (setting `security.locks`, migration 0290).'
@@ -39642,7 +39617,7 @@ components:
           properties:
             enabled: { type: boolean }
             token: { type: [string, 'null'], maxLength: 200, description: 'null keeps the token in force; a value replaces it (16+ characters while enabled).' }
-            allowlist: { type: array, items: { type: string }, maxItems: 100, description: 'Full addresses or @domain entries.' }
+            allowlist: { type: array, items: { type: string }, description: 'Full addresses or @domain entries.' }
             require_auth_results: { type: boolean }
     EmailInDrafts:
       type: object
@@ -39952,13 +39927,11 @@ components:
         previous_entity_id: {type: [string, 'null'], format: uuid}
     FileLimitsInput:
       type: object
-      required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+      required: [company_file_max_mb, presence_minutes]
       additionalProperties: false
       properties:
         company_file_max_mb: {type: integer, minimum: 1, maximum: 200}
-        media_export_max_items: {type: integer, minimum: 10, maximum: 5000}
         presence_minutes: {type: integer, minimum: 1, maximum: 60}
-        finance_scan_max_rows: {type: integer, minimum: 50, maximum: 5000}
     FileLimitRange:
       type: object
       required: [default, min, max]
@@ -39984,12 +39957,10 @@ components:
           updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
           ranges:
             type: object
-            required: [company_file_max_mb, media_export_max_items, presence_minutes, finance_scan_max_rows]
+            required: [company_file_max_mb, presence_minutes]
             properties:
               company_file_max_mb: {$ref: '#/components/schemas/FileLimitRange'}
-              media_export_max_items: {$ref: '#/components/schemas/FileLimitRange'}
               presence_minutes: {$ref: '#/components/schemas/FileLimitRange'}
-              finance_scan_max_rows: {$ref: '#/components/schemas/FileLimitRange'}
           environment:
             type: array
             items: {$ref: '#/components/schemas/FileLimitEnvironment'}
@@ -39998,7 +39969,7 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
+        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
         group: { type: string, enum: [sessions, rows, exports, media] }
         unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch] }
         default: { type: integer }
@@ -40053,7 +40024,6 @@ components:
         headings:
           type: array
           minItems: 1
-          maxItems: 30
           items: { $ref: '#/components/schemas/NavHeading' }
     NavLayoutSetting:
       type: object
@@ -40116,7 +40086,6 @@ components:
           properties:
             kinds:
               type: array
-              maxItems: 100
               uniqueItems: true
               items: { type: string, minLength: 2, maxLength: 60, pattern: '^[a-z][a-z0-9_]*$' }
               description: 'Notification kinds that are also mailed to the person. An empty list keeps every notification in-app.'
@@ -40147,7 +40116,6 @@ components:
       properties:
         jobs:
           type: array
-          maxItems: 100
           items:
             type: object
             required: [code, is_active]
@@ -40176,7 +40144,7 @@ components:
       properties:
         enabled: { type: boolean }
         mode: { type: string, enum: [internal_only, internal_external] }
-        internal_domains: { type: array, maxItems: 50, items: { type: string } }
+        internal_domains: { type: array, items: { type: string } }
         kinds:
           type: object
           additionalProperties:
@@ -40725,9 +40693,9 @@ components:
       required: [order, hidden]
       additionalProperties: false
       properties:
-        order: { type: array, maxItems: 60, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Card codes in display order.' }
-        hidden: { type: array, maxItems: 60, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Card codes this tab does not show.' }
-        half: { type: array, maxItems: 60, items: { type: string, minLength: 1, maxLength: 60 }, description: '0.15.1365 (DB-R): the cards shown at half width by default (absent or empty = every card full width). Catalogue codes, none twice.' }
+        order: { type: array, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Card codes in display order.' }
+        hidden: { type: array, items: { type: string, minLength: 1, maxLength: 60 }, description: 'Card codes this tab does not show.' }
+        half: { type: array, items: { type: string, minLength: 1, maxLength: 60 }, description: '0.15.1365 (DB-R): the cards shown at half width by default (absent or empty = every card full width). Catalogue codes, none twice.' }
         sections: { type: object, maxProperties: 20, additionalProperties: { type: string, minLength: 1, maxLength: 60 }, description: '0.15.1365 (DB-R): a heading shown above a card by default, by card code (at most 20).' }
     GoalInput:
       type: object
@@ -40749,7 +40717,6 @@ components:
       properties:
         goals:
           type: array
-          maxItems: 50
           items: {$ref: '#/components/schemas/GoalInput'}
     Goals:
       type: object
@@ -40912,8 +40879,8 @@ components:
           scan_status: {type: string, enum: [scan_pending, scan_pass, scan_fail]}
           scan_result: {type: [string, 'null'], maxLength: 1000}
           scanned_at: {type: [string, 'null'], format: date-time}
-          depends_on: {type: [array, 'null'], items: {type: string}, maxItems: 50}
-          conflicts: {type: [array, 'null'], items: {type: string}, maxItems: 50}
+          depends_on: {type: [array, 'null'], items: {type: string}}
+          conflicts: {type: [array, 'null'], items: {type: string}}
           settings_snapshot: {type: [object, 'null'], additionalProperties: true, description: '0.15.5073. Settings keys and values a rollback to this release restores (update only).'}
     MarketplaceRelease:
       type: object
@@ -40977,7 +40944,7 @@ components:
         target: {type: string, minLength: 5, maxLength: 500}
         secret: {type: string, minLength: 16, maxLength: 200, description: 'Webhook only. Write-only. Not used by `chat`: its `target` is the Slack or Teams incoming-webhook URL (host hooks.slack.com, *.webhook.office.com, *.logic.azure.com or *.environment.api.powerplatform.com); on an edit, the masked value returned by the list keeps the saved URL.'}
         events: {type: array, minItems: 1, items: {type: string}}
-        registers: {type: array, maxItems: 100, items: {type: string}, description: '0.15.860. Existing register keys; empty or absent means every register.'}
+        registers: {type: array, items: {type: string}, description: '0.15.860. Existing register keys; empty or absent means every register.'}
         active: {type: boolean, default: true}
     OutboundDelivery:
       type: object
@@ -41115,7 +41082,7 @@ components:
       required: [items]
       additionalProperties: false
       properties:
-        items: { type: array, maxItems: 30, items: { $ref: '#/components/schemas/CustomWidget' } }
+        items: { type: array, items: { $ref: '#/components/schemas/CustomWidget' } }
     CustomWidgets:
       description: '0.15.594. The setting dashboard.custom_widgets.'
       type: object
@@ -41167,8 +41134,8 @@ components:
       required: [cw, te]
       additionalProperties: false
       properties:
-        cw: { type: array, minItems: 1, maxItems: 30, uniqueItems: true, items: { type: string, pattern: '^[A-Z][0-9]{1,3}$' }, description: 'Activity codes the CW tab counts.' }
-        te: { type: array, minItems: 1, maxItems: 30, uniqueItems: true, items: { type: string, pattern: '^[A-Z][0-9]{1,3}$' }, description: 'Activity codes the TE tab counts.' }
+        cw: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: '^[A-Z][0-9]{1,3}$' }, description: 'Activity codes the CW tab counts.' }
+        te: { type: array, minItems: 1, uniqueItems: true, items: { type: string, pattern: '^[A-Z][0-9]{1,3}$' }, description: 'Activity codes the TE tab counts.' }
     TabActivities:
       description: '0.15.1220. The setting dashboard.tab_activities (default CW = A2, A4; TE = A5, A6, A7).'
       allOf:
@@ -41361,7 +41328,7 @@ components:
             oneOf:
             - {type: number}
             - {type: boolean}
-            - {type: array, maxItems: 200, items: {oneOf: [{type: number}, {type: string, maxLength: 200}]}}
+            - {type: array, items: {oneOf: [{type: number}, {type: string, maxLength: 200}]}}
     SystemValueItem:
       type: object
       required: [key, kind, value, default, is_set]
@@ -41392,7 +41359,6 @@ components:
       properties:
         rows:
           type: array
-          maxItems: 200
           items:
             type: object
             required: [contractor, scope, months]
@@ -41677,7 +41643,7 @@ components:
       type: object
       required: [rules]
       properties:
-        rules: { type: array, maxItems: 60, items: { $ref: '#/components/schemas/DeriveRule' } }
+        rules: { type: array, items: { $ref: '#/components/schemas/DeriveRule' } }
     DeriveRules:
       description: '0.15.260. Seed: the GECOL and HLC contractor from Procurement (the rules that were hard-coded).'
       allOf:
@@ -41712,7 +41678,7 @@ components:
         chains:
           type: array
           maxItems: 10
-          items: { type: array, minItems: 2, maxItems: 20, items: { type: string, minLength: 1, maxLength: 60 }, description: 'GECOL date field codes in their expected order.' }
+          items: { type: array, minItems: 2, items: { type: string, minLength: 1, maxLength: 60 }, description: 'GECOL date field codes in their expected order.' }
         billing_after: { type: [string, 'null'], description: 'The GECOL date field the billing conversion follows (the contract event), or null.' }
     GecolOrderWarnings:
       description: '0.12.11 (Q151). Seed: enabled false; chains [request_date, survey_date, layout_received, layout_approved] and [installation_finish, aat_acceptance_date, power_on_date]; billing_after null.'
@@ -41905,7 +41871,7 @@ components:
         site_id: { type: string, format: uuid }
         stage_code: { type: string }
         doc_code: { type: string }
-        file_ids: { type: array, minItems: 1, maxItems: 5000, items: { type: string, format: uuid } }
+        file_ids: { type: array, minItems: 1, items: { type: string, format: uuid } }
         slot_status: { type: string, enum: [uploaded, in_review, approved, rejected] }
         include_superseded: { type: boolean, default: false }
         pack: { type: string, enum: [acceptance], description: '0.15.472 (phase 4). The consolidated site acceptance pack: needs `site_id` and no other filter (422 `/pack` `pack_scope`); carries the approved current files of the PAC, FAC and HOTO document types, one folder per document type, with `INDEX.txt` (English and Arabic) and `manifest.csv`. Same job, same rights, same export lock.' }
@@ -42327,7 +42293,7 @@ components:
         qty_approved: { type: [number, 'null'], exclusiveMinimum: 0, description: 'DN form: Qty Approved, not below the dispatched quantity.' }
         condition: { type: [string, 'null'], enum: [Good, Faulty, Damaged, null], description: 'RN form: the condition of the returned item.' }
         serials: { type: array, items: { type: string }, description: 'One serial per unit for a serial-tracked item on PL, DN and RN lines.' }
-        lots: { type: array, minItems: 1, maxItems: 200, items: { $ref: '#/components/schemas/StockMovementLot' }, description: '0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`).' }
+        lots: { type: array, minItems: 1, items: { $ref: '#/components/schemas/StockMovementLot' }, description: '0.15.3822: optional lots of a PL, OPEN or DN line, only while the option `warehouse.lots` is on (422 `lots_off` otherwise). They add up to at most `qty`; the rest stays unlotted. A DN names only lots a posted receipt brought, and not more than the lot holds (422 `insufficient_lot`).' }
     StockMovementLot:
       type: object
       description: '0.15.3822. One lot of a movement line.'
@@ -42406,7 +42372,6 @@ components:
         lines:
           type: array
           minItems: 1
-          maxItems: 500
           items:
             type: object
             additionalProperties: false
@@ -42414,7 +42379,7 @@ components:
             properties:
               item_id: { type: string, format: uuid }
               qty: { type: number, exclusiveMinimum: 0, description: 'At most the quantity in quarantine that is not already in a pending exit (422 insufficient_stock).' }
-              serials: { type: array, maxItems: 5000, items: { type: string }, description: 'A serial-tracked item names one serial per unit, each in quarantine (status Returned) and in no other pending exit. Other items name none.' }
+              serials: { type: array, items: { type: string }, description: 'A serial-tracked item names one serial per unit, each in quarantine (status Returned) and in no other pending exit. Other items name none.' }
     StockMovementInput:
       type: object
       required: [record_type, lines]
@@ -42428,7 +42393,7 @@ components:
         reason: { type: string, description: 'A return note needs a reason before it is submitted (Faulty or Damaged, Relocation, Cancellation, Other, Dismantle).' }
         remark: { type: string }
         procurement_order_id: { type: string, description: '0.15.91. PL and OPEN only: the entity id of an approved, active Procurement order (see GET /registers/warehouse/order-options). PR No., PO / WO No. and the contractor are then derived from it.' }
-        lines: { type: array, minItems: 1, maxItems: 500, items: { $ref: '#/components/schemas/StockMovementLine' } }
+        lines: { type: array, minItems: 1, items: { $ref: '#/components/schemas/StockMovementLine' } }
     AsBuiltItemFields:
       type: object
       properties:
@@ -42515,7 +42480,6 @@ components:
             items:
               type: array
               minItems: 1
-              maxItems: 30
               description: The whole list in display order. A code in the catalogue cannot be left out (deactivate it).
               items:
                 type: object
@@ -43351,7 +43315,7 @@ components:
         severity: { $ref: '#/components/schemas/AlertSeverityMap' }
         mandatory_severity: { type: object, readOnly: true, additionalProperties: { $ref: '#/components/schemas/AlertSeverity' }, description: 'The rules whose severity is fixed (always critical).' }
         email_min_severity: { allOf: [{ $ref: '#/components/schemas/AlertSeverity' }], description: 'Alerts from this severity up are mailed to every active System Admin (default low; 0.12.3, Q167).' }
-        trusted_networks: { type: array, maxItems: 50, items: { type: string, examples: ['10.20.0.0/16'] }, description: 'Internal ranges (CIDR) that soften a new-address alert by one level; the other rules are unchanged (0.12.3, Q168).' }
+        trusted_networks: { type: array, items: { type: string, examples: ['10.20.0.0/16'] }, description: 'Internal ranges (CIDR) that soften a new-address alert by one level; the other rules are unchanged (0.12.3, Q168).' }
         version: { type: integer }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
@@ -43367,7 +43331,7 @@ components:
         new_ip: { type: boolean }
         severity: { $ref: '#/components/schemas/AlertSeverityMap' }
         email_min_severity: { $ref: '#/components/schemas/AlertSeverity' }
-        trusted_networks: { type: array, maxItems: 50, items: { type: string, maxLength: 64 } }
+        trusted_networks: { type: array, items: { type: string, maxLength: 64 } }
     ActivityReport:
       type: object
       required: [month, users, sensitive]
@@ -43453,7 +43417,6 @@ components:
         op: {type: string, enum: [and, or]}
         items:
           type: array
-          maxItems: 20
           items:
             oneOf:
             - {$ref: '#/components/schemas/FilterCondition'}
@@ -43464,7 +43427,7 @@ components:
       required: [op, items]
       properties:
         op: {type: string, enum: [and, or]}
-        items: {type: array, maxItems: 20, items: {$ref: '#/components/schemas/FilterCondition'}}
+        items: {type: array, items: {$ref: '#/components/schemas/FilterCondition'}}
     FilterRelativeDate:
       type: object
       additionalProperties: false
@@ -43490,7 +43453,7 @@ components:
         value:
           oneOf:
           - {$ref: '#/components/schemas/FilterValue'}
-          - {type: array, maxItems: 100, items: {$ref: '#/components/schemas/FilterValue'}}
+          - {type: array, items: {$ref: '#/components/schemas/FilterValue'}}
           - {type: 'null'}
     FilterOperator:
       type: string
@@ -43561,8 +43524,8 @@ components:
       additionalProperties: false
       description: 'Column control of the screen: order, hidden columns, widths in px and density. Hiding a column never changes a permission.'
       properties:
-        order: {type: array, maxItems: 200, items: {type: string, maxLength: 100}}
-        hidden: {type: array, maxItems: 200, items: {type: string, maxLength: 100}}
+        order: {type: array, items: {type: string, maxLength: 100}}
+        hidden: {type: array, items: {type: string, maxLength: 100}}
         width: {type: object, additionalProperties: {type: integer, minimum: 40, maximum: 1000}}
         density: {type: string, enum: [comfortable, normal, compact], description: '0.15.68 adds `normal` (the middle density of the Display menu).'}
         display:
@@ -43579,7 +43542,6 @@ components:
             rangeedit: { type: boolean }
         rules:
           type: array
-          maxItems: 20
           description: '0.15.590: the conditional formatting rules of the view (display only: a condition on one column and a colour for the cell or the row). A rule on a column the reader may not see is removed from what that reader gets and counted in `stripped_columns`.'
           items:
             type: object
@@ -43605,10 +43567,10 @@ components:
       description: 'Who else sees the view. Empty = private. Ids must be active roles, groups and users.'
       properties:
         everyone: {type: boolean}
-        role_ids: {type: array, maxItems: 100, items: {type: string, format: uuid}}
-        group_ids: {type: array, maxItems: 100, items: {type: string, format: uuid}}
-        user_ids: {type: array, maxItems: 100, items: {type: string, format: uuid}}
-        region_ids: {type: array, maxItems: 100, items: {type: integer, minimum: 1}, description: '0.15.31 (F3): regions. The view reaches every user whose own view right on the screen''s module covers the region (all regions = every region). A region-limited sharer names only their own regions (403 `action_forbidden`).'}
+        role_ids: {type: array, items: {type: string, format: uuid}}
+        group_ids: {type: array, items: {type: string, format: uuid}}
+        user_ids: {type: array, items: {type: string, format: uuid}}
+        region_ids: {type: array, items: {type: integer, minimum: 1}, description: '0.15.31 (F3): regions. The view reaches every user whose own view right on the screen''s module covers the region (all regions = every region). A region-limited sharer names only their own regions (403 `action_forbidden`).'}
     SavedViewInput:
       type: object
       additionalProperties: false
@@ -43759,9 +43721,9 @@ components:
       required: [order, hidden, version]
       additionalProperties: false
       properties:
-        order: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: "The shown cards, in display order."}
-        hidden: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: The hidden cards.}
-        half: {type: array, maxItems: 60, items: {type: string, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
+        order: {type: array, items: {type: string, maxLength: 60}, description: "The shown cards, in display order."}
+        hidden: {type: array, items: {type: string, maxLength: 60}, description: The hidden cards.}
+        half: {type: array, items: {type: string, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
         sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
         version: {type: integer, minimum: 1}
     UserDashboardLayouts:
@@ -43822,9 +43784,9 @@ components:
       required: [order, hidden, version]
       additionalProperties: false
       properties:
-        order: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
-        hidden: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
-        half: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
+        order: {type: array, items: {type: string, minLength: 1, maxLength: 60}}
+        hidden: {type: array, items: {type: string, minLength: 1, maxLength: 60}}
+        half: {type: array, items: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): the cards shown at half width; every other card is full width.'}
         sections: {type: object, maxProperties: 20, additionalProperties: {type: string, minLength: 1, maxLength: 60}, description: 'DB-R (0.15.1290): a heading shown above a card, by card code.'}
         version: {type: integer, minimum: 0, description: The version read with the layout; 0 for a tab not customised yet.}
     UserDashboardLayoutSaved:
@@ -43843,8 +43805,8 @@ components:
       required: [order, hidden]
       additionalProperties: false
       properties:
-        order: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
-        hidden: {type: array, maxItems: 60, items: {type: string, minLength: 1, maxLength: 60}}
+        order: {type: array, items: {type: string, minLength: 1, maxLength: 60}}
+        hidden: {type: array, items: {type: string, minLength: 1, maxLength: 60}}
     UserDashboardTemplateLayouts:
       type: object
       description: '0.15.585: the tab layouts of a template; a tab it omits keeps the global layout when applied.'
@@ -45112,7 +45074,6 @@ components:
               count: {type: integer}
         items:
           type: array
-          maxItems: 50
           description: The longest blocked first.
           items:
             type: object
@@ -45712,7 +45673,6 @@ components:
         reason: {type: string, minLength: 3, maxLength: 1000}
         rows:
           type: array
-          maxItems: 60
           items:
             type: object
             required: [register_key, task_code, date_field]

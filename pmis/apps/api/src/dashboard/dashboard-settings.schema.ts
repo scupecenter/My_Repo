@@ -4,10 +4,10 @@ import { z } from "zod";
 const code = z.string().min(1).max(60);
 const layout = z
   .object({
-    order: z.array(code).max(60),
-    hidden: z.array(code).max(60),
+    order: z.array(code),
+    hidden: z.array(code),
     // DB-R: the default width (half) and the heading above a card, for everyone without a layout of their own
-    half: z.array(code).max(60).optional(),
+    half: z.array(code).optional(),
     sections: z.record(code, z.string().min(1).max(60)).optional(),
   })
   .strict();

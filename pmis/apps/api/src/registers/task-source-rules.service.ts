@@ -15,9 +15,9 @@ const body = z.object({
   reason: z.string().trim().min(3).max(1000),
   rows: z.array(z.object({
     register_key: z.string().regex(/^[a-z][a-z_]{1,30}$/), task_code: z.string().trim().min(1).max(20), date_field: code,
-    data_eq: z.record(code, z.string().max(200)).optional(), data_in: z.record(code, z.array(z.string().max(200)).max(40)).optional(),
+    data_eq: z.record(code, z.string().max(200)).optional(), data_in: z.record(code, z.array(z.string().max(200))).optional(),
     sort_order: z.number().int().min(0).max(100000).optional(), is_active: z.boolean().optional(),
-  }).strict()).max(60),
+  }).strict()),
 }).strict();
 
 /**

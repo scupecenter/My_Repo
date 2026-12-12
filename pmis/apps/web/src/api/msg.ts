@@ -83,7 +83,7 @@ export function useMarkRead() {
 }
 
 // ------------------------------------------------------------------ announcements
-export const useAnnouncements = () => useQuery({ queryKey: ['announcements'], queryFn: () => api.get<Page<AnnouncementSummary>>('/announcements', { query: { limit: 200 } }).then((r) => r.items) });
+export const useAnnouncements = () => useQuery({ queryKey: ['announcements'], queryFn: () => api.getAll<Page<AnnouncementSummary>>('/announcements', { query: { limit: 200 } }).then((r) => r.items) });
 export const useAnnouncement = (id: string) => useQuery({ queryKey: ['announcement', id], queryFn: () => api.get<AnnouncementDetail>(`/announcements/${id}`) });
 export const useAnnouncementResponses = (id: string, decision: string) =>
   useInfiniteQuery({

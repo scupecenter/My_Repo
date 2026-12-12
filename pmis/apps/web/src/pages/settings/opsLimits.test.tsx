@@ -18,7 +18,8 @@ describe('Settings, Limits', () => {
     expect(screen.getByTestId('oplimits-session_idle_hours')).toHaveValue('8');
     expect(screen.getByTestId('oplimits-session_absolute_hours')).toHaveValue('12');
     expect(screen.getByTestId('oplimits-stepup_seconds')).toHaveValue('300');
-    expect(screen.getByTestId('oplimits-export_max_rows')).toHaveValue('100000');
+    // the export rate cap is gone (no volume limits)
+    expect(screen.queryByTestId('oplimits-rate_export_per_minute')).toBeNull();
     expect(screen.getByTestId('oplimits-save')).toBeDisabled();
     await u.clear(screen.getByTestId('oplimits-stepup_seconds'));
     await u.type(screen.getByTestId('oplimits-stepup_seconds'), '5');

@@ -12,12 +12,12 @@ import { DbService } from '../db/db.service';
 
 const code = z.string().regex(/^[a-z0-9_]{2,30}$/);
 const putBody = z.object({
-  skills: z.array(z.object({ code, name_en: z.string().trim().min(1).max(60), name_ar: z.string().trim().max(60) }).strict()).max(30),
+  skills: z.array(z.object({ code, name_en: z.string().trim().min(1).max(60), name_ar: z.string().trim().max(60) }).strict()),
   crews: z.array(z.object({
     id: z.string().trim().min(1).max(40), region_id: z.number().int().min(1).max(7), name: z.string().trim().min(1).max(80),
-    size: z.number().int().min(1).max(200), skills: z.array(code).max(30),
-  }).strict()).max(200),
-  efforts: z.array(z.object({ task_code: z.string().trim().min(1).max(60), skill: code, person_days: z.number().gt(0).max(365) }).strict()).max(500),
+    size: z.number().int().min(1).max(200), skills: z.array(code),
+  }).strict()),
+  efforts: z.array(z.object({ task_code: z.string().trim().min(1).max(60), skill: code, person_days: z.number().gt(0).max(365) }).strict()),
   days_per_week: z.number().int().min(1).max(7),
   utilization_pct: z.number().int().min(10).max(100),
   horizon_weeks: z.number().int().min(1).max(26),

@@ -50,7 +50,7 @@ describe('W8: the register list', () => {
     const plain = await t.entry.api.call('get', `${recPath('procurement')}?limit=1`);
     expect(plain.body.counts.total).toBe(res.body.counts.total);
     expect(plain.body.counts.filtered).toBe(plain.body.counts.total);
-    expect((await t.entry.api.call('get', `${recPath('procurement')}?q=${encodeURIComponent(Array.from({ length: 1001 }, (_, i) => `X${i}`).join(' '))}`)).status).toBe(422);
+    expect((await t.entry.api.call('get', `${recPath('procurement')}?q=${encodeURIComponent(Array.from({ length: 1001 }, (_, i) => `X${i}`).join(' '))}`)).status).toBe(200); // 9585: any pasted count works
   });
 });
 

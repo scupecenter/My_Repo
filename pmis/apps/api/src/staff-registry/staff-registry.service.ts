@@ -56,7 +56,7 @@ const assignee = z
     member_count: z.number().int().min(0).optional(),
   })
   .strict();
-const fieldVisibility = z.object({ default_visible: z.boolean(), allow: z.array(assignee).max(500), deny: z.array(assignee).max(500) }).strict();
+const fieldVisibility = z.object({ default_visible: z.boolean(), allow: z.array(assignee), deny: z.array(assignee) }).strict();
 const visibilityBody = z
   .object({
     fields: z
@@ -109,7 +109,7 @@ const patchBody = z
     main_role: z.string().trim().max(200).nullable().optional(),
     region: z.enum(['Tripoli', 'Middle', 'WM', 'Zawia', 'Benghazi', 'GM', 'Sebha', 'All']).optional(),
     notes: z.string().trim().max(2000).nullable().optional(),
-    hidden_fields: z.array(field).max(2).optional(),
+    hidden_fields: z.array(field).optional(),
     reason,
   })
   .strict();

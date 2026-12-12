@@ -19,7 +19,7 @@ import { TaskViewService, UserRefDto } from '../workflow/task-view.service';
 import { DocumentsService } from '../documents/documents.service';
 import { ImportJobsService } from './import-jobs.service';
 import { DATA_SHEET, LISTS_SHEET, MASTER_INFO_PREFILLED, STREAM_INFO_PREFILLED, TPL_SHEET, TemplatesService, TplColumn, TplCompat, TplPart } from './templates.service';
-import { UploadedFile, importMaxRows } from './upload.interceptor';
+import { UploadedFile } from './upload.interceptor';
 import { explainUnreadable, guardXlsx, normalizeSpreadsheetPrefixes } from './xlsx-guard';
 
 export type RejectReason =
@@ -40,7 +40,7 @@ const decisionBody = z
   .object({
     action: z.enum(['review', 'approve', 'reject', 'discard', 'admin_approve']),
     scope: z.enum(['all', 'rows']),
-    rows: z.array(z.object({ row_id: z.guid(), decision: z.enum(['approved', 'rejected']), note: z.string().max(1000).optional() }).strict()).max(2000).optional(),
+    rows: z.array(z.object({ row_id: z.guid(), decision: z.enum(['approved', 'rejected']), note: z.string().max(1000).optional() }).strict()).optional(),
     note: z.string().max(2000).optional(),
   })
   .strict();
@@ -280,17 +280,14 @@ export class ImportService {
     }
 
     // 5. the rows (values only; a formula is refused)
-    const max = importMaxRows();
+    // no row-count limit (the size in bytes is checked by the upload itself)
     const rows: (ParsedRow | ParsedStreamRow)[] = [];
-    let tooMany = false;
     ws.eachRow({ includeEmpty: false }, (row, n) => {
-      if (n === 1 || tooMany) return;
+      if (n === 1) return;
       const parsed = current.kind === 'stream' ? this.parseStreamRow(row, n, cols, ws.name, (i) => i + 1) : this.parseRow(row, n, cols);
       if (!parsed) return;
-      if (rows.length >= max) { tooMany = true; return; }
       rows.push(parsed);
     });
-    if (tooMany) return this.reject(auth, requestId, 'size_or_rows_exceeded', `The file has more than ${max} rows. Split it.`, { ...ctx, max_rows: max });
     if (rows.length === 0) throw problems.validation([{ path: '/file', code: 'empty', message: 'The file has no data rows.' }]);
     // a column removed since the file was made is ignored (the summary of the batch says so); a new column stays empty
     for (const r of older?.removed_columns ?? []) for (const x of rows) { delete (x as ParsedRow).data?.[r.key]; delete (x as ParsedRow).custom?.[r.key]; }
@@ -451,7 +448,6 @@ export class ImportService {
     if (claimed !== undefined && claimed !== issued.header_checksum) {
       return this.reject(auth, requestId, 'checksum_mismatch', 'The header rows of the file were changed. Use the template as it was issued.', ctx);
     }
-    const max = importMaxRows();
     const warnings: UploadWarning[] = [];
     const staged: { sheet: string; header_checksum: string; rows: unknown[] }[] = [];
     const helper = new Set([TPL_SHEET, LISTS_SHEET, 'Instructions', 'Columns', 'Structure']);
@@ -480,17 +476,14 @@ export class ImportService {
       const colAt = (i: number): number | undefined => byName.get((part.columns[i] as TplColumn).header);
       const ignored = new Map<string, number>();
       const rows: unknown[] = [];
-      let tooMany = false;
       ws.eachRow({ includeEmpty: false }, (row, n) => {
-        if (n === 1 || tooMany) return;
+        if (n === 1) return;
         const parsed = part.kind === 'master'
           ? this.parseStreamRow(row, n, part.columns, ws.name, colAt, { ignored, prefilled: MASTER_INFO_PREFILLED, countDerived: kv.get('prefilled') !== 'yes' })
           : this.parseRow(row, n, part.columns, colAt, ws.name);
         if (!parsed) return;
-        if (rows.length >= max) { tooMany = true; return; }
         rows.push(parsed);
       });
-      if (tooMany) return this.reject(auth, requestId, 'size_or_rows_exceeded', `The sheet "${ws.name}" has more than ${max} rows. Split it.`, { ...ctx, max_rows: max, sheet: ws.name });
       for (const [h, count] of ignored) {
         const col = part.columns.find((c) => c.header === h);
         warnings.push({ code: 'column_not_owned', sheet: ws.name, column: h, count, message: `The column "${h}" is ${OWNER_TEXT[col?.owner ?? 'calc'] ?? 'not owned by Sham PMIS'}: ${count} value(s) ignored.` });
@@ -903,7 +896,7 @@ export class ImportService {
     const b = await this.getBatch(auth, id) as { template_id: string; register_key: string | null; entity: string | null; stream: string | null };
     const rows = await this.db.tx.$queryRaw<ErrorReportRow[]>(Prisma.sql`
       SELECT r.sheet, r.row_no, r.row_key, r.site_code, r.record_type, r.payload, r.errors, r.task_code
-      FROM v_import_rows r WHERE r.batch_id = ${id}::uuid AND r.action = 'error' ORDER BY r.ord, r.row_no, r.id LIMIT 5000`);
+      FROM v_import_rows r WHERE r.batch_id = ${id}::uuid AND r.action = 'error' ORDER BY r.ord, r.row_no, r.id`);
     const errorsSheet = (wb: ExcelJS.Workbook) => {
       const ws = wb.addWorksheet('Errors', { properties: { tabColor: { argb: 'FFB3261E' } } });
       ws.addRow(['Row in the file', 'Sheet', 'Key', 'Site ID', 'Task', 'Column', 'Reason code', 'Reason']);

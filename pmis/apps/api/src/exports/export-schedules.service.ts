@@ -21,9 +21,9 @@ const itemSchema = z.object({
   day_of_month: z.number().int().min(1).max(28).optional(),
   // 0659: `view` is one register or Master view, the same body as POST /exports/master (checked again when the schedule starts)
   spec: z.object({
-    parts: z.array(z.string().max(60)).max(40).optional(),
+    parts: z.array(z.string().max(60)).optional(),
     regions: z.array(z.number().int().min(1).max(99)).min(1).max(7).optional(),
-    view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1).max(400), sort: z.string().max(100).optional() }).strict().optional(),
+    view: z.object({ source: z.string().max(60), filters: z.record(z.string(), z.unknown()), columns: z.array(z.string().max(80)).min(1), sort: z.string().max(100).optional() }).strict().optional(),
     // dashboard item 7: the executive weekly pack (xlsx or pdf); the schedule sends the same body as POST /exports/master
     pack: z.literal('weekly').optional(),
     format: z.enum(['xlsx', 'pdf']).optional(),

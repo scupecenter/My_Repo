@@ -7,7 +7,6 @@ import { uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { buildGroups, ENTITY_KINDS, regionAllows, unionRegions, type EntityKind, type RawRow, type Regions, type RelatedGroup } from './entity-related.rules';
 
-const ROW_CAP = 200;
 type Row = { grp: string; register_key: string | null; region_id: number | null; is_global: boolean | null; id: string; title: string | null; state: string | null; href: string | null };
 
 /**
@@ -44,7 +43,7 @@ export class EntityRelatedService {
     const groups = buildGroups(raw, (g, rk, region, glob) => {
       const m = rk ? (modOf.get(rk) ?? 'admin') : this.moduleOf(g);
       return regionAllows(have.get(m) ?? [], region, glob);
-    }, rows.length >= ROW_CAP);
+    }, false);
     return { kind: k, groups };
   }
 
@@ -124,7 +123,7 @@ export class EntityRelatedService {
     }
     const out: Row[] = [];
     for (const p of parts) {
-      const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM (${p}) q LIMIT ${ROW_CAP}`);
+      const rows = await this.db.tx.$queryRaw<Row[]>(Prisma.sql`SELECT * FROM (${p}) q`);
       out.push(...rows);
     }
     return out;

@@ -215,32 +215,20 @@ describe('Q168: severities, trusted networks, progressive limiting', () => {
   });
 });
 
-describe('Q170: an export above the cap is refused with the count, never cut', () => {
-  it('answers 422 too_many_rows with the count (audited), and a narrower export goes through', async () => {
+describe('Q170 (owner rule 2026-12-09): a log export has no row limit', () => {
+  it('starts an export of every row and a narrower one, both finish, nothing is refused', async () => {
     const { api, admin } = await adminApi(app, db);
-    const svc = app.get(LogsService);
-    svc.exportMaxRows = 3;
-    try {
-      const big = await api.call('post', '/audit-log/exports', {});
-      expect(big.status).toBe(422);
-      expect(big.body.code).toBe('too_many_rows');
-      expect(big.body.max_rows).toBe(3);
-      expect(big.body.row_count).toBeGreaterThan(3);
-      const refused = await lastAudit('audit_log.export_refused');
-      expect(refused.actor_id).toBe(admin.id);
-      expect(refused.after.matching_rows).toBe(big.body.row_count);
-      const sec = await api.call('post', '/security-log/exports', {});
-      expect(sec.status).toBe(422);
-      expect(sec.body.code).toBe('too_many_rows');
-
-      const small = await api.call('post', '/audit-log/exports', { action: 'audit_log.export_refused', actor_id: admin.id });
-      expect(small.status).toBe(202);
-      const job = await waitJob(api, small.body.id);
-      expect(job.status).toBe('done');
-      expect(job.result.row_count).toBeLessThanOrEqual(3);
-    } finally {
-      svc.exportMaxRows = 100_000;
-    }
+    const big = await api.call('post', '/audit-log/exports', {});
+    expect(big.status).toBe(202);
+    const bigJob = await waitJob(api, big.body.id);
+    expect(bigJob.status).toBe('done');
+    expect(bigJob.result.row_count).toBeGreaterThan(3);
+    const sec = await api.call('post', '/security-log/exports', {});
+    expect(sec.status).toBe(202);
+    expect((await waitJob(api, sec.body.id)).status).toBe('done');
+    const small = await api.call('post', '/audit-log/exports', { action: 'audit_log.export_start', actor_id: admin.id });
+    expect(small.status).toBe(202);
+    expect((await waitJob(api, small.body.id)).status).toBe('done');
   });
 });
 

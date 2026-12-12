@@ -7,16 +7,16 @@ export const tabSchema = z.enum(["pmo", "cw", "te"]);
 /** `version` is the version read with the layout (0 for a tab the caller has not customised yet). */
 export const layoutSaveSchema = z
   .object({
-    order: z.array(code).max(60),
-    hidden: z.array(code).max(60),
-    half: z.array(code).max(60).default([]),
+    order: z.array(code),
+    hidden: z.array(code),
+    half: z.array(code).default([]),
     sections: z.record(code, z.string().trim().min(1).max(60)).default({}),
     version: z.number().int().min(0),
   })
   .strict();
 
 const tabLayout = z
-  .object({ order: z.array(code).max(60), hidden: z.array(code).max(60) })
+  .object({ order: z.array(code), hidden: z.array(code) })
   .strict();
 
 export const templateSaveSchema = z

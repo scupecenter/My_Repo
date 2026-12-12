@@ -36,7 +36,6 @@ export interface RegisterNote { sheet: string; ref: string; code: string; count:
 export interface RegisterSheets { parts: RegisterPart[]; skipped: RegisterSkip[]; notes: RegisterNote[] }
 
 /** Default row cap of a register sheet; the service passes the register_import.max_rows limit (Settings > Security > Limits). */
-export const REGISTER_MAX_ROWS = 5000;
 const BLANK_TOKENS = new Set(['n/a', 'na', 'pending', 'cancelled', 'canceled']);
 const PERSONAL_HEADER = /landlord|contact|phone|e-?mail/i;
 const OPEN_ENDED = new Set(['open-ended', 'open ended', 'openended']);
@@ -208,14 +207,14 @@ export const registerSheetNames = (maps: RegisterMap[]): string[] => [...new Set
  * a Site ID (Risk ID for the Risk Register) or a typed value in a mapped column: the database refuses on its row what it cannot read (no Site ID, an unknown
  * site, a value outside a list ...).
  */
-export function readRegisterSheets(wb: OoxmlWorkbook, maps: RegisterMap[], templates: Map<string, RegisterTemplate>, maxRows = REGISTER_MAX_ROWS): RegisterSheets {
+export function readRegisterSheets(wb: OoxmlWorkbook, maps: RegisterMap[], templates: Map<string, RegisterTemplate>): RegisterSheets {
   const out: RegisterSheets = { parts: [], skipped: [], notes: [] };
   for (const map of maps) {
     const skip = (reason: string, detail: string) => out.skipped.push({ sheet: map.master_sheet, kind: 'register', ref: map.register, reason, detail });
     const tpl = templates.get(map.template_id);
     if (!tpl) { skip('template_unknown_or_inactive', `The register template ${map.template_id} is not in use: the sheet was not read.`); continue; }
     if (!wb.sheetNames.includes(map.master_sheet)) { skip('sheet_missing', `The file has no sheet "${map.master_sheet}".`); continue; }
-    const sheet = wb.sheet(map.master_sheet, map.first_data_row + maxRows + 1, 400);
+    const sheet = wb.sheet(map.master_sheet);
     if (!sheet) { skip('sheet_unreadable', `The sheet "${map.master_sheet}" could not be read.`); continue; }
     const head = sheet.rows.get(map.header_row) ?? new Map<string, SheetCell>();
     const byHeader = new Map<string, string>();
@@ -249,14 +248,12 @@ export function readRegisterSheets(wb: OoxmlWorkbook, maps: RegisterMap[], templ
     const rows: RegisterRow[] = [];
     const noted = new Map<string, string[]>();
     const note = (code: string, cell: string) => { const l = noted.get(code) ?? []; l.push(cell); noted.set(code, l); };
-    let tooMany = false;
     for (const n of dataRows) {
       const cells = sheet.rows.get(n) as Map<string, SheetCell>;
       // a row counts when it has its key, or a value typed in a mapped column (a row of formulas only is the sheet's own layout)
       const siteRaw = cellValue(cells.get(site.src));
       const typed = plan.some((p) => p.src !== null && p !== site && cellValue(cells.get(p.src)) !== null && !cells.get(p.src)?.f);
       if (siteRaw === null && !typed) continue;
-      if (rows.length >= maxRows) { tooMany = true; break; }
       const row: RegisterRow = { row_no: n, sheet: map.master_sheet, data: {}, custom: {}, pre_errors: [] };
       for (const p of plan) {
         const addr = p.src ? `${p.src}${n}` : `${map.master_sheet}!${n}`;
@@ -292,7 +289,6 @@ export function readRegisterSheets(wb: OoxmlWorkbook, maps: RegisterMap[], templ
       }
       rows.push(row);
     }
-    if (tooMany) { skip('size_or_rows_exceeded', `The sheet "${map.master_sheet}" has more than ${maxRows} rows.`); continue; }
     for (const [code, cells] of noted) out.notes.push({ sheet: map.master_sheet, ref: map.register, code, count: cells.length, cells: cells.slice(0, NOTE_CELLS) });
     if (rows.length === 0) { skip('no_rows', `The sheet "${map.master_sheet}" has no data rows.`); continue; }
     out.parts.push({ register: map.register, template_id: map.template_id, sheet: map.master_sheet, rows });

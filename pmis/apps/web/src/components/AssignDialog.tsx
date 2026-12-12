@@ -42,8 +42,7 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
   const fresh = preview?.key === key ? preview.result : null;
   // Rows are created with the role's default profile unless one is picked; a role without a default and no pick would be refused row by row.
   const needsProfile = !profile && roleIds.some((id) => !roles.data?.find((r) => r.id === id)?.default_profile_id);
-  const tooMany = people.length > 500;
-  const bad = needsProfile || tooMany || !people.length || !roleIds.length || (reg !== 'all' && !reg.length) || (mods !== 'all' && !mods.length) || (mode === 'person' && people.length !== 1) || (mode === 'role' && roleIds.length !== 1);
+  const bad = needsProfile || !people.length || !roleIds.length || (reg !== 'all' && !reg.length) || (mods !== 'all' && !mods.length) || (mode === 'person' && people.length !== 1) || (mode === 'role' && roleIds.length !== 1);
   const run = (reason: string, dry: boolean) => assign.mutate(body(reason, dry), {
     onSuccess: (r) => {
       if (dry) return setPreview({ result: r, key });
@@ -116,7 +115,6 @@ export function AssignDialog({ open, onClose, initialPeople = [], initialMode = 
       <ScopePicker id="assign-regions" label={t('assign.regions')} options={(regions.data ?? []).map((r) => regionChoice(r, ar, t))} value={reg} onChange={setReg} />
       <ScopePicker id="assign-modules" label={t('assign.modules')} options={modules} value={mods} onChange={setMods} />
       {needsProfile && <p className="text-sm text-lateInk" role="alert" data-testid="assign-profile-needed">{t('assign.profile_needed')}</p>}
-      {tooMany && <p className="text-sm text-lateInk" role="alert" data-testid="assign-too-many">{t('assign.too_many_people')}</p>}
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn" data-testid="assign-preview" disabled={bad || assign.isPending} onClick={() => run('dry run', true)}>{t('assign.preview')}</button>
         {people.length > 1 && <span className="text-sm text-mute" data-testid="assign-people-count">{t('assign.people_n', { count: people.length })}</span>}

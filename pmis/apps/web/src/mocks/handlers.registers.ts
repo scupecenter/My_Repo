@@ -252,7 +252,6 @@ export const registerHandlers = [
     const u = new URL(request.url).searchParams;
     // W8 item 5 (0.15.64): one token = contains; a pasted list = each Site ID exactly, ignoring case
     const tokens = [...new Set((u.get('q') ?? '').split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean))];
-    if (tokens.length > 1000) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/q', code: 'too_many_codes' }] });
     const pasted = tokens.length > 1 ? tokens : null;
     const q = pasted ? '' : (u.get('q') ?? '').trim().toLowerCase(), region = u.get('region_id'), state = u.get('state'), type = u.get('record_type'), site = u.get('site_id'), triage = u.get('triage');
     const limit = Math.min(Number(u.get('limit') ?? 50), 200), start = Number(u.get('cursor') ?? 0);
@@ -521,7 +520,7 @@ export const registerHandlers = [
     ],
     totals: { site: { planned: 100000, actual: 82500, paid: 40000 }, party: { planned: 50000, actual: 61000, paid: 61000 } },
   })),
-  http.get(`${B}/import-batches/limits`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ max_bytes: 5 * 1024 * 1024, max_rows: 2000 }); }),
+  http.get(`${B}/import-batches/limits`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ max_bytes: 5 * 1024 * 1024 }); }),
   http.get(`${B}/import-batches`, ({ request }) => {
     const g = guard(); if (g) return g;
     const u = new URL(request.url).searchParams;

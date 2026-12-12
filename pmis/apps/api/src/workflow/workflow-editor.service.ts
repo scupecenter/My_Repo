@@ -40,14 +40,14 @@ const milestoneBody = z.object({
   custom: z.record(z.string(), z.unknown()).optional(), reason, confirm_master_impact: confirmImpact,
 }).strict().refine((b) => Object.keys(b).some((k) => !['reason', 'confirm_master_impact'].includes(k)), { message: 'send at least one field to change', path: ['name_en'] });
 const gateBody = z.object({
-  name_en: nameEn.optional(), name_ar: nameAr.optional(), conditions: z.array(condition).max(30).optional(),
+  name_en: nameEn.optional(), name_ar: nameAr.optional(), conditions: z.array(condition).optional(),
   sla_min_wd: z.number().int().min(0).optional(), sla_max_wd: z.number().int().min(0).optional(),
   custom: z.record(z.string(), z.unknown()).optional(), reason, confirm_master_impact: confirmImpact,
 }).strict().refine((b) => Object.keys(b).some((k) => !['reason', 'confirm_master_impact'].includes(k)), { message: 'send at least one field to change', path: ['name_en'] });
 const taskCreateBody = z.object({
   stage_code: code, code: z.string().trim().max(40), name_en: z.string().trim().max(400), name_ar: z.string().trim().max(400).nullable().optional(),
   counts_toward_milestone: z.boolean().optional(), has_documents: z.boolean().optional(), after_task_code: code.nullable().optional(),
-  predecessors: z.array(code).max(100).optional(), reason, confirm_master_impact: confirmImpact,
+  predecessors: z.array(code).optional(), reason, confirm_master_impact: confirmImpact,
 }).strict();
 const taskPatchBody = z.object({
   name_en: z.string().trim().max(400).optional(), name_ar: z.string().trim().max(400).nullable().optional(), counts_toward_milestone: z.boolean().optional(),
@@ -56,27 +56,27 @@ const taskPatchBody = z.object({
 const insertFields = {
   stage_code: code, code: z.string().trim().max(40), name_en: z.string().trim().max(400), name_ar: z.string().trim().max(400).nullable().optional(),
   counts_toward_milestone: z.boolean().optional(), has_documents: z.boolean().optional(), after_task_code: code.nullable().optional(),
-  predecessors: z.array(code).max(100).optional(), successors: z.array(code).max(100).optional(), remove_direct_links: z.boolean().optional(),
+  predecessors: z.array(code).optional(), successors: z.array(code).optional(), remove_direct_links: z.boolean().optional(),
 };
 const insertPreviewBody = z.object({
-  stage_code: code, predecessors: z.array(code).max(100).optional(), successors: z.array(code).max(100).optional(), remove_direct_links: z.boolean().optional(),
+  stage_code: code, predecessors: z.array(code).optional(), successors: z.array(code).optional(), remove_direct_links: z.boolean().optional(),
   counts_toward_milestone: z.boolean().optional(),
 }).strict();
 const taskInsertBody = z.object({ ...insertFields, add_to_open_sites: z.boolean().optional(), reason, confirm_master_impact: confirmImpact }).strict();
-const successorsBody = z.object({ successors: z.array(code).max(100), reason }).strict();
+const successorsBody = z.object({ successors: z.array(code), reason }).strict();
 const selection = z.object({
-  site_ids: z.array(uuidSchema).max(1000).optional(),
+  site_ids: z.array(uuidSchema).optional(),
   filter: z.object({ region_id: z.array(z.number().int()).optional(), from_version: z.number().int().optional(), overall_status: z.array(z.string()).optional() }).strict().optional(),
 }).strict();
 
 const structureBody = z.object({
-  milestones: z.array(z.object({ code, name_en: nameEn.optional(), name_ar: nameAr.optional(), is_active: z.boolean().optional(), counts_in_project_status: z.boolean().optional() }).strict()).max(60),
+  milestones: z.array(z.object({ code, name_en: nameEn.optional(), name_ar: nameAr.optional(), is_active: z.boolean().optional(), counts_in_project_status: z.boolean().optional() }).strict()),
   gates: z.array(z.object({
     code, name_en: nameEn.optional(), name_ar: nameAr.optional(), from_milestone: code.optional(), to_milestone: code.optional(), is_active: z.boolean().optional(),
-    conditions: z.array(condition).max(30).optional(),
+    conditions: z.array(condition).optional(),
     sla_min_wd: z.number().int().min(0).optional(), sla_max_wd: z.number().int().min(0).optional(),
-  }).strict()).max(80),
-  task_moves: z.array(z.object({ task_code: code, stage_code: code }).strict()).max(500).optional(),
+  }).strict()),
+  task_moves: z.array(z.object({ task_code: code, stage_code: code }).strict()).optional(),
   reason, confirm_master_impact: confirmImpact,
 }).strict();
 const migrateBody = z.object({ preview_hash: z.string().min(8).max(100), selection, reason, confirm_master_impact: confirmImpact }).strict();
@@ -85,8 +85,8 @@ const removeBody = z.object({ kind: z.enum(['task', 'milestone', 'gate']), code,
 const discardBody = z.object({ reason }).strict();
 const restoreBody = z.object({ reason }).strict();
 const deleteVersionBody = z.object({ reason, confirm_text: z.string().max(200) }).strict();
-const predecessorsBody = z.object({ predecessors: z.array(code).max(100), reason }).strict();
-const orderBody = z.object({ task_codes: z.array(code).max(500), reason }).strict();
+const predecessorsBody = z.object({ predecessors: z.array(code), reason }).strict();
+const orderBody = z.object({ task_codes: z.array(code), reason }).strict();
 type Json = Record<string, unknown>;
 
 /**

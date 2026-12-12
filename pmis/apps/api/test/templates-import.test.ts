@@ -265,16 +265,7 @@ describe('upload: rejections are logged and make no batch', () => {
     } finally {
       delete process.env.SHAM_IMPORT_MAX_BYTES;
     }
-    // too many rows
-    process.env.SHAM_IMPORT_MAX_ROWS = '2';
-    try {
-      const rows: CellMap[] = [1, 2, 3].map((i) => ({ [H.site]: `ZZ-${i}`, [H.pr]: `P${i}` }));
-      const three = await fillTemplate(dl.buffer, rows);
-      expect((await uploadFile(t.entry.api, three)).body).toMatchObject({ reason: 'size_or_rows_exceeded' });
-    } finally {
-      delete process.env.SHAM_IMPORT_MAX_ROWS;
-    }
-    // a formula is a cell error of its row; the rest of the file goes on
+    // 9585: no row cap on an upload; a formula is a cell error of its row; the rest of the file goes on
     const site = await makeSite(db, R, { prefix: 'TPL' });
     await db.query(`UPDATE sites SET scope_gecol_power = 'yes' WHERE id = $1`, [site.id]);
     const f = await fillTemplate(dl.buffer, [{ [H.site]: site.code, [H.pr]: { formula: '1+1', result: 2 } as unknown as ExcelJS.CellValue, [H.req]: day('2026-01-05') }]);

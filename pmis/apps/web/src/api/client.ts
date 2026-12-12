@@ -114,7 +114,25 @@ export async function request<T>(method: string, path: string, opts: RequestOpti
   throw new ApiError(res.status, problem);
 }
 
+/** Reads every page of a cursor list and returns one page-shaped result (items joined, the other fields of the first page kept). `limit` stays the page size only: nothing is cut off. */
+async function getAll<T>(p: string, o?: RequestOptions): Promise<T> {
+  let first: { items: unknown[]; page?: { next_cursor?: string | null } } | null = null;
+  const items: unknown[] = [];
+  const seen = new Set<string>();
+  let cursor: string | null | undefined;
+  for (;;) {
+    const r: { items: unknown[]; page?: { next_cursor?: string | null } } = await request('GET', p, { ...o, query: { ...(o?.query ?? {}), ...(cursor ? { cursor } : {}) } });
+    first ??= r;
+    items.push(...(r.items ?? []));
+    cursor = r.page?.next_cursor;
+    if (!cursor || seen.has(cursor) || !(r.items ?? []).length) break;
+    seen.add(cursor);
+  }
+  return { ...first, items, page: { ...(first?.page ?? {}), next_cursor: null } } as T;
+}
+
 export const api = {
+  getAll,
   get: <T>(p: string, o?: RequestOptions) => request<T>('GET', p, o),
   post: <T>(p: string, o?: RequestOptions) => request<T>('POST', p, o),
   patch: <T>(p: string, o?: RequestOptions) => request<T>('PATCH', p, o),

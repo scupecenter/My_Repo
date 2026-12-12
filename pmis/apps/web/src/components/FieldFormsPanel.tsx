@@ -101,7 +101,7 @@ export function FieldFormsPanel({ siteId, online, onQueue }: { siteId: string | 
       {siteId && online && sent.data && sent.data.length > 0 && (
         <div className="space-y-1 border-t border-line pt-2" data-testid="field-forms-sent">
           <h3 className="text-sm font-semibold">{t('field.forms_sent')}</h3>
-          {sent.data.slice(0, 20).map((s) => {
+          {sent.data.map((s) => {
             const k = (kinds.data?.forms ?? []).find((x) => x.code === s.form_code);
             return <p key={s.id} className="text-sm text-mute" data-testid="field-form-sent">{k ? name(k) : s.form_code}{s.signed && s.signer_name ? `, ${s.signer_name}` : ''} <span className="text-xs">{new Date(s.submitted_at).toLocaleString(ar ? 'ar-LY' : 'en-GB')}</span></p>;
           })}

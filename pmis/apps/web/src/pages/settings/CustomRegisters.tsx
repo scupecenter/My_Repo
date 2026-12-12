@@ -11,7 +11,7 @@ type Dlg = { k: 'create' } | { k: 'rename'; r: CustomRegister } | { k: 'enable';
 
 /**
  * Settings, custom registers (contract 0.15.533): the admin creates a register without code, adds its columns on the Register columns screen, enables it (menu entry,
- * template, permission module) and may hide it. Nothing is deleted. The permission grid, the matrix and the limit (registers.custom_max) are the ordinary ones.
+ * template, permission module) and may hide it. Nothing is deleted. The permission grid, the matrix and the matrix are the ordinary ones. There is no limit on the number of custom registers.
  */
 export function CustomRegisters() {
   const { t, i18n } = useTranslation();
@@ -37,7 +37,6 @@ export function CustomRegisters() {
   const run = async (fn: () => Promise<unknown>, ok: string) => { setErr(null); try { await fn(); toast(ok); close(); } catch (e) { setErr(errText(e, t)); } };
   const items = q.data?.items ?? [];
   const lim = q.data?.limit;
-  const atLimit = !!lim && lim.active >= lim.max;
   const label = (r: CustomRegister) => (i18n.language.startsWith('ar') && r.name_ar ? r.name_ar : r.name_en);
 
   return (
@@ -46,9 +45,9 @@ export function CustomRegisters() {
         <div>
           <h2 className="font-bold">{t('custreg.title')}</h2>
           <p className="text-sm text-mute">{t('custreg.note')}</p>
-          {lim && <p className="text-xs text-mute" data-testid="custreg-limit">{t('custreg.limit', { active: lim.active, max: lim.max })}</p>}
+          {lim && <p className="text-xs text-mute" data-testid="custreg-limit">{t('custreg.limit', { active: lim.active })}</p>}
         </div>
-        <button type="button" className="btn btn-accent" data-testid="custreg-new" disabled={atLimit} title={atLimit ? t('custreg.at_limit') : undefined} onClick={() => open({ k: 'create' })}>
+        <button type="button" className="btn btn-accent" data-testid="custreg-new" onClick={() => open({ k: 'create' })}>
           <Plus size={14} aria-hidden /> {t('custreg.new')}
         </button>
       </div>

@@ -72,12 +72,15 @@ describe('detectTables', () => {
     expect(t[0]!.dropped).toEqual([{ row_no: 5, reason: 'section_row' }]);
   });
 
-  it('returns nothing for a sheet that has no header over data, and respects the row limit', () => {
+  it('returns nothing for a sheet that has no header over data, and has no row limit unless one is passed in', () => {
     expect(detectTables(sheetOf([[1, 2], [3, 4]]))).toEqual([]);
     expect(detectTables(sheetOf([['Only one cell']]))).toEqual([]);
     const big = detectTables(sheetOf([['A', 'B'], ['x', 1], ['y', 2], ['z', 3]]), { maxTables: 5, maxRows: 2, headerLookAhead: 3, maxGapRows: 2 } as never);
     expect(big[0]!.rows).toHaveLength(2);
     expect(big[0]!.dropped).toEqual([{ row_no: 4, reason: 'row_limit' }]);
+    const all = detectTables(sheetOf([['A', 'B'], ['x', 1], ['y', 2], ['z', 3]]));
+    expect(all[0]!.rows).toHaveLength(3);
+    expect(all[0]!.dropped).toEqual([]);
   });
 });
 

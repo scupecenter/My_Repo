@@ -106,7 +106,8 @@ describe('Templates page', () => {
     expect(screen.getByTestId('template-upload-dialog')).toHaveTextContent('يُرفض الملف المأخوذ من إصدار أقدم');
     // N-038: the size and row limits come from the server, before a file is chosen
     await waitFor(() => expect(screen.getByTestId('template-upload-rule-xlsx')).toHaveTextContent('5'));
-    expect(screen.getByTestId('template-upload-rule-xlsx')).toHaveTextContent('2000');
+    // no row cap: the rule says any number of data rows
+    expect(screen.getByTestId('template-upload-rule-xlsx')).toHaveTextContent('بأي عدد من صفوف البيانات');
   });
 });
 

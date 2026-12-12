@@ -7,8 +7,8 @@ type List<T> = { items: T[] };
 type Snap = { rollback: () => void };
 
 export const useWhItems = (f: { q: string; include_inactive: boolean }, enabled = true) =>
-  useQuery({ queryKey: ['wh-items', f], enabled, queryFn: () => api.get<Page<WarehouseItem>>('/warehouse/items', { query: { ...f, limit: 200 } }) });
-export const useStock = (q: string) => useQuery({ queryKey: ['wh-stock', q], queryFn: () => api.get<Page<StockLevel>>('/warehouse/stock', { query: { q, limit: 200 } }) });
+  useQuery({ queryKey: ['wh-items', f], enabled, queryFn: () => api.getAll<Page<WarehouseItem>>('/warehouse/items', { query: { ...f, limit: 200 } }) });
+export const useStock = (q: string) => useQuery({ queryKey: ['wh-stock', q], queryFn: () => api.getAll<Page<StockLevel>>('/warehouse/stock', { query: { q, limit: 200 } }) });
 /** 0.15.3822: the stock per lot, oldest expiry first. `enabled` is false while the option is off (then nothing is listed and the screen shows nothing about lots). */
 export const useStockLots = (itemId?: string) => useQuery({ queryKey: ['wh-lots', itemId ?? ''], queryFn: () => api.get<{ enabled: boolean; items: LotLevel[] }>('/warehouse/stock/lots', { query: { item_id: itemId } }) });
 /** 0.15.3822: a receipt (PL or OPEN) through the existing POST /warehouse/movements; it waits for the normal approval and posts on the final one. A line may carry lots while the lots option is on. */
@@ -23,14 +23,14 @@ export function useReceive() {
   });
 }
 export const useMovements = (status: string, filter?: string) =>
-  useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.get<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
+  useQuery({ queryKey: ['wh-movements', status, filter ?? ''], queryFn: () => api.getAll<Page<StockMovement>>('/warehouse/movements', { query: { status, filter: filter || undefined, limit: 200 } }) });
 /** GET /warehouse/materials-flow (contract 0.15.1067): BOQ, received, issued, returned, installed per item, read only. */
 import type { components } from './schema';
 export type MaterialsFlow = components['schemas']['MaterialsFlow'];
 export const useMaterialsFlow = () => useQuery({ queryKey: ['wh-materials-flow'], staleTime: 15_000, queryFn: () => api.get<MaterialsFlow | null>('/warehouse/materials-flow') });
 // Migration 0053 (P7): the TE dispatch of the sites (D6) and the owner data still missing (Q107).
 export const useDispatchList = (need_status: string) =>
-  useQuery({ queryKey: ['wh-dispatch', need_status], queryFn: () => api.get<Page<SiteDispatch>>('/warehouse/dispatch-status', { query: { ...(need_status ? { need_status } : {}), limit: 200 } }) });
+  useQuery({ queryKey: ['wh-dispatch', need_status], queryFn: () => api.getAll<Page<SiteDispatch>>('/warehouse/dispatch-status', { query: { ...(need_status ? { need_status } : {}), limit: 200 } }) });
 export const useSiteDispatch = (siteId: string) =>
   useQuery({ queryKey: ['wh-dispatch-site', siteId], enabled: !!siteId, retry: false, queryFn: () => api.get<SiteDispatch>(`/warehouse/dispatch-status/${siteId}`) });
 /** Q270 (contract 0.13.1): takes quarantined stock out again; the document waits for L2 like every warehouse document. */
@@ -96,7 +96,7 @@ export function useDeleteItem() {
 export type GateLogEntry = { id: string; movement_id: string; direction: 'in' | 'out'; site_id: string; region_id: number; vehicle: string | null; driver: string | null; note: string | null; passed_at: string; record_type?: string; doc_no?: string | null; site_code?: string };
 export type DemandGroup = { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean };
 export const useGateLog = (siteId: string) =>
-  useQuery({ queryKey: ['wh-gate-log', siteId], queryFn: () => api.get<Page<GateLogEntry>>('/warehouse/gate-log', { query: { ...(siteId ? { site_id: siteId } : {}), limit: 100 } }) });
+  useQuery({ queryKey: ['wh-gate-log', siteId], queryFn: () => api.getAll<Page<GateLogEntry>>('/warehouse/gate-log', { query: { ...(siteId ? { site_id: siteId } : {}), limit: 100 } }) });
 export const useAddGateLog = () => {
   const qc = useQueryClient();
   return useMutation({ mutationFn: (body: { movement_id: string; direction: 'in' | 'out'; vehicle?: string; driver?: string; note?: string }) => api.post<GateLogEntry>('/warehouse/gate-log', { body }), onSuccess: () => qc.invalidateQueries({ queryKey: ['wh-gate-log'] }) });

@@ -128,7 +128,7 @@ export const useAlerts = (status: string) => usePaged<SecurityAlert>('security-a
 export const useOpenAlertCount = (enabled: boolean) =>
   useQuery({
     queryKey: ['security-alerts-open-count'], enabled, refetchInterval: 60_000, refetchIntervalInBackground: false,
-    queryFn: () => api.get<PagedList<SecurityAlert>>('/admin/security-alerts', { query: { status: 'open', limit: 100 }, headers: { 'X-Sham-Live': '1' } }).then((r) => r.page.total ?? r.items.length),
+    queryFn: () => api.getAll<PagedList<SecurityAlert>>('/admin/security-alerts', { query: { status: 'open', limit: 100 }, headers: { 'X-Sham-Live': '1' } }).then((r) => r.page.total ?? r.items.length),
   });
 export function useAckAlert() {
   const qc = useQueryClient();

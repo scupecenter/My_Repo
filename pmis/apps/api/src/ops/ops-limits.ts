@@ -1,22 +1,13 @@
 /**
  * Operational limits (migration 0402, setting ops.limits): the numbers that used to sit in the code. `limit(key)` is synchronous and reads a process cache that
  * OpsLimitsService refreshes from the database (on start, every 30 seconds, and right after a save). Until the first refresh, and when the database cannot be read,
- * the default applies, which is the number the code used before. The same defaults are in ops_limits_catalogue() in SQL; a test compares them.
+ * the default applies. Only safety limits are here (sessions, sign-in, rate limits, idempotency): there is no limit on the volume of data (migration 9585). The same defaults are in ops_limits_catalogue() in SQL; a test compares them.
  */
-import { readEnvWithFallback } from '../config/env-fallback';
-
 export const OPS_LIMIT_DEFAULTS = {
   'users.return_claims_on_deactivation': 1,
   'session.idle_hours': 8,
   'session.absolute_hours': 12,
   'stepup.seconds': 300,
-  'assignments.max_rows': 2000,
-  'import.max_rows': 2000,
-  'master_import.max_rows': 5000,
-  'register_import.max_rows': 5000,
-  'prefill.max_rows': 5000,
-  'prefill.max_sites': 5000,
-  'export.max_rows': 100_000,
   'idempotency.max_entries': 5000,
   'idempotency.retention_hours': 24,
   'login.ip_attempts': 10,
@@ -29,25 +20,14 @@ export const OPS_LIMIT_DEFAULTS = {
   'rate.export_per_minute': 10,
   'rate.import_per_minute': 10,
   'rate.search_per_minute': 60,
-  'registers.custom_max': 20,
 } as const;
 
 export type OpsLimitKey = keyof typeof OPS_LIMIT_DEFAULTS;
 
 let current: Partial<Record<OpsLimitKey, number>> = {};
 
-/** The installer and tests may still set SHAM_IMPORT_MAX_ROWS; it is the default for import.max_rows until an admin saves a value. */
-function defaultFor(key: OpsLimitKey): number {
-  if (key === 'import.max_rows') {
-    const raw = readEnvWithFallback('SHAM_IMPORT_MAX_ROWS', 'PMIS_IMPORT_MAX_ROWS');
-    const v = raw === undefined ? NaN : Number(raw);
-    if (Number.isFinite(v) && v > 0) return Math.floor(v);
-  }
-  return OPS_LIMIT_DEFAULTS[key];
-}
-
 export function limit(key: OpsLimitKey): number {
-  return current[key] ?? defaultFor(key);
+  return current[key] ?? OPS_LIMIT_DEFAULTS[key];
 }
 
 /** Replaces the cache with the values the database returned (`explicit` only: a key that was never set keeps the code default, so the environment override still applies). */

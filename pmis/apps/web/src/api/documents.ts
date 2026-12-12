@@ -97,7 +97,7 @@ export interface DocFilters {
 export const useDocuments = (f: DocFilters) =>
   useQuery({
     queryKey: ['documents', f],
-    queryFn: () => api.get<Page<DocumentListItem>>('/documents', { query: { ...f, limit: 200 } }).then((r) => r.items),
+    queryFn: () => api.getAll<Page<DocumentListItem>>('/documents', { query: { ...f, limit: 200 } }).then((r) => r.items),
   });
 
 /** Bulk zip: starts the job, polls it, then downloads the file (audited). Resolves with the downloaded name. */
@@ -117,7 +117,7 @@ export async function zipDownload(scope: ZipExportRequest, onStart?: (id: string
 // ------------------------------------------------------------------------------------------------------------- the Document Library (admin)
 export interface LibFilters { kind?: string; placement_ref?: string; include_inactive?: boolean }
 export const useLibrary = (f: LibFilters) =>
-  useQuery({ queryKey: ['library', f], queryFn: () => api.get<Page<DocumentType>>('/document-library', { query: { ...f, limit: 200 } }).then((r) => r.items) });
+  useQuery({ queryKey: ['library', f], queryFn: () => api.getAll<Page<DocumentType>>('/document-library', { query: { ...f, limit: 200 } }).then((r) => r.items) });
 
 export function useLibraryItem(id: string | null) {
   return useQuery({

@@ -66,7 +66,7 @@ export function useMasterRun(id: string | undefined) {
 export const useMasterDiffs = (id: string | undefined, f: DiffFilters) =>
   useQuery({
     queryKey: ['master-diffs', id, f], enabled: !!id, placeholderData: keepPreviousData,
-    queryFn: () => api.get<Page<MasterImportDiff>>(`/master-import/runs/${id}/diffs`, { query: { ...f, limit: 200 } }),
+    queryFn: () => api.getAll<Page<MasterImportDiff>>(`/master-import/runs/${id}/diffs`, { query: { ...f, limit: 200 } }),
   });
 
 export function useUploadLegacyMaster() {

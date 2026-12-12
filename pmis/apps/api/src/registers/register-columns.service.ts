@@ -27,7 +27,7 @@ type ExprNode = { field: string } | { const: number } | { op: 'add' | 'sub' | 'm
 const exprNode: z.ZodType<ExprNode> = z.lazy(() => z.union([
   z.object({ field: code }).strict(),
   z.object({ const: z.number().finite() }).strict(),
-  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round']), args: z.array(exprNode).min(1).max(8), digits: z.number().int().min(0).max(6).optional() }).strict(),
+  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round']), args: z.array(exprNode).min(1), digits: z.number().int().min(0).max(6).optional() }).strict(),
 ]));
 // The two-column form of 0095 or an expression tree (0954); the database checks depth, size and the columns.
 const formula = z.union([
@@ -36,22 +36,22 @@ const formula = z.union([
 ]);
 const newList = z.object({
   code: z.string().regex(/^[A-Z][A-Za-z0-9]{1,40}$/).optional(), name_en: z.string().trim().min(2).max(200), name_ar: label.nullable().optional(),
-  values: z.array(z.object({ label_en: label, label_ar: label.nullable().optional() }).strict()).min(1).max(200),
+  values: z.array(z.object({ label_en: label, label_ar: label.nullable().optional() }).strict()).min(1),
 }).strict();
 const visibility = { in_list: z.boolean().optional(), in_filter: z.boolean().optional(), in_template: z.boolean().optional(), in_export: z.boolean().optional() };
 const fieldBase = {
   label_en: label.optional(), label_ar: label.nullable().optional(), required: z.boolean().optional(), section: z.string().trim().min(1).max(120).nullable().optional(),
   sort_order: z.number().int().min(0).max(100000).optional(), list_catalogue: z.string().min(1).max(60).nullable().optional(), formula: formula.optional(), auto_number: autoNumber.optional(), currency: z.string().regex(/^[A-Z]{3}$/).nullable().optional(), ...visibility,
-  columns: z.array(z.record(z.string(), z.unknown())).min(1).max(30).optional(),
-  import_aliases: z.array(label).max(20).optional(),
+  columns: z.array(z.record(z.string(), z.unknown())).min(1).optional(),
+  import_aliases: z.array(label).optional(),
 };
 const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z.enum(COLUMN_TYPES), new_list: newList.optional(), reason }).strict();
 const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason, ...fieldBase }).strict();
-const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
+const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)), z.null()]), reason }).strict();
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
 const warnDuplicatesBody = z.object({ enabled: z.boolean(), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
-const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
+const orderBody = z.object({ codes: z.array(code).min(1), reason }).strict();
 const sectionCreate = z.object({ name_en: label, name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
 const sectionPatch = z.object({ name_en: label.optional(), name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
 const stateBody = z.object({ enabled: z.boolean().optional(), locked: z.boolean().optional(), reason }).strict().refine((b) => b.enabled !== undefined || b.locked !== undefined, 'Say what to change: enabled, locked or both.');

@@ -24,7 +24,7 @@ export function useSetWorkflowLocks() {
 /** 0.15.4: the status of every site of a Master import run or of an import batch, with its warnings and data gaps. */
 export const useImportSites = (source: 'run' | 'batch', id: string, gapsOnly: boolean, enabled = true) =>
   useQuery({ queryKey: ['import-sites', source, id, gapsOnly], enabled: enabled && !!id,
-    queryFn: () => api.get<Page<SiteImportStatus>>(source === 'run' ? `/master-import/runs/${id}/sites` : `/import-batches/${id}/sites`, { query: { limit: 200, ...(gapsOnly ? { gaps: 'only' } : {}) } }) });
+    queryFn: () => api.getAll<Page<SiteImportStatus>>(source === 'run' ? `/master-import/runs/${id}/sites` : `/import-batches/${id}/sites`, { query: { limit: 200, ...(gapsOnly ? { gaps: 'only' } : {}) } }) });
 
 /** N-044: a region choice of a scope picker, with the number of sites it holds (the sites the viewer can see). */
 export const regionChoice = (r: Region, ar: boolean, t: TFunction): [number, string] => [r.id, `${(ar && r.name_ar) || r.name_en} (${t('regions.sites_count', { count: r.site_count ?? 0 })})`];
@@ -186,7 +186,7 @@ export function usePublishMatrix() {
 // ---- Site creation (contract 0.14.0, Q460): a draft by L1, sent to L2, who approves (step-up) or returns it with a note. A site exists only after L2 approves.
 export type SiteDraftFilters = { status?: string; mine?: boolean; waiting_for_me?: boolean; q?: string };
 export const useSiteDrafts = (f: SiteDraftFilters = {}) =>
-  useQuery({ queryKey: ['site-drafts', f], queryFn: () => api.get<Page<SiteDraft>>('/site-drafts', { query: { ...f, limit: 100 } }) });
+  useQuery({ queryKey: ['site-drafts', f], queryFn: () => api.getAll<Page<SiteDraft>>('/site-drafts', { query: { ...f, limit: 100 } }) });
 const settleDrafts = (qc: QueryClient) => { void qc.invalidateQueries({ queryKey: ['site-drafts'] }); void qc.invalidateQueries({ queryKey: ['sites'] }); };
 export function useCreateSiteDraft() {
   const qc = useQueryClient();

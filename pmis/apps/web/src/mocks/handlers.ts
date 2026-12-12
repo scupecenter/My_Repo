@@ -52,7 +52,6 @@ export function recordStep(t: MockTask, action: string, note?: string, skipped: 
 /** W8 (0.15.64): the search of the task lists: one token = contains on site and task; a pasted list = each Site ID exactly, ignoring case. */
 function siteSearch(u: URLSearchParams): Response | { keep: (t: { site_code?: string | null; name_en?: string; task_code?: string }) => boolean; search?: { pasted: number; found: number; not_found: string[] } } {
   const tokens = [...new Set((u.get('q') ?? '').split(/[\s,;]+/).map((x) => x.trim().toUpperCase()).filter(Boolean))];
-  if (tokens.length > 1000) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/q', code: 'too_many_codes' }] });
   if (tokens.length > 1) {
     const known = new Set(db().tasks.map((x) => (x.site_code ?? '').toUpperCase()));
     return { keep: (x) => tokens.includes((x.site_code ?? '').toUpperCase()), search: { pasted: tokens.length, found: tokens.filter((c) => known.has(c)).length, not_found: tokens.filter((c) => !known.has(c)) } };

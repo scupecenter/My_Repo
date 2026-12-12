@@ -24,11 +24,11 @@ const partCode = z.string().regex(/^[a-z_]{2,40}$/);
 /** Contract 0.15.72: `require_backup` (absent = true, as before) and, when false, the typed phrase `NO BACKUP` in `no_backup_confirm` (the database checks it). */
 /** Contract 0.15.265 (migration 0370): a narrowing of the chosen register parts to regions, import batches and a first-created period (all must match). */
 const narrowSchema = z.object({
-  regions: z.array(z.number().int().positive()).max(50).optional(), batches: z.array(z.string().uuid()).max(50).optional(),
+  regions: z.array(z.number().int().positive()).optional(), batches: z.array(z.string().uuid()).optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
 }).strict();
 const requestBody = z.object({
-  reason: z.string().max(2000), confirm_text: confirm, parts: z.array(partCode).max(64).optional(),
+  reason: z.string().max(2000), confirm_text: confirm, parts: z.array(partCode).optional(),
   require_backup: z.boolean().optional(), no_backup_confirm: confirm.optional(), narrow: narrowSchema.optional(),
   archive: z.enum(['none', 'download', 'keep_90']).optional(),
 }).strict();

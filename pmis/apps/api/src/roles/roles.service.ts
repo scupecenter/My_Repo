@@ -16,8 +16,8 @@ const reason = z.string().trim().min(3).max(1000);
 /** Role capabilities (migration 0055, Q165): who reads the whole Audit Log, and who reads it as a Team Lead (their modules and regions). */
 export const ROLE_CAPABILITIES = ['audit_full_reader', 'team_lead'] as const;
 const regionId = z.number().int().min(1).max(99);
-const regionScope = z.union([z.literal('all'), z.array(regionId).max(99)]);
-const moduleScope = z.union([z.literal('all'), z.array(z.string().min(1).max(60)).max(100)]);
+const regionScope = z.union([z.literal('all'), z.array(regionId)]);
+const moduleScope = z.union([z.literal('all'), z.array(z.string().min(1).max(60))]);
 
 export const DASHBOARD_TABS = ['pmo', 'cw', 'te'] as const;
 
@@ -49,9 +49,9 @@ const patchSchema = z.object({
   can_hold_matrix_levels: z.boolean().optional(),
   is_active: z.boolean().optional(),
   // 0.12.3 (Q165): managed capabilities; System Admin only, checked again in the database (idm_role_set_capabilities)
-  capabilities: z.array(z.enum(ROLE_CAPABILITIES)).max(2).optional(),
+  capabilities: z.array(z.enum(ROLE_CAPABILITIES)).optional(),
   // 0.15.80 (0163): what holders of the role see of the Dashboard; System Admin only, checked again in the database
-  dashboard_tabs: z.array(z.enum(DASHBOARD_TABS)).min(1).max(3).optional(),
+  dashboard_tabs: z.array(z.enum(DASHBOARD_TABS)).min(1).optional(),
   hide_messages_inbox: z.boolean().optional(),
   reason,
 }).strict();

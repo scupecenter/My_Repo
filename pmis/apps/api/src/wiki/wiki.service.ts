@@ -43,8 +43,8 @@ export interface WikiSettingsDto {
 
 const blockSchema = z.union([
   z.object({ type: z.enum(['h1', 'h2', 'p', 'quote']), text: z.string().max(5000) }).strict(),
-  z.object({ type: z.enum(['ul', 'ol']), items: z.array(z.string().max(5000)).max(100) }).strict(),
-  z.object({ type: z.literal('check'), items: z.array(z.string().max(5000)).max(100), done: z.array(z.boolean()).max(100) }).strict(),
+  z.object({ type: z.enum(['ul', 'ol']), items: z.array(z.string().max(5000)) }).strict(),
+  z.object({ type: z.literal('check'), items: z.array(z.string().max(5000)), done: z.array(z.boolean()) }).strict(),
 ]);
 
 const saveSchema = z.object({
@@ -52,9 +52,9 @@ const saveSchema = z.object({
   team: z.string().trim().min(1).max(60),
   title: z.string().trim().min(1).max(120),
   slug: z.string().trim().min(1).max(120).regex(/^[a-z0-9]+(-[a-z0-9]+)*$/).nullable().optional(),
-  body: z.array(blockSchema).max(200),
+  body: z.array(blockSchema),
   owner_id: uuidSchema.nullable().optional(),
-  site_ids: z.array(uuidSchema).max(200).default([]),
+  site_ids: z.array(uuidSchema).default([]),
 }).strict();
 
 const verifySchema = z.object({ reverify_days: z.number().int().min(30).max(365).optional() }).strict();
@@ -154,7 +154,7 @@ export class WikiService {
         WHERE w.is_active
           AND (${text === ''} OR w.title ILIKE ${like} OR w.body_text ILIKE ${like})
           AND (${site ?? null}::uuid IS NULL OR EXISTS (SELECT 1 FROM public.wiki_page_sites s WHERE s.page_id = w.id AND s.site_id = ${site ?? null}::uuid))
-        ORDER BY w.team, w.title LIMIT 500`);
+        ORDER BY w.team, w.title`);
     const sites = await this.withSites(rows);
     return { items: rows.map((r) => WikiService.dto(r, sites.get(r.id) ?? [])) };
   }

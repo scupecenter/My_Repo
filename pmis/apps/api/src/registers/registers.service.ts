@@ -68,19 +68,19 @@ const noteSchema = z
     note: z.string().max(2000).optional(),
     via: viaSchema.optional(),
     // Q131: a rejection may name document slots of the record, as for a task (RejectRequest.rejected_slots)
-    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
+    rejected_slots: z.array(z.object({ slot_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).optional(),
   })
   .strict();
-const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).max(20).optional(), parent_id: z.guid().optional(), cell_key: z.string().trim().min(1).max(80).optional() }).strict();
+const commentSchema = z.object({ body: z.string().trim().min(1).max(4000), mention_user_ids: z.array(z.guid()).optional(), parent_id: z.guid().optional(), cell_key: z.string().trim().min(1).max(80).optional() }).strict();
 const transferSchema = z.object({ note: z.string().trim().max(2000).optional() }).strict();
 const convertSchema = z
   .object({
     values: z
       .object({
         organiser: z.guid().optional(),
-        attendee_users: z.array(z.guid()).max(200).optional(),
-        linked_site_ids: z.array(z.guid()).max(500).optional(),
-        action_items_list: z.array(z.record(z.string(), z.unknown())).max(200).optional(),
+        attendee_users: z.array(z.guid()).optional(),
+        linked_site_ids: z.array(z.guid()).optional(),
+        action_items_list: z.array(z.record(z.string(), z.unknown())).optional(),
       })
       .strict(),
     reason: z.string().trim().min(3).max(1000),
@@ -831,7 +831,7 @@ export class RegistersService {
       FROM register_records x LEFT JOIN sites s ON s.id = x.site_id
       WHERE x.register_key = ${key} AND x.is_current AND x.state <> 'voided' AND lower(btrim(x.data ->> ${field})) = ${value}
         AND (${entity ?? null}::uuid IS NULL OR x.entity_id <> ${entity ?? null}::uuid) AND app_region_read(x.is_global, x.region_id)
-      ORDER BY x.entity_id LIMIT 50`);
+      ORDER BY x.entity_id`);
     return { field, count: rows.length, sites: [...new Set(rows.map((r) => r.site_code).filter((c): c is string => !!c))].slice(0, 5) };
   }
 

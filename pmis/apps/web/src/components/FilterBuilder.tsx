@@ -161,7 +161,7 @@ function ValueEditor({ c, f, onChange, id, screen }: { c: FilterCondition; f: Fi
   if (MULTI.includes(op)) {
     const text = Array.isArray(c.value) ? c.value.join(', ') : '';
     return <input className="input w-48" aria-label={t('filterBuilder.values_hint')} placeholder={t('filterBuilder.values_hint')} data-testid={`${id}-value`} maxLength={4000} defaultValue={text}
-      onBlur={(e) => onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean).slice(0, 100))} />;
+      onBlur={(e) => onChange(e.target.value.split(',').map((x) => x.trim()).filter(Boolean))} />;
   }
   return <input className="input w-44" aria-label={aria} data-testid={`${id}-value`} maxLength={200} value={String(c.value ?? '')} onChange={(e) => onChange(e.target.value)} />;
 }

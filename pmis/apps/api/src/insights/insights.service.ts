@@ -460,7 +460,7 @@ export class InsightsService {
   /**
    * N-087 team overlay: the open tasks that have a planned date, with the person each one is pinned to (the claimant), for the Sites calendar.
    * Same region rule as the workload report (Sites and Reports view). A task nobody claimed has `holder` null: it is not spread over everyone who could take it.
-   * Read only; at most 1000 rows, oldest date first.
+   * Read only; every row, oldest date first.
    */
   async teamCalendar(_auth: AuthContext, q: Record<string, unknown>) {
     const regions = await this.reportRegions();
@@ -483,8 +483,7 @@ export class InsightsService {
       JOIN task_definitions td ON td.id = t.task_def_id
       LEFT JOIN sla_rules r ON r.id = t.sla_rule_id
       WHERE t.state IN ('open', 'entry', 'in_review', 'in_approval') AND ${Prisma.join(conds, " AND ")}
-      ORDER BY t.planned_date, s.site_code COLLATE "C", td.name_en
-      LIMIT 1000`);
+      ORDER BY t.planned_date, s.site_code COLLATE "C", td.name_en`);
     const refs = await this.view.userRefs([...new Set(rows.map((r) => r.holder).filter((x): x is string => !!x))]);
     return {
       items: rows.map((r) => ({

@@ -13,7 +13,6 @@ import { parse, uuidSchema } from "../common/zod";
 import { DbService } from "../db/db.service";
 import { DATA_SHEET, TPL_SHEET } from "../templates/templates.service";
 import type { UploadedFile } from "../templates/upload.interceptor";
-import { importMaxRows } from "../templates/upload.interceptor";
 import { guardXlsx } from "../templates/xlsx-guard";
 
 const CODE = /^[A-Z][A-Za-z0-9]{1,40}$/;
@@ -60,7 +59,7 @@ const cataloguePatch = z
 const valueFields = {
   label_en: text(200).optional(),
   label_ar: text(200).nullable().optional(),
-  aliases: z.array(text(80)).max(20).optional(),
+  aliases: z.array(text(80)).optional(),
   groups: z
     .array(z.string().regex(/^[A-Za-z][A-Za-z0-9_ -]{0,30}$/))
     .max(10)
@@ -363,8 +362,6 @@ export class ListCataloguesService {
     for (let r = 2; r <= data.rowCount; r++) {
       const cells = keys.map((_, i) => cellText(data.getRow(r).getCell(i + 1)));
       if (cells.every((v) => v === "")) continue;
-      if (rows.length >= importMaxRows())
-        return reject("size_or_rows_exceeded", `At most ${importMaxRows()} values per file.`);
       const body: Record<string, unknown> = {};
       cells.forEach((v, i) => {
         if (v === "") return;

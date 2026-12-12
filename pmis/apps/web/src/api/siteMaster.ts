@@ -45,6 +45,23 @@ export const useSiteMasterSections = (enabled = true) =>
   useQuery({ queryKey: ['site-master-sections'], queryFn: () => api.get<SiteMasterSections>('/site-master/sections'), enabled });
 
 /** One page of a menu's rows with the Master values of its columns; the values are read from the set-based view, one query per page. */
+/** Every row of the list for the Calendar and the Timeline: reads the pages one after the other (200 rows each, paging only) until `filtered` is reached. */
+export const useSiteMasterRowsAll = (menu: string | undefined, query: SiteMasterRowsQuery) =>
+  useQuery({
+    queryKey: ['site-master-rows-all', menu, query],
+    enabled: !!menu,
+    queryFn: async () => {
+      const first = await api.get<SiteMasterRows>(`/site-master/${menu}/rows`, { query: { ...query, offset: 0, limit: 200 } });
+      const rows = [...first.rows];
+      while (rows.length < first.filtered) {
+        const next = await api.get<SiteMasterRows>(`/site-master/${menu}/rows`, { query: { ...query, offset: rows.length, limit: 200 } });
+        if (!next.rows.length) break;
+        rows.push(...next.rows);
+      }
+      return { ...first, rows, offset: 0, limit: rows.length };
+    },
+  });
+
 export const useSiteMasterRows = (menu: string | undefined, query: SiteMasterRowsQuery) =>
   useQuery({
     queryKey: ['site-master-rows', menu, query],

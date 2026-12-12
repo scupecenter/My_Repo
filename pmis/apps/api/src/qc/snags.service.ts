@@ -37,7 +37,7 @@ const STATE_IN: Record<string, string> = { open: 'open', fix_submitted: 'fix_upl
 const photoRules = z
   .object({
     min_count: z.number().int().min(0).max(50).optional(),
-    shot_types: z.array(z.string().trim().min(1).max(40)).max(20).optional(),
+    shot_types: z.array(z.string().trim().min(1).max(40)).optional(),
     formats: z.array(z.enum(['JPG', 'PNG', 'HEIC', 'WEBM', 'MP4', 'MOV'])).min(1).optional(),
     max_size_mb: z.number().int().min(1).max(200).optional(),
   })
@@ -73,7 +73,7 @@ const noteBody = z.object({ note: z.string().max(2000).optional() }).strict();
 const rejectBody = z
   .object({
     note: z.string().trim().min(1).max(2000),
-    rejected_photos: z.array(z.object({ photo_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).max(100).optional(),
+    rejected_photos: z.array(z.object({ photo_id: z.guid(), reason: z.string().trim().min(1).max(500) }).strict()).optional(),
   })
   .strict();
 const evidenceBody = z.object({ decision: z.enum(['accept', 'reject']), note: z.string().trim().min(3).max(500) }).strict();

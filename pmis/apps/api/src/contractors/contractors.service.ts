@@ -7,7 +7,7 @@ import { parseIfMatch } from '../common/etag';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 
-const texts = z.array(z.string().trim().min(1).max(60)).max(30);
+const texts = z.array(z.string().trim().min(1).max(60));
 const rulesSchema = z.object({
   reason: z.string().trim().min(3).max(1000),
   safety_cert_lead_days: z.number().int().min(0).max(365),
@@ -99,7 +99,7 @@ export class ContractorsService {
   async setPartyTypeMap(ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin('admin.settings', 'edit');
     const version = parseIfMatch(ifMatch);
-    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000), map: z.array(z.object({ source: z.string().trim().min(1).max(80), party_type: z.string().trim().min(1).max(40) }).strict()).max(200) }).strict(), raw);
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000), map: z.array(z.object({ source: z.string().trim().min(1).max(80), party_type: z.string().trim().min(1).max(40) }).strict()) }).strict(), raw);
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_save_party_type_map(${JSON.stringify(b.map)}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
     return r[0]!.j;

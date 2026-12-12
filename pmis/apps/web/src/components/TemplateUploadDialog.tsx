@@ -88,7 +88,7 @@ export function TemplateUploadDialog({ open, onClose, templateId, templateName, 
               <ul className="list-disc space-y-1 ps-5 text-sm text-mute">
                 <li>{t('tpl.rule_same')}</li>
                 <li>{t('tpl.rule_version')}</li>
-                <li data-testid="template-upload-rule-xlsx">{limits ? t('tpl.rule_xlsx_limits', { mb: Math.round((limits.max_bytes / 1048576) * 10) / 10, rows: limits.max_rows }) : t('tpl.rule_xlsx')}</li>
+                <li data-testid="template-upload-rule-xlsx">{limits ? t('tpl.rule_xlsx_limits', { mb: Math.round((limits.max_bytes / 1048576) * 10) / 10 }) : t('tpl.rule_xlsx')}</li>
                 <li>{t('tpl.rule_flow')}</li>
                 {kind !== 'register' && kind !== 'sites' && <li data-testid="template-upload-rule-tasks">{t('tpl.rule_tasks')}</li>}
                 {kind === 'sites' && <li data-testid="template-upload-rule-sites">{t('tpl.rule_sites')}</li>}

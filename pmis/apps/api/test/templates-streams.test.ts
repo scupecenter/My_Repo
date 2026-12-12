@@ -444,12 +444,8 @@ describe('upload: the xlsx guard of every template', () => {
       { 'Site ID': t.site.code, 'B4 CW Survey Actual': day('2026-01-10') },
       { 'Site ID': t2.site.code, 'B4 CW Survey Actual': day('2026-01-11') },
     ]);
-    process.env.SHAM_IMPORT_MAX_ROWS = '1';
-    try {
-      expect((await uploadFile(t.entry.api, two)).body).toMatchObject({ reason: 'size_or_rows_exceeded' });
-    } finally {
-      delete process.env.SHAM_IMPORT_MAX_ROWS;
-    }
+    // 9585: no row cap on an upload; two rows go through
+    expect((await uploadFile(t.entry.api, two)).status).toBe(202);
     // a formula is a cell error of its row; the other row goes on
     const mixed = await fillTemplate(dl.buffer, [
       { 'Site ID': t.site.code, 'B4 CW Survey Actual': { formula: 'TODAY()', result: 1 } as unknown as ExcelJS.CellValue },

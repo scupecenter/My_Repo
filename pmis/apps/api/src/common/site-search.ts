@@ -2,15 +2,12 @@ import { Prisma } from '../generated/prisma/client';
 import { likePattern } from './cursor';
 import { problems } from './problem';
 
-/** W8 item 5 (contract 0.15.68): at most this many codes in one pasted list. */
-export const MAX_PASTED_CODES = 1000;
-
 /**
  * The search text of a site list (`q`), read the same way on every site-data list (GET /sites, GET /site-master/{menu}/rows, the register records,
  * the approvals inbox and My Work):
  * - one token (no separator) keeps the "contains" search on code and name;
  * - two or more tokens, separated by spaces, new lines, tabs, commas or semicolons (cells copied from Excel), are a pasted list: each token
- *   matches Site ID or Site Owner ID exactly, ignoring case. Duplicates are dropped; more than 1000 distinct codes answer 422.
+ *   matches Site ID or Site Owner ID exactly, ignoring case. Duplicates are dropped; there is no limit on the number of codes.
  */
 export type SiteSearch = { kind: 'none' } | { kind: 'contains'; text: string } | { kind: 'list'; codes: string[] };
 
@@ -20,7 +17,6 @@ export function parseSiteSearch(raw: string | undefined, path = '/q'): SiteSearc
   const tokens = text.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
   if (tokens.length < 2) return { kind: 'contains', text: tokens[0] ?? text };
   const codes = [...new Set(tokens.map((x) => x.toUpperCase()))];
-  if (codes.length > MAX_PASTED_CODES) throw problems.validation([{ path, code: 'too_many_codes', message: `At most ${MAX_PASTED_CODES} Site IDs in one search.` }]);
   if (codes.some((c) => c.length > 100)) throw problems.validation([{ path, code: 'invalid', message: 'A Site ID is at most 100 characters.' }]);
   return { kind: 'list', codes };
 }
