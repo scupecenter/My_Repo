@@ -1760,6 +1760,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/day/pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's pinned My Day items, in pin order
+         * @description 0.15.10550 (C5-12). Session required. The pins of the caller (tasks and PMO items share one order), each resolved under the caller's rights and region scope: a pin whose item is gone, hidden by a lost right or region, or has no source yet (benefit reviews, risk escalations) comes back resolved:false with its reason — never leaked, never silently dropped. `pins_limit` is the admin setting ui.features my_day.pins_limit (default 20).
+         */
+        get: operations["myDayPins"];
+        /**
+         * Pin, unpin or reorder My Day pins (one call)
+         * @description 0.15.10550 (C5-12). Session required. op add pins one item (kind, ref_id, source_box; the kind only pins from the boxes that show it), op remove unpins it, op reorder takes the full new order (exactly the pins the caller has now, else 422). A duplicate add is idempotent. An unresolvable target is 422; at the pins cap the add is 422. Answers the full pin list.
+         */
+        post: operations["saveMyDayPins"];
+        put?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/day/prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The caller's My Day box order
+         * @description 0.15.10551 (C5-12). Session required. The box order of the caller over the eleven box keys (the ten of M5-7 plus the meetings box of C5-13); an empty list is the default order. The page applies it on every load.
+         */
+        get: operations["myDayPrefs"];
+        /**
+         * Save the My Day box order
+         * @description 0.15.10551 (C5-12). Session required. Saves the box order ([] = the default order). Unknown or duplicate keys are 422.
+         */
+        put: operations["saveMyDayPrefs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tasks.ics": {
         parameters: {
             query?: never;
@@ -20900,6 +20948,63 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
+        /** @description 0.15.10550 (C5-12): the kind of a pinned My Day item. */
+        MyDayPinKind: "task" | "approval" | "notification" | "daily_plan" | "meeting" | "benefit_review" | "risk_escalation";
+        /** @description 0.15.10550 (C5-12): a box key of the My Day page (M5-7, ten boxes) plus the meetings box (C5-13). */
+        MyDayBoxKey: "late" | "due_today" | "awaiting" | "followed" | "daily_plan" | "inbox" | "meetings" | "gate_decisions" | "pmo_approvals" | "benefit_reviews" | "risk_escalations";
+        /** @description 0.15.10550 (C5-12): one pinned My Day item. label/link/state/level_kind are null when they do not apply; reason is null when resolved. */
+        MyDayPin: {
+            kind: components["schemas"]["MyDayPinKind"];
+            /** @description The pinned item: a task/approval uuid, a notification uuid, YYYY-MM-DD:site_uuid for a daily-plan row, a record uuid for a meeting, benefit review or risk escalation. */
+            ref_id: string;
+            /** @description The box the pin came from (the source badge). */
+            source_box: components["schemas"]["MyDayBoxKey"];
+            /** @description The place in the pin order (0 first). */
+            position: number;
+            /** @description False when the item is gone, hidden by a lost right or region, or has no source yet. */
+            resolved: boolean;
+            /** @description Why an unresolved pin does not resolve (null when resolved). */
+            reason: "gone" | "no_access" | "no_source" | null;
+            /** @description The item label (site_code task_code · name for a task/approval, the title for a notification/meeting). */
+            label: string | null;
+            /** @description The screen the pin opens (the box screen of the item). */
+            link: string | null;
+            /** @description The task state (task/approval pins only). */
+            state: string | null;
+            /** @description The approval level kind (approval pins only). */
+            level_kind: "review" | "approve" | null;
+        };
+        /** @description 0.15.10550 (C5-12): the caller's pins (GET /me/day/pins, POST /me/day/pins). */
+        MyDayPins: {
+            pins: components["schemas"]["MyDayPin"][];
+            /** @description The declared maximum of pins (ui.features my_day.pins_limit, default 20). */
+            pins_limit: number;
+            count: number;
+        };
+        /** @description 0.15.10550 (C5-12): pin, unpin or reorder My Day pins (POST /me/day/pins). */
+        MyDayPinPost: {
+            op: "add" | "remove" | "reorder";
+            kind?: components["schemas"]["MyDayPinKind"];
+            /** @description The pinned item (add/remove). */
+            ref_id?: string;
+            /** @description The box the pin comes from (add). */
+            source_box?: components["schemas"]["MyDayBoxKey"];
+            /** @description The full new pin order (reorder): exactly the pins the caller has now. */
+            pins?: {
+                kind: components["schemas"]["MyDayPinKind"];
+                ref_id: string;
+            }[];
+        };
+        /** @description 0.15.10551 (C5-12): the caller's My Day box order (GET /me/day/prefs). */
+        MyDayPrefs: {
+            /** @description The box order ([] = the default order). */
+            box_order: components["schemas"]["MyDayBoxKey"][];
+        };
+        /** @description 0.15.10551 (C5-12): save the My Day box order (PUT /me/day/prefs). */
+        MyDayPrefsPut: {
+            /** @description The box order, each key once ([] = the default order). */
+            box_order: components["schemas"]["MyDayBoxKey"][];
+        };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
             warranty_end?: boolean;
@@ -20970,6 +21075,8 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+            /** @description The declared maximum of pins in My Day (default 20). */
+            pins_limit?: number;
         };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
@@ -38202,6 +38309,100 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    myDayPins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The pins. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDayPins"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveMyDayPins: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyDayPinPost"];
+            };
+        };
+        responses: {
+            /** @description The pins after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDayPins"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    myDayPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The box order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDayPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveMyDayPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MyDayPrefsPut"];
+            };
+        };
+        responses: {
+            /** @description The saved box order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDayPrefs"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     myTasksIcs: {

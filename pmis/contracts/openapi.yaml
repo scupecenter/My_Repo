@@ -4,6 +4,8 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10551 (2026-12-12): C5-12, drag-and-drop reorder of the My Day boxes saved per user (migration 10551, mirror `db/sql/10551_my_day_box_order.sql`; spec `docs/spec/10551-my-day-box-order.md`). Additive. `GET /me/day/prefs` and `PUT /me/day/prefs` (`myDayPrefs`, `saveMyDayPrefs`): the caller's box order over the eleven box keys (the ten of M5-7 plus the meetings box of C5-13); an empty list is the default order, applied on every page load. Unknown or duplicate keys are 422. No box logic or source changes; no audit rows (the caller's own pref).
+    - 0.15.10550 (2026-12-12): C5-12, "Pin to My Day" (migration 10550, mirror `db/sql/10550_my_day_pins.sql`; spec `docs/spec/10550-my-day-pins.md`). Additive. `GET /me/day/pins` and `POST /me/day/pins` (`myDayPins`, `saveMyDayPins`): the caller's pins in pin order, each resolved under the caller's rights and region scope (a gone, hidden or sourceless item comes back resolved:false with its reason, never leaked); add, remove or reorder in one POST (op). A pin is (kind, ref_id, source_box) for a task, approval, notification, daily-plan row, meeting, benefit review or risk escalation. The declared cap is the admin setting `ui.features` my_day.pins_limit (default 20, 1-50); at the cap the add answers 422. No audit rows (the caller's own prefs).
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -2991,6 +2993,68 @@ paths:
             application/json:
               schema: { $ref: '#/components/schemas/MyDay' }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/day/pins:
+    get:
+      tags: [me]
+      operationId: myDayPins
+      summary: The caller's pinned My Day items, in pin order
+      description: '0.15.10550 (C5-12). Session required. The pins of the caller (tasks and PMO items share one order), each resolved under the caller''s rights and region scope: a pin whose item is gone, hidden by a lost right or region, or has no source yet (benefit reviews, risk escalations) comes back resolved:false with its reason — never leaked, never silently dropped. `pins_limit` is the admin setting ui.features my_day.pins_limit (default 20).'
+      responses:
+        '200':
+          description: The pins.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyDayPins' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      tags: [me]
+      operationId: saveMyDayPins
+      summary: Pin, unpin or reorder My Day pins (one call)
+      description: '0.15.10550 (C5-12). Session required. op add pins one item (kind, ref_id, source_box; the kind only pins from the boxes that show it), op remove unpins it, op reorder takes the full new order (exactly the pins the caller has now, else 422). A duplicate add is idempotent. An unresolvable target is 422; at the pins cap the add is 422. Answers the full pin list.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyDayPinPost' }
+      responses:
+        '200':
+          description: The pins after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyDayPins' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/day/prefs:
+    get:
+      tags: [me]
+      operationId: myDayPrefs
+      summary: The caller's My Day box order
+      description: '0.15.10551 (C5-12). Session required. The box order of the caller over the eleven box keys (the ten of M5-7 plus the meetings box of C5-13); an empty list is the default order. The page applies it on every load.'
+      responses:
+        '200':
+          description: The box order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyDayPrefs' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [me]
+      operationId: saveMyDayPrefs
+      summary: Save the My Day box order
+      description: '0.15.10551 (C5-12). Session required. Saves the box order ([] = the default order). Unknown or duplicate keys are 422.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/MyDayPrefsPut' }
+      responses:
+        '200':
+          description: The saved box order.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyDayPrefs' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /me/tasks.ics:
     get:
       tags: [me]
@@ -31248,6 +31312,75 @@ components:
         awaiting_my_approval: { type: integer, description: The items waiting for my review or approval. }
         followed_changed: { type: integer, description: followed_change notifications of the last change_days days. }
         change_days: { type: integer, description: The window of followed_changed (ui.features section my_day; 1 to 30). }
+    MyDayPinKind:
+      type: string
+      description: '0.15.10550 (C5-12): the kind of a pinned My Day item.'
+      enum: [task, approval, notification, daily_plan, meeting, benefit_review, risk_escalation]
+    MyDayBoxKey:
+      type: string
+      description: '0.15.10550 (C5-12): a box key of the My Day page (M5-7, ten boxes) plus the meetings box (C5-13).'
+      enum: [late, due_today, awaiting, followed, daily_plan, inbox, meetings, gate_decisions, pmo_approvals, benefit_reviews, risk_escalations]
+    MyDayPin:
+      type: object
+      description: '0.15.10550 (C5-12): one pinned My Day item. label/link/state/level_kind are null when they do not apply; reason is null when resolved.'
+      required: [kind, ref_id, source_box, position, resolved, reason, label, link, state, level_kind]
+      properties:
+        kind: { $ref: '#/components/schemas/MyDayPinKind' }
+        ref_id: { type: string, description: 'The pinned item: a task/approval uuid, a notification uuid, YYYY-MM-DD:site_uuid for a daily-plan row, a record uuid for a meeting, benefit review or risk escalation.' }
+        source_box: { $ref: '#/components/schemas/MyDayBoxKey', description: 'The box the pin came from (the source badge).' }
+        position: { type: integer, description: 'The place in the pin order (0 first).' }
+        resolved: { type: boolean, description: 'False when the item is gone, hidden by a lost right or region, or has no source yet.' }
+        reason: { type: [string, 'null'], enum: ['gone', 'no_access', 'no_source', null], description: 'Why an unresolved pin does not resolve (null when resolved).' }
+        label: { type: [string, 'null'], description: 'The item label (site_code task_code · name for a task/approval, the title for a notification/meeting).' }
+        link: { type: [string, 'null'], description: 'The screen the pin opens (the box screen of the item).' }
+        state: { type: [string, 'null'], description: 'The task state (task/approval pins only).' }
+        level_kind: { type: [string, 'null'], enum: ['review', 'approve', null], description: 'The approval level kind (approval pins only).' }
+    MyDayPins:
+      type: object
+      description: '0.15.10550 (C5-12): the caller''s pins (GET /me/day/pins, POST /me/day/pins).'
+      required: [pins, pins_limit, count]
+      properties:
+        pins: { type: array, items: { $ref: '#/components/schemas/MyDayPin' } }
+        pins_limit: { type: integer, description: 'The declared maximum of pins (ui.features my_day.pins_limit, default 20).' }
+        count: { type: integer }
+    MyDayPinPost:
+      type: object
+      description: '0.15.10550 (C5-12): pin, unpin or reorder My Day pins (POST /me/day/pins).'
+      required: [op]
+      properties:
+        op: { type: string, enum: [add, remove, reorder] }
+        kind: { $ref: '#/components/schemas/MyDayPinKind' }
+        ref_id: { type: string, description: 'The pinned item (add/remove).' }
+        source_box: { $ref: '#/components/schemas/MyDayBoxKey', description: 'The box the pin comes from (add).' }
+        pins:
+          type: array
+          maxItems: 50
+          description: 'The full new pin order (reorder): exactly the pins the caller has now.'
+          items:
+            type: object
+            required: [kind, ref_id]
+            properties:
+              kind: { $ref: '#/components/schemas/MyDayPinKind' }
+              ref_id: { type: string }
+    MyDayPrefs:
+      type: object
+      description: '0.15.10551 (C5-12): the caller''s My Day box order (GET /me/day/prefs).'
+      required: [box_order]
+      properties:
+        box_order:
+          type: array
+          description: 'The box order ([] = the default order).'
+          items: { $ref: '#/components/schemas/MyDayBoxKey' }
+    MyDayPrefsPut:
+      type: object
+      description: '0.15.10551 (C5-12): save the My Day box order (PUT /me/day/prefs).'
+      required: [box_order]
+      properties:
+        box_order:
+          type: array
+          maxItems: 11
+          description: 'The box order, each key once ([] = the default order).'
+          items: { $ref: '#/components/schemas/MyDayBoxKey' }
     UiDerivedDates:
       type: object
       description: '0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override.'
@@ -31298,6 +31431,7 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+        pins_limit: { type: integer, minimum: 1, maximum: 50, description: 'The declared maximum of pins in My Day (default 20).' }
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
