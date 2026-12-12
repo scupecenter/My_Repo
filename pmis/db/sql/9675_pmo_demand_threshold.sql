@@ -2,7 +2,8 @@
 -- Mirror: db/sql/9675_pmo_demand_threshold.sql (kept byte-identical to prisma/migrations/9675_pmo_demand_threshold/migration.sql).
 --
 -- WHAT THIS ADDS. A minimum for the weighted demand score. The weights already sum to 100 — that
--- is enforced in #3863's admin_save_pmo_settings, so there is nothing to do there. The threshold
+-- is enforced in the canonical admin_save_pmo_settings (9677, this bundle), which
+-- preserves min_total_score on every demand save, so there is nothing to do there. The threshold
 -- itself lives in the pmo.demand document as min_total_score (default 3.00 on the 0–5 scale) and is
 -- enforced in two places: the accept seams check it first (9670's pmo_demand_accept and #3863's
 -- pmo_demand_decide, which must call pmo_demand_min_score() at rebase), and this migration's
@@ -12,7 +13,7 @@
 -- The setting update is idempotent (it only writes when the key is absent), and it is a no-op
 -- until #3863's pmo.demand document exists — the reader defaults to 3.00 either way. #3863's
 -- rebase adds "min_total_score": 3.00 to its pmo.demand seed so the value is visible from the start.
--- DEPENDENCIES. #3863 (pmo.demand document, admin_save_pmo_settings), 9670 (pmo_demand_min_score).
+-- DEPENDENCIES. #3863 (pmo.demand document), 9677 (canonical admin_save_pmo_settings), 9670 (pmo_demand_min_score).
 -- RESET. None: this migration changes a setting value and adds a trigger, no table.
 
 SELECT set_config('app.region_ids', '*', true);
