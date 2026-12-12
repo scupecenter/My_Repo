@@ -24413,7 +24413,10 @@ export interface components {
          */
         StaffField: "email" | "phone";
         /** @enum {string} */
-        StaffRegion: "Tripoli" | "Middle" | "WM" | "Zawia" | "Benghazi" | "GM" | "Sebha" | "All";
+        /**
+         * @description The home region: `All`, or the code of a region of the regions table (`Tripoli`, `Middle`, `WM`, `Zawia`, `Benghazi`, `GM`, `Sebha` for the seeded seven, the code of a region added in Registers > Lists otherwise), matched case-insensitively. One list, no hard-coded copy: the database checks writes against the regions table (staff_region_ok, migration 7502), so a region added in Lists is valid at once. Stored values are unchanged.
+         */
+        StaffRegion: string;
         StaffMemberFields: {
             name_en?: string;
             name_ar?: string;
@@ -24433,6 +24436,10 @@ export interface components {
         /** @description Full registry row. Returned only to callers allowed to administer the registry. */
         StaffMember: components["schemas"]["StaffMemberFields"] & {
             employee_id: components["schemas"]["EmployeeId"];
+            /** @description Display name of the home region (as StaffCard.region_name_en); omitted for All or an unmatched code. */
+            region_name_en?: string | null;
+            /** @description Arabic display name, as region_name_en. */
+            region_name_ar?: string | null;
             /** @enum {string} */
             status: "active" | "inactive";
             linked_user?: components["schemas"]["UserRef"] | null;
@@ -24454,6 +24461,10 @@ export interface components {
             position: string;
             team: components["schemas"]["TeamKind"];
             region: components["schemas"]["StaffRegion"];
+            /** @description The generic display name (migration 0948) of the region, null for All or a code with no regions row. The hover card shows it, falling back to region. */
+            region_name_en?: string | null;
+            /** @description Arabic display name, as region_name_en. */
+            region_name_ar?: string | null;
             /**
              * @description inactive shows an "Inactive" badge.
              * @enum {string}

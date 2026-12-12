@@ -130,7 +130,7 @@ describe('GET /staff-registry/{employee_id}: the hover card', () => {
     expect(draftRows()).toHaveLength(25);
     const seeded = await db.query(`SELECT count(*)::int AS n FROM staff_registry WHERE employee_id < '2000' AND email LIKE '%@example.com'`);
     expect(seeded.rows[0].n).toBe(25);
-    expect((await card(plain, '1104')).body).toMatchObject({ name_en: 'Demo User 04', status: 'inactive', team: 'none', region: 'Benghazi' });
+    expect((await card(plain, '1104')).body).toMatchObject({ name_en: 'Demo User 04', status: 'inactive', team: 'none', region: 'Benghazi', region_name_en: 'Region 5', region_name_ar: 'منطقة 5' });
     expect((await card(plain, '1203')).body).toMatchObject({ team: 'cw', name_ar: 'مستخدم تجريبي 05' });
   });
 });
@@ -305,6 +305,25 @@ describe('PATCH /staff-registry/{employee_id}', () => {
     expect(JSON.stringify(dupEmail.body)).not.toContain(other.email);
     const still = await db.query('SELECT version, position FROM staff_registry WHERE employee_id = $1', [row.id]);
     expect(still.rows[0]).toEqual({ version: 1, position: 'Site Engineer (CW)' });
+  });
+
+  it('checks the region against the regions table, case-insensitively; a region added in Lists is valid at once (7502)', async () => {
+    const row = await freeRow(db);
+    const low = await patch(admin, row.id, { region: 'sebha', reason: REASON }, '"1"');
+    expect(low.status).toBe(200);
+    expect(low.body).toMatchObject({ region: 'sebha', region_name_en: 'Region 7', version: 2 });
+    const bad = await patch(admin, row.id, { region: 'Atlantis', reason: REASON }, '"2"');
+    expect(bad.status).toBe(422);
+    expect(bad.body.errors.map((e: { path: string }) => e.path)).toContain('/region');
+    await db.query(`INSERT INTO regions (id, code, name_en, name_ar, sort_order, is_active) VALUES (88, 'SIRTE', 'Region 88', 'منطقة 88', 880, true) ON CONFLICT (id) DO NOTHING`);
+    try {
+      const added = await patch(admin, row.id, { region: 'Sirte', reason: REASON }, '"2"');
+      expect(added.status).toBe(200);
+      expect(added.body).toMatchObject({ region: 'Sirte', region_name_en: 'Region 88', region_name_ar: 'منطقة 88' });
+    } finally {
+      await db.query(`UPDATE staff_registry SET region = 'Tripoli' WHERE employee_id = $1`, [row.id]);
+      await db.query(`DELETE FROM regions WHERE id = 88`);
+    }
   });
 
   it('links the row to the account that holds the same employee ID', async () => {
