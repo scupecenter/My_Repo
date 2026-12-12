@@ -11993,6 +11993,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/resolved-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The effective value and layer of several setting keys (P-18, 0.15.9156)
+         * @description 0.15.9156. The effective value of up to 200 keys for the caller, each with the scope it won at (same resolver and order as `GET /settings/resolved`: user, device, project, global, system). `keys` is a comma separated list; `project` and `device` are query parameters; the user is always the caller. Needs `admin.settings` view (403 `action_forbidden`). A key no layer holds comes back with `found` false, `value` and `scope` null (not a 404). Read only; nothing is stored.
+         */
+        get: operations["getResolvedSettings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/resolved": {
         parameters: {
             query?: never;
@@ -21035,6 +21055,38 @@ export interface components {
             bulk_confirm?: number;
         };
         /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
+        UiContractorWatch: {
+            enabled?: boolean;
+            /** @description Flag companies with documents that expire soon. */
+            include_expiring?: boolean;
+            /** @description Flag companies with missing documents. */
+            include_missing?: boolean;
+            /** @description A company score below this is flagged (0 turns it off). */
+            min_score?: number;
+            /** @description Late tasks at or above this are flagged (0 turns it off). */
+            min_late_tasks?: number;
+            /** @description Also list companies with no flag. */
+            show_ok?: boolean;
+        };
+        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
+        UiCpm: {
+            /** @description Compute float and mark near critical stages (default true). */
+            enabled?: boolean;
+            /** @description Show the float in days on each open stage (default true). */
+            show_float?: boolean;
+            /** @description A stage with this many days of float or less is near critical (default 5). */
+            near_days?: number;
+            /**
+             * @description Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).
+             * @enum {string}
+             */
+            deadline?: "baseline" | "none";
+            /** @description Days added to the baseline finish (default 0). */
+            deadline_offset_days?: number;
+            /** @description No stage counts as shorter than this many days (default 0). */
+            min_duration_days?: number;
+        };
+        /** @description GAP2-07: the contractor watchlist (Settings > Screens > Interface). */
         UiContractorWatch: {
             enabled?: boolean;
             /** @description Flag companies with documents that expire soon. */
@@ -30885,6 +30937,10 @@ export interface components {
             value: unknown;
             /** @enum {string|null} */
             scope: "user" | "device" | "project" | "global" | "system" | null;
+        };
+        /** @description 0.15.9156 (P-18). The effective values of several setting keys. */
+        ResolvedSettingList: {
+            items: components["schemas"]["ResolvedSetting"][];
         };
         /** @description 0.15.9152 (P-18). The rows of one settings list. */
         ScopedSettingsList: {
@@ -56864,6 +56920,34 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getResolvedSettings: {
+        parameters: {
+            query: {
+                /** @description Comma separated keys */
+                keys: string;
+                project?: string;
+                device?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The resolved values, in the order of the keys. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ResolvedSettingList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getResolvedSetting: {

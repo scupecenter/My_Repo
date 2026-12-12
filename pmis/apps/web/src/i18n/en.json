@@ -12819,7 +12819,16 @@
     "delete": "Delete",
     "delete_title": "Delete {{key}}",
     "value_hint": "A JSON value: a number, true or false, text in quotes, a list or an object.",
-    "value_invalid": "This is not valid JSON."
+    "value_invalid": "This is not valid JSON.",
+    "scope_effective": "Effective",
+    "effective_note": "The value a key resolves to for you, and the layer it comes from: user, then device, then project, then global, then system. Add a project code or a device id to see it for them. Read only.",
+    "effective_need_key": "Enter a key to see its effective value.",
+    "effective_loading": "Looking up the value...",
+    "effective_none": "No layer holds this key.",
+    "effective_value": "Effective value",
+    "effective_layer": "Comes from the layer",
+    "col_effective": "Effective for you (layer)",
+    "effective_none_short": "No layer"
   },
   "noAccess": {
     "line": "No access"

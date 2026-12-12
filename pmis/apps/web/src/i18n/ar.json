@@ -12933,7 +12933,16 @@
     "delete": "حذف",
     "delete_title": "حذف {{key}}",
     "value_hint": "قيمة JSON: رقم أو true أو false أو نص بين علامتي اقتباس أو قائمة أو كائن.",
-    "value_invalid": "هذه ليست قيمة JSON صحيحة."
+    "value_invalid": "هذه ليست قيمة JSON صحيحة.",
+    "scope_effective": "الفعلي",
+    "effective_note": "القيمة التي يُحلّ إليها المفتاح لك والطبقة التي تأتي منها: المستخدم ثم الجهاز ثم المشروع ثم العام ثم النظام. أضف رمز مشروع أو معرّف جهاز لرؤيتها لهما. للقراءة فقط.",
+    "effective_need_key": "أدخل مفتاحا لعرض قيمته الفعلية.",
+    "effective_loading": "جار البحث عن القيمة...",
+    "effective_none": "لا توجد طبقة تحمل هذا المفتاح.",
+    "effective_value": "القيمة الفعلية",
+    "effective_layer": "تأتي من الطبقة",
+    "col_effective": "الفعلي لك (الطبقة)",
+    "effective_none_short": "لا طبقة"
   },
   "noAccess": {
     "line": "لا صلاحية"

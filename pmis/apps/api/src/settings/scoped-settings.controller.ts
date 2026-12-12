@@ -14,6 +14,12 @@ export class ScopedSettingsController {
     return this.svc.resolve(auth, query);
   }
 
+  /** GET /settings/resolved-many: the effective value and layer of several keys (the rows of a list), caller as the user. */
+  @Get("settings/resolved-many")
+  async resolveMany(@Auth() auth: AuthContext, @Query() query: unknown) {
+    return this.svc.resolveMany(auth, query);
+  }
+
   /** GET /settings/scoped: the rows of one list (admin, user, device or multi-project). */
   @Get("settings/scoped")
   async list(@Auth() auth: AuthContext, @Query() query: unknown) {

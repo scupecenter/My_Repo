@@ -2339,6 +2339,17 @@ export const settingsHandlers = [
     if (i >= 0) scRows.splice(i, 1);
     return HttpResponse.json({ key: b.key, scope: b.scope, deleted: i >= 0 });
   }),
+  http.get(`${B}/settings/resolved-many`, ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const u = new URL(request.url); const keys = (u.searchParams.get('keys') ?? '').split(',').map((k) => k.trim()).filter(Boolean);
+    if (!keys.length || keys.length > 200) return problem(422, 'validation_failed', 'keys: 1 to 200 keys');
+    const v = viewer(); const me = v ? uid(v.employee_id ?? '9999') : null;
+    return HttpResponse.json({ items: keys.map((key) => {
+      const pick = (scope: string, own: string | null) => scRows.find((r) => r.scope === scope && r.owner === own && r.key === key);
+      const hit = (me && pick('user', me)) || pick('device', u.searchParams.get('device')) || pick('project', u.searchParams.get('project')) || pick('system', null);
+      return hit ? { key, found: true, value: hit.value, scope: hit.scope } : { key, found: false, value: null, scope: null };
+    }) });
+  }),
   http.get(`${B}/settings/resolved`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url); const key = u.searchParams.get('key') ?? '';

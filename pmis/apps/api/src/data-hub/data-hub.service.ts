@@ -106,7 +106,7 @@ export class DataHubService {
     }[];
     // 0849 (B-025): the window is the ui.features section data_hub, key change_days (default 45).
     const win = await this.db.tx.$queryRaw<{ d: number | null }[]>(Prisma.sql`
-      SELECT (value #>> '{sections,data_hub,change_days}')::integer AS d FROM settings WHERE key = 'ui.features'`);
+      SELECT (settings_effective('ui.features') #>> '{sections,data_hub,change_days}')::integer AS d`);
     const changeDays = win[0]?.d ?? CHANGE_WINDOW_DAYS;
     const since = Date.now() - changeDays * 86_400_000;
     const recent = list

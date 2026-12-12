@@ -50,3 +50,15 @@ export const scopedDeleteSchema = z
     device,
   })
   .strict();
+
+/** GET /settings/resolved-many query: up to 200 keys, comma separated (the rows of the list on screen). The user is always the caller. */
+export const scopedResolveManyQuerySchema = z
+  .object({
+    keys: z
+      .string()
+      .transform((v) => [...new Set(v.split(",").map((k) => k.trim()).filter((k) => k.length > 0))])
+      .pipe(z.array(key).min(1).max(200)),
+    project,
+    device,
+  })
+  .strict();

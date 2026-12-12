@@ -119,8 +119,27 @@ describe('settings inheritance (P-18)', () => {
     expect(res.body.deleted).toBe(false);
   });
 
+  it('resolves several keys at once with the same winning layer, and a key no layer holds is found false', async () => {
+    const reason = 'P-18 test: bulk resolve';
+    expect((await admin.api.call('put', '/settings/scoped', { reason, key: KEY, scope: 'system', value: 'sys-bulk' })).status).toBe(200);
+    try {
+      const r = await admin.api.call('get', `/settings/resolved-many?keys=${KEY},${DEL_KEY}.missing,${KEY}`);
+      expect(r.status).toBe(200);
+      expect(r.body.items).toHaveLength(2);
+      expect(r.body.items[0]).toMatchObject({ key: KEY, found: true });
+      expect(r.body.items[1]).toEqual({ key: `${DEL_KEY}.missing`, found: false, value: null, scope: null });
+      const one = await admin.api.call('get', `/settings/resolved?key=${KEY}`);
+      expect([r.body.items[0].value, r.body.items[0].scope]).toEqual([one.body.value, one.body.scope]);
+      expect((await admin.api.call('get', '/settings/resolved-many?keys=')).status).toBe(422);
+      expect((await admin.api.call('get', `/settings/resolved-many?keys=${Array.from({ length: 201 }, (_, i) => `k${i}`).join(',')}`)).status).toBe(422);
+    } finally {
+      await admin.api.call('delete', '/settings/scoped', { reason, key: KEY, scope: 'system' });
+    }
+  });
+
   it('refuses a caller without admin.settings on every route', async () => {
     expect((await plain.api.call('get', `/settings/resolved?key=${KEY}`)).status).toBe(403);
+    expect((await plain.api.call('get', `/settings/resolved-many?keys=${KEY}`)).status).toBe(403);
     expect((await plain.api.call('get', '/settings/scoped?scope=system')).status).toBe(403);
     expect((await plain.api.call('put', '/settings/scoped', { reason: 'P-18 test: no rights', key: KEY, scope: 'system', value: 'x' })).status).toBe(403);
     expect((await plain.api.call('delete', '/settings/scoped', { reason: 'P-18 test: no rights', key: KEY, scope: 'system' })).status).toBe(403);

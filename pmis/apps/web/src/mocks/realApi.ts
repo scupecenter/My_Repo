@@ -279,6 +279,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/contractor-rules'],
   ['put', '/settings/contractor-rules'],
   ['get', '/settings/resolved'],
+  ['get', '/settings/resolved-many'],
   ['get', '/settings/scoped'],
   ['put', '/settings/scoped'],
   ['delete', '/settings/scoped'],
