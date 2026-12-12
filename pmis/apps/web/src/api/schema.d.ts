@@ -36970,6 +36970,7 @@ export interface components {
         /** @description 0.15.9863. A page of chat-search hits, newest first; `fuzzy` marks the typo-tolerant fallback pass. */
         MessagingFeatures: {
             /** @description Master switch; off = the direct-manager messaging of 0.4.0. */
+            retention_days?: number | null;
             enabled?: boolean;
             allow_edit?: boolean;
             edit_window_minutes?: number;

@@ -3,7 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, beginAs, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
-// M1 (migration 8056, contract 0.15.8056): open 1:1 messaging behind the messaging.features switch - attachments with the scan
+// M1 (migration 8056, contract 0.15.8056) and GAP-7 (migration 8065, contract 0.15.9860: retention_days): open 1:1 messaging behind the messaging.features switch - attachments with the scan
 // pipeline, record links, edit/delete with history, forwarding, per-message read state and comms search. OFF by default.
 
 let app: NestExpressApplication;
