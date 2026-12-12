@@ -227,6 +227,14 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
   ['get', '/reports/workload'],
+  // Signed embeds (10144): session-required, HMAC token, view limit and password.
+  ['get', '/reports/embeds'],
+  ['post', '/reports/embeds'],
+  ['post', '/reports/embeds/:id/password'],
+  ['delete', '/reports/embeds/:id/password'],
+  ['put', '/reports/embeds/:id/limit'],
+  ['post', '/reports/embeds/:id/revoke'],
+  ['get', '/embed/reports/:token'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],

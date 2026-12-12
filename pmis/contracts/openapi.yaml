@@ -26607,6 +26607,195 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { description: 'Already revoked (conflict).' }
+  /reports/embeds:
+    get:
+      summary: List my signed embeds
+      operationId: listReportEmbeds
+      tags: [reports]
+      responses:
+        '200':
+          description: The caller's embeds (a System Admin sees all); the token and the secret are never listed.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReportEmbed'
+        '403': { $ref: '#/components/responses/Forbidden' }
+    post:
+      summary: Create a signed embed for a saved-view report
+      operationId: createReportEmbed
+      tags: [reports]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ReportEmbedCreate'
+      responses:
+        '200':
+          description: The embed; the token is shown once only, with the path.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ReportEmbed'
+                  - type: object
+                    properties:
+                      token:
+                        type: string
+                      path:
+                        type: string
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/embeds/{id}/password:
+    post:
+      summary: Set or rotate the embed password
+      operationId: setReportEmbedPassword
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [password, reason]
+              properties:
+                password:
+                  type: string
+                  minLength: 8
+                  maxLength: 128
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200': { description: The password is set; failed attempts and any lock are cleared. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    delete:
+      summary: Remove the embed password
+      operationId: removeReportEmbedPassword
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200': { description: The password is removed. }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /reports/embeds/{id}/limit:
+    put:
+      summary: Set or clear the embed view limit
+      operationId: setReportEmbedLimit
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [max_views, reason]
+              properties:
+                max_views:
+                  type: [integer, 'null']
+                  minimum: 1
+                  maximum: 100000
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200': { description: The view limit is saved (never below the opens already counted). }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /reports/embeds/{id}/revoke:
+    post:
+      summary: Revoke a signed embed
+      operationId: revokeReportEmbed
+      tags: [reports]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+            format: uuid
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 3
+                  maxLength: 500
+      responses:
+        '200':
+          description: The embed is revoked; opening it afterwards answers 410.
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /embed/reports/{token}:
+    get:
+      summary: Open a signed embed
+      operationId: resolveReportEmbed
+      tags: [reports]
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: The envelope (report + params + effective row scope); the open is counted and audited.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ReportEmbedResolve'
+        '404':
+          description: Unknown or tampered token, or the viewer is outside the row scope.
+        '410':
+          description: Expired, revoked, view cap reached, or the creator lost the report right.
+
   /dashboard/shared/{token}:
     get:
       tags: [dashboard]
@@ -44575,6 +44764,108 @@ components:
         params: { type: object }
         expires_at: { type: [string, 'null'], format: date-time }
         created_by: { type: string, description: 'Display name of the creator.' }
+    ReportEmbed:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        report_view_id:
+          type: string
+          format: uuid
+        report_name:
+          type: string
+        label:
+          type: string
+        row_scope:
+          type: object
+        created_by:
+          type: string
+          format: uuid
+        created_by_name:
+          type: string
+        created_at:
+          type: string
+          format: date-time
+        expires_at:
+          type: [string, 'null']
+          format: date-time
+        max_views:
+          type: integer
+        view_count:
+          type: [integer, 'null']
+        last_opened_at:
+          type: string
+          format: date-time
+        revoked_at:
+          type: [string, 'null']
+          format: date-time
+        revoked_reason:
+          type: [string, 'null']
+        has_password:
+          type: boolean
+        locked_until:
+          type: [string, 'null']
+          format: date-time
+        mine:
+          type: boolean
+    ReportEmbedCreate:
+      type: object
+      required: [report_view_id, reason]
+      properties:
+        report_view_id:
+          type: string
+          format: uuid
+        label:
+          type: string
+          maxLength: 120
+        params:
+          type: object
+        row_scope:
+          type: object
+          properties:
+            region_id:
+              type: integer
+              minimum: 1
+              maximum: 99
+            portfolio_key:
+              type: string
+            project_key:
+              type: string
+        days:
+          type: integer
+          minimum: 1
+          maximum: 365
+        max_views:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 100000
+        reason:
+          type: string
+          minLength: 3
+          maxLength: 500
+    ReportEmbedResolve:
+      type: object
+      properties:
+        id:
+          type: string
+          format: uuid
+        report_view_id:
+          type: string
+          format: uuid
+        label:
+          type: string
+        params:
+          type: object
+        row_scope:
+          type: object
+        expires_at:
+          type: [string, 'null']
+          format: date-time
+        max_views:
+          type: integer
+        view_count:
+          type: integer
     ProjectStatusSnapshot:
       type: object
       required: [id, taken_on, progress_pct, weight_set]
