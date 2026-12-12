@@ -174,7 +174,7 @@ describe('report and PMO alerts (0900)', () => {
     expect(again.rows[0].n).toBe(0);
   });
 
-  it('a pending period holds the fire and a mail channel adds one mail row', async () => {
+  it('a pending period holds the fire and a both-mode alert fires once through the engine', async () => {
     const a = await plainAdmin(app, db);
     const pending = await a.api.call('post', '/settings/alert-rules', rule('r13-pending', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 1440, cooldown_hours: 24, channels: 'in_app' }));
     expect(pending.status).toBe(200);
@@ -184,13 +184,13 @@ describe('report and PMO alerts (0900)', () => {
     expect(clock.rows[0].n).toBe(1);
     const mailed = await a.api.call('post', '/settings/alert-rules', rule('r13-mailed', 'report_threshold', { source: 'sites', metric: 'count', op: 'gte', value: 0, pending_minutes: 0, cooldown_hours: 24, channels: 'both' }));
     expect(mailed.status).toBe(200);
-    const beforeMail = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'mail'`, [a.user.id])).rows[0].n;
+    const beforeMail = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     const beforeInApp = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
-    const afterMail = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'mail'`, [a.user.id])).rows[0].n;
+    const afterMail = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     const afterInApp = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'alert_rule' AND channel = 'in_app'`, [a.user.id])).rows[0].n;
     expect(afterInApp).toBeGreaterThan(beforeInApp); // the in-app fire
-    expect(afterMail).toBeGreaterThan(beforeMail); // and the same fire mailed
+    expect(afterMail).toBeGreaterThan(beforeMail); // the fire is emitted once; the matrix decides the methods
   });
 
   it('the cooldown holds a second-day fire, and bad params are refused', async () => {

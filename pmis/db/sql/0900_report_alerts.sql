@@ -16,11 +16,9 @@
 --     once the condition has held for pending_minutes, records the hit in `report_alert_hits`, and blocks any re-fire
 --     inside cooldown_hours. `report_alert_pending` is the clock; both tables are classified in the data reset
 --     (hits are a log, pending rows are deleted).
---   * channels (m-23): in_app fires through `alert_rule_notify` exactly as before; mail and both additionally write one
---     `notifications` row with channel `mail` to the same recipients, same title/body/link/module
---     (`report_alert_notify_mail`). The mail row is written only when the in-app fire is new (alert_rule_notify returned
---     more than 0), so a repeat run never re-mails. Assumption: the mail channel is a second `notifications` row; the
---     mail_outbox columns beyond to_user_id/kind were never verified, so no outbox row is written here.
+--   * channels (m-23): the alert mode hint (in_app|mail|both) is recorded on the hit; actual delivery is
+--     decided once by the notifications engine matrix (in-app/push/email/SMS/WhatsApp), quiet hours and
+--     prefs, through notify_emit / alert_rule_notify. No second mail row is written here.
 --   * report_threshold measurement: `report_threshold_measure` counts the source register when the source names a bare
 --     register table that exists (`src_<key>` or `<key>`); a filtered view, an unknown source or any metric other than
 --     `count` returns NULL and never fires — never a wrong number. A column metric is evaluated only by a caller that
@@ -35,15 +33,45 @@
 --     the slot stored on the schedule after a run and notifies the schedule owner; the notification kind is the
 --     established `alert_rule` (no dedicated kind exists yet — R1-1's kinds may add one later).
 
-CREATE TABLE public.report_alert_hits (
-  rule uuid NOT NULL,
-  target text NOT NULL,
-  fired_at timestamptz NOT NULL DEFAULT now(),
-  value numeric,
-  channels text,
-  recipients text,
-  PRIMARY KEY (rule, target, fired_at)
+-- The one report_alert_hits definition, identical in every alert mode (instant, scheduled, condition):
+-- whichever mode lands first creates it, the others find the same table. Mode-specific columns stay
+-- nullable; value is jsonb in every mode; delivery is through notify_emit, never a raw insert.
+CREATE TABLE IF NOT EXISTS report_alert_hits (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mode text NOT NULL DEFAULT 'instant' CHECK (mode IN ('instant', 'scheduled', 'condition')),
+  alert_key text NULL,
+  report_key text NULL,
+  rule uuid NULL,
+  target text NULL,
+  condition_id uuid NULL,
+  value jsonb NOT NULL DEFAULT '{}'::jsonb,
+  previous_value numeric NULL,
+  pct_change numeric NULL,
+  matched jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'muted', 'throttled', 'rate_limited', 'fired')),
+  channels text NULL,
+  channel text NULL,
+  recipients jsonb NOT NULL DEFAULT '[]'::jsonb,
+  evaluated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  fired_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  muted_until timestamptz NULL,
+  note text NULL
 );
+CREATE INDEX IF NOT EXISTS report_alert_hits_key_idx ON report_alert_hits (alert_key, evaluated_at DESC);
+CREATE INDEX IF NOT EXISTS report_alert_hits_report_idx ON report_alert_hits (report_key, evaluated_at DESC);
+CREATE INDEX IF NOT EXISTS report_alert_hits_rule_idx ON report_alert_hits (rule, target, fired_at DESC);
+CREATE INDEX IF NOT EXISTS report_alert_hits_condition ON report_alert_hits (condition_id, created_at DESC);
+ALTER TABLE report_alert_hits ENABLE ROW LEVEL SECURITY;
+ALTER TABLE report_alert_hits FORCE ROW LEVEL SECURITY;
+ALTER TABLE report_alert_hits OWNER TO pmis_definer;
+REVOKE ALL ON report_alert_hits FROM PUBLIC;
+GRANT ALL ON report_alert_hits TO pmis_definer;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_alert_hits' AND policyname = 'report_alert_hits_door') THEN
+    CREATE POLICY report_alert_hits_door ON report_alert_hits FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 
 CREATE TABLE public.report_alert_pending (
   rule uuid NOT NULL,
@@ -103,43 +131,14 @@ BEGIN
   SELECT CASE WHEN r.audience ->> 'type' = 'system_admin' THEN 'system_admin' ELSE 'module:' || (r.audience ->> 'module') END
     INTO aud FROM public.alert_rules r WHERE r.id = p_rule;
   rcpt := coalesce(aud, 'schedule owner');
-  INSERT INTO public.report_alert_hits (rule, target, value, channels, recipients)
-  VALUES (p_rule, p_target, p_value, coalesce(p_channels, 'in_app'), rcpt);
+  INSERT INTO public.report_alert_hits (mode, rule, target, value, channels, recipients, status)
+  VALUES ('scheduled', p_rule, p_target, to_jsonb(p_value), coalesce(p_channels, 'in_app'), jsonb_build_array(rcpt), 'fired');
   RETURN true;
 END $$;
 
--- The mail-channel mirror of alert_rule_notify: the same recipients, title and body, channel mail. Writes nothing
--- when the rule is off; never touches alert_rule_fires (the caller fires in-app first and mails only on a new fire).
-CREATE OR REPLACE FUNCTION report_alert_notify_mail(p_rule_id uuid, p_period text, p_target text, p_region integer, p_title jsonb, p_body jsonb, p_link text, p_module text) RETURNS integer
-LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE r public.alert_rules; n integer := 0;
-BEGIN
-  SELECT * INTO r FROM public.alert_rules x WHERE x.id = p_rule_id AND x.enabled;
-  IF NOT FOUND THEN RETURN 0; END IF;
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-  SELECT u.user_id, 'mail', 'alert_rule',
-         coalesce(nullif(p_title ->> u.loc, ''), p_title ->> 'en'),
-         coalesce(nullif(p_body ->> u.loc, ''), p_body ->> 'en'),
-         p_link, p_module
-  FROM (
-    SELECT x.user_id, CASE WHEN x.locale = 'ar' THEN 'ar' ELSE 'en' END AS loc
-    FROM (
-      SELECT gm.user_id, ux.locale FROM public.group_members gm
-        JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
-        JOIN public.users ux ON ux.id = gm.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
-      WHERE r.audience ->> 'type' = 'system_admin'
-      UNION
-      SELECT a.user_id, ux.locale FROM public.user_role_assignments a
-        JOIN public.users ux ON ux.id = a.user_id AND ux.status = 'active' AND ux.deleted_at IS NULL AND NOT ux.is_break_glass
-      WHERE r.audience ->> 'type' = 'module'
-        AND a.valid_from <= now() AND (a.valid_to IS NULL OR a.valid_to > now())
-        AND (a.all_modules OR EXISTS (SELECT 1 FROM public.user_role_assignment_modules m WHERE m.assignment_id = a.id AND m.module_key = r.audience ->> 'module'))
-        AND (p_region IS NULL OR a.all_regions OR EXISTS (SELECT 1 FROM public.user_role_assignment_regions y WHERE y.assignment_id = a.id AND y.region_id = p_region))
-    ) x
-  ) u;
-  GET DIAGNOSTICS n = ROW_COUNT;
-  RETURN n;
-END $$;
+-- Delivery is through the one notifications engine only: alert_rule_notify emits in-app and the
+-- type x method matrix (with quiet hours, prefs, digest and escalation) decides email/SMS/WhatsApp/push.
+-- The channels parameter stays as the alert mode hint recorded on the hit; it never writes a second row.
 
 -- Measure a report threshold: the count of the source register when the source names a bare table that exists;
 -- NULL for a filtered view, an unknown source or any other metric — never a wrong number.
@@ -179,11 +178,6 @@ BEGIN
   fired := public.alert_rule_notify(p_rule.id, 'day:' || p_day::text, tgt, NULL,
     jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
     coalesce(p_rule.link, '/reports/library'), 'reports');
-  IF fired > 0 AND ch IN ('mail', 'both') THEN
-    fired := fired + public.report_alert_notify_mail(p_rule.id, 'day:' || p_day::text, tgt, NULL,
-      jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
-      coalesce(p_rule.link, '/reports/library'), 'reports');
-  END IF;
   RETURN fired;
 END $$;
 
@@ -217,11 +211,6 @@ BEGIN
   fired := public.alert_rule_notify(p_rule.id, 'day:' || p_day::text, tgt, NULL,
     jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
     coalesce(p_rule.link, '/reports/library'), 'reports');
-  IF fired > 0 AND ch IN ('mail', 'both') THEN
-    fired := fired + public.report_alert_notify_mail(p_rule.id, 'day:' || p_day::text, tgt, NULL,
-      jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
-      coalesce(p_rule.link, '/reports/library'), 'reports');
-  END IF;
   RETURN fired;
 END $$;
 
@@ -260,11 +249,6 @@ BEGIN
   fired := public.alert_rule_notify(p_rule.id, 'day:' || p_day::text, 'gates', NULL,
     jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
     coalesce(p_rule.link, '/reports/library'), 'reports');
-  IF fired > 0 AND ch IN ('mail', 'both') THEN
-    fired := fired + public.report_alert_notify_mail(p_rule.id, 'day:' || p_day::text, 'gates', NULL,
-      jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
-      coalesce(p_rule.link, '/reports/library'), 'reports');
-  END IF;
   RETURN fired;
 END $$;
 
@@ -297,11 +281,6 @@ BEGIN
   fired := public.alert_rule_notify(p_rule.id, 'day:' || p_day::text, 'benefits', NULL,
     jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
     coalesce(p_rule.link, '/reports/library'), 'reports');
-  IF fired > 0 AND ch IN ('mail', 'both') THEN
-    fired := fired + public.report_alert_notify_mail(p_rule.id, 'day:' || p_day::text, 'benefits', NULL,
-      jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
-      coalesce(p_rule.link, '/reports/library'), 'reports');
-  END IF;
   RETURN fired;
 END $$;
 
@@ -325,18 +304,10 @@ BEGIN
       (al ->> 'pending_minutes')::int, (al ->> 'cooldown_hours')::int) THEN RETURN false; END IF;
   owner := (x ->> 'owner_id')::uuid; nm := x ->> 'name';
   BEGIN
-    INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-    VALUES (owner, 'in_app', 'alert_rule',
+    PERFORM public.notify_emit(ARRAY[owner], 'alert_rule',
       'Report alert: ' || coalesce(nm, p_schedule_id::text) || ' reached ' || p_row_count,
       'The scheduled report ' || coalesce(nm, p_schedule_id::text) || ' produced ' || p_row_count || ' rows, crossing the alert threshold of ' || (al ->> 'value') || '.',
-      '/admin/settings/data/export', 'reports');
-    IF ch IN ('mail', 'both') THEN
-      INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-      VALUES (owner, 'mail', 'alert_rule',
-        'Report alert: ' || coalesce(nm, p_schedule_id::text) || ' reached ' || p_row_count,
-        'The scheduled report ' || coalesce(nm, p_schedule_id::text) || ' produced ' || p_row_count || ' rows, crossing the alert threshold of ' || (al ->> 'value') || '.',
-        '/admin/settings/data/export', 'reports');
-    END IF;
+      '/admin/settings/data/export', NULL, NULL, 'reports');
   EXCEPTION WHEN OTHERS THEN
     -- the hit is recorded; a failing notification never un-fires the alert
     NULL;
@@ -446,7 +417,6 @@ DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['report_alert_common_errs(jsonb)', 'report_alert_compare(text,numeric,numeric)',
     'report_alert_fire_check(uuid,text,numeric,text,integer,integer)',
-    'report_alert_notify_mail(uuid,text,text,integer,jsonb,jsonb,text,text)',
     'report_threshold_measure(text,text)', 'report_threshold_run(public.alert_rules,date)',
     'report_pmo_metric_run(public.alert_rules,date)', 'report_pmo_gate_run(public.alert_rules,date)',
     'report_pmo_benefits_run(public.alert_rules,date)', 'report_schedule_alert_evaluate(uuid,bigint)'] LOOP
@@ -457,7 +427,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION report_alert_common_errs(jsonb), report_alert_compare(text, numeric, numeric),
       report_alert_fire_check(uuid, text, numeric, text, integer, integer),
-      report_alert_notify_mail(uuid, text, text, integer, jsonb, jsonb, text, text),
       report_threshold_measure(text, text), report_threshold_run(public.alert_rules, date),
       report_pmo_metric_run(public.alert_rules, date), report_pmo_gate_run(public.alert_rules, date),
       report_pmo_benefits_run(public.alert_rules, date), report_schedule_alert_evaluate(uuid, bigint) TO pmis_app;

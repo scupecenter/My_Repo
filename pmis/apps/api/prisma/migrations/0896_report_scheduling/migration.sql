@@ -105,11 +105,10 @@ BEGIN
   SELECT (x ->> 'owner_id')::uuid, x ->> 'name' INTO owner, nm FROM public.settings s, jsonb_array_elements(s.value -> 'items') x
     WHERE s.key = 'master_export.schedules' AND x ->> 'id' = p_id::text;
   IF owner IS NULL THEN RETURN; END IF;
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-  VALUES (owner, 'in_app', 'report_schedule_failed',
+  PERFORM public.notify_emit(ARRAY[owner], 'report_schedule_failed',
     'Scheduled report failed: ' || coalesce(nm, p_id::text),
     'The scheduled report ' || coalesce(nm, p_id::text) || ' failed twice. Last error: ' || left(coalesce(p_error, 'failed'), 300),
-    '/admin/settings/data/export', 'reports');
+    '/admin/settings/data/export', NULL, NULL, 'reports');
 END $$;
 
 -- Record an attempt: a first failure keeps the schedule due for one silent retry; the second failure records the
