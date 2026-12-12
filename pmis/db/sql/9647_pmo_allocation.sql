@@ -303,11 +303,18 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_alloc_loads(p_region integer, p_from date, p_to date, p_extra jsonb, p_exclude uuid DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
-  regs int[]; cfg jsonb := public.pmo_allocation_cfg(); over_pct int := (cfg ->> 'over_allocation_pct')::int;
+  regs int[]; more int[]; cfg jsonb := public.pmo_allocation_cfg(); over_pct int := (cfg ->> 'over_allocation_pct')::int;
   from_d date := coalesce(p_from, public.cal_today()); to_d date := coalesce(p_to, public.cal_today() + ((cfg ->> 'simulation_weeks')::int * 7));
   wk date; rows jsonb;
 BEGIN
-  regs := public.pmo_alloc_scope(false);
+  -- The loads door serves readers, requesters (sites edit) and deciders (reassign): the union of their regions.
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  regs := public.wf_actor_regions('sites', 'view');
+  more := public.wf_actor_regions('sites', 'edit');
+  IF regs IS NOT NULL AND more IS NULL THEN regs := NULL; ELSIF regs IS NOT NULL THEN regs := ARRAY(SELECT DISTINCT unnest(regs || more)); END IF;
+  more := public.wf_actor_regions('overrides.reassign', 'administer');
+  IF regs IS NOT NULL AND more IS NULL THEN regs := NULL; ELSIF regs IS NOT NULL THEN regs := ARRAY(SELECT DISTINCT unnest(regs || more)); END IF;
+  IF regs IS NOT NULL AND cardinality(regs) = 0 THEN PERFORM public.wf_err('action_forbidden'); END IF;
   IF p_region IS NOT NULL AND regs IS NOT NULL AND NOT (p_region = ANY (regs)) THEN PERFORM public.wf_err('action_forbidden'); END IF;
   IF to_d < from_d OR to_d - from_d > 365 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/to', 'code', 'invalid', 'message', 'A window of at most 366 days.')))); END IF;
   SELECT coalesce(jsonb_agg(jsonb_build_object('person_id', g.person_id, 'person_name', g.person_name, 'week', g.week,
@@ -653,7 +660,7 @@ BEGIN
       LEFT JOIN (SELECT person_id, person_name, week, sum(weekly) AS added FROM prop GROUP BY person_id, CASE WHEN person_id IS NULL THEN person_name END, person_name, week) p
         ON p.person_id IS NOT DISTINCT FROM b.person_id AND (b.person_id IS NOT NULL OR p.person_name = b.person_name) AND p.week = b.week
     UNION ALL
-    SELECT p.person_id, coalesce(max(p.person_name), u.display_name, p.person_id::text), p.week,
+    SELECT p.person_id, coalesce(max(p.person_name), max(u.display_name), p.person_id::text), p.week,
            public.pmo_alloc_person_weekly_hours(p.person_id), round(sum(p.weekly), 2),
            round(sum(p.weekly) / public.pmo_alloc_person_weekly_hours(p.person_id) * 100)
       FROM prop p LEFT JOIN public.users u ON u.id = p.person_id

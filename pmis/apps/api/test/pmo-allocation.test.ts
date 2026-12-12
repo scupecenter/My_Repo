@@ -8,9 +8,9 @@ import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * PMO-04 (migration 9647): dated resource allocation by hours or percentages, with skills matching, a request-and-commit workflow,
- * conflict resolution and a simulation that never writes. Region 8. The capacity plan is set for the suite and put back at the end.
+ * conflict resolution and a simulation that never writes. Region 3868 (its own, so parallel suites cannot delete its grants). The capacity plan is set for the suite and put back at the end.
  */
-const REGION = 8;
+const REGION = 3868;
 const REASON = 'PMO-04 test decision';
 let app: NestExpressApplication;
 let db: PgClient;
@@ -34,7 +34,7 @@ const SETTINGS = { pmo_type: 'controlling', default_mode: 'hours', default_weekl
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (8, 'TEST8', 'Test 8') ON CONFLICT (id) DO NOTHING`);
+  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (3868, 'TEST3868', 'Test 3868') ON CONFLICT (id) DO NOTHING`);
   const s = await makeSite(db, REGION);
   siteId = s.id;
   admin = await plainAdmin(app, db);
@@ -44,39 +44,38 @@ beforeAll(async () => {
   outsider = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [1], modules: null });
   capBefore = (await q<{ value: unknown }>(db, `SELECT value FROM settings WHERE key = 'capacity.plan'`))[0]?.value;
   allocBefore = (await q<{ value: unknown }>(db, `SELECT value FROM settings WHERE key = 'pmo.allocation'`))[0]?.value;
-  const cur = await admin.api.call('get', '/settings/capacity-plan');
-  const put = await admin.api.call('put', '/settings/capacity-plan', { ...CAP, reason: REASON }, { 'If-Match': String(cur.headers.etag) });
-  expect(put.status).toBe(200);
+  // Set the plan directly: the capacity suite owns the settings door and its audit trail.
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'capacity.plan'`, [JSON.stringify(CAP)]);
 });
 afterAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'capacity.plan'`, [JSON.stringify(capBefore)]);
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'pmo.allocation'`, [JSON.stringify(allocBefore)]);
-  await db.query(`DELETE FROM pmo_allocation_simulation_items WHERE simulation_id IN (SELECT id FROM pmo_allocation_simulations WHERE region_id = 8)`);
-  await db.query(`DELETE FROM pmo_allocation_simulations WHERE region_id = 8`);
-  await db.query(`DELETE FROM pmo_allocations WHERE region_id = 8`);
-  await db.query(`DELETE FROM procurement_records WHERE region_id = 8`);
-  await db.query(`DELETE FROM baseline_entries WHERE region_id = 8`);
-  await db.query(`DELETE FROM task_instances WHERE region_id = 8`);
-  await db.query(`DELETE FROM notifications WHERE region_id = 8`);
-  await db.query(`DELETE FROM status_updates WHERE region_id = 8`);
-  await db.query(`DELETE FROM watches WHERE region_id = 8`);
-  await db.query(`DELETE FROM progress_snapshots WHERE region_id = 8`);
-  await db.query(`DELETE FROM site_snapshots WHERE region_id = 8`);
-  await db.query(`DELETE FROM task_delay_periods WHERE region_id = 8`);
-  await db.query(`DELETE FROM site_drafts WHERE region_id = 8`);
-  await db.query(`DELETE FROM daily_plan_rows WHERE region_id = 8`);
-  await db.query(`DELETE FROM daily_plans WHERE region_id = 8`);
-  await db.query(`DELETE FROM doc_sequences WHERE region_id = 8`);
-  await db.query(`DELETE FROM sla_rules WHERE region_id = 8`);
-  await db.query(`DELETE FROM warehouse_region_vendors WHERE region_id = 8`);
-  await db.query(`DELETE FROM saved_view_region_targets WHERE region_id = 8`);
-  await db.query(`DELETE FROM task_cover_decisions WHERE region_id = 8`);
-  await db.query(`DELETE FROM delegation_regions WHERE region_id = 8`);
-  await db.query(`DELETE FROM role_default_regions WHERE region_id = 8`);
-  await db.query(`DELETE FROM user_role_assignments WHERE id IN (SELECT assignment_id FROM user_role_assignment_regions WHERE region_id = 8)`);
-  await db.query(`DELETE FROM region_aliases WHERE region_id = 8`);
-  await db.query(`DELETE FROM sites WHERE region_id = 8`);
-  await db.query(`DELETE FROM regions WHERE id = 8`);
+  await db.query(`DELETE FROM pmo_allocation_simulation_items WHERE simulation_id IN (SELECT id FROM pmo_allocation_simulations WHERE region_id = ${REGION})`);
+  await db.query(`DELETE FROM pmo_allocation_simulations WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM pmo_allocations WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM procurement_records WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM baseline_entries WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM task_instances WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM notifications WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM status_updates WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM watches WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM progress_snapshots WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM site_snapshots WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM task_delay_periods WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM site_drafts WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM daily_plan_rows WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM daily_plans WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM doc_sequences WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM sla_rules WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM warehouse_region_vendors WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM saved_view_region_targets WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM task_cover_decisions WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM delegation_regions WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM role_default_regions WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM user_role_assignments WHERE id IN (SELECT assignment_id FROM user_role_assignment_regions WHERE region_id = ${REGION})`);
+  await db.query(`DELETE FROM region_aliases WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM sites WHERE region_id = ${REGION}`);
+  await db.query(`DELETE FROM regions WHERE id = ${REGION}`);
   await db.end();
   await app.close();
 });
@@ -129,7 +128,7 @@ describe('pmo allocation', () => {
     const released = await admin.api.call('post', `/pmo/allocations/${aId}/release`, { version: 2, reason: REASON });
     expect(released.status).toBe(200);
     expect(released.body).toMatchObject({ status: 'released' });
-    const list = await reader.api.call('get', '/pmo/allocations?region_id=8');
+    const list = await reader.api.call('get', `/pmo/allocations?region_id=${REGION}`);
     expect(list.status).toBe(200);
     expect((list.body.items as { status: string }[]).map((x) => x.status).sort()).toEqual(['committed', 'released']);
   });
@@ -140,7 +139,7 @@ describe('pmo allocation', () => {
     const cancelled = await admin.api.call('post', `/pmo/allocations/${cId}/cancel`, { version: 1, reason: REASON });
     expect(cancelled.status).toBe(200);
     expect(cancelled.body).toMatchObject({ status: 'cancelled' });
-    const empty = await reader.api.call('get', '/pmo/allocations/conflicts?region_id=8');
+    const empty = await reader.api.call('get', `/pmo/allocations/conflicts?region_id=${REGION}`);
     expect(empty.status).toBe(200);
     expect(empty.body.items).toEqual([]);
     // shrink the weekly capacity: the committed 30 hours now exceed it
@@ -148,7 +147,7 @@ describe('pmo allocation', () => {
     const tag = String(cur.headers.etag);
     const saved = await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, default_weekly_hours: 10, reason: REASON }, { 'If-Match': tag });
     expect(saved.status).toBe(200);
-    const over = await reader.api.call('get', '/pmo/allocations/conflicts?region_id=8');
+    const over = await reader.api.call('get', `/pmo/allocations/conflicts?region_id=${REGION}`);
     expect(over.status).toBe(200);
     expect((over.body.items as unknown[]).length).toBeGreaterThan(0);
     const back = await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, default_weekly_hours: 40, reason: REASON }, { 'If-Match': String(saved.headers.etag) });
@@ -162,14 +161,14 @@ describe('pmo allocation', () => {
   });
 
   it('simulates without writing and keeps saved simulations', async () => {
-    const before = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = 8`))[0]?.n;
+    const before = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
     const sim = await reader.api.call('post', '/pmo/allocations/simulate', {
       region_id: REGION,
       proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }],
     });
     expect(sim.status).toBe(200);
     expect(sim.body.totals.over).toBeGreaterThan(0);
-    const after = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = 8`))[0]?.n;
+    const after = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
     expect(after).toBe(before);
     const saved = await admin.api.call('post', '/pmo/allocation-simulations', {
       name: 'December cover', region_id: REGION,
@@ -204,11 +203,11 @@ describe('pmo allocation', () => {
     const notes = await q<{ kind: string; title: string; link: string }>(db,
       `SELECT kind, title, link FROM notifications WHERE user_id = $1 AND kind = 'pmo_allocation'`, [requester.user.id]);
     expect(notes).toEqual([{ kind: 'pmo_allocation', title: 'Allocation committed', link: '/pmo/allocation' }]);
-    const csv = await reader.api.call('get', '/pmo/allocations/export?region_id=8');
+    const csv = await reader.api.call('get', `/pmo/allocations/export?region_id=${REGION}`);
     expect(csv.status).toBe(200);
     expect(csv.text).toContain('id,site_code,region_id,person_name,skill_code');
     expect(csv.text).toContain(',civil,hours,');
-    expect((await outsider.api.call('get', '/pmo/allocations/export?region_id=8')).status).toBe(403);
+    expect((await outsider.api.call('get', `/pmo/allocations/export?region_id=${REGION}`)).status).toBe(403);
     const back = await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, reason: REASON }, { 'If-Match': String(on.headers.etag) });
     expect(back.status).toBe(200);
   });

@@ -3,6 +3,7 @@ import type { Response } from 'express';
 import { Auth } from '../auth/decorators';
 import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { PmoAllocationService, type PmoAllocationSettingsDto } from './pmo-allocation.service';
 
 /** PMO-04: dated resource allocation by hours or percentages, with skills matching, request-and-commit, conflict resolution and simulation. */
@@ -18,8 +19,7 @@ export class PmoAllocationController {
   @Get('export')
   async exportCsv(@Query() q: Record<string, unknown>, @Res({ passthrough: true }) res: Response): Promise<string> {
     const csv = await this.svc.exportCsv(q);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', 'attachment; filename="pmo-allocations.csv"');
+    downloadHeaders(res, { name: 'pmo-allocations.csv', contentType: 'text/csv; charset=utf-8' });
     return csv;
   }
 
