@@ -5,6 +5,7 @@ import { NoAccess } from "@/components/NoAccess";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
+import { RAG_TONE } from "@/lib/rag";
 import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
@@ -89,6 +90,7 @@ import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
 import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard, type OpsCompare } from "./dashboardL4";
 import { HubCardsCard } from "./dashboardHubCards";
+import { AttendanceCard } from "./dashboardAttendance";
 import { OpsFinanceCard } from "./dashboardFinance";
 import { OpsCompareCard } from "./dashboardCompare";
 import { QuickSiteFilters } from "./dashboardQuickFilters";
@@ -1714,6 +1716,7 @@ export function Dashboard() {
                 </>
               ),
               hub_cards: <HubCardsCard ops={ops.data} />,
+              attendance: <AttendanceCard />,
 
               kpi_disciplines: (
                 <>
@@ -2092,6 +2095,17 @@ export function Dashboard() {
                           if (!n) return null;
                           return (
                             <span data-testid={`dash-node-${m.code}`}>
+                              {/* ENG-19 (0.15.4918): the milestone colour from the milestone_late_days context (null while off) */}
+                              {n.rag && (
+                                <span
+                                  className={`chip ${RAG_TONE[n.rag]}`}
+                                  data-testid={`dash-node-rag-${m.code}`}
+                                  data-colour={n.rag}
+                                  title={t("dash.pipeline.rag_title")}
+                                >
+                                  {t("dash.pipeline.rag", { days: n.late_days })}
+                                </span>
+                              )}{" "}
                               <span className="mono">
                                 {n.completed}/{n.sites_total}
                               </span>
@@ -2955,6 +2969,17 @@ export function Dashboard() {
                               data-testid={`dash-region-${r.region_id}`}
                             >
                               <td className="py-1">
+                                {/* ENG-19 (0.15.4918): the worst site health of the region (null while every site-health context is off) */}
+                                {r.site_health && r.site_health !== "null" && (
+                                  <span
+                                    className={`chip me-1 ${RAG_TONE[r.site_health]}`}
+                                    data-testid={`dash-region-site-health-${r.region_id}`}
+                                    data-colour={r.site_health}
+                                    title={t("dash.regions.site_health_hint")}
+                                  >
+                                    {t("dash.regions.site_health")}
+                                  </span>
+                                )}
                                 <Link
                                   className="font-semibold hover:underline"
                                   to={`/sites?region_id=${r.region_id}`}
