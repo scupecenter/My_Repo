@@ -23,12 +23,13 @@ const itemSchema = z.object({
     regions: z.array(z.number().int().min(1).max(99)).max(1).optional(),
     from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
     to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+    recipients: z.array(z.string().uuid()).max(20).optional(),
   }).strict().default({}),
   enabled: z.boolean().optional(),
   unattended: z.boolean().optional(),
 }).strict();
 
-interface ScheduleSpec { report_key?: 'portfolio'; metrics?: string[]; regions?: number[]; from?: string; to?: string }
+interface ScheduleSpec { report_key?: 'portfolio'; metrics?: string[]; regions?: number[]; from?: string; to?: string; recipients?: string[] }
 interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; unattended?: boolean }
 interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; next_due_at: string }
 interface RunRow { id: string; schedule_id: string | null; owner_id: string; report_key: string; scope: Record<string, unknown>; status: string; result: Record<string, unknown> | null; error: string | null; idempotency_key: string; started_at: string; finished_at: string | null }
@@ -166,7 +167,7 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
     const key = `sched-${item.id}-${due.toISOString()}`;
     const region = item.spec?.regions?.[0] ?? null;
     const asOf = item.spec?.to ?? new Date().toISOString().slice(0, 10);
-    const scope = { report_key: 'portfolio', regions: item.spec?.regions ?? null, metrics: item.spec?.metrics ?? [], from: item.spec?.from ?? null, to: item.spec?.to ?? null, as_of: asOf };
+    const scope = { report_key: 'portfolio', regions: item.spec?.regions ?? null, metrics: item.spec?.metrics ?? [], from: item.spec?.from ?? null, to: item.spec?.to ?? null, recipients: item.spec?.recipients ?? [], as_of: asOf };
     const run = await this.one<RunRow>(
       Prisma.sql`SELECT pmo_report_run_record(${item.id}::uuid, ${ownerId}::uuid, 'portfolio'::text, ${JSON.stringify(scope)}::jsonb, ${key}::text) AS r`,
     );

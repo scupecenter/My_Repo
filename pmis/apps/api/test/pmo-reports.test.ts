@@ -64,6 +64,17 @@ describe('PMO metrics dictionary', () => {
     expect(portfolio.body.measured_count).toBe(0);
     expect(portfolio.body.coverage_ratio).toBe(0);
     expect((await a.api.call('get', '/pmo-reports/metrics/no_such/value')).status).toBe(404);
+    // G-S9: the weighted value recomputes from its inputs over the drill-down rows, and the
+    // dictionary holds one definition per key (a re-save replaces, never duplicates)
+    const wDrill = await a.api.call('get', '/pmo-reports/metrics/portfolio_progress/drill?limit=500');
+    expect(wDrill.status).toBe(200);
+    expect(wDrill.body.count).toBe(weighted.body.drill_count);
+    if ((wDrill.body.rows as unknown[]).length === wDrill.body.count && wDrill.body.count > 0) {
+      const rows = wDrill.body.rows as { progress_pct: number }[];
+      const mean = rows.reduce((sum, r) => sum + r.progress_pct, 0) / rows.length;
+      expect(Math.abs(mean - weighted.body.value)).toBeLessThan(0.01);
+      expect(Math.abs(weighted.body.numerator / weighted.body.denominator - weighted.body.value)).toBeLessThan(0.01);
+    }
   });
 
   it('the admin doors refuse a bad body and a no-op save, and audit the change', async () => {
@@ -117,6 +128,13 @@ describe('scheduled PMO reports', () => {
     expect((await put(a.api, { name: 'x', cadence: 'daily', spec: { metrics: ['no_such_metric'] } })).status).toBe(422);
     expect((await put(a.api, { name: 'x', cadence: 'daily', spec: { regions: [1, 2] } })).status).toBe(422);
     expect((await put(a.api, { name: 'x', cadence: 'daily', spec: { report_key: 'other' } })).status).toBe(422);
+    // recipients are restricted to report readers: an unknown user is refused, a reader is accepted
+    expect((await put(a.api, { name: 'x', cadence: 'daily', spec: { recipients: ['00000000-0000-4000-8000-000000000000'] } })).status).toBe(422);
+    const withReader = await put(a.api, { name: 'For a reader', cadence: 'daily', spec: { recipients: [b.user.id] } });
+    expect(withReader.status).toBe(200);
+    const readerItem = (withReader.body.items as (Item & { spec: { recipients?: string[] } })[]).find((i) => i.name === 'For a reader');
+    expect(readerItem?.spec.recipients).toEqual([b.user.id]);
+    expect((await a.api.call('delete', `/pmo-reports/schedules/${readerItem?.id}`)).status).toBe(200);
     const ok = await put(a.api, { name: 'Daily portfolio', cadence: 'daily', spec: { report_key: 'portfolio', metrics: ['sites_active', 'portfolio_progress'] } });
     expect(ok.status).toBe(200);
     const item = (ok.body.items as Item[]).find((i) => i.name === 'Daily portfolio') as Item;

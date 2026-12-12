@@ -9,8 +9,8 @@
 -- 2. Setting pmo.metrics_dictionary: the dictionary, 8 seeded metrics. Each metric carries its definition, formula, inputs,
 --    source, drill and unit. A direct count comes from the same query the drill-down lists; a weighted indicator returns its
 --    formula, its inputs and its coverage ratio. Changed only through admin_set_pmo_metric / admin_delete_pmo_metric.
--- 3. Setting pmo.report_schedules: the schedules of every owner (daily, weekly, monthly; the portfolio report for one region
---    and the metrics it names). Own items only, at most 20 each. A schedule runs when its owner opens the schedules, or once
+-- 3. Setting pmo.report_schedules: the schedules of every owner (daily, weekly, monthly; the portfolio report for one region,
+--    the metrics it names, and recipients restricted to report readers). Own items only, at most 20 each. A schedule runs when its owner opens the schedules, or once
 --    an hour without its owner while the pmo.reports switch is on (pmo_report_schedules_due_unattended).
 -- 4. Table pmo_report_runs: one row per run (RLS, owner only; a System Admin reads all). The run is recorded idempotently by
 --    the key sched-<schedule>-<due instant>, so a second run of the same due instant replays the same row.
@@ -343,7 +343,7 @@ BEGIN
     PERFORM public.wfe_err1('/spec', 'invalid', 'An object with a report, metrics and regions.');
   END IF;
   SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(spec) key
-   WHERE key NOT IN ('report_key', 'metrics', 'regions', 'from', 'to');
+   WHERE key NOT IN ('report_key', 'metrics', 'regions', 'from', 'to', 'recipients');
   IF bad IS NOT NULL THEN PERFORM public.wfe_err1('/spec', 'unknown_field', format('Unknown keys: %s', bad)); END IF;
   IF spec ? 'report_key' AND (spec ->> 'report_key') <> 'portfolio' THEN
     PERFORM public.wfe_err1('/spec/report_key', 'invalid', 'report_key is portfolio.');
@@ -369,6 +369,20 @@ BEGIN
         PERFORM public.wfe_err1('/spec/regions', 'invalid', 'A region is 1 to 99.');
       END IF;
     END LOOP;
+  END IF;
+  -- recipients are restricted to report readers: a named recipient must hold the dashboard view right
+  -- (the same right every report read needs), checked live at save time; delivery itself is the export item
+  IF spec ? 'recipients' THEN
+    IF jsonb_typeof(spec -> 'recipients') <> 'array' OR jsonb_array_length(spec -> 'recipients') > 20 THEN
+      PERFORM public.wfe_err1('/spec/recipients', 'invalid', 'recipients is a list of at most 20 report readers.');
+    END IF;
+    FOR el IN SELECT value FROM jsonb_array_elements(spec -> 'recipients') LOOP
+      IF jsonb_typeof(el) <> 'string' OR (el #>> '{}') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+         OR NOT coalesce(public.app_has_permission((el #>> '{}')::uuid, 'dashboard', 'view'::"PermissionAction"), false) THEN
+        PERFORM public.wfe_err1('/spec/recipients', 'invalid', 'Each recipient is a report reader (a user with the dashboard view right).');
+      END IF;
+    END LOOP;
+    spec := jsonb_set(spec, '{recipients}', coalesce((SELECT jsonb_agg(DISTINCT x) FROM jsonb_array_elements_text(spec -> 'recipients') x), '[]'::jsonb));
   END IF;
   FOR k IN SELECT unnest(ARRAY['from', 'to']) LOOP
     IF spec ? k THEN
@@ -635,22 +649,50 @@ BEGIN
     'measured', jsonb_typeof(acts) = 'array' AND jsonb_array_length(acts) > 0 AND jsonb_typeof(card -> 'progress_pct') = 'number');
 END $$;
 
+-- The per-site progress of every site in scope from ONE run of the project-status engine (group_by site),
+-- never one engine run per site: the engine is the single source of the progress figure, and a run per site
+-- holds its transaction (and its locks) for minutes on a full portfolio. A scoped site the engine returns no
+-- measured row for is unmeasured, never zero progress.
+CREATE OR REPLACE FUNCTION pmo_progress_rows(p_region integer, p_as_of date) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); regs int[]; ds text; r jsonb; eng jsonb := '[]'::jsonb;
+BEGIN
+  regs := public.wf_actor_regions('dashboard', 'view'::"PermissionAction");
+  ds := coalesce(current_setting('pmis.dash_sites', true), '');
+  BEGIN
+    SELECT public.dash_project_status(v_as_of, p_region, NULL::uuid, 'site'::text, NULL::uuid, false) INTO r;
+  EXCEPTION WHEN OTHERS THEN r := NULL; END;
+  IF jsonb_typeof(r -> 'ps' -> 'rows') = 'array' THEN eng := r -> 'ps' -> 'rows'; END IF;
+  RETURN coalesce((
+    SELECT jsonb_agg(row ORDER BY row ->> 'site_code') FROM (
+      SELECT jsonb_build_object(
+        'site_id', s2.id, 'site_code', s2.site_code, 'site_name', s2.name, 'site_name_ar', s2.name_ar,
+        'region_id', s2.region_id, 'project_phase', nullif(btrim(s2.project_phase), ''),
+        'progress_pct', CASE WHEN jsonb_typeof(m.e -> 'progress_pct') = 'number' THEN (m.e ->> 'progress_pct')::numeric ELSE NULL END,
+        'planned_pct', CASE WHEN jsonb_typeof(m.e -> 'planned_pct') = 'number' THEN (m.e ->> 'planned_pct')::numeric ELSE NULL END,
+        'measured', m.e IS NOT NULL AND jsonb_typeof(m.e -> 'progress_pct') = 'number'
+          AND ((jsonb_typeof(m.e -> 'activities') = 'array' AND jsonb_array_length(m.e -> 'activities') > 0)
+            OR (jsonb_typeof(m.e -> 'activities') = 'object' AND m.e -> 'activities' <> '{}'::jsonb))) AS row
+      FROM public.sites s2
+      LEFT JOIN LATERAL (
+        SELECT x AS e FROM jsonb_array_elements(eng) x
+         WHERE x ->> 'key' IN (s2.id::text, s2.site_code) OR x ->> 'label' IN (s2.site_code, s2.name)
+         LIMIT 1) m ON true
+      WHERE s2.is_active AND s2.overall_status <> 'cancelled'
+        AND (p_region IS NULL OR s2.region_id = p_region)
+        AND (regs IS NULL OR s2.region_id = ANY(regs))
+        AND ds <> 'none' AND (ds = '' OR s2.id::text = ANY(string_to_array(ds, ',')))
+    ) q), '[]'::jsonb);
+END $$;
+
 CREATE OR REPLACE FUNCTION pmo_portfolio_json(p_region integer, p_as_of date) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_max int; v_rows jsonb := '[]'::jsonb;
   v_n int := 0; v_m int := 0; v_psum numeric := 0; v_plsum numeric := 0; v_pln int := 0; v_ahead int := 0;
-  regs int[]; ds text; v_r record; v_p jsonb;
+  v_p jsonb;
 BEGIN
   v_max := coalesce((public.pmo_reports_cfg() ->> 'max_rows')::int, 100);
-  regs := public.wf_actor_regions('dashboard', 'view'::"PermissionAction");
-  ds := coalesce(current_setting('pmis.dash_sites', true), '');
-  FOR v_r IN SELECT s2.id AS id FROM public.sites s2
-              WHERE s2.is_active AND s2.overall_status <> 'cancelled'
-                AND (p_region IS NULL OR s2.region_id = p_region)
-                AND (regs IS NULL OR s2.region_id = ANY(regs))
-                AND ds <> 'none' AND (ds = '' OR s2.id::text = ANY(string_to_array(ds, ',')))
-              ORDER BY s2.site_code LOOP
-    v_p := public.pmo_site_progress(v_r.id, v_as_of);
+  FOR v_p IN SELECT value FROM jsonb_array_elements(public.pmo_progress_rows(p_region, v_as_of)) LOOP
     v_n := v_n + 1;
     IF coalesce((v_p ->> 'measured')::boolean, false) THEN
       v_m := v_m + 1;
@@ -701,12 +743,8 @@ BEGIN
        AND (regs IS NULL OR s2.region_id = ANY(regs))
        AND ds <> 'none' AND (ds = '' OR s2.id::text = ANY(string_to_array(ds, ',')));
     IF p_key = 'sites_without_progress' THEN
-      SELECT count(*) INTO v_without FROM public.sites s2
-       WHERE s2.is_active AND s2.overall_status <> 'cancelled'
-         AND (p_region IS NULL OR s2.region_id = p_region)
-         AND (regs IS NULL OR s2.region_id = ANY(regs))
-         AND ds <> 'none' AND (ds = '' OR s2.id::text = ANY(string_to_array(ds, ',')))
-         AND NOT coalesce((public.pmo_site_progress(s2.id, v_as_of) ->> 'measured')::boolean, false);
+      SELECT count(*) INTO v_without FROM jsonb_array_elements(public.pmo_progress_rows(p_region, v_as_of)) x
+       WHERE NOT coalesce((x ->> 'measured')::boolean, false);
     END IF;
     v_val := CASE p_key WHEN 'sites_active' THEN v_active WHEN 'sites_cancelled' THEN v_cancelled
              WHEN 'sites_with_phase' THEN v_with_phase WHEN 'sites_without_progress' THEN v_without END;
@@ -765,14 +803,23 @@ BEGIN
        AND (regs IS NULL OR s2.region_id = ANY(regs))
        AND ds <> 'none' AND (ds = '' OR s2.id::text = ANY(string_to_array(ds, ',')))
   ),
+  prog_rows AS (
+    -- one engine run for the whole drill, and none at all for a direct site count
+    SELECT x AS p FROM jsonb_array_elements(
+      CASE WHEN p_key IN ('sites_active', 'sites_cancelled', 'sites_with_phase') THEN '[]'::jsonb
+           ELSE public.pmo_progress_rows(p_region, v_as_of) END) x
+  ),
   prog AS (
     SELECT sc.site_id, sc.is_active, sc.overall_status, sc.phase,
            CASE WHEN p_key IN ('sites_active', 'sites_cancelled', 'sites_with_phase')
                 THEN jsonb_build_object('site_id', sc.site_id, 'site_code', sc.site_code, 'site_name', sc.site_name,
                      'site_name_ar', sc.site_name_ar, 'region_id', sc.region_id, 'project_phase', sc.phase,
                      'progress_pct', NULL::numeric, 'planned_pct', NULL::numeric, 'measured', NULL::boolean)
-                ELSE public.pmo_site_progress(sc.site_id, v_as_of) END AS p
+                ELSE coalesce(pr.p, jsonb_build_object('site_id', sc.site_id, 'site_code', sc.site_code, 'site_name', sc.site_name,
+                     'site_name_ar', sc.site_name_ar, 'region_id', sc.region_id, 'project_phase', sc.phase,
+                     'progress_pct', NULL::numeric, 'planned_pct', NULL::numeric, 'measured', false)) END AS p
       FROM scoped sc
+      LEFT JOIN prog_rows pr ON pr.p ->> 'site_id' = sc.site_id::text
   ),
   kept AS (
     SELECT p FROM prog
@@ -787,10 +834,12 @@ BEGIN
              WHEN 'metrics_coverage' THEN is_active AND overall_status <> 'cancelled'
              ELSE false END
   )
-  -- the count is the whole set, so it matches the value of a direct count; the rows are capped
-  SELECT count(*) INTO v_count FROM kept;
-  SELECT coalesce(jsonb_agg(p ORDER BY p ->> 'site_code'), '[]'::jsonb) INTO v_rows
-    FROM (SELECT p FROM kept ORDER BY p ->> 'site_code' LIMIT v_lim) q;
+  -- the count is the whole set, so it matches the value of a direct count; the rows are capped.
+  -- One statement: the CTE lives only inside it.
+  SELECT (SELECT count(*) FROM kept),
+         coalesce((SELECT jsonb_agg(p ORDER BY p ->> 'site_code')
+                     FROM (SELECT p FROM kept ORDER BY p ->> 'site_code' LIMIT v_lim) q), '[]'::jsonb)
+    INTO v_count, v_rows;
   RETURN jsonb_build_object('key', p_key, 'kind', v_kind, 'count', v_count, 'rows', v_rows, 'as_of', v_as_of);
 END $$;
 
@@ -813,7 +862,7 @@ BEGIN
       'pmo_metrics_json()', 'admin_set_pmo_metric(text,jsonb,text,integer)', 'admin_delete_pmo_metric(text,text,integer)',
       'pmo_report_schedules_json()', 'pmo_report_schedule_save(jsonb)', 'pmo_report_schedule_delete(uuid)', 'pmo_report_schedule_mark(uuid,uuid,text)',
       'pmo_report_schedules_due_unattended()', 'pmo_report_run_record(uuid,uuid,text,jsonb,text)', 'pmo_report_run_finish(uuid,text,jsonb,text)',
-      'pmo_report_runs_json()', 'pmo_report_run_get(uuid)', 'pmo_in_scope_site(uuid,integer)', 'pmo_site_progress(uuid,date)',
+      'pmo_report_runs_json()', 'pmo_report_run_get(uuid)', 'pmo_in_scope_site(uuid,integer)', 'pmo_site_progress(uuid,date)', 'pmo_progress_rows(integer,date)',
       'pmo_metric_value(text,integer,date)', 'pmo_metric_drill(text,integer,date,integer)', 'pmo_portfolio_json(integer,date)', 'pmo_odata_allowed(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -829,7 +878,7 @@ BEGIN
       pmo_metric_value(text, integer, date), pmo_metric_drill(text, integer, date, integer),
       pmo_portfolio_json(integer, date), pmo_odata_allowed(text) TO pmis_app;
     REVOKE ALL ON FUNCTION pmo_reports_normalize(jsonb, boolean), pmo_reports_cfg(), pmo_in_scope_site(uuid, integer),
-      pmo_site_progress(uuid, date) FROM pmis_app;
+      pmo_site_progress(uuid, date), pmo_progress_rows(integer, date) FROM pmis_app;
   END IF;
 END $$;
 

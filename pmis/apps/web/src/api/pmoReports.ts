@@ -27,7 +27,7 @@ export interface PmoReportSettings { unattended: boolean; default_window_days: n
 export type PmoReportSettingsInput = Omit<PmoReportSettings, 'version'> & { reason: string };
 export interface PmoReportSchedule {
   id: string; name: string; cadence: 'daily' | 'weekly' | 'monthly'; weekday?: number; day_of_month?: number;
-  spec: { report_key?: 'portfolio'; metrics?: string[]; regions?: number[]; from?: string; to?: string };
+  spec: { report_key?: 'portfolio'; metrics?: string[]; regions?: number[]; from?: string; to?: string; recipients?: string[] };
   enabled: boolean; unattended: boolean; created_at: string; due: boolean; next_due_at: string; last_run_id: string | null; last_error: string | null;
 }
 export type PmoReportScheduleInput = Omit<PmoReportSchedule, 'id' | 'created_at' | 'due' | 'next_due_at' | 'last_run_id' | 'last_error'> & { id?: string };
