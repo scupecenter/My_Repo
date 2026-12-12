@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 
 /**
- * Migration 9432 (REG-PROP-6, inbound pull). A source pulls on an interval only while on and with a URL; the save door validates,
+ * Migration 9433 (REG-PROP-6, inbound pull). A source pulls on an interval only while on and with a URL; the save door validates,
  * audits and never returns the token; due selection respects the interval and the mark; off by default. Everything runs in a
  * rolled-back transaction.
  */
@@ -15,15 +15,15 @@ type J = Record<string, any>;
 beforeAll(async () => { db = await superDb(); adminId = (await makeAdmin(db)).id; });
 afterAll(async () => { await db.end(); });
 
-describe('inbound pull (migration 9432)', () => {
+describe('inbound pull (migration 9433)', () => {
   it('is off by default, saves a validated and audited pull, and the due selection respects the interval and the mark', async () => {
     const reg = (await db.query(`SELECT register_key FROM register_definitions WHERE record_types = ARRAY[]::text[] ORDER BY register_key LIMIT 1`)).rows[0] as { register_key: string };
     await db.query('BEGIN');
     await beginAs(db, adminId);
     const fails = async (run: () => Promise<unknown>, re: RegExp) => { await db.query('SAVEPOINT s'); await expect(run()).rejects.toThrow(re); await db.query('ROLLBACK TO s'); };
     const sid = randomUUID();
-    // the pull doors answer only the job (via job); the admin session is restored after each call
-    const job = async (q: string, a: unknown[] = []) => { await beginAs(db, null, { via: 'job' }); try { return await db.query(q, a); } finally { await beginAs(db, adminId); } };
+    // the pull doors answer only the signed inbound job context; the admin session is restored after each call
+    const job = async (q: string, a: unknown[] = []) => { await beginAs(db, null, { via: 'job', jobName: 'inbound_receive' }); try { return await db.query(q, a); } finally { await beginAs(db, adminId); } };
     await db.query(`SELECT admin_save_inbound_source($1::uuid, 'pull-src', 'Pull source', $2, NULL, NULL, '[]'::jsonb, false, true, 200, 60, '{}'::text[], 'Add the test source', NULL) AS j`, [sid, reg.register_key]);
 
     // off by default: no URL, so never due

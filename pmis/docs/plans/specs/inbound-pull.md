@@ -1,6 +1,6 @@
-# Inbound pull (REG-PROP-6, contract 0.15.9432, migration 9432)
+# Inbound pull (REG-PROP-6, contract 0.15.9433, migration 9433)
 
-Stacked on the inbound integrations PR (4084). The signed push (receiver + map + draft, off by default) is built there; this adds the
+On the inbound integrations of 4084 (landed). The signed push (receiver + map + draft, off by default) is built there; this adds the
 scheduled pull half of the gap: the API asks a configured URL on an interval and feeds the body through the same map-and-draft path.
 
 ## Design (agreed with the 4084 shape)
@@ -17,7 +17,7 @@ scheduled pull half of the gap: the API asks a configured URL on an interval and
 - SSRF: block link-local/loopback/private ranges after DNS resolution, like the outbound destination pattern (check webhooks service for its guard and reuse it).
 - Controller: `PUT /settings/integrations/inbound/{id}/pull` -> savePull; overview json gains pull_url/interval/last_at/has_token (patch inbound_overview_json in place, idempotent).
 - Test `apps/api/test/inbound-pull.test.ts`: pull off by default (no row due), save door validation + audit + token not readable back, due selection before/after mark, interval respected, dry-run pull opens no draft.
-- Docs: HANDOVER bullet, openapi history 0.15.9432 + pull fields on the source schema + the pull door path, AR fragment. Mirror cmp-verified.
+- Docs: HANDOVER bullet, openapi history 0.15.9433 + pull fields on the source schema + the pull door path, AR fragment. Mirror cmp-verified.
 
 ## Not covered
-- The settings screen fields for the pull config (the stacked settings UI PR #2104 owns that screen; the door is ready for it).
+- Nothing: the settings screen fields for the pull config (URL, interval, token set/clear) are on the inbound settings screen.

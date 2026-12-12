@@ -77,8 +77,8 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ------------------------------------------------------------------ admin doors
   /** GET /settings/integrations/inbound */
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars
   async overview(_auth: AuthContext) {
-    void _auth; // the request context already carries the caller; kept for a uniform service signature
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: J }[]>`SELECT admin_inbound_overview() AS j`;
     return r[0]!.j;
@@ -154,7 +154,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     return r[0]!.j;
   }
 
-  /** PUT /settings/integrations/inbound/sources/:id/pull: the scheduled pull of a source (9432). The URL passes the webhook guard (https, public addresses). */
+  /** PUT /settings/integrations/inbound/sources/:id/pull: the scheduled pull of a source (9433). The URL passes the webhook guard (https, public addresses). */
   async savePull(_auth: AuthContext, id: string, raw: unknown) {
     void _auth;
     await this.access.requireAdmin("admin.settings", "edit");
@@ -274,7 +274,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ------------------------------------------------------------------ the pull job
   /**
-   * Pulls the due sources once each (9432): GET the configured https URL and feed the JSON body through inbound_receive, the same
+   * Pulls the due sources once each (9433): GET the configured https URL and feed the JSON body through inbound_receive, the same
    * map, type checks, daily cap, dry run and request log as a signed push. A fetch, redirect, non-2xx or JSON failure is logged as a
    * rejected request (reason pull_failed). pull_last_at is marked on every attempt, so the interval is the only throttle. Never throws.
    */

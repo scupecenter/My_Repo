@@ -27,7 +27,7 @@ export const inboundRevokeSchema = z.object({ reason }).strict();
 export const inboundRetrySchema = z.object({ reason }).strict();
 export const inboundPreviewSchema = z.object({ body: z.record(z.string(), z.unknown()) }).strict();
 
-/** PUT of a source's pull (migration 9432): the https URL the job timer asks on an interval, and an optional bearer token (null keeps it, clear_token drops it). */
+/** PUT of a source's pull (migration 9433): the https URL the job timer asks on an interval, and an optional bearer token (null keeps it, clear_token drops it). */
 export const inboundPullSchema = z
   .object({
     reason,
