@@ -218,7 +218,7 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     expect((await db.query("SELECT count(*)::int AS n FROM settings WHERE key = 'ui.features'")).rows[0].n).toBe(before === undefined ? 0 : 1);
   });
 
-  it('the due_dates section (1570): seeded off, checked, closed, saved on its own and put back; the function does nothing while it is off', async () => {
+  it('the due_dates section (9885): seeded off, checked, closed, saved on its own and put back; the function does nothing while it is off', async () => {
     const cur = await admin.api.call('get', '/settings/ui-features');
     expect(cur.body.sections.due_dates).toEqual(DUE_DATES_SEED);
     const bad = await putUiFeatures(admin, { sections: { due_dates: { enabled: 'yes', lead_days: [1, 2, 3, 4, 5, 6, 7], snag: 1, extra: 1 } }, reason: 'Bad values' });
