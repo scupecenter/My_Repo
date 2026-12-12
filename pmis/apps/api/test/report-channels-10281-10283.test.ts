@@ -21,6 +21,7 @@ describe('instant alerts 10281', () => {
   });
   it('logs every hit apart from the scheduled delivery log, with dwell, cooldown, mute and rate limit', () => {
     expect(a).not.toContain('CREATE TABLE IF NOT EXISTS report_alert_hits'); // defined once by 0900 (#3989); merge after it
+    expect(a).toContain('INSERT INTO public.report_alert_hits (mode, alert_key, report_key, value, status, recipients)');
     expect(a).toContain('CREATE TABLE IF NOT EXISTS report_alert_subscriptions');
     expect(a).toContain(`'muted'`);
     expect(a).toContain(`'throttled'`);
