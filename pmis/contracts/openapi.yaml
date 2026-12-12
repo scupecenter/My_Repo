@@ -20,6 +20,7 @@ info:
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
+    - 0.15.8904 (2026-12-07): GAP2-04 notification bundling (migration 8904, mirror `db/sql/8904_notify_bundle_settings.sql`). Additive. `ui.features` gains the section `notify_bundle` {enabled (false), min_count, window_hours, mark_all_on_open}. The bell folds repeated notices of one kind about one record into one row with a count; nothing is deleted or changed on the server, no endpoint, no table, no grant, no permission key.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
     - 0.15.8603 (2026-12-06, FT2-16): the knowledge base (migration 8603, mirror `db/sql/8603_knowledge_values.sql`). Additive, read only, no table: the Lessons Learned register read as a library. `GET /knowledge/lessons?q=&category=&site_id=&offset=&limit=` answers the lessons (title, category, what happened, the lesson, recommendation, where applied, site, link to the record) with a count per category. Needs `view` on the module `lessons_learned` and shows only its regions (plus global records). New System values group `knowledge` (`page_size` 5 to 50, `only_approved`). No grant, role or permission change.
@@ -31268,6 +31269,14 @@ components:
         later: { type: string, enum: [tomorrow, next_sunday, in_a_week], description: What Later snoozes to. }
         group: { type: string, enum: [none, record, kind], description: The default grouping of the Inbox. }
         bulk_confirm: { type: integer, minimum: 2, maximum: 500, description: 'A bulk action on more items than this asks for a confirmation first (default 20).' }
+    UiNotifyBundle:
+      type: object
+      description: '0.15.8904 (GAP2-04): fold repeated notices in the bell (Settings > Screens > Interface).'
+      properties:
+        enabled: { type: boolean, description: 'Fold repeated notices (default false).' }
+        min_count: { type: integer, minimum: 2, maximum: 20, description: 'Fewer notices than this are not folded (default 3).' }
+        window_hours: { type: integer, minimum: 1, maximum: 168, description: 'Only notices this close together are folded (default 24).' }
+        mark_all_on_open: { type: boolean, description: 'Opening a folded row reads every notice in it (default true).' }
     UiContractorWatch:
       type: object
       description: 'GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface).'
@@ -36478,7 +36487,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, notify_bundle, cpm, contractor_watch]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -36505,6 +36514,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
+        notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
@@ -36537,6 +36547,7 @@ components:
         charts: { $ref: '#/components/schemas/UiCharts' }
         my_day: { $ref: '#/components/schemas/UiMyDay' }
         triage: { $ref: '#/components/schemas/UiTriage' }
+        notify_bundle: { $ref: '#/components/schemas/UiNotifyBundle' }
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }

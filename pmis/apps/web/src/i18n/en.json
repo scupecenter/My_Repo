@@ -10536,6 +10536,10 @@
     "issues": "{{n}} open issues",
     "docs": "{{n}} documents missing"
   },
+  "notifyBundle": {
+    "count": "×{{count}}",
+    "tip": "{{count}} similar notices, {{unread}} unread. Opening reads them all (when set)."
+  },
   "contractorWatch": {
     "title": "Contractor watchlist",
     "note": "Companies that need attention. Documents come from the compliance check, the score from the company score.",
@@ -11237,6 +11241,12 @@
     "dd_field_hint": "Worked out from {{from}}",
     "my_day_note": "The strip at the top of My Work: late, due today, awaiting my approval, and the sites I follow that changed in the last days.",
     "my_day_enabled": "Show the strip",
+    "nb_title": "Fold repeated notices (bell)",
+    "nb_note": "Notices of the same kind about the same record that arrive close together show as one row with a count. Nothing is deleted: every notice stays in the Inbox.",
+    "nb_enabled": "Fold repeated notices in the bell",
+    "nb_min_count": "Fold when there are at least (2 to 20)",
+    "nb_window": "Only notices within this many hours (1 to 168)",
+    "nb_mark_all": "Opening a folded row reads every notice in it",
     "cw_title": "Contractor watchlist",
     "cw_note": "On Contractors Reports: the companies that need attention, from their document compliance and their score. Nothing is sent or stored.",
     "cw_enabled": "Show the watchlist",
