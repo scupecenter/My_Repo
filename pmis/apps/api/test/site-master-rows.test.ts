@@ -4,6 +4,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeUser, startApp, superDb } from './helpers';
 import { actor, addAssignment, makeSite, makeTask, Site } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /** Site Master grid rows (0.15.21, F15, migration 0104): visibility, filters, sort, paging, the Master values and a 1000-site performance bound. */
 const PREFIX = `S360${randomBytes(3).toString('hex').toUpperCase()}`;
@@ -208,9 +209,9 @@ describe('GET /site-master/{menu}/rows: the calc columns of the procurement and 
     const team = (await db.query(`INSERT INTO external_teams (party_id, name) VALUES ($1, $2) RETURNING id`, [party, `${name} team`])).rows[0].id as string;
     const other = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [`${name}-X`])).rows[0].id as string;
     // a cancelled order that is earlier does not count; the active one is the contractor
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id, po_wo_date) VALUES ($1, 1, 'CW', 'cancelled by owner', $2, DATE '2026-01-05')`, [s.id, other]);
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id, team_id, po_wo_date) VALUES ($1, 1, 'CW', 'issued', $2, $3, DATE '2026-02-05')`, [s.id, party, team]);
-    await db.query(`INSERT INTO gecol_records (site_id, region_id, status) VALUES ($1, 1, 'energised')`, [s.id]);
+    await regRow(db, 'procurement', s.id, 1, { scope: 'CW', order_status: 'cancelled by owner', party_id: other, po_wo_date: '2026-01-05' });
+    await regRow(db, 'procurement', s.id, 1, { scope: 'CW', order_status: 'issued', party_id: party, team_id: team, po_wo_date: '2026-02-05' });
+    await regRow(db, 'gecol', s.id, 1, { status: 'energised' });
     const mod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'procurement'`)).rows[0].module_key as string;
     const gecolMod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'gecol'`)).rows[0].module_key as string;
     const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], [mod, 'view'], [gecolMod, 'view']] });
@@ -229,8 +230,10 @@ describe('GET /site-master/{menu}/rows: the calc columns of the procurement and 
   it('reads the CW Access Date (AL) from the earliest approved Access - CW permit, and the HLC Fiber Status (BX) from the HLC record (0111)', async () => {
     const s = await site(1);
     await db.query(`UPDATE sites SET scope_hlc_fiber = 'yes' WHERE id = $1`, [s.id]);
-    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, valid_from, valid_to, has_expiry) VALUES ($1, 1, 'Access - CW', 'Approved', DATE '2026-03-01', DATE '2027-12-31', true), ($1, 1, 'Access - CW', 'Approved', DATE '2026-02-01', DATE '2027-12-31', true), ($1, 1, 'Access - CW', 'Applied', DATE '2025-12-01', NULL, true)`, [s.id]);
-    await db.query(`INSERT INTO hlc_records (site_id, region_id, installation_date) VALUES ($1, 1, DATE '2026-04-10')`, [s.id]);
+    for (const [status, from, to] of [['Approved', '2026-03-01', '2027-12-31'], ['Approved', '2026-02-01', '2027-12-31'], ['Applied', '2025-12-01', null]] as const) {
+      await regRow(db, 'permits_hse', s.id, 1, { permit_type: 'Access - CW', status, valid_from: from, valid_to: to, has_expiry: true });
+    }
+    await regRow(db, 'hlc', s.id, 1, { installation_date: '2026-04-10' });
     const hlcSite = await site(1);
     await db.query(`UPDATE sites SET scope_hlc_fiber = 'na' WHERE id = $1`, [hlcSite.id]);
     const permMod = (await db.query(`SELECT module_key FROM register_definitions WHERE register_key = 'permits_hse'`)).rows[0].module_key as string;
@@ -249,7 +252,7 @@ describe('GET /site-master/{menu}/rows: the calc columns of the procurement and 
     const s = await site(1);
     const name = `${PREFIX}-HID-${randomBytes(2).toString('hex')}`;
     const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [name])).rows[0].id as string;
-    await db.query(`INSERT INTO procurement_records (site_id, region_id, scope, order_status, party_id) VALUES ($1, 1, 'CW', 'issued', $2)`, [s.id, party]);
+    await regRow(db, 'procurement', s.id, 1, { scope: 'CW', order_status: 'issued', party_id: party });
     const a = await actor(app, db, { regions: [1], grants: [['sites', 'view']] });
     const res = await a.api.call('get', `/site-master/master/rows?site_code=${s.code}`);
     expect(res.body.rows[0].values['36']).toBeNull();
