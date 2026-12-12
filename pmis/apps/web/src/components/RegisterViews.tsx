@@ -364,14 +364,14 @@ export function RegisterCalendar({ def, records, field, onOpen, partial, onMove,
 }
 
 /** Fields a gallery card lists under the title: the register's in_list fields after the title field, at most three, with a value. */
-function galleryFields(def: RegisterDefinition, r: RegisterRecord, titleCode: string | undefined): RegisterField[] {
+function galleryFields(def: RegisterDefinition, r: RegisterRecord, titleCode: string | undefined, max = 3): RegisterField[] {
   const out: RegisterField[] = [];
   for (const f of def.fields) {
     if (!f.in_list || f.code === titleCode) continue;
     const v = r.data[f.code];
     if (v === undefined || v === null || v === '') continue;
     out.push(f);
-    if (out.length >= 3) break;
+    if (out.length >= max) break;
   }
   return out;
 }
@@ -379,12 +379,16 @@ function galleryFields(def: RegisterDefinition, r: RegisterRecord, titleCode: st
 /**
  * Decision V9 (2026-11-28, 0.15.576): the gallery, a flat grid of record cards on every register — no grouping, the records of the current
  * filters in the list's order (up to ALL_CAP, like the board and the map). A card shows the site code, the title (the first listed field with a
- * value), up to three more listed fields as label: value (their cells honour the V8 value-colours switch), the state, the region and the record
+ * value), up to three more listed fields (DAY1-32: the person's choice, 1 to 6) as label: value (their cells honour the V8 value-colours switch), the state, the region and the record
  * type. Read only: a card opens its record (drawer or page, per V5). The V6 card-size option extends here when both land (separate PRs).
  */
-export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
+export function RegisterGallery({ def, records, regionName, onOpen, partial, fieldCount = 3, colors = true }: {
   def: RegisterDefinition; records: RegisterRecord[]; regionName: (id: number | null | undefined) => string;
   onOpen: (id: string) => void; partial?: { shown: number; total: number } | null;
+  /** DAY1-32: fields listed under the title (Layout panel, default from Settings > Screens > Tables; 3 as before) */
+  fieldCount?: number;
+  /** V8: the list-value colours switch of the screen's Layout panel (#321), on by default */
+  colors?: boolean;
 }) {
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -409,10 +413,10 @@ export function RegisterGallery({ def, records, regionName, onOpen, partial }: {
                   aria-label={t('regviews.card', { code: r.site_code ?? '', title: tt.text })}>
                   <div className="flex items-baseline gap-2">{r.site_code && <b className="mono" dir="ltr">{r.site_code}</b>}<span className="truncate font-medium" data-testid={`register-gallery-title-${r.id}`}>{tt.text}</span></div>
                   <dl className="mt-1 space-y-0.5 text-xs text-mute">
-                    {galleryFields(def, r, tt.code).map((f) => (
+                    {galleryFields(def, r, tt.code, fieldCount).map((f) => (
                       <div key={f.code} className="flex items-baseline gap-1" data-testid={`register-gallery-field-${r.id}-${f.code}`}>
                         <dt className="shrink-0">{fieldLabel(f, lang)}:</dt>
-                        <dd className="truncate"><FieldValue f={f} v={r.data[f.code]} testid={`register-gallery-value-${r.id}-${f.code}`} /></dd>
+                        <dd className="truncate"><FieldValue f={f} v={r.data[f.code]} colors={colors} testid={`register-gallery-value-${r.id}-${f.code}`} /></dd>
                       </div>
                     ))}
                   </dl>

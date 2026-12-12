@@ -26008,6 +26008,8 @@ export interface components {
             select_all_max?: number;
             /** @description 0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             rangeedit?: boolean;
+            /** @description 0.15.7100 (7100). How many fields a gallery card lists under its title. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default 3). */
+            gcount?: number;
         };
         TableDisplaySetting: {
             defaults: components["schemas"]["TableDisplay"];
@@ -33355,6 +33357,10 @@ export interface components {
                 groupbar?: boolean;
                 select_all_max?: number;
                 rangeedit?: boolean;
+                colors?: boolean;
+                /** @enum {string} */
+                card?: "sm" | "md" | "lg";
+                gcount?: number;
             };
             /** @description 0.15.590: the conditional formatting rules of the view (display only: a condition on one column and a colour for the cell or the row). A rule on a column the reader may not see is removed from what that reader gets and counted in `stripped_columns`. */
             rules?: {

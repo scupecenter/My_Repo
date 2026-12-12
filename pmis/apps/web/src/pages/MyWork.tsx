@@ -1,5 +1,5 @@
 import { LayoutPanel, type ViewOption } from '@/components/LayoutPanel';
-import { AlertTriangle, CalendarDays, Check, Clock, Columns3, HandMetal, Inbox, List, Pencil } from 'lucide-react';
+import { AlertTriangle, BarChart3, CalendarDays, Check, Clock, Columns3, HandMetal, Images, Inbox, List, Pencil, Rss } from 'lucide-react';
 import { ScreenSettingsLink } from '@/components/ScreenSettingsLink';
 import { Fragment, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -12,6 +12,10 @@ import { Holders } from '@/components/HolderChip';
 import { MyWorkBulk } from '@/components/MyWorkBulk';
 import { MyDayStrip } from '@/components/MyDayStrip';
 import { MyWorkCalendar } from '@/components/MyWorkCalendar';
+import { CalendarGrid } from '@/components/CalendarGrid';
+import { ChartView, type ChartKind } from '@/components/ChartView';
+import { useRememberedView } from '@/lib/viewPreference';
+import type { MeasureSlice } from '@/lib/viewAnalytics';
 import { PersonTag } from '@/components/PersonTag';
 import { TaskDrawer } from '@/components/TaskDrawer';
 import { BallSince, ExternalParty, SlaOverrun, StaleBadge } from '@/components/TaskTiming';
@@ -78,6 +82,32 @@ function Row({ task, n, tbl, onOpen, checked, onCheck }: { task: TaskSummary; n:
   );
 }
 
+/** DAY1-30: the layouts of My Work, the register View menu's shared ones that fit tasks (the register-only ones, wide table, map, pivot, risk matrix, timeline, need fields a task does not have). */
+export const MY_WORK_LAYOUTS = ['list', 'board', 'gallery', 'feed', 'calendar', 'chart'] as const;
+export type MyWorkLayout = (typeof MY_WORK_LAYOUTS)[number];
+const isMyWorkLayout = (l: string): l is MyWorkLayout => (MY_WORK_LAYOUTS as readonly string[]).includes(l);
+type FlatRow = { x: TaskSummary; bucket: (typeof BUCKETS)[number][0] };
+const GALLERY_COLS: Record<string, string> = { sm: 'grid-cols-1 sm:grid-cols-3 lg:grid-cols-5', md: 'grid-cols-1 sm:grid-cols-2 lg:grid-cols-3', lg: 'grid-cols-1 lg:grid-cols-2' };
+
+/** Gallery (a grid of task cards, sized by the Layout panel's card size) and feed (one card per line) share the TaskCard of the list's old design. */
+export function MyWorkCards({ rows, onOpen, size, feed }: { rows: FlatRow[]; onOpen: (id: string) => void; size: string; feed?: boolean }) {
+  const { t } = useTranslation();
+  if (!rows.length) return <p className="card p-6 text-center text-mute" data-testid={feed ? 'my-work-feed-empty' : 'my-work-gallery-empty'}>{t('myWork.empty_title')}</p>;
+  return (
+    <ul className={feed ? 'space-y-2' : `grid gap-2 ${GALLERY_COLS[size] ?? GALLERY_COLS.md}`} data-testid={feed ? 'my-work-feed' : 'my-work-gallery'}>
+      {rows.map((r) => <TaskCard key={r.x.id} task={r.x} onOpen={onOpen} />)}
+    </ul>
+  );
+}
+
+/** The chart layout: my tasks counted by bucket or by SLA colour, as bars or a ring (the shared ChartView; the numbers are also listed as text). */
+export function MyWorkChart({ rows, by, kind }: { rows: FlatRow[]; by: 'bucket' | 'sla'; kind: ChartKind }) {
+  const { t } = useTranslation();
+  const keys: readonly string[] = by === 'bucket' ? BUCKETS.map(([k]) => k) : SLA_KEYS;
+  const slices: MeasureSlice[] = keys.map((k) => ({ key: k, label: by === 'bucket' ? t(`myWork.${k}`) : t(`gsum.sla_${k}`), value: rows.filter((r) => (by === 'bucket' ? r.bucket === k : slaOf(r.x) === k)).length }));
+  return <div className="card p-3" data-testid="my-work-chart-card"><ChartView testid="my-work-chart" slices={slices} kind={kind} label={t(by === 'bucket' ? 'myWork.chart_by_bucket' : 'myWork.chart_by_sla')} /></div>;
+}
+
 const BOARD_EMPTY = { mine: '' };
 const LIST_EMPTY = { q: '' };
 
@@ -90,7 +120,13 @@ export function MyWork() {
   const flip = (id: string) => setPick((c) => { const x = new Set(c); if (x.has(id)) x.delete(id); else x.add(id); return x; });
   // F5 (0.15.32): List (the three buckets) or Board (the tasks board by approval state); the layout, the "mine" switch and the F3 tree live in the URL
   const [sp, setSp] = useSearchParams();
-  const board = sp.get('layout') === 'board';
+  const layoutRaw = sp.get('layout') ?? '';
+  const layout: MyWorkLayout = isMyWorkLayout(layoutRaw) ? layoutRaw : 'list';
+  const board = layout === 'board';
+  // DAY1-30: gallery, feed, calendar and chart share the board's toolbar and read the same three buckets
+  const flat = layout !== 'list' && layout !== 'board';
+  const chartBy = sp.get('chx') === 'sla' ? 'sla' : 'bucket';
+  const chartKind: ChartKind = sp.get('chk') === 'pie' ? 'pie' : 'bar';
   const mine = sp.get('mine') === 'true';
   const adv = sp.get('adv') ?? '';
   // Item 9: the segment of the group summary bars that filters every group (kept in the URL, like the other filters of the screen)
@@ -113,9 +149,33 @@ export function MyWork() {
   const myViews: ViewOption[] = [
     { id: 'list', label: t('board.list'), hint: t('view.mywork_list_hint'), icon: <List size={14} />, testid: 'my-work-layout-list' },
     { id: 'board', label: t('board.board'), hint: t('view.mywork_board_hint'), icon: <Columns3 size={14} />, testid: 'my-work-layout-board' },
+    { id: 'gallery', label: t('view.gallery'), hint: t('view.mywork_gallery_hint'), icon: <Images size={14} />, testid: 'my-work-layout-gallery' },
+    { id: 'feed', label: t('view.feed'), hint: t('view.mywork_feed_hint'), icon: <Rss size={14} />, testid: 'my-work-layout-feed' },
+    { id: 'calendar', label: t('calview.title'), hint: t('view.mywork_calendar_hint'), icon: <CalendarDays size={14} />, testid: 'my-work-layout-calendar' },
+    { id: 'chart', label: t('chartv.title'), hint: t('view.mywork_chart_hint'), icon: <BarChart3 size={14} />, testid: 'my-work-layout-chart' },
   ];
+  const remember = useRememberedView('my-work', sp.has('layout'), isMyWorkLayout, (l) => setParams({ layout: l === 'list' ? '' : l }));
+  const pickView = (id: string) => { setParams({ layout: id === 'list' ? '' : id }); remember(id === 'list' ? '' : id); };
+  // the rows of the flat layouts: every task of the three buckets, narrowed by the SLA segment like the list
+  const flatRows: FlatRow[] = flat ? BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).filter((x) => !slaPick || slaOf(x) === slaPick).map((x) => ({ x, bucket: k }))) : [];
   // V7: one Layout panel for My Work, as on every screen — the list/board switcher and, while the list is on, the Display options
-  const switcher = <LayoutPanel testid="my-work-view" views={{ value: board ? 'board' : 'list', options: myViews, onChange: (id) => setParams({ layout: id === 'board' ? 'board' : '' }) }} table={board ? undefined : tbl} grouped />;
+  const switcher = <LayoutPanel testid="my-work-view" views={{ value: layout, options: myViews, onChange: pickView }}
+    options={layout === 'chart' ? (
+      <>
+        <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('chartv.axis')}</span>
+          <select className="input w-auto py-1" data-testid="my-work-chart-axis" value={chartBy} onChange={(e) => setParams({ chx: e.target.value === 'bucket' ? '' : e.target.value })}>
+            <option value="bucket">{t('approvals.bucket')}</option><option value="sla">{t('approvals.sla')}</option>
+          </select>
+        </label>
+        <label className="flex items-center gap-2 text-sm"><span className="text-mute">{t('chartv.kind')}</span>
+          <select className="input w-auto py-1" data-testid="my-work-chart-kind" value={chartKind} onChange={(e) => setParams({ chk: e.target.value === 'bar' ? '' : e.target.value })}>
+            <option value="bar">{t('chartv.bar')}</option><option value="pie">{t('chartv.pie')}</option>
+          </select>
+        </label>
+      </>
+    ) : undefined}
+    cards={layout === 'gallery' ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
+    table={layout === 'list' ? tbl : undefined} grouped />;
   const everyTask = [late, doNow, waiting, pool].flatMap((x) => x.data?.items ?? []);
   const pickedTasks = everyTask.filter((x) => pick.has(x.id));
   let n = 0;
@@ -133,7 +193,7 @@ export function MyWork() {
       </div>
       <MyDayStrip />
       <MyWorkCalendar late={late.data?.items ?? []} doNow={doNow.data?.items ?? []} onOpen={setOpen} />
-      {board ? (
+      {board || flat ? (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-2" data-testid="tasks-board-toolbar">
             <SavedViews screen="tasks-board" value={{ mine: mine ? 'true' : '', ...(advTree ? { advanced: advTree } : {}) }} empty={BOARD_EMPTY}
@@ -142,7 +202,17 @@ export function MyWork() {
               extras={[{ key: 'mine', label: t('board.mine'), group: 'work', kind: 'bool', value: mine ? '1' : '', set: (v) => setParams({ mine: v ? 'true' : '' }) }]} />
             <span className="ms-auto">{switcher}</span>
           </div>
-          <TasksBoard query={{ filter: adv || undefined, mine: mine || undefined }} />
+          {board && <TasksBoard query={{ filter: adv || undefined, mine: mine || undefined }} />}
+          {layout === 'gallery' && <MyWorkCards rows={flatRows} onOpen={setOpen} size={tbl.display.card} />}
+          {layout === 'feed' && <MyWorkCards rows={flatRows} onOpen={setOpen} size="md" feed />}
+          {layout === 'calendar' && (
+            <div className="card p-3" data-testid="my-work-calendar-layout">
+              <CalendarGrid testid="my-work-cal-layout" onOpen={setOpen}
+                items={flatRows.map(({ x, bucket }) => ({ id: x.id, label: `${x.site_code} ${(i18n.language === 'ar' && x.name_ar) || x.name_en}`, date: x.sla?.due_date ?? x.planned_date ?? '', late: bucket === 'late' }))} />
+            </div>
+          )}
+          {layout === 'chart' && <MyWorkChart rows={BUCKETS.flatMap(([k]) => (qs[k].data?.items ?? []).filter((x) => !slaPick || slaOf(x) === slaPick).map((x) => ({ x, bucket: k })))} by={chartBy} kind={chartKind} />}
+          {flat && <TaskDrawer taskId={open} onClose={() => setOpen(null)} />}
         </div>
       ) : (<>
       <TableToolbar testid="my-work-toolbar"

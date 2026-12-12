@@ -1001,6 +1001,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               </>
             ) : undefined}
             cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
+            gallery={view === "vertical" && layout === "gallery" ? { count: tbl.display.gcount, onCount: (n) => tbl.setDisplay({ gcount: n }), colors: tbl.display.colors, onColors: (v) => tbl.setDisplay({ colors: v }) } : undefined}
             table={view === "vertical" && (layout === "list" || layout === "wide") ? tbl : undefined}
             formatCols={layout === "list" ? formatCols : undefined}
           />
@@ -1316,6 +1317,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
               regionName={(id) => rname(id as number | null)}
               onOpen={setRecord}
               partial={partial}
+              fieldCount={tbl.display.gcount}
+              colors={tbl.display.colors}
             />
           )}
           {layout === "matrix" && (
