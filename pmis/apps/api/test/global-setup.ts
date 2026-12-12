@@ -71,21 +71,23 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
     // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions, 0948 gives them the generic
     // names Region 1 to Region 7 (codes unchanged) and 5060 trims a fresh install to one placeholder; the suites use regions 1 to 7
     // under the generic names, so this insert sets all seven exactly as 0013 + 0948 leave them.
-    await db.query(`INSERT INTO regions (id, code, name_en, name_ar) VALUES (1,'TRIPOLI','Region 1','منطقة 1'),(2,'MIDDLE','Region 2','منطقة 2'),(3,'WM','Region 3','منطقة 3'),(4,'ZAWIA','Region 4','منطقة 4'),
-      (5,'BENGHAZI','Region 5','منطقة 5'),(6,'GM','Region 6','منطقة 6'),(7,'SEBHA','Region 7','منطقة 7') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar`);
+    await db.query(`INSERT INTO regions (id, code, name_en, name_ar, sort_order, is_active) VALUES (1,'TRIPOLI','Region 1','منطقة 1',10,true),(2,'MIDDLE','Region 2','منطقة 2',20,true),(3,'WM','Region 3','منطقة 3',30,true),(4,'ZAWIA','Region 4','منطقة 4',40,true),
+      (5,'BENGHAZI','Region 5','منطقة 5',50,true),(6,'GM','Region 6','منطقة 6',60,true),(7,'SEBHA','Region 7','منطقة 7',70,true)
+      ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar, sort_order = EXCLUDED.sort_order, is_active = true`);
     // Migration 0060 derives the region aliases from the regions it finds (neutral seed: only the placeholder), so the suites seed the
     // aliases of the seven test regions the same way (name, code and the Master "Area" names), idempotently.
     await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
       SELECT lower(x.alias), x.alias, r.id, x.note
       FROM regions r CROSS JOIN LATERAL (VALUES (r.code, 'region code'), (r.name_en, 'English name'), (r.name_ar, 'Arabic name')) AS x(alias, note)
       WHERE x.alias IS NOT NULL
-      ON CONFLICT (alias) DO NOTHING`);
+      ON CONFLICT (alias) DO UPDATE SET label = EXCLUDED.label, region_id = EXCLUDED.region_id, is_active = true`);
     await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
       SELECT lower(v.alias), v.alias, r.id, 'Master Setting list Region'
       FROM (VALUES ('Tripoli Area', 'TRIPOLI'), ('Middle Area', 'MIDDLE'), ('WM Area', 'WM'), ('Zawia Area', 'ZAWIA'), ('Benghazi Area', 'BENGHAZI'), ('GM Area', 'GM'), ('Sebha Area', 'SEBHA'),
-        ('Tripoli', 'TRIPOLI'), ('Middle', 'MIDDLE'), ('Zawia', 'ZAWIA'), ('Benghazi', 'BENGHAZI'), ('Sebha', 'SEBHA')) AS v(alias, code)
+        ('Tripoli', 'TRIPOLI'), ('Middle', 'MIDDLE'), ('Zawia', 'ZAWIA'), ('Benghazi', 'BENGHAZI'), ('Sebha', 'SEBHA'),
+        ('طرابلس', 'TRIPOLI'), ('الوسطى', 'MIDDLE'), ('الجبل الغربي', 'WM'), ('الزاوية', 'ZAWIA'), ('بنغازي', 'BENGHAZI'), ('الجبل الأخضر', 'GM'), ('سبها', 'SEBHA')) AS v(alias, code)
       JOIN regions r ON upper(r.code) = v.code
-      ON CONFLICT (alias) DO NOTHING`);
+      ON CONFLICT (alias) DO UPDATE SET label = EXCLUDED.label, region_id = EXCLUDED.region_id, is_active = true`);
 
     // Cheap parameters: the test hashes only have to be valid argon2id PHC strings (the API verifies whatever the string says).
     const hash = await argon2.hash(BOOTSTRAP_ADMIN.password, { type: argon2.argon2id, memoryCost: 4096, timeCost: 2, parallelism: 1 });

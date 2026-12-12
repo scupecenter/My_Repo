@@ -84,8 +84,8 @@ function build() {
     if (r.status !== 0) throw new Error(`migration ${d} failed: ${r.err.trim().split('\n')[0]}`);
   }
   psql(superUrl, { file: join(sham, 'db', 'sql', 'app_grants.sql') });
-  q(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Region 1'),(2,'MIDDLE','Region 2'),(3,'WM','Region 3'),(4,'ZAWIA','Region 4'),
-     (5,'BENGHAZI','Region 5'),(6,'GM','Region 6'),(7,'SEBHA','Region 7') ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en;
+  q(`INSERT INTO regions (id, code, name_en, sort_order, is_active) VALUES (1,'TRIPOLI','Region 1',10,true),(2,'MIDDLE','Region 2',20,true),(3,'WM','Region 3',30,true),(4,'ZAWIA','Region 4',40,true),
+     (5,'BENGHAZI','Region 5',50,true),(6,'GM','Region 6',60,true),(7,'SEBHA','Region 7',70,true) ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, sort_order = EXCLUDED.sort_order, is_active = true;
      SELECT app_ctx_key_install('${CONTEXT_KEY}');
      SELECT idm_bootstrap_admin('reset.admin@example.test', 'Reset Admin (synthetic)', '9101', '+218910000101',
        '$argon2id$v=19$m=4096,t=2,p=1$c3ludGhldGlj$YWRtaW5oYXNoc3ludGhldGljYWRtaW4');`);
