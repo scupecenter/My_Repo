@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.10810 (2026-12-12): Report Center (DD-G1): the ready report library, run API, page, join, saved designs and ranking (migration 10810, mirror `db/sql/10810_report_designs.sql`). Additive. `GET /reports/ready` (`getReadyReports`): the ready reports the caller may run, grouped (a report whose register the caller cannot view in any region is left out); `GET /reports/library` stays the folder-and-tag organisation of the library. `POST /reports/{key}/run` (`runReport`): body `{region_id?, from?, to?, company_id?, group_by?, join?}`; the answer holds `as_of`, `freshness` (`live`), the columns, the rows (voided records left out, at most 5000, `truncated` says when more exist), the groups with counts and sums of number columns, the totals and a bar series. It reads through the register list service, so the view grant, regions and row rules are the register screen's own; nothing is written and no permission changes. `join` `{source, left, right, type}` joins a second ready report that reads a register (not the ranking, not the same report): each side is read under the caller's own access and rows are matched in memory (equal text, ignoring case and spaces); right columns are added as `r_<code>`. The page `/reports/center` (table, cards, grouped with totals, chart; CSV download with the as-of line first; A4 print) honours the export lock. Saved designs: `GET/PUT /reports/designs`, `DELETE /reports/designs/{id}` (hides): options of one report (display, period, grouping, join), private or shared read only, 30 per owner, no figures stored. The contractor and company ranking (`contractor_ranking`, group Projects) reads the K5 score engine: rank, company, score, band, each factor with its weight and the bounded manual adjustment, grouped by band. No new permission, role or grant.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -588,6 +589,8 @@ security:
 tags:
   - name: time
     description: "Weekly timesheets (ENG-12, 0.15.1452). Off until Settings > Screens > Time tracking is switched on."
+  - name: reports
+    description: "Report Center: the ready reports, a run of one report and saved designs (0.15.10810)."
   - name: messages
     description: "Threads between an employee and their direct manager; a System Admin may write to anyone (ADR 0013)."
   - name: announcements
@@ -25550,6 +25553,89 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /reports/ready:
+    get:
+      tags: [reports]
+      operationId: getReadyReports
+      summary: The ready reports the caller may run (0.15.10810)
+      description: 0.15.10810. Groups and the reports whose register the caller can view in at least one region. `GET /reports/library` is the folder-and-tag organisation of the library, not this catalogue.
+      responses:
+        '200':
+          description: The ready reports.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportLibrary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /reports/{key}/run:
+    post:
+      tags: [reports]
+      operationId: runReport
+      summary: Run a ready report (0.15.10810)
+      description: 0.15.10810. Reads through the register list service, so the caller's grants, regions and row rules apply. Unknown key is 404. `join` joins a second ready report that reads a register; the ranking cannot be joined.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportRunInput'}
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/designs:
+    get:
+      tags: [reports]
+      operationId: listReportDesigns
+      summary: The saved designs of a report (0.15.10810)
+      description: 0.15.10810. The caller's own designs and the shared ones of other people. Options only, no figures. Unknown report key is 404.
+      parameters:
+      - {name: report_key, in: query, required: false, schema: {type: string, maxLength: 60}}
+      responses:
+        '200':
+          description: The designs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesigns'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [reports]
+      operationId: saveReportDesign
+      summary: Save a report design (0.15.10810)
+      description: 0.15.10810. Creates a design or changes one of the caller's own (id). At most 30 per owner; options are validated by the run schema. A design of another person answers 404.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ReportDesignInput'}
+      responses:
+        '200':
+          description: The design.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReportDesign'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/designs/{id}:
+    delete:
+      tags: [reports]
+      operationId: removeReportDesign
+      summary: Hide a saved report design (0.15.10810)
+      description: 0.15.10810. Only the owner hides a design; the row stays (removed_at). A design of another person answers 404.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '204': {description: Hidden.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /reports/state-durations:
     get:
       tags: [insights]
@@ -30001,6 +30087,155 @@ components:
         body: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/WikiBlock'}}
         owner_id: {type: [string, 'null'], format: uuid}
         site_ids: {type: array, maxItems: 200, description: 'Sites to link (0.15.8066); the links the caller cannot see survive.', items: {type: string, format: uuid}}
+    ReportRunInput:
+      type: object
+      additionalProperties: false
+      properties:
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        company_id: {type: string, format: uuid}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+        join: {$ref: '#/components/schemas/ReportJoin'}
+    ReportJoin:
+      type: object
+      required: [source, left, right]
+      additionalProperties: false
+      properties:
+        source: {type: string, description: 'Another ready report that reads a register; not the ranking, not this report.'}
+        left: {type: string, description: 'Column of this report to match on.'}
+        right: {type: string, description: 'Column of the second source to match on.'}
+        type: {type: string, enum: [inner, left], default: left}
+    ReportLibrary:
+      type: object
+      required: [groups, items]
+      additionalProperties: false
+      properties:
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label_en, label_ar]
+            additionalProperties: false
+            properties: {key: {type: string}, label_en: {type: string}, label_ar: {type: string}}
+        items:
+          type: array
+          items:
+            type: object
+            required: [key, group, title_en, title_ar, group_by, default_view]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              group: {type: string}
+              title_en: {type: string}
+              title_ar: {type: string}
+              group_by: {type: string, enum: [state, region, record_type, site_code]}
+              default_view: {type: string, enum: [table, grouped, chart, cards]}
+    ReportRun:
+      type: object
+      required: [key, title_en, title_ar, as_of, freshness, params, columns, rows, truncated, groups, totals, chart]
+      additionalProperties: false
+      properties:
+        key: {type: string}
+        title_en: {type: string}
+        title_ar: {type: string}
+        as_of: {type: string, format: date-time}
+        freshness: {type: string, enum: [live]}
+        params:
+          type: object
+          required: [region_id, from, to, company_id, group_by]
+          additionalProperties: false
+          properties:
+            region_id: {type: [integer, 'null']}
+            from: {type: [string, 'null']}
+            to: {type: [string, 'null']}
+            company_id: {type: [string, 'null']}
+            group_by: {type: string}
+        columns:
+          type: array
+          items:
+            type: object
+            required: [code, label_en, label_ar, kind]
+            additionalProperties: false
+            properties:
+              code: {type: string}
+              label_en: {type: string}
+              label_ar: {type: string}
+              kind: {type: string, enum: [text, number, date]}
+        rows:
+          type: array
+          items: {type: object, additionalProperties: true}
+        truncated: {type: boolean}
+        groups:
+          type: array
+          items:
+            type: object
+            required: [key, label, count, sums]
+            additionalProperties: false
+            properties:
+              key: {type: string}
+              label: {type: string}
+              count: {type: integer}
+              sums: {type: object, additionalProperties: {type: number}}
+        totals:
+          type: object
+          required: [count, sums]
+          additionalProperties: false
+          properties:
+            count: {type: integer}
+            sums: {type: object, additionalProperties: {type: number}}
+        chart:
+          type: object
+          required: [type, series]
+          additionalProperties: false
+          properties:
+            type: {type: string, enum: [bar]}
+            series:
+              type: array
+              items:
+                type: object
+                required: [label, value]
+                additionalProperties: false
+                properties: {label: {type: string}, value: {type: number}}
+    ReportDesign:
+      type: object
+      required: [id, report_key, name, options, shared, mine, owner_name, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        report_key: {type: string}
+        name: {type: string}
+        options: {$ref: '#/components/schemas/ReportDesignOptions'}
+        shared: {type: boolean}
+        mine: {type: boolean}
+        owner_name: {type: [string, 'null']}
+        updated_at: {type: string, format: date-time}
+    ReportDesignOptions:
+      type: object
+      additionalProperties: false
+      properties:
+        view: {type: string, enum: [table, cards, grouped, chart]}
+        region_id: {type: integer, minimum: 1, maximum: 99}
+        from: {type: string, format: date}
+        to: {type: string, format: date}
+        group_by: {type: string, enum: [state, region, record_type, site_code]}
+        join: {$ref: '#/components/schemas/ReportJoin'}
+    ReportDesignInput:
+      type: object
+      required: [report_key, name]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid, description: 'Absent creates a design.'}
+        report_key: {type: string}
+        name: {type: string, minLength: 1, maxLength: 80}
+        options: {$ref: '#/components/schemas/ReportDesignOptions'}
+        shared: {type: boolean}
+    ReportDesigns:
+      type: object
+      required: [items]
+      additionalProperties: false
+      properties:
+        items: {type: array, items: {$ref: '#/components/schemas/ReportDesign'}}
     StructurePolicy:
       type: object
       description: 'The setting `registers.structure_change` (0.15.403).'
