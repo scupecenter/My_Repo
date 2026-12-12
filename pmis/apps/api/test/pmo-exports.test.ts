@@ -120,7 +120,7 @@ describe('POST /pmo/exports/site-package', () => {
     expect(book.getWorksheet('Cover')).toBeDefined();
     // Every sheet name is one Excel accepts (register labels carry slashes, e.g. "Procurement (PR / PO / WO)"), and names are unique.
     const sheetNames = book.worksheets.map((w) => w.name);
-    for (const n of sheetNames) expect(n).toMatch(/^[^*?:\\/\[\]]{1,31}$/);
+    for (const n of sheetNames) expect(n).toMatch(/^[^*?:\\/[\]]]{1,31}$/);
     expect(new Set(sheetNames.map((n) => n.toLowerCase())).size).toBe(sheetNames.length);
     expect(book.getWorksheet('Site')).toBeDefined();
     const cover = book.getWorksheet('Cover')!;
