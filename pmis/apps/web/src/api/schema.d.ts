@@ -437,6 +437,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notification-quiet-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quiet-time summary and channel digest switches (System Admin)
+         * @description 0.15.9647. `quiet_summary`, when quiet time has ended, replaces the held channel messages of a person (2 or more, own number only, never a mandatory kind) with one summary notice (count by type, link to the bell). `channel_digest` also sends the daily and weekly digest notices to the person's own channels at their digest hour/weekday. Both off by default. The ETag is the version.
+         */
+        get: operations["getNotificationQuietSummary"];
+        /**
+         * Change the switches (audited, reason required)
+         * @description 0.15.9647. Send `If-Match`. A field left out keeps its value.
+         */
+        put: operations["setNotificationQuietSummary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/notification-escalation": {
         parameters: {
             query?: never;
@@ -19833,6 +19857,10 @@ export interface components {
              * @enum {string}
              */
             digest_frequency?: "default" | "daily" | "weekly" | "off";
+            /** @description 0.15.9647; null = organisation policy. */
+            digest_hour?: number | null;
+            /** @description 0.15.9647; null = organisation policy. */
+            digest_weekday?: number | null;
             types: {
                 code: string;
                 kind: string;
@@ -19856,7 +19884,7 @@ export interface components {
             /** Format: date-time */
             snooze_until: string | null;
             quiet_now: boolean;
-            channel_optout?: ("whatsapp" | "sms")[];
+            channel_optout?: ("whatsapp" | "sms" | "telegram" | "web_push")[];
             /** @description Admin-defined channels (0.15.9630), extra personal-choice columns with their labels. */
             custom_channels?: {
                 key: string;
@@ -19872,6 +19900,14 @@ export interface components {
                 dedupe_minutes?: number;
             };
         };
+        NotificationQuietSummary: {
+            version: number;
+            quiet_summary: boolean;
+            channel_digest: boolean;
+            channel_digest_hour?: number;
+            channel_digest_weekday?: number;
+            channel_digest_channels?: ("sms" | "whatsapp" | "telegram" | "web_push")[];
+        };
         NotificationEscalationStep: {
             kind: string;
             after_hours: number;
@@ -19880,6 +19916,14 @@ export interface components {
             /** @description A role code or English name; one step. */
             to_role?: string;
             max_steps?: number;
+            /** @description 0.15.9647 per-step channels; default [in_app]. Own-number copies use sms/whatsapp. */
+            channels?: string[];
+            /** @description 0.15.9647; default in_app_only (off). */
+            method?: "in_app_only" | "in_app_and_channels";
+            /** @description 0.15.9647; default false. */
+            respect_quiet_hours?: boolean;
+            /** @description 0.15.9647; default defer. */
+            quiet_hours_action?: "defer" | "in_app_only";
         };
         NotificationEscalation: {
             version: number;
@@ -36173,6 +36217,14 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     digest_frequency?: "default" | "daily" | "weekly" | "off";
+                    /** @description 0.15.9647 personal digest hour; null = organisation policy. */
+                    digest_hour?: number | null;
+                    /** @description 0.15.9647 personal weekly digest weekday; null = organisation policy. */
+                    digest_weekday?: number | null;
+            /** @description 0.15.9647; null = organisation policy. */
+            digest_hour?: number | null;
+            /** @description 0.15.9647; null = organisation policy. */
+            digest_weekday?: number | null;
                     /** @description Per type code, the caller's choice per channel (0.15.9630): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused. */
                     types?: {
                         [key: string]: {
@@ -36180,7 +36232,7 @@ export interface operations {
                         };
                     };
                     /** @description Channels the person does not want on their own phone (0.15.4039). */
-                    channel_optout?: ("whatsapp" | "sms")[];
+                    channel_optout?: ("whatsapp" | "sms" | "telegram" | "web_push")[];
                     dnd?: {
                         enabled?: boolean;
                         start?: number;
@@ -36348,6 +36400,67 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPersonalSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationQuietSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationQuietSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationQuietSummary: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    quiet_summary?: boolean;
+                    channel_digest?: boolean;
+                    channel_digest_hour?: number;
+                    channel_digest_weekday?: number;
+                    channel_digest_channels?: ("sms" | "whatsapp" | "telegram" | "web_push")[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationQuietSummary"];
                 };
             };
             401: components["responses"]["Unauthorized"];

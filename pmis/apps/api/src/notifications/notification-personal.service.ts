@@ -20,7 +20,10 @@ const prefsSchema = z
     /** the personal digest choice (FINAL-T5): default, daily, weekly, off */
     digest_frequency: z.enum(['default', 'daily', 'weekly', 'off']).optional(),
     /** channels the person does not want on their own phone (N-063): whatsapp, sms */
-    channel_optout: z.array(z.enum(['whatsapp', 'sms'])).max(2).optional(),
+    channel_optout: z.array(z.enum(['whatsapp', 'sms', 'telegram', 'web_push'])).max(4).optional(),
+    /** personal digest schedule (9647): hour 0-23 and weekly weekday 0-6; null = the organisation policy */
+    digest_hour: z.number().int().min(0).max(23).nullable().optional(),
+    digest_weekday: z.number().int().min(0).max(6).nullable().optional(),
     dnd: z
       .object({
         enabled: z.boolean().optional(),
@@ -44,6 +47,15 @@ const orgSchema = z
   })
   .strict();
 
+const quietSchema = z
+  .object({
+    quiet_summary: z.boolean().optional(), channel_digest: z.boolean().optional(),
+    channel_digest_hour: z.number().int().min(0).max(23).optional(),
+    channel_digest_weekday: z.number().int().min(0).max(6).optional(),
+    channel_digest_channels: z.array(z.enum(['sms', 'whatsapp', 'telegram', 'web_push'])).max(4).optional(),
+    reason: z.string().min(3).max(500),
+  })
+  .strict();
 const escSchema = z
   .object({
     steps: z
@@ -55,6 +67,11 @@ const escSchema = z
             to_manager: z.boolean().optional(),
             to_role: z.string().min(1).max(80).optional(),
             max_steps: z.number().int().min(1).max(5).optional(),
+            /** 9647 per-step channel/method + quiet-hours respect; defaults keep the 1008 behaviour (off) */
+            channels: z.array(z.string().regex(/^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$/)).max(12).optional(),
+            method: z.enum(['in_app_only', 'in_app_and_channels']).optional(),
+            respect_quiet_hours: z.boolean().optional(),
+            quiet_hours_action: z.enum(['defer', 'in_app_only']).optional(),
           })
           .strict(),
       )
@@ -96,6 +113,9 @@ export class NotificationPersonalService {
     if (b.digest_frequency !== undefined) await this.run<unknown>(Prisma.sql`SELECT notif_my_digest_set(${b.digest_frequency}::text) AS r`);
     const optout = b.channel_optout === undefined ? null : `{${b.channel_optout.join(',')}}`;
     if (optout !== null) await this.run<unknown>(Prisma.sql`SELECT notif_my_channel_optout_set(${optout}::text[]) IS NULL AS r`);
+    if (b.digest_hour !== undefined || b.digest_weekday !== undefined) {
+      await this.run<unknown>(Prisma.sql`SELECT notif_my_digest_schedule_set(${b.digest_hour ?? null}::integer, ${b.digest_weekday ?? null}::integer) AS r`);
+    }
     return this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
   }
 
@@ -124,6 +144,17 @@ export class NotificationPersonalService {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
     const { reason, ...cfg } = parse(orgSchema, raw);
     return this.run<Json>(Prisma.sql`SELECT notif_personal_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
+  }
+
+  quietSummary(_auth: AuthContext): Promise<Json> {
+    void _auth;
+    return this.run<Json>(Prisma.sql`SELECT notif_quiet_summary_get() AS r`);
+  }
+
+  saveQuietSummary(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+    void _auth;
+    const { reason, ...cfg } = parse(quietSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT notif_quiet_summary_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 
   escalation(_auth: AuthContext): Promise<Json> {

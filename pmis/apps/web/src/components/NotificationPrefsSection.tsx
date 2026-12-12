@@ -52,7 +52,7 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
   const groups = [...new Set(p.types.map((x) => x.category))];
   const recipientCh = p.recipient_channels ?? [];
   const body = () => ({
-    ...(recipientCh.length || (p.channel_optout ?? []).length ? { channel_optout: draft.optout.filter((c): c is PersonalChannel => c === 'whatsapp' || c === 'sms') } : {}),
+    ...(recipientCh.length || (p.channel_optout ?? []).length ? { channel_optout: draft.optout.filter((c): c is PersonalChannel => c === 'whatsapp' || c === 'sms' || c === 'telegram' || c === 'web_push') } : {}),
     types: Object.fromEntries(p.types.filter((x) => !x.mandatory).map((x) => [x.code, draft.types[x.code] ?? {}])),
     dnd: { enabled: draft.dnd.enabled, start: minutes(draft.dnd.start), end: minutes(draft.dnd.end), days: draft.dnd.days, timezone: draft.dnd.timezone === '' ? null : draft.dnd.timezone },
   });
@@ -136,6 +136,22 @@ function Body({ p, title }: { p: NotificationPrefs; title: string }) {
           onChange={(e) => save.mutate({ version: p.version, body: { digest_frequency: e.target.value as DigestFrequency } }, { onSuccess: () => toast(t('profile.saved')) })}>
           {(['default', 'daily', 'weekly', 'off'] as const).map((v) => <option key={v} value={v}>{t(`npp.digest_${v}`)}</option>)}
         </select>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="text-sm">{t('npp.digest_hour')}
+            <select className="input mt-1 block" data-testid="npp-digest-hour" value={p.digest_hour ?? ''}
+              onChange={(e) => save.mutate({ version: p.version, body: { digest_hour: e.target.value === '' ? null : Number(e.target.value), digest_weekday: p.digest_weekday ?? null } }, { onSuccess: () => toast(t('profile.saved')) })}>
+              <option value="">{t('npp.digest_org')}</option>
+              {Array.from({ length: 24 }, (_, h) => <option key={h} value={h}>{String(h).padStart(2, '0')}:00</option>)}
+            </select>
+          </label>
+          <label className="text-sm">{t('npp.digest_weekday')}
+            <select className="input mt-1 block" data-testid="npp-digest-weekday" value={p.digest_weekday ?? ''}
+              onChange={(e) => save.mutate({ version: p.version, body: { digest_hour: p.digest_hour ?? null, digest_weekday: e.target.value === '' ? null : Number(e.target.value) } }, { onSuccess: () => toast(t('profile.saved')) })}>
+              <option value="">{t('npp.digest_org')}</option>
+              {[0, 1, 2, 3, 4, 5, 6].map((d) => <option key={d} value={d}>{dayName(d, i18n.language)}</option>)}
+            </select>
+          </label>
+        </div>
       </fieldset>
 
       <div className="space-y-2" data-testid="npp-snooze">

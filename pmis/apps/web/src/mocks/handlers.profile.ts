@@ -127,11 +127,11 @@ const NP_TYPES = [
   { code: 'approval_due', label_en: 'Approval waiting', label_ar: 'اعتماد بانتظار الإجراء', kind: 'approval_due', category: 'approvals', mandatory: false },
   { code: 'security_alert', label_en: 'Security alert', label_ar: 'تنبيه أمني', kind: 'security_alert', category: 'security', mandatory: true },
 ];
-const npState = { version: 0, channel_optout: [] as ('whatsapp' | 'sms')[], digest_frequency: 'default' as string, types: {} as Record<string, Record<string, boolean>>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
+const npState = { version: 0, channel_optout: [] as string[], digest_frequency: 'default' as string, digest_hour: null as number | null, digest_weekday: null as number | null, types: {} as Record<string, Record<string, boolean>>, dnd: { enabled: false, start: 1320, end: 420, days: [0, 1, 2, 3, 4, 5, 6], timezone: null as string | null }, snooze_until: null as string | null,
   org: { allow_personal: true, allow_dnd: true, dedupe_minutes: 10, decision_retention_days: 30, version: 0 }, decisions: [] as { id: number; kind: string; channel: string; reason: string; title: string | null; link: string | null; created_at: string }[] };
 const NP_CHANNELS = ['in_app', 'email', 'sms', 'whatsapp', 'telegram', 'web_push', 'webhook', 'chat'];
 const npBody = () => ({
-  version: npState.version, digest_frequency: npState.digest_frequency, custom_channels: [] as { key: string; label_en: string; label_ar: string; enabled: boolean }[],
+  version: npState.version, digest_frequency: npState.digest_frequency, digest_hour: npState.digest_hour, digest_weekday: npState.digest_weekday, custom_channels: [] as { key: string; label_en: string; label_ar: string; enabled: boolean }[],
   types: NP_TYPES.map((x) => {
     const channels = Object.fromEntries(NP_CHANNELS.map((ch) => [ch, x.mandatory ? true : (npState.types[x.code]?.[ch] ?? true)]));
     return { ...x, in_app: channels.in_app, email: channels.email, channels };
@@ -142,14 +142,16 @@ const npBody = () => ({
   org: { allow_personal: npState.org.allow_personal, allow_dnd: npState.org.allow_dnd, dedupe_minutes: npState.org.dedupe_minutes },
 });
 let npLastTest = 0;
-let escState: { version: number; steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] } = { version: 0, steps: [] };
+let qsState = { version: 0, quiet_summary: false, channel_digest: false, channel_digest_hour: 8, channel_digest_weekday: 1, channel_digest_channels: ['whatsapp', 'sms'] as string[] };
+type EscStepMock = { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number; channels?: string[]; method?: string; respect_quiet_hours?: boolean; quiet_hours_action?: string };
+let escState: { version: number; steps: EscStepMock[] } = { version: 0, steps: [] };
 const npHandlers = [
   http.get(`${B}/me/notification-prefs`, () => { const g = guard(); if (g) return g; return HttpResponse.json(npBody()); }),
   http.put(`${B}/me/notification-prefs`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!npState.org.allow_personal) return problem(403, 'field_read_only', 'Switched off');
     if (request.headers.get('if-match') !== `"${npState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
-    const b = (await request.json()) as { digest_frequency?: string; types?: Record<string, Record<string, boolean>>; dnd?: Partial<typeof npState.dnd>; channel_optout?: string[] };
+    const b = (await request.json()) as { digest_frequency?: string; digest_hour?: number | null; digest_weekday?: number | null; types?: Record<string, Record<string, boolean>>; dnd?: Partial<typeof npState.dnd>; channel_optout?: string[] };
     if (b.types) {
       npState.types = {};
       for (const [k, v] of Object.entries(b.types)) {
@@ -160,10 +162,12 @@ const npHandlers = [
       }
     }
     if (b.channel_optout) {
-      if (b.channel_optout.some((c) => c !== 'whatsapp' && c !== 'sms')) return problem(422, 'validation_failed', 'Unknown channel');
-      npState.channel_optout = [...new Set(b.channel_optout)] as ('whatsapp' | 'sms')[];
+      if (b.channel_optout.some((c) => !['whatsapp', 'sms', 'telegram', 'web_push'].includes(c))) return problem(422, 'validation_failed', 'Unknown channel');
+      npState.channel_optout = [...new Set(b.channel_optout)];
     }
     if (b.digest_frequency) npState.digest_frequency = b.digest_frequency;
+    if (b.digest_hour !== undefined) npState.digest_hour = b.digest_hour;
+    if (b.digest_weekday !== undefined) npState.digest_weekday = b.digest_weekday;
     if (b.dnd) npState.dnd = { ...npState.dnd, ...b.dnd } as typeof npState.dnd;
     npState.version += 1;
     return HttpResponse.json(npBody());
@@ -189,12 +193,20 @@ const npHandlers = [
     npState.org = { ...npState.org, ...b, version: npState.org.version + 1 } as typeof npState.org;
     return HttpResponse.json(npState.org);
   }),
+  http.get(`${B}/admin/notification-quiet-summary`, () => { const g = guard(); if (g) return g; return HttpResponse.json(qsState); }),
+  http.put(`${B}/admin/notification-quiet-summary`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${qsState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as Partial<typeof qsState>;
+    qsState = { ...qsState, ...b, version: qsState.version + 1 };
+    return HttpResponse.json(qsState);
+  }),
   http.get(`${B}/admin/notification-escalation`, () => { const g = guard(); if (g) return g; return HttpResponse.json(escState); }),
   http.put(`${B}/admin/notification-escalation`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (request.headers.get('if-match') !== `"${escState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
-    const b = (await request.json()) as { steps: { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number }[] };
-    escState = { version: escState.version + 1, steps: b.steps.map((x) => (x.to_role ? { kind: x.kind, after_hours: x.after_hours, to_role: x.to_role, max_steps: 1 } : { kind: x.kind, after_hours: x.after_hours, to_manager: true, max_steps: x.max_steps ?? 1 })) };
+    const b = (await request.json()) as { steps: EscStepMock[] };
+    escState = { version: escState.version + 1, steps: b.steps.map((x) => ({ ...(x.to_role ? { kind: x.kind, after_hours: x.after_hours, to_role: x.to_role, max_steps: 1 } : { kind: x.kind, after_hours: x.after_hours, to_manager: true, max_steps: x.max_steps ?? 1 }), channels: x.channels ?? ['in_app'], method: x.method ?? 'in_app_only', respect_quiet_hours: x.respect_quiet_hours ?? false, quiet_hours_action: x.quiet_hours_action ?? 'defer' })) };
     return HttpResponse.json(escState);
   }),
 ];

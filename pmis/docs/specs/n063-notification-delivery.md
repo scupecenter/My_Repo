@@ -112,3 +112,27 @@ shown but never blocks an organisation destination. The claim door again claims 
 (`destination_id IS NULL`), which the 9627 claim lost, keeping the custom definition column.
 Tests: `apps/api/test/notification-personal-channels.test.ts`, web personal test (all columns,
 mandatory locked, WhatsApp choice saved and read back).
+
+## Quiet summary, channel digest, escalation channels (2026-12-12, migration 9647, contract 0.15.9647)
+
+One store only: `outbound_channels` (4038), the to-recipient switch and opt-out (4039) and the
+personal per-type choice (9630). Migration 9647 adds no table and no second preference store.
+
+- Setting `notifications.quiet_summary` (System Admin, reason, If-Match, audited):
+  `quiet_summary` and `channel_digest`, both **off by default**, plus `channel_digest_hour`,
+  `channel_digest_weekday` and `channel_digest_channels` (defaults: policy digest hour, Monday,
+  whatsapp+sms). Settings > Alerts card with full settings.
+- Quiet-time summary: when quiet time ends, 2 or more held own-number deliveries become one
+  in-app `quiet_summary` notice (count by type, bell link) also sent to the person's own channels
+  under the same checks; a person with no channel gets the same summary for 2 or more unread
+  bell notices that arrived in quiet time. Mandatory kinds are never held, counted or merged;
+  shared destinations and originals are untouched. The hourly `notif_quiet_tick` rides the
+  notification-policy job; skipped while the policy is off.
+- Channel digest: daily/weekly digest notices also go to the person's own channels once, at the
+  personal digest hour and weekly weekday (Profile > Notifications; null = organisation policy,
+  else the admin hour/weekday), honouring the admin channel list for own-number channels, the
+  opt-out (now whatsapp, sms, telegram, web_push) and the 9630 personal choice.
+- Escalation steps (1008) gain per-step `channels`, `method` (`in_app_only` default, or
+  `in_app_and_channels` for an own-number copy), `respect_quiet_hours` (default false) and
+  `quiet_hours_action` (`defer` default: wait until quiet hours end, mandatory kinds never wait;
+  `in_app_only`: bell only). Existing steps behave exactly as before; empty steps = off.

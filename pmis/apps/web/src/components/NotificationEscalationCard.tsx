@@ -17,8 +17,8 @@ export function NotificationEscalationCard() {
   return <Card key={q.data.version} s={q.data} />;
 }
 
-interface Row { kind: string; hours: string; target: 'manager' | 'role'; role: string; steps: string }
-const toRow = (x: EscalationStep): Row => ({ kind: x.kind, hours: String(x.after_hours), target: x.to_role ? 'role' : 'manager', role: x.to_role ?? '', steps: String(x.max_steps ?? 1) });
+interface Row { kind: string; hours: string; target: 'manager' | 'role'; role: string; steps: string; channels: string[]; method: 'in_app_only' | 'in_app_and_channels'; respect: boolean; action: 'defer' | 'in_app_only' }
+const toRow = (x: EscalationStep): Row => ({ kind: x.kind, hours: String(x.after_hours), target: x.to_role ? 'role' : 'manager', role: x.to_role ?? '', steps: String(x.max_steps ?? 1), channels: x.channels ?? ['in_app'], method: x.method ?? 'in_app_only', respect: x.respect_quiet_hours ?? false, action: x.quiet_hours_action ?? 'defer' });
 
 function Card({ s }: { s: NotificationEscalation }) {
   const { t } = useTranslation();
@@ -30,10 +30,13 @@ function Card({ s }: { s: NotificationEscalation }) {
   const hoursOk = (r: Row) => /^\d{1,3}$/.test(r.hours) && Number(r.hours) >= 1 && Number(r.hours) <= 720;
   const stepsOk = (r: Row) => r.target === 'role' || (/^[1-5]$/.test(r.steps));
   const bad = rows.some((r) => !hoursOk(r) || !stepsOk(r) || (r.target === 'role' && r.role.trim() === ''));
+  const extra = (r: Row) => ({ channels: r.channels, method: r.method, respect_quiet_hours: r.respect, quiet_hours_action: r.action });
   const body: EscalationStep[] = rows.map((r) => (r.target === 'role'
-    ? { kind: r.kind, after_hours: Number(r.hours), to_role: r.role.trim(), max_steps: 1 }
-    : { kind: r.kind, after_hours: Number(r.hours), to_manager: true, max_steps: Number(r.steps) }));
-  const dirty = JSON.stringify(body) !== JSON.stringify(s.steps.map((x) => (x.to_role ? { ...x, max_steps: 1 } : { kind: x.kind, after_hours: x.after_hours, to_manager: true, max_steps: x.max_steps ?? 1 })));
+    ? { kind: r.kind, after_hours: Number(r.hours), to_role: r.role.trim(), max_steps: 1, ...extra(r) }
+    : { kind: r.kind, after_hours: Number(r.hours), to_manager: true, max_steps: Number(r.steps), ...extra(r) }));
+  const dirty = JSON.stringify(body) !== JSON.stringify(s.steps.map((x) => toRow(x)).map((r) => (r.target === 'role'
+    ? { kind: r.kind, after_hours: Number(r.hours), to_role: r.role.trim(), max_steps: 1, ...extra(r) }
+    : { kind: r.kind, after_hours: Number(r.hours), to_manager: true, max_steps: Number(r.steps), ...extra(r) })));
   return (
     <section className="card space-y-3 p-4" data-testid="np-escalation">
       <h2 className="font-bold">{t('npp.esc_title')}</h2>
@@ -56,11 +59,37 @@ function Card({ s }: { s: NotificationEscalation }) {
           {r.target === 'role'
             ? <label className="text-sm">{t('npp.esc_role_name')}<input className="input mt-1 block w-40" data-testid={`esc-role-${i}`} value={r.role} onChange={(e) => set(i, { role: e.target.value })} /></label>
             : <label className="text-sm">{t('npp.esc_steps')}<input inputMode="numeric" className="input mt-1 block w-20" data-testid={`esc-steps-${i}`} value={r.steps} onChange={(e) => set(i, { steps: e.target.value })} aria-invalid={!stepsOk(r)} /></label>}
+          <label className="text-sm">{t('npp.esc_method')}
+            <select className="input mt-1 block" data-testid={`esc-method-${i}`} value={r.method} onChange={(e) => set(i, { method: e.target.value as Row['method'] })}>
+              <option value="in_app_only">{t('npp.esc_method_in_app')}</option>
+              <option value="in_app_and_channels">{t('npp.esc_method_channels')}</option>
+            </select>
+          </label>
+          <fieldset className="space-y-1" data-testid={`esc-channels-${i}`}>
+            <legend className="text-sm">{t('npp.esc_channels')}</legend>
+            {(['sms', 'whatsapp', 'telegram', 'web_push'] as const).map((c) => (
+              <label key={c} className="flex items-center gap-2 text-sm">
+                <input type="checkbox" data-testid={`esc-channel-${i}-${c}`} checked={r.channels.includes(c)}
+                  onChange={(e) => set(i, { channels: e.target.checked ? [...new Set(['in_app', ...r.channels, c])] : r.channels.filter((x) => x !== c) })} />
+                {t(`np.ch_${c}`)}
+              </label>
+            ))}
+          </fieldset>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid={`esc-respect-quiet-${i}`} checked={r.respect} onChange={(e) => set(i, { respect: e.target.checked })} />
+            {t('npp.esc_respect_quiet')}
+          </label>
+          <label className="text-sm">{t('npp.esc_quiet_action')}
+            <select className="input mt-1 block" data-testid={`esc-quiet-action-${i}`} value={r.action} disabled={!r.respect} onChange={(e) => set(i, { action: e.target.value as Row['action'] })}>
+              <option value="defer">{t('npp.esc_quiet_defer')}</option>
+              <option value="in_app_only">{t('npp.esc_quiet_in_app')}</option>
+            </select>
+          </label>
           <button type="button" className="btn" data-testid={`esc-remove-${i}`} onClick={() => setRows(rows.filter((_, j) => j !== i))}>{t('npp.esc_remove')}</button>
         </div>
       ))}
       <div className="flex gap-2">
-        <button type="button" className="btn" data-testid="esc-add" disabled={rows.length >= 20} onClick={() => setRows([...rows, { kind: 'approval_due', hours: '24', target: 'manager', role: '', steps: '1' }])}>{t('npp.esc_add')}</button>
+        <button type="button" className="btn" data-testid="esc-add" disabled={rows.length >= 20} onClick={() => setRows([...rows, { kind: 'approval_due', hours: '24', target: 'manager', role: '', steps: '1', channels: ['in_app'], method: 'in_app_only', respect: false, action: 'defer' }])}>{t('npp.esc_add')}</button>
         <button type="button" className="btn btn-accent" data-testid="esc-save" disabled={!dirty || bad} onClick={() => setOpen(true)}>{t('common.save')}</button>
       </div>
       {open && (
