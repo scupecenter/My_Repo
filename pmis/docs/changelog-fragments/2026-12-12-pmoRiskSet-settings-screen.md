@@ -1,0 +1,1 @@
+- Risk settings: complete bilingual settings screen added in its own carrier (Settings > screens > pmo-risk), off by default, admin chooses/activates/adds data only.

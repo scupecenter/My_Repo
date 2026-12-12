@@ -1737,6 +1737,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_screens_pmo-risk": "Risks",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12901,5 +12902,18 @@
     "appetite_review_days": "Review cadence (days)",
     "appetite_reason": "Reason",
     "appetite_save": "Save"
+  },
+  "pmoRiskSet": {
+    "title": "Risk settings",
+    "note": "Cross-project risk options, appetite and reserve in one clear place.",
+    "off_by_default": "Off by default. An admin only chooses, activates and adds data; no coding is needed.",
+    "trend_weeks": "Exposure trend (weeks)",
+    "trend_weeks_hint": "How many weeks the trend shows.",
+    "snapshot_weekday": "Snapshot weekday (0-6)",
+    "snapshot_weekday_hint": "0 is Sunday.",
+    "top_risks": "Top risks shown",
+    "top_risks_hint": "How many top risks are listed.",
+    "include_closed": "Include closed risks",
+    "include_closed_hint": "Off by default."
   }
 }
