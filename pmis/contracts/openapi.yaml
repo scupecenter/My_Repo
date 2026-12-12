@@ -39530,10 +39530,13 @@ components:
     PasskeySetting:
       type: object
       description: '0.15.194. The passkey setting (`security.passkeys`, migration 0294; base URL as a setting 0.15.9634, migration 9634).'
-      required: [enabled, ready, version, can_edit, base_url, effective_base_url, base_url_source, env_base_url]
+      required: [enabled, ready, not_ready_reason, not_ready_detail_en, not_ready_detail_ar, version, can_edit, base_url, effective_base_url, base_url_source, env_base_url]
       properties:
         enabled: { type: boolean, description: 'false until a System Admin turns it on.' }
         ready: { type: boolean, description: 'Whether a usable workspace address is set, so a relying party exists.' }
+        not_ready_reason: { type: [string, 'null'], enum: [disabled, base_url_missing, base_url_not_https], description: 'Why passkeys are not ready, or null when they are ready and on.' }
+        not_ready_detail_en: { type: [string, 'null'], description: 'The not-ready reason in plain English, or null.' }
+        not_ready_detail_ar: { type: [string, 'null'], description: 'The not-ready reason in plain Arabic, or null.' }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -39562,10 +39565,11 @@ components:
         backed_up: { type: boolean }
     MyPasskeys:
       type: object
-      required: [enabled, ready, can_add, items]
+      required: [enabled, ready, can_add, not_ready_reason, items]
       properties:
         enabled: { type: boolean }
         ready: { type: boolean }
+        not_ready_reason: { type: [string, 'null'], enum: [disabled, base_url_missing_or_not_https, two_factor_required_first], description: 'Why this account cannot add a passkey yet, or null when it can.' }
         can_add: { type: boolean, description: 'True only when the account has two-step verification on and enrolled.' }
         items: { type: array, items: { $ref: '#/components/schemas/PasskeyItem' } }
     PasskeySignInOptions:

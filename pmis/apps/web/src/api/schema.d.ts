@@ -29425,6 +29425,12 @@ export interface components {
             enabled: boolean;
             /** @description Whether a usable workspace address is set, so a relying party exists. */
             ready: boolean;
+            /** @description Why passkeys are not ready, or null when they are ready and on. */
+            not_ready_reason: "disabled" | "base_url_missing" | "base_url_not_https" | null;
+            /** @description The not-ready reason in plain English, or null. */
+            not_ready_detail_en: string | null;
+            /** @description The not-ready reason in plain Arabic, or null. */
+            not_ready_detail_ar: string | null;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -29460,6 +29466,8 @@ export interface components {
         MyPasskeys: {
             enabled: boolean;
             ready: boolean;
+            /** @description Why this account cannot add a passkey yet, or null when it can. */
+            not_ready_reason: "disabled" | "base_url_missing_or_not_https" | "two_factor_required_first" | null;
             /** @description True only when the account has two-step verification on and enrolled. */
             can_add: boolean;
             items: components["schemas"]["PasskeyItem"][];
