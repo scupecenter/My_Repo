@@ -4,6 +4,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, newRole } from './wf-helpers';
 
+// 9463: the job doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /**
  * Migration 0342: the generic if/then alert rules, NOTIFICATIONS ONLY. admin_alert_rule_save manages a rule (admin.settings edit for all regions, a
  * reason, one audit row); alert_rules_run / alert_rule_notify write one in-app notification per recipient per rule per period and target, in the
@@ -81,7 +91,7 @@ describe('alert rules (0342)', () => {
     const made = await save(rule(code), 'add the weekly rule');
     const ruleId = made.rows[0].j.id as string;
     // a Sunday week in the far past: no region has an update of that week
-    const n1 = (await db.query(`SELECT alert_rules_run('2031-03-07'::date) AS n`)).rows[0].n as number;
+    const n1 = (await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-07'::date) AS n`)).rows[0].n as number;
     expect(n1).toBeGreaterThan(0);
     const adminNote = await db.query(`SELECT title, body, link, channel::text AS channel FROM notifications WHERE kind = 'alert_rule' AND user_id = $1 ORDER BY title`, [adminId]);
     expect(adminNote.rows.length).toBeGreaterThan(0);
@@ -91,10 +101,10 @@ describe('alert rules (0342)', () => {
     await db.query(`UPDATE users SET locale = 'ar' WHERE id = $1`, [arab.id]);
     await db.query(`INSERT INTO group_members (group_id, user_id) SELECT g.id, $1 FROM groups g WHERE g.is_system_admins AND g.is_active LIMIT 1`, [arab.id]);
     const weeklyBefore = await fires(code);
-    await db.query(`SELECT alert_rules_run('2031-03-07'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-07'::date) AS n`);
     expect(await fires(code)).toBe(weeklyBefore);
     // a later week fires again and the Arabic recipient gets the Arabic template
-    const n2 = (await db.query(`SELECT alert_rules_run('2031-03-14'::date) AS n`)).rows[0].n as number;
+    const n2 = (await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-14'::date) AS n`)).rows[0].n as number;
     expect(n2).toBeGreaterThan(0);
     const arabNote = await db.query(`SELECT title FROM notifications WHERE kind = 'alert_rule' AND user_id = $1`, [arab.id]);
     expect(arabNote.rows[0].title).toContain('لا يوجد تحديث أسبوعي');
@@ -102,7 +112,7 @@ describe('alert rules (0342)', () => {
     // disabled rule stops firing
     await db.query('UPDATE alert_rules SET enabled = false WHERE id = $1', [ruleId]);
     const before = await fires(code);
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await fires(code)).toBe(before);
     await db.query('ROLLBACK');
   });
@@ -134,7 +144,7 @@ describe('alert rules (0342)', () => {
        VALUES (gen_random_uuid(), 'issues', $3, $1, false, true, 'entry', 1, 3, 0, $2, now())`,
       [REGION, adminId, site.id],
     );
-    await db.query(`SELECT alert_rules_run('2031-03-07'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-07'::date) AS n`);
     const idleId = idle.rows[0].id as string;
     expect(await targetFires(ruleId, 'day:2031-03-07', idleId)).toBe(1);
     const notes = await db.query(`SELECT user_id, title, body, link FROM notifications WHERE kind = 'alert_rule' AND link = '/registers/issues' AND user_id = $1`, [holder.id]);
@@ -143,9 +153,9 @@ describe('alert rules (0342)', () => {
     const wrongNotes = await db.query(`SELECT 1 FROM notifications WHERE kind = 'alert_rule' AND user_id = $1`, [wrongModule.id]);
     expect(wrongNotes.rows.length).toBe(0);
     // the dedupe: a second run of the same day writes nothing, a later day fires again
-    await db.query(`SELECT alert_rules_run('2031-03-07'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-07'::date) AS n`);
     expect(await targetFires(ruleId, 'day:2031-03-07', idleId)).toBe(1);
-    await db.query(`SELECT alert_rules_run('2031-03-08'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-08'::date) AS n`);
     expect(await targetFires(ruleId, 'day:2031-03-08', idleId)).toBe(1);
     await db.query('DELETE FROM register_records WHERE id = $1', [idle.rows[0].id]);
     await db.query('UPDATE alert_rules SET enabled = false WHERE id = $1', [ruleId]);
@@ -180,14 +190,14 @@ describe('alert rules (0342)', () => {
     const dueInv = await ins('invoices', null, { invoice_no: 'INV-T1', invoice_state: 'Approved', due_date: '2031-03-23' });
     await ins('invoices', null, { invoice_no: 'INV-T2', invoice_state: 'Paid', due_date: '2031-03-23' });
     await ins('invoices', null, { invoice_no: 'INV-T3', invoice_state: 'Approved', due_date: '2031-04-30' });
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await targetFires(adv.rows[0].j.id, 'week:2031-03-16', oldAdv.rows[0].id)).toBe(1);
     expect(await targetFires(inv.rows[0].j.id, 'due:2031-03-23', dueInv.rows[0].id)).toBe(1);
     const advFires = await db.query('SELECT count(*)::int AS c FROM alert_rule_fires WHERE rule_id = $1', [adv.rows[0].j.id]);
     const invFires = await db.query('SELECT count(*)::int AS c FROM alert_rule_fires WHERE rule_id = $1', [inv.rows[0].j.id]);
     expect(advFires.rows[0].c).toBeGreaterThanOrEqual(1);
     expect(invFires.rows[0].c).toBeGreaterThanOrEqual(1);
-    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-22'::date) AS n`);
     expect((await db.query('SELECT count(*)::int AS c FROM alert_rule_fires WHERE rule_id = $1', [adv.rows[0].j.id])).rows[0].c).toBe(advFires.rows[0].c);
     await db.query('ROLLBACK');
   });
@@ -208,9 +218,9 @@ describe('alert rules (0342)', () => {
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
        VALUES (gen_random_uuid(), 'issues', NULL, $1, $2, false, true, 'entry', 1, 3, 0, $3, $4::jsonb)`,
       [site.id, REGION, adminId, JSON.stringify({ orph_test_id: '11111111-1111-4111-8111-111111111111' })]);
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', 'issues.orph_test_id')).toBe(1);
-    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-22'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', 'issues.orph_test_id')).toBe(1);
     const rep = await db.query(`SELECT register_link_orphans_json(5) AS j`);
     const row = (rep.rows[0].j as { field_code: string; orphan_rows: number; examples: string[] }[]).find((x) => x.field_code === 'orph_test_id');
@@ -235,16 +245,16 @@ describe('alert rules (0342)', () => {
     await doc('iso', '2032-04-05');
     const r = await save(rule(`${PREFIX}-cd`, { kind: 'company_doc_expiry', params: {}, title_en: '{{company}} {{type}} {{date}} {{days}}', body_en: 'x' }), 'add the company document rule');
     const id = r.rows[0].j.id as string;
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await targetFires(id, 'exp:2031-04-10', soon)).toBe(1);
     expect(await targetFires(id, 'exp:2031-03-01', old)).toBe(1);
     expect(await targetFires(id, 'exp:2031-06-30', late)).toBe(0);
     expect(await targetFires(id, 'exp:2031-04-05', renewedOld)).toBe(0);
-    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-22'::date) AS n`);
     expect(await targetFires(id, 'exp:2031-04-10', soon)).toBe(1);
     // a rule of its own days and type: 110 days reaches the tax certificate, the type filter drops the others
     const r2 = await save(rule(`${PREFIX}-cd-t`, { kind: 'company_doc_expiry', params: { type_code: 'tax', days: 110 } }), 'add the typed rule');
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await targetFires(r2.rows[0].j.id, 'exp:2031-06-30', late)).toBe(1);
     expect(await targetFires(r2.rows[0].j.id, 'exp:2031-04-10', soon)).toBe(0);
     await db.query('ROLLBACK');
@@ -272,15 +282,15 @@ describe('alert rules (0342)', () => {
     const weekly = (await save(rule(`${PREFIX}-cw`, { kind: 'company_doc_expiry', params: { repeat_weekly: true } }), 'weekly rule')).rows[0].j.id as string;
     const once = (await save(rule(`${PREFIX}-co`, { kind: 'company_doc_expiry', params: {} }), 'default rule')).rows[0].j.id as string;
     const fires = async (rid: string, did: string) => Number((await db.query(`SELECT count(*) AS n FROM alert_rule_fires WHERE rule_id = $1 AND target = $2`, [rid, did])).rows[0].n);
-    await db.query(`SELECT alert_rules_run('2031-03-05'::date)`);     // 4 days past expiry: the first fire only
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-05'::date)`);     // 4 days past expiry: the first fire only
     expect(await fires(weekly, expired)).toBe(1);
-    await db.query(`SELECT alert_rules_run('2031-03-07'::date)`);     // still the first week
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-07'::date)`);     // still the first week
     expect(await fires(weekly, expired)).toBe(1);
-    await db.query(`SELECT alert_rules_run('2031-03-08'::date)`);     // 7 days past: week 1
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-08'::date)`);     // 7 days past: week 1
     expect(await targetFires(weekly, 'exp:2031-03-01:w1', expired)).toBe(1);
-    await db.query(`SELECT alert_rules_run('2031-03-09'::date)`);     // same week, no repeat
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-09'::date)`);     // same week, no repeat
     expect(await fires(weekly, expired)).toBe(2);
-    await db.query(`SELECT alert_rules_run('2031-03-15'::date)`);     // 14 days past: week 2
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-15'::date)`);     // 14 days past: week 2
     expect(await targetFires(weekly, 'exp:2031-03-01:w2', expired)).toBe(1);
     expect(await fires(weekly, expired)).toBe(3);
     // not yet expired: one fire, nothing repeats; a renewed document never fires
@@ -309,9 +319,9 @@ describe('link_empty alert rule (1083)', () => {
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
        VALUES (gen_random_uuid(), 'issues', NULL, $1, $2, false, true, 'entry', 1, 3, 0, $3, '{}'::jsonb)`,
       [site.id, REGION, adminId]);
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', 'issues.empty_test_id')).toBe(1);
-    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-22'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', 'issues.empty_test_id')).toBe(1);
     await db.query('ROLLBACK');
   });
@@ -336,11 +346,11 @@ describe('dlp_ending and result_failed alert rules (1086)', () => {
     const bad = await ins({ issue_status: 'FAILED-TEST' });
     const linked = await ins({ issue_status: 'FAILED-TEST', remark: 'snag raised' });
     const fine = await ins({ issue_status: 'ok' });
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'once', bad)).toBe(1);
     expect(await targetFires(r.rows[0].j.id, 'once', linked)).toBe(0);
     expect(await targetFires(r.rows[0].j.id, 'once', fine)).toBe(0);
-    await db.query(`SELECT alert_rules_run('2031-03-28'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-28'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'once', bad)).toBe(1);
     await db.query('ROLLBACK');
   });
@@ -370,13 +380,13 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
 
     // off by default: a rule without auto_snag only notifies
     const off = await save(rule(`${PREFIX}-asoff`, { kind: 'result_failed', params: base }), 'add the rule without auto snag');
-    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-04-21'::date) AS n`);
     expect(await snagsOfSite()).toEqual([]);
     await db.query('UPDATE alert_rules SET enabled = false WHERE id = $1', [off.rows[0].j.id]);
 
     // switched on: one snag for the failing record, none for the one that has a snag link, and none again on the next run
     const on = await save(rule(`${PREFIX}-ason`, { kind: 'result_failed', params: { ...base, snag_field: 'remark', auto_snag: { snag_type: st.code, severity: sev, scope } } }), 'add the rule with auto snag');
-    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-04-21'::date) AS n`);
     const first = await snagsOfSite();
     expect(first).toHaveLength(1);
     const sys = (await db.query('SELECT system_user_id() AS id')).rows[0].id as string;
@@ -384,7 +394,7 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
     expect(first[0]!.title).toContain('Failed result');
     expect(await targetFires(on.rows[0].j.id, 'autosnag', bad)).toBe(1);
     expect(await targetFires(on.rows[0].j.id, 'autosnag', linked)).toBe(0);
-    await db.query(`SELECT alert_rules_run('2031-04-22'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-04-22'::date) AS n`);
     expect(await snagsOfSite()).toHaveLength(1);
     const audit = (await db.query(`SELECT actor_id, reason FROM audit_log WHERE action = 'snag_raise' AND site_id = $1`, [site.id])).rows;
     expect(audit).toHaveLength(1);
@@ -440,9 +450,9 @@ describe('sla_breach alert rules (0672)', () => {
       `INSERT INTO snags (site_id, region_id, snag_type_id, scope, description, raised_by, responsible_party_id, target_date)
        VALUES ($1, $2, $3, 'TE', 'late one', $4, $5, CURRENT_DATE - 5)`, [site.id, REGION, type, adminId, party]);
     const r = await save(rule(`${PREFIX}-sla`, { kind: 'sla_breach', params: { party_type: 'cw_contractor', min_late_days: 3, min_snags: 1 }, title_en: 'Late: {{party}}', body_en: '{{snags}} snags, {{days}} days' }), 'add the rule');
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', party)).toBe(1);
-    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-22'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', party)).toBe(1);
     await db.query('ROLLBACK');
   });
@@ -460,10 +470,10 @@ describe('stock_below_reorder alert rule (0475)', () => {
     const low = await item(`${PREFIX.toUpperCase()}-LOW`);
     const none = await item(`${PREFIX.toUpperCase()}-NONE`);
     await db.query(`INSERT INTO warehouse_reorder_limits (item_id, reorder_level) VALUES ($1, 5)`, [low]);
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', low)).toBe(1);
     expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', none)).toBe(0);
-    await db.query(`SELECT alert_rules_run('2031-03-22'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-22'::date) AS n`);
     expect(await targetFires(r.rows[0].j.id, 'week:2031-03-16', low)).toBe(1);
     await db.query('ROLLBACK');
   });
@@ -586,13 +596,13 @@ describe('date_approaching alert rules (0700)', () => {
     const past = await ins('approved', { valid_to: '2031-03-20' });
     const draft = await ins('in_review', { valid_to: '2031-03-25' });
     const bad = await ins('approved', { valid_to: 'soon' });
-    await db.query(`SELECT alert_rules_run('2031-03-21'::date)`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-21'::date)`);
     expect(await targetFires(r.rows[0].j.id, 'due:2031-03-28', soon.rows[0].id)).toBe(1);
     expect(await targetFires(r.rows[0].j.id, 'due:2031-03-21', today.rows[0].id)).toBe(1);
     for (const x of [far, past, draft, bad]) {
       expect((await db.query('SELECT count(*)::int AS c FROM alert_rule_fires WHERE rule_id = $1 AND target = $2', [r.rows[0].j.id, x.rows[0].id])).rows[0].c).toBe(0);
     }
-    await db.query(`SELECT alert_rules_run('2031-03-22'::date)`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-03-22'::date)`);
     expect(await targetFires(r.rows[0].j.id, 'due:2031-03-28', soon.rows[0].id)).toBe(1);
     await db.query('ROLLBACK');
   });
@@ -608,7 +618,7 @@ describe('stock_below_reorder draft_pr param (0631)', () => {
     const r = await save(rule(`${PREFIX}-dpr`, { kind: 'stock_below_reorder', params: { draft_pr: true }, title_en: 'Low {{item}}', body_en: '{{available}} of {{level}}' }), 'add the draft rule');
     const item = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, 'WL', $1) RETURNING id`, [`${PREFIX.toUpperCase()}-DPR`])).rows[0].id as string;
     await db.query(`INSERT INTO warehouse_reorder_limits (item_id, reorder_level, reorder_qty) VALUES ($1, 5, 20)`, [item]);
-    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    await jobQuery('alert_rules', `SELECT alert_rules_run('2031-04-21'::date) AS n`);
     const link = (await db.query(`SELECT n.link FROM notifications n WHERE n.link LIKE '/registers/procurement?record=new&from=reorder&remark=%' AND n.link LIKE $1 ORDER BY n.created_at DESC LIMIT 1`, [`%${PREFIX.toUpperCase()}-DPR%`])).rows[0]?.link as string | undefined;
     expect(link).toContain('suggested%20quantity%2020');
     expect(r.rows[0].j.id).toBeTruthy();

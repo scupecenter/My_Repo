@@ -5,6 +5,16 @@ import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
+// 9463: the job doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /**
  * Migration 1008 (contract 0.15.1010, FINAL-T5 b): notify-only escalation of unread notices. The setting is empty by default; a step passes an unread notice up the manager line
  * or to a role, only to people whose role assignment covers the record; it writes in-app notices and changes nothing else. Every test restores the setting.
@@ -27,7 +37,7 @@ const old = async (user: string, kind: string, title: string, region: number | n
   return r.rows[0].id as string;
 };
 const got = async (user: string) => (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'escalation_notice'`, [user])).rows[0].n as number;
-const tick = async () => (await db.query('SELECT notif_escalation_tick() AS n')).rows[0].n as number;
+const tick = async () => (await jobQuery('notification_policy', 'SELECT notif_escalation_tick() AS n')).rows[0].n as number;
 
 beforeAll(async () => {
   app = await startApp();

@@ -5,6 +5,16 @@ import { makeUser, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
+// 9463: the job doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /**
  * Migration 0583 (contract 0.15.531): the personal layer on top of the applied policy. Own type choices, scheduled do-not-disturb and snooze, the cross-transaction
  * dedupe, the decisions the person can read, the test notice, the org switches (audited), and the data reset classes. Every test restores the org switches.
@@ -196,7 +206,7 @@ describe('personal digest choice (FINAL-T5 a)', () => {
       return u.id;
     };
     const ids = { none: await mk(null), daily: await mk('daily'), weekly: await mk('weekly'), off: await mk('off') };
-    await db.query('SELECT daily_digest_notify($1::date)', [day]);
+    await jobQuery('daily_digest', 'SELECT daily_digest_notify($1::date)', [day]);
     await db.query('SELECT weekly_digest_notify($1::date)', [day]);
     const got = async (id: string, kind: string) => await count(id, kind);
     expect([await got(ids.none, 'daily_digest'), await got(ids.daily, 'daily_digest'), await got(ids.weekly, 'daily_digest'), await got(ids.off, 'daily_digest')]).toEqual([1, 1, 0, 0]);

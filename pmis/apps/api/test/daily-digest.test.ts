@@ -4,6 +4,16 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { makeUser, superDb } from './helpers';
 import { addAssignment, makeSite, newRole, taskDef, type Site } from './wf-helpers';
 
+// 9463: the job doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /**
  * Migration 0714 (data-entry item 12): daily_digest_notify(), the daily digest of what changed for me (IN-APP ONLY, plan
  * docs/plans/2026-11-28-daily-digest.md). One notification per person per day for every active user with something new in
@@ -59,7 +69,7 @@ describe('daily_digest_notify (item 12)', () => {
     await db.query("UPDATE users SET deleted_at = now(), status = 'disabled' WHERE id = $1", [deleted.id]);
     await db.query('UPDATE users SET is_break_glass = true WHERE id = $1', [breakGlass.id]);
 
-    const n = (await db.query('SELECT daily_digest_notify($1::date) AS n', [DAY])).rows[0].n as number;
+    const n = (await jobQuery('daily_digest', 'SELECT daily_digest_notify($1::date) AS n', [DAY])).rows[0].n as number;
     expect(n).toBeGreaterThanOrEqual(1);
     const mine = await digest(busy.id);
     expect(mine).toHaveLength(1);
@@ -70,7 +80,7 @@ describe('daily_digest_notify (item 12)', () => {
 
     // safe to repeat: one per person per day
     // The count is database-wide and the test files share one database, so a person another file just created can get a first digest on the repeat: assert on this test's own people.
-    await db.query('SELECT daily_digest_notify($1::date) AS n', [DAY]);
+    await jobQuery('daily_digest', 'SELECT daily_digest_notify($1::date) AS n', [DAY]);
     expect(await digest(busy.id)).toHaveLength(1);
     for (const u of [quiet, deleted, breakGlass]) expect(await digest(u.id)).toEqual([]);
   });
