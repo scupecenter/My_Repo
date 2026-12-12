@@ -18,6 +18,11 @@ export class MessagesController {
     return this.messages.contacts(auth);
   }
 
+  @Get('contacts/search')
+  contactsSearch(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>) {
+    return this.messages.contactsSearch(auth, query);
+  }
+
   @Get('threads')
   list(@Auth() auth: AuthContext, @Query() query: Record<string, unknown>): Promise<{ items: MessageThreadSummaryDto[]; page: { limit: number; next_cursor: string | null }; unread_total: number }> {
     return this.messages.list(auth, query);

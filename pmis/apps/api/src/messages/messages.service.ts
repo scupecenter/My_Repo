@@ -145,6 +145,33 @@ export class MessagesService {
     };
   }
 
+
+  /**
+   * User search for the recipient picker: when the caller may message anyone (admin) or open
+   * messaging is on, any active user is findable by name or employee id; otherwise only the
+   * caller's manager and reports match, so search never widens who may be messaged.
+   */
+  async contactsSearch(auth: AuthContext, q: Query): Promise<{ items: UserRef[]; can_message_anyone: boolean }> {
+    const needle = (oneParam(q, 'q') ?? '').trim();
+    if (needle.length < 2) return { items: [], can_message_anyone: auth.state.isAdmin };
+    const openRows = await this.db.tx.$queryRaw<{ open: boolean }[]>`SELECT messaging_open() AS open`;
+    const anyone = auth.state.isAdmin || openRows[0]?.open === true;
+    const like = '%' + needle.replace(/[%_\]/g, '\$&') + '%';
+    const rows = anyone
+      ? await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
+          SELECT r.id::text AS id, r.display_name, trim(r.employee_id) AS emp FROM users r
+          WHERE r.status = 'active' AND r.id <> ${auth.user.id}::uuid
+            AND (r.display_name ILIKE ${like} OR trim(r.employee_id) ILIKE ${like})
+          ORDER BY r.display_name, r.id::text LIMIT 20`
+      : await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
+          SELECT r.id::text AS id, r.display_name, trim(r.employee_id) AS emp FROM users r
+          WHERE r.status = 'active' AND r.id <> ${auth.user.id}::uuid
+            AND (r.manager_id = ${auth.user.id}::uuid OR r.id = (SELECT manager_id FROM users WHERE id = ${auth.user.id}::uuid))
+            AND (r.display_name ILIKE ${like} OR trim(r.employee_id) ILIKE ${like})
+          ORDER BY r.display_name, r.id::text LIMIT 20`;
+    return { items: rows.map((r) => ref(r.id, r.display_name, r.emp)), can_message_anyone: anyone };
+  }
+
   async list(auth: AuthContext, q: Query): Promise<{ items: MessageThreadSummaryDto[]; page: { limit: number; next_cursor: string | null }; unread_total: number }> {
     const limit = parseLimit(oneParam(q, 'limit'));
     const cursor = decodeCursor(oneParam(q, 'cursor'), 2);

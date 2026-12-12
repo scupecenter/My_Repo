@@ -17,6 +17,11 @@ type ThreadList = Page<MessageThreadSummary> & { unread_total: number };
 
 export const useMessageContacts = (enabled = true) => useQuery({ queryKey: ['message-contacts'], enabled, queryFn: () => api.get<MessageContacts>('/messages/contacts') });
 
+export const useMessageUserSearch = (q: string) => useQuery({
+  queryKey: ['message-user-search', q], enabled: q.trim().length >= 2,
+  queryFn: () => api.get<{ items: UserRef[]; can_message_anyone: boolean }>('/messages/contacts/search', { query: { q: q.trim() } }),
+});
+
 export const useMessageThreads = (unread: boolean) => {
   const poll = usePollMs().menu;
   return useQuery({
