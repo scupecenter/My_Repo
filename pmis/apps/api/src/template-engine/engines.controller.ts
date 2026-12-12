@@ -95,23 +95,6 @@ export class EnginesController {
     return rows[0]!.j;
   }
 
-  /** Learned column mapping (10960): learn confirmed mappings, suggest them back; off by default in Settings. */
-  @Post('import/column-mapping/learn')
-  async mappingLearn(@Auth() auth: AuthContext, @Body() raw: unknown) {
-    await this.access.requireAdmin('settings', 'edit');
-    void auth;
-    const b = parse(mappingLearnBody, raw);
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT import_mapping_learn(${b.profile_key}::text, ${JSON.stringify(b.mappings)}::jsonb, ${b.reason}::text) AS j`);
-    return rows[0]!.j;
-  }
-
-  @Post('import/column-mapping/suggest')
-  async mappingSuggest(@Body() raw: unknown) {
-    const b = parse(mappingSuggestBody, raw);
-    const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT import_mapping_suggest(${b.profile_key}::text, ${JSON.stringify(b.headers)}::jsonb) AS j`);
-    return rows[0]!.j;
-  }
-
   @Get('templates/kinds')
   templateKinds() {
     return { items: TEMPLATE_KINDS };
