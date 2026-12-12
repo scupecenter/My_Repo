@@ -203,7 +203,7 @@ BEGIN
     RETURN jsonb_build_object('status', 'rate_limited', 'alert_key', p_alert_key, 'hit_id', hit.id);
   END IF;
   INSERT INTO public.report_alert_hits (alert_key, report_key, value, status, recipients)
-  VALUES (p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'active', to_jsonb(kept))
+  VALUES ('instant', p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'active', to_jsonb(kept))
   RETURNING * INTO hit;
   IF coalesce(cardinality(kept), 0) > 0 THEN
     PERFORM public.notify_emit(kept, 'report_alert_instant', p_title,
