@@ -49,6 +49,7 @@
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |
 | [plan-baselines.md](plan-baselines.md) | Freeze the plan and the variance of what was done against it |
+| [wiki.md](wiki.md) | Wiki: SOPs and site rules linked to sites, with search, history and verification |
 | [system-health.md](system-health.md) | See the health of the system at a glance |
 | [training-mode.md](training-mode.md) | Show a Training mode banner on every screen |
 | [config-changes.md](config-changes.md) | See what changed in the settings, by whom and why |

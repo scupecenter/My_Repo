@@ -1,5 +1,5 @@
 import { BookOpen, CheckCircle2, Clock, EyeOff, History, Plus, X } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { cleanBlocks, DocBlocksView, RichDocEditor, type DocBlock } from '@/components/RichDocEditor';
@@ -38,7 +38,8 @@ export function Wiki() {
   const { id } = useParams();
   const cfg = useWikiSettings();
   const [q, setQ] = useState('');
-  const pages = useWikiPages(q);
+  const [siteFilter, setSiteFilter] = useState<SiteChip | null>(null);
+  const pages = useWikiPages(q, siteFilter?.id ?? null);
   const stale = useWikiStale();
   const page = useWikiPage(id ?? null);
   const save = useSaveWikiPage();
@@ -51,9 +52,12 @@ export function Wiki() {
   const [sites, setSites] = useState<SiteChip[]>([]);
   const [blocks, setBlocks] = useState<DocBlock[]>([{ type: 'p', text: '' }]);
   useUnsavedGuard({ scope: 'pages', dirty: editing, label: t('wiki.title') });
+  // after a first save the page opens only once the editor is closed and the guard has seen it clean, or it asks about unsaved changes that are saved
+  const openId = useRef<string | null>(null);
+  useEffect(() => { if (openId.current && !editing) { const target = openId.current; openId.current = null; nav(`/wiki/${target}`); } }, [editing, nav]);
   const lang = i18n.language === 'ar' ? 'ar' : 'en';
   const canWrite = !!cfg.data?.can_write && cfg.data.enabled;
-  const searching = q.trim().length > 0;
+  const searching = q.trim().length > 0 || siteFilter !== null;
 
   const items = useMemo(() => pages.data?.items ?? [], [pages.data]);
   const teams = useMemo(() => [...new Set(items.map((p) => p.team))].sort(), [items]);
@@ -90,7 +94,7 @@ export function Wiki() {
         { onSuccess: () => setEditing(false) });
     } else {
       save.mutate({ body: input },
-        { onSuccess: (r) => { setEditing(false); nav(`/wiki/${r.id}`); } });
+        { onSuccess: (r) => { openId.current = r.id; setEditing(false); } });
     }
   };
 
@@ -108,6 +112,11 @@ export function Wiki() {
           </p>
         )}
         <input className="input" data-testid="wiki-search" aria-label={t('wiki.search')} placeholder={t('wiki.search')} value={q} maxLength={100} onChange={(e) => setQ(e.target.value)} />
+        <div className="text-xs text-mute">{t('wiki.site_filter')}</div>
+        {siteFilter
+          ? <span className="flex items-center gap-2 text-sm" data-testid="wiki-filter-site"><b className="mono">{siteFilter.code}</b>
+              <Tip text={t('common.clear')}><button type="button" className="btn px-1 py-0.5" aria-label={t('common.clear')} data-testid="wiki-filter-clear" onClick={() => setSiteFilter(null)}><X size={12} aria-hidden /></button></Tip></span>
+          : !(editing || (!id && items.length === 0)) && <SitePicker value={null} onChange={(x) => x && setSiteFilter({ id: x.id, code: x.code })} />}
         {pages.isError && <p className="text-sm text-lateInk">{t('common.error')}</p>}
         <ul className="space-y-0.5 text-sm" data-testid="wiki-list">
           {searching
