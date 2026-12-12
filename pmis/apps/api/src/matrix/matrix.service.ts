@@ -304,7 +304,11 @@ export class MatrixService {
     if (!(await this.access.isAdmin('matrix', 'view')) && !(await this.access.isAdmin('matrix', 'edit'))) {
       throw new ProblemException(403, 'action_forbidden', { detail: 'A System Admin or a delegate of the Responsibility Matrix is needed.' });
     }
-    const wv = oneParam(q, 'workflow_version');
+    return this.coverageFor(oneParam(q, 'workflow_version'));
+  }
+
+  /** The coverage computation itself (no caller gate): the publish door and the gate settings read it too. */
+  async coverageFor(wv: string | undefined): Promise<MatrixCoverageDto> {
     if (wv !== undefined && !/^[1-9][0-9]{0,8}$/.test(wv)) throw problems.validation([{ path: '/workflow_version', code: 'invalid', message: 'workflow_version is a positive integer.' }]);
     const wf = await this.workflowOf(wv ? Number(wv) : undefined);
     if (!wf) throw problems.notFound('The workflow version does not exist.');
@@ -374,6 +378,53 @@ export class MatrixService {
     const bare = (await tx.$queryRaw<{ j: { module_key: string; registers: { register_key: string; name_en: string; name_ar: string | null }[] }[] }[]>(Prisma.sql`SELECT modules_without_grants_json() AS j`))[0]!.j;
     const modules_without_grants = bare.map((m) => ({ module_key: m.module_key, name_en: MODULES.find((x) => x.key === m.module_key)?.name_en ?? m.module_key, registers: m.registers }));
     return { workflow_version: wf.version, as_of: new Date().toISOString(), regions, summary, gate, rows: [...byRow.values()], modules_without_grants };
+  }
+
+  /** GET /matrix/coverage-gate: the gate setting with the current coverage, for Settings > Workflow > Matrix coverage. */
+  async coverageGate(auth: AuthContext) {
+    if (!(await this.access.isAdmin('matrix', 'view')) && !(await this.access.isAdmin('matrix', 'edit'))) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'A System Admin or a delegate of the Responsibility Matrix is needed.' });
+    }
+    const c = await this.coverageFor(undefined);
+    return { gate: c.gate, summary: c.summary, can_edit: await this.access.isAdmin('settings', 'edit') };
+  }
+
+  /** PUT /matrix/coverage-gate: settings admin + reason + step-up; audited. Off by default (9177 seed). */
+  async setCoverageGate(auth: AuthContext, raw: unknown) {
+    const b = parse(z.object({
+      enabled: z.boolean(), min_percent: z.number().min(0).max(100), block_publish: z.boolean(), reason,
+    }).strict(), raw);
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    const before = (await this.db.tx.$queryRaw<{ value: unknown }[]>(
+      Prisma.sql`SELECT value FROM settings WHERE key = 'matrix.coverage_gate'`))[0]?.value ?? null;
+    const value = { enabled: b.enabled, min_percent: b.min_percent, block_publish: b.block_publish };
+    await this.db.tx.$executeRaw(Prisma.sql`
+      INSERT INTO settings (key, value, description, updated_at, updated_by)
+      VALUES ('matrix.coverage_gate', ${JSON.stringify(value)}::jsonb,
+              'Responsibility Matrix coverage gate {enabled, min_percent, block_publish}: OFF by default.',
+              now(), ${auth.user.id}::uuid)
+      ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now(), updated_by = EXCLUDED.updated_by`);
+    await this.db.tx.$executeRaw(Prisma.sql`
+      INSERT INTO audit_log (action, entity_type, entity_id, before, after, reason, actor_id)
+      VALUES ('matrix_coverage_gate_update', 'setting', 'matrix.coverage_gate',
+              ${JSON.stringify(before)}::jsonb, ${JSON.stringify(value)}::jsonb, ${b.reason}::text, ${auth.user.id}::uuid)`);
+    return this.coverageGate(auth);
+  }
+
+  /**
+   * Publish enforcement: when the gate is enabled with block_publish and the version being published
+   * does not pass (empty cells, or coverage below min_percent), publishing is refused with 409.
+   * Gate off (the default) changes nothing.
+   */
+  async assertPublishGate(version: number): Promise<void> {
+    const c = await this.coverageFor(String(version));
+    if (c.gate.enabled && c.gate.block_publish && !c.gate.passing) {
+      throw new ProblemException(409, 'invalid_transition', {
+        detail: `Matrix coverage gate: coverage is ${c.summary.coverage_percent}% (${c.summary.empty} empty cells), below the required ${c.gate.min_percent}% with no empty cells. Fill the Responsibility Matrix cells or turn the gate off in Settings before publishing.`,
+        errors: [{ path: '/matrix_coverage_gate', code: 'coverage_below_gate', message: `${c.summary.coverage_percent}% < ${c.gate.min_percent}% or empty cells remain.` }],
+      });
+    }
   }
 
   /** GET /matrix/levels (FR-7 phase 1, migration 1167): the one read model of the approval levels; the function checks the admin gate itself. */

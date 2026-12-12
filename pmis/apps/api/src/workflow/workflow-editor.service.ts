@@ -10,6 +10,7 @@ import { ProblemException, problems } from '../common/problem';
 import { boolParam, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { MatrixService } from '../matrix/matrix.service';
 
 const condition = z.object({ type: z.string(), ref: z.string().optional(), accept_na: z.boolean().optional(), offset_wd: z.number().int().min(-365).max(365).optional() }).strict();
 const reason = z.string().trim().min(3).max(1000);
@@ -95,7 +96,7 @@ type Json = Record<string, unknown>;
  */
 @Injectable()
 export class WorkflowEditorService {
-  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService, private readonly matrix: MatrixService) {}
 
   private async one(sql: Prisma.Sql): Promise<Json> {
     const rows = await this.db.tx.$queryRaw<{ r: Json | null }[]>(sql);
@@ -340,6 +341,8 @@ export class WorkflowEditorService {
     if (open.length > 0) {
       throw new ProblemException(409, 'invalid_transition', { detail: 'Every weight group must total 100 before publishing.', errors: open.map((g) => ({ path: `/weight_groups/${g.group}`, code: 'not_100', message: `${g.group} totals ${g.total}.` })) });
     }
+    // Matrix coverage gate (9177): enabled + block_publish refuses publish below min_percent / with empty cells.
+    await this.matrix.assertPublishGate(version);
     return this.one(Prisma.sql`SELECT admin_wf_publish(${version}::int, ${etag}::int, ${b.reason}::text, ${b.confirm_master_impact ?? null}::text) AS r`);
   }
 

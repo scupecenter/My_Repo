@@ -21317,6 +21317,22 @@ export interface components {
          * @enum {string}
          */
         MatrixRowKey: "procurement" | "procurement_hlc" | "contractors" | "rf_design" | "acquisition" | "gecol" | "hlc" | "permits_hse" | "permits_hse_te" | "permits_hse_acq" | "permits_hse_om" | "warehouse" | "quality" | "issues" | "risks" | "change_control" | "readiness_handover" | "as_built" | "meetings" | "deliverables" | "dismantle" | "quality_te" | "site_creation";
+        /** @description The matrix.coverage_gate setting (migration 9177, OFF by default) and whether coverage passes it now. */
+        MatrixCoverageGate: {
+            /** @description Off by default. */
+            enabled: boolean;
+            min_percent: number;
+            /** @description When on with enabled, publishing a workflow version is refused (409) while coverage is below min_percent or any cell is empty. */
+            block_publish: boolean;
+            /** @description No empty cells and coverage_percent at or above min_percent. */
+            passing: boolean;
+        };
+        MatrixCoverageGateInput: {
+            enabled: boolean;
+            min_percent: number;
+            block_publish: boolean;
+            reason: string;
+        };
         MatrixCoverage: {
             workflow_version: number;
             /** Format: date-time */
@@ -21332,7 +21348,10 @@ export interface components {
                 ok: number;
                 empty: number;
                 no_active_holder: number;
+                /** @description ok / cells as a percent (100 when there are no cells). */
+                coverage_percent: number;
             };
+            gate: components["schemas"]["MatrixCoverageGate"];
             rows: {
                 kind: string;
                 code: string;
