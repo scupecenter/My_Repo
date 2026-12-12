@@ -1,0 +1,79 @@
+import { Injectable } from "@nestjs/common";
+import { Prisma } from "../generated/prisma/client";
+import { AccessService } from "../access/access.service";
+import type { AuthContext } from "../auth/auth.types";
+import { StepUpService } from "../auth/step-up.service";
+import { parse } from "../common/zod";
+import { DbService } from "../db/db.service";
+import {
+  settingsEngineDeleteSchema,
+  settingsEngineSaveSchema,
+  settingsEngineSearchSchema,
+} from "./settings-engine.schema";
+
+type Json = Record<string, unknown>;
+
+/**
+ * The settings engine (contract 0.15.9640): one registry declaration per key (9639 + 9640), one read door
+ * (settings_resolve, registry default last) and one write door (admin_save_setting / admin_delete_setting,
+ * every layer including global). A per-key change contributes its registry row and its screen only; where-used
+ * and shipped-default state are generated from the registry, never kept as a second catalogue. When the key's
+ * declared audit policy requires step-up, the write is refused until the caller has stepped up.
+ */
+@Injectable()
+export class SettingsEngineService {
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+    private readonly stepUp: StepUpService,
+  ) {}
+
+  /** GET /settings/engine/where-used: generated from the registry consumers declaration. */
+  async whereUsed(_auth: AuthContext) {
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT settings_where_used_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /settings/engine/defaults: shipped (registry default) vs current, generated from the registry. */
+  async defaults(_auth: AuthContext) {
+    await this.access.requireAdmin("admin.settings", "view");
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT settings_defaults_json() AS j`);
+    return r[0]!.j;
+  }
+
+  /** GET /settings/engine/search: registry search for web, mobile and Connect settings search. */
+  async search(_auth: AuthContext, query: unknown) {
+    await this.access.requireAdmin("admin.settings", "view");
+    const q = parse(settingsEngineSearchSchema, query);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(
+      Prisma.sql`SELECT settings_registry_search(${q.q ?? ""}::text) AS j`,
+    );
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/engine/value: the one write door, every layer including global. */
+  async save(auth: AuthContext, raw: unknown, ifMatch: string | undefined) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(settingsEngineSaveSchema, raw);
+    const version = ifMatch ? Number(ifMatch.replace(/"/g, "")) : null;
+    const pol = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      SELECT coalesce((SELECT audit_policy FROM settings_registry WHERE key = ${b.key}::text), '{}'::jsonb) AS j`);
+    if ((pol[0]!.j as { step_up?: boolean }).step_up) await this.stepUp.require(auth);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      SELECT admin_save_setting(${b.key}::text, ${b.scope}::text, ${b.project ?? null}::text,
+        ${b.user ?? null}::uuid, ${b.device ?? null}::text, ${JSON.stringify(b.value)}::jsonb,
+        ${b.reason}::text, ${Number.isInteger(version) ? version : null}::int) AS j`);
+    return r[0]!.j;
+  }
+
+  /** DELETE /settings/engine/value: clear one layer; resolution falls back to the next layer, then the default. */
+  async remove(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(settingsEngineDeleteSchema, raw);
+    const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
+      SELECT admin_delete_setting(${b.key}::text, ${b.scope}::text, ${b.project ?? null}::text,
+        ${b.user ?? null}::uuid, ${b.device ?? null}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+}

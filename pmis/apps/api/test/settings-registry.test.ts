@@ -141,14 +141,14 @@ describe('settings registry (audit P17)', () => {
 
   it('every catalogue key still appears somewhere in the code (the phantom check)', async () => {
     const r = await admin.api.call('get', '/settings/registry');
-    const keys = r.body.items.map((i: Record<string, unknown>) => i.key as string).filter((k) => !k.startsWith('registry.test.'));
+    const keys = r.body.items.map((i: Record<string, unknown>) => i.key as string).filter((k: string) => !k.startsWith('registry.test.'));
     const corpus = [
       ...codeFiles(join(root, 'db', 'sql')),
       ...codeFiles(join(root, 'apps', 'api', 'prisma', 'migrations')),
       ...codeFiles(join(root, 'apps', 'api', 'src')),
       ...codeFiles(join(root, 'apps', 'web', 'src')),
     ].map((p) => readFileSync(p, 'utf8')).join('\n');
-    const missing = keys.filter((k) => !corpus.includes(k));
+    const missing = keys.filter((k: string) => !corpus.includes(k));
     expect(missing).toEqual([]);
   });
 });

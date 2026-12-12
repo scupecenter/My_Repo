@@ -2344,6 +2344,16 @@ export const settingsHandlers = [
     const hit = (me && pick('user', me)) || pick('device', u.searchParams.get('device')) || pick('project', u.searchParams.get('project')) || pick('system', null);
     return HttpResponse.json(hit ? { key, found: true, value: hit.value, scope: hit.scope } : { key, found: false, value: null, scope: null });
   }),
+  // ------------------------------------------------------------------ settings registry + engine (contracts 0.15.9639, 0.15.9640)
+  http.get(`${B}/settings/registry`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], version: 1, total: 0, no_screen: 0, unverified: 0 }); }),
+  http.get(`${B}/settings/registry/completeness`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ complete: true, total_registered: 0, in_settings_missing: [], in_system_values_missing: [], in_scoped_missing: [], rows_missing_owner: [], rows_missing_screen: [], no_screen: [] }); }),
+  http.post(`${B}/settings/registry`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], version: 1, total: 0 }, { status: 201 }); }),
+  http.put(`${B}/settings/registry/:key`, async () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], version: 1, total: 0 }); }),
+  http.get(`${B}/settings/engine/where-used`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], total: 0 }); }),
+  http.get(`${B}/settings/engine/defaults`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [], limits: {} }); }),
+  http.get(`${B}/settings/engine/search`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ items: [] }); }),
+  http.put(`${B}/settings/engine/value`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = (await request.json()) as { key?: string; scope?: string; value?: unknown }; return HttpResponse.json({ key: b.key, scope: b.scope, value: b.value, version: 1 }); }),
+  http.delete(`${B}/settings/engine/value`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = (await request.json()) as { key?: string; scope?: string }; return HttpResponse.json({ key: b.key, scope: b.scope, deleted: true }); }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
   http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),
   http.put(`${B}/settings/meeting-carry-over`, async ({ request }) => {

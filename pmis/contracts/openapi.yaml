@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9640
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9640 (2026-12-12): the settings engine over the central registry (migration 9640, mirror `db/sql/9640_settings_engine.sql`). Additive. Every key is declared once in `settings_registry`: kind, default, scopes, validation, editor (control, section, labels), audit policy (reason, step-up, confirmation), consumers (dashboard, PMO, Report Center, mobile, Connect, web) and sensitivity. `settings_resolve` is the one read door and falls back to the registry default (scope `default`). New `PUT`/`DELETE /settings/engine/value` (`saveSettingValue`, `deleteSettingValue`) is the one write door for every layer including global: registered key, declared scope and value rule enforced, reason required, If-Match honoured, step-up when the declared audit policy requires it, one audit row `setting_update`/`setting_delete`; the scoped doors become wrappers over it and the global layer is writable through it. New `GET /settings/engine/where-used`, `GET /settings/engine/defaults` and `GET /settings/engine/search` are generated from the registry. No permission, role or grant change beyond the new functions.
     - 0.15.9639 (2026-12-11): the central settings registry / catalogue (migration 9639, mirror `db/sql/9639_settings_registry.sql`; audit P17). Additive. New table `settings_registry` (one row per settings key: group, kind, default, owner door, screen) seeded with the 111 keys the audit found in code, including `require_mfa` and `notify_admins.cooldown_minutes` marked `no screen` until their doors land. `GET /settings/registry` (`getSettingsRegistry`, 1097, extended) now returns the catalogue rows with the value in force (`current_value`, `is_set`), the counts and the version (ETag). New `GET /settings/registry/completeness` (`getSettingsRegistryCompleteness`): the keys found in the settings table, in `system_values_catalogue()` or in `settings_scoped` but missing from the catalogue, and the rows missing an owner door or a screen. New `POST /settings/registry` (`registerSettingsKey`, 201) and `PUT /settings/registry/{key}` (`setSettingsRegistryEntry`, If-Match): register one key, or change the attribution of one registered key (System Admin, reason, audited `settings_registry_register` / `settings_registry_update`; a duplicate key is 422 `already_registered`). The value itself is never written here: values stay owned by the existing per-setting doors. No permission, role or grant change beyond the new table.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
@@ -18599,6 +18600,85 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/where-used:
+    get:
+      tags: [settings]
+      operationId: getSettingsWhereUsed
+      summary: Where each setting is used, generated from the registry (0.15.9640)
+      description: |
+        0.15.9640. One row per registered key with its declared consumers (dashboard, PMO, Report Center, mobile, Connect, web),
+        editor section and screen, generated from `settings_registry`. Needs `admin.settings` view (403 `action_forbidden`). Read only.
+      responses:
+        '200': {description: The generated where-used rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/defaults:
+    get:
+      tags: [settings]
+      operationId: getSettingsEngineDefaults
+      summary: Shipped default vs current value per key, generated from the registry (0.15.9640)
+      description: |
+        0.15.9640. Shipped is the default declared once in the registry, current is the global value in force, changed is their
+        difference, section comes from the editor declaration; sensitive values are masked. Needs `admin.settings` view. Read only.
+      responses:
+        '200': {description: The generated defaults rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/search:
+    get:
+      tags: [settings]
+      operationId: searchSettingsRegistry
+      summary: Search the settings registry (0.15.9640)
+      description: |
+        0.15.9640. Matches key, group, description, editor labels and consumers in English and Arabic. Needs `admin.settings` view. Read only.
+      parameters:
+      - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        '200': {description: The matching registry rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/value:
+    put:
+      tags: [settings]
+      operationId: saveSettingValue
+      summary: Save one setting value through the one write door (0.15.9640)
+      description: |
+        0.15.9640. The one write door for every layer (system, global, project, user, device), global included. The key must be
+        declared in the registry, the scope must be one of its declared scopes and the value must pass its declared rule
+        (422 `validation_failed`: `unregistered`, `invalid`, `invalid_type`, `required`, `not_found`). Reason required; If-Match
+        honoured (412 `precondition_failed`); step-up required when the declared audit policy says so. One audit row `setting_update`.
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingSaveInput'}
+      responses:
+        '200': {description: The saved value., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteSettingValue
+      summary: Clear one setting layer through the one write door (0.15.9640)
+      description: |
+        0.15.9640. Clearing a layer falls back to the next layer, then the registry default. Reason required; a missing row is a
+        no-op reporting `deleted` false. One audit row `setting_delete` when a row is deleted.
+      x-db-path: admin_delete_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingDeleteInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
@@ -41147,7 +41227,7 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         key: {type: string, minLength: 1, maxLength: 128}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         project: {type: string, minLength: 2, maxLength: 32}
         user: {type: string, format: uuid}
         device: {type: string, minLength: 1, maxLength: 128}
@@ -41157,7 +41237,7 @@ components:
       required: [key, scope, value]
       properties:
         key: {type: string}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         value: {}
     ScopedSettingDeleteInput:
       type: object
@@ -41166,7 +41246,7 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         key: {type: string, minLength: 1, maxLength: 128}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         project: {type: string, minLength: 2, maxLength: 32}
         user: {type: string, format: uuid}
         device: {type: string, minLength: 1, maxLength: 128}
@@ -41175,7 +41255,7 @@ components:
       required: [key, scope, deleted]
       properties:
         key: {type: string}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         deleted: {type: boolean}
     SystemValuesInput:
       type: object
