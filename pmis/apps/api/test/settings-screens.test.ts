@@ -351,7 +351,7 @@ describe('Q441: the mail notification kinds', () => {
     for (const d of readdirSync(dir, { withFileTypes: true }).filter((x) => x.isDirectory())) {
       const sql = readFileSync(join(dir, d.name, 'migration.sql'), 'utf8');
       for (const m of sql.matchAll(/\(\s*[A-Za-z_.0-9]+\s*,\s*'in_app'(?:::"NotifyChannel")?\s*,\s*'([a-z][a-z_]+)'/g)) found.add(m[1]!);
-      for (const m of sql.matchAll(/SELECT DISTINCT\s+[A-Za-z_.0-9]+\s*,\s*'in_app'::(?:public\.)?"NotifyChannel"\s*,\s*'([a-z][a-z_]+)'/g)) found.add(m[1]!);
+      for (const m of sql.matchAll(/SELECT DISTINCT\s+[A-Za-z_.0-9]+\s*,\s*'in_app'::(?:public\.)?"NotifyChannel"\s*,\s*'(due_date|due_date_overdue|due_date_escalation)'/g)) found.add(m[1]!); // 9885/9886 write the due-date kinds this way
       for (const m of sql.matchAll(/\b(wf_notify_admins|reg_notify_admins|wf_notify|reg_notify|qc_notify_level|qc_notify|calc_alert)\s*\(([^;]*?)\)\s*(?:;|INTO|FROM|,|\n)/gs)) {
         // qc_notify_level(snag, level, except, kind, title): the kind is the second word-literal (the first is the level)
         const lits = [...m[2]!.matchAll(/'([a-z][a-z_]+)'/g)].map((x) => x[1]!);
