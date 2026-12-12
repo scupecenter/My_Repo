@@ -161,40 +161,54 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'identity', advanced: true, sections: [] },
 ];
 
+export interface SettingsGroup { key: string; tabs: readonly string[] }
+/** The six Settings groups (P3, columns-and-direct-edit plan; owner decided 2026-12-09): every tab lives in exactly one group, no tab was removed, and the group is the first URL segment. Security and Access keep their behaviour and gating; the group is a label only. */
+export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
+  { key: 'setup', tabs: ['screens', 'identity'] },
+  { key: 'registers-data', tabs: ['registers', 'documents', 'data'] },
+  { key: 'rules-automation', tabs: ['sla', 'workflow'] },
+  { key: 'notifications-mail', tabs: ['alerts', 'mail'] },
+  { key: 'security', tabs: ['security'] },
+  { key: 'access', tabs: ['access'] },
+];
+/** Tab key -> the key of its group (every tab is in exactly one group). */
+export const TAB_GROUP: Readonly<Record<string, string>> = Object.fromEntries(SETTINGS_GROUPS.flatMap((g) => g.tabs.map((t) => [t, g.key])));
+
 /**
  * Old tab routes (before F19) and the new tab and section each one now opens. Old keys that are also new tab keys
  * (calendar, sla, weights, documents, workflow) reach their default section through the tab's index redirect.
+ * The targets carry the group segment (P3 groups); a `tab/section` value from before the groups redirects on through the old tab route.
  */
 export const LEGACY_SETTINGS_PATHS: Readonly<Record<string, string>> = {
-  freeze: 'workflow/freeze',
-  idle: 'workflow/idle',
-  dlp: 'security/dlp',
-  notifications: 'alerts/policy',
-  retention: 'security/retention',
-  'staff-visibility': 'security/staff',
-  'team-scope': 'registers/team-scope',
-  lists: 'registers/lists',
-  ddl: 'registers/lists',
-  calendar: 'sla/calendar',
-  weights: 'sla/weights',
+  freeze: 'rules-automation/workflow/freeze',
+  idle: 'rules-automation/workflow/idle',
+  dlp: 'security/security/dlp',
+  notifications: 'notifications-mail/alerts/policy',
+  retention: 'security/security/retention',
+  'staff-visibility': 'security/security/staff',
+  'team-scope': 'registers-data/registers/team-scope',
+  lists: 'registers-data/registers/lists',
+  ddl: 'registers-data/registers/lists',
+  calendar: 'rules-automation/sla/calendar',
+  weights: 'rules-automation/sla/weights',
   // A-03: the old dashboard link /settings/weight-sets names the weight sets, not the `weights` key; keep it working.
-  'weight-sets': 'sla/weights',
-  'scope-flags': 'sla/scope-flags',
-  dashboard: 'screens/dashboard',
-  display: 'screens/tables',
-  'my-work': 'screens/daily-plan',
-  'my-work/daily-plan': 'screens/daily-plan',
-  'sla/dlp': 'security/dlp',
-  'contractor-rules': 'registers/contractors',
-  'gecol-order': 'registers/gecol',
-  'register-columns': 'registers/columns',
-  'mail-kinds': 'alerts/mail',
-  'documents/mail': 'alerts/mail',
-  imports: 'data/imports',
-  'historical-waiver': 'data/historical',
+  'weight-sets': 'rules-automation/sla/weights',
+  'scope-flags': 'rules-automation/sla/scope-flags',
+  dashboard: 'setup/screens/dashboard',
+  display: 'setup/screens/tables',
+  'my-work': 'setup/screens/daily-plan',
+  'my-work/daily-plan': 'setup/screens/daily-plan',
+  'sla/dlp': 'security/security/dlp',
+  'contractor-rules': 'registers-data/registers/contractors',
+  'gecol-order': 'registers-data/registers/gecol',
+  'register-columns': 'registers-data/registers/columns',
+  'mail-kinds': 'notifications-mail/alerts/mail',
+  'documents/mail': 'notifications-mail/alerts/mail',
+  imports: 'registers-data/data/imports',
+  'historical-waiver': 'registers-data/data/historical',
   // W3 (2026-11-24): the SiteMaster tab is gone; its Master column menus live in Settings > Workflow > Columns, with the same rights.
-  site360: 'workflow/columns',
-  'site360-columns': 'workflow/columns',
+  site360: 'rules-automation/workflow/columns',
+  'site360-columns': 'rules-automation/workflow/columns',
 };
 
 /** N-050: may the signed-in user open the security settings pages? Undefined (still loading) reads as visible, so the nav does not jump for admins; the API blocks either way. */
@@ -230,6 +244,11 @@ function Layout() {
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
   const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
+  // P3 groups: a group with no visible tab (for example Security in Basic mode) is hidden, not shown empty.
+  const groups = SETTINGS_GROUPS.map((g) => ({ key: g.key, tabs: g.tabs.map((k) => tabs.find((tab) => tab.key === k)).filter((tab): tab is SettingsTab => !!tab) })).filter((g) => g.tabs.length > 0);
+  const seg = useLocation().pathname.split('/');
+  const activeGroup = (SETTINGS_GROUPS.some((g) => g.key === seg[3]) ? seg[3] : TAB_GROUP[seg[3]]) ?? '';
+  const active = groups.find((g) => g.key === activeGroup);
   return (
     <div data-testid="page-settings">
       <h1 className="text-2xl font-bold">{t('nav.admin.settings')}</h1>
@@ -237,11 +256,16 @@ function Layout() {
       <SettingsSearch />
       <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
         <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
-        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
+        {groups.map((g) => <NavLink key={g.key} to={`/admin/settings/${g.key}`} data-testid={`settings-group-${g.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.group_${g.key}`)}</NavLink>)}
         <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
         </button>
       </nav>
+      {active && (
+        <nav className="mb-3 flex flex-wrap items-center gap-1" aria-label={t(`settings.group_${active.key}`)}>
+          {active.tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${active.key}/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
+        </nav>
+      )}
       <Outlet />
     </div>
   );
@@ -254,12 +278,12 @@ function TabFrame({ tab }: { tab: string }) {
   const secVisible = useSecurityVisible();
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
-  const section = useLocation().pathname.split('/')[4] ?? '';
+  const section = useLocation().pathname.split('/')[5] ?? '';
   if (tab === 'security' && !secVisible) return <p className="card p-4 text-mute" data-testid="security-blocked">{t('settings.security_blocked')}</p>;
   return (
     <div>
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
-        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
+        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${TAB_GROUP[tab]}/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
@@ -274,29 +298,56 @@ function LegacyRedirect({ to }: { to: string }) {
   return <Navigate to={{ pathname: `/admin/settings/${to}`, search, hash }} replace />;
 }
 
-/** The first page of Settings (review item 11): every tab with its sections, so nobody has to guess where a setting lives. System-admin-only sections are hidden from others. */
+/** An old tab URL (`/admin/settings/<tab>/<section>` from before the P3 groups) opens the same tab and section inside its group, keeping search and hash. */
+function TabRedirect({ tab }: { tab: string }) {
+  const { search, hash, pathname } = useLocation();
+  const rest = pathname.split('/').slice(4).join('/');
+  return <Navigate to={{ pathname: `/admin/settings/${TAB_GROUP[tab]}/${tab}${rest ? `/${rest}` : ''}`, search, hash }} replace />;
+}
+
+/** Old Security tab URLs (`/admin/settings/security/<section>`) collide with the security group route, so this catch-all inside the group sends them to the tab. */
+function SecurityTabRedirect() {
+  const { search, hash, pathname } = useLocation();
+  const rest = pathname.split('/').slice(4).join('/');
+  return <Navigate to={{ pathname: `/admin/settings/security/security${rest ? `/${rest}` : ''}`, search, hash }} replace />;
+}
+
+/** The first page of Settings (review item 11): the six groups, each with its tabs and sections, so nobody has to guess where a setting lives. System-admin-only sections are hidden from others. */
 function SettingsIndex() {
   const { t } = useTranslation();
   const me = useMe(true);
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
+  const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
   return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
-      {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
-        const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
+    <div data-testid="settings-index">
+      {SETTINGS_GROUPS.map((g) => {
+        const gTabs = g.tabs.map((k) => tabs.find((tab) => tab.key === k)).filter((tab): tab is SettingsTab => !!tab);
+        if (gTabs.length === 0) return null;
         return (
-          <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
-            <h2 className="font-bold"><NavLink to={`/admin/settings/${tab.key}`} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h2>
-            <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
-            {sections.length > 0 && (
-              <ul className="flex flex-wrap gap-1">
-                {sections.map((s) => <li key={s.key}><NavLink to={`/admin/settings/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}</NavLink></li>)}
-              </ul>
-            )}
-          </div>
+          <section key={g.key} className="mb-4" data-testid={`settings-index-group-${g.key}`}>
+            <h2 className="mb-2 text-lg font-bold">{t(`settings.group_${g.key}`)}</h2>
+            <p className="mb-2 text-xs text-mute">{t(`settings.group_index_${g.key}`)}</p>
+            <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+              {gTabs.map((tab) => {
+                const sections = tab.sections.filter((s) => !s.adminOnly || me.data?.is_system_admin);
+                return (
+                  <div key={tab.key} className="card space-y-2 p-4" data-testid={`settings-index-${tab.key}`}>
+                    <h3 className="font-bold"><NavLink to={`/admin/settings/${g.key}/${tab.key}`} className="hover:underline">{t(`settings.tab_${tab.key}`)}</NavLink></h3>
+                    <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
+                    {sections.length > 0 && (
+                      <ul className="flex flex-wrap gap-1">
+                        {sections.map((s) => <li key={s.key}><NavLink to={`/admin/settings/${g.key}/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}</NavLink></li>)}
+                      </ul>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          </section>
         );
       })}
-    </section>
+    </div>
   );
 }
 
@@ -329,11 +380,16 @@ export function SettingsRoutes() {
   return (
     <Routes>
       <Route element={<Layout />}>
-        <Route index element={<Navigate to="sla" replace />} />
+        <Route index element={<Navigate to="all" replace />} />
         <Route path="all" element={<SettingsIndex />} />
-        <Route path="access" element={<AccessHub />} />
-        <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
-        <Route path="screens" element={<TabFrame tab="screens" />}>
+        <Route path="access">
+          <Route index element={<Navigate to="access" replace />} />
+          <Route path="access" element={<AccessHub />} />
+        </Route>
+        <Route path="setup">
+          <Route index element={<Navigate to="screens" replace />} />
+          <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
+          <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
           <Route path="dashboard" element={<><DashboardScreenSettings /><DashboardSettings /><DashNumberFormatSettings /><DashEmptyStateSettings /><DashDefaultFilterSettings /><DashCompareAllSettings /><DashKeyboardSettings /><DashPrintSettings /></>} />
           <Route path="tables" element={<DisplaySettings />} />
@@ -353,7 +409,10 @@ export function SettingsRoutes() {
           <Route path="weather" element={<WeatherSettings />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
+          </Route>
         </Route>
+        <Route path="notifications-mail">
+          <Route index element={<Navigate to="alerts" replace />} />
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
           <Route path="mailbox" element={<MailAccountSettings />} />
@@ -375,6 +434,9 @@ export function SettingsRoutes() {
           <Route path="triggers" element={<LinkTriggers />} />
           <Route path="push" element={<WebPushSettings />} />
         </Route>
+        </Route>
+        <Route path="rules-automation">
+          <Route index element={<Navigate to="sla" replace />} />
         <Route path="workflow" element={<TabFrame tab="workflow" />}>
           <Route index element={<Navigate to="editor" replace />} />
           <Route path="editor" element={<Studio />} />
@@ -395,6 +457,9 @@ export function SettingsRoutes() {
           <Route path="weights" element={<WeightSets />} />
           <Route path="scope-flags" element={<ScopeFlags />} />
         </Route>
+        </Route>
+        <Route path="registers-data">
+          <Route index element={<Navigate to="registers" replace />} />
         <Route path="registers" element={<TabFrame tab="registers" />}>
           <Route index element={<Navigate to="columns" replace />} />
           <Route path="columns" element={<RegisterColumns />} />
@@ -415,7 +480,7 @@ export function SettingsRoutes() {
         <Route path="documents" element={<TabFrame tab="documents" />}>
           <Route index element={<Navigate to="types" replace />} />
           <Route path="types" element={<DocumentLibrary />} />
-          <Route path="library" element={<LegacyRedirect to="documents/types" />} />
+          <Route path="library" element={<LegacyRedirect to="registers-data/documents/types" />} />
           <Route path="forms" element={<FormTemplates />} />
           <Route path="archive" element={<ArchiveSettings />} />
           <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
@@ -444,6 +509,10 @@ export function SettingsRoutes() {
           <Route path="values" element={<SystemValues />} />
           <Route path="changes" element={<ConfigChanges />} />
         </Route>
+        </Route>
+        <Route path="security">
+          <Route index element={<Navigate to="security" replace />} />
+          <Route path="*" element={<SecurityTabRedirect />} />
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />
           <Route path="staff" element={<RequireSecurity><StaffVisibility /></RequireSecurity>} />
@@ -473,6 +542,9 @@ export function SettingsRoutes() {
           <Route path="tokens" element={<ApiTokens />} />
           <Route path="emailin" element={<EmailInSettingsPage />} />
         </Route>
+        </Route>
+        {/* Old tab URLs from before the P3 groups open the same tab inside its group. The security and access tabs share their key with the group, so their old URLs are covered inside the group route. */}
+        {SETTINGS_TABS.filter((tab) => tab.key !== 'security' && tab.key !== 'access').map((tab) => <Route key={tab.key} path={`${tab.key}/*`} element={<TabRedirect tab={tab.key} />} />)}
         {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}
       </Route>
     </Routes>

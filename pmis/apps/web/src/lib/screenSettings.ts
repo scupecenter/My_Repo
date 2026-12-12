@@ -4,6 +4,7 @@
  * (a test checks every row against it). `adminOnly` mirrors the section of the same name in SETTINGS_TABS. The destination name in the hint comes from
  * the existing settings.section_<tab>_<section> (or settings.tab_<tab>) texts, so nothing is typed twice.
  */
+import { TAB_GROUP } from '@/pages/settings/Settings';
 export interface ScreenSettingsTarget { tab: string; section?: string; adminOnly?: boolean }
 
 export const SCREEN_SETTINGS = {
@@ -55,7 +56,7 @@ export type ScreenKey = keyof typeof SCREEN_SETTINGS;
 
 export const screenSettingsPath = (k: ScreenKey) => {
   const r: ScreenSettingsTarget = SCREEN_SETTINGS[k];
-  return `/admin/settings/${r.tab}${r.section ? `/${r.section}` : ''}`;
+  return `/admin/settings/${TAB_GROUP[r.tab]}/${r.tab}${r.section ? `/${r.section}` : ''}`;
 };
 
 /** i18n key of the destination name shown on the second line of the hint. */
