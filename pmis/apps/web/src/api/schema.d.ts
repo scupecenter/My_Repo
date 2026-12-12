@@ -31143,6 +31143,13 @@ export interface components {
             link_field: string | null;
             /** @description With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it). */
             site_fallback?: boolean;
+            /**
+             * @description 0.15.4217. `show` (default): the value is computed on read and never stored. `store`: the value is written into `target_field` of target records still in entry, at the final approval of the source record and when a target in entry is saved with the field empty. A typed value is never overwritten and an approved target is never touched.
+             * @enum {string}
+             */
+            mode?: "show" | "store";
+            /** @description 0.15.4217. Required for `store`: an active field of the target register that people can type in (not derived, not auto-numbered), text for a company value or the type of the source field. */
+            target_field?: string | null;
         };
         ReadyNotifyRule: {
             key: string;

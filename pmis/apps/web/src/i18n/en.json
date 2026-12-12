@@ -7560,6 +7560,11 @@
     "remove": "Remove"
   },
   "deriveRules": {
+    "mode": "How the value is used",
+    "mode_show": "Show it (never stored)",
+    "mode_store": "Store it in a field",
+    "target_field": "Field that receives it",
+    "target_field_pick": "Choose a field",
     "title": "Derived values between registers",
     "note": "A register can show a value taken from another register (for example the contractor of a GECOL record from Procurement). Only the configured value is shown, never the source record. It is computed when the record is read and is not stored. People who may see the target record see the value even without access to the source register. Each rule is audited when it is read.",
     "enabled": "On",

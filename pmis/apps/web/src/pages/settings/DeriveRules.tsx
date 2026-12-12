@@ -24,7 +24,7 @@ export function DeriveRulesScreen() {
   const lbl = (f: { code: string; label_en: string; label_ar?: string | null }) => (i18n.language === 'ar' && f.label_ar) || f.label_en;
   const edit = (i: number, patch: Partial<DeriveRule>) => setDraft(cur.map((r, j) => (j === i ? { ...r, ...patch } : r)));
   const blank = (): DeriveRule => ({ key: `rule_${cur.length + 1}`, enabled: false, target_register: regs[0]?.register_key ?? '', output: `value_${cur.length + 1}`, source_register: regs[1]?.register_key ?? '', source: 'external_party', link_field: null });
-  const invalid = cur.some((r) => !r.target_register || !r.source_register || r.target_register === r.source_register);
+  const invalid = cur.some((r) => !r.target_register || !r.source_register || r.target_register === r.source_register || (r.mode === 'store' && !r.target_field));
 
   return (
     <section className="card space-y-3 p-4" data-testid="page-derive">
@@ -62,6 +62,20 @@ export function DeriveRulesScreen() {
               {fieldsOf(r.target_register).map((f) => <option key={f.code} value={f.code}>{lbl(f)}</option>)}
             </select>
           </label>
+          <label className="text-sm">{t('deriveRules.mode')}
+            <select className="input mt-1" data-testid={`derive-mode-${i}`} value={r.mode ?? 'show'} onChange={(e) => edit(i, e.target.value === 'store' ? { mode: 'store' } : { mode: 'show', target_field: null })}>
+              <option value="show">{t('deriveRules.mode_show')}</option>
+              <option value="store">{t('deriveRules.mode_store')}</option>
+            </select>
+          </label>
+          {r.mode === 'store' && (
+            <label className="text-sm">{t('deriveRules.target_field')}
+              <select className="input mt-1" data-testid={`derive-target-field-${i}`} value={r.target_field ?? ''} onChange={(e) => edit(i, { target_field: e.target.value || null })}>
+                <option value="">{t('deriveRules.target_field_pick')}</option>
+                {fieldsOf(r.target_register).map((f) => <option key={f.code} value={f.code}>{lbl(f)}</option>)}
+              </select>
+            </label>
+          )}
           {r.link_field && (
             <label className="flex items-center gap-2 text-sm">
               <input type="checkbox" data-testid={`derive-fallback-${i}`} checked={r.site_fallback === true} onChange={(e) => edit(i, { site_fallback: e.target.checked })} />{t('deriveRules.site_fallback')}

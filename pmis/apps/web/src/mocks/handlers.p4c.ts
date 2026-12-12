@@ -276,6 +276,8 @@ export const p4cHandlers = [
       if (!keys.includes(String(r.source_register))) errs.push({ path: `/rules/${i}/source_register`, code: 'unknown_register' });
       else if (r.source_register === r.target_register) errs.push({ path: `/rules/${i}/source_register`, code: 'same_register' });
       if (b.rules!.findIndex((x) => x.key === r.key) !== i) errs.push({ path: `/rules/${i}/key`, code: 'duplicate' });
+      if (r.mode !== undefined && r.mode !== 'show' && r.mode !== 'store') errs.push({ path: `/rules/${i}/mode`, code: 'invalid' });
+      if (r.mode === 'store' && !r.target_field) errs.push({ path: `/rules/${i}/target_field`, code: 'unknown_field' });
     });
     if (errs.length) return fields(...errs);
     const c = deriveCfg();
