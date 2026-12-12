@@ -46,6 +46,16 @@ settings search are generated from the registry, never kept as a second catalogu
   while nothing carries it, and the missing `system_values_catalogue()` keys are registered with their
   catalogue limits. Anything the completeness check still flags is shown on the registry screen.
 
+## Automation event
+
+- `settings_changed`: the one write/delete door emits automation `engine_event`
+  {source: `settings`, event: `settings_changed`} through `automation_emit_event` (the automation
+  carrier) when `automation.settings_changed.enabled` is on. Off by default; full settings
+  (`enabled`, `include_scopes`, `exclude_keys`) edited like every key. The subject carries
+  key/scope/action only, never a value; an absent or failing automation carrier never fails the
+  settings write. An automation rule subscribes with trigger
+  `{kind: engine_event, source: settings, event: settings_changed}` and starts off like every rule.
+
 ## Known remainder
 
 Audit and CI on the exact head decide readiness; merging is not part of this verdict.

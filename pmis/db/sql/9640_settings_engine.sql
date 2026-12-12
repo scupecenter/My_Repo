@@ -82,6 +82,13 @@ INSERT INTO public.settings_registry (key, group_name, kind, default_value, owne
   ('ui.confirm_countdown', 'ui', 'text', '"5"'::jsonb, NULL, '/settings/ui-features', 'Seconds a destructive confirmation waits before its button works (0 = no wait).', 'settings engine declaration (9640)', now(), ARRAY['global','user','device'], '{"enum":["0","3","5","8","10","15","30"]}'::jsonb, '{"control":"select","section":"screens/interface","label_en":"Confirmation countdown","label_ar":"العد التنازلي للتأكيد","order":1}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/interface","en":"Destructive confirmation delay","ar":"انتظار تأكيد الإجراءات المتلِفة"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
+-- settings_changed event switch (off by default): when enabled, the one write door emits
+-- automation engine_event {source: settings, event: settings_changed} through automation_emit_event
+-- (automation carrier) so an enabled automation flow can react. Key/scope/action only, never the value.
+INSERT INTO public.settings_registry (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, consumers) VALUES
+  ('automation.settings_changed', 'automation', 'object', '{"enabled":false,"include_scopes":["global","system"],"exclude_keys":[]}'::jsonb, 'admin_save_setting', '/settings/alerts/automations', 'Emit a settings_changed automation event on every settings write (off by default; key, scope and action only, never the value).', 'settings engine event declaration (9640)', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"alerts/automations","label_en":"Settings changed event","label_ar":"حدث تغيير الإعدادات","order":0}'::jsonb, '[{"surface":"web","route":"/admin/settings/alerts/automations","en":"Automation rules","ar":"قواعد الأتمتة"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
+
 UPDATE public.settings_registry r SET
   editor = jsonb_set(coalesce(r.editor, '{}'::jsonb), '{section}', to_jsonb(m.section)),
   consumers = CASE WHEN coalesce(r.consumers, '[]'::jsonb) = '[]'::jsonb
@@ -262,6 +269,40 @@ BEGIN
   END IF;
 END $$;
 
+-- settings_changed: the settings engine is an automation event source. Off by default
+-- (automation.settings_changed.enabled); a failing or absent automation carrier never fails the
+-- settings write, and the subject carries key/scope/action only (never a value, sensitive or not).
+CREATE OR REPLACE FUNCTION settings_changed_emit(p_key text, p_scope text, p_action text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cfg jsonb; subj jsonb; dedupe text; result jsonb;
+BEGIN
+  SELECT value INTO cfg FROM public.settings WHERE key = 'automation.settings_changed';
+  IF NOT coalesce((cfg ->> 'enabled')::boolean, false) THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'off');
+  END IF;
+  IF cfg ? 'include_scopes' AND jsonb_typeof(cfg -> 'include_scopes') = 'array'
+     AND NOT (cfg -> 'include_scopes' @> to_jsonb(p_scope)) THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'scope_not_included');
+  END IF;
+  IF cfg ? 'exclude_keys' AND jsonb_typeof(cfg -> 'exclude_keys') = 'array'
+     AND (cfg -> 'exclude_keys' @> to_jsonb(p_key)) THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'key_excluded');
+  END IF;
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NULL THEN
+    RETURN jsonb_build_object('status', 'skipped', 'reason', 'automation_not_installed');
+  END IF;
+  dedupe := 'settings_changed:' || p_key || ':' || p_scope || ':' || p_action || ':'
+    || floor(extract(epoch FROM clock_timestamp()) * 1000)::bigint::text;
+  subj := jsonb_build_object('key', p_key, 'scope', p_scope, 'action', p_action, 'occurrence_key', dedupe);
+  BEGIN
+    EXECUTE 'SELECT public.automation_emit_event($1, $2, $3, $4)'
+      INTO result USING 'settings', 'settings_changed', subj, dedupe;
+  EXCEPTION WHEN OTHERS THEN
+    RETURN jsonb_build_object('status', 'error', 'detail', left(SQLERRM, 200));
+  END;
+  RETURN coalesce(result, jsonb_build_object('status', 'emitted'));
+END $$;
+
 -- The one write door: every layer, global included. Registered key, allowed scope, declared value rule, reason,
 -- If-Match (epoch seconds of the target row; 0 when no row), one audit row `setting_update`.
 CREATE OR REPLACE FUNCTION admin_save_setting(p_key text, p_scope text, p_project text, p_user uuid, p_device text, p_value jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
@@ -308,6 +349,7 @@ BEGIN
   PERFORM public.log_audit_write('setting_update', 'setting', key_, before,
     jsonb_build_object('key', key_, 'scope', p_scope, 'value', CASE WHEN reg.sensitive THEN '"[masked]"'::jsonb ELSE p_value END),
     btrim(p_reason));
+  PERFORM public.settings_changed_emit(key_, p_scope, 'update');
   RETURN jsonb_build_object('key', key_, 'scope', p_scope, 'value', p_value,
     'requires_step_up', coalesce((reg.audit_policy ->> 'step_up')::boolean, false),
     'version', floor(extract(epoch FROM clock_timestamp()))::int);
@@ -333,6 +375,7 @@ BEGIN
   deleted_ := FOUND;
   IF deleted_ THEN
     PERFORM public.log_audit_write('setting_delete', 'setting', key_, before, NULL, btrim(p_reason));
+    PERFORM public.settings_changed_emit(key_, p_scope, 'delete');
   END IF;
   RETURN jsonb_build_object('key', key_, 'scope', p_scope, 'deleted', deleted_);
 END $$;
@@ -438,7 +481,8 @@ BEGIN
     'admin_delete_setting(text,text,text,uuid,text,text)',
     'admin_save_scoped_setting(text,text,text,uuid,text,jsonb,text)',
     'admin_delete_scoped_setting(text,text,text,uuid,text,text)',
-    'settings_where_used_json()', 'settings_defaults_json()', 'settings_registry_search(text)'] LOOP
+    'settings_where_used_json()', 'settings_defaults_json()', 'settings_registry_search(text)',
+    'settings_changed_emit(text,text,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

@@ -92,4 +92,11 @@ describe('settings engine (9640)', () => {
     expect((await plain.api.call('get', '/settings/engine/defaults')).status).toBe(403);
     expect((await plain.api.call('put', '/settings/engine/value', { key: KEY, scope: 'global', value: 3, reason: 'engine test' })).status).toBe(403);
   });
+
+  it('settings_changed event is declared off by default and never fails a write', async () => {
+    const reg = await db.query(`SELECT default_value FROM settings_registry WHERE key = 'automation.settings_changed'`);
+    expect(reg.rows[0].default_value).toMatchObject({ enabled: false });
+    const emit = await db.query(`SELECT settings_changed_emit($1, 'global', 'update') AS r`, [KEY]);
+    expect(emit.rows[0].r).toMatchObject({ status: 'skipped', reason: 'off' });
+  });
 });
