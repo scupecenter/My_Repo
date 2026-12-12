@@ -41,6 +41,7 @@ import {
   useRegisterDefs,
   useRegisterRecord,
   useRegisterRecords,
+  useRegisterTotals,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
@@ -65,6 +66,8 @@ import { useOpenRecordMode } from "@/lib/openRecordPref";
 import { GridCellEditor, INLINE_TYPES } from "@/components/GridCellEditor";
 import { FieldValue } from "@/components/FieldValue";
 import { RegisterGrid } from "@/components/RegisterGrid";
+import { SelectionStatusBar } from "@/components/SelectionStatusBar";
+import { exportTotalsBlock, loadExportTotals } from "@/lib/selectionTotals";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
@@ -293,6 +296,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     record_type: tab,
     ...(adv ? { filter: adv } : {}),
   });
+  // C3-4: the server total over the filtered set, shown beside the local selection bar as the reference figure
+  const serverTotals = useRegisterTotals(key, { ...f, record_type: tab, ...(adv ? { filter: adv } : {}) }, picked.size > 0);
   const save = useUpdateRecord(key);
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
@@ -594,9 +599,16 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
   const exportPicked = () => {
     const q = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
     const head = [label("site"), label("state"), ...fieldCols.map((c) => fieldLabel(c, i18n.language))];
-    const lines = real
-      .filter((r) => picked.has(r.id))
+    const pickedRows = real.filter((r) => picked.has(r.id));
+    const lines = pickedRows
       .map((r) => [r.site_code ?? "", r.state ?? "", ...fieldCols.map((c) => showValue(c, r.data[c.code], i18n.language, t))].map(q).join(","));
+    // C3-4: the totals travel with the export (device choice, on by default), labelled with their
+    // scope in the file itself; only the columns this reader may see are totalled.
+    if (loadExportTotals()) {
+      const block = exportTotalsBlock(pickedRows, fieldCols.map((c) => ({ code: c.code, label: fieldLabel(c, i18n.language), type: c.type })),
+        { scope: t("totals.export_scope_selected"), fn: (fn) => t(`totals.${fn}`) }, 2);
+      for (const row of block) lines.push(row.map(q).join(","));
+    }
     const url = URL.createObjectURL(new Blob(["\ufeff" + [head.map(q).join(","), ...lines].join("\r\n")], { type: "text/csv;charset=utf-8" }));
     const a = document.createElement("a");
     a.href = url;
@@ -1611,6 +1623,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           />
         </>
       )}
+      <SelectionStatusBar
+        registerKey={key}
+        columns={fieldCols.map((c) => ({ code: c.code, label: fieldLabel(c, i18n.language), type: c.type }))}
+        rows={real.filter((r) => picked.has(r.id))}
+        loaded={real.length}
+        filtered={total}
+        server={serverTotals.data ?? null}
+      />
       <ShownFooter shown={real.length} filtered={total} />
       {list.hasNextPage && (
         <button
