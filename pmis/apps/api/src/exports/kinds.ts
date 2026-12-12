@@ -53,6 +53,15 @@ export const EXPORT_KINDS: readonly ExportKind[] = [
   { key: 'report', mode: 'sync', label_en: 'Report export', label_ar: 'تصدير التقارير', formats: ['xlsx', 'docx', 'png', 'pdf'], module: 'reports', job_kind: null, notify: false, download_rule: 'owner', retention_days: 0, status: 'remaining' },
 ];
 
+/** The one CSV cell of the export engine: quoting plus the formula-injection guard (a leading =, +, -, @, tab or
+ * carriage return is prefixed with an apostrophe so a spreadsheet never runs the cell). Every CSV a kind or a
+ * carrier report writes goes through here instead of a per-screen copy. */
+export function exportCsvCell(v: unknown): string {
+  let s = v === null || v === undefined ? '' : String(v);
+  if (/^[=+\-@\t\r]/.test(s)) s = `'${s}`;
+  return /[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+}
+
 export const EXPORT_KIND_MAP: ReadonlyMap<string, ExportKind> = new Map(EXPORT_KINDS.map((k) => [k.key, k]));
 
 /** The door key of a job row: the stored `scope.kind`, with the Master pack kinds and the PMO kinds told apart by their scope fields. */
