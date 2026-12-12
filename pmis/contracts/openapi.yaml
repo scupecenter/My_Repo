@@ -139,6 +139,8 @@ info:
     - 0.15.931 (2026-11-29): data intake DI-2, the match engine with a confidence score (migration 0931, mirror `db/sql/931_data_match.sql`; builds on 0930). Additive. `GET` and `PUT /settings/imports/match` (`getImportsMatch`, `setImportsMatch`): the setting `imports.match`, three whole numbers `auto` (default 90), `review` (60) and `gap` (10); every signed-in user reads, a System Admin or an all-regions delegate of `settings` edit changes (reason, If-Match, audited `imports_match_update`). `POST /settings/imports/match/test` (`testImportsMatch`, same right as the import aliases): up to 50 written names of one kind (site, contractor, user) against the engine; each answer lists candidates with a score 0 to 100 and a reason (`code` 100, `alias` 98, `name` 95, `similar` up to 90) and a decision `match`, `review` or `none`. The decision is a label only; nothing is linked or changed. The engine itself (`data_match`) is not callable by the application role.
     - 0.15.930 (2026-11-29): data intake DI-1, one alias table and one normaliser (migration 0930, mirror `db/sql/930_entity_aliases.sql`). Additive. `GET /import-aliases` and `PUT /import-aliases` accept three more kinds, `site`, `contractor` and `user`: a written name and the one record it means (target: the Site ID or Site Owner ID, the contractor name, the email or employee id). The name is compared after `alias_norm` (Arabic letter forms, tashkeel, Arabic-Indic digits, accents, case and punctuation removed). Same right as the region and role aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); an alias is never a grant and is switched off, never deleted. `ImportAlias.kind` and `ImportAliasInput.kind` gain the three values; `ImportAliasInput.alias` allows 120 characters. No new path.
     - 0.15.873 (2026-11-29): access requests (N-045 option B; migration 0873, mirror `db/sql/873_access_requests.sql`). Additive. New table `access_requests` and three database doors. `POST /access-requests` (any active person; one open request per person and page; in-app notice to every active System Admin), `GET /access-requests` and `POST /access-requests/{request_id}/decision` (both need `permission_profiles` edit for all regions; the decision needs step-up and a reason, records granted or declined, tells the requester, audited as `access_request_decided`; nobody decides their own request). The decision grants nothing: View is added through the existing profile editor path (`PUT /permission-profiles/{id}`). The notice texts come from the setting `access_request.texts` (title, body, granted, declined; defaults built in), edited through `GET`/`PUT /access-requests/texts` (System Admin only, reason, If-Match, audited as `access_request_texts_update`; an empty text means the default). No permission evaluation, role or default changes.
+    - 0.15.1051 (2026-11-29): the SPI and CPI labels are editable (migration 1051, mirror `db/sql/1051_dash_index_texts.sql`). Additive. `GET /settings/dashboard/index-texts` (`getIndexTexts`, `dashboard.view`) and `PUT /settings/dashboard/index-texts` (`setIndexTexts`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_index_texts_update`): the new setting `dashboard.index_texts` holds the two band edges (default 0.95 and 1.05) and the label and one-line explanation wording for SPI and CPI in English and Arabic. An empty text means the built-in wording. 422 `invalid`, `invalid_order`, `unknown_key`. No new table.
+    - 0.15.1310 (2026-12-01): the 0-100 score labels are editable (R2-15; migration 1310, mirror `db/sql/1310_dash_score_texts.sql`). Additive, no route and no schema change. The setting `dashboard.index_texts` accepts six more text keys (score.green.label, score.green.explain, score.amber.label, score.amber.explain, score.red.label, score.red.explain, up to 200 characters each) through the same `PUT /settings/dashboard/index-texts`. Runs after 1051.
     - 0.15.836 (2026-11-29): the claim pool of My Work (work list N-097; migration 0836, mirror `db/sql/836_claim_pool.sql`; spec `docs/specs/claim-pool.md`). Additive. (1) `task_definitions.claim_pool` (default false): a task whose type is flagged can be picked out of a pool. It is set with the existing door `PATCH /workflow/versions/{version}/tasks/{task_code}` (`updateTaskDefinition` gains the optional `claim_pool`; same rights, reason, `If-Match` and audit `workflow_task_update`) and read back in the catalogue (`GET /settings/task-definitions` and the editor placement). (2) `GET /me/tasks` gains the bucket `pool`: the open tasks at an unclaimed level whose type allows the pool and whose holder list includes the caller (the same eligibility as `POST /tasks/{id}/claim`: any_one levels only, the Sites region scope applies). Claiming itself is unchanged. No grant, role or permission change.
     - 0.15.872 (2026-11-29): team overlay on the Sites calendar (N-087; no migration). Additive. New `GET /reports/team-calendar` (`getTeamCalendar`; View on `sites` and `reports`, the caller's regions only): open tasks with a planned date, at most 1000, each with `holder` (the person it is pinned to, or null when nobody claimed it), `late`, the site and the task name; optional `from`, `to`, `region_id`. Read only. No permission, role or default changes.
     - 0.15.812 (2026-11-29): no endpoint or field change (N-077, web only, no migration). The Risks register has a Matrix view: a probability by impact grid where a risk dragged to another cell is re-rated with the normal record edit (`PATCH /registers/{key}/records/{id}`, If-Match, edit right and field rules unchanged).
@@ -18438,6 +18440,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/HealthBands'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/index-texts:
+    get:
+      tags: [settings]
+      operationId: getIndexTexts
+      summary: Band edges and wording of the SPI and CPI labels (0.15.1051)
+      description: |
+        0.15.1051. The setting `dashboard.index_texts`. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+      responses:
+        '200':
+          description: The edges and texts.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IndexTexts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setIndexTexts
+      summary: Save the band edges and wording of the SPI and CPI labels (reason, If-Match, audited)
+      description: |
+        0.15.1051. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors (422 `validation_failed`): `invalid` (an edge above 0 up to 10, a text up to 200 characters), `invalid_order` (lower below upper), `unknown_key`.
+      x-db-path: admin_save_dash_index_texts
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/IndexTextsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IndexTexts'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -41004,6 +41053,29 @@ components:
       description: '0.15.435. The setting dashboard.health_bands (default 85 and 70).'
       allOf:
       - $ref: '#/components/schemas/HealthBandsInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    IndexTextsInput:
+      type: object
+      required: [lower, upper, texts_en, texts_ar]
+      additionalProperties: false
+      properties:
+        lower: { type: number, exclusiveMinimum: 0, maximum: 10, description: 'Below this value the label says behind plan or over budget.' }
+        upper: { type: number, exclusiveMinimum: 0, maximum: 10, description: 'Above this value the label says ahead of plan or under budget.' }
+        texts_en: { $ref: '#/components/schemas/IndexTextMap' }
+        texts_ar: { $ref: '#/components/schemas/IndexTextMap' }
+    IndexTextMap:
+      type: object
+      description: 'Keys spi.ahead, spi.on, spi.behind, spi.explain, cpi.ahead, cpi.on, cpi.behind, cpi.explain; an empty or missing text means the built-in wording.'
+      additionalProperties: { type: string, maxLength: 200 }
+    IndexTexts:
+      description: '0.15.1051. The setting dashboard.index_texts.'
+      allOf:
+      - $ref: '#/components/schemas/IndexTextsInput'
       - type: object
         required: [version]
         properties:

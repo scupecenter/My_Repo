@@ -1,16 +1,18 @@
+import { ScoreReading } from '@/components/ScoreReading';
 import { Fragment, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScoreRanking, type CompanyScore } from '@/api/companyScore';
 import { useContractorPerformance } from '@/api/settings';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
+import { CompanyScoreReport } from '@/components/CompanyScoreReport';
 import { bestFirst, scoreTone, typeSummary } from '@/lib/companyScoreGroups';
 import { MonthRanking } from '@/components/ScoreHistory';
 
 const VIEW_KEY = 'sham.companyScoreView';
 
 /**
- * Company score ranking (K5, K6): best first; a row or card opens the figures behind its score. Two views (table, cards, kept on this device) and a tab per
+ * Company score ranking (K5, K6): best first; a row or card opens the figures behind its score. Two views (table, cards, kept on this device), a Print / PDF button (A4 landscape report of the chosen tab, CompanyScoreReport) and a tab per
  * company type (CW contractor, TE vendor, supplier, ...) with the number of companies and their average; the rank is within the chosen tab.
  * A caller without the contractors view sees nothing.
  */
@@ -35,6 +37,7 @@ export function CompanyScoreRanking() {
     </>
   );
   return (
+    <CompanyScoreReport items={shown} typeOf={typeOf} type={type} asOf={q.data?.as_of}>
     <section className="card space-y-2 p-4" data-testid="cr-score">
       <div className="flex flex-wrap items-center gap-2">
         <h2 className="font-bold">{t('companyScore.ranking_title')}</h2>
@@ -68,7 +71,7 @@ export function CompanyScoreRanking() {
                 <tr className="border-t border-line align-top" data-testid={`rank-${s.name}`}>
                   <td className="p-2">{i + 1}</td>
                   <td className="p-2 font-semibold">{s.name}</td>
-                  <td className="p-2">{total(s)}</td>
+                  <td className="p-2">{total(s)}<ScoreReading score={s.total} compact testid={`score-reading-${s.name}`} className="ms-1" /></td>
                   <td className="p-2"><button className="btn" data-testid={`rank-open-${s.name}`} onClick={() => setOpen(open === s.party_id ? null : s.party_id)}>{t('companyScore.details')}</button></td>
                 </tr>
                 {open === s.party_id && <tr><td colSpan={4} className="p-2"><CompanyScoreBody s={s} bound={bound} /></td></tr>}
@@ -108,5 +111,6 @@ export function CompanyScoreRanking() {
       )}
       <MonthRanking />
     </section>
+    </CompanyScoreReport>
   );
 }

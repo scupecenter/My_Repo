@@ -666,6 +666,9 @@ let fmState = { version: 0, method: 'mean', updated_at: null as string | null, u
 const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
+/** The SPI and CPI band edges and wording (contract 0.15.1051): the setting dashboard.index_texts, 0.95 and 1.05, built-in wording, version 0 until the first save. */
+let itState = { version: 0, lower: 0.95, upper: 1.05, texts_en: {} as Record<string, string>, texts_ar: {} as Record<string, string>, updated_at: null as string | null, updated_by: null as null };
+const itView = () => ({ ...itState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type InSrc = import('@/api/inbound').InboundSource;
 let inState = { sources: [] as InSrc[] };
@@ -1267,6 +1270,22 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     bandsState = { ...bandsState, version: bandsState.version + 1, green: b.green!, amber: b.amber!, updated_at: new Date().toISOString() };
     return HttpResponse.json(bandsView(), tag(bandsState.version));
+  }),
+  // ------------------------------------------------------------------ SPI and CPI wording (contract 0.15.1051)
+  http.get(`${B}/settings/dashboard/index-texts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(itView(), tag(itState.version)); }),
+  http.put(`${B}/settings/dashboard/index-texts`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, itState.version); if (p) return p;
+    const b = (await request.json()) as { lower?: number; upper?: number; texts_en?: Record<string, string>; texts_ar?: Record<string, string>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!(b.lower! > 0) || b.lower! > 10) errs.push({ path: '/lower', code: 'invalid' });
+    if (!(b.upper! > 0) || b.upper! > 10) errs.push({ path: '/upper', code: 'invalid' });
+    if (!errs.length && b.lower! >= b.upper!) errs.push({ path: '/lower', code: 'invalid_order' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    itState = { ...itState, version: itState.version + 1, lower: b.lower!, upper: b.upper!, texts_en: b.texts_en ?? {}, texts_ar: b.texts_ar ?? {}, updated_at: new Date().toISOString() };
+    return HttpResponse.json(itView(), tag(itState.version));
   }),
   // ------------------------------------------------------------------ goals (contract 0.15.160)
   http.get(`${B}/settings/goals`, () => { const g = guard(); if (g) return g; return HttpResponse.json(goalsView(), tag(goalsState.version)); }),

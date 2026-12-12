@@ -1,3 +1,4 @@
+import { ScoreReading } from '@/components/ScoreReading';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ScoreTrend } from '@/components/ScoreHistory';
@@ -24,6 +25,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
     <div className="space-y-3" data-testid={`score-${s.name}`}>
       <div className="flex flex-wrap items-center gap-2">
         <span className={`chip text-lg font-bold ${tone(s.total)}`} data-testid="score-total" data-total={s.total ?? ''}>{s.total === null ? t('companyScore.no_data') : `${s.total} / 100`}</span>
+        <ScoreReading score={s.total} testid="score-reading" />
         {s.manual && s.adjustment && <span className="chip bg-card2" data-testid="score-manual">{t('companyScore.manual_badge', { points: s.adjustment.points > 0 ? `+${s.adjustment.points}` : s.adjustment.points })}</span>}
         {s.adjustment && <span className="text-sm text-mute">{s.adjustment.reason}</span>}
         {settings.data?.can_edit && <button className="btn ms-auto" data-testid="score-adjust" onClick={() => setOpen(true)}>{t('companyScore.adjust')}</button>}

@@ -251,6 +251,7 @@ JOIN pg_namespace n ON n.oid = cl.relnamespace JOIN pg_attribute a ON a.attrelid
 WHERE k.contype = 'f' AND n.nspname = 'public' GROUP BY k.oid, cl.relname, cf.relname ORDER BY 2, 1;
 ```
 | SLA tasks, access permits, issues, snags, inspections, orders (PO value), contracts, penalty rate | Company score (K5, 0878) | computed on read, no stored factor; only the bounded adjustment and the settings are stored | settings `company_score_config` and the adjustment table, read through definer functions | derived |
+| Company score views (K6: ranking cards, per type tab, dashboard scorecard block, A4 landscape PDF report on the shared print layout) | Company score (K5), contractor performance report (company type) | read only, computed | none (web only) | derived; no setting of its own |
 | Company score views (K6: ranking cards, per type tab, dashboard scorecard block) | Company score (K5), contractor performance report (company type) | read only, computed | none (web only) | derived; no setting of its own |
 **Plan-freeze variance by contractor (N-102, 0874).** `plan_freeze_report` derives each site's contractor from `procurement_records` + `external_parties` (the Site Master AJ "Contractor Name" rule: the party of the first active CW order) and adds a `contractors` aggregate plus `contractor_source`; no new table, endpoint or permission.
 
@@ -295,6 +296,12 @@ Team overlay: the Sites calendar reads task_instances (planned date, claimant) t
 2026-11-29 (0.15.871, migration 0871): no new relations; `_dscf` (the 0593 coefficient map) is now built once per transaction and key and shared by the dash_core calls in it.
 2026-11-29 (0.15.879, migration 0879): no new relations; `_dscf` is derived from `_dic` (the request's own applicability aggregation) instead of a separate pass, and the memoization is gone because the map is now scope-local.
 **Sparklines (0.15.804, dashboard item 10).** `GET /dashboard/sparklines` reads `progress_snapshots` (`actual_pct`, last 12 snapshot days per series; whole project only for a caller with every region). Drawn by `pages/dashboardSpark.tsx` next to the project progress number and in each region row. No table or migration.
+
+**Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
+**Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+**SPI/CPI reading (DB-B).** Display only: no table, no endpoint. `lib/indexReading.ts`, `pages/dashboardIndexReading.tsx`. Same SPI value as before (Project Status progress vs plan index).
+
+**SPI/CPI wording (DB-B2).** Setting `dashboard.index_texts` (migration 1051, `GET/PUT /settings/dashboard/index-texts`, admin.settings edit, reason, If-Match, audit). Read by `IndexReading` for every SPI/CPI value; the RAG colours still come from `dashboard.progress_rag`. No new table.
 Menu numbers (N-002): the Approvals and My Work totals are read on demand through `GET /me/menu-counts` from the same lists and rights; nothing is stored.
 **Assignment templates (N-046 part 2, web only).** No table, no migration: a template is the caller's own saved view of the screen key `assignment-templates` (`filters` = the bundle: roles, level, team, regions, modules, profile, relative `valid_days`), stored by the existing saved-views store (owner-only, versioned, audited, deactivated not deleted). Applying a template only fills the assign dialog; the assign call and its checks are unchanged.
 **Executive weekly pack (0861, item 7).** No new table. `export_schedules.spec` may carry `pack` ('weekly') and `format` ('xlsx' or 'pdf'), alone. Reads `dashboard`, project snapshots, `risk_matrix` and `wh_stock_summary` with the caller's rights.
