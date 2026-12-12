@@ -11389,6 +11389,12 @@
     "keyboard": "The camera image is read on this device and is not stored or sent."
   },
   "related": {
+    "label_pick": "Choose one of your labels",
+    "label_all": "Label all linked records",
+    "label_result": "{{done}} labelled, {{failed}} failed, {{left}} not tried.",
+    "label_stop": "Stop",
+    "label_progress": "{{done}} of {{total}} tried...",
+    "label_unread": "{{count}} page(s) of linked records could not be read, so those records were skipped.",
     "new_linked": "New {{register}} linked to this record",
     "open": "Related",
     "empty": "Nothing is linked to this record.",
