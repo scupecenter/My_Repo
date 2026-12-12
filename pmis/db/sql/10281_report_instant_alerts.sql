@@ -1,11 +1,11 @@
--- 10281_report_instant_alerts: instant (event-driven) report alerts (C1-6, first of three).
+-- 10281_report_instant_alerts: instant (event-driven) report alerts (C1-6), one mode of the notifications engine.
 -- Mirror: db/sql/10281_report_instant_alerts.sql (kept byte-identical).
 --
 -- The scheduled alert engine is R1-3. This builds the instant side on top of it: system events (a measure value
 -- changing, a gate decision, a risk escalation, an EVM threshold crossed) re-evaluate the linked alerts at once,
 -- with no wait for the scheduled rhythm. A hit waits out its dwell (the condition must stay true), then fires once;
 -- cooldown and mute stop repeats (Grafana-style), a per-recipient hourly rate limit caps the flow, and every hit is
--- written to its own instant-hits log, apart from the scheduled delivery log of R1-1.
+-- written to the one report_alert_hits log (mode 'instant'), shared with the scheduled and condition modes.
 --
 --   * Setting reports.instant_alerts = {"version": 1, "enabled": false, "rate_limit_per_recipient_per_hour": 10,
 --     "default_dwell_seconds": 60, "default_cooldown_seconds": 300}: OFF by default. Changed only through
@@ -38,19 +38,35 @@ CREATE TRIGGER b_settings_reports_instant_alerts_delete BEFORE DELETE ON setting
   WHEN (OLD.key = 'reports.instant_alerts') EXECUTE FUNCTION settings_guarded_keys();
 
 -- 2. the hits log and the subscriptions
+-- The one report_alert_hits definition, identical in every alert mode (instant, scheduled, condition):
+-- whichever mode lands first creates it, the others find the same table. Mode-specific columns stay
+-- nullable; value is jsonb in every mode; delivery is through notify_emit, never a raw insert.
 CREATE TABLE IF NOT EXISTS report_alert_hits (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  alert_key text NOT NULL,
-  report_key text NOT NULL,
+  mode text NOT NULL DEFAULT 'instant' CHECK (mode IN ('instant', 'scheduled', 'condition')),
+  alert_key text NULL,
+  report_key text NULL,
+  rule uuid NULL,
+  target text NULL,
+  condition_id uuid NULL,
   value jsonb NOT NULL DEFAULT '{}'::jsonb,
-  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'muted', 'throttled', 'rate_limited')),
+  previous_value numeric NULL,
+  pct_change numeric NULL,
+  matched jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'muted', 'throttled', 'rate_limited', 'fired')),
+  channels text NULL,
+  channel text NULL,
   recipients jsonb NOT NULL DEFAULT '[]'::jsonb,
   evaluated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  fired_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
   muted_until timestamptz NULL,
   note text NULL
 );
 CREATE INDEX IF NOT EXISTS report_alert_hits_key_idx ON report_alert_hits (alert_key, evaluated_at DESC);
 CREATE INDEX IF NOT EXISTS report_alert_hits_report_idx ON report_alert_hits (report_key, evaluated_at DESC);
+CREATE INDEX IF NOT EXISTS report_alert_hits_rule_idx ON report_alert_hits (rule, target, fired_at DESC);
+CREATE INDEX IF NOT EXISTS report_alert_hits_condition ON report_alert_hits (condition_id, created_at DESC);
 ALTER TABLE report_alert_hits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_alert_hits FORCE ROW LEVEL SECURITY;
 ALTER TABLE report_alert_hits OWNER TO pmis_definer;
@@ -149,15 +165,15 @@ BEGIN
   SELECT * INTO last_hit FROM public.report_alert_hits WHERE alert_key = p_alert_key ORDER BY evaluated_at DESC LIMIT 1;
   -- muted: the alert stays quiet until muted_until, and the evaluation is logged as muted
   IF last_hit.id IS NOT NULL AND last_hit.muted_until IS NOT NULL AND last_hit.muted_until > now() THEN
-    INSERT INTO public.report_alert_hits (alert_key, report_key, value, status, muted_until, note)
-    VALUES (p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'muted', last_hit.muted_until, 'muted until ' || last_hit.muted_until::text)
+    INSERT INTO public.report_alert_hits (mode, alert_key, report_key, value, status, muted_until, note)
+    VALUES ('instant', p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'muted', last_hit.muted_until, 'muted until ' || last_hit.muted_until::text)
     RETURNING * INTO hit;
     RETURN jsonb_build_object('status', 'muted', 'alert_key', p_alert_key, 'muted_until', last_hit.muted_until, 'hit_id', hit.id);
   END IF;
   -- cooldown: a hit that fired recently is not fired again
   IF last_hit.id IS NOT NULL AND last_hit.status = 'active' AND last_hit.evaluated_at > now() - make_interval(secs => cool) THEN
-    INSERT INTO public.report_alert_hits (alert_key, report_key, value, status, note)
-    VALUES (p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'throttled', 'cooldown')
+    INSERT INTO public.report_alert_hits (mode, alert_key, report_key, value, status, note)
+    VALUES ('instant', p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'throttled', 'cooldown')
     RETURNING * INTO hit;
     RETURN jsonb_build_object('status', 'throttled', 'alert_key', p_alert_key, 'hit_id', hit.id);
   END IF;
@@ -165,8 +181,8 @@ BEGIN
   -- evaluation inside the dwell stays pending, and only an evaluation after the dwell fires
   IF dwell > 0 THEN
     IF last_hit.id IS NULL OR last_hit.status <> 'pending' THEN
-      INSERT INTO public.report_alert_hits (alert_key, report_key, value, status, note)
-      VALUES (p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'pending', 'dwell ' || dwell || 's')
+      INSERT INTO public.report_alert_hits (mode, alert_key, report_key, value, status, note)
+      VALUES ('instant', p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'pending', 'dwell ' || dwell || 's')
       RETURNING * INTO hit;
       RETURN jsonb_build_object('status', 'pending', 'alert_key', p_alert_key, 'hit_id', hit.id, 'dwell_seconds', dwell);
     ELSIF last_hit.evaluated_at > now() - make_interval(secs => dwell) THEN
@@ -181,8 +197,8 @@ BEGIN
     IF n < coalesce((cfg ->> 'rate_limit_per_recipient_per_hour')::int, 10) THEN kept := kept || u; END IF;
   END LOOP;
   IF coalesce(cardinality(kept), 0) = 0 AND coalesce(cardinality(subs), 0) > 0 THEN
-    INSERT INTO public.report_alert_hits (alert_key, report_key, value, status, note)
-    VALUES (p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'rate_limited', 'every subscriber is over the hourly rate limit')
+    INSERT INTO public.report_alert_hits (mode, alert_key, report_key, value, status, note)
+    VALUES ('instant', p_alert_key, p_report_key, coalesce(p_value, '{}'::jsonb), 'rate_limited', 'every subscriber is over the hourly rate limit')
     RETURNING * INTO hit;
     RETURN jsonb_build_object('status', 'rate_limited', 'alert_key', p_alert_key, 'hit_id', hit.id);
   END IF;

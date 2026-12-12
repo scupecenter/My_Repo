@@ -398,10 +398,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | report_alert_hits | LOG | Instant-alert hits: one row per evaluation (10281). |
 | report_alert_subscriptions | KEEP | Who subscribes to which instant alert (10281). |
-| sms_opt_ins | KEEP | Explicit SMS opt-in per phone number (10282). |
-| sms_deliveries | LOG | SMS delivery journal, one row per message (10282). |
-| channel_deliveries | LOG | Slack/Teams/WhatsApp delivery journal, one row per message (10283). |
-| channel_recipient_prefs | KEEP | Recipient-to-channel links (10283). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
