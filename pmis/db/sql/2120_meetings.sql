@@ -436,28 +436,23 @@ BEGIN
 END $$;
 
 -- The invite kind joins the mail catalogue (nothing is mailed until an admin lists it in mail.notification_kinds - unchanged rule).
-DO $$
-DECLARE def text;
-BEGIN
-  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
-  IF position('''meeting_invite''' IN def) = 0 THEN
-    IF def !~ '\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
-    def := regexp_replace(def, '(\n\s*)\]\) WITH ORDINALITY', ',\1  ''meeting_invite'', ''meeting_rsvp''\1]) WITH ORDINALITY');
-    EXECUTE def;
-  END IF;
-END $$;
 
--- The invite kind, added on its own (the two-kind patch above did not take effect in CI: the catalogue held meeting_rsvp but not meeting_invite).
--- Same single-kind idiom as the 2100/8067 catalogue patches, which do take effect; idempotent.
+
+-- The invite and rsvp kinds join the mail catalogue (nothing is mailed until an admin lists it in
+-- mail.notification_kinds - unchanged rule). Plain replace() on the literal end of the kind list, no regex and no
+-- backslash: the regexp_replace patches did not take effect in CI (the catalogue held meeting_rsvp but not
+-- meeting_invite), and the anchor ']) WITH ORDINALITY' occurs exactly once, at the end of the unnest ARRAY.
 DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
   IF position('''meeting_invite''' IN def) = 0 THEN
-    IF def !~ '\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
-    def := regexp_replace(def, '(\\n\\s*)\\]\\) WITH ORDINALITY', ',\\1  ''meeting_invite''\\1]) WITH ORDINALITY');
-    EXECUTE def;
+    def := replace(def, ']) WITH ORDINALITY', ', ''meeting_invite'']) WITH ORDINALITY');
   END IF;
+  IF position('''meeting_rsvp''' IN def) = 0 THEN
+    def := replace(def, ']) WITH ORDINALITY', ', ''meeting_rsvp'']) WITH ORDINALITY');
+  END IF;
+  EXECUTE def;
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------

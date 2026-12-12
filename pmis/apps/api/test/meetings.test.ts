@@ -195,7 +195,9 @@ describe('the meetings.features switch (M3)', () => {
     expect(read.body[t.a.id].message).toBe('In the field');
     // 8072: a never-active user reads Away (presence_of derives from activity; only a held Busy/DND or recent activity reads otherwise).
     expect(read.body[t.c.id].status).toBe('away');
-    await t.aApi.call('put', '/me/presence', { status: 'busy', until: '2020-01-01T00:00:00Z' });
+    // 8072: presence_set refuses an until in the past ('the clear-after time is in the past'), so an expired hold is
+    // set up directly in user_presence; presence_of then derives from activity (recently active reads available).
+    await db.query(`UPDATE user_presence SET status = 'busy', until = '2020-01-01T00:00:00Z' WHERE user_id = $1`, [t.a.id]);
     const expired = await t.bApi.call('get', `/meetings/presence?users=${t.a.id}`);
     expect(expired.body[t.a.id].status).toBe('available');
     const bad = await t.aApi.call('put', '/me/presence', { status: 'sleeping' });
