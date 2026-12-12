@@ -1,5 +1,6 @@
 # Known findings of tools/checks/check-db-grants.mjs on main (security review v3, 2026-12-08).
 # Only findings not listed here fail CI. Remove a line when you fix it; never add one to make a new finding pass.
+
 function:admin_data_reset_archive_purged
 function:alert_auto_snag
 function:alert_rule_notify

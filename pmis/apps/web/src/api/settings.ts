@@ -872,6 +872,20 @@ export const useRevokeApiToken = () => {
     mutationFn: ({ id, reason }) => api.post(`/me/api-tokens/${id}/revoke`, { body: { reason } }), onSettled: () => refresh(qc, 'api-tokens'),
   });
 };
+
+/** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
+export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
+export interface BiFeedSettingView { enabled: boolean; row_cap: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
+export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });
+export const useSetBiFeedSetting = () => {
+  const qc = useQueryClient();
+  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; owner_ids: string[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
+  });
+};
+/** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
+export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets'], retry: false, enabled: on, queryFn: () => api.get<{ datasets: BiDatasetInfo[]; row_cap: number }>('/bi/datasets') });
 /** 0.15.901 (N-064; migration 0901): inbound mail staged as review drafts (setting mail.email_in). */
 export const useEmailInSettings = () => useQuery({ queryKey: ['email-in-settings'], queryFn: () => api.get<EmailInSettings>('/settings/email-in-settings') });
 export const useSetEmailInSettings = () => {

@@ -11,6 +11,28 @@ let config = {
 let version = 1;
 const body = () => ({ config, version, can_edit: true, updated_at: null });
 
+export const advancedOpsHandlers = [
+  http.get(`${B}/settings/advanced-ops`, () => HttpResponse.json(body())),
+  http.put(`${B}/settings/advanced-ops`, async ({ request }) => {
+    const b = (await request.json()) as { config: typeof config };
+    config = b.config;
+    version += 1;
+    return HttpResponse.json(body());
+  }),
+];
+import { http, HttpResponse } from 'msw';
+import { API_BASE as B } from '@/api/client';
+
+/** GAP2-06..09 (migration 9120): advanced operations switches, all off by default. */
+let config = {
+  approval_quorum: { enabled: false, require_reason: true },
+  vendor_sla: { enabled: false, auto_deductions: false, external_notify: false, scorecard_period: 'monthly' },
+  document_review: { enabled: false, min_reviewers: 2, external_notify: false },
+  incident_investigation: { enabled: false, require_capa_verification: true, external_notify: false },
+};
+let version = 1;
+const body = () => ({ config, version, can_edit: true, updated_at: null });
+
 let stampSeq = 0;
 const stamps: Record<string, unknown>[] = [];
 

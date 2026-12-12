@@ -73,6 +73,7 @@ import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
+import { WarehouseLots } from './WarehouseLots';
 import { EmailInSettingsPage } from './EmailIn';
 import { WarehouseLots } from './WarehouseLots';
 import { FileLimitsSettings } from './FileLimitsSettings';

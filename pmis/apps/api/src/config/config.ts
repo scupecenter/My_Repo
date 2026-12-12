@@ -20,7 +20,6 @@ const schema = z.object({
   // same key in sham_context_keys and verifies. Generate once: openssl rand -hex 32. Never log it.
   SHAM_CONTEXT_KEY: z.string().refine((v) => parseContextKey(v) !== null, 'SHAM_CONTEXT_KEY must be 32 bytes as 64 hex characters (openssl rand -hex 32)'),
   PMIS_CONTEXT_KEY: z.string().optional(),
-
   // Daily job (owner answer Q84). Absent = on, except when NODE_ENV=test.
   JOBS_ENABLED: z.enum(['true', 'false']).optional(),
   // Report2 A1: which half of the system this process is. Absent = 'all' (the historical single process: HTTP + every background loop),

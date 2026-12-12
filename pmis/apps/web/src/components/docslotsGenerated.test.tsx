@@ -47,6 +47,19 @@ describe('generated copy inside the task document', () => {
     vi.mocked(generatedHtml).mockResolvedValue('<p>copy</p>');
     const fake = { opener: {} as unknown, document: { title: '', createElement: () => ({ setAttribute: vi.fn(), style: {} as Record<string, string>, srcdoc: '' }), body: { style: {} as Record<string, string>, append: vi.fn() } } };
     const open = vi.spyOn(window, 'open').mockReturnValue(fake as never);
+    render(<SlotList slots={[slot]} target={{ target: 'task', ref: 'T1' } as never} edit generate={{ siteId: 'site1', siteCode: 'S1', taskCode: 'T9' }} />);
+    const btn = screen.getByTestId('slot-generated-open-s1');
+    expect(btn.className).toContain('min-h-6');
+    await userEvent.setup().click(btn);
+    expect(open).toHaveBeenCalledWith('', '_blank');
+    expect(fake.opener).toBeNull();
+    open.mockRestore();
+  });
+
+  it('opens the generated copy with the opener severed and a 24px-minimum target', async () => {
+    vi.mocked(generatedHtml).mockResolvedValue('<p>copy</p>');
+    const fake = { opener: {} as unknown, document: { title: '', createElement: () => ({ setAttribute: vi.fn(), style: {} as Record<string, string>, srcdoc: '' }), body: { style: {} as Record<string, string>, append: vi.fn() } } };
+    const open = vi.spyOn(window, 'open').mockReturnValue(fake as never);
     render(<QueryClientProvider client={qc}><SlotList slots={[slot]} target={{ target: 'task', ref: 'T1' } as never} edit generate={{ siteId: 'site1', siteCode: 'S1', taskCode: 'T9' }} /></QueryClientProvider>);
     const btn = screen.getByTestId('slot-generated-open-s1');
     expect(btn.className).toContain('min-h-6');
