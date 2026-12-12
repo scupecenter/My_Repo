@@ -7,6 +7,7 @@ import { API_BASE, api } from '@/api/client';
 import { MAP_SEED } from '@/api/mapSettings';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
+import { normaliseMyTasks } from './Field';
 
 // Field mode (N-093): the bottom tab bar of the field screen switches between Tasks, Snags and the Queue; the badge on the Queue tab counts the waiting and attention actions.
 
@@ -67,6 +68,14 @@ describe('Field mode page', () => {
     // no silent 60-row cap: all 100 fetched rows render, and the note tells the user the server may hold more
     expect((await screen.findAllByTestId('field-task')).length).toBe(100);
     expect(await screen.findByTestId('field-tasks-capped')).toBeInTheDocument();
+  });
+
+  it('normalises a kept my-tasks snapshot from an earlier build (bare array) instead of crashing', () => {
+    const old = [{ id: 't1', site_id: 's1', site_code: 'S-01', name_en: 'Task 1', state: 'open', planned_date: null }];
+    expect(normaliseMyTasks(old)).toEqual({ items: old, capped: false });
+    expect(normaliseMyTasks({ items: old, capped: true })).toEqual({ items: old, capped: true });
+    expect(normaliseMyTasks(undefined)).toEqual({ items: [], capped: false });
+    expect(normaliseMyTasks({ items: 'nope' })).toEqual({ items: [], capped: false });
   });
 
   it('shows the weather and access note of the chosen site from the server forecast cache in the forecast mode', async () => {
