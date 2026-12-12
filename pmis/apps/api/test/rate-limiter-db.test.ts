@@ -105,4 +105,10 @@ describe('rate limiter in the database', () => {
       }
     }
   });
+  it('9458: a session without the signed rate_limit context cannot reach the store doors', async () => {
+    const client = app.get(DbService).client;
+    await expect(client.$queryRaw`SELECT rl_hit('k9458', 1::bigint, 1000::bigint, 5::int)`).rejects.toThrow(/rate_limit context is required/);
+    await expect(client.$executeRaw`SELECT rl_reset()`).rejects.toThrow(/rate_limit context is required/);
+    await expect(client.$executeRaw`SELECT rl_sweep(1::bigint)`).rejects.toThrow(/rate_limit context is required/);
+  });
 });

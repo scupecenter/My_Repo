@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { DbService } from '../db/db.service';
+import { DbService, type Tx } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 
 export interface Clock {
   now(): number;
@@ -22,6 +23,14 @@ export class RateLimiter {
 
   constructor(private readonly db: DbService) {}
 
+  /** The store doors (migration 9458) need the signed 'rate_limit' context: each call runs in its own short transaction that opens it. */
+  private door<T>(fn: (tx: Tx) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('rate_limit'));
+      return fn(tx);
+    });
+  }
+
   setClock(clock: Clock): void {
     this.clock = clock;
   }
@@ -33,7 +42,7 @@ export class RateLimiter {
   async hit(key: string, limit: number, windowMs = 60_000): Promise<number> {
     const now = this.clock.now();
     await this.sweep(now);
-    const rows = await this.db.client.$queryRaw<{ w: number }[]>`SELECT rl_hit(${key}, ${now}::bigint, ${windowMs}::bigint, ${limit}::int) AS w`;
+    const rows = await this.door((tx) => tx.$queryRaw<{ w: number }[]>`SELECT rl_hit(${key}, ${now}::bigint, ${windowMs}::bigint, ${limit}::int) AS w`);
     return Number(rows[0]?.w ?? 0);
   }
 
@@ -45,7 +54,7 @@ export class RateLimiter {
    */
   async progressiveWait(key: string, free: number, windowMs: number, baseSec: number, maxSec: number, own = 0): Promise<number> {
     const now = this.clock.now();
-    const st = await this.db.client.$queryRaw<{ j: { n: number; last: number | null } }[]>`SELECT rl_fail_state(${key}, ${now}::bigint, ${windowMs}::bigint) AS j`;
+    const st = await this.door((tx) => tx.$queryRaw<{ j: { n: number; last: number | null } }[]>`SELECT rl_fail_state(${key}, ${now}::bigint, ${windowMs}::bigint) AS j`);
     const rows = [st[0]?.j ?? { n: 0, last: null }];
     const pending = Math.max(0, (this.inflight.get(key) ?? 0) - own);
     const n = (rows[0]?.n ?? 0) + pending;
@@ -75,11 +84,11 @@ export class RateLimiter {
   /** Records a failure for progressiveWait. At most the last 1000 failures of a key are kept. */
   async progressiveFail(key: string, windowMs: number): Promise<void> {
     const now = this.clock.now();
-    await this.db.client.$executeRaw`SELECT rl_fail_add(${key}, ${now}::bigint, ${windowMs}::bigint)`;
+    await this.door((tx) => tx.$executeRaw`SELECT rl_fail_add(${key}, ${now}::bigint, ${windowMs}::bigint)`);
   }
 
   async reset(): Promise<void> {
-    await this.db.client.$executeRaw`SELECT rl_reset()`;
+    await this.door((tx) => tx.$executeRaw`SELECT rl_reset()`);
     this.inflight.clear();
   }
 
@@ -87,6 +96,6 @@ export class RateLimiter {
   private async sweep(now: number): Promise<void> {
     if (now - this.lastSweep < 60_000) return;
     this.lastSweep = now;
-    await this.db.client.$executeRaw`SELECT rl_sweep(${now}::bigint)`;
+    await this.door((tx) => tx.$executeRaw`SELECT rl_sweep(${now}::bigint)`);
   }
 }
