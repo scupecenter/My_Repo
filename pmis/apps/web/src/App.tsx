@@ -78,7 +78,6 @@ import { ActivityReport } from '@/pages/logs/ActivityReport';
 import { AuditLog } from '@/pages/logs/AuditLog';
 import { FieldChanges } from '@/pages/logs/FieldChanges';
 import { Deployments, JobRuns } from '@/pages/logs/JobRuns';
-import { OnlineSessions } from '@/pages/logs/OnlineSessions';
 import { SecurityAlerts } from '@/pages/logs/SecurityAlerts';
 import { MailDelivery } from '@/pages/logs/MailDelivery';
 import { IntegrityRuns } from '@/pages/logs/IntegrityRuns';
@@ -220,7 +219,8 @@ function staffRoutes() {
         <Route path="admin/security-log" element={<SecurityLog />} />
         <Route path="audit" element={<AuditLog />} />
         <Route path="admin/logs/field-changes" element={<FieldChanges />} />
-        <Route path="admin/logs/online" element={<OnlineSessions />} />
+        {/* N-124: the one Online now page lives under Users & Roles; the old logs address redirects. */}
+        <Route path="admin/logs/online" element={<Navigate to="/admin/online" replace />} />
         <Route path="admin/logs/alerts" element={<SecurityAlerts />} />
         <Route path="admin/logs/job-runs" element={<JobRuns />} />
         <Route path="admin/logs/deployments" element={<Deployments />} />

@@ -1,0 +1,7 @@
+# N-124: one Online now page (Users & Roles review, 2026-11-25)
+
+The Users & Roles review of 2026-11-25 left one open item: Online now existed twice, under Users & Roles (`/admin/online`) and under Logs (`/admin/logs/online`, "Online now (sessions)"). The rest of the review (Roles with Profiles in one tab, Assignments under Users, Matrix/Groups/Delegation separate, links and rights unchanged) landed with the People strip on 2026-11-25, and the admin-editable user fields (display name, employee id with reason, audit and duplicate check; e-mail and phone stay on the verified request flow) landed as contract 0.15.78.
+
+This change keeps the Users & Roles page as the one Online now and folds in what only the logs page had: the device and the sign-in method (with the MFA chip) of each session, joined on the session id from `GET /admin/sessions`. A reader without the admin sessions right keeps the full list and the revoke actions and simply sees no device or auth values. `/admin/logs/online` redirects to `/admin/online`; the Logs sidebar entry is removed; the old page component and its two tests are removed, and the rollback coverage moved to the page's own test. The mock sessions of the two endpoints now share ids, as the real server does. No route, right, grant or API changes; the two session endpoints stay as documented in contract 0.10.0.
+
+Unused after the removal (left in place to keep the hand-formatted locale files stable): the `logs.online` and `logs.online_subtitle` labels and the `logs.o_*` header keys that the merged page does not reuse.

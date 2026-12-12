@@ -14,10 +14,8 @@ import { ActivityReport, reportCsv } from './ActivityReport';
 import { AuditLog } from './AuditLog';
 import { FieldChanges } from './FieldChanges';
 import { Deployments, JobRuns } from './JobRuns';
-import { OnlineSessions } from './OnlineSessions';
 import { SecurityAlerts } from './SecurityAlerts';
 
-const stepUpDone = () => api.post('/__mock/step-up');
 
 describe('Audit Log screen', () => {
   it('lists entries, filters by via, shows chips and clears them', async () => {
@@ -282,39 +280,6 @@ describe('History icon in the task drawer', () => {
   });
 });
 
-describe('Online now (sessions)', () => {
-  it('ends a session with a reason after step-up and removes the row', async () => {
-    await signIn('pm');
-    const u = userEvent.setup();
-    renderApp(<OnlineSessions />);
-    const rows = await screen.findAllByTestId(/^asession-/);
-    expect(rows).toHaveLength(5);
-    expect(screen.queryByTestId('session-end-90000000-0000-4000-8000-000000001000')).toBeNull(); // own session
-    await stepUpDone();
-    await u.click(screen.getByTestId('session-end-90000000-0000-4000-8000-000000001002'));
-    await u.type(await screen.findByTestId('end-session-dialog-reason'), 'ab');
-    await u.click(screen.getByTestId('end-session-dialog-submit'));
-    expect(await screen.findByTestId('end-session-dialog-reason-error')).toBeInTheDocument();
-    await u.type(screen.getByTestId('end-session-dialog-reason'), 'c shared device');
-    await u.click(screen.getByTestId('end-session-dialog-submit'));
-    await waitFor(() => expect(screen.queryByTestId('asession-90000000-0000-4000-8000-000000001002')).toBeNull());
-    expect(screen.getAllByTestId(/^asession-/)).toHaveLength(4);
-  });
-
-  it('rolls the row back when the server refuses', async () => {
-    await signIn('pm');
-    const u = userEvent.setup();
-    server.use(http.post(`${API_BASE}/admin/sessions/:id/end`, () => HttpResponse.json({ type: 'x', title: 'no', status: 403, code: 'action_forbidden' }, { status: 403 })));
-    renderApp(<OnlineSessions />);
-    await screen.findAllByTestId(/^asession-/);
-    await u.click(screen.getByTestId('session-end-90000000-0000-4000-8000-000000001003'));
-    await u.type(await screen.findByTestId('end-session-dialog-reason'), 'Left unlocked');
-    await u.click(screen.getByTestId('end-session-dialog-submit'));
-    expect(await screen.findByTestId('end-session-dialog-error')).toBeInTheDocument();
-    expect(screen.getByTestId('asession-90000000-0000-4000-8000-000000001003')).toBeInTheDocument();
-  });
-});
-
 describe('Security alerts', () => {
   it('filters open / acknowledged and acknowledges with a note', async () => {
     await signIn('pm');
@@ -402,7 +367,9 @@ describe('Navigation: Logs & monitoring', () => {
     await signIn('pm');
     app();
     await screen.findByTestId('nav-group-logs');
-    for (const k of ['audit', 'logs.field_changes', 'admin.security_log', 'logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.activity_report']) expect(screen.getByTestId(`nav-${k}`)).toBeInTheDocument();
+    // N-124: Online now lives only under Users & Roles; the logs sidebar no longer lists it
+    for (const k of ['audit', 'logs.field_changes', 'admin.security_log', 'logs.alerts', 'logs.job_runs', 'logs.deployments', 'logs.activity_report']) expect(screen.getByTestId(`nav-${k}`)).toBeInTheDocument();
+    expect(screen.queryByTestId('nav-logs.online')).toBeNull();
     expect(await screen.findByTestId('alerts-badge')).toHaveTextContent('3');
   });
 
@@ -413,7 +380,7 @@ describe('Navigation: Logs & monitoring', () => {
     expect(screen.getByTestId('nav-audit')).toBeInTheDocument();
     expect(screen.getByTestId('nav-logs.field_changes')).toBeInTheDocument();
     expect(screen.getByTestId('nav-admin.security_log')).toBeInTheDocument();
-    for (const k of ['logs.online', 'logs.alerts', 'logs.job_runs', 'logs.deployments']) expect(screen.queryByTestId(`nav-${k}`)).toBeNull();
+    for (const k of ['logs.alerts', 'logs.job_runs', 'logs.deployments']) expect(screen.queryByTestId(`nav-${k}`)).toBeNull();
     expect(screen.queryByTestId('alerts-badge')).toBeNull();
   });
 
