@@ -107,7 +107,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
 
 - Connect (chat corpus, message profile, labels, shared package), mobile #3360 (mobile
   corpus, mobile_capture profile, labels, validators), settings #3907 (settings corpus;
-  engine settings groups already live in the System Values catalogue), Report Center #4015
+  engine settings groups live in the System Values catalogue and are edited on the Settings > Data > System values screen (one card per engine group, reason + If-Match + audit)), Report Center #4015
   and dashboards/widgets (score bands and metrics-fed evaluation), data quality (profile),
   documents/media/QC (attachment profiles), import/forms (contract validation). Each
   consumer registers and deletes its parallel rule in merge order.
