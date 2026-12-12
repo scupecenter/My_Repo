@@ -23,7 +23,7 @@ person holding it. This spec builds exactly that, and nothing else.
 ## Scope
 
 - One database function `task_due_notify(p_now)` (migration 9620) + byte-identical mirror.
-- Two catalogue kinds, `task_due` (ord 71) and `task_overdue` (ord 72), in `notif_catalogue()` (0145).
+- Two catalogue kinds, `task_due` (ord 73) and `task_overdue` (ord 74), in `notif_catalogue()` (0145).
 - One scheduler tick `task_due` (hourly) in `job_registry` (1097), `JOB_REGISTRY_CODES`, and
   `jobs.service.ts` (`taskDueReminders()`, called from the hourly policy step after `slaEscalations()`).
 - One setting `tasks.due_reminder`, OFF by default.
@@ -87,8 +87,8 @@ person holding it. This spec builds exactly that, and nothing else.
 PR #2819 (notification channels, migrations 4038/4039) first, then PR #3881 (channel registry), then
 this PR. This PR does not touch any file of #2819 or #3881 except the shared `job_registry` seed
 pattern (a new row, no edit of their rows) and does not touch `notif_policy_tick`, so it does not
-conflict with #1605's patch of that function. It does patch `notif_catalogue()` (ord 71/72; #1605
-uses ord 70 for `due_date`) and `outbound_event_kinds()` (adds the two kinds, idempotent).
+conflict with #1605's patch of that function. It does patch `notif_catalogue()` (ord 73/74; merged #1605
+uses ord 70/71/72 for `due_date`/`due_date_overdue`/`due_date_escalation`) and `outbound_event_kinds()` (adds the two kinds, idempotent).
 
 ## Tests
 

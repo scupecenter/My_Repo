@@ -15,7 +15,7 @@
 -- no holder tells nobody here; the idle-task alert and the no-holder path already cover unheld work.
 -- SETTINGS (setting `tasks.due_reminder`, OFF by default): {enabled, lead_days[] (0..90, up to 6 values), overdue
 -- (whether a past-due task gets the overdue notice)}. Absent or invalid values fall back to off / [3, 1, 0] / true.
--- GOVERNED. Kinds 'task_due' (ord 71) and 'task_overdue' (ord 72) join notif_catalogue() (0145), so the policy
+-- GOVERNED. Kinds 'task_due' (ord 73) and 'task_overdue' (ord 74) join notif_catalogue() (0145), so the policy
 -- gate (0530) governs them: the policy switch, the type x channel matrix, the rate cap; the personal layer (0583)
 -- holds them in quiet hours (the one quiet source, notif_user_quiet). Every notice is emitted through the one
 -- engine, notify_emit, with dedupe 'none' plus the link check below, so each lead day stays distinct; the table
@@ -101,14 +101,14 @@ BEGIN
   END IF;
 END $$;
 
--- The two kinds join the governed catalogue (0145): ord 71 and 72 (ord 70 is the due_date kind of #1605).
+-- The two kinds join the governed catalogue (0145): ord 73 and 74 (ord 70/71/72 are the due_date kinds of merged #1605).
 DO $$
 DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
 BEGIN
   def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
   IF position('''task_due''' IN def) = 0 THEN
     IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
-    EXECUTE replace(def, anchor, E',\n    (71, ''task_due'', ''tasks'', ''Task due soon'', ''اقتراب موعد استحقاق المهمة'', ''task_due'', ARRAY[''holder''], false, false, false, false)' || anchor);
+    EXECUTE replace(def, anchor, E',\n    (73, ''task_due'', ''tasks'', ''Task due soon'', ''اقتراب موعد استحقاق المهمة'', ''task_due'', ARRAY[''holder''], false, false, false, false)' || anchor);
   END IF;
 END $$;
 
@@ -118,7 +118,7 @@ BEGIN
   def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
   IF position('''task_overdue''' IN def) = 0 THEN
     IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
-    EXECUTE replace(def, anchor, E',\n    (72, ''task_overdue'', ''tasks'', ''Task overdue'', ''مهمة متأخرة عن موعدها'', ''task_overdue'', ARRAY[''holder''], false, false, false, false)' || anchor);
+    EXECUTE replace(def, anchor, E',\n    (74, ''task_overdue'', ''tasks'', ''Task overdue'', ''مهمة متأخرة عن موعدها'', ''task_overdue'', ARRAY[''holder''], false, false, false, false)' || anchor);
   END IF;
 END $$;
 

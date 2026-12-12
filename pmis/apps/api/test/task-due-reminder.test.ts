@@ -69,6 +69,14 @@ describe('task due reminder (9620)', () => {
     expect(JOB_REGISTRY_CODES).toContain('task_due');
   });
 
+  it('catalogue ords are 73/74, clear of the merged due_date kinds (70/71/72)', async () => {
+    const def = (await db.query(`SELECT pg_get_functiondef('public.notif_catalogue()'::regprocedure) AS d`)).rows[0].d as string;
+    expect(def).toContain("(73, 'task_due'");
+    expect(def).toContain("(74, 'task_overdue'");
+    expect(def).not.toContain("(71, 'task_due'");
+    expect(def).not.toContain("(72, 'task_overdue'");
+  }, TICK_MS);
+
   it('off by default: no setting row, and enabled false, write nothing', async () => {
     const who = await holder();
     await dueTask(who, 3);
