@@ -1387,8 +1387,8 @@ paths:
     post:
       tags: [attendance]
       operationId: attendanceClockIn
-      summary: Clock in at a site
-      description: 0.15.9416. Needs an open task of mine at the site and the punch day inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low, reason_required, captured_too_old, captured_in_future or site_without_coordinates. An off-site punch needs `reason` when the setting says so and waits for approval when off_site_approval is on. `captured_at` is the device time of the reading (offline queue; bounded by the offline settings) and `client_action_id` is the idempotency key; a replay returns the first punch. 409 when already clocked in. Only the position of this press is stored.
+      summary: Clock in at a site, or from another place when that setting is on
+      description: 0.15.9416. Needs an open task of mine at the site and the punch day inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low, reason_required, captured_too_old, captured_in_future or site_without_coordinates. An off-site punch needs `reason` when the setting says so and waits for approval when off_site_approval is on. Without `site_id` the punch is a clock-in from another place: allowed only when off_site_clock_enabled is on (default off; else 422 off_site_disabled), a `reason` is always required, and it always waits for an admin decision. `captured_at` is the device time of the reading (offline queue; bounded by the offline settings) and `client_action_id` is the idempotency key; a replay returns the first punch. 409 when already clocked in. Only the position of this press is stored.
       requestBody:
         required: true
         content:
@@ -30596,7 +30596,7 @@ components:
       additionalProperties: false
       required: [latitude, longitude, accuracy_m]
       properties:
-        site_id: { type: string, format: uuid, description: 'Required for clock-in, ignored for clock-out.' }
+        site_id: { type: string, format: uuid, description: 'The site for clock-in; omitted means clock-in from another place (off_site_clock_enabled, reason always, approval always). Ignored for clock-out.' }
         latitude: { type: number, minimum: -90, maximum: 90 }
         longitude: { type: number, minimum: -180, maximum: 180 }
         accuracy_m: { type: number, minimum: 0 }
@@ -30625,7 +30625,7 @@ components:
         id: { type: string, format: uuid }
         user_id: { type: string, format: uuid }
         display_name: { type: string }
-        site_id: { type: string, format: uuid }
+        site_id: { type: [string, 'null'], format: uuid, description: 'Null for a clock-in from another place.' }
         site_code: { type: [string, 'null'] }
         task_id: { type: [string, 'null'], format: uuid }
         shift_code: { type: [string, 'null'] }
@@ -30634,7 +30634,7 @@ components:
         out_at: { type: [string, 'null'], format: date-time }
         raw_in_at: { type: string, format: date-time }
         raw_out_at: { type: [string, 'null'], format: date-time }
-        in_distance_m: { type: integer }
+        in_distance_m: { type: [integer, 'null'], description: 'Null for a clock-in from another place.' }
         in_radius_m: { type: integer }
         in_on_site: { type: boolean }
         in_accuracy_m: { type: number }
@@ -30657,9 +30657,10 @@ components:
         late_min: { type: integer, description: 'Daily report only.' }
     AttendanceToday:
       type: object
-      required: [enabled, recent]
+      required: [enabled, off_site_clock_enabled, recent]
       properties:
         enabled: { type: boolean }
+        off_site_clock_enabled: { type: boolean, description: 'Clock-in from another place (no site) is allowed. Default false.' }
         open: { oneOf: [{$ref: '#/components/schemas/AttendanceEntry'}, { type: 'null' }] }
         recent: { type: array, items: {$ref: '#/components/schemas/AttendanceEntry'} }
     AttendanceShift:
@@ -30673,13 +30674,14 @@ components:
         grace_min: { type: integer, minimum: 0, maximum: 120 }
     AttendanceConfig:
       type: object
-      required: [version, enabled, clock_in_enabled, clock_out_enabled, radius_m, site_radius, beyond_radius, off_site_approval, off_site_reason_required, accuracy_floor_m, offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site, notify_employee_on_decision, audit_enabled, shifts]
+      required: [version, enabled, clock_in_enabled, clock_out_enabled, radius_m, site_radius, beyond_radius, off_site_clock_enabled, off_site_approval, off_site_reason_required, accuracy_floor_m, offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site, notify_employee_on_decision, audit_enabled, shifts]
       properties:
         version: { type: integer }
         enabled: { type: boolean, description: 'Default false.' }
         radius_m: { type: integer, minimum: 5, maximum: 5000, description: 'Default 50.' }
         site_radius: { type: object, additionalProperties: { type: integer, minimum: 5, maximum: 5000 } }
         beyond_radius: { type: string, enum: [refuse, mark_off_site] }
+        off_site_clock_enabled: { type: boolean, description: 'Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision.' }
         off_site_approval: { type: boolean }
         accuracy_floor_m: { type: integer, minimum: 5, maximum: 1000 }
         clock_in_enabled: { type: boolean }
@@ -30702,6 +30704,7 @@ components:
         radius_m: { type: integer, minimum: 5, maximum: 5000 }
         site_radius: { type: object, additionalProperties: { type: integer, minimum: 5, maximum: 5000 } }
         beyond_radius: { type: string, enum: [refuse, mark_off_site] }
+        off_site_clock_enabled: { type: boolean, description: 'Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision.' }
         off_site_approval: { type: boolean }
         accuracy_floor_m: { type: integer, minimum: 5, maximum: 1000 }
         clock_in_enabled: { type: boolean }

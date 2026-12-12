@@ -3,22 +3,22 @@ import { api, type ApiError } from './client';
 
 /** Contract 0.15.9416: M4 Attendance (clock-in and clock-out with GPS at the site). The database decides every rule. */
 export interface AttendanceEntry {
-  id: string; user_id: string; display_name?: string; site_id: string; site_code: string | null; task_id: string | null; shift_code: string | null; local_date: string;
+  id: string; user_id: string; display_name?: string; site_id: string | null; site_code: string | null; task_id: string | null; shift_code: string | null; local_date: string;
   in_at: string; out_at: string | null; raw_in_at: string; raw_out_at: string | null;
-  in_distance_m: number; in_radius_m: number; in_on_site: boolean; in_accuracy_m: number;
+  in_distance_m: number | null; in_radius_m: number; in_on_site: boolean; in_accuracy_m: number;
   out_distance_m: number | null; out_on_site: boolean | null; out_accuracy_m: number | null;
   in_reason?: string | null; in_captured_at?: string | null; in_client_action_id?: string | null;
   out_reason?: string | null; out_captured_at?: string | null; out_client_action_id?: string | null;
   decided_by?: string | null; decided_at?: string | null; decision_note?: string | null;
   approval: 'none' | 'pending' | 'approved' | 'rejected'; adjusted: boolean; open: boolean; minutes?: number | null; late_min?: number;
 }
-export interface AttendanceToday { enabled: boolean; open: AttendanceEntry | null; recent: AttendanceEntry[] }
+export interface AttendanceToday { enabled: boolean; off_site_clock_enabled?: boolean; open: AttendanceEntry | null; recent: AttendanceEntry[] }
 export interface AttendanceSite { site_id: string; site_code: string; latitude: number | null; longitude: number | null; has_coords: boolean; radius_m: number; open_tasks: number; can_clock: boolean; reason?: 'no_plan' | 'outside_dates' | null; plan_start?: string | null; plan_end?: string | null }
 export interface AttendanceShift { code: string; start: string; end: string; grace_min?: number }
 export interface AttendanceConfig {
   version: number; enabled: boolean; clock_in_enabled: boolean; clock_out_enabled: boolean;
   radius_m: number; site_radius: Record<string, number>; beyond_radius: 'refuse' | 'mark_off_site';
-  off_site_approval: boolean; off_site_reason_required: boolean; accuracy_floor_m: number;
+  off_site_clock_enabled: boolean; off_site_approval: boolean; off_site_reason_required: boolean; accuracy_floor_m: number;
   offline_queue_enabled: boolean; offline_max_age_hours: number; captured_at_future_tolerance_min: number;
   notifications_enabled: boolean; notify_approver_on_off_site: boolean; notify_employee_on_decision: boolean;
   audit_enabled: true; shifts: AttendanceShift[];

@@ -12,6 +12,13 @@ describe('attendance punch body', () => {
     expect(b.client_action_id).toBe('act-1234_abcd:1');
   });
 
+  it('accepts a clock-in from another place: no site_id, with a reason', () => {
+    const { site_id: _site, ...elsewhere } = base;
+    const b = attendancePunchSchema.parse({ ...elsewhere, reason: 'client office', captured_at: '2026-12-12T10:00:00+02:00', client_action_id: 'act-elsewhere-1' });
+    expect(b.site_id).toBeUndefined();
+    expect(b.reason).toBe('client office');
+  });
+
   it('still accepts the plain on-site body', () => {
     expect(attendancePunchSchema.parse(base).latitude).toBe(base.latitude);
   });
@@ -28,7 +35,7 @@ describe('attendance punch body', () => {
 describe('attendance config body', () => {
   it('accepts the complete settings an admin activates from the screen', () => {
     const c = attendanceConfigSchema.parse({
-      enabled: true, clock_in_enabled: true, clock_out_enabled: true, radius_m: 50, beyond_radius: 'mark_off_site',
+      enabled: true, clock_in_enabled: true, clock_out_enabled: true, radius_m: 50, beyond_radius: 'mark_off_site', off_site_clock_enabled: true,
       off_site_approval: true, off_site_reason_required: true, accuracy_floor_m: 100,
       offline_queue_enabled: true, offline_max_age_hours: 72, captured_at_future_tolerance_min: 5,
       notifications_enabled: true, notify_approver_on_off_site: true, notify_employee_on_decision: true,

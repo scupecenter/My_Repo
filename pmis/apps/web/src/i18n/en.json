@@ -205,6 +205,8 @@
     "approval_rejected": "Rejected",
     "adjusted": "adjusted",
     "off_site_reason": "Reason (required when clocking away from the site)",
+    "elsewhere": "Another place",
+    "elsewhere_note": "Clocking in from another place needs a reason and waits for an admin decision.",
     "off_site_reason_hint": "Why are you away from the site?"
   },
   "atts": {
@@ -217,6 +219,8 @@
     "refuse": "Refuse the clock-in",
     "mark": "Record it as off-site",
     "approval": "Off-site punches wait for an admin decision",
+    "off_site_clock": "Clock-in from another place (no site) is allowed",
+    "off_site_clock_note": "Off by default. When on, a person may clock in without choosing a site; a reason is always required and the punch always waits for an admin decision.",
     "shift_start": "Shift start",
     "shift_end": "Shift end",
     "overrides": "Radius per site, one per line: site id=metres",

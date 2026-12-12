@@ -24,7 +24,9 @@ export const attendancePunchSchema = z
   })
   .strict();
 const position = attendancePunchSchema;
-const clockIn = position.extend({ site_id: z.string().uuid() }).strict();
+// site_id is optional: without it the punch is a clock-in from another place, which the database allows only when
+// the off_site_clock_enabled setting is on (default off), with a reason, waiting for an admin decision.
+const clockIn = position;
 const shift = z
   .object({
     code: z.string().regex(/^[a-z][a-z0-9_]{0,23}$/),
@@ -41,6 +43,7 @@ export const attendanceConfigSchema = z
     beyond_radius: z.enum(['refuse', 'mark_off_site']).optional(),
     clock_in_enabled: z.boolean().optional(),
     clock_out_enabled: z.boolean().optional(),
+    off_site_clock_enabled: z.boolean().optional(),
     off_site_approval: z.boolean().optional(),
     off_site_reason_required: z.boolean().optional(),
     accuracy_floor_m: z.number().int().min(5).max(1000).optional(),
@@ -91,7 +94,7 @@ export class AttendanceService {
 
   clockIn(raw: unknown): Promise<Json> {
     const b = parse(clockIn, raw);
-    return this.run<Json>(Prisma.sql`SELECT attendance_clock_in(${b.site_id}::uuid, ${b.latitude}::numeric, ${b.longitude}::numeric, ${b.accuracy_m}::numeric, ${b.reason ?? null}::text, ${b.captured_at ?? null}::timestamptz, ${b.client_action_id ?? null}::text) AS r`);
+    return this.run<Json>(Prisma.sql`SELECT attendance_clock_in(${b.site_id ?? null}::uuid, ${b.latitude}::numeric, ${b.longitude}::numeric, ${b.accuracy_m}::numeric, ${b.reason ?? null}::text, ${b.captured_at ?? null}::timestamptz, ${b.client_action_id ?? null}::text) AS r`);
   }
 
   clockOut(raw: unknown): Promise<Json> {

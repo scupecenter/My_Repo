@@ -4,13 +4,17 @@
 -- WHAT. One punch pair per row in attendance_entries (NOT time_entries: that name is taken by the timesheet of ENG-12, migration 1452, PR #1168).
 --   Clock-in: a person at a site where they hold an open task now (ball in court, or a pending voter) AND today is inside that task's plan (planned_start .. planned_date), inside the site radius, with a GPS reading no worse than the accuracy floor.
 --   Beyond the radius the Settings choice decides: refuse, or record it as off-site (optionally waiting for an admin decision).
+--   Clock-in from another place (no site_id) is its own Settings switch, off_site_clock_enabled (default false): when an admin
+--   turns it on, the punch is recorded with no site and no distance, a reason is always required, and it always waits for an
+--   admin decision (the approvals queue, the daily report, exceptions and payroll all show it to a System Admin; a
+--   region-scoped reader does not see a punch that belongs to no region).
 --   Clock-out: always recorded (never trapped); the on-site flag is computed, and is NULL when the reading is worse than the floor.
 -- PUNCH EVENTS ONLY. No continuous tracking: the two readings are the only coordinates stored, and only when the person presses the button.
 -- NO EDITS. The raw punch columns can never change (trigger). Only an admin adjustment (reason, audited, kept in attendance_adjustments) moves the effective times.
 -- PERMISSION: one new key, attendance.read (module attendance, action view; approved by the owner 2026-12-02): reads the daily report and payroll figures of the regions of the grant.
 --   Settings, off-site decisions and adjustments stay admin.settings. No role, no table grant to pmis_app. Every door is a SECURITY DEFINER function.
 -- SETTING `attendance.config` (guarded by the same door as every setting): enabled (default false), clock_in_enabled, clock_out_enabled, radius_m,
---   site_radius {site_id: m}, beyond_radius refuse|mark_off_site, off_site_approval, off_site_reason_required, accuracy_floor_m,
+--   site_radius {site_id: m}, beyond_radius refuse|mark_off_site, off_site_clock_enabled (default false), off_site_approval, off_site_reason_required, accuracy_floor_m,
 --   offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site,
 --   notify_employee_on_decision (central notifications unit: approval_due to approvers, system to the person), audit_enabled (always on; cannot be
 --   weakened), shifts [{code,start,end,grace_min}]. An admin activates and tunes everything from Settings; no coding is needed.
@@ -20,14 +24,14 @@
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('attendance.config',
-        '{"version": 0, "enabled": false, "clock_in_enabled": true, "clock_out_enabled": true, "radius_m": 50, "site_radius": {}, "beyond_radius": "refuse", "off_site_approval": false, "off_site_reason_required": true, "accuracy_floor_m": 100, "offline_queue_enabled": true, "offline_max_age_hours": 72, "captured_at_future_tolerance_min": 5, "notifications_enabled": true, "notify_approver_on_off_site": true, "notify_employee_on_decision": true, "audit_enabled": true, "shifts": [{"code": "day", "start": "08:00", "end": "16:00", "grace_min": 15}]}'::jsonb,
+        '{"version": 0, "enabled": false, "clock_in_enabled": true, "clock_out_enabled": true, "radius_m": 50, "site_radius": {}, "beyond_radius": "refuse", "off_site_clock_enabled": false, "off_site_approval": false, "off_site_reason_required": true, "accuracy_floor_m": 100, "offline_queue_enabled": true, "offline_max_age_hours": 72, "captured_at_future_tolerance_min": 5, "notifications_enabled": true, "notify_approver_on_off_site": true, "notify_employee_on_decision": true, "audit_enabled": true, "shifts": [{"code": "day", "start": "08:00", "end": "16:00", "grace_min": 15}]}'::jsonb,
         'M4 Attendance: clock-in and clock-out with GPS. Off by default.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TABLE IF NOT EXISTS public.attendance_entries (
   id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   user_id         uuid NOT NULL REFERENCES public.users (id),
-  site_id         uuid NOT NULL REFERENCES public.sites (id) ON DELETE CASCADE,
+  site_id         uuid REFERENCES public.sites (id) ON DELETE CASCADE,
   task_id         uuid REFERENCES public.task_instances (id) ON DELETE SET NULL,
   shift_code      text,
   local_date      date NOT NULL,
@@ -35,7 +39,7 @@ CREATE TABLE IF NOT EXISTS public.attendance_entries (
   in_lat          numeric(9, 6) NOT NULL CHECK (in_lat BETWEEN -90 AND 90),
   in_lon          numeric(9, 6) NOT NULL CHECK (in_lon BETWEEN -180 AND 180),
   in_accuracy_m   numeric(8, 1) NOT NULL CHECK (in_accuracy_m >= 0),
-  in_distance_m   integer NOT NULL CHECK (in_distance_m >= 0),
+  in_distance_m   integer CHECK (in_distance_m >= 0),
   in_radius_m     integer NOT NULL CHECK (in_radius_m > 0),
   in_on_site      boolean NOT NULL,
   in_reason       text CHECK (in_reason IS NULL OR char_length(btrim(in_reason)) BETWEEN 3 AND 500),
@@ -59,7 +63,7 @@ CREATE TABLE IF NOT EXISTS public.attendance_entries (
   adjusted        boolean NOT NULL DEFAULT false,
   created_at      timestamptz NOT NULL DEFAULT now(),
   CONSTRAINT attendance_out_after_in CHECK (out_at IS NULL OR out_at >= in_at),
-  CONSTRAINT attendance_out_all_or_none CHECK ((out_at IS NULL) = (out_lat IS NULL) AND (out_at IS NULL) = (out_lon IS NULL) AND (out_at IS NULL) = (out_distance_m IS NULL))
+  CONSTRAINT attendance_out_all_or_none CHECK ((out_at IS NULL) = (out_lat IS NULL) AND (out_at IS NULL) = (out_lon IS NULL) AND (out_distance_m IS NULL OR out_at IS NOT NULL))
 );
 CREATE UNIQUE INDEX IF NOT EXISTS attendance_one_open_per_user ON public.attendance_entries (user_id) WHERE out_at IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS attendance_in_client_action ON public.attendance_entries (user_id, in_client_action_id) WHERE in_client_action_id IS NOT NULL;
@@ -117,7 +121,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
 -- The setting with its defaults filled in.
 CREATE OR REPLACE FUNCTION attendance_cfg() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT '{"version": 0, "enabled": false, "clock_in_enabled": true, "clock_out_enabled": true, "radius_m": 50, "site_radius": {}, "beyond_radius": "refuse", "off_site_approval": false, "off_site_reason_required": true, "accuracy_floor_m": 100, "offline_queue_enabled": true, "offline_max_age_hours": 72, "captured_at_future_tolerance_min": 5, "notifications_enabled": true, "notify_approver_on_off_site": true, "notify_employee_on_decision": true, "audit_enabled": true, "shifts": [{"code": "day", "start": "08:00", "end": "16:00", "grace_min": 15}]}'::jsonb
+  SELECT '{"version": 0, "enabled": false, "clock_in_enabled": true, "clock_out_enabled": true, "radius_m": 50, "site_radius": {}, "beyond_radius": "refuse", "off_site_clock_enabled": false, "off_site_approval": false, "off_site_reason_required": true, "accuracy_floor_m": 100, "offline_queue_enabled": true, "offline_max_age_hours": 72, "captured_at_future_tolerance_min": 5, "notifications_enabled": true, "notify_approver_on_off_site": true, "notify_employee_on_decision": true, "audit_enabled": true, "shifts": [{"code": "day", "start": "08:00", "end": "16:00", "grace_min": 15}]}'::jsonb
          || coalesce((SELECT value FROM public.settings WHERE key = 'attendance.config'), '{}'::jsonb) $$;
 
 CREATE OR REPLACE FUNCTION attendance_site_radius(p_site uuid) RETURNS integer
@@ -153,7 +157,7 @@ BEGIN
     IF jsonb_typeof(p_cfg -> 'off_site_approval') <> 'boolean' THEN RAISE EXCEPTION 'off_site_approval is true or false' USING ERRCODE = 'check_violation'; END IF;
     c := c || jsonb_build_object('off_site_approval', p_cfg -> 'off_site_approval');
   END IF;
-  FOREACH k IN ARRAY ARRAY['clock_in_enabled', 'clock_out_enabled', 'off_site_reason_required', 'offline_queue_enabled', 'notifications_enabled', 'notify_approver_on_off_site', 'notify_employee_on_decision'] LOOP
+  FOREACH k IN ARRAY ARRAY['clock_in_enabled', 'clock_out_enabled', 'off_site_clock_enabled', 'off_site_reason_required', 'offline_queue_enabled', 'notifications_enabled', 'notify_approver_on_off_site', 'notify_employee_on_decision'] LOOP
     IF p_cfg ? k THEN
       IF jsonb_typeof(p_cfg -> k) <> 'boolean' THEN RAISE EXCEPTION '% is true or false', k USING ERRCODE = 'check_violation'; END IF;
       c := c || jsonb_build_object(k, p_cfg -> k);
@@ -314,6 +318,41 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.attendance_entries e WHERE e.user_id = me AND e.out_at IS NULL) THEN
     PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'You are clocked in already. Clock out first.'));
   END IF;
+  IF p_site IS NULL THEN
+    -- Clock-in from another place: its own switch (default off), a reason always, and always an admin decision.
+    IF NOT coalesce((cfg ->> 'off_site_clock_enabled')::boolean, false) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'Clocking in from another place is switched off. Choose a site.',
+        'errors', jsonb_build_array(jsonb_build_object('path', '/site_id', 'code', 'off_site_disabled', 'message', 'Choose a site, or ask an admin to turn on clock-in from another place.'))));
+    END IF;
+    IF rsn IS NULL THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'A reason is required to clock in from another place.', 'errors', jsonb_build_array(jsonb_build_object('path', '/reason', 'code', 'reason_required', 'message', 'Say why you are clocking in from another place.'))));
+    END IF;
+    IF p_accuracy_m > (cfg ->> 'accuracy_floor_m')::numeric THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The GPS reading is not accurate enough.', 'errors', jsonb_build_array(jsonb_build_object('path', '/accuracy_m', 'code', 'accuracy_too_low', 'message', 'Move to open sky and try again. Needed: ' || (cfg ->> 'accuracy_floor_m') || ' m or better.'))));
+    END IF;
+    rad := coalesce((cfg ->> 'radius_m')::integer, 50);
+    lt := (eff AT TIME ZONE public.attendance_tz())::time;
+    FOR sh IN SELECT x FROM jsonb_array_elements(cfg -> 'shifts') x LOOP
+      d := abs(extract(hour FROM (sh ->> 'start')::time)::integer * 60 + extract(minute FROM (sh ->> 'start')::time)::integer - (extract(hour FROM lt)::integer * 60 + extract(minute FROM lt)::integer));
+      IF d < bestd THEN bestd := d; best := sh ->> 'code'; END IF;
+    END LOOP;
+    BEGIN
+      INSERT INTO public.attendance_entries (user_id, site_id, task_id, shift_code, local_date, in_at, in_lat, in_lon, in_accuracy_m, in_distance_m, in_radius_m, in_on_site, in_reason, in_captured_at, in_client_action_id, approval)
+      VALUES (me, NULL, NULL, best, eff_date, eff, p_lat, p_lon, p_accuracy_m, NULL, rad, false, rsn, p_captured_at, p_client_action_id, 'pending')
+      RETURNING * INTO rec;
+    EXCEPTION WHEN unique_violation THEN
+      IF p_client_action_id IS NOT NULL THEN
+        SELECT * INTO rec FROM public.attendance_entries e WHERE e.user_id = me AND e.in_client_action_id = p_client_action_id;
+        IF FOUND THEN RETURN public.attendance_entry_json(rec); END IF;
+      END IF;
+      PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'You are clocked in already. Clock out first.'));
+    END;
+    PERFORM public.log_audit_write('attendance_clock_in', 'attendance_entry', rec.id::text, '{}'::jsonb, public.attendance_entry_json(rec), rsn);
+    IF coalesce((cfg ->> 'notify_approver_on_off_site')::boolean, true) THEN
+      PERFORM public.attendance_notify(cfg, 'approval_due', rec.id, ARRAY(SELECT public.notify_admin_ids()), 'Off-site attendance punch waiting for approval');
+    END IF;
+    RETURN public.attendance_entry_json(rec);
+  END IF;
   SELECT s.id, s.latitude, s.longitude INTO st FROM public.sites s WHERE s.id = p_site;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The site does not exist.')); END IF;
   SELECT t.id INTO task FROM public.task_instances t
@@ -384,9 +423,12 @@ BEGIN
   SELECT * INTO e FROM public.attendance_entries x WHERE x.user_id = me AND x.out_at IS NULL FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'You are not clocked in.')); END IF;
   SELECT s.latitude, s.longitude INTO st FROM public.sites s WHERE s.id = e.site_id;
-  dist := public.attendance_distance_m(st.latitude, st.longitude, p_lat, p_lon);
-  -- never trapped: a clock-out is always recorded. The flag is NULL when the reading is worse than the floor.
-  ons := CASE WHEN p_accuracy_m > (cfg ->> 'accuracy_floor_m')::numeric THEN NULL ELSE dist <= e.in_radius_m END;
+  dist := CASE WHEN e.site_id IS NULL OR st.latitude IS NULL OR st.longitude IS NULL THEN NULL
+               ELSE public.attendance_distance_m(st.latitude, st.longitude, p_lat, p_lon) END;
+  -- never trapped: a clock-out is always recorded. The flag is NULL when the reading is worse than the floor,
+  -- and false for a punch that was clocked in from another place (no site to be on).
+  ons := CASE WHEN p_accuracy_m > (cfg ->> 'accuracy_floor_m')::numeric THEN NULL
+              WHEN dist IS NULL THEN false ELSE dist <= e.in_radius_m END;
   IF eff < e.in_at THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The clock-out is before the clock-in.', 'errors', jsonb_build_array(jsonb_build_object('path', '/captured_at', 'code', 'out_before_in', 'message', 'Check the device clock and try again.'))));
   END IF;
@@ -411,6 +453,7 @@ BEGIN
   IF me IS NULL THEN PERFORM public.wf_err('action_forbidden', '{}'::jsonb); END IF;
   SELECT * INTO o FROM public.attendance_entries e WHERE e.user_id = me AND e.out_at IS NULL;
   RETURN jsonb_build_object('enabled', coalesce((public.attendance_cfg() ->> 'enabled')::boolean, false),
+    'off_site_clock_enabled', coalesce((public.attendance_cfg() ->> 'off_site_clock_enabled')::boolean, false),
     'open', CASE WHEN o.id IS NULL THEN NULL ELSE public.attendance_entry_json(o) END,
     'recent', coalesce((SELECT jsonb_agg(public.attendance_entry_json(r) ORDER BY r.in_at DESC) FROM (SELECT * FROM public.attendance_entries e WHERE e.user_id = me ORDER BY e.in_at DESC LIMIT 14) r), '[]'::jsonb));
 END $$;
@@ -482,7 +525,7 @@ BEGIN
   regs := public.attendance_read_scope();
   RETURN jsonb_build_object('items', coalesce((
     SELECT jsonb_agg(public.attendance_entry_json(e) || jsonb_build_object('display_name', u.display_name) ORDER BY e.in_at)
-    FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id JOIN public.sites st ON st.id = e.site_id
+    FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id LEFT JOIN public.sites st ON st.id = e.site_id
     WHERE e.approval = 'pending' AND (regs IS NULL OR st.region_id = ANY (regs))), '[]'::jsonb));
 END $$;
 
@@ -501,7 +544,7 @@ BEGIN
         'late_min', coalesce((SELECT greatest(0, (extract(hour FROM (coalesce(e.adj_in_at, e.in_at) AT TIME ZONE tz)::time)::integer * 60 + extract(minute FROM (coalesce(e.adj_in_at, e.in_at) AT TIME ZONE tz)::time)::integer)
                               - (extract(hour FROM (sh ->> 'start')::time)::integer * 60 + extract(minute FROM (sh ->> 'start')::time)::integer) - (sh ->> 'grace_min')::integer)
                       FROM jsonb_array_elements(cfg -> 'shifts') sh WHERE sh ->> 'code' = e.shift_code), 0)) AS j
-    FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id JOIN public.sites st ON st.id = e.site_id
+    FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id LEFT JOIN public.sites st ON st.id = e.site_id
     WHERE e.local_date = p_date AND (p_site IS NULL OR e.site_id = p_site) AND (regs IS NULL OR st.region_id = ANY (regs))) r;
   RETURN jsonb_build_object('date', p_date, 'is_workday', public.cal_is_workday(p_date), 'holiday', hol, 'rows', rows);
 END $$;
@@ -531,7 +574,7 @@ BEGIN
                               - (extract(hour FROM (sh ->> 'start')::time)::integer * 60 + extract(minute FROM (sh ->> 'start')::time)::integer) - (sh ->> 'grace_min')::integer)
                     FROM jsonb_array_elements(cfg -> 'shifts') sh WHERE sh ->> 'code' = e.shift_code), 0) AS late,
           EXISTS (SELECT 1 FROM public.absences ab WHERE ab.user_id = e.user_id AND e.local_date BETWEEN ab.from_date AND ab.to_date) AS absent
-        FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id JOIN public.sites st ON st.id = e.site_id
+        FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id LEFT JOIN public.sites st ON st.id = e.site_id
         WHERE e.local_date BETWEEN p_from AND p_to AND (regs IS NULL OR st.region_id = ANY (regs))
         LIMIT 5000) q
     ) x WHERE cardinality(x.reasons) > 0), '[]'::jsonb));
@@ -559,7 +602,7 @@ BEGIN
         count(*) FILTER (WHERE e.approval = 'rejected')::integer AS rej,
         count(*) FILTER (WHERE e.out_at IS NULL)::integer AS opn,
         count(*) FILTER (WHERE e.adjusted)::integer AS adj
-      FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id JOIN public.sites st ON st.id = e.site_id
+      FROM public.attendance_entries e JOIN public.users u ON u.id = e.user_id LEFT JOIN public.sites st ON st.id = e.site_id
       WHERE e.local_date BETWEEN a AND b AND (regs IS NULL OR st.region_id = ANY (regs)) GROUP BY e.user_id, u.display_name, u.email) g), '[]'::jsonb));
 END $$;
 

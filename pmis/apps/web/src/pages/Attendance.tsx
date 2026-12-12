@@ -23,9 +23,9 @@ export function AttendanceRow({ e }: { e: AttendanceEntry }) {
   const { t } = useTranslation();
   return (
     <li className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm" data-testid={`att-row-${e.id}`}>
-      <span className="font-medium">{e.site_code} <span className="text-mute">{e.local_date}</span></span>
+      <span className="font-medium">{e.site_code ?? t('att.elsewhere')} <span className="text-mute">{e.local_date}</span></span>
       <span>{hhmm(e.in_at)} - {e.out_at ? hhmm(e.out_at) : t('att.open')}</span>
-      <span className={e.in_on_site ? 'text-mute' : 'text-lateInk'}>{e.in_on_site ? t('att.on_site') : t('att.off_site', { distance: e.in_distance_m })}</span>
+      <span className={e.in_on_site ? 'text-mute' : 'text-lateInk'}>{e.in_on_site ? t('att.on_site') : e.in_distance_m === null ? t('att.elsewhere') : t('att.off_site', { distance: e.in_distance_m })}</span>
       {e.approval !== 'none' && <span data-testid={`att-approval-${e.id}`}>{t(`att.approval_${e.approval}`)}</span>}
       {e.adjusted && <span className="text-mute">{t('att.adjusted')}</span>}
     </li>
@@ -52,7 +52,8 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
   const all = (sites.data?.items ?? []).filter((s) => !siteId || s.site_id === siteId);
   const list = all.filter((s) => s.can_clock);
   const blocked = all.find((s) => !s.can_clock && !open);
-  const chosen = siteId ?? (site || list[0]?.site_id || '');
+  const elsewhere = !siteId && today.data?.off_site_clock_enabled === true;
+  const chosen = siteId ?? (site || list[0]?.site_id || (elsewhere ? 'elsewhere' : ''));
   // On a site or task page the card appears only where the person holds an open task, or is clocked in there.
   if (siteId && !open && all.length === 0) return null;
   if (siteId && open && open.site_id !== siteId) return null;
@@ -62,7 +63,7 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
     try {
       const pos = await readPosition();
       const extra = reason.trim().length >= 3 ? { reason: reason.trim() } : {};
-      if (kind === 'in') await inM.mutateAsync({ ...pos, ...extra, site_id: chosen });
+      if (kind === 'in') await inM.mutateAsync(chosen === 'elsewhere' ? { ...pos, ...extra } : { ...pos, ...extra, site_id: chosen });
       else await outM.mutateAsync({ ...pos, ...extra });
     } catch (e) {
       setMsg(e instanceof Error && ['unsupported', 'denied', 'failed'].includes(e.message) ? t(`att.geo_${e.message}`) : errText(e, t));
@@ -74,10 +75,10 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
     <section className={`card sticky bottom-2 z-10 space-y-3 p-4 text-center shadow-lg md:static md:shadow-none${compact ? ' text-sm' : ''}`} data-testid="att-card">
       {open ? (
         <>
-          <p data-testid="att-since">{t('att.since', { time: hhmm(open.in_at), site: open.site_code ?? '' })}</p>
+          <p data-testid="att-since">{t('att.since', { time: hhmm(open.in_at), site: open.site_code ?? t('att.elsewhere') })}</p>
           <button type="button" className="btn btn-accent w-full py-5 text-xl" data-testid="att-out" disabled={busy} onClick={() => void press('out')}>{busy ? t('att.locating') : t('att.clock_out')}</button>
         </>
-      ) : list.length === 0 ? (
+      ) : list.length === 0 && !elsewhere ? (
         <p className="text-mute" data-testid={blocked ? 'att-reason' : 'att-no-sites'}>{blocked ? t(`att.reason_${blocked.reason ?? 'no_plan'}`, { start: blocked.plan_start ?? '', end: blocked.plan_end ?? '' }) : t('att.no_sites')}</p>
       ) : (
         <>
@@ -85,6 +86,7 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
             <label className="block text-start text-sm">{t('att.pick_site')}
               <select className="input mt-1 block w-full" data-testid="att-site" value={chosen} onChange={(e) => setSite(e.target.value)}>
                 {list.map((s) => <option key={s.site_id} value={s.site_id}>{s.site_code} ({t('att.radius', { m: s.radius_m })})</option>)}
+                {elsewhere && <option value="elsewhere">{t('att.elsewhere')}</option>}
               </select>
             </label>
           )}
@@ -92,7 +94,8 @@ export function AttendanceClockCard({ siteId, compact }: { siteId?: string; comp
           <label className="block text-start text-sm">{t('att.off_site_reason')}
             <input className="input mt-1 block w-full" data-testid="att-reason-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder={t('att.off_site_reason_hint')} />
           </label>
-          <button type="button" className="btn btn-accent w-full py-5 text-xl" data-testid="att-in" disabled={busy || !chosen} onClick={() => void press('in')}>{busy ? t('att.locating') : t('att.clock_in')}</button>
+          {chosen === 'elsewhere' && <p className="text-sm text-mute" data-testid="att-elsewhere-note">{t('att.elsewhere_note')}</p>}
+          <button type="button" className="btn btn-accent w-full py-5 text-xl" data-testid="att-in" disabled={busy || !chosen || (chosen === 'elsewhere' && reason.trim().length < 3)} onClick={() => void press('in')}>{busy ? t('att.locating') : t('att.clock_in')}</button>
         </>
       )}
       {msg && <p role="alert" className="text-lateInk" data-testid="att-error">{msg}</p>}
