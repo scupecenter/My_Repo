@@ -99,6 +99,7 @@ const PATTERNS: [RegExp, string][] = [
   [/^(.+) waits for your approval$/, 'p_waits_approval'],
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
+  [/^Health score changed: (.+)$/, 'p_health_score_changed'],
   [/^A field trip request needs attention: (.+)$/, 'p_field_trip_needs_attention'],
 ];
 

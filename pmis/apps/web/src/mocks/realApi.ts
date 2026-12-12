@@ -240,6 +240,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard'],
   // M5-6 (v2, contract 0.15.1310): the one health endpoint (apps/api: dashboard).
   ['get', '/dashboard/health'],
+  // C5-10 (v2): the health trend and history behind the badge (apps/api: dashboard/site-health).
+  ['get', '/dashboard/site-health/:site_id/trend'],
+  ['get', '/dashboard/site-health/:site_id/history'],
+  ['get', '/dashboard/site-health/regions-trend'],
+  ['get', '/dashboard/project-health/trend'],
+  ['get', '/dashboard/project-health/history'],
   ['get', '/dashboard/export'],
   ['get', '/project-status'],
   ['get', '/project-status/snapshots'],
@@ -970,6 +976,9 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/forecast-method'],
   ['get', '/settings/dashboard/health-bands'],
   ['put', '/settings/dashboard/health-bands'],
+  // C5-10 (v2): the health score change alerts (apps/api: dashboard-settings).
+  ['get', '/settings/dashboard/health-alerts'],
+  ['put', '/settings/dashboard/health-alerts'],
   ['get', '/dashboard/flow'],
   ['get', '/settings/dashboard/flow'],
   ['put', '/settings/dashboard/flow'],

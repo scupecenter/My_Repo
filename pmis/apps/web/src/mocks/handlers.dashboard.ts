@@ -184,6 +184,53 @@ export const dashboardHandlers = [
       portfolio_score: 82, computed_at: new Date().toISOString(),
     });
   }),
+  // C5-10 (v2): the health trend and history behind the badge — the same fixed figures as GET /dashboard/health, one day up.
+  http.get(`${B}/dashboard/site-health/:site_id/trend`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      site_id: String(params.site_id), site_code: 'T001', name: 'Mock site', region_id: 1,
+      score: 82, band: 'amber', bands: { green: 85, amber: 70 }, components: [],
+      previous_score: 78, previous_band: 'amber', direction: 'up', delta: 4,
+      computed_at: new Date().toISOString(), alert: { sent: false, reason: 'disabled' },
+    });
+  }),
+  http.get(`${B}/dashboard/site-health/:site_id/history`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const today = new Date().toISOString().slice(0, 10);
+    return HttpResponse.json({
+      site_id: String(params.site_id), site_code: 'T001', name: 'Mock site', region_id: 1,
+      history: [{ computed_date: today, score: 82, band: 'amber', factors: [], computed_at: new Date().toISOString() }],
+    });
+  }),
+  http.get(`${B}/dashboard/site-health/regions-trend`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const ids = (new URL(request.url).searchParams.get('ids') ?? '').split(',').map(Number).filter((n) => n > 0);
+    return HttpResponse.json({
+      regions: ids.map((id) => ({ region_id: id, region_name: 'Tripoli', region_name_ar: null, sites_total: 10, score: 82, band: 'amber', previous_score: 78, previous_band: 'amber', direction: 'up', delta: 4, computed_at: new Date().toISOString() })),
+      computed_at: new Date().toISOString(),
+    });
+  }),
+  http.get(`${B}/dashboard/project-health/trend`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    return HttpResponse.json({
+      project_key: 'project', score: 82, band: 'amber', bands: { green: 85, amber: 70 }, components: [],
+      previous_score: 78, previous_band: 'amber', direction: 'up', delta: 4,
+      computed_at: new Date().toISOString(), alert: { sent: false, reason: 'disabled' },
+    });
+  }),
+  http.get(`${B}/dashboard/project-health/history`, () => {
+    const g = guard(); if (g) return g;
+    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
+    const today = new Date().toISOString().slice(0, 10);
+    return HttpResponse.json({
+      project_key: 'project',
+      history: [{ computed_date: today, score: 82, band: 'amber', factors: [], computed_at: new Date().toISOString() }],
+    });
+  }),
   // 0.14.5 (OV-12): the site map, built from the synthetic mock sites with synthetic coordinates spread over the mapped country. The mock accounts see every region.
   // 0.15.16 (F13): the risk matrix, data quality, swap and relocation and decisions (synthetic figures)
   http.get(`${B}/dashboard/extras`, () => {

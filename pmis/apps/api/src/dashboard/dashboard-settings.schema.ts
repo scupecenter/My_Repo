@@ -37,3 +37,13 @@ export const healthBandsPutSchema = z
     amber: z.number().int().min(0).max(99),
   })
   .strict();
+
+/** PUT /settings/dashboard/health-alerts body (C5-10, migration 10541). The database checks the same rules again (threshold 1-100, stale days 1-30). */
+export const healthAlertsPutSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(1000),
+    enabled: z.boolean(),
+    threshold: z.number().int().min(1).max(100),
+    stale_days: z.number().int().min(1).max(30),
+  })
+  .strict();

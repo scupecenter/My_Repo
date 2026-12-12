@@ -30486,6 +30486,21 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        HealthAlertsInput: {
+            /** @description The alerts are on. */
+            enabled: boolean;
+            /** @description A move of at least this many points notifies (a band change always notifies). */
+            threshold: number;
+            /** @description After this many days the number shown is stale. */
+            stale_days: number;
+        };
+        /** @description C5-10 (migration 10541). The setting dashboard.health_alerts (off by default, threshold 10, stale after 7 days). */
+        HealthAlertSettings: components["schemas"]["HealthAlertsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         DashboardWarehouseStockTotals: {
             received: number;
             issued: number;
@@ -34856,6 +34871,128 @@ export interface components {
             }[];
             /** @description The portfolio rollup: the region scores of the same rollup, weighted by their sites. Null when no region has a score. */
             portfolio_score: number | null;
+            /** @description When the rollup figures were read. */
+            computed_at: string;
+        };
+        HealthScoreComponent: {
+            code: string;
+            name_en: string;
+            name_ar?: string | null;
+            weight: number;
+            value: number | null;
+            /** @description No data: left out and its weight redistributed. */
+            excluded: boolean;
+            contribution: number;
+            /** @description 0.12.7 (D16): the factor is not yet approved by the owner (every factor except D and I; setting dashboard.health_approved_factors). */
+            draft?: boolean;
+        };
+        SiteHealthTrend: {
+            site_id: string;
+            site_code: string;
+            name: string;
+            region_id: number | null;
+            score: number | null;
+            /** @enum {string|null} */
+            band: "green" | "amber" | "red" | null;
+            bands: {
+                /** @description Green from this score (setting `dashboard.health_bands`, default 85). */
+                green: number;
+                /** @description Amber from this score, red below (default 70). */
+                amber: number;
+            } | null;
+            components: components["schemas"]["HealthScoreComponent"][];
+            /** @description The score of the latest day before today, null when there is none. */
+            previous_score: number | null;
+            /** @enum {string|null} */
+            previous_band: "green" | "amber" | "red" | null;
+            /** @enum {string} */
+            direction: "up" | "down" | "flat" | "none";
+            delta: number | null;
+            /** @description When the rollup figures were read. */
+            computed_at: string;
+            alert: {
+                sent: boolean;
+                reason?: string;
+                recipients?: number;
+                notified?: number;
+            };
+        };
+        SiteHealthHistory: {
+            site_id: string;
+            site_code: string;
+            name: string;
+            region_id: number | null;
+            history: {
+                /** Format: date */
+                computed_date: string;
+                score: number;
+                /** @enum {string} */
+                band: "green" | "amber" | "red";
+                factors: components["schemas"]["HealthScoreComponent"][];
+                /** Format: date-time */
+                computed_at: string;
+            }[];
+        };
+        ProjectHealthTrend: {
+            project_key: string;
+            score: number | null;
+            /** @enum {string|null} */
+            band: "green" | "amber" | "red" | null;
+            bands: {
+                /** @description Green from this score (setting `dashboard.health_bands`, default 85). */
+                green: number;
+                /** @description Amber from this score, red below (default 70). */
+                amber: number;
+            } | null;
+            components: components["schemas"]["HealthScoreComponent"][];
+            /** @description The score of the latest day before today, null when there is none. */
+            previous_score: number | null;
+            /** @enum {string|null} */
+            previous_band: "green" | "amber" | "red" | null;
+            /** @enum {string} */
+            direction: "up" | "down" | "flat" | "none";
+            delta: number | null;
+            /** @description When the rollup figures were read. */
+            computed_at: string;
+            alert: {
+                sent: boolean;
+                reason?: string;
+                recipients?: number;
+                notified?: number;
+            };
+        };
+        ProjectHealthHistory: {
+            project_key: string;
+            history: {
+                /** Format: date */
+                computed_date: string;
+                score: number;
+                /** @enum {string} */
+                band: "green" | "amber" | "red";
+                factors: components["schemas"]["HealthScoreComponent"][];
+                /** Format: date-time */
+                computed_at: string;
+            }[];
+        };
+        RegionHealthTrend: {
+            region_id: components["schemas"]["RegionId"];
+            region_name: string | null;
+            region_name_ar?: string | null;
+            sites_total: number | null;
+            score: number | null;
+            /** @enum {string|null} */
+            band: "green" | "amber" | "red" | null;
+            previous_score: number | null;
+            /** @enum {string|null} */
+            previous_band: "green" | "amber" | "red" | null;
+            /** @enum {string} */
+            direction: "up" | "down" | "flat" | "none";
+            delta: number | null;
+            /** @description When the rollup figures were read. */
+            computed_at: string;
+        };
+        RegionHealthTrends: {
+            regions: components["schemas"]["RegionHealthTrend"][];
             /** @description When the rollup figures were read. */
             computed_at: string;
         };
@@ -56146,6 +56283,62 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getHealthAlerts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The alerts setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthAlertSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setHealthAlerts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["HealthAlertsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HealthAlertSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getCustomWidgets: {
         parameters: {
             query?: never;
@@ -66385,6 +66578,131 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DashboardHealthRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteHealthTrend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trend of the site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthTrend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getSiteHealthHistory: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history of the site. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteHealthHistory"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegionHealthTrends: {
+        parameters: {
+            query: {
+                ids: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trends of the regions. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RegionHealthTrends"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectHealthTrend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The trend of the project. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectHealthTrend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getProjectHealthHistory: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The history of the project. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectHealthHistory"];
                 };
             };
             401: components["responses"]["Unauthorized"];

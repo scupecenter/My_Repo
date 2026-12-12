@@ -130,6 +130,35 @@ export function useSetHealthBands() {
   });
 }
 
+/** C5-10: the health score change alerts. Kept in the setting dashboard.health_alerts. */
+export type HealthAlerts = S["HealthAlerts"];
+
+export const useHealthAlerts = () =>
+  useQuery({
+    queryKey: ["healthAlerts"],
+    queryFn: () => api.get<HealthAlerts>("/settings/dashboard/health-alerts"),
+    retry: false,
+  });
+
+export function useSetHealthAlerts() {
+  const qc = useQueryClient();
+  return useMutation<
+    HealthAlerts,
+    ApiError,
+    {
+      version: number;
+      body: { enabled: boolean; threshold: number; stale_days: number; reason: string };
+    }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/health-alerts", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["healthAlerts"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
 /** 0.15.432 (settings review gap 5): green and amber thresholds of the SPI, the progress against plan and the weekly velocity. Kept in the setting dashboard.progress_rag. */
 export type ProgressRag = S["ProgressRag"];
 export type ProgressRagInput = S["ProgressRagInput"];
