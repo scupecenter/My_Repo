@@ -7,7 +7,7 @@ import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
 /**
- * Switchable UI designs (owner decision 2026-11-19, migration 0130, contract 0.15.41): GET / PUT /settings/identity (the organization default design and whether users
+ * Switchable UI designs (recorded decision 2026-11-19, migration 0130, contract 0.15.41): GET / PUT /settings/identity (the organization default design and whether users
  * may choose their own, setting ui.identity) and the personal design `ui_brand` of PATCH /me/profile. GET /me and GET /me/profile carry the stored `ui_brand` and the
  * effective `brand`. The suite puts the setting back to the default at the end; no other suite reads it.
  */
@@ -306,7 +306,7 @@ describe('the personal design: PATCH /me/profile ui_brand', () => {
   });
 });
 
-/** 0241 (owner approval 2026-11-27, the improvement proposal items 1-3): the appearance profile `ui_prefs` and the organization appearance defaults. */
+/** 0241 (recorded approval 2026-11-27, the improvement proposal items 1-3): the appearance profile `ui_prefs` and the organization appearance defaults. */
 describe('the appearance profile: PATCH /me/profile ui_prefs and the identity defaults', () => {
   const patchPrefs = async (api: Api, ui_prefs: unknown) => api.call('patch', '/me/profile', { ui_prefs }, { 'If-Match': await profileTag(api) });
 
@@ -440,7 +440,7 @@ describe('the appearance profile: PATCH /me/profile ui_prefs and the identity de
   });
 });
 
-/** 0242 (owner approval 2026-11-27, the improvement proposal item 4): the personal sidebar `ui_prefs.sidebar`. */
+/** 0242 (recorded approval 2026-11-27, the improvement proposal item 4): the personal sidebar `ui_prefs.sidebar`. */
 describe('the personal sidebar: PATCH /me/profile ui_prefs.sidebar', () => {
   const patchPrefs = async (api: Api, ui_prefs: unknown) => api.call('patch', '/me/profile', { ui_prefs }, { 'If-Match': await profileTag(api) });
 

@@ -32,7 +32,7 @@ type Row = WideRow & { id: string; code: string; rowNo?: number | null };
 /**
  * The wide table of Site Master and its sub-menus (owner request 2026-11-22): the shared WideTable (components/WideTable.tsx) with the Master
  * columns of the menu in Master order (# and Site ID frozen, the open icon of the Site ID cell opens the site page) and this adapter for its cells.
- * Editing (owner decision 2026-11-22): a task-backed cell the API marks editable opens a typed inline editor; one edit changes only that site's cell,
+ * Editing (recorded decision 2026-11-22): a task-backed cell the API marks editable opens a typed inline editor; one edit changes only that site's cell,
  * through the same save path as the grid (the same rights, locks, gate rules and errors). Other cells stay plain, with the reason in a tooltip.
  */
 export function SitesWideTable({ pending, display, menu, rows, hasMore, loadingMore, onMore, loaded, filtered, onClear, sel, onEdit, busy, height, picked, onPick, onPickAll }: {

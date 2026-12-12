@@ -13,7 +13,7 @@ const SHARE_KEYS = ['ref_date', 'region_id', 'cluster_code', 'scenario', 'stream
 export const shareParamsOf = (sp: URLSearchParams): Record<string, string> =>
   Object.fromEntries(SHARE_KEYS.map((k) => [k, sp.get(k) ?? '']).filter(([, v]) => v !== ''));
 
-/** Create-a-link dialog on the dashboard toolbar (owner decision 2026-11-26 00:51): the link opens the same view, read-only, after the opener's own sign-in. */
+/** Create-a-link dialog on the dashboard toolbar (recorded decision 2026-11-26 00:51): the link opens the same view, read-only, after the opener's own sign-in. */
 export function ShareDashboardButton({ sp, inMenu = false }: { sp: URLSearchParams; inMenu?: boolean }) {
   const { t } = useTranslation();
   const toast = useToast();

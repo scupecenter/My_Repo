@@ -1,4 +1,4 @@
--- N/A "historical load: no source" (migration 0126, owner decision "Option 1" 2026-11-18, contract 0.15.38): in the historical Master load approved directly,
+-- N/A "historical load: no source" (migration 0126, recorded decision "Option 1" 2026-11-18, contract 0.15.38): in the historical Master load approved directly,
 -- a task with no date in the file is N/A only where a later task of the site is approved with a date. The rule, the restore and the catch-up are decided only by
 -- definer code: hns_* are internal (owner sham_definer, PUBLIC revoked, nothing granted to sham_app); the flag task_instances.historical_no_source is written
 -- only by hns_mark_site under its marker (guard hns_guard_task); the mark is an admin_overrides row (no right for sham_app), restored only through the

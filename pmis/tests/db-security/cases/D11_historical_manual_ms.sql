@@ -1,4 +1,4 @@
--- Site RFI of the historical load (migration 0129, owner decision "Option 2" 2026-11-19, contract 0.15.40): on a site of a historical Master load approved
+-- Site RFI of the historical load (migration 0129, recorded decision "Option 2" 2026-11-19, contract 0.15.40): on a site of a historical Master load approved
 -- directly, a manual milestone the site moved past is approved directly with its pre-filled date, as an admin override (kind historical_manual_ms_approved),
 -- and the historical path sends no per-task notice. The rule, the restore and the catch-up are decided only by definer code: hmm_* are internal (owner
 -- sham_definer, PUBLIC revoked, nothing granted to sham_app); the flags task_instances.historical_manual_ms / _at / _inferred are written only under the

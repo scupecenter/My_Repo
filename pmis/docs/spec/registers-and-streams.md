@@ -97,7 +97,7 @@ Source: owner-answers-2026-11-04.md "Site Master and streams". Stage numbers and
 | `DESIGN_ACQ` | Design & Acquisition / التصميم والاستحواذ | 1 | MS1 Site Release (V) | none | A1, A2, A3, A4, A5 |
 | `CW` | Civil Works / الأعمال المدنية | 2–4 | MS2 PRE-CW Completion (AW), MS3 CW Completion (BP), MS4 Site RFI (BZ) | G2 (W), G3 (AX), G4 (BQ) | B1–B7, B8–B11, B13, C1–C4 |
 | `TE` | Installation (TE) / التركيبات | 5–8 | MS5 TE Completion (CU), MS6 On-Air (DP), MS7 TE PAC (EL), MS8 KPI Acceptance (ES) | G5 (CA), G6 (CV), G7 (DQ), G8 (EM) | D1–D4, D4b, D5, D6, D7–D9, D10a, D10b, D10, D11–D16, F1, F2 (stage 8: Q39) |
-| `CLOSURE` | Handover & Closure / التسليم والإغلاق | 9–10 | MS9 HOTO (EY), MS10 Final Closure (FM) | G9 (ET), G10 (EZ) | D17, B14, B15, D18, Z1 (FAC holders: Q40). *(owner decision 2026-10-31)* HOTO (MS9, G9, D17) is owned by the TE Team Lead and shown in the TE view (§2.6); FAC stays with the stream holders until the O&M team is assigned (Q40); Z1 stays with the Project Manager. E1–E3 are no longer placed here: Dismantle is its own register outside the stream mapping (Q41, §3.16) |
+| `CLOSURE` | Handover & Closure / التسليم والإغلاق | 9–10 | MS9 HOTO (EY), MS10 Final Closure (FM) | G9 (ET), G10 (EZ) | D17, B14, B15, D18, Z1 (FAC holders: Q40). *(recorded decision 2026-10-31)* HOTO (MS9, G9, D17) is owned by the TE Team Lead and shown in the TE view (§2.6); FAC stays with the stream holders until the O&M team is assigned (Q40); Z1 stays with the Project Manager. E1–E3 are no longer placed here: Dismantle is its own register outside the stream mapping (Q41, §3.16) |
 
 Rules:
 - **SR-R1:** each stage belongs to exactly one stream in a workflow version. Changing the mapping is a light change, applied without migrating sites, because it changes the display only and not the gates (ASSUMPTION; owner-answers-2026-11-04.md "Milestones and phase gates are configurable": light vs structural). A gate is shown in the stream of the stage it opens (cat `stage_no` of the gate row).
@@ -114,6 +114,7 @@ Rules:
   - `Done`: the stream's last applicable milestone is achieved. CW ends at MS4, or at MS2 when RFI is N/A and CW is N/A. TE ends at MS8. CLOSURE ends at MS10.
   - `On Hold` and `Cancelled` from Overall Status (FZ) show as an overlay.
 - **SR-R4, the current step** is the first task of the stream that applies and is not approved, in catalogue order. Its state is one of Locked, Pending, Ongoing, Submitted, In review, Rejected (BP §03 "step states").
+- **SR-R5, editing in a sub-section** is limited to the stream's tasks. Fields of other streams appear read-only (identity, scope, the entry milestone of the previous stream). *(recorded decision 2026-10-31)* Data owned by another register is editable from the view as a write-through edit to that register (§2.7). A matrix holder edits only the tasks of the stages they hold (CLAUDE.md Matrix; MX-01).
 - **SR-R5, editing in a sub-section** is limited to the stream's tasks. Fields of other streams appear read-only (identity, scope, the entry milestone of the previous stream). *(owner decision 2026-10-31)* Data owned by another register is editable from the view as a write-through edit to that register (§2.7). A matrix holder edits only the tasks of the stages they hold (owner-answers-2026-11-04.md Matrix; MX-01).
 - **SR-R6, the stream filter** in the main Site Master view keeps the columns of the chosen streams, plus Identity, Scope and Status. With no filter, all Master column groups show in Master order (BP §07 "site grid").
 - **Entry milestone of the next stream:** the TE sub-section shows the Site RFI date (or Site Release where RFI is N/A) read-only as its start condition. G5 opens from it (Master CA; D-1 SLA start, owner-answers-2026-11-04.md).
@@ -250,7 +251,7 @@ In the grid the columns are grouped as in Master row 1. "Task" names the task (c
 | FK | Contractual Obligations Closure Date | calc | Readiness Q → Z1 |
 | FL, FM | Baseline, Milestone Final Closure | calc | Readiness U (Final Closure) |
 
-**Dismantle (Track E; outside the stream mapping, owner decision 2026-10-31, Q41)**
+**Dismantle (Track E; outside the stream mapping, recorded decision 2026-10-31, Q41)**
 The columns FN:FW are written from the Dismantle register and from the registers that hold the data (§3.16, §2.7). They are not entered in a stream sub-section.
 
 | Col | Field | Type | Task |
@@ -313,9 +314,9 @@ Source: `docs/plans/2026-10-31-dismantle-stream-views-documents.md` §2; owner-a
 - The **O&M view and an O&M role are built now**. O&M users are added later.
 - **FAC (responsibility, not display):** until the O&M team is assigned (`views.om_team_assigned` = false), CW FAC stays with the CW Team Lead and TE FAC with the TE Team Lead, who acts on TE FAC from the O&M tab (Q40). After the assignment, O&M acts on TE FAC. The matrix holders are not changed by the switch.
 - **Final Closure (Z1)** is always approved by the Project Manager (B2) and is shown in the O&M view.
-- The four-stream table in §2.2 stays the seed mapping of stages to streams and the Site Master filter (owner decision 2026-11-01, Q98). The three views are tabs beside it (contract 0.4.7 `view`, migration 0023 `workflow_views`): CW = stages 2-4 plus CW DLP (B14) and CW FAC (B15); TE = stages 5-9 through TE PAC, KPI acceptance and HOTO (TE FAC is not in TE); O&M = always everything after HOTO: TE DLP / TE FAC (D18) and Final Closure (Z1). O&M membership is fixed (migration 0030) and does not depend on `views.om_team_assigned`; that setting only decides who acts on TE FAC (Q102 final, owner decision 2026-11-01). Stage 1 (Design & Acquisition) shows only in the all-work view. Stream and view combine as an intersection. The Dashboard D67 blocks are unchanged.
+- The four-stream table in §2.2 stays the seed mapping of stages to streams and the Site Master filter (recorded decision 2026-11-01, Q98). The three views are tabs beside it (contract 0.4.7 `view`, migration 0023 `workflow_views`): CW = stages 2-4 plus CW DLP (B14) and CW FAC (B15); TE = stages 5-9 through TE PAC, KPI acceptance and HOTO (TE FAC is not in TE); O&M = always everything after HOTO: TE DLP / TE FAC (D18) and Final Closure (Z1). O&M membership is fixed (migration 0030) and does not depend on `views.om_team_assigned`; that setting only decides who acts on TE FAC (Q102 final, recorded decision 2026-11-01). Stage 1 (Design & Acquisition) shows only in the all-work view. Stream and view combine as an intersection. The Dashboard D67 blocks are unchanged.
 
-### 2.7 Source of truth and write-through editing (owner decision 2026-10-31, option 2)
+### 2.7 Source of truth and write-through editing (recorded decision 2026-10-31, option 2)
 Source: plan §4; Q73.
 - Each register (Procurement, Permits & HSE, Warehouse, Dismantle, GECOL, HLC, ...) is the source of truth for its data.
 - The work views (Site Master, CW, TE, O&M) **read** from the registers and show progress per site.
@@ -425,7 +426,7 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
   - Scope TE Installation feeds D2 (Team → Master CE).
   - Scopes CW Dismantle and TE Dismantle feed E2 (Q52).
   - Scopes STA and ST (the analysis provider) belong to B5. They are excluded from AJ, AK and AW.
-  - Scope HLC (owner decision 2026-11-02, migration 0042): the HLC purchase request. It holds PR No., PR date and HLC Approval Date (`hlc_approval_date`, scope HLC only) and feeds C3 (closed on the HLC approval date; the C-3 SLA runs from the PR date, start event `PR:HLC`). It is entered only by the HLC Fiber Team: scope HLC has its own Matrix row `procurement_hlc` (default L1 HLC Fiber Team, L2 CW Team Lead), and the database refuses any other writer; every other scope stays with the Procurement team's row.
+  - Scope HLC (recorded decision 2026-11-02, migration 0042): the HLC purchase request. It holds PR No., PR date and HLC Approval Date (`hlc_approval_date`, scope HLC only) and feeds C3 (closed on the HLC approval date; the C-3 SLA runs from the PR date, start event `PR:HLC`). It is entered only by the HLC Fiber Team: scope HLC has its own Matrix row `procurement_hlc` (default L1 HLC Fiber Team, L2 CW Team Lead), and the database refuses any other writer; every other scope stays with the Procurement team's row.
   - Several CW orders for one site: Q53. Who enters the GECOL PR: Q56 (the GECOL register; scope GECOL here is still refused as `wrong_register`).
   - It reads Contractors (J, K, the Check column) and Setting ScopeMatch.
 - **Fields:** B Site ID ref · C Site Name calc · D Scope list:ProcScope · E Delivery list:Delivery (Outsourced / In-House / TE Vendor) · F PR No. text · G PR Date date · H PO / WO No. text · I PO / WO Date date · J Contractor party · K Team ref:Team · L Order Status list:ProcStatus · M Remark text · N PR→PO (wd) calc · O Check calc.
@@ -436,7 +437,7 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
   - In-House with a PR; Outsourced PO without a PR; PO before PR.
   - Unknown contractor; unknown team; team of another contractor; team specialization against ScopeMatch (D37: CW scopes and GECOL need CW; TE Installation needs TE; TE Dismantle accepts TE or CW).
   - ProcScope "TE Installation" has PR / PO / WO = No (Setting CG10): the PR and PO fields stay empty for it (ASSUMPTION from the list column).
-- **Field assignments (owner decisions 2026-11-07, Q495–Q512, Q504: no separate assignments register; plan `docs/plans/2026-11-07-assignments-fleet-advances.md` §3).** The Procurement record is the assignment, for companies (PO/WO) and for internal teams (internal work order, B2 slot, Q503).
+- **Field assignments (recorded decisions 2026-11-07, Q495–Q512, Q504: no separate assignments register; plan `docs/plans/2026-11-07-assignments-fleet-advances.md` §3).** The Procurement record is the assignment, for companies (PO/WO) and for internal teams (internal work order, B2 slot, Q503).
   - **New `ProcScope` values** (data in the list catalogue): `Survey`, `Acquisition Visit`, `Inspection`, `Maintenance`, `Emergency` (Q505). For these scopes delivery is In-House and there is no PR; the existing "In-House with a PR" rule already refuses a PR.
   - **New fields in the "Assignment" section.** They have **no Master column**; the PR-PO export keeps its 15 columns and is unchanged.
     - `members`: list of `{user_id, member_role: supervisor | executor, is_lead}` (Q496); at least one member when the record is used for field work; members are active users.
@@ -484,7 +485,7 @@ Template IDs follow the existing `TPL-*` codes (`rules.md` §10). New codes are 
 - **Key:** Site ID. **One row per site with AD = Yes** (Guide row 16; Status needs exactly one row, `HLC!L`).
 - **Owner decision 2026-11-02 (migration 0042):** the HLC register holds the execution only, linked to the approved scope-HLC Procurement record (the HLC purchase request, §3.3). E Request No. and F Request Date are no longer entered here; old values stay readable (legacy) and are not copied into Procurement (Q139). New fields: Link Received (handover from HLC) and In Service (operation). The link (`pr_no`, `hlc_approval_date`, `procurement_record_id`) is filled by the system. C4 closes on the in-service date. Blocking: TX Link Tested not before Installation, In Service not before TX Link Tested; every other order is a reviewer warning (Q96).
 - **Links:**
-  - C3 uses F Request Date (SLA C-4 start, SLA CU). C4 uses J Installation Date (C-4 end, SLA CV; Status Done) and K TX Link Tested Date (RFI condition, Master BZ). See Q54. *(Superseded by the owner decision above: C3 closes from Procurement scope HLC, C4 on the in-service date; the C-4 SLA end stays the installation date, Q136.)*
+  - C3 uses F Request Date (SLA C-4 start, SLA CU). C4 uses J Installation Date (C-4 end, SLA CV; Status Done) and K TX Link Tested Date (RFI condition, Master BZ). See Q54. *(Superseded by the recorded decision above: C3 closes from Procurement scope HLC, C4 on the in-service date; the C-4 SLA end stays the installation date, Q136.)*
   - L Status → Master BX. Project Status 4.6.
   - It reads Master AD.
 - **Fields:** B Site ID ref · C, D Site Name, Region calc · E HLC Request No. text · F Request Date date · G Fiber Uplink (Exchange / Post) text (D52) · H Fiber Status list:FiberStatus · I Internal Fiber Team ref:Team · J Installation Date date · K TX Link Tested Date date · L Status calc · M Remark text.
@@ -654,7 +655,7 @@ Three record kinds, with one matrix row "Warehouse" (owner-answers-2026-11-04.md
 
 ### 3.16 Dismantle (`dismantle`) — Master FN:FW and DH; own matrix row (B11)
 Owner decision 2026-10-31 (plan §1), amends the earlier one-row layout. Dismantle is its own register with **two parts: CW Dismantle and TE Dismantle**. It stays outside the stream mapping (Q41).
-- **Key:** Site ID + part (CW or TE). *(owner decision 2026-10-31)* Each site has up to one CW part and one TE part. The Master keeps one row per site (FN:FW), so Workspace writes the two parts to the CW and TE column groups.
+- **Key:** Site ID + part (CW or TE). *(recorded decision 2026-10-31)* Each site has up to one CW part and one TE part. The Master keeps one row per site (FN:FW), so Workspace writes the two parts to the CW and TE column groups.
 - **Flow** (each part runs these 8 steps; data that belongs to another register stays there, §2.7):
 
 | Step | Data | Source of truth |
@@ -668,12 +669,12 @@ Owner decision 2026-10-31 (plan §1), amends the earlier one-row layout. Dismant
 | 7. Supervision and work | supervising engineer, start and end dates, other work data | Dismantle register (FP:FQ, FU:FV) |
 | 8. Close | CW part: signed **CW RN** (civil and tower materials). TE part: signed **TE RN** (equipment) | Warehouse register; the RN record closes its part (FR / FW) |
 
-- **Rules** (owner decision 2026-10-31):
+- **Rules** (recorded decision 2026-10-31):
   - The RFD must exist before any later step.
   - A part closes only when its RN is received in the Warehouse register with a signed scan.
-  - *(owner decisions 2026-11-01, Q101)* The work start date must be on or after the RFD date (422 `start_before_rfd`). Once a part is closed (its approved, current version has `closed` = true) no new version of that part can be created (422 `part_closed`). Both are enforced in the database (migration 0022, trigger `dismantle_rules`).
-  - *(owner decision 2026-11-01, Q101)* Until the Warehouse register exists, a part closes with the `closed` flag plus `closing_rn_ref`. **Planned follow-up, not built:** when the Warehouse register is built, `closed` and `closing_rn_ref` are replaced by a link to the real RN record.
-  - *(owner decision 2026-11-01, Q101)* The dismantle reason list (Swap, Relocation, Cancellation, Other) is accepted as the seed and stays admin-editable.
+  - *(recorded decisions 2026-11-01, Q101)* The work start date must be on or after the RFD date (422 `start_before_rfd`). Once a part is closed (its approved, current version has `closed` = true) no new version of that part can be created (422 `part_closed`). Both are enforced in the database (migration 0022, trigger `dismantle_rules`).
+  - *(recorded decision 2026-11-01, Q101)* Until the Warehouse register exists, a part closes with the `closed` flag plus `closing_rn_ref`. **Planned follow-up, not built:** when the Warehouse register is built, `closed` and `closing_rn_ref` are replaced by a link to the real RN record.
+  - *(recorded decision 2026-11-01, Q101)* The dismantle reason list (Swap, Relocation, Cancellation, Other) is accepted as the seed and stays admin-editable.
   - `ProcurementRecord.scope` must accept the Dismantle scopes "CW Dismantle" and "TE Dismantle". It is documented today as CW or TE only (contract). This is a request to tech-lead.
 - **Links:**
   - E1 (FN, FS RFD) → E2 (FO / FT contractor, FP / FU planned, FQ / FV actual; SLA S-5 Cold Swap from DP to FV, Master DH) → E3 (FR / FW RN date; WH CW RN / TE RN; Q50).
@@ -711,6 +712,8 @@ Owner decision 2026-10-31 (plan §1), amends the earlier one-row layout. Dismant
 | Car Dispatcher | 0 (vehicles); N bookings per Procurement record | MOB-1, MOB-2, MOB-5 readiness only (no gate, no milestone) |
 | Financial Advances | N advances per Procurement record | MOB-1, MOB-2, MOB-5 readiness only (no gate, no milestone) |
 
+### 3.19 Document section (recorded decision 2026-10-31)
+Source: plan §3; CLAUDE.md "Document Library"; `stories-document-library-and-uploads.md`; ADR 0008.
 ### 3.19 Document section (owner decision 2026-10-31)
 Source: plan §3; owner-answers-2026-11-04.md "Document Library"; `stories-document-library-and-uploads.md`; ADR 0008.
 - One document section is the **single place for every upload**. It is fully configurable from settings, with no fixed values in code.
@@ -718,7 +721,7 @@ Source: plan §3; owner-answers-2026-11-04.md "Document Library"; `stories-docum
 - Allowed formats per type are **decided later** with the owner. Keep the options open (Q100).
 - ADR 0008 checks formats by magic bytes. Its allow-list needs entries for the e-mail formats. The spec exists; the build is not verified (plan §3).
 
-### 3.20 Car Dispatcher (`car_dispatcher`): حجز وتوزيع السيارات (owner decisions 2026-11-07, Q498–Q501, Q507, Q510)
+### 3.20 Car Dispatcher (`car_dispatcher`): حجز وتوزيع السيارات (recorded decisions 2026-11-07, Q498–Q501, Q507, Q510)
 Source: plan `docs/plans/2026-11-07-assignments-fleet-advances.md` §4.1 and §5. No Master sheet and no Master column; **not in the Master-format export** (Q512): it has its own Export button, and the export dialog does not list it as a Master part. It has nothing to do with the Warehouse DN/RN dispatch.
 - **Menu:** Registers & Logs, two entry ways (manual and approved template), L1/L2, own matrix row `car_dispatcher` (holders empty in seed; plain role "Fleet Dispatcher" seeded), custom fields, Export. Not site-scoped.
 - **Record type `vehicle` (fleet master):** `plate_no` (unique) · `vehicle_type` · `model` · `home_region` (Q510) · `driver_user_id` or `driver_name` (staff-registry employee when there is one, else free text, Q510) · `permit_expiry` · `insurance_expiry` · `inspection_date` · `vehicle_status` (`available`, `under_maintenance`, `out_of_service`). Derived `bookable` = active status and permit and insurance not expired.
@@ -730,7 +733,7 @@ Source: plan `docs/plans/2026-11-07-assignments-fleet-advances.md` §4.1 and §5
   3. Extension (Q501): an "extend" action creates a child booking through L1/L2; the parent keeps its history. A new request is the other choice.
 - **Validation:** an unbookable vehicle is refused; overlapping reservation of a vehicle is refused (409 `vehicle_already_reserved`); `plate_no` unique.
 
-### 3.21 Financial Advances (`financial_advances`): العهد المالية (owner decisions 2026-11-07, Q497, Q500–Q502, Q508, Q509, Q511, Q512)
+### 3.21 Financial Advances (`financial_advances`): العهد المالية (recorded decisions 2026-11-07, Q497, Q500–Q502, Q508, Q509, Q511, Q512)
 Source: plan §4.2 and §5. No Master sheet and no Master column; **not in the Master-format export** (Q512); own Export button. Advances are field-work custody only, not project accounting.
 - **Menu:** Registers & Logs, two entry ways, L1/L2, own matrix row `financial_advances` (holders empty in seed; plain role "Finance Officer" seeded), custom fields, Export. Site-scoped through the Procurement record. Currency LYD only (Q511).
 - **Record type `advance`:** `procurement_record_id` (required) · `advance_scope` (`individual` | `group`, Q497) · `custodian_user_id` · `beneficiaries` (group only) · `advance_kind` (catalogue `ADVANCE_KIND`) · `requested_amount` · `approved_amount` · `disbursed_amount` · `disbursed_date` · `payment_method` · `payment_ref` · payment-proof document slot · `period_from` · `period_to` · `parent_advance_id` (top-up or extension, Q501) · `advance_state` (`requested`, `approved_for_disbursement`, `disbursed`, `settlement_in_progress`, `settled`, `closed`, `cancelled`). The daily allowance is typed by hand (Q509).
@@ -1204,7 +1207,7 @@ Gaps found while tracing (each one is a question):
 
 ## 6. Notes for other agents (outside `docs/spec/`)
 - The contract enum `RegisterKey` (contracts/openapi.yaml) has no `rf_design` and no `acquisition`, which became registers on 2026-10-29. It uses `readiness_handover`, while the seed module key is `readiness`. This is for tech-lead.
-- The seed still attaches E1–E3 to stage 10. *(owner decision 2026-10-31)* Dismantle is outside the stream mapping (Q41), so the seed placement must change (tech-lead).
+- The seed still attaches E1–E3 to stage 10. *(recorded decision 2026-10-31)* Dismantle is outside the stream mapping (Q41), so the seed placement must change (tech-lead).
 - `ProcurementRecord.scope` must accept "CW Dismantle" and "TE Dismantle" (§3.16). The Dismantle table, the O&M role, the handover engineer field and write-through edits are not in the schema or the contract yet.
 - ADR 0008 checks formats by magic bytes; its allow-list needs entries for the e-mail formats of §3.19 (.eml, .msg, .html/.htm, .mht/.mhtml).
 - No stream entity exists in the seed or the contract yet. The stream mapping needs a table versioned with `workflow_definitions` (SR-R1).

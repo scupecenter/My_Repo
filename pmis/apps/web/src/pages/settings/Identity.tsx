@@ -73,7 +73,7 @@ export function BrandPreview({ brand }: { brand: Brand }) {
 }
 
 /**
- * Settings, Identity & themes (owner decision 2026-11-19, migration 0130, contract 0.15.41): the organization default design and whether users may choose their own.
+ * Settings, Identity & themes (recorded decision 2026-11-19, migration 0130, contract 0.15.41): the organization default design and whether users may choose their own.
  * Every signed-in user sees it; a System Admin or a delegate of settings edit for all regions changes it with a reason and a step-up (audited). The light/dark
  * theme stays a separate choice of each user, and the status colours never change with the design.
  */

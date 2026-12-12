@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { superDbPstd } from './helpers';
 
 /**
- * Migration 0547 (0.15.269, owner decision 2026-11-27): the B11 split. Draft workflow v2 carries B12 (Internal AC/DC) and B16 (Site internal fiber)
+ * Migration 0547 (0.15.269, recorded decision 2026-11-27): the B11 split. Draft workflow v2 carries B12 (Internal AC/DC) and B16 (Site internal fiber)
  * after B9 like B11, feeding MS3, with the B11 SLA; B9/B11/B12/B16 apply to every site; GECOL/HLC rules unchanged; the draft v2 weight set reads
  * 4.3 = [B11,B12] and 4.5 = [B11,B16] while published v1 keeps B11 only; the site migration carries an approved B11 into B12/B16 approvals with
  * the B11 date and leaves B12/B16 open when B11 is in progress.

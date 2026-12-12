@@ -1,7 +1,7 @@
 # Workspace — مراجعة الأسئلة والإجابات المقترحة
 
+> **Status (2026-11-04): approved by the product owner as decisions.** The owner confirmed in the session that every answer below is an recorded decision (the preface's "advisory" wording is superseded). Where an answer depends on data not yet provided, the current default stays until the data arrives. Implementation plan: `docs/plans/2026-11-04-owner-answers-gap.md`.
 Status (checked against main 2026-12-04): a requirements or decisions record (rules, stories, questions, answers). It has no single piece of code to check; the code and the tests are the current truth.
-
 > **Status (2026-11-04): approved by the product owner as decisions.** The owner confirmed in the session that every answer below is an owner decision (the preface's "advisory" wording is superseded). Where an answer depends on data not yet provided, the current default stays until the data arrives. Implementation plan: `docs/plans/2026-11-04-owner-answers-gap.md`.
 
 

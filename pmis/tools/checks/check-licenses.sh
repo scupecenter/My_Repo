@@ -3,7 +3,7 @@
 # Needs `npm ci --ignore-scripts --omit=dev` to have run in apps/api and apps/web. Fails on any license that is not on the allowlist.
 # The packages of this repository carry no license field on purpose (see LICENSE) and are excluded by name.
 # Reviewed exceptions: buffers@0.1.1 declares no license in its package (it is pulled in by exceljs); see THIRD_PARTY_NOTICES.md.
-# @img/sharp-libvips-* (LGPL-3.0-or-later, the image engine under `sharp`, owner decision D63): the exact platform builds of one version, used unmodified as a dynamically linked library.
+# @img/sharp-libvips-* (LGPL-3.0-or-later, the image engine under `sharp`, recorded decision D63): the exact platform builds of one version, used unmodified as a dynamically linked library.
 # duck@0.1.12 declares the license "BSD" without a clause count; its LICENSE file is the 2-clause BSD text (pulled in by mammoth > lop, API only).
 # web-push@4.0.0 is MPL-2.0 (file-level copyleft); reviewed exception, used unmodified as a dependency, API only (web push, D65).
 # BlueOak-1.0.0: permissive model license (Blue Oak Council, rated same class as MIT/ISC); the glob/minimatch family moved to it (minimatch 11, @isaacs/nonrecursive-glob-match). Owner approved 2026-12-08.

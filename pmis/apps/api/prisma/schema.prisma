@@ -315,7 +315,7 @@ model Region {
   @@map("regions")
 }
 
-// Fully admin-defined and flat: no main/sub-role split (owner decision 2026-10-29, migration 0016 dropped parent_role_id). Never deleted while assigned (FK + trigger).
+// Fully admin-defined and flat: no main/sub-role split (recorded decision 2026-10-29, migration 0016 dropped parent_role_id). Never deleted while assigned (FK + trigger).
 model Role {
   id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code                   String   @unique
@@ -804,7 +804,7 @@ model StageDefinition {
   @@map("stage_definitions")
 }
 
-// A stream groups stages for the Site Register sub-sections (owner decision 2026-10-29). Versioned with the workflow definition.
+// A stream groups stages for the Site Register sub-sections (recorded decision 2026-10-29). Versioned with the workflow definition.
 model WorkflowStream {
   workflow_id String  @db.Uuid
   code        String
@@ -820,7 +820,7 @@ model WorkflowStream {
   @@map("workflow_streams")
 }
 
-// A view groups tasks for the CW / TE / O&M tabs of the Site Register (owner decision 2026-10-31, Q98; migration 0023). Versioned with the workflow definition.
+// A view groups tasks for the CW / TE / O&M tabs of the Site Register (recorded decision 2026-10-31, Q98; migration 0023). Versioned with the workflow definition.
 model WorkflowView {
   workflow_id String  @db.Uuid
   code        String

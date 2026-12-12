@@ -1,5 +1,6 @@
 # ADR 0017: Companies page
 
+- Status: Accepted, 2026-11-28 (recorded decision). The build is in progress.
 - Status: Accepted, 2026-11-28 (owner decision). The build is in progress.
 - Update 2026-12-04 (checked against main): the Companies page is built: `/companies` and `/companies/:id` (`CompanyPage`) exist in the web app. "The build is in progress" above is out of date.
 - Related: the contractors register, ADR 0016 (Report Center), `docs/reference/relations-map.md`.

@@ -11,7 +11,7 @@ import { SITE_ENTRY_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0126 (owner decision "Option 1", 2026-11-18): in the historical Master load approved directly, a task with no date in the owner's file is N/A
+ * Migration 0126 (recorded decision "Option 1", 2026-11-18): in the historical Master load approved directly, a task with no date in the owner's file is N/A
  * "historical load: no source" when the site moved past it (a transitive successor in the workflow is approved with an actual date); never a date invented.
  * The milestones then complete by their normal rule and the current stage follows. A site that did not move on keeps the task open; a task in review is
  * never touched; a live site is never touched; the mark is an admin override that the existing revert door restores; a re-apply whose file dates the task

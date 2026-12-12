@@ -1,5 +1,5 @@
 /**
- * Thumbnail maker of the Media gallery (owner decision GAL-1). `sharp` is loaded on first use, so a server where it cannot load still runs: the
+ * Thumbnail maker of the Media gallery (recorded decision GAL-1). `sharp` is loaded on first use, so a server where it cannot load still runs: the
  * gallery then shows type icons instead of thumbnails and says so in Settings (thumbnails_unavailable).
  */
 export type ThumbFormat = 'webp' | 'jpeg';

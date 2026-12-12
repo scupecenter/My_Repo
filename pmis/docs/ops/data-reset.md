@@ -658,7 +658,7 @@ After a reset of the sites part, the owner's Master cannot be applied as it was 
 - **Quarantine retention.** Project documents are kept for the life of the project plus 10 years (non-functional requirements). The quarantine
   directory and the two backups should be kept (in the encrypted backup store) until the owner decides; the script never deletes them.
 - **Backup encryption.** `pre-reset-*.dump` and the tar are written root-only (0600) but not encrypted; copy them to the encrypted backup store.
-- **Absences and the staff registry** stay in "everything"; since 0152 the optional `staff` part empties both (owner decision 2026-11-24).
+- **Absences and the staff registry** stay in "everything"; since 0152 the optional `staff` part empties both (recorded decision 2026-11-24).
 - **Contractors.** The Contractors register (companies, teams, contracts) is master data and has no part: no scope deletes it. If the owner wants it
   selectable, its part must also decide the companies (`external_parties`) its approval wrote.
 - **mail_outbox** stays a log in every scope, also with the `notifications` part (queued mails of deleted notifications may still be sent).

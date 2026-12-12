@@ -3534,7 +3534,7 @@ export interface paths {
         /**
          * Submit for review (level 1 done)
          * @description Refused with 422 `mandatory_slots_missing` or `mandatory_fields_missing` (listing them). Freezes `levels_required`.
-         *     CW PAC (B13) and CW FAC (B15) are refused with 422 `open_snags` (with `count` and `scope: CW`) while any open CW snag exists on the site; TE PAC (D16) and TE FAC (D18) likewise for open TE snags (owner decision 2026-10-29). The same check applies to review and approve.
+         *     CW PAC (B13) and CW FAC (B15) are refused with 422 `open_snags` (with `count` and `scope: CW`) while any open CW snag exists on the site; TE PAC (D16) and TE FAC (D18) likewise for open TE snags (recorded decision 2026-10-29). The same check applies to review and approve.
          *     Self-skip may carry the task further (`skipped_levels` in the result). If the chain reaches final approval, step-up is required.
          */
         post: operations["submitTask"];
@@ -4356,7 +4356,7 @@ export interface paths {
         /**
          * Responsibility Matrix for a workflow version, with self-skip preview
          * @description One row per workflow stage (`kind` stage), one per register and one for Dismantle (decision B11; `kind` register or
-         *     dismantle, `code` is the register key). Every row has exactly two levels (owner decision 2026-11-01): L1 Data Entry
+         *     dismantle, `code` is the register key). Every row has exactly two levels (recorded decision 2026-11-01): L1 Data Entry
          *     (cell level 1) and L2 Data Reviewer & Approver (cell level 3); `approval_levels` is always 2 and `used_levels` is always
          *     [1, 3]. Cell level 2 is a leftover of the old 3-level model, kept only for tasks and records already submitted on a
          *     3-level snapshot (`used = false`). A cell holds users, roles and groups, shown with names and employee IDs, and a rule (`any_one` or
@@ -4445,7 +4445,7 @@ export interface paths {
         get: operations["getWorkflowVersion"];
         /**
          * Replace the structure of a draft (add, remove, reorder milestones and gates; move tasks)
-         * @description Migration 0094 (owner decisions 2026-11-13). Only for `status = draft` (409 `invalid_transition` otherwise). Needs `workflow_versions.edit` for all regions (403), a reason, `If-Match`
+         * @description Migration 0094 (recorded decisions 2026-11-13). Only for `status = draft` (409 `invalid_transition` otherwise). Needs `workflow_versions.edit` for all regions (403), a reason, `If-Match`
          *     and a step-up. Field errors are 422 on `/milestones/{i}/...`, `/gates/{i}/...` or `/task_moves` (`missing`, `has_active_tasks`, `duplicate`, `invalid`, `inactive`, `unknown`).
          *     Codes are never reused. The structural freeze (B9) is off unless an admin set a window; the publish checks it.
          */
@@ -8242,7 +8242,7 @@ export interface paths {
         put?: never;
         /**
          * Upload the TPL-HOLIDAYS template (applied at once)
-         * @description Seed file: `db/seed/holidays-2026-2027.csv` (loaded by the seed script). The upload accepts the approved xlsx template `TPL-HOLIDAYS` only (ADR 0011, owner decision); a CSV or any other file is 422 `template_rejected` (`reason` `not_xlsx`, `macros_not_allowed`, `tpl_missing`, `wrong_template`, `outdated_version`, `checksum_mismatch`, `size_or_rows_exceeded`), written to the System Log. Needs a `reason` (0.2.6), like every other holiday change; it is written to the audit row of each holiday the file adds. A missing or too short reason is 422 `validation_failed`.
+         * @description Seed file: `db/seed/holidays-2026-2027.csv` (loaded by the seed script). The upload accepts the approved xlsx template `TPL-HOLIDAYS` only (ADR 0011, recorded decision); a CSV or any other file is 422 `template_rejected` (`reason` `not_xlsx`, `macros_not_allowed`, `tpl_missing`, `wrong_template`, `outdated_version`, `checksum_mismatch`, `size_or_rows_exceeded`), written to the System Log. Needs a `reason` (0.2.6), like every other holiday change; it is written to the audit row of each holiday the file adds. A missing or too short reason is 422 `validation_failed`.
          *     0.15.61 (migration 0145): System Admin or a delegate of `calendars` edit for all regions (checked in the database). The file is applied at once, not sent to L2 (holidays are configuration): `status` `applied`, `counts.create` (added) and `counts.unchanged` (a date the calendar already holds with the same values), `affected_open_tasks`. One bad row refuses the whole file: 422 `validation_failed` with `errors[]` per line (`path` `/rows/<line>/<field>`, codes `required`, `invalid`, `out_of_range`, `too_long`, `duplicate_in_file`, and `duplicate` for a date the calendar holds with other values; setting `calendar.holiday_import_existing` = `skip` leaves those dates as they are instead, Q602). The SLA due dates of open tasks are recalculated once; closed tasks keep their values. Audited per holiday (`holiday_create` with the import id) and per file (`holidays_import`).
          */
         post: operations["importHolidays"];
@@ -11762,7 +11762,7 @@ export interface paths {
         };
         /**
          * The dashboard settings, targets, KPI thresholds and cards per tab (0.15.24)
-         * @description 0.15.24 (F20, owner decisions 2026-11-15). Global settings of the dashboard, kept in the settings table as `dashboard.settings`. `targets`:
+         * @description 0.15.24 (F20, recorded decisions 2026-11-15). Global settings of the dashboard, kept in the settings table as `dashboard.settings`. `targets`:
          *     sites per batch and the monthly On-Air target (null = no target). `thresholds`: green and amber for each KPI of `catalogue.kpis`. `tabs`: for each tab
          *     (PMO, CW, TE) the card codes in display order and the codes it hides; a card in `catalogue.cards` that no list names is shown at the end. The per-user
          *     layout and the saved filter sets stay in the browser. The health index bands stay in `dashboard.health_bands` (no duplicate setting).
@@ -14364,7 +14364,7 @@ export interface paths {
          *     **Big New sites batches (0.14.4):** an `approve` of more rows than the setting `imports.async_rows` (default 50) answers 202 after the checks (grid right, L2 of the Matrix row in a region of the rows, the note of a return, the step-up: 401 and nothing queued); the batch is `processing` and the sites are created in chunks of 25 in the background, each committed on its own, with the same audit rows and notices as the 200 answer. Any decision or discard while it runs answers 409 `batch_processing`. A return of a New sites batch is always answered at once.
          *     **Big register and stream batches (0.14.6):** an `approve`, a `review` or a `reject` of more rows than the threshold answers 202 after the checks (the grid right, the authority of the person on at least one row: 403 `not_eligible_holder`, the notes of a return: 422, the step-up of an approval: 401; nothing queued); the rows are decided in chunks (register 50, stream 25) with the same transitions, audit rows and notice as the 200 answer, and the rights are derived again for every chunk (a row the person may no longer decide is counted in `progress.failed`). A `discard` is always answered at once.
          *     Rows held `pending_previous_approval` have no record yet: "approve all" does not touch them and lists them in `outcome.held`; a `reject` takes them back. A row that cannot be decided (not the holder of L2, the record is not at that level) is listed in `outcome.failed`; when no row could be decided because the caller is not allowed, the answer is 403.
-         *     **Admin approve as is (0087, owner decision 2026-11-12):** `action=admin_approve` is a final approval of the whole batch (`scope=all` only, 422 otherwise) by a System Admin (403 `action_forbidden` for anyone else) that bypasses the check of the L2 holders. It needs a reason in `note` (at least 3 characters, 422) and a valid step-up (401 `step_up_required`). Every open row of a stream batch that has a task is approved with what it has: a row that lacks an actual date or another required value is approved too and flagged `incomplete` (its gaps stay visible in `site_data_gaps`). Each approved task is flagged `admin_override` and audited per row with the reason; KPIs treat it like any other override (flagged and excluded). The count of the flagged rows is `outcome.incomplete`, and `counts.admin_approved` / `counts.incomplete` of the batch. A batch with more rows than `imports.async_rows` is run in the background (202), the same way as the other decisions.
+         *     **Admin approve as is (0087, recorded decision 2026-11-12):** `action=admin_approve` is a final approval of the whole batch (`scope=all` only, 422 otherwise) by a System Admin (403 `action_forbidden` for anyone else) that bypasses the check of the L2 holders. It needs a reason in `note` (at least 3 characters, 422) and a valid step-up (401 `step_up_required`). Every open row of a stream batch that has a task is approved with what it has: a row that lacks an actual date or another required value is approved too and flagged `incomplete` (its gaps stay visible in `site_data_gaps`). Each approved task is flagged `admin_override` and audited per row with the reason; KPIs treat it like any other override (flagged and excluded). The count of the flagged rows is `outcome.incomplete`, and `counts.admin_approved` / `counts.incomplete` of the batch. A batch with more rows than `imports.async_rows` is run in the background (202), the same way as the other decisions.
          */
         post: operations["decideImportBatch"];
         delete?: never;
@@ -14547,6 +14547,10 @@ export interface paths {
          *     **Big applies (0.14.6):** the staging is done in the request; a staged batch with more rows to send than `imports.async_rows` (default 50) is sent in the background by the same admin (the checks of a send are made first; the step-up verified now counts for the whole run), and the answer is 202 with the run `applied`, the batch marked `queued` in `outcome.batches` and the run's `progress`. The batches are sent one after the other in chunks of 25 rows, each committed on its own; each batch shows `processing` until its run ends, then its usual status. As before, the Master import apply does not synchronise the conditional documents of the tasks. A smaller apply answers 200 as before.
          *     **0.15.3:** a run still compared in the background (`staging`) answers 409 `upload_processing`; a run whose comparison failed (`failed`) answers 409 `invalid_transition`. Measured with 470 synthetic sites the staging of the apply now takes about 6 s (87 s before) and stays in the request.
          *     **0.15.5:** a file with more sites than `imports.async_rows` is applied in the background after the same checks: 202 with the run `applying` (see `applying`), then `applied` with its `outcome` (or `previewed` again with `applying.error` when the background apply was refused). A second apply meanwhile answers 409 `upload_processing`. Measured with 470 synthetic sites with every task, a historical apply: 405 s in the request before, 32 ms for the request and about 70 s in the background now.
+         *     **0.15.11:** `historical_load.approve_directly` (recorded decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
+         *     **0.15.11:** `historical_load.registers` (recorded decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
+         *     **0.15.36:** `historical_load.reapply` (recorded decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
+         *     **0.15.73:** `create_sites` (owner request 2026-11-25) first creates the sites of the file that are not in Sham PMIS, by the path of an approved New sites row (a System Admin, or the holder of both L1 and L2 of the Matrix row `site_creation`; 403 `action_forbidden` otherwise; see `MasterImportRun.create_sites_offer`), then enters their task columns and register sheets. Existing Site IDs are never touched. The result is in `outcome.create_sites`; in the background the creation is the first phase of `applying`.
          *     **0.15.11:** `historical_load.approve_directly` (owner decision 2026-11-12) approves every submitted task of the historical load at once as an admin override (no L2 step); the batches and their rows read approved; it applies the same way in the background and in a chunked send.
          *     **0.15.11:** `historical_load.registers` (owner decision 2026-11-12) also loads the register sheets of the run's stored file (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) as register batches of the same group, after the Master batches; with `approve_directly` their rows are approved at once too. Personal columns are never read. 409 `invalid_transition` when the original file is not stored or does not match the run.
          *     **0.15.36:** `historical_load.reapply` (owner decision 2026-11-17) applies again a file another run already applied, with `approve_directly` only: the open Master import batches of earlier historical loads and of the same file are discarded first (audited per batch, their unsent rows never applied), then the file is loaded and approved directly. Without it, the 409 of a file already applied carries `already_applied` and `applied_run_id`.
@@ -17172,7 +17176,7 @@ export interface paths {
         };
         /**
          * The follow-up sections of the dashboard (0.15.106)
-         * @description The sections that follow the operations beyond F13 (owner approval 2026-11-26, dashboard proposals). Read only; not audited (a read, like `GET /dashboard`).
+         * @description The sections that follow the operations beyond F13 (recorded approval 2026-11-26, dashboard proposals). Read only; not audited (a read, like `GET /dashboard`).
          *     **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden otherwise") and the tab rule of 0.15.80 applies as in `GET /dashboard/extras`.
          *     The caller's `dashboard.view` regions limit every section. A part whose module the caller may not see answers `available: false` with null figures.
          *     **Section `procurement`** (item 1, migration 0190): the orders need `procurement.view`, the materials `warehouse.view`.
@@ -17487,7 +17491,7 @@ export interface paths {
         /**
          * The F13 sections of the dashboard in one read (0.15.18)
          * @description 0.15.45: `filter` (a `FilterTree`, screen `dashboard`) narrows the site-based sections like `cluster_code` and `scenario` (not the risk matrix, the decisions or the register-based counters).
-         *     The sections added to the dashboard with the three tabs (F13 of the features build plan; owner decisions 2026-11-15): the 5x5 risk matrix with the top open risks, the data
+         *     The sections added to the dashboard with the three tabs (F13 of the features build plan; recorded decisions 2026-11-15): the 5x5 risk matrix with the top open risks, the data
          *     quality panel, the swap and relocation breakdown by delivery scenario, and the decisions card. Read only. The filters `region_id` (risks and sites), `cluster_code` and `scenario` (sites only) narrow the figures as in `GET /dashboard`;
          *     `stream` is accepted and ignored. The figures are current (no reference date).
          *     **Who sees what (B3).** Needs `dashboard.view` (403 `module_forbidden` otherwise). The risk matrix needs `risks.view`, the other sections need `sites.view`; a section the caller
@@ -22105,7 +22109,7 @@ export interface components {
         View: components["schemas"]["ViewRef"] & {
             /** @description Stages whose tasks are all in the view. */
             stage_codes: string[];
-            /** @description Single tasks in the view. CW DLP (B14) and CW FAC (B15) are always in the CW view. The O&M view always lists TE FAC (D18) and Final Closure (Z1); the TE view ends at HOTO (owner decision 2026-11-01, migration 0030). `views.om_team_assigned` decides who acts, not where the task shows; only the tasks that apply now are listed. */
+            /** @description Single tasks in the view. CW DLP (B14) and CW FAC (B15) are always in the CW view. The O&M view always lists TE FAC (D18) and Final Closure (Z1); the TE view ends at HOTO (recorded decision 2026-11-01, migration 0030). `views.om_team_assigned` decides who acts, not where the task shows; only the tasks that apply now are listed. */
             task_codes: string[];
         };
         /** @description The status of one site within one stream (only the tasks and stages of that stream). */
@@ -22903,6 +22907,7 @@ export interface components {
             task_id?: string | null;
             /** Format: uuid */
             site_id?: string;
+            /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham PMIS (recorded decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham PMIS on any site (recorded decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
             /** @description `edit_date` for a task, `site_edit` for a site. 0.15.38: `historical_no_source_na` for a task made N/A "historical load: no source" by the historical Master load (migration 0126); its revert restores the task. 0.15.39: `historical_gate_open` (entity `site`) for a phase gate opened because the site moved past it, and `historical_inferred_date` (entity `task`) for a milestone approved with the date of the earliest later task ("inferred date — historical load"), both by the historical Master load (migration 0127); their revert closes the gate again or reopens the milestone without a date. 0.15.40: `historical_manual_ms_approved` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by the historical Master load (migration 0129); its revert reopens it with its pre-filled date. 0.15.44: `gate_moved_past_open` (entity `site`) for a phase gate opened because the site moved past it, on any site, and `no_microwave_na` (entity `task`) for MW alignment (D8) made N/A because the approved TE installation (D6) has no MW antenna; both are made by a rule of Sham PMIS (owner decisions 2026-11-22, migration 0134, no `acted_by`); their revert closes the gate again or restores D8. 0.15.52: `manual_ms_moved_past` (entity `task`) for a manual milestone (Site RFI) the site moved past, approved directly with its pre-filled date (or the inferred one, `after.date_source`) by a rule of Sham PMIS on any site (owner decision 2026-11-22, migration 0136, no `acted_by`); its revert reopens it with its pre-filled date. 0.15.58: `master_na` (entity `task`) for a task made N/A because its actual date is N/A in the Master file (migration 0144, no `acted_by`); its revert restores the task and the rule never applies again. */
             kind: string;
             reason: string;
@@ -23133,7 +23138,7 @@ export interface components {
                 /** @description A stage code of the workflow version, or the code of a register or Dismantle row (0.4.6). */
                 stage_code: string;
                 /**
-                 * @description Fixed at 2 since 0.6.1 (owner decision 2026-11-01); saving 2 writes nothing, any other value is 422.
+                 * @description Fixed at 2 since 0.6.1 (recorded decision 2026-11-01); saving 2 writes nothing, any other value is 422.
                  * @constant
                  */
                 approval_levels: 2;
@@ -25153,17 +25158,17 @@ export interface components {
             historical_load?: {
                 reason: string;
                 /**
-                 * @description 0.15.11 (owner decision 2026-11-12): approve every submitted task of this load at once as an admin override, with no L2 step (a workflow step `approve` "historical load: approved directly (admin override)", the flag `TaskSummary.historical_direct_approved`, an audit row per task with `is_admin_override`). Only here, with `mode` submit (422 otherwise). Rows without an actual date stay saved; refused rows stay errors. 0.15.11: with `registers`, the register rows are approved at once too.
+                 * @description 0.15.11 (recorded decision 2026-11-12): approve every submitted task of this load at once as an admin override, with no L2 step (a workflow step `approve` "historical load: approved directly (admin override)", the flag `TaskSummary.historical_direct_approved`, an audit row per task with `is_admin_override`). Only here, with `mode` submit (422 otherwise). Rows without an actual date stay saved; refused rows stay errors. 0.15.11: with `registers`, the register rows are approved at once too.
                  * @default false
                  */
                 approve_directly: boolean;
                 /**
-                 * @description 0.15.11 (owner decision 2026-11-12): also load the register sheets of the file stored with the run (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) into their registers, as register batches of the same group. Personal columns (landlord, contact, phone, e-mail) are never read. Only here (422 otherwise). 0.15.36: the RF & Design rows also give the dates of the Design & Acquisition tasks A2, A4 and A5.
+                 * @description 0.15.11 (recorded decision 2026-11-12): also load the register sheets of the file stored with the run (RF & Design, Acquisition, Permission Log, PR-PO, GECOL, HLC, As-Built, Risk Register) into their registers, as register batches of the same group. Personal columns (landlord, contact, phone, e-mail) are never read. Only here (422 otherwise). 0.15.36: the RF & Design rows also give the dates of the Design & Acquisition tasks A2, A4 and A5.
                  * @default false
                  */
                 registers: boolean;
                 /**
-                 * @description 0.15.36 (owner decision 2026-11-17): apply again a file that another run already applied (same SHA-256). Only with `approve_directly` (422 otherwise). The open Master import batches of earlier historical loads and of this file are discarded first (status `discarded`, audited per batch, their unsent rows rejected and never applied); approved tasks stay approved and are never approved twice.
+                 * @description 0.15.36 (recorded decision 2026-11-17): apply again a file that another run already applied (same SHA-256). Only with `approve_directly` (422 otherwise). The open Master import batches of earlier historical loads and of this file are discarded first (status `discarded`, audited per batch, their unsent rows rejected and never applied); approved tasks stay approved and are never approved twice.
                  * @default false
                  */
                 reapply: boolean;
@@ -29921,7 +29926,7 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
-        /** @description 0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26). */
+        /** @description 0.15.106: the follow-up sections of the dashboard (recorded approval 2026-11-26). */
         DashboardOps: {
             /** Format: date-time */
             as_of: string;
@@ -35074,7 +35079,7 @@ export interface components {
                 [key: string]: number;
             };
         };
-        /** @description 0.15.18: the F13 sections of the dashboard (owner decisions 2026-11-15). */
+        /** @description 0.15.18: the F13 sections of the dashboard (recorded decisions 2026-11-15). */
         DashboardExtras: {
             /** Format: date-time */
             as_of: string;

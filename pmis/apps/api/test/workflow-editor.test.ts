@@ -5,7 +5,7 @@ import { Api, startApp, superDbWfe } from './helpers';
 import { Actor, actor, etag, makeSite, plainAdmin } from './wf-helpers';
 
 /**
- * Migration 0090 (owner decision 4 of 2026-11-12): the workflow editor. Its own database (TEST_DATABASE_URL_WFE): the suite creates a draft, edits it and
+ * Migration 0090 (recorded decision 4 of 2026-11-12): the workflow editor. Its own database (TEST_DATABASE_URL_WFE): the suite creates a draft, edits it and
  * publishes it, which changes the version every new site uses. The tests build on one another, in order.
  */
 let app: NestExpressApplication;

@@ -43,7 +43,7 @@ export const ALL_CAP = 2000;
 const CELL_CARDS = 25;
 
 /**
- * The status fields of a register (owner decision W2: the board's columns use the register's status field): its own single-value fields named
+ * The status fields of a register (recorded decision W2: the board's columns use the register's status field): its own single-value fields named
  * `status`, `..._status` or `stage` (Procurement Order Status, Permit Status, Issue Status, HLC Fiber Status, Quality Stage and so on), in the order
  * of the register's fields. The catalogue lists only the fields the caller may see, so a hidden field is never a board column.
  */
@@ -177,7 +177,7 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
 export type RegisterLane = 'none' | 'region' | 'type';
 
 /**
- * The board of a register (owner decision W2: its columns are the register's status field): one column per value of the chosen status field in
+ * The board of a register (recorded decision W2: its columns are the register's status field): one column per value of the chosen status field in
  * the order of its list (values outside the list and "Not set" after them), or one per approval state. Swimlanes by region or by record type.
  * Read only, as the Site Master board: a card opens the record, and a record moves only through its own form and actions.
  */

@@ -4,7 +4,7 @@ import { login } from './helpers';
 // These specs drive the list grid; the site page opens on the Excel-like row by default (2026-11-08).
 test.beforeEach(async ({ page }) => { await page.addInitScript(() => { if (!localStorage.getItem('sham.site.layout')) localStorage.setItem('sham.site.layout', '"list"'); }); });
 
-// Site Register streams (owner decision 2026-11-15: the sidebar shows only the six Site Master sub-menus under Site Master; the stream filter is reached by its old URL, ?stream=).
+// Site Register streams (recorded decision 2026-11-15: the sidebar shows only the six Site Master sub-menus under Site Master; the stream filter is reached by its old URL, ?stream=).
 // EN/light and AR/dark (RTL, dark tokens), against the mock layer.
 const CASES = [
   { locale: 'en', theme: 'light', title: 'Site Master', site360: 'Site 360°', cw: 'Civil Works', cwMenu: 'CW', dismantle: 'Dismantle', na: /Show N\/A sites \(\d+\)/,

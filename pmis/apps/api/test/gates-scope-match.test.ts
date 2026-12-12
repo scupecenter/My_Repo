@@ -9,7 +9,7 @@ import { actor, makeTask, plainAdmin } from './wf-helpers';
 import type { Actor } from './wf-helpers';
 
 /**
- * Migration 0043: the gate-lock exempt list (owner decision 2026-11-02, beside Q81 of 0018) and the team specialization / scope match of
+ * Migration 0043: the gate-lock exempt list (recorded decision 2026-11-02, beside Q81 of 0018) and the team specialization / scope match of
  * Procurement (Q97). Nothing here changes the exempt list setting, so the suite runs on the shared database. The match table is changed only inside
  * this file and always put back. Dates are counted in working days from today (wd), so nothing depends on the weekday (Friday and Saturday off).
  */

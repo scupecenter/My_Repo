@@ -4,7 +4,7 @@
 -- and after; protected columns; a column that held a value is never deleted; master_columns and template_task_fields are not writable by sham_app.
 -- ADMIN: the System Admin. ALICE: CW Team Lead in Tripoli, no `fields` right. DEL_TRI: a Tripoli-only delegate. DEL_ALL: an all-regions delegate whose fixture
 -- grants are users, assignments and groups (no `fields`). The cases that need a `fields` delegation make it in the transaction (the System Admin delegates, then
--- the delegate acts). Every case is rolled back. site_master_set_sections uses the same right as the other doors (owner decision 2026-11-22, was admin.settings.edit).
+-- the delegate acts). Every case is rolled back. site_master_set_sections uses the same right as the other doors (recorded decision 2026-11-22, was admin.settings.edit).
 
 -- @case SCA-01
 -- @title Even the System Admin cannot INSERT into master_columns directly

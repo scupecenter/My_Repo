@@ -56,7 +56,7 @@ function Columns({ tab, f, setF, known, errs }: { tab: Tab; f: Form; setF: (f: F
   );
 }
 
-/** Settings > My Work > Daily Plan (plan W7, owner decision 7): visible columns and order, default region scope, automatic lock time, reminder hour. */
+/** Settings > My Work > Daily Plan (plan W7, recorded decision 7): visible columns and order, default region scope, automatic lock time, reminder hour. */
 export function DailyPlanSettings() {
   const { t } = useTranslation();
   const toast = useToast();

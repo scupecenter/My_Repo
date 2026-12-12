@@ -13,7 +13,7 @@ import { L1_CELL, L2_CELL, levelCode, usedLevels } from '@/lib/matrixLevels';
 import { LoadingSkeleton } from '@/components/States';
 
 type Row = MatrixT['stages'][number];
-/** Two fixed levels (owner decision 2026-11-01): L1 Data Entry is cell level 1, L2 Data Reviewer & Approver is cell level 3. Cell level 2 is a leftover of the 3-level model and is not shown. */
+/** Two fixed levels (recorded decision 2026-11-01): L1 Data Entry is cell level 1, L2 Data Reviewer & Approver is cell level 3. Cell level 2 is a leftover of the 3-level model and is not shown. */
 const key = (code: string, level: number) => `${code}:${level}`;
 /** The default cell of a level: the row default for every region (task and region cells come after it, but are not edited on this screen). */
 const defaultCell = (cells: MatrixCell[], level: number) => cells.find((c) => c.level === level && !c.task_code && !c.region_id);

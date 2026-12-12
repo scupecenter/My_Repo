@@ -164,7 +164,7 @@ A dotted arrow is an id column with no `REFERENCES` constraint (the id is checke
 
 1. **Warehouse receipt to Procurement order.** A PL / OPEN receipt (stock coming in) names no order, so what arrived against a PO is not visible in
    Procurement. Proposal: an optional order picker on the receipt, PR / PO / supplier shown read-only from the order, and a received-against list on the order.
-2. **GECOL record to Procurement.** `gecol.pr_no` and `gecol.contractor` are typed fields on main, while the owner decision (2026-11-26) is that GECOL and HLC
+2. **GECOL record to Procurement.** `gecol.pr_no` and `gecol.contractor` are typed fields on main, while the recorded decision (2026-11-26) is that GECOL and HLC
    read them from Procurement by Site ID. Owned by the build agent of the Procurement to GECOL / HLC flow.
 3. **Car dispatcher and Financial advances to Procurement.** `procurement_record_id` is a typed text field; a picker over the orders of the site would
    remove the typing.

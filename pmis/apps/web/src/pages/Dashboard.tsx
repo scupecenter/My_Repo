@@ -143,7 +143,7 @@ const BAND_CELL: Record<string, string> = {
   critical: "bg-lateBg text-lateInk font-bold",
 };
 
-/** F13 (owner decisions 2026-11-15): the sections added to the dashboard. Read only; each figure links to the grid it counts. */
+/** F13 (recorded decisions 2026-11-15): the sections added to the dashboard. Read only; each figure links to the grid it counts. */
 /** F20 (contract 0.15.24): the counters, coloured by the saved KPI thresholds (dashboard settings). */
 const COUNTER_TONE: Record<string, string> = {
   green: "bg-doneBg text-doneInk",

@@ -42,9 +42,9 @@ const RESOLUTIONS = ['open', 'pmis_correct', 'master_correct', 'fixed', 'ignored
 const applyBody = z.object({
   mode: z.enum(['submit', 'draft']), reason: z.string().trim().min(3).max(2000),
   // Q462 (0073): mark the batches "historical load: accept without documents" (a System Admin under the open waiver)
-  // 0092 (owner decision 2026-11-12, "Direct approval"): approve every submitted task of the load at once as an admin override (no L2); historical load only
-  // 0093 (owner decision 2026-11-12, "Everything from the one file"): also load the register sheets of the run's stored file; historical load only
-  // 0122 (owner decision 2026-11-17, "Re-apply the file with direct approval"): apply again a file that was already applied; with approve_directly only
+  // 0092 (recorded decision 2026-11-12, "Direct approval"): approve every submitted task of the load at once as an admin override (no L2); historical load only
+  // 0093 (recorded decision 2026-11-12, "Everything from the one file"): also load the register sheets of the run's stored file; historical load only
+  // 0122 (recorded decision 2026-11-17, "Re-apply the file with direct approval"): apply again a file that was already applied; with approve_directly only
   historical_load: z.object({
     reason: z.string().trim().min(3).max(2000), approve_directly: z.boolean().optional(), registers: z.boolean().optional(), reapply: z.boolean().optional(),
   }).strict().optional(),

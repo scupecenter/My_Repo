@@ -195,7 +195,7 @@ describe('Q81: a gate locks the tasks of the next stage until it opens', () => {
   });
 
   it('does not lock the GECOL and HLC tasks (C1 to C4), and the exempt list is a setting', async () => {
-    // C1 to C4 (0018), plus D1, B14, B15, D18, E2 and E3 since the owner decision of 2026-11-02 (0043)
+    // C1 to C4 (0018), plus D1, B14, B15, D18, E2 and E3 since the recorded decision of 2026-11-02 (0043)
     expect(await setting('calc.gate_lock_exempt_tasks')).toEqual(['C1', 'C2', 'C3', 'C4', 'D1', 'B14', 'B15', 'D18', 'E2', 'E3']);
     const site = await newSite(db);
     const b1 = await makeTask(db, site, 'B1', 'approved', { actualDate: await wd(db, -4) });
