@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useExportParts } from '@/api/admin';
 import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSaveExportSchedule, useSetExportUnattended, type ExportScheduleInput } from '@/api/exportSchedules';
 import { errText } from '@/components/FormDialog';
-import { QueryFallback } from '@/components/States';
+import { QueryError, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false };
@@ -42,6 +42,8 @@ export function ExportSchedulesScreen() {
       <h2 className="font-bold">{t('exportSchedules.title')}</h2>
       <p className="rounded bg-waitBg p-2 text-sm text-waitInk" data-testid="es-note">{t('exportSchedules.note')}</p>
       <div className="space-y-1 rounded border border-line p-3 text-sm" data-testid="es-switch">
+        {sw.isError && <QueryError error={sw.error} onRetry={() => void sw.refetch()} testid="es-switch-state-error" />}
+        {!sw.isError && <>
         <div className="font-semibold">{t('exportSchedules.switch_title')}: <span data-testid="es-switch-state">{sw.data?.enabled ? t('exportSchedules.switch_on') : t('exportSchedules.switch_off')}</span></div>
         <p className="text-mute">{t('exportSchedules.switch_note')}</p>
         {sw.data?.can_edit && (
@@ -54,6 +56,7 @@ export function ExportSchedulesScreen() {
             {setSw.error && <span className="text-bad" data-testid="es-switch-error">{errText(setSw.error, t)}</span>}
           </div>
         )}
+        </>}
       </div>
       {q.data.length === 0 ? <p className="text-sm text-mute" data-testid="es-none">{t('exportSchedules.none')}</p> : (
         <table className="w-full text-sm" data-testid="es-table">

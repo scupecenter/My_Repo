@@ -891,9 +891,9 @@ export class RegistersService {
       tasks: ids.tasks.size ? await this.db.tx.$queryRaw<{ id: string; code: string }[]>(Prisma.sql`
         SELECT t.id::text AS id, td.code FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id WHERE t.id = ANY(${[...ids.tasks]}::uuid[])`) : [],
       issues: ids.issues.size ? await this.db.tx.$queryRaw<{ id: string; title: string }[]>(Prisma.sql`
-        SELECT i.id::text AS id, i.title FROM issues i WHERE i.id = ANY(${[...ids.issues]}::uuid[])`) : [],
+        SELECT i.id::text AS id, i.title FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, coalesce(r.data ->> 'pending_issue', '?') AS title FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND r.entity_id = ANY(${[...ids.issues]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
       risks: ids.risks.size ? await this.db.tx.$queryRaw<{ id: string; risk_code: string }[]>(Prisma.sql`
-        SELECT r.id::text AS id, r.risk_code FROM risks r WHERE r.id = ANY(${[...ids.risks]}::uuid[])`) : [],
+        SELECT i.id::text AS id, i.risk_code FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.data ->> 'risk_id' AS risk_code FROM register_records r WHERE r.register_key = 'risks' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND r.entity_id = ANY(${[...ids.risks]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
     };
     for (const d of out) {
       const data = JSON.stringify(d.data ?? {}).toLowerCase();

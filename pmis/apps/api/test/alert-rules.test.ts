@@ -598,6 +598,46 @@ describe('date_approaching alert rules (0700)', () => {
   });
 });
 
+describe('date_approaching overdue_days (2000)', () => {
+  const dateRule = (code: string, over: Record<string, unknown> = {}): Record<string, unknown> => rule(code, {
+    kind: 'date_approaching', params: { register_key: 'permits_hse', date_field: 'valid_to', days_before: 3, overdue_days: 5 },
+    title_en: 'Permit {{record}} due {{due}}', title_ar: 'التصريح {{record}} في {{due}}',
+    body_en: '{{days}} days', body_ar: '{{days}} يوما', ...over,
+  });
+
+  it('validates overdue_days 0..365', async () => {
+    for (const bad of [400, -1, 'x']) {
+      await db.query('BEGIN');
+      await beginAs(db, adminId);
+      await expect(save(dateRule(`${PREFIX}-od-bad`, { params: { register_key: 'permits_hse', date_field: 'valid_to', days_before: 3, overdue_days: bad } }), 'bad overdue')).rejects.toThrow(/\/params\/overdue_days/);
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('fires once for dates up to overdue_days in the past, not for older or later-than-days_before dates, and a rule without it still skips past dates', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const r = await save(dateRule(`${PREFIX}-od-run`), 'add the overdue rule');
+    const plain = await save(dateRule(`${PREFIX}-od-plain`, { params: { register_key: 'permits_hse', date_field: 'valid_to', days_before: 3 } }), 'add the plain rule');
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const ins = (data: Record<string, unknown>) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'permits_hse', NULL, $1, $2, false, true, 'approved', 1, 3, 0, $3, $4::jsonb) RETURNING id`,
+      [site.id, REGION, adminId, JSON.stringify(data)]);
+    const late = await ins({ valid_to: '2031-03-17' });
+    const tooOld = await ins({ valid_to: '2031-03-10' });
+    const soon = await ins({ valid_to: '2031-03-23' });
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date)`);
+    expect(await targetFires(r.rows[0].j.id, 'due:2031-03-17', late.rows[0].id)).toBe(1);
+    expect(await targetFires(r.rows[0].j.id, 'due:2031-03-23', soon.rows[0].id)).toBe(1);
+    expect((await db.query('SELECT count(*)::int AS c FROM alert_rule_fires WHERE rule_id = $1 AND target = $2', [r.rows[0].j.id, tooOld.rows[0].id])).rows[0].c).toBe(0);
+    expect((await db.query('SELECT count(*)::int AS c FROM alert_rule_fires WHERE rule_id = $1 AND target = $2', [plain.rows[0].j.id, late.rows[0].id])).rows[0].c).toBe(0);
+    await db.query(`SELECT alert_rules_run('2031-03-22'::date)`);
+    expect(await targetFires(r.rows[0].j.id, 'due:2031-03-17', late.rows[0].id)).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('stock_below_reorder draft_pr param (0631)', () => {
   it('accepts draft_pr only as a boolean and links the notification to the prefilled Procurement form', async () => {
     await db.query('BEGIN');

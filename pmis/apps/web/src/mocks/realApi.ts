@@ -131,6 +131,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/matrix/levels'],
   // Contract 0.4.5: the register framework and its first four registers (apps/api: registers; migration 0019), every action the API implements.
   ['get', '/recycle-bin'],
+  ['get', '/recycle-bin/documents'],
+  ['get', '/recycle-bin/sites'],
+  ['post', '/recycle-bin/documents/:id/restore'],
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
@@ -550,6 +553,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  ['get', '/settings/approvals/limits'],
+  ['put', '/settings/approvals/limits'],
   // Contract 0.15.660: project start checklist
   ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
@@ -662,6 +667,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],
   ['get', '/media/exports/:id/download'],
+  // Contract 0.15.4266: image/PDF proofing pins (FT-13; apps/api: media; migration 4266).
+  ['get', '/media/annotations'],
+  ['get', '/media/annotations/:id'],
+  ['post', '/media/annotations'],
+  ['post', '/media/annotations/:id/decide'],
+  ['post', '/media/annotations/:id/resolve'],
+  ['post', '/media/annotations/:id/link-task'],
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
@@ -815,6 +827,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
+  // Contract 0.15.3151 (migration 8460): the merge of a duplicate contractor.
+  ['get', '/settings/contractor-merge/preview'],
+  ['post', '/settings/contractor-merge'],
+  ['get', '/settings/contractor-merge/log'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],
@@ -1230,6 +1246,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  ['get', '/settings/due-date-escalation'],
+  ['put', '/settings/due-date-escalation'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
