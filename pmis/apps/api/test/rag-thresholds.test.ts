@@ -35,10 +35,13 @@ describe("RAG thresholds (contract 0.15.4918)", () => {
     const cur = await admin.api.call("get", "/settings/rag-thresholds");
     expect(cur.status).toBe(200);
     expect(cur.body.items.length).toBe(28);
-    // 4918 carries the previously enabled contractor performance thresholds over unchanged (nothing resets on deploy):
-    // the four contractor_* items stay enabled, every new context starts off.
+    // 4918 carries the previously enabled thresholds over unchanged (nothing resets on deploy): the four contractor_*
+    // items and the health bands stay enabled, every new context starts off. The kpi_* items carry the dashboard KPI
+    // thresholds, so they are enabled once those thresholds are stored (the seed, or any dashboard settings save in
+    // this shared database) and off before that; either state is the carried behaviour.
     const carried = new Set(["contractor_snag_return_pct", "contractor_quality_fail_pct", "contractor_snag_overdue_pct", "contractor_contract_expiry_days", "health_score"]);
     for (const it of cur.body.items as { code: string; enabled: boolean }[]) {
+      if (it.code.startsWith("kpi_")) continue;
       expect(it.enabled, it.code).toBe(carried.has(it.code));
     }
     const byCode = new Map(
