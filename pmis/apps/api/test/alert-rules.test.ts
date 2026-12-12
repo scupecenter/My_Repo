@@ -615,3 +615,49 @@ describe('stock_below_reorder draft_pr param (0631)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('stock_below_reorder vendor_line param (1598)', () => {
+  it('accepts vendor_line only as a boolean and names the preferred supplier in the prefilled remark only when it is on', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await db.query('SAVEPOINT s1');
+    await expect(save(rule(`${PREFIX}-vl-bad`, { kind: 'stock_below_reorder', params: { draft_pr: true, vendor_line: 'yes' } }), 'bad param')).rejects.toThrow(/params/);
+    await db.query('ROLLBACK TO s1');
+    await save(rule(`${PREFIX}-vl`, { kind: 'stock_below_reorder', params: { draft_pr: true, vendor_line: true }, title_en: 'Low {{item}}', body_en: '{{available}} of {{level}}' }), 'add the vendor rule');
+    const code = `${PREFIX.toUpperCase()}-VL`;
+    const item = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, 'WL', $1) RETURNING id`, [code])).rows[0].id as string;
+    await db.query(`INSERT INTO warehouse_reorder_limits (item_id, reorder_level, reorder_qty) VALUES ($1, 5, 20)`, [item]);
+    const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'supplier', true) RETURNING id`, [`${PREFIX} Vendor Co`])).rows[0].id as string;
+    await db.query(`SELECT admin_save_item_supplier($1::uuid, $2::uuid, 'preferred', 'Sourcing') AS r`, [item, party]);
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    const link = (await db.query(`SELECT n.link FROM notifications n WHERE n.link LIKE '/registers/procurement?record=new&from=reorder&remark=%' AND n.link LIKE $1 ORDER BY n.created_at DESC LIMIT 1`, [`%${code}%`])).rows[0]?.link as string | undefined;
+    expect(link).toContain('suggested%20quantity%2020');
+    expect(link).toContain('preferred%20supplier%20');
+    expect(decodeURIComponent(link!)).toContain(`${PREFIX} Vendor Co`);
+    await db.query('ROLLBACK');
+  });
+
+  it('names the vendor per region: the region vendor when the region has one, the preferred supplier otherwise, each with its source', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    await save(rule(`${PREFIX}-vr`, { kind: 'stock_below_reorder', params: { draft_pr: true, vendor_line: true }, title_en: 'Low {{item}}', body_en: '{{available}} of {{level}}' }), 'add the vendor rule');
+    const code = `${PREFIX.toUpperCase()}-VR`;
+    const item = (await db.query(`INSERT INTO warehouse_items (item_code, item_group, name) VALUES ($1, 'WL', $1) RETURNING id`, [code])).rows[0].id as string;
+    await db.query(`INSERT INTO warehouse_reorder_limits (item_id, reorder_level, reorder_qty) VALUES ($1, 5, 20)`, [item]);
+    const party = (await db.query(`INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'supplier', true) RETURNING id`, [`${PREFIX} Region Vendor Co`])).rows[0].id as string;
+    await db.query(`SELECT admin_save_item_supplier($1::uuid, $2::uuid, 'preferred', 'Sourcing') AS r`, [item, party]);
+    const withVendor = await makeSite(db, 1, { prefix: PREFIX.toUpperCase() });
+    const without = await makeSite(db, 2, { prefix: PREFIX.toUpperCase() });
+    await db.query(`INSERT INTO warehouse_site_qty (site_id, region_id, item_id, dispatched) VALUES ($1, 1, $3, 1), ($2, 2, $3, 1)`, [withVendor.id, without.id, item]);
+    await db.query(`DELETE FROM warehouse_region_vendors WHERE region_id IN (1, 2)`);
+    await db.query(`INSERT INTO warehouse_region_vendors (region_id, wl_vendor) VALUES (1, 'Cambium')`);
+    const codes = (await db.query(`SELECT id, code FROM regions WHERE id IN (1, 2) ORDER BY id`)).rows as { id: number; code: string }[];
+    await db.query(`SELECT alert_rules_run('2031-04-22'::date) AS n`);
+    const link = (await db.query(`SELECT n.link FROM notifications n WHERE n.link LIKE '/registers/procurement?record=new&from=reorder&remark=%' AND n.link LIKE $1 ORDER BY n.created_at DESC LIMIT 1`, [`%${code}%`])).rows[0]?.link as string | undefined;
+    const remark = decodeURIComponent(link!);
+    expect(remark).toContain(`, ${codes[0]!.code}: region vendor Cambium`);
+    expect(remark).toContain(`, ${codes[1]!.code}: preferred supplier ${PREFIX} Region Vendor Co`);
+    expect(remark.indexOf(`${codes[0]!.code}: region vendor`)).toBeLessThan(remark.indexOf(`${codes[1]!.code}: preferred supplier`));
+    await db.query('ROLLBACK');
+  });
+});

@@ -274,3 +274,17 @@ describe('Settings, alert rules', () => {
     expect(screen.getByTestId('ar-repeat-weekly')).toBeChecked();
   });
 });
+
+describe('Settings, alert rules, vendor line', () => {
+  it('shows the vendor line choice only after the prefilled purchase request is ticked, off by default', async () => {
+    const u = userEvent.setup();
+    await signIn('pm');
+    page();
+    await u.click(await screen.findByTestId('ar-new'));
+    await u.selectOptions(screen.getByTestId('ar-kind'), 'stock_below_reorder');
+    expect(screen.queryByTestId('ar-vendor-line')).toBeNull();
+    await u.click(screen.getByTestId('ar-draft-pr'));
+    const box = await screen.findByTestId('ar-vendor-line');
+    expect(box).not.toBeChecked();
+  });
+});

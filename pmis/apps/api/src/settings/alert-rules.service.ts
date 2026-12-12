@@ -108,7 +108,7 @@ export class AlertRulesService {
           { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] },
           { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] },
           { kind: 'wiki_verification_due', params: ['days_before'] },
-          { kind: 'stock_below_reorder', params: ['draft_pr'] },
+          { kind: 'stock_below_reorder', params: ['draft_pr', 'vendor_line'] },
           { kind: 'region_progress_drop', params: ['points', 'days'] },
           { kind: 'stuck_site', params: ['days'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },

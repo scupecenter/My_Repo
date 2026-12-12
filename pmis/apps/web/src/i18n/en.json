@@ -11642,6 +11642,8 @@
     "kind_stock_below_reorder_help": "Fires weekly for every active warehouse item whose available stock is at or under its reorder level (set on the Warehouse Reorder tab). Takes no params. Placeholders: {{item}}, {{available}}, {{level}}, {{qty}}.",
     "draft_pr": "Open a prefilled purchase request",
     "draft_pr_help": "The notification opens the new Procurement form with the item, the available stock, the level and the suggested quantity in the remark. Nothing is created until a person who may create requests submits it.",
+    "vendor_line": "Name the vendor of each region in the remark",
+    "vendor_line_help": "The remark of the prefilled request ends with one part for each region that holds site quantity of the item: the vendor of the region (Warehouse, region vendors) when it has one, otherwise the preferred supplier of the item (Warehouse, Items, Suppliers). Each part says which source it used. Off by default. A region with neither adds nothing.",
     "kind_date_approaching": "Date approaching",
     "kind_date_approaching_help": "Fires once per record and date for every approved record of the register whose chosen date falls from today up to the days ahead (permit end, contract end, safety certificate expiry, invoice due and any other date field). Dates already past do not fire. Placeholders: {{record}}, {{due}}, {{days}}, {{field}}, {{register}}.",
     "date_field": "Date field",

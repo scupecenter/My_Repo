@@ -36,6 +36,7 @@ interface Form {
   as_severity: string;
   as_scope: string;
   draft_pr: boolean;
+  vendor_line: boolean;
   points: string;
   min_rej: string;
   factor: string;
@@ -57,7 +58,7 @@ interface Form {
 }
 
 const EMPTY: Form = {
-  id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', repeat_weekly: false, min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, points: '2', min_rej: '3', factor: '2',
+  id: null, version: 0, code: '', kind: 'weekly_status_missing', register_key: '', date_field: '', state: '', days: '7', field_code: '', type_code: '', repeat_weekly: false, min_rows: '1', party_type: '', min_late_days: '1', min_snags: '1', fail_values: '', snag_field: '', auto_snag: false, as_type: '', as_severity: '', as_scope: 'CW', draft_pr: false, vendor_line: false, points: '2', min_rej: '3', factor: '2',
   audience: 'system_admin', module: '', title_en: '', title_ar: '', body_en: '', body_ar: '', link: '', enabled: true,
   kpi: '', op: 'above', value: '', locked: false,
 };
@@ -69,6 +70,7 @@ const toForm = (r: AlertRule): Form => ({
   auto_snag: typeof r.params.auto_snag === 'object' && r.params.auto_snag !== null,
   as_type: String((r.params.auto_snag as Record<string, unknown> | undefined)?.snag_type ?? ''), as_severity: String((r.params.auto_snag as Record<string, unknown> | undefined)?.severity ?? ''), as_scope: String((r.params.auto_snag as Record<string, unknown> | undefined)?.scope ?? 'CW'),
   draft_pr: r.params.draft_pr === true,
+  vendor_line: r.params.vendor_line === true,
   points: String(r.params.points ?? '2'), min_rej: String(r.params.min_rejections ?? '3'), factor: String(r.params.factor ?? '2'),
   repeat_weekly: r.params.repeat_weekly === true, party_type: String(r.params.party_type ?? ''), min_late_days: String(r.params.min_late_days ?? '1'), min_snags: String(r.params.min_snags ?? '1'),
   audience: String(r.audience.type ?? 'system_admin'), module: String(r.audience.module ?? ''),
@@ -81,6 +83,8 @@ const toBody = (f: Form): AlertRuleInput => ({
   kind: f.kind as AlertRuleInput['kind'],
   params: f.kind === 'record_idle' ? { register_key: f.register_key, state: f.state.trim(), days: Number(f.days) }
     : f.kind === 'sla_breach' ? { ...(f.party_type.trim() ? { party_type: f.party_type.trim() } : {}), min_late_days: Number(f.min_late_days), min_snags: Number(f.min_snags) }
+    : (f.kind === 'link_orphans' || f.kind === 'link_empty') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
+    : f.kind === 'stock_below_reorder' ? (f.draft_pr ? { draft_pr: true, ...(f.vendor_line ? { vendor_line: true } : {}) } : {})
     : (f.kind === 'link_orphans' || f.kind === 'link_empty' || f.kind === 'link_conflict') ? { ...(f.register_key ? { register_key: f.register_key } : {}), ...(f.register_key && f.field_code.trim() ? { field_code: f.field_code.trim() } : {}), min_rows: Number(f.min_rows) }
     : f.kind === 'company_doc_expiry' ? { ...(f.type_code.trim() ? { type_code: f.type_code.trim() } : {}), ...(f.days.trim() !== '' ? { days: Number(f.days) } : {}), ...(f.repeat_weekly ? { repeat_weekly: true } : {}) }
     : f.kind === 'stock_below_reorder' ? (f.draft_pr ? { draft_pr: true } : {})
@@ -314,6 +318,12 @@ export function AlertRules() {
             <label className="flex items-start gap-2 text-sm">
               <input type="checkbox" className="mt-1" data-testid="ar-draft-pr" checked={v.draft_pr} onChange={(e) => setF({ ...v, draft_pr: e.target.checked })} />
               <span><span className="font-semibold">{t('alertRules.draft_pr')}</span><span className="block text-xs text-mute">{t('alertRules.draft_pr_help')}</span></span>
+            </label>
+          )}
+          {v.kind === 'stock_below_reorder' && v.draft_pr && (
+            <label className="flex items-start gap-2 text-sm ms-6">
+              <input type="checkbox" className="mt-1" data-testid="ar-vendor-line" checked={v.vendor_line} onChange={(e) => setF({ ...v, vendor_line: e.target.checked })} />
+              <span><span className="font-semibold">{t('alertRules.vendor_line')}</span><span className="block text-xs text-mute">{t('alertRules.vendor_line_help')}</span></span>
             </label>
           )}
           {v.kind === 'region_progress_drop' && (
