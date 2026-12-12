@@ -284,6 +284,7 @@ info:
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
+    - 0.15.909 (2026-11-29): access recertification reminders, the dormant-account alert with a configurable auto-disable, and the privilege-change alert (migration 0909, mirror `db/sql/909_recert_dormant_alerts.sql`; the security review). Additive. The alert rules gain the kinds `role_assignment_old` (an assignment older than N days, a weekly reminder) and `account_dormant` (no sign-in for N days; the notification only). New: `GET /settings/dormant-disable` (`getDormantDisable`, System Admin) and `PUT /settings/dormant-disable` (`setDormantDisable`, System Admin, step-up, reason, If-Match, audited `dormant_disable_update`): the guarded setting `security.dormant_disable` (`enabled`, `days` 7 to 365, off by default); while on, the daily job disables dormant active accounts (audit `dormant_account_disabled`), never break-glass accounts or System Admins. Joining the System Admins group now notifies every other active System Admin at once (in-app `security_admin_granted`). No new table.
     - 0.15.901 (2026-11-29): inbound mail staged as review drafts (N-064 of the security section; migration 0901, mirror `db/sql/901_email_in.sql`). New `POST /email-in` (`receiveEmailIn`, public, the mail gateway of the workspace's dedicated inbound address authenticates with the shared token; rate limited): accepted mail (enabled, sender on the allowlist, SPF and DKIM pass while `require_auth_results`) lands in the new table `email_in_drafts` as a review draft, never as a register record. New `GET/PUT /settings/email-in-settings` (`getEmailInSettings` / `setEmailInSettings`, System Admin, reason, step-up, If-Match, audited `email_in_settings_update`; the token is write-only): the guarded setting `mail.email_in` (disabled by default). New `GET /settings/email-in-drafts` and `POST /settings/email-in-drafts/{draft_id}/review` (System Admin, note, audited `email_in_draft_review`): discard a draft, or mark it converted with the issue created through the ordinary new-record form. New schemas `EmailInSettings`, `EmailInSettingsInput`, `EmailInDrafts`, `EmailInReview`, `EmailInReceive`, `EmailInReceived`. New `ErrorCode` values `email_in_disabled`, `email_in_unauthorized`, `email_in_sender_blocked`, `email_in_auth_failed`.
     - 0.15.1631 (2026-11-29): the sign-in block (N-108, block part, part of the security section; migration 0904, mirror `db/sql/904_signin_block.sql`). Additive. New guarded setting `security.signin_block` (`enabled` false by default, with a message in English and Arabic), independent of the maintenance window of 0.15.894: an announcement never blocks, a block never announces. New `GET /settings/signin-block` (`getSigninBlock`, System Admin only), `PUT /settings/signin-block` (`setSigninBlock`, System Admin only; reason, step-up, If-Match, change-only, audited `signin_block_update`) and `GET /settings/signin-block/public` (`getSigninBlockPublic`, no session; only `enabled` and the two texts; cached 30 seconds, rate limited per address). While the block is on, `POST /auth/local/login` after a correct password answers 403 `sign_in_paused` for everyone except a System Admin; a wrong-password attempt still answers the same 401 `invalid_credentials`; active sessions are untouched. `ErrorCode` gains `sign_in_paused`. No new table, no permission change.
     - 0.15.893 (2026-11-29): the security settings pages are hidden from view-only roles (N-050, part of the security section; migration 0893, mirror `db/sql/893_security_settings_role_access.sql`). `GET /settings/security-pages-access` (`getSecurityPagesAccess`, every signed-in user) answers `may_view`: true for a System Admin, a delegate of `settings` edit, or a holder of an allowed role. `GET /settings/security-role-access` (`getSecurityRoleAccess`, System Admin or `settings` edit) and `PUT /settings/security-role-access` (`setSecurityRoleAccess`, System Admin only, reason, step-up, If-Match, audited `security_settings_roles_update`) manage the allowlist `security.settings_roles` (empty by default = hidden from every view-only role). The reads of the security settings pages (`/settings/dlp`, `/settings/log-retention`, `/settings/security-alerts`, `/staff-registry/visibility`, `/settings/ops-limits`, `/settings/support-access`, `/settings/new-device-code`, `/settings/passkeys`) answer 403 `module_forbidden` for a caller without `may_view`; `GET /settings/security-locks` stays readable by every signed-in user because the share and export UI of every screen reads the two lock booleans (0290). Writes keep their existing stricter checks. No new table; no existing permission logic altered.
@@ -19881,6 +19882,57 @@ paths:
       responses:
         '200': {description: The weeks., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/dormant-disable:
+    get:
+      tags: [settings]
+      operationId: getDormantDisable
+      summary: The dormant-account auto-disable policy (0.15.909)
+      description: |
+        0.15.909 (migration 0909). System Admin only (403 `action_forbidden` otherwise). Off by default. While on, the daily job disables an active account with no
+        sign-in for `days` days (7 to 365; a never-used account counts from its creation); break-glass accounts and System Admins are never disabled this way, and
+        re-enabling stays the manual audited action. The dormant-account alert rule kind `account_dormant` (Settings > Security > Alerts) only notifies.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DormantDisable'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setDormantDisable
+      summary: Save the dormant-account auto-disable policy (System Admin, step-up, reason, If-Match, audited)
+      description: |
+        0.15.909. Audited as `dormant_disable_update` with before and after; each account the daily run disables gets an audit row `dormant_account_disabled`.
+        A save that changes nothing is 422 `invalid_transition`. Field error (422 `validation_failed`): `/days` (`invalid`, 7 to 365).
+      x-step-up: true
+      x-db-path: admin_set_dormant_disable
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/DormantDisableInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/DormantDisable'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/start-checklist:
     get:
       tags: [settings]
@@ -36794,8 +36846,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
-        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855).' }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry, role_assignment_old, account_dormant] }
+        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365, repeat_weekly? boolean}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365, repeat_weekly? boolean}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855).' }
         audience: { type: object, additionalProperties: true, description: '{"type":"system_admin"} or {"type":"module","module":"<module key>"}.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -36812,7 +36864,7 @@ components:
       required: [code, kind, params, audience, title_en, title_ar, body_en, body_ar]
       properties:
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry, role_assignment_old, account_dormant] }
         params: { type: object, additionalProperties: true }
         audience: { type: object, additionalProperties: true }
         title_en: { type: string, maxLength: 200 }
@@ -40120,6 +40172,23 @@ components:
               uniqueItems: true
               items: { type: string, minLength: 2, maxLength: 60, pattern: '^[a-z][a-z0-9_]*$' }
               description: 'Notification kinds that are also mailed to the person. An empty list keeps every notification in-app.'
+    DormantDisableInput:
+      type: object
+      required: [enabled, days]
+      properties:
+        enabled: { type: boolean, description: 'The daily job disables dormant accounts (0909).' }
+        days: { type: integer, minimum: 7, maximum: 365, description: 'Days without a sign-in before an account counts as dormant (0909).' }
+    DormantDisable:
+      description: '0.15.909. The setting `security.dormant_disable` (migration 0909).'
+      allOf:
+      - {$ref: '#/components/schemas/DormantDisableInput'}
+      - type: object
+        required: [version, can_edit]
+        properties:
+          version: { type: integer, minimum: 0 }
+          can_edit: { type: boolean }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     JobRegistryRow:
       description: '0.15.1097. One named tick of the scheduler loop.'
       type: object

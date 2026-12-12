@@ -1779,6 +1779,7 @@
     "section_alerts_outbound": "Outbound",
     "section_alerts_inbound": "Inbound",
     "section_security_locks": "Lock keys",
+    "section_security_dormant": "Dormant accounts",
     "section_security_support": "Support access",
     "section_security_guests": "Guest access",
     "section_security_dlp": "DLP months",
@@ -4179,6 +4180,7 @@
     "p_marketplace": "Marketplace: {{x}}",
     "p_sla_escalation": "SLA escalation: {{x}}",
     "p_reminder": "Reminder: {{x}}",
+    "p_admin_granted": "System Admin granted: {{x}}",
     "p_photos_below_min": "Photos below the minimum at {{x}}"
   },
   "tis": {
@@ -8923,6 +8925,16 @@
     "on": "on",
     "off": "off"
   },
+  "dormdisable": {
+    "title": "Dormant accounts",
+    "note": "The auto-disable of accounts nobody signs in with. It is off until you turn it on. Break-glass accounts and System Admins are never disabled this way; a disabled account is re-enabled by hand on its user page, with a reason. The alert rule kind “Account dormant” (Security, Alerts) only notifies.",
+    "enabled": "Disable dormant accounts automatically",
+    "enabled_note": "The daily job disables an active account with no sign-in for the days below; a never-used account counts from its creation. Each disable is written to the audit log.",
+    "days": "Days without a sign-in",
+    "days_err": "A whole number from 7 to 365.",
+    "never": "Never changed: the auto-disable is off.",
+    "confirm": "Auto-disable of dormant accounts: {{state}}, after {{days}} days without a sign-in. Your password is asked again and the change is written to the audit log."
+  },
   "accex": {
     "title": "Access explanation",
     "note": "Ask why someone can use a part of the workspace. The answer lists every source: the System Admins group, a role assignment with its profiles and regions, or a delegation with its grantor and regions. It explains; it changes nothing. You can ask about yourself; only a System Admin asks about others.",
@@ -11703,6 +11715,14 @@
     "kind_region_progress_drop_help": "Fires weekly for every region whose latest progress snapshot is at least the given points below the snapshot the window days earlier (same weight set). Placeholders: {{region}}, {{from}}, {{to}}, {{drop}}, {{days}}.",
     "kind_stuck_site": "Site stuck without change",
     "kind_stuck_site_help": "Fires weekly for every active In Progress site that still has open tasks and has not changed (site or any task) for at least the days. Placeholders: {{site}}, {{region}}, {{days}}.",
+    "kind_role_assignment_old": "Role assignment older than days",
+    "kind_role_assignment_old_help": "Fires weekly for every current role assignment older than the days: the recertification reminder. The audience is the System Admins. Placeholders: {{user}}, {{role}}, {{days}}.",
+    "kind_account_dormant": "Account dormant",
+    "kind_account_dormant_help": "Fires weekly for every active account with no sign-in for the days (a never-used account counts from its creation). The audience is the System Admins. The auto-disable of dormant accounts is its own switch in Settings, Security, Dormant accounts. Placeholders: {{user}}, {{days}}.",
+    "recert_days": "Assignment older than (days)",
+    "recert_hint": "A role assignment this old is due for a fresh look: keep, change or remove it.",
+    "dormant_days": "No sign-in for (days)",
+    "dormant_hint": "An active account without a sign-in for this many days is reported as dormant.",
     "kind_contractor_rejection_spike": "Contractor rejection spike",
     "kind_contractor_rejection_spike_help": "Fires weekly for every company whose tasks were returned at least the minimum number of times in the window and at least the factor times as often as in the window before. Placeholders: {{contractor}}, {{count}}, {{previous}}, {{days}}.",
     "points": "Drop (points)",

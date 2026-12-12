@@ -83,6 +83,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'security/support': { en: 'Time-limited support access to the workspace.', ar: 'وصول الدعم المحدود بوقت إلى مساحة العمل.' },
   'security/newdevice': { en: 'The code asked when someone signs in from a new device.', ar: 'الرمز المطلوب عند تسجيل الدخول من جهاز جديد.' },
   'security/passkeys': { en: 'Whether people may sign in with passkeys.', ar: 'هل يستطيع الناس تسجيل الدخول بمفاتيح المرور.' },
+  'security/dormant': { en: 'Whether accounts that have not signed in for a set number of days are disabled automatically.', ar: 'هل تُعطَّل تلقائياً الحسابات التي لم يُسجَّل بها الدخول منذ عدد محدد من الأيام.' },
   'security/signinblock': { en: 'Pauses sign-in for everyone except System Admins, for example during an incident.', ar: 'إيقاف تسجيل الدخول مؤقتاً للجميع باستثناء مديري النظام، مثلاً أثناء حادث.' },
   'security/explain': { en: 'Who may ask why a person can see a record, and whether each look at a record is logged.', ar: 'من يستطيع أن يسأل لماذا يرى شخص ما سجلاً، وهل يُسجَّل كل اطلاع على سجل.' },
   'security/review': { en: 'Which people hold access that should be looked at again, and the record of each review.', ar: 'من يملك صلاحيات تحتاج إلى مراجعة جديدة، وسجل كل مراجعة.' },

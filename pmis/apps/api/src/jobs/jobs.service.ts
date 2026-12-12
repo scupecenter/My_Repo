@@ -358,6 +358,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!(await this.jobEnabled('alert_rules'))) return 0;
     const n = await this.runs.run('alert_rules', async (tx) => {
       const base = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_run() AS n`)[0]?.n ?? 0);
+      // 0909 (S-8): the dormant-account auto-disable (off by default) runs with the alert rules; the count is the disabled accounts.
+      await tx.$queryRaw`SELECT dormant_disable_run() AS n`;
       // 0348: the kpi_threshold rules compare the live system-wide KPI values with each rule's own editable threshold.
       const values = await this.dash.kpiValuesForJob();
       const kpi = Number((await tx.$queryRaw<{ n: number }[]>`SELECT alert_rules_kpi_run(${JSON.stringify(values)}::jsonb) AS n`)[0]?.n ?? 0);

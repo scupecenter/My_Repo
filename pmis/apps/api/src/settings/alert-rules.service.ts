@@ -112,6 +112,8 @@ export class AlertRulesService {
           { kind: 'region_progress_drop', params: ['points', 'days'] },
           { kind: 'stuck_site', params: ['days'] },
           { kind: 'contractor_rejection_spike', params: ['days', 'min_rejections', 'factor'] },
+          { kind: 'role_assignment_old', params: ['days'] }, // 0.15.909 (S-8): the recertification reminder
+          { kind: 'account_dormant', params: ['days'] }, // 0.15.909 (S-8): the dormant-account alert
           { kind: 'link_conflict', params: ['register_key', 'field_code', 'min_rows'] },
           { kind: 'company_doc_expiry', params: ['type_code', 'days', 'repeat_weekly'] },
         ],

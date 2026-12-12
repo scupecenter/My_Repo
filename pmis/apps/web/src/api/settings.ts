@@ -95,6 +95,17 @@ export const useSetMailPolicy = () => {
   });
 };
 
+/** 0.15.909 (migration 0909): the dormant-account auto-disable policy. System Admin only. */
+export type DormantDisableDoc = import('./schema').components['schemas']['DormantDisable'];
+export type DormantDisableSave = import('./schema').components['schemas']['DormantDisableInput'] & { reason: string };
+export const useDormantDisable = () => useQuery({ queryKey: ['dormant-disable'], retry: false, queryFn: () => api.get<DormantDisableDoc>('/settings/dormant-disable') });
+export const useSetDormantDisable = () => {
+  const qc = useQueryClient();
+  return useMutation<DormantDisableDoc, ApiError, { version: number } & DormantDisableSave>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/dormant-disable', { version, body }), onSettled: () => refresh(qc, 'dormant-disable'),
+  });
+};
+
 /** 0.14.6: the background threshold of batches (imports.async_rows). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 /** 0.15.41 (migration 0130): Settings, Identity & themes. Saving refreshes /me so the design of the page follows at once. */
 export const useUiIdentity = () => useQuery({ queryKey: ['ui-identity'], queryFn: () => api.get<UiIdentity>('/settings/identity') });

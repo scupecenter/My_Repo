@@ -96,6 +96,8 @@ export function initCfg() {
     mailKinds: { kinds: [] as string[], unknown: [] as string[], version: 1, updated_at: null as string | null, updated_by: null as string | null },
     // 0.15.261: mail.policy (today's behaviour: on, internal only, no domain)
     mailPolicy: { enabled: true, mode: 'internal_only' as string, internal_domains: [] as string[], kinds: {} as Record<string, { enabled: boolean; mode: string }>, version: 0, updated_at: null as string | null, updated_by: null as string | null },
+    // 0.15.909 (S-8, migration 0909): security.dormant_disable (off by default)
+    dormantDisable: { enabled: false, days: 90, version: 0, updated_at: null as string | null, updated_by: null as string | null },
     // 0.14.6: imports.async_rows, the background threshold of batches (default 50, never changed in the seed)
     imports: { async_rows: 50, upload_policy: 'enforce' as 'enforce' | 'accept_incomplete', policy_version: 1, policy_updated_at: null as string | null, policy_updated_by: null as string | null, version: 1, updated_at: null as string | null, updated_by: null as string | null },
     // 0.15.1: nav.layout, the shared order of the side menu (null: the default of the code)
