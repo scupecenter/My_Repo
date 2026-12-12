@@ -556,6 +556,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
+| attendance_entries, attendance_adjustments | Clock-in and clock-out punches with GPS and their audited adjustments (M4, migration 9416); they go with their site. |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |

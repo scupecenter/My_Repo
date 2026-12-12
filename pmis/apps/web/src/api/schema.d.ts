@@ -437,6 +437,230 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/attendance": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My open punch and the last 14
+         * @description 0.15.9416. `enabled` is the module switch.
+         */
+        get: operations["getMyAttendance"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/attendance/sites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Sites where I have an open task now
+         * @description 0.15.9416. Empty when the module is off.
+         */
+        get: operations["listMyAttendanceSites"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/attendance/clock-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clock in at a site
+         * @description 0.15.9416. Needs an open task of mine at the site and today inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low or site_without_coordinates. 409 when already clocked in. Only the position of this press is stored.
+         */
+        post: operations["attendanceClockIn"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/attendance/clock-out": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clock out
+         * @description 0.15.9416. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor.
+         */
+        post: operations["attendanceClockOut"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/config": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The attendance setting
+         * @description 0.15.9416. Readable by every signed-in person.
+         */
+        get: operations["getAttendanceConfig"];
+        /**
+         * Change the attendance setting (audited, reason required)
+         * @description 0.15.9416. Send `If-Match`. Only the fields sent change. admin.settings.
+         */
+        put: operations["setAttendanceConfig"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/daily": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Daily attendance report
+         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Rows with minutes and late minutes, plus whether the day is a workday or a holiday in the default work calendar.
+         */
+        get: operations["getAttendanceDaily"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/exceptions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Punches that need a manager's look
+         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Reasons pending_decision, out_of_range, missing_clock_out, late, on_absence (the fact only, never the kind of absence). At most 62 days. Read only.
+         */
+        get: operations["getAttendanceExceptions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/payroll": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monthly payroll figures per person
+         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Payable minutes count closed entries that are not pending or rejected.
+         */
+        get: operations["getAttendancePayroll"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/payroll.csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Monthly payroll as a CSV file
+         * @description 0.15.9416. admin.settings, or attendance.read for the regions of the grant. UTF-8 with a byte-order mark; text that starts like a formula is neutralised.
+         */
+        get: operations["getAttendancePayrollCsv"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/entries/{id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Approve or reject an off-site punch
+         * @description 0.15.9416. admin.settings. Only an entry in the pending state.
+         */
+        post: operations["decideAttendanceEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/entries/{id}/adjust": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Adjust the times of a closed punch (audited, reason required)
+         * @description 0.15.9416. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
+         */
+        post: operations["adjustAttendanceEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/notification-escalation": {
         parameters: {
             query?: never;
@@ -20219,6 +20443,162 @@ export interface components {
             version: number;
             steps: components["schemas"]["NotificationEscalationStep"][];
         };
+        AttendancePosition: {
+            /**
+             * Format: uuid
+             * @description The site for clock-in; omitted means clock-in from another place (off_site_clock_enabled, reason always, approval always). Ignored for clock-out.
+             */
+            site_id?: string;
+            latitude: number;
+            longitude: number;
+            accuracy_m: number;
+        };
+        AttendanceSite: {
+            /** Format: uuid */
+            site_id: string;
+            site_code: string;
+            latitude?: number | null;
+            longitude?: number | null;
+            has_coords: boolean;
+            radius_m: number;
+            open_tasks: number;
+            /** @description True when today is inside the plan (planned start to planned end) of an open task of mine at this site. */
+            can_clock: boolean;
+            /**
+             * @description Why there is no clock button.
+             * @enum {string|null}
+             */
+            reason?: "no_plan" | "outside_dates" | null;
+            /** Format: date */
+            plan_start?: string | null;
+            /** Format: date */
+            plan_end?: string | null;
+        };
+        AttendanceEntry: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            user_id: string;
+            display_name?: string;
+            /**
+             * Format: uuid
+             * @description Null for a clock-in from another place.
+             */
+            site_id: string | null;
+            site_code?: string | null;
+            /** Format: uuid */
+            task_id?: string | null;
+            shift_code?: string | null;
+            /** Format: date */
+            local_date: string;
+            /**
+             * Format: date-time
+             * @description Effective time (the adjusted one when adjusted).
+             */
+            in_at: string;
+            /** Format: date-time */
+            out_at?: string | null;
+            /** Format: date-time */
+            raw_in_at?: string;
+            /** Format: date-time */
+            raw_out_at?: string | null;
+            /** @description Null for a clock-in from another place. */
+            in_distance_m?: number | null;
+            in_radius_m?: number;
+            in_on_site: boolean;
+            in_accuracy_m?: number;
+            out_distance_m?: number | null;
+            out_on_site?: boolean | null;
+            out_accuracy_m?: number | null;
+            /** @enum {string} */
+            approval: "none" | "pending" | "approved" | "rejected";
+            adjusted: boolean;
+            open: boolean;
+            /** @description Daily report only. */
+            minutes?: number | null;
+            /** @description Daily report only. */
+            late_min?: number;
+        };
+        AttendanceToday: {
+            enabled: boolean;
+            /** @description Clock-in from another place (no site) is allowed. Default false. */
+            off_site_clock_enabled: boolean;
+            open?: components["schemas"]["AttendanceEntry"] | null;
+            recent: components["schemas"]["AttendanceEntry"][];
+        };
+        AttendanceShift: {
+            code: string;
+            start: string;
+            end: string;
+            grace_min?: number;
+        };
+        AttendanceConfig: {
+            version: number;
+            /** @description Default false. */
+            enabled: boolean;
+            /** @description Default 50. */
+            radius_m: number;
+            site_radius: {
+                [key: string]: number;
+            };
+            /** @enum {string} */
+            beyond_radius: "refuse" | "mark_off_site";
+            /** @description Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision. */
+            off_site_clock_enabled: boolean;
+            off_site_approval: boolean;
+            accuracy_floor_m: number;
+            shifts: components["schemas"]["AttendanceShift"][];
+        };
+        AttendanceConfigInput: {
+            enabled?: boolean;
+            radius_m?: number;
+            site_radius?: {
+                [key: string]: number;
+            };
+            /** @enum {string} */
+            beyond_radius?: "refuse" | "mark_off_site";
+            /** @description Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision. */
+            off_site_clock_enabled?: boolean;
+            off_site_approval?: boolean;
+            accuracy_floor_m?: number;
+            shifts?: components["schemas"]["AttendanceShift"][];
+            reason: string;
+        };
+        AttendanceDaily: {
+            /** Format: date */
+            date: string;
+            is_workday: boolean;
+            holiday?: string | null;
+            rows: components["schemas"]["AttendanceEntry"][];
+        };
+        AttendanceExceptionItem: components["schemas"]["AttendanceEntry"] & {
+            reasons: ("pending_decision" | "out_of_range" | "missing_clock_out" | "late" | "on_absence")[];
+        };
+        AttendanceExceptions: {
+            /** Format: date */
+            from: string;
+            /** Format: date */
+            to: string;
+            items: components["schemas"]["AttendanceExceptionItem"][];
+        };
+        AttendancePayrollRow: {
+            /** Format: uuid */
+            user_id: string;
+            display_name: string;
+            email: string;
+            days: number;
+            payable_minutes: number;
+            holiday_minutes: number;
+            off_site_entries: number;
+            pending_entries: number;
+            rejected_entries: number;
+            open_entries: number;
+            adjusted_entries: number;
+        };
+        AttendancePayroll: {
+            month: string;
+            rows: components["schemas"]["AttendancePayrollRow"][];
+        };
         NotificationPersonalSettings: {
             allow_personal: boolean;
             allow_dnd: boolean;
@@ -36862,6 +37242,326 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMyAttendance: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceToday"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listMyAttendanceSites: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The sites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["AttendanceSite"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    attendanceClockIn: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendancePosition"];
+            };
+        };
+        responses: {
+            /** @description The punch. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    attendanceClockOut: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendancePosition"];
+            };
+        };
+        responses: {
+            /** @description The closed punch. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAttendanceConfig: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setAttendanceConfig: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceConfigInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceConfig"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    getAttendanceDaily: {
+        parameters: {
+            query: {
+                date: string;
+                site_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The day. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceDaily"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAttendanceExceptions: {
+        parameters: {
+            query: {
+                from: string;
+                to: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceExceptions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAttendancePayroll: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The month. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendancePayroll"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAttendancePayrollCsv: {
+        parameters: {
+            query: {
+                month: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decideAttendanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    approve: boolean;
+                    note: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    adjustAttendanceEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    in_at?: string;
+                    /** Format: date-time */
+                    out_at?: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Adjusted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceEntry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getNotificationEscalation: {
