@@ -53,8 +53,15 @@ describe('inbound integrations (migration 4084)', () => {
 
     // dry run: logged, mapped, no draft
     const draftsBefore = ((await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = $1`, [r.register_key])).rows[0].n) as number;
-    const recv = async (nonce: string, body: unknown, key = 'ik_0123456789abcdef') =>
-      (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, key, nonce, JSON.stringify(body)])).rows[0].j as J;
+    // 9421 gate: the receiver door answers only the verified inbound_receive job context; the admin session is restored after each call.
+    const recv = async (nonce: string, body: unknown, key = 'ik_0123456789abcdef') => {
+      await beginAs(db, null, { via: 'job', jobName: 'inbound_receive' });
+      try {
+        return (await db.query(`SELECT inbound_receive($1::uuid, $2, '203.0.113.7', $3, 'abc', $4::jsonb) AS j`, [sid, key, nonce, JSON.stringify(body)])).rows[0].j as J;
+      } finally {
+        await beginAs(db, adminId);
+      }
+    };
     const dry = await recv('nonce-dry-0001', { po: { number: 'PO-77' } });
     expect(dry).toMatchObject({ http: 202, status: 'dry_run' });
     expect(((await db.query(`SELECT count(*)::int AS n FROM register_records WHERE register_key = $1`, [r.register_key])).rows[0].n)).toBe(draftsBefore);
