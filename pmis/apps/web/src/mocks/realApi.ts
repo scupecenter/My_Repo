@@ -1060,6 +1060,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/exports/master'],
   ['get', '/exports/master'],
   ['get', '/exports/master/:id/download'],
+  // Contract 0.15.10810: Report Center ready reports, run and saved designs.
+  ['get', '/reports/ready'],
+  ['post', '/reports/:key/run'],
+  ['get', '/reports/designs'],
+  ['put', '/reports/designs'],
+  ['delete', '/reports/designs/:id'],
   ['get', '/exports/schedules'],
   ['put', '/exports/schedules'],
   ['delete', '/exports/schedules/:id'],
