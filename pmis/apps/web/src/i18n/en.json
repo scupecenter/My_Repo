@@ -421,6 +421,7 @@
   },
   "dhub": {
     "title": "Data hub",
+    "tab_overview": "Overview",
     "subtitle": "Templates, uploads, exports and data health in one place",
     "settings_hint": "Data hub settings (widgets and default views)",
     "all_hidden": "All widgets are hidden. Turn them on in Settings > Screens > Data hub.",
