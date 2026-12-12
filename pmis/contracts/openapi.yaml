@@ -11772,6 +11772,80 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /bi/odata:
+    get:
+      tags: [reports]
+      operationId: getBiODataService
+      summary: OData v4 service document of the BI feed
+      description: Read-only OData v4 root over the same datasets, gate, token scope (reports:bi_read) and audit as /bi/datasets. Lists one entity set per dataset the caller may read.
+      responses:
+        '200':
+          description: The service document.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [value]
+                properties:
+                  '@odata.context': {type: string}
+                  value:
+                    type: array
+                    items:
+                      type: object
+                      required: [name, kind, url]
+                      properties:
+                        name: {type: string}
+                        kind: {type: string}
+                        url: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata/$metadata:
+    get:
+      tags: [reports]
+      operationId: getBiODataMetadata
+      summary: OData v4 $metadata (CSDL XML) of the BI feed
+      description: One entity set per dataset the caller may read, each with a synthetic Int32 key row_id and the dataset columns as properties.
+      responses:
+        '200':
+          description: The CSDL document.
+          content:
+            application/xml:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /bi/odata/{key}:
+    get:
+      tags: [reports]
+      operationId: getBiODataSet
+      summary: One OData entity set of the BI feed
+      description: Runs the report as the caller (rights and region RLS apply). Supports $top (capped by the row cap), $skip, $select, $orderby, $count and a $filter subset (eq ne gt ge lt le, and or not, contains startswith endswith). Any other option answers 400 and is never ignored. A further page is announced with @odata.nextLink. One audit row per call.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      - {name: $top, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $skip, in: query, required: false, schema: {type: integer, minimum: 0}}
+      - {name: $select, in: query, required: false, schema: {type: string}}
+      - {name: $orderby, in: query, required: false, schema: {type: string}}
+      - {name: $count, in: query, required: false, schema: {type: boolean}}
+      - {name: $filter, in: query, required: false, schema: {type: string}}
+      responses:
+        '200':
+          description: The page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [value]
+                properties:
+                  '@odata.context': {type: string}
+                  '@odata.count': {type: integer}
+                  '@odata.nextLink': {type: string}
+                  value:
+                    type: array
+                    items: {type: object, additionalProperties: true}
+        '400': {$ref: '#/components/responses/BadRequest'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
   /settings/bi-feed:
     get:
       tags: [settings]
