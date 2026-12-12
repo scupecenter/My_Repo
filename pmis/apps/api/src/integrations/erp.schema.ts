@@ -161,3 +161,16 @@ export const integrationInboundLinkSchema = z.object({
   ops_enabled: z.boolean().optional(),
   reason,
 }).strict();
+
+/** The one connector registry (9580): a connector registers kind/labels/category/capabilities once. */
+export const connectorBody = z.object({
+  kind: z.string().trim().regex(/^[a-z][a-z0-9_-]{1,39}$/),
+  label_en: z.string().trim().min(1).max(80),
+  label_ar: z.string().trim().min(1).max(80),
+  category: z.enum(['erp', 'tracker', 'messaging', 'calendar', 'schedule', 'identity', 'signing', 'release', 'generic']),
+  capabilities: z.array(z.string().trim().min(1).max(40)).max(20).default([]),
+  settings_key: z.string().trim().min(1).max(80).nullable().optional(),
+  owner_engine: z.string().trim().min(1).max(40).optional(),
+  enabled: z.boolean().optional(),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();

@@ -26,8 +26,7 @@ import {
   integrationRunNowSchema,
   integrationSilenceSchema,
   integrationSubscriptionSchema,
-  integrationValueMapsPutSchema,
-} from "./erp.schema";
+  integrationValueMapsPutSchema, connectorBody } from "./erp.schema";
 
 const TICK_MS = 60_000;
 type J = Record<string, unknown>;
@@ -93,6 +92,17 @@ export class ErpIntegrationService implements OnApplicationBootstrap, OnModuleDe
   // ------------------------------------------------------------------ links
 
   /** GET /settings/integration/links and GET /integration/links */
+  /** GET /settings/integration/connectors: the one connector registry every connector registers in. */
+  async connectors() {
+    return this.door<J>(Prisma.sql`SELECT integration_connectors_json() AS j`);
+  }
+
+  /** POST /settings/integration/connectors: register/update a connector (reason, If-Match, audited). */
+  async registerConnector(ifMatch: string | undefined, body: unknown) {
+    const b = parse(connectorBody, body);
+    return this.door<J>(Prisma.sql`SELECT admin_register_integration_connector(${b.kind}, ${b.label_en}, ${b.label_ar}, ${b.category}, ${JSON.stringify(b.capabilities)}::jsonb, ${b.settings_key ?? null}, ${b.owner_engine ?? null}, ${b.enabled ?? false}::boolean, ${b.reason}, ${ifMatch ? parseIfMatch(ifMatch) : null}::int) AS j`);
+  }
+
   async links() {
     await this.access.requireAdmin("admin.integrations", "view");
     return this.door<J>(Prisma.sql`SELECT integration_links_json() AS j`);

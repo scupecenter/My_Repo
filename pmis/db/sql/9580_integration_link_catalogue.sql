@@ -126,3 +126,107 @@ BEGIN
     END LOOP;
   END IF;
 END $$;
+
+-- One integration engine: the connector registry. Every external connector (ERP, Jira, Slack,
+-- Teams, calendar, schedule, SCIM, SSO, e-sign, release) registers HERE once — kind, labels,
+-- category, capabilities, its settings key and the engine that owns its data — instead of keeping
+-- a parallel registry or message/calendar store in its own carrier. A link may name its
+-- connector_kind; PMO wiring reads this registry, it never stores a copy. All connectors start
+-- disabled; enabling stays in each connector's own settings door.
+CREATE TABLE IF NOT EXISTS integration_connectors (
+  kind text PRIMARY KEY CHECK (kind ~ '^[a-z][a-z0-9_-]{1,39}$'),
+  label_en text NOT NULL CHECK (char_length(btrim(label_en)) BETWEEN 1 AND 80),
+  label_ar text NOT NULL CHECK (char_length(btrim(label_ar)) BETWEEN 1 AND 80),
+  category text NOT NULL CHECK (category IN ('erp','tracker','messaging','calendar','schedule','identity','signing','release','generic')),
+  capabilities jsonb NOT NULL DEFAULT '[]'::jsonb,
+  settings_key text,
+  owner_engine text NOT NULL DEFAULT 'integration',
+  enabled boolean NOT NULL DEFAULT false,
+  sort_order integer NOT NULL DEFAULT 0,
+  row_version integer NOT NULL DEFAULT 1,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE integration_connectors ENABLE ROW LEVEL SECURITY; -- no policy: definer doors only
+GRANT SELECT, INSERT, UPDATE ON integration_connectors TO pmis_definer;
+GRANT SELECT, UPDATE ON integration_connectors TO pmis_reset_owner;
+REVOKE ALL ON integration_connectors FROM PUBLIC;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'REVOKE ALL ON integration_connectors FROM pmis_app'; END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN EXECUTE 'REVOKE ALL ON integration_connectors FROM sham_app'; END IF;
+END $$;
+INSERT INTO integration_connectors (kind, label_en, label_ar, category, capabilities, settings_key, owner_engine, sort_order) VALUES
+  ('erp','ERP','نظام تخطيط الموارد','erp','["sync","outbox","ingest","recon"]','integrations.global','integration',10),
+  ('jira','Jira','Jira','tracker','["sync","inbound","outbound"]','integrations.jira','integration',20),
+  ('slack','Slack','Slack','messaging','["notify","inbound"]','integrations.slack','notifications',30),
+  ('teams','Microsoft Teams','Microsoft Teams','messaging','["notify","inbound"]','integrations.teams','notifications',40),
+  ('calendar','Calendar','التقويم','calendar','["sync","inbound","outbound"]','integrations.calendar','calendar',50),
+  ('schedule','Project schedule','جدول المشروع','schedule','["sync","import","export"]','integrations.schedule','integration',60),
+  ('scim','SCIM provisioning','SCIM','identity','["provisioning","test"]','integrations.scim','identity',70),
+  ('sso','Single sign-on','تسجيل الدخول الموحد','identity','["oidc","saml"]','integrations.sso','identity',80),
+  ('esign','E-signature','التوقيع الإلكتروني','signing','["envelope","webhook"]','integrations.esign','documents',90),
+  ('release','Release','الإصدارات','release','["sync"]','integrations.release','integration',100)
+ON CONFLICT (kind) DO NOTHING;
+ALTER TABLE integration_links ADD COLUMN IF NOT EXISTS connector_kind text REFERENCES integration_connectors (kind) ON UPDATE CASCADE;
+
+CREATE OR REPLACE FUNCTION public.integration_connectors_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT (public.app_actor_is_admin('admin.integrations', 'view') OR public.app_actor_is_admin('admin.integrations', 'edit')
+       OR public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'integrations: admin.integrations view required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  RETURN jsonb_build_object('connectors', coalesce((
+    SELECT jsonb_agg(jsonb_build_object('kind', c.kind, 'label_en', c.label_en, 'label_ar', c.label_ar,
+      'category', c.category, 'capabilities', c.capabilities, 'settings_key', c.settings_key,
+      'owner_engine', c.owner_engine, 'enabled', c.enabled, 'sort_order', c.sort_order,
+      'row_version', c.row_version,
+      'links', (SELECT count(*) FROM public.integration_links l WHERE l.connector_kind = c.kind AND l.archived_at IS NULL))
+      ORDER BY c.sort_order, c.kind)
+    FROM public.integration_connectors c), '[]'::jsonb));
+END $$;
+
+CREATE OR REPLACE FUNCTION public.admin_register_integration_connector(p_kind text, p_label_en text, p_label_ar text, p_category text, p_capabilities jsonb, p_settings_key text, p_owner_engine text, p_enabled boolean, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE before jsonb; row public.integration_connectors%ROWTYPE;
+BEGIN
+  IF NOT (public.app_actor_is_admin('admin.integrations', 'edit') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
+    RAISE EXCEPTION 'integrations: admin.integrations edit required' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  PERFORM public.calc_require_reason(p_reason);
+  IF p_kind IS NULL OR p_kind !~ '^[a-z][a-z0-9_-]{1,39}$' THEN PERFORM public.wfe_err1('/kind', 'invalid', 'A connector kind like jira.'); END IF;
+  IF p_category NOT IN ('erp','tracker','messaging','calendar','schedule','identity','signing','release','generic') THEN
+    PERFORM public.wfe_err1('/category', 'invalid', 'Unknown connector category.'); END IF;
+  IF p_capabilities IS NULL OR jsonb_typeof(p_capabilities) <> 'array' THEN
+    PERFORM public.wfe_err1('/capabilities', 'invalid', 'Capabilities is a list.'); END IF;
+  SELECT * INTO row FROM public.integration_connectors WHERE kind = p_kind FOR UPDATE;
+  IF FOUND THEN
+    IF p_version IS NOT NULL AND p_version <> row.row_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
+    before := to_jsonb(row);
+    UPDATE public.integration_connectors SET label_en = p_label_en, label_ar = p_label_ar, category = p_category,
+      capabilities = p_capabilities, settings_key = p_settings_key, owner_engine = coalesce(nullif(btrim(p_owner_engine), ''), 'integration'),
+      enabled = coalesce(p_enabled, false), row_version = row_version + 1, updated_at = clock_timestamp()
+     WHERE kind = p_kind RETURNING * INTO row;
+  ELSE
+    INSERT INTO public.integration_connectors (kind, label_en, label_ar, category, capabilities, settings_key, owner_engine, enabled, sort_order)
+    VALUES (p_kind, p_label_en, p_label_ar, p_category, p_capabilities, p_settings_key,
+            coalesce(nullif(btrim(p_owner_engine), ''), 'integration'), coalesce(p_enabled, false), 500)
+    RETURNING * INTO row;
+    before := NULL;
+  END IF;
+  PERFORM public.log_audit_write('integration_connector_registered', 'integration_connector', p_kind, before, to_jsonb(row), btrim(p_reason));
+  RETURN public.integration_connectors_json();
+END $$;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['integration_connectors_json()', 'admin_register_integration_connector(text,text,text,text,jsonb,text,text,boolean,text,integer)'] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.integration_connectors_json(),
+      public.admin_register_integration_connector(text,text,text,text,jsonb,text,text,boolean,text,integer) TO pmis_app;
+  END IF;
+END $$;

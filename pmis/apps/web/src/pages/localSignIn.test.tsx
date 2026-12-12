@@ -500,7 +500,7 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
-      'GET /settings/integration/global', 'PUT /settings/integration/global', 'GET /settings/integration/links', 'POST /settings/integration/links',
+      'GET /settings/integration/global', 'PUT /settings/integration/global', 'GET /settings/integration/connectors', 'POST /settings/integration/connectors', 'GET /settings/integration/links', 'POST /settings/integration/links',
       'PUT /settings/integration/links/:id', 'POST /settings/integration/links/:id/archive', 'GET /settings/integration/identities', 'POST /settings/integration/identities',
       'POST /settings/integration/identities/:id/revoke', 'PUT /settings/integration/links/:id/value-maps', 'GET /settings/integration/subscriptions', 'POST /settings/integration/subscriptions',
       'PUT /settings/integration/subscriptions/:id', 'POST /settings/integration/subscriptions/:id/archive', 'GET /settings/integration/templates', 'POST /settings/integration/templates',

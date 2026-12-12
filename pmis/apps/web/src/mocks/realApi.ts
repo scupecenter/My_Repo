@@ -1233,6 +1233,8 @@ export const REAL_API_AUTH_USERS = [
   // PMO-08 (migration 9793; apps/api: integrations): ERP linkage routes.
   ['get', '/settings/integration/global'],
   ['put', '/settings/integration/global'],
+  ['get', '/settings/integration/connectors'],
+  ['post', '/settings/integration/connectors'],
   ['get', '/settings/integration/links'],
   ['post', '/settings/integration/links'],
   ['put', '/settings/integration/links/:id'],
