@@ -566,3 +566,43 @@ BEGIN
     GRANT EXECUTE ON FUNCTION public.mobile_app_releases() TO pmis_app;
   END IF;
 END $$;
+
+-- Settings registry declaration (architecture P8: mobile displays over the settings registry).
+-- When the central registry (9639/9640, #3907) is present, mobile.features is declared once there:
+-- object kind, off-by-default {"enabled": false}, owner door admin_set_mobile_features, screen
+-- Settings > Connect > Mobile (which carries the full contract incl. the server address:
+-- server.productionUrl, https origin only, empty by default; server.apiPath; the runtime
+-- override switch, off by default). Global scope only; reason + step-up + confirm, matching the
+-- owner door. ON CONFLICT DO NOTHING, so an administrator's own registration is never overwritten.
+-- When the registry has not landed yet this is a no-op and the key is declared by the registry
+-- migration set instead; the value and its door are unchanged either way.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NULL THEN
+    RETURN;
+  END IF;
+  IF EXISTS (SELECT 1 FROM information_schema.columns
+             WHERE table_schema = 'public' AND table_name = 'settings_registry' AND column_name = 'scopes') THEN
+    EXECUTE $sql$
+      INSERT INTO public.settings_registry
+        (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+        ('mobile.features', 'mobile', 'object', '{"enabled": false}'::jsonb, 'admin_set_mobile_features', '/settings/connect/mobile',
+         'Connect Mobile (9732): the full settings contract under settings, plus mirror keys. Off by default. Includes the server address (server.productionUrl, https origin only, empty by default; server.apiPath; runtime override off by default), distribution, auth/device, offline, Connect, employee services, push, capture, location, accessibility, lifecycle, bearer scope, attendance and release settings. Changed only through admin_set_mobile_features with a reason and a step-up.',
+         'connect mobile (9732): declared in the central settings registry, displayed over the registry', now(), ARRAY['global'],
+         '{"required_keys":["enabled"]}'::jsonb,
+         '{"control":"json","section":"connect/mobile","label_en":"Connect Mobile settings","label_ar":"إعدادات Connect Mobile","order":100}'::jsonb,
+         '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb,
+         '[{"surface":"web","route":"/admin/settings/connect/mobile","en":"Connect Mobile settings screen","ar":"شاشة إعدادات Connect Mobile"},{"surface":"mobile","route":"/connect/mobile","en":"Connect Mobile app","ar":"تطبيق Connect Mobile"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
+      ON CONFLICT (key) DO NOTHING
+    $sql$;
+  ELSE
+    EXECUTE $sql$
+      INSERT INTO public.settings_registry
+        (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at) VALUES
+        ('mobile.features', 'mobile', 'object', '{"enabled": false}'::jsonb, 'admin_set_mobile_features', '/settings/connect/mobile',
+         'Connect Mobile (9732): the full settings contract under settings, plus mirror keys. Off by default. Changed only through admin_set_mobile_features.',
+         'connect mobile (9732): declared in the central settings registry, displayed over the registry', now())
+      ON CONFLICT (key) DO NOTHING
+    $sql$;
+  END IF;
+END $$;

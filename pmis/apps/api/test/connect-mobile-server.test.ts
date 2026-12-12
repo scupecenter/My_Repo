@@ -42,10 +42,24 @@ async function setMobile(patch: {
 }) {
   const cur = await admin.api.call('get', '/settings/connect-mobile-features');
   expect(cur.status).toBe(200);
-  const settings = { ...cur.body.settings, ...(patch.settings ?? {}) };
-  // A contract that was never saved reads back empty; the screen seeds it from the defaults. Mirror that here
-  // only for the fields this suite drives, filling the rest from a minimal valid contract when absent.
-  const value = { settings: settings.enabled === undefined ? fullContract(settings) : settings, ...(patch.flat ?? {}) };
+  const stored = (cur.body.settings ?? {}) as Record<string, unknown>;
+  // A contract that was never saved reads back empty; the screen seeds it from the defaults. Mirror that here:
+  // seed the full contract whenever the stored one has no sections yet, then apply the patch over it.
+  const seeded = stored.distribution === undefined ? fullContract(stored) : stored;
+  const settings: Record<string, unknown> = { ...seeded, ...(patch.settings ?? {}) };
+  // The service derives the flat provider mirror keys from the contract notifications section, so fold the
+  // flat patch into that section too; sending the flat keys alone would be overwritten by the contract.
+  if (patch.flat) {
+    const n = { ...((settings.notifications ?? {}) as Record<string, unknown>) };
+    if (patch.flat.push_apns_enabled !== undefined) n.apnsEnabled = patch.flat.push_apns_enabled;
+    if (patch.flat.push_fcm_enabled !== undefined) n.fcmEnabled = patch.flat.push_fcm_enabled;
+    if (patch.flat.push_apns_sandbox !== undefined) n.apnsSandbox = patch.flat.push_apns_sandbox;
+    if (patch.flat.push_apns_team_id !== undefined) n.apnsTeamId = patch.flat.push_apns_team_id;
+    if (patch.flat.push_apns_key_id !== undefined) n.apnsKeyId = patch.flat.push_apns_key_id;
+    if (patch.flat.push_fcm_project_id !== undefined) n.fcmProjectId = patch.flat.push_fcm_project_id;
+    settings.notifications = n;
+  }
+  const value = { settings, ...(patch.flat ?? {}) };
   const r = await admin.api.call('put', '/settings/connect-mobile-features',
     { reason: 'connect mobile server test', value }, { 'If-Match': `"${cur.body.version}"` });
   expect(r.status).toBe(200);
@@ -156,6 +170,18 @@ afterAll(async () => {
 });
 
 describe('connect mobile server (9732)', () => {
+  it('mobile.features is declared in the settings registry when the registry has landed', async () => {
+    const reg = await db.query(`SELECT to_regclass('public.settings_registry') AS t`);
+    if (!reg.rows[0].t) return; // settings registry (#3907) not merged yet; 9732 declares the key when it is present
+    const row = await db.query(
+      `SELECT group_name, kind, default_value, owner_door, screen FROM settings_registry WHERE key = 'mobile.features'`);
+    expect(row.rows).toHaveLength(1);
+    expect(row.rows[0]).toMatchObject({
+      group_name: 'mobile', kind: 'object', owner_door: 'admin_set_mobile_features', screen: '/settings/connect/mobile',
+    });
+    expect(row.rows[0].default_value).toEqual({ enabled: false });
+  });
+
   it('registers own devices only and never returns a token', async () => {
     const r1 = await a.api.call('post', '/connect-mobile/push/register',
       { device_id: `ios-${U}`, platform: 'ios', push_token: iosToken, app_version: '0.1.0', locale: 'ar' });
