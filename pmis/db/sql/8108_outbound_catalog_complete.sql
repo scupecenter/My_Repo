@@ -137,11 +137,9 @@ $$;
 DROP TRIGGER IF EXISTS z_gate_passed_task ON public.task_instances;
 CREATE TRIGGER z_gate_passed_task AFTER INSERT OR UPDATE ON public.task_instances
   FOR EACH ROW EXECUTE FUNCTION public.gate_passed_on_change();
--- 3991: permits live in register_records (key permits_hse); the gate trigger fires on those rows.
-DROP TRIGGER IF EXISTS z_gate_passed_permit ON public.register_records;
-CREATE TRIGGER z_gate_passed_permit AFTER INSERT OR UPDATE ON public.register_records
-  FOR EACH ROW WHEN (NEW.register_key = 'permits_hse')
-  EXECUTE FUNCTION public.gate_passed_on_change();
+-- 3991: permits live in register_records (key permits_hse). The gate scan for a permit row runs inside the register_records
+-- insert/update dispatch (migration 9880), not as its own row trigger: a separate trigger took the register save over its
+-- row-trigger budget (docs/ops/trigger-budget.json).
 DROP TRIGGER IF EXISTS z_gate_passed_change ON public.change_requests;
 CREATE TRIGGER z_gate_passed_change AFTER INSERT OR UPDATE ON public.change_requests
   FOR EACH ROW EXECUTE FUNCTION public.gate_passed_on_change();

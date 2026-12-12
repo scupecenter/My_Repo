@@ -8,6 +8,8 @@ let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
   await db.query(`CREATE TABLE public.guard_scratch_reg (id uuid DEFAULT gen_random_uuid() PRIMARY KEY, register_record_id uuid)`);
+  // the guard runs as its definer owner, so the scratch table must be readable by that owner
+  await db.query(`GRANT SELECT ON public.guard_scratch_reg TO sham_definer, pmis_definer`);
 });
 afterAll(async () => {
   await db.query(`DROP TABLE IF EXISTS public.guard_scratch_reg`);
