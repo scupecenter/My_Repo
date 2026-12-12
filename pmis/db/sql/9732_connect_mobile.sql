@@ -36,6 +36,15 @@ BEGIN
     -- switches, which sit beside the contract because they are server credentials configuration, not app settings.
     'kill_switch', coalesce((v -> 'settings' ->> 'killSwitch')::boolean, false),
     'offline_enabled', coalesce((v -> 'settings' -> 'offline' ->> 'enabled')::boolean, true),
+    -- Offline conflict rule (settings.offline.conflictRule): manual review by default, automatic
+    -- resolution off, both versions kept, user notified. An unknown stored rule reads as manual_review.
+    'offline_conflict_rule', jsonb_build_object(
+      'rule', CASE WHEN v -> 'settings' -> 'offline' -> 'conflictRule' ->> 'rule'
+                    IN ('manual_review', 'server_wins', 'client_wins', 'last_write_wins')
+                   THEN v -> 'settings' -> 'offline' -> 'conflictRule' ->> 'rule' ELSE 'manual_review' END,
+      'autoResolve', coalesce((v -> 'settings' -> 'offline' -> 'conflictRule' ->> 'autoResolve')::boolean, false),
+      'keepBothVersions', coalesce((v -> 'settings' -> 'offline' -> 'conflictRule' ->> 'keepBothVersions')::boolean, true),
+      'notifyOnConflict', coalesce((v -> 'settings' -> 'offline' -> 'conflictRule' ->> 'notifyOnConflict')::boolean, true)),
     'bearer_write_enabled', coalesce((v -> 'settings' -> 'bearer' ->> 'writeScopeEnabled')::boolean, false),
     'max_devices_per_user', least(10, greatest(1, CASE WHEN (v -> 'settings' -> 'auth' ->> 'maxDevicesPerUser') ~ '^[0-9]+$'
       THEN (v -> 'settings' -> 'auth' ->> 'maxDevicesPerUser')::integer ELSE 3 END)),

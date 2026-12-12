@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import { DEFAULT_CONNECT_MOBILE_SETTINGS, resolveConnectMobileSettings, connectMobileAccessAllowed } from './settings.js';
 import { canQueueOffline, syncActions, type ConnectMobileAction } from './sync.js';
 import { CONNECT_MOBILE_MARKETPLACE_CARDS } from './marketplace.js';
+import { resolveConflict } from './offline.js';
 
 test('defaults: disabled, external channels off, approvals online-only', () => {
   const s = resolveConnectMobileSettings(null);
@@ -150,4 +151,50 @@ test('server address + push provider placeholders default off and validate https
   assert.equal(ok.server.productionUrl, 'https://pmis.example.com');
   const bad = resolveConnectMobileSettings({ server: { productionUrl: 'http://pmis.example.com' } });
   assert.equal(bad.server.productionUrl, '');
+});
+
+test('offline conflict rule: manual review by default, auto-resolve off, both kept, notified', () => {
+  const s = resolveConnectMobileSettings(null);
+  assert.deepEqual(s.offline.conflictRule, {
+    rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true,
+  });
+  const local = { version: 'l1', updatedAt: '2026-12-12T10:00:00Z' };
+  const server = { version: 's1', updatedAt: '2026-12-12T09:00:00Z' };
+  assert.deepEqual(resolveConflict(s, local, server), {
+    decision: 'manual_review', winner: null, keepBothVersions: true, notify: true, autoResolved: false,
+  });
+  // A non-manual rule alone never auto-resolves while autoResolve is off.
+  const ruleOnly = resolveConnectMobileSettings({ offline: { conflictRule: { rule: 'server_wins' } } });
+  assert.equal(resolveConflict(ruleOnly, local, server).decision, 'manual_review');
+  // An unknown rule falls back to manual review.
+  const bad = resolveConnectMobileSettings({ offline: { conflictRule: { rule: 'coin_flip', autoResolve: true } } });
+  assert.equal(bad.offline.conflictRule.rule, 'manual_review');
+  assert.equal(resolveConflict(bad, local, server).autoResolved, false);
+});
+
+test('offline conflict rule: admin-enabled auto rules settle, ties stay manual', () => {
+  const local = { version: 'l1', updatedAt: '2026-12-12T10:00:00Z' };
+  const server = { version: 's1', updatedAt: '2026-12-12T09:00:00Z' };
+  const mk = (conflictRule: Record<string, unknown>) =>
+    resolveConnectMobileSettings({ offline: { conflictRule: { autoResolve: true, ...conflictRule } } });
+  assert.deepEqual(resolveConflict(mk({ rule: 'server_wins' }), local, server), {
+    decision: 'server_wins', winner: 'server', keepBothVersions: true, notify: true, autoResolved: true,
+  });
+  assert.equal(resolveConflict(mk({ rule: 'client_wins' }), local, server).winner, 'local');
+  assert.equal(resolveConflict(mk({ rule: 'last_write_wins' }), local, server).winner, 'local');
+  assert.equal(
+    resolveConflict(mk({ rule: 'last_write_wins' }), server, local).winner, 'server');
+  // Tie or unreadable timestamp: never guess, hold for manual review with both kept.
+  const tie = resolveConflict(mk({ rule: 'last_write_wins', keepBothVersions: false }), local, { ...server, updatedAt: local.updatedAt });
+  assert.deepEqual(tie, {
+    decision: 'manual_review', winner: null, keepBothVersions: true, notify: true, autoResolved: false,
+  });
+  assert.equal(
+    resolveConflict(mk({ rule: 'last_write_wins' }), { version: 'l', updatedAt: 'not-a-date' }, server).decision,
+    'manual_review');
+  // keepBothVersions / notifyOnConflict are honoured on an automatic settlement.
+  const quiet = resolveConflict(
+    mk({ rule: 'server_wins', keepBothVersions: false, notifyOnConflict: false }), local, server);
+  assert.equal(quiet.keepBothVersions, false);
+  assert.equal(quiet.notify, false);
 });

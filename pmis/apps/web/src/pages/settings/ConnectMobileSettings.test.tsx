@@ -50,6 +50,11 @@ describe('Connect Mobile settings', () => {
     // Locked invariants.
     expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeChecked();
     expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeDisabled();
+    // Offline conflict rule defaults: manual review, no auto-resolve, both kept, notified.
+    expect(screen.getByTestId('cmset-f-offline-conflictRule-rule')).toHaveValue('manual_review');
+    expect(screen.getByTestId('cmset-f-offline-conflictRule-autoResolve')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-offline-conflictRule-keepBothVersions')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-offline-conflictRule-notifyOnConflict')).toBeChecked();
     expect(screen.getByTestId('cmset-f-notifications-pushPayloadIdsOnly')).toBeDisabled();
     expect(screen.getByTestId('cmset-f-notifications-centralUnitTopics')).toBeDisabled();
     // Links to the owning units, not duplicates.

@@ -29875,6 +29875,12 @@ export interface components {
                 maxBriefcaseMb: number;
                 wifiOnlySync: boolean;
                 approvalsOnlineOnly: boolean;
+                conflictRule: {
+                    rule: "manual_review" | "server_wins" | "client_wins" | "last_write_wins";
+                    autoResolve: boolean;
+                    keepBothVersions: boolean;
+                    notifyOnConflict: boolean;
+                };
             };
             connect: {
                 chatEnabled: boolean;
@@ -29982,6 +29988,12 @@ export interface components {
             settings: components["schemas"]["ConnectMobileSettingsContract"];
             kill_switch: boolean;
             offline_enabled: boolean;
+            offline_conflict_rule: {
+                rule: "manual_review" | "server_wins" | "client_wins" | "last_write_wins";
+                autoResolve: boolean;
+                keepBothVersions: boolean;
+                notifyOnConflict: boolean;
+            };
             bearer_write_enabled: boolean;
             max_devices_per_user: number;
             push_enabled: boolean;

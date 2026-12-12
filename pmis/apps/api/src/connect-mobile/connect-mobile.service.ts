@@ -54,6 +54,12 @@ const settingsContract = z.object({
     maxBriefcaseMb: z.number().int().min(16).max(4096),
     wifiOnlySync: z.boolean(),
     approvalsOnlineOnly: z.literal(true),
+    conflictRule: z.object({
+      rule: z.enum(['manual_review', 'server_wins', 'client_wins', 'last_write_wins']),
+      autoResolve: z.boolean(),
+      keepBothVersions: z.boolean(),
+      notifyOnConflict: z.boolean(),
+    }).strict(),
   }).strict(),
   connect: z.object({
     chatEnabled: z.boolean(),

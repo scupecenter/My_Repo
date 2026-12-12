@@ -175,6 +175,28 @@ const SECTIONS: SectionDef[] = [
       {
         "path": "offline.approvalsOnlineOnly",
         "kind": "locked-bool"
+      },
+      {
+        "path": "offline.conflictRule.rule",
+        "kind": "sel",
+        "options": [
+          "manual_review",
+          "server_wins",
+          "client_wins",
+          "last_write_wins"
+        ]
+      },
+      {
+        "path": "offline.conflictRule.autoResolve",
+        "kind": "bool"
+      },
+      {
+        "path": "offline.conflictRule.keepBothVersions",
+        "kind": "bool"
+      },
+      {
+        "path": "offline.conflictRule.notifyOnConflict",
+        "kind": "bool"
       }
     ]
   },

@@ -82,6 +82,7 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
     offline: {
       enabled: true, briefcaseHorizonDays: 14, attachmentPolicy: 'thumbnails', maxBriefcaseMb: 512,
       wifiOnlySync: false, approvalsOnlineOnly: true,
+      conflictRule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true },
     },
     connect: {
       chatEnabled: true, channelsEnabled: true, voiceNotesEnabled: true, callsEnabled: true,
@@ -156,6 +157,7 @@ beforeAll(async () => {
       offline: {
         enabled: true, briefcaseHorizonDays: 14, attachmentPolicy: 'thumbnails', maxBriefcaseMb: 512,
         wifiOnlySync: false, approvalsOnlineOnly: true,
+      conflictRule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true },
       },
     },
     flat: {

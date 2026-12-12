@@ -53,6 +53,13 @@ export interface ConnectMobileSettings {
     maxBriefcaseMb: number;
     wifiOnlySync: boolean;
     approvalsOnlineOnly: true;
+    /** How a sync conflict (the server version moved on) is settled. Manual review by default; automatic resolution is off until an admin enables it. */
+    conflictRule: {
+      rule: 'manual_review' | 'server_wins' | 'client_wins' | 'last_write_wins';
+      autoResolve: boolean;
+      keepBothVersions: boolean;
+      notifyOnConflict: boolean;
+    };
   };
   connect: {
     chatEnabled: boolean;
@@ -285,6 +292,7 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
     maxBriefcaseMb: 512,
     wifiOnlySync: false,
     approvalsOnlineOnly: true,
+    conflictRule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true },
   },
   connect: {
     chatEnabled: true,
@@ -462,6 +470,11 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const distribution = section('distribution');
   const auth = section('auth');
   const offline = section('offline');
+  const conflictRule = (
+    offline.conflictRule !== null && typeof offline.conflictRule === 'object'
+      ? (offline.conflictRule as Record<string, unknown>)
+      : {}
+  );
   const connect = section('connect');
   const employee = section('employee');
   const server = section('server');
@@ -528,6 +541,17 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
       maxBriefcaseMb: clamp(Number(offline.maxBriefcaseMb), 16, 4096, d.offline.maxBriefcaseMb),
       wifiOnlySync: bool(offline.wifiOnlySync, d.offline.wifiOnlySync),
       approvalsOnlineOnly: true,
+      conflictRule: {
+        rule:
+          conflictRule.rule === 'server_wins' ||
+          conflictRule.rule === 'client_wins' ||
+          conflictRule.rule === 'last_write_wins'
+            ? conflictRule.rule
+            : 'manual_review',
+        autoResolve: bool(conflictRule.autoResolve, d.offline.conflictRule.autoResolve),
+        keepBothVersions: bool(conflictRule.keepBothVersions, d.offline.conflictRule.keepBothVersions),
+        notifyOnConflict: bool(conflictRule.notifyOnConflict, d.offline.conflictRule.notifyOnConflict),
+      },
     },
     connect: {
       chatEnabled: bool(connect.chatEnabled, d.connect.chatEnabled),

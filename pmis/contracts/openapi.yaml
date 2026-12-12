@@ -40237,7 +40237,7 @@ components:
         offline:
           type: object
           additionalProperties: false
-          required: [enabled, briefcaseHorizonDays, attachmentPolicy, maxBriefcaseMb, wifiOnlySync, approvalsOnlineOnly]
+          required: [enabled, briefcaseHorizonDays, attachmentPolicy, maxBriefcaseMb, wifiOnlySync, approvalsOnlineOnly, conflictRule]
           properties:
             enabled: {type: boolean}
             briefcaseHorizonDays: {type: integer, minimum: 1, maximum: 90}
@@ -40245,6 +40245,15 @@ components:
             maxBriefcaseMb: {type: integer, minimum: 16, maximum: 4096}
             wifiOnlySync: {type: boolean}
             approvalsOnlineOnly: {type: boolean, enum: [true]}
+            conflictRule:
+              type: object
+              additionalProperties: false
+              required: [rule, autoResolve, keepBothVersions, notifyOnConflict]
+              properties:
+                rule: {type: string, enum: [manual_review, server_wins, client_wins, last_write_wins], default: manual_review}
+                autoResolve: {type: boolean, default: false}
+                keepBothVersions: {type: boolean, default: true}
+                notifyOnConflict: {type: boolean, default: true}
         connect:
           type: object
           additionalProperties: false
@@ -40371,7 +40380,7 @@ components:
             historyEnabled: {type: boolean}
     ConnectMobileFeatures:
       type: object
-      required: [enabled, install_prompt, android_capacitor, ios_capacitor, settings, kill_switch, offline_enabled, bearer_write_enabled, max_devices_per_user, push_enabled, push_bundle_id, push_apns_enabled, push_fcm_enabled, push_apns_sandbox, push_apns_team_id, push_apns_key_id, push_fcm_project_id, version, updated_at, updated_by]
+      required: [enabled, install_prompt, android_capacitor, ios_capacitor, settings, kill_switch, offline_enabled, offline_conflict_rule, bearer_write_enabled, max_devices_per_user, push_enabled, push_bundle_id, push_apns_enabled, push_fcm_enabled, push_apns_sandbox, push_apns_team_id, push_apns_key_id, push_fcm_project_id, version, updated_at, updated_by]
       properties:
         enabled: {type: boolean}
         install_prompt: {type: boolean}
@@ -40380,6 +40389,15 @@ components:
         settings: {$ref: '#/components/schemas/ConnectMobileSettingsContract'}
         kill_switch: {type: boolean}
         offline_enabled: {type: boolean}
+        offline_conflict_rule:
+          type: object
+          additionalProperties: false
+          required: [rule, autoResolve, keepBothVersions, notifyOnConflict]
+          properties:
+            rule: {type: string, enum: [manual_review, server_wins, client_wins, last_write_wins]}
+            autoResolve: {type: boolean}
+            keepBothVersions: {type: boolean}
+            notifyOnConflict: {type: boolean}
         bearer_write_enabled: {type: boolean}
         max_devices_per_user: {type: integer, minimum: 1, maximum: 10}
         push_enabled: {type: boolean}
