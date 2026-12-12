@@ -4,6 +4,414 @@
  */
 
 export interface paths {
+    "/sales-readiness/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sales-readiness status of this installation
+         * @description 0.15.9661. One read of the whole sales-readiness page: the installed version, the license state, the setup wizard, the last successful backup, the audit export and seal counts, the default SLA plan, and the seven `sales` settings.
+         */
+        get: operations["getSalesReadinessStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/installation/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The recorded installer runs
+         * @description 0.15.9661. The journal of upgrades and rollbacks recorded for this installation, newest first.
+         */
+        get: operations["listInstallerRuns"];
+        put?: never;
+        /**
+         * Record an installer run
+         * @description 0.15.9661. Records an upgrade or rollback that ran on the server (`installer_record_run`; kind `upgrade` or `rollback`; from and to versions; status `ok`, `failed`, `rolled_back` or `running`; the pre-update backup reference; reason 3 to 500 characters, audited `installer_run_record`).
+         */
+        post: operations["recordInstallerRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The license of this installation
+         * @description 0.15.9662. The license state (not activated, active, expired, revoked or superseded). Only the SHA-256 fingerprint of the key is ever stored or returned; the key itself never leaves the caller.
+         */
+        get: operations["getSalesLicense"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Activate the license key
+         * @description 0.15.9662. Activates the license key of this installation (`license_activate`; key `SHAM-XXXX-XXXX-XXXX-XXXX`; the name of the customer; optional expiry; reason 3 to 500 characters, audited `license_activate`). The key is hashed (SHA-256) before it reaches the database; only the fingerprint is stored.
+         */
+        post: operations["activateSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/license/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke the license
+         * @description 0.15.9662. Revokes the active license (`license_revoke`; reason 3 to 500 characters, audited `license_revoke`). The fingerprint stays recorded as revoked. Needs a fresh re-authentication (401 `step_up_required` otherwise).
+         */
+        post: operations["revokeSalesLicense"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The setup wizard state
+         * @description 0.15.9663. The six setup steps (domain, branding, identity, MFA, license, backup) and whether the wizard is complete. The wizard never asks for a project count: the system works with any number of projects, with no fixed limit.
+         */
+        get: operations["getSalesSetup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup/step": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record one setup step
+         * @description 0.15.9663. Records a setup step as `done`, `skipped` or `pending` (`setup_record_step`; the step; the choice made; a detail; reason 3 to 500 characters, audited `setup_step_record`).
+         */
+        post: operations["recordSalesSetupStep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/setup/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Complete the setup wizard
+         * @description 0.15.9663. Completes the setup wizard (`setup_complete`; reason 3 to 500 characters, audited `setup_complete`). Refused 422 `validation_failed` `required_missing` while any required step (domain, branding, identity, MFA) is not done, naming the missing steps.
+         */
+        post: operations["completeSalesSetup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The backup and restore journal
+         * @description 0.15.9664. The backup runs, restore drills and restore requests recorded for this installation, and the last successful backup (the same System Log predicate as the backup page).
+         */
+        get: operations["getSalesBackups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/record": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a backup run
+         * @description 0.15.9664. Records a backup run (`backup_record_run`; kind `full` or `incremental`; the location; size in bytes; SHA-256 checksum; status `ok` or `failed`; reason 3 to 500 characters, audited `backup_run_record`).
+         */
+        post: operations["recordSalesBackup"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/{id}/drill": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a restore drill
+         * @description 0.15.9664. Records a restore drill against a backup (`backup_record_drill`; the drill result; a note; reason 3 to 500 characters, audited `backup_drill_record`). A drill reads the backup back; it never touches live data.
+         */
+        post: operations["recordSalesBackupDrill"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/backups/{id}/restore-request": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Request a restore
+         * @description 0.15.9664. Requests a restore of a backup (`backup_request_restore`; reason 3 to 500 characters, audited `backup_restore_request`). Refused 422 `validation_failed` `no_fresh_backup` while `sales.backup.require_before_restore` is on and no successful backup exists within the last 24 hours. The restore itself runs from the server script.
+         */
+        post: operations["requestSalesBackupRestore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The sealed audit exports and seals
+         * @description 0.15.9665. The journal of sealed audit exports and seals for this installation, newest first.
+         */
+        get: operations["listSalesAuditExports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export a sealed slice of the audit log
+         * @description 0.15.9665. Exports a sealed slice of the append-only audit log (`audit_log_export`; the range, at most 31 days; `json` or `csv`; reason 3 to 500 characters, audited `audit_log_export`). At most 5000 rows per export.
+         */
+        post: operations["exportSalesAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/exports/{id}/verify": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Verify a sealed audit export
+         * @description 0.15.9665. Recomputes the SHA-256 checksum of a sealed audit export over its row range (`audit_log_export_verify`; reason 3 to 500 characters, audited `audit_log_export_verify`). A mismatch means the export no longer matches the log and must be investigated.
+         */
+        post: operations["verifySalesAuditExport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/audit/seal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Seal the audit log since the previous seal
+         * @description 0.15.9665. Seals every audit row since the previous seal with a SHA-256 checksum (`audit_log_seal`; reason 3 to 500 characters, audited `audit_log_seal`). Runs every `sales.audit.seal_interval_hours` (default 24) once the schedule-job system is activated; until then it is run by hand from the page.
+         */
+        post: operations["sealSalesAudit"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/sla": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support SLA plans
+         * @description 0.15.9666. The two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and which plan is the default for new cases.
+         */
+        get: operations["getSalesSla"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/sla/{plan}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one SLA plan
+         * @description 0.15.9666. Saves one SLA plan (`support_sla_save`; response and resolution hours per severity, 1 to 720; business hours; channels; whether it is the default; reason 3 to 500 characters, audited `support_sla_save`).
+         */
+        put: operations["saveSalesSla"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/cases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The support cases
+         * @description 0.15.9666. The support cases of this installation, newest first.
+         */
+        get: operations["listSalesCases"];
+        put?: never;
+        /**
+         * Open a support case
+         * @description 0.15.9666. Opens a support case (`support_case_open`; title; severity `critical`, `high`, `medium` or `low`; description; reason 3 to 500 characters, audited `support_case_open`). Response and resolution due times are computed from the default SLA plan.
+         */
+        post: operations["openSalesCase"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/sales-readiness/support/cases/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Move a support case
+         * @description 0.15.9666. Moves a support case along the allowed path (`support_case_set_status`; open to in progress, waiting or closed; in progress to waiting, resolved or closed; waiting to in progress, resolved or closed; resolved to closed or back to in progress; closed is final; a note; reason 3 to 500 characters, audited `support_case_set_status`).
+         */
+        patch: operations["setSalesCaseStatus"];
+        trace?: never;
+    };
     "/settings/integrations/external": {
         parameters: {
             query?: never;
@@ -30789,6 +31197,267 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        /** @description 0.15.9661. The sales-readiness status of one on-prem installation. */
+        SalesReadinessStatus: {
+            installed_version: string;
+            license: components["schemas"]["SalesReadinessLicense"];
+            setup: components["schemas"]["SalesReadinessSetup"];
+            /** Format: date-time */
+            last_successful_backup?: string | null;
+            audit_exports: number;
+            audit_seals: number;
+            /** @enum {string} */
+            default_sla_plan: "standard" | "premium";
+            settings: {
+                license_expiry_reminder_days: number;
+                show_wizard: boolean;
+                backup_retention_days: number;
+                require_before_restore: boolean;
+                audit_export_retention_days: number;
+                seal_interval_hours: number;
+            };
+        };
+        /** @description 0.15.9661. One recorded upgrade or rollback of this installation. */
+        SalesReadinessInstallerRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "upgrade" | "rollback";
+            from_version: string;
+            to_version: string;
+            /** @enum {string} */
+            status: "ok" | "failed" | "rolled_back" | "running";
+            backup_ref?: string | null;
+            reason: string;
+            /** Format: date-time */
+            recorded_at: string;
+        };
+        SalesReadinessRecordRunInput: {
+            /** @enum {string} */
+            kind: "upgrade" | "rollback";
+            from_version: string;
+            to_version: string;
+            /** @enum {string} */
+            status: "ok" | "failed" | "rolled_back" | "running";
+            backup_ref?: string | null;
+        };
+        /** @description 0.15.9661. A reason only (3 to 500 characters). */
+        SalesReadinessReasonInput: components["schemas"]["WithReason"];
+        /** @description 0.15.9662. The license of one installation. Only the fingerprint is stored. */
+        SalesReadinessLicense: {
+            /** @enum {string} */
+            status: "not_activated" | "active" | "expired" | "revoked" | "superseded";
+            key_fingerprint?: string | null;
+            issued_to?: string | null;
+            /** Format: date-time */
+            expires_at?: string | null;
+            /** Format: date-time */
+            activated_at?: string | null;
+        };
+        SalesReadinessActivateLicenseInput: {
+            key: string;
+            issued_to: string;
+            /** Format: date-time */
+            expires_at?: string | null;
+        };
+        /** @description 0.15.9663. The setup wizard of one installation. */
+        SalesReadinessSetup: {
+            completed: boolean;
+            /** Format: date-time */
+            completed_at?: string | null;
+            required_missing: ("domain" | "branding" | "identity" | "mfa")[];
+            steps: components["schemas"]["SalesReadinessSetupStep"][];
+        };
+        SalesReadinessSetupStep: {
+            /** @enum {string} */
+            step: "domain" | "branding" | "identity" | "mfa" | "license" | "backup";
+            /** @enum {string} */
+            status: "pending" | "done" | "skipped";
+            choice?: string | null;
+            detail?: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        SalesReadinessSetupStepInput: {
+            /** @enum {string} */
+            step: "domain" | "branding" | "identity" | "mfa" | "license" | "backup";
+            /** @enum {string} */
+            status: "pending" | "done" | "skipped";
+            choice?: string | null;
+            detail?: string | null;
+        };
+        /** @description 0.15.9664. The backup and restore journal of one installation. */
+        SalesReadinessBackups: {
+            /** Format: date-time */
+            last_successful_backup?: string | null;
+            runs: components["schemas"]["SalesReadinessBackup"][];
+            drills: components["schemas"]["SalesReadinessRestore"][];
+            restores: components["schemas"]["SalesReadinessRestore"][];
+        };
+        SalesReadinessBackup: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            kind: "full" | "incremental";
+            location: string;
+            size_bytes?: number | null;
+            checksum?: string | null;
+            /** @enum {string} */
+            status: "ok" | "failed";
+            /** Format: date-time */
+            started_at: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            /** Format: date-time */
+            recorded_at: string;
+        };
+        SalesReadinessRecordBackupInput: {
+            /** @enum {string} */
+            kind: "full" | "incremental";
+            location: string;
+            size_bytes?: number | null;
+            checksum?: string | null;
+            /** @enum {string} */
+            status: "ok" | "failed";
+            /** Format: date-time */
+            started_at?: string | null;
+            /** Format: date-time */
+            finished_at?: string | null;
+        };
+        SalesReadinessRestore: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            backup_id: string;
+            /** @enum {string} */
+            kind: "drill" | "restore";
+            /** @enum {string} */
+            status: "requested" | "ok" | "failed";
+            /** Format: date-time */
+            requested_at: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            note?: string | null;
+        };
+        SalesReadinessRecordDrillInput: {
+            /** @enum {string} */
+            result: "ok" | "failed";
+            note?: string | null;
+        };
+        /** @description 0.15.9665. The sealed audit exports and seals of one installation. */
+        SalesReadinessAuditExports: {
+            exports: components["schemas"]["SalesReadinessAuditExport"][];
+            seals: components["schemas"]["SalesReadinessAuditSeal"][];
+        };
+        SalesReadinessAuditExport: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+            first_id: number;
+            last_id: number;
+            row_count: number;
+            sha256: string;
+            /** Format: date-time */
+            exported_at: string;
+        };
+        /** @description 0.15.9665. A sealed audit export with its rows. */
+        SalesReadinessAuditExportResult: components["schemas"]["SalesReadinessAuditExport"] & {
+            rows: {
+                [key: string]: unknown;
+            }[];
+        };
+        SalesReadinessAuditExportVerify: {
+            /** Format: uuid */
+            id: string;
+            matches: boolean;
+            sha256: string;
+            recomputed_sha256?: string | null;
+        };
+        SalesReadinessAuditExportInput: {
+            /** Format: date-time */
+            since: string;
+            /** Format: date-time */
+            until: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+        };
+        SalesReadinessAuditSeal: {
+            /** Format: uuid */
+            id: string;
+            /** Format: date-time */
+            sealed_from: string;
+            /** Format: date-time */
+            sealed_to: string;
+            first_id: number;
+            last_id: number;
+            row_count: number;
+            sha256: string;
+            /** Format: date-time */
+            sealed_at: string;
+        };
+        /** @description 0.15.9666. The two support SLA plans of one installation. */
+        SalesReadinessSla: {
+            /** @enum {string} */
+            default_plan: "standard" | "premium";
+            plans: components["schemas"]["SalesReadinessSlaPolicy"][];
+        };
+        SalesReadinessSlaHours: {
+            critical: number;
+            high: number;
+            medium: number;
+            low: number;
+        };
+        SalesReadinessSlaPolicy: {
+            /** @enum {string} */
+            plan: "standard" | "premium";
+            response_hours: components["schemas"]["SalesReadinessSlaHours"];
+            resolution_hours: components["schemas"]["SalesReadinessSlaHours"];
+            business_hours: string;
+            channels: string[];
+        };
+        SalesReadinessSaveSlaInput: {
+            response_hours: components["schemas"]["SalesReadinessSlaHours"];
+            resolution_hours: components["schemas"]["SalesReadinessSlaHours"];
+            business_hours: string;
+            channels: string[];
+            is_default?: boolean;
+        };
+        /** @description 0.15.9666. One support case of one installation. */
+        SalesReadinessCase: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium" | "low";
+            /** @enum {string} */
+            status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
+            description?: string | null;
+            /** Format: date-time */
+            response_due_at: string;
+            /** Format: date-time */
+            resolution_due_at: string;
+            /** Format: date-time */
+            opened_at: string;
+            /** Format: date-time */
+            resolved_at?: string | null;
+            breached: boolean;
+        };
+        SalesReadinessOpenCaseInput: {
+            title: string;
+            /** @enum {string} */
+            severity: "critical" | "high" | "medium" | "low";
+            description?: string | null;
+        };
+        SalesReadinessSetCaseStatusInput: {
+            /** @enum {string} */
+            status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
+            note?: string | null;
+        };
         WarrantyDefaultMonthsInput: {
             rows: {
                 /** Format: uuid */
@@ -56592,6 +57261,564 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getSalesReadinessStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The status. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessStatus"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listInstallerRuns: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessInstallerRun"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordInstallerRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordRunInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded run. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessInstallerRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The license. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    activateSalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessActivateLicenseInput"];
+            };
+        };
+        responses: {
+            /** @description The activated license. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeSalesLicense: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The revoked license. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessLicense"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setup state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSetup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordSalesSetupStep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSetupStepInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded step. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSetupStep"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    completeSalesSetup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The setup state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSetup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesBackups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The journal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessBackups"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    recordSalesBackup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordBackupInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded backup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessBackup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    recordSalesBackupDrill: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessRecordDrillInput"];
+            };
+        };
+        responses: {
+            /** @description The recorded drill. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessRestore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requestSalesBackupRestore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The recorded restore request. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessRestore"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSalesAuditExports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The journal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditExports"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    exportSalesAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessAuditExportInput"];
+            };
+        };
+        responses: {
+            /** @description The export with its rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditExportResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    verifySalesAuditExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The verification result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditExportVerify"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    sealSalesAudit: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description The seal. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessAuditSeal"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSalesSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The plans. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSla"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveSalesSla: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSaveSlaInput"];
+            };
+        };
+        responses: {
+            /** @description The saved plan. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessSlaPolicy"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSalesCases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The cases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessCase"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    openSalesCase: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessOpenCaseInput"];
+            };
+        };
+        responses: {
+            /** @description The opened case. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setSalesCaseStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["SalesReadinessSetCaseStatusInput"];
+            };
+        };
+        responses: {
+            /** @description The moved case. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SalesReadinessCase"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getWeatherConfig: {

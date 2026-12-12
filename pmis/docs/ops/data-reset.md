@@ -569,6 +569,17 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| installation | KEEP | The installation record (one row): the installed version and the default SLA plan. |
+| installer_runs | Deleted with the sites part | The journal of upgrades and rollbacks. |
+| installation_licenses | KEEP | The license fingerprint and state (the key itself is never stored). |
+| installation_setup_steps | KEEP | The setup wizard steps. |
+| installation_backups | Deleted with the sites part | The journal of backup runs. |
+| installation_restores | Deleted with the sites part | The journal of restore drills and restore requests. |
+| installation_audit_exports | KEEP | The sealed audit exports. |
+| installation_audit_seals | KEEP | The periodic audit seals. |
+| support_sla_policies | KEEP | The two SLA plans. |
+| support_cases | Deleted with the sites part | The support cases. |
+| support_case_events | Deleted with the sites part | The events of the support cases. |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |

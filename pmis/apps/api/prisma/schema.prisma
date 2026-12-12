@@ -3026,3 +3026,155 @@ model IntakeStaged {
   @@index([batch])
   @@map("intake_staged")
 }
+
+model Installation {
+  id                  Int       @id @default(1) @db.SmallInt
+  installed_version   String
+  installed_at        DateTime  @default(now()) @db.Timestamptz(6)
+  setup_completed_at  DateTime? @db.Timestamptz(6)
+  default_sla_plan    String    @default("standard")
+  updated_at          DateTime  @default(now()) @db.Timestamptz(6)
+
+  @@map("installation")
+}
+
+model InstallerRun {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind         String
+  from_version String
+  to_version   String
+  status       String
+  backup_ref   String?
+  reason       String
+  recorded_at  DateTime @default(now()) @db.Timestamptz(6)
+  recorded_by  String?  @db.Uuid
+
+  @@map("installer_runs")
+}
+
+model InstallationLicense {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  key_fingerprint String    @unique @db.Char(64)
+  issued_to       String
+  issued_at       DateTime  @default(now()) @db.Timestamptz(6)
+  expires_at      DateTime? @db.Timestamptz(6)
+  status          String    @default("active")
+  activated_at    DateTime  @default(now()) @db.Timestamptz(6)
+  activated_by    String?   @db.Uuid
+  revoked_at      DateTime? @db.Timestamptz(6)
+  revoke_reason   String?
+
+  @@map("installation_licenses")
+}
+
+model InstallationSetupStep {
+  step       String   @id
+  status     String   @default("pending")
+  choice     String?
+  detail     String?
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_by String?  @db.Uuid
+
+  @@map("installation_setup_steps")
+}
+
+model InstallationBackup {
+  id          String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  kind        String
+  location    String
+  size_bytes  BigInt?
+  checksum    String?   @db.Char(64)
+  status      String
+  started_at  DateTime  @default(now()) @db.Timestamptz(6)
+  finished_at DateTime? @db.Timestamptz(6)
+  recorded_at DateTime  @default(now()) @db.Timestamptz(6)
+  recorded_by String?   @db.Uuid
+
+  @@map("installation_backups")
+}
+
+model InstallationRestore {
+  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  backup_id    String    @db.Uuid
+  kind         String
+  status       String
+  requested_at DateTime  @default(now()) @db.Timestamptz(6)
+  finished_at  DateTime? @db.Timestamptz(6)
+  note         String?
+  requested_by String?   @db.Uuid
+
+  @@map("installation_restores")
+}
+
+model InstallationAuditExport {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  since       DateTime @db.Timestamptz(6)
+  until       DateTime @db.Timestamptz(6)
+  format      String
+  first_id    BigInt
+  last_id     BigInt
+  row_count   Int
+  sha256      String   @db.Char(64)
+  exported_at DateTime @default(now()) @db.Timestamptz(6)
+  exported_by String?  @db.Uuid
+
+  @@map("installation_audit_exports")
+}
+
+model InstallationAuditSeal {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  sealed_from DateTime @db.Timestamptz(6)
+  sealed_to   DateTime @db.Timestamptz(6)
+  first_id    BigInt
+  last_id     BigInt
+  row_count   Int
+  sha256      String   @db.Char(64)
+  sealed_at   DateTime @default(now()) @db.Timestamptz(6)
+  sealed_by   String?  @db.Uuid
+
+  @@map("installation_audit_seals")
+}
+
+model SupportSlaPolicy {
+  plan                      String   @id
+  response_hours_critical   Int
+  response_hours_high       Int
+  response_hours_medium     Int
+  response_hours_low        Int
+  resolution_hours_critical Int
+  resolution_hours_high     Int
+  resolution_hours_medium   Int
+  resolution_hours_low      Int
+  business_hours            String
+  channels                  Json     @default("[]")
+  updated_at                DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("support_sla_policies")
+}
+
+model SupportCase {
+  id                String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  title             String
+  severity          String
+  status            String    @default("open")
+  description       String?
+  response_due_at   DateTime  @db.Timestamptz(6)
+  resolution_due_at DateTime  @db.Timestamptz(6)
+  opened_at         DateTime  @default(now()) @db.Timestamptz(6)
+  opened_by         String?   @db.Uuid
+  resolved_at       DateTime? @db.Timestamptz(6)
+  breached          Boolean   @default(false)
+
+  @@map("support_cases")
+}
+
+model SupportCaseEvent {
+  id      String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  case_id String   @db.Uuid
+  status  String
+  note    String?
+  at      DateTime @default(now()) @db.Timestamptz(6)
+  by      String?  @db.Uuid
+
+  @@map("support_case_events")
+}

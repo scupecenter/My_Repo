@@ -1,0 +1,79 @@
+# Install, upgrade and rollback (on-prem)
+
+How one installation is put on the customer's server, moved to a newer release, and moved back.
+This is the operator procedure for PMO bundle J-5 (migrations 9661–9666, spec
+`docs/specs/pmo-bundle-j5-sales-readiness.md`). The database record of the installation lives in
+`installation` (the installed version) and `installer_runs` (the journal of runs), visible in
+Settings > Data > Sales readiness.
+
+## Install (first time)
+
+Run the installer on the customer's server as root:
+
+```sh
+sudo bash pmis/tools/install/install-ubuntu.sh
+```
+
+The installer creates the system user and database, applies every numbered migration folder in
+order (see the `installer-migration-glob` test), records the SHA-256 of each applied migration
+(`migration-checksums.sh`, trust on first use), and runs the health gate (`health-gate.sh`). The
+installer refuses to download anything unverified (pinned, checksummed downloads) and refuses to
+run when a recorded migration differs from the shipped file.
+
+After the install, the admin completes the setup wizard in Settings > Data > Sales readiness
+(domain, branding, identity, MFA; license and backup recommended), and activates the license key
+(see customer guide 10). The installation row records version `0.15.9666` once migrations
+9661–9666 have applied.
+
+What the installer enforces, and what it does not claim: encryption at rest, RLS with
+definer-only writes, the append-only audit log with its hash chain, and step-up authentication
+where the API requires it (license revoke, restore request). No compliance claim is made here:
+C-11 (data protection) and C-13 (load) are documented verification items, not claims.
+
+## Upgrade (in place)
+
+```sh
+sudo bash pmis/tools/install/update.sh
+```
+
+`update.sh` does, in order:
+
+1. Refuses when there is no previous installation (`/etc/sham/install.conf` missing).
+2. Pulls the branch with `git pull --ff-only` (a non-fast-forward pull is refused, never forced).
+3. Brings the installation to the current layout (`migrate-layout.sh`).
+4. Raises the nginx `proxy_read_timeout` to at least 300 s when it is lower.
+5. Gives the document store back to the service user when a folder inside it is owned by root.
+6. Runs the new copy of `install-ubuntu.sh --update`, which applies the new numbered migrations,
+   rebuilds, restarts the API and the web app, and runs the health gate. Data and settings are kept.
+
+Then, in Settings > Data > Sales readiness, record the run (kind `upgrade`, from/to version,
+status, the pre-update backup reference, a reason). A successful recorded upgrade moves the
+installed version to the new version; a failed run changes no version. The pre-update backup is
+taken automatically by the installer before anything changes (`pre-update-backup.sh`: a `pg_dump`
+custom-format dump in `/var/backups/sham/pre-update`, verified readable with `pg_restore -l`,
+newest 3 kept).
+
+## Rollback
+
+```sh
+sudo bash pmis/tools/install/rollback.sh              # code only
+sudo bash pmis/tools/install/rollback.sh --with-db    # code and database
+```
+
+- Code only: the API and the web app swap back to the previous release (`.old` folders). Use it
+  only when the previous release still runs on the migrations the update applied.
+- With `--with-db`: the database is restored from the newest pre-update dump. Everything entered
+  after the dump is lost: the current database is renamed (never dropped) to
+  `<name>_before_rollback_<UTC time>` so it can be put back, and a failed restore puts it back
+  automatically. Settings (`sham.env`, certificates, document store) are not touched.
+- Rolling back twice returns to the newer release. The health gate runs after the rollback; a
+  failed gate is a warning, not a silent pass.
+
+Then record the run in Settings > Data > Sales readiness (kind `rollback`, status `ok`). A
+successful recorded rollback moves the installed version back to the version rolled back to.
+
+## Checksums
+
+`verify-migration-checksums.sh` compares every recorded migration with its shipped file and stops
+the install on the first mismatch, before anything else changes. A migration whose file is no
+longer shipped is skipped. Never edit an applied migration file: the installer will refuse it.

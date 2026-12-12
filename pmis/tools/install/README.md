@@ -230,3 +230,15 @@ nginx site `sham`. The environment variables are `SHAM_DEMO`, `SHAM_SKIP_PRE_UPD
 - Test of the layout update on a fake root (no root needed): `tools/install/test-migrate-layout.sh`.
 - Before updating a live server: full backup first (the installer already takes the pre-update database copy), then run the update on a copy of the server
   (dry run), then `health-gate.sh` and a backup and restore drill after the real update.
+
+## Sales readiness (PMO bundle J-5)
+
+The installation is recorded in the database (`installation`: the installed version;
+`installer_runs`: the journal of upgrades and rollbacks), visible in Settings > Data > Sales
+readiness. After an upgrade (`update.sh`) or a rollback (`rollback.sh`, with `--with-db` for the
+database), record the run on that page (kind, from/to version, status, the pre-update backup
+reference, a reason). A successful recorded upgrade moves the installed version forward; a
+successful recorded rollback moves it back. The full operator procedure is
+`docs/ops/install-upgrade-rollback.md`; the customer guides are
+`docs/customer/10-installation-and-setup.md`, `11-backup-restore-and-audit.md` and
+`12-support-sla-and-training.md`. The API never runs an upgrade or a rollback itself.
