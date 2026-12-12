@@ -10929,7 +10929,16 @@ paths:
                         repeat_days: {type: integer, minimum: 0, maximum: 365, description: 'Repeat the notice every N days inside the smallest lead; 0 = off (1450).'}
                         overdue_days: {type: integer, minimum: 0, maximum: 365, description: 'One notice per record and date up to N days after the date; 0 = off (1450).'}
                   contract_payments: {$ref: '#/components/schemas/ExpiryRadarContractPayments'}
-                  delegation_ends: {$ref: '#/components/schemas/ExpiryRadarDelegationEnds'}
+                  delegation_ends:
+                    type: object
+                    required: [enabled, lead_days]
+                    description: 'End reminders (1532). The three toggles may be absent and keep their stored values.'
+                    properties:
+                      enabled: {type: boolean}
+                      lead_days: {type: array, minItems: 1, maxItems: 6, items: {type: integer, minimum: 1, maximum: 365}}
+                      roles: {type: boolean, description: 'Watch role assignment end dates.'}
+                      delegations: {type: boolean, description: 'Watch delegation end dates.'}
+                      groups: {type: boolean, description: 'Watch group membership end dates.'}
       responses:
         '200':
           description: Saved.

@@ -47373,7 +47373,17 @@ export interface operations {
                         overdue_days?: number;
                     }[];
                     contract_payments?: components["schemas"]["ExpiryRadarContractPayments"];
-                    delegation_ends?: components["schemas"]["ExpiryRadarDelegationEnds"];
+                    /** @description End reminders (1532). The three toggles may be absent and keep their stored values. */
+                    delegation_ends?: {
+                        enabled: boolean;
+                        lead_days: number[];
+                        /** @description Watch role assignment end dates. */
+                        roles?: boolean;
+                        /** @description Watch delegation end dates. */
+                        delegations?: boolean;
+                        /** @description Watch group membership end dates. */
+                        groups?: boolean;
+                    };
                 };
             };
         };
