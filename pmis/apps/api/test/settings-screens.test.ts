@@ -351,6 +351,7 @@ describe('Q441: the mail notification kinds', () => {
     for (const d of readdirSync(dir, { withFileTypes: true }).filter((x) => x.isDirectory())) {
       const sql = readFileSync(join(dir, d.name, 'migration.sql'), 'utf8');
       for (const m of sql.matchAll(/\(\s*[A-Za-z_.0-9]+\s*,\s*'in_app'(?:::"NotifyChannel")?\s*,\s*'([a-z][a-z_]+)'/g)) found.add(m[1]!);
+      for (const m of sql.matchAll(/SELECT DISTINCT\s+[A-Za-z_.0-9]+\s*,\s*'in_app'::(?:public\.)?"NotifyChannel"\s*,\s*'([a-z][a-z_]+)'/g)) found.add(m[1]!);
       for (const m of sql.matchAll(/\b(wf_notify_admins|reg_notify_admins|wf_notify|reg_notify|qc_notify_level|qc_notify|calc_alert)\s*\(([^;]*?)\)\s*(?:;|INTO|FROM|,|\n)/gs)) {
         // qc_notify_level(snag, level, except, kind, title): the kind is the second word-literal (the first is the level)
         const lits = [...m[2]!.matchAll(/'([a-z][a-z_]+)'/g)].map((x) => x[1]!);
@@ -363,7 +364,6 @@ describe('Q441: the mail notification kinds', () => {
     const cat = (await get(admin)).body.catalogue.map((c: { kind: string }) => c.kind) as string[];
     const reserved = (k: string): boolean => /^(security_|integrity_|audit_integrity|break_glass|retention_)/.test(k);
     const missing = [...found].filter((k) => !cat.includes(k) && !reserved(k) && k !== 'system');
-    if (missing.length) throw new Error('DIAG catalogue=' + JSON.stringify(cat));
     expect(missing).toEqual([]);
     // and everything offered is written by something (a kind nobody writes would be a dead checkbox)
     const offeredButNotFound = cat.filter((k) => !found.has(k) && k !== 'site_region_moved' && !['expiry_radar', 'approval_digest', 'weekly_digest', 'daily_digest', 'structure_proposal', 'structure_decision', 'export_ready'].includes(k)); // the digest jobs write these with their own INSERT (0166, 0360, 0362, 0714); export_ready is written by the API (MasterExportService notifyOwner, 0659)
