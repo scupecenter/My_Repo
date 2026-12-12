@@ -357,7 +357,7 @@ describe('pmo stage gates (migration 9795)', () => {
       await beginAs(db, admin.id);
       const viewerGoal = (await db.query(
         `SELECT public.goal_save(NULL, 'Gate notice goal', 'هدف إشعار البوابة', $1::uuid, '2026-Q1', NULL, 'active', 'okr') AS r`,
-        [viewer.id])).rows[0].r as { id: string };
+        [viewer.user.id])).rows[0].r as { id: string };
       await db.query('COMMIT');
       // exit evidence is guidance under Supportive, and the goal owner is notified of the decision
       expect((await api.call('post', '/pmo/stage-gates/decisions', {
@@ -367,7 +367,7 @@ describe('pmo stage gates (migration 9795)', () => {
       })).status).toBe(200);
       const notices = await db.query(
         `SELECT count(*)::int AS n FROM public.notifications WHERE user_id = $1 AND kind = 'pmo_stage_gate_decided'`,
-        [viewer.id]);
+        [viewer.user.id]);
       expect(notices.rows[0].n).toBeGreaterThanOrEqual(1);
       await setType('controlling');
       expect((await api.call('post', '/pmo/stage-gates/decisions', {
