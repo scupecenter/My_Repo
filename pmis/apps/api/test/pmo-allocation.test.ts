@@ -8,9 +8,9 @@ import { Actor, actor, makeSite, plainAdmin } from './wf-helpers';
 
 /**
  * PMO-04 (migration 9647): dated resource allocation by hours or percentages, with skills matching, a request-and-commit workflow,
- * conflict resolution and a simulation that never writes. Region 3868 (its own, so parallel suites cannot delete its grants). The capacity plan is set for the suite and put back at the end.
+ * conflict resolution and a simulation that never writes. Region 18 (its own, so parallel suites cannot delete its grants). The capacity plan is set for the suite and put back at the end.
  */
-const REGION = 3868;
+const REGION = 18;
 const REASON = 'PMO-04 test decision';
 let app: NestExpressApplication;
 let db: PgClient;
@@ -34,7 +34,7 @@ const SETTINGS = { pmo_type: 'controlling', default_mode: 'hours', default_weekl
 beforeAll(async () => {
   app = await startApp();
   db = await superDb();
-  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (3868, 'TEST3868', 'Test 3868') ON CONFLICT (id) DO NOTHING`);
+  await db.query(`INSERT INTO regions (id, code, name_en) VALUES (18, 'TEST18', 'Test 18') ON CONFLICT (id) DO NOTHING`);
   const s = await makeSite(db, REGION);
   siteId = s.id;
   admin = await plainAdmin(app, db);
@@ -48,8 +48,8 @@ beforeAll(async () => {
   await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'capacity.plan'`, [JSON.stringify(CAP)]);
 });
 afterAll(async () => {
-  await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'capacity.plan'`, [JSON.stringify(capBefore)]);
-  await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'pmo.allocation'`, [JSON.stringify(allocBefore)]);
+  if (capBefore !== undefined) await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'capacity.plan'`, [JSON.stringify(capBefore)]);
+  if (allocBefore !== undefined) await db.query(`UPDATE settings SET value = $1::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'pmo.allocation'`, [JSON.stringify(allocBefore)]);
   await db.query(`DELETE FROM pmo_allocation_simulation_items WHERE simulation_id IN (SELECT id FROM pmo_allocation_simulations WHERE region_id = ${REGION})`);
   await db.query(`DELETE FROM pmo_allocation_simulations WHERE region_id = ${REGION}`);
   await db.query(`DELETE FROM pmo_allocations WHERE region_id = ${REGION}`);
