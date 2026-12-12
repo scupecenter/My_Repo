@@ -282,7 +282,7 @@ BEGIN
   EXECUTE def;
   FOREACH k IN ARRAY ARRAY['due_date', 'due_date_overdue', 'due_date_escalation'] LOOP
     IF NOT EXISTS (SELECT 1 FROM jsonb_array_elements(public.mail_kind_catalogue()) c WHERE c ->> 'kind' = k) THEN
-      RAISE EXCEPTION 'mail_kind_catalogue: % is still missing after the patch', k;
+      RAISE EXCEPTION 'mail_kind_catalogue: % missing; def=%', k, def;
     END IF;
   END LOOP;
 END $$;
