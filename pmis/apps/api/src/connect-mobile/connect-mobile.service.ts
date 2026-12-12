@@ -125,6 +125,29 @@ const settingsContract = z.object({
   bearer: z.object({
     writeScopeEnabled: z.boolean(),
   }).strict(),
+  attendance: z.object({
+    enabled: z.boolean(),
+    clockInEnabled: z.boolean(),
+    clockOutEnabled: z.boolean(),
+    geofenceCheckEnabled: z.boolean(),
+    radiusM: z.number().int().min(5).max(5000),
+    perSiteRadiusEnabled: z.boolean(),
+    accuracyThresholdM: z.number().int().min(5).max(1000),
+    offSiteClockEnabled: z.boolean(),
+    offSiteReasonRequired: z.boolean(),
+    offSiteApprovalRequired: z.boolean(),
+    offlineQueueEnabled: z.boolean(),
+    maxOfflineQueueAgeHours: z.number().int().min(1).max(720),
+    syncOnReconnect: z.boolean(),
+    notificationsEnabled: z.boolean(),
+    notifyApproverOnOffSite: z.boolean(),
+    notifyEmployeeOnDecision: z.boolean(),
+    centralUnitTopics: z.literal(true),
+    auditTrailEnabled: z.literal(true),
+    readPermissionKey: z.literal('attendance.read'),
+    managePermissionKey: z.literal('admin.settings'),
+    historyEnabled: z.boolean(),
+  }).strict(),
 }).strict();
 
 const featuresBody = z.object({

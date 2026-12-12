@@ -39685,7 +39685,7 @@ components:
     ConnectMobileSettingsContract:
       type: object
       additionalProperties: false
-      required: [enabled, killSwitch, installPrompt, distribution, auth, offline, connect, employee, notifications, capture, location, accessibility, lifecycle, bearer]
+      required: [enabled, killSwitch, installPrompt, distribution, auth, offline, connect, employee, notifications, capture, location, accessibility, lifecycle, bearer, attendance]
       properties:
         enabled: {type: boolean}
         killSwitch: {type: boolean}
@@ -39827,6 +39827,32 @@ components:
           required: [writeScopeEnabled]
           properties:
             writeScopeEnabled: {type: boolean}
+        attendance:
+          type: object
+          additionalProperties: false
+          required: [enabled, clockInEnabled, clockOutEnabled, geofenceCheckEnabled, radiusM, perSiteRadiusEnabled, accuracyThresholdM, offSiteClockEnabled, offSiteReasonRequired, offSiteApprovalRequired, offlineQueueEnabled, maxOfflineQueueAgeHours, syncOnReconnect, notificationsEnabled, notifyApproverOnOffSite, notifyEmployeeOnDecision, centralUnitTopics, auditTrailEnabled, readPermissionKey, managePermissionKey, historyEnabled]
+          properties:
+            enabled: {type: boolean}
+            clockInEnabled: {type: boolean}
+            clockOutEnabled: {type: boolean}
+            geofenceCheckEnabled: {type: boolean}
+            radiusM: {type: integer, minimum: 5, maximum: 5000}
+            perSiteRadiusEnabled: {type: boolean}
+            accuracyThresholdM: {type: integer, minimum: 5, maximum: 1000}
+            offSiteClockEnabled: {type: boolean}
+            offSiteReasonRequired: {type: boolean}
+            offSiteApprovalRequired: {type: boolean}
+            offlineQueueEnabled: {type: boolean}
+            maxOfflineQueueAgeHours: {type: integer, minimum: 1, maximum: 720}
+            syncOnReconnect: {type: boolean}
+            notificationsEnabled: {type: boolean}
+            notifyApproverOnOffSite: {type: boolean}
+            notifyEmployeeOnDecision: {type: boolean}
+            centralUnitTopics: {type: boolean, enum: [true]}
+            auditTrailEnabled: {type: boolean, enum: [true]}
+            readPermissionKey: {type: string, enum: ['attendance.read']}
+            managePermissionKey: {type: string, enum: ['admin.settings']}
+            historyEnabled: {type: boolean}
     ConnectMobileFeatures:
       type: object
       required: [enabled, install_prompt, android_capacitor, ios_capacitor, settings, version, updated_at, updated_by]

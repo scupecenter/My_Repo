@@ -137,6 +137,39 @@ export interface ConnectMobileSettings {
     /** The bearer-token write scope (ADR 0002 item 8): briefcase and push endpoints only. OFF by default. */
     writeScopeEnabled: boolean;
   };
+  attendance: {
+    /** GPS clock-in/clock-out surface in Connect Mobile. OFF by default; the server `attendance.config` switch must also be on. */
+    enabled: boolean;
+    clockInEnabled: boolean;
+    clockOutEnabled: boolean;
+    /** On-device geofence preview before the punch; the server re-checks distance and decides. */
+    geofenceCheckEnabled: boolean;
+    /** Default site radius in metres (5-5000). The server `attendance.config` radius_m / per-site site_radius is the authority when loaded. */
+    radiusM: number;
+    perSiteRadiusEnabled: boolean;
+    /** Worst GPS accuracy in metres accepted at clock-in (5-1000); clock-out is never trapped by it. Server accuracy_floor_m is the authority when loaded. */
+    accuracyThresholdM: number;
+    /** Clock in/out away from the site (elsewhere). OFF by default. */
+    offSiteClockEnabled: boolean;
+    offSiteReasonRequired: boolean;
+    offSiteApprovalRequired: boolean;
+    /** Queue punches offline and sync them in order on reconnect (idempotency key = client action id). */
+    offlineQueueEnabled: boolean;
+    maxOfflineQueueAgeHours: number;
+    syncOnReconnect: boolean;
+    notificationsEnabled: boolean;
+    notifyApproverOnOffSite: boolean;
+    notifyEmployeeOnDecision: boolean;
+    /** Topics and methods come from the central notifications unit, never a second matrix. */
+    centralUnitTopics: true;
+    /** Every punch, decision and adjustment is audited on the server; this can never be weakened. */
+    auditTrailEnabled: true;
+    /** Permission that reads attendance reports; punching is for oneself only. */
+    readPermissionKey: 'attendance.read';
+    /** Permission that changes attendance settings and decides off-site punches. */
+    managePermissionKey: 'admin.settings';
+    historyEnabled: boolean;
+  };
 }
 
 export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
@@ -247,6 +280,29 @@ export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
   bearer: {
     writeScopeEnabled: false,
   },
+  attendance: {
+    enabled: false,
+    clockInEnabled: true,
+    clockOutEnabled: true,
+    geofenceCheckEnabled: true,
+    radiusM: 50,
+    perSiteRadiusEnabled: true,
+    accuracyThresholdM: 100,
+    offSiteClockEnabled: false,
+    offSiteReasonRequired: true,
+    offSiteApprovalRequired: true,
+    offlineQueueEnabled: true,
+    maxOfflineQueueAgeHours: 72,
+    syncOnReconnect: true,
+    notificationsEnabled: true,
+    notifyApproverOnOffSite: true,
+    notifyEmployeeOnDecision: true,
+    centralUnitTopics: true,
+    auditTrailEnabled: true,
+    readPermissionKey: 'attendance.read',
+    managePermissionKey: 'admin.settings',
+    historyEnabled: true,
+  },
 };
 
 const clamp = (value: number, min: number, max: number, fallback: number): number =>
@@ -275,6 +331,7 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   const accessibility = section('accessibility');
   const lifecycle = section('lifecycle');
   const bearer = section('bearer');
+  const attendance = section('attendance');
   const androidPackages = Array.isArray(distribution.androidPackageTypes)
     ? distribution.androidPackageTypes.filter((p): p is 'apk' | 'aab' => p === 'apk' || p === 'aab')
     : [];
@@ -402,6 +459,29 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
     },
     bearer: {
       writeScopeEnabled: bool(bearer.writeScopeEnabled, d.bearer.writeScopeEnabled),
+    },
+    attendance: {
+      enabled: bool(attendance.enabled, d.attendance.enabled),
+      clockInEnabled: bool(attendance.clockInEnabled, d.attendance.clockInEnabled),
+      clockOutEnabled: bool(attendance.clockOutEnabled, d.attendance.clockOutEnabled),
+      geofenceCheckEnabled: bool(attendance.geofenceCheckEnabled, d.attendance.geofenceCheckEnabled),
+      radiusM: clamp(Number(attendance.radiusM), 5, 5000, d.attendance.radiusM),
+      perSiteRadiusEnabled: bool(attendance.perSiteRadiusEnabled, d.attendance.perSiteRadiusEnabled),
+      accuracyThresholdM: clamp(Number(attendance.accuracyThresholdM), 5, 1000, d.attendance.accuracyThresholdM),
+      offSiteClockEnabled: bool(attendance.offSiteClockEnabled, d.attendance.offSiteClockEnabled),
+      offSiteReasonRequired: bool(attendance.offSiteReasonRequired, d.attendance.offSiteReasonRequired),
+      offSiteApprovalRequired: bool(attendance.offSiteApprovalRequired, d.attendance.offSiteApprovalRequired),
+      offlineQueueEnabled: bool(attendance.offlineQueueEnabled, d.attendance.offlineQueueEnabled),
+      maxOfflineQueueAgeHours: clamp(Number(attendance.maxOfflineQueueAgeHours), 1, 720, d.attendance.maxOfflineQueueAgeHours),
+      syncOnReconnect: bool(attendance.syncOnReconnect, d.attendance.syncOnReconnect),
+      notificationsEnabled: bool(attendance.notificationsEnabled, d.attendance.notificationsEnabled),
+      notifyApproverOnOffSite: bool(attendance.notifyApproverOnOffSite, d.attendance.notifyApproverOnOffSite),
+      notifyEmployeeOnDecision: bool(attendance.notifyEmployeeOnDecision, d.attendance.notifyEmployeeOnDecision),
+      centralUnitTopics: true,
+      auditTrailEnabled: true,
+      readPermissionKey: 'attendance.read',
+      managePermissionKey: 'admin.settings',
+      historyEnabled: bool(attendance.historyEnabled, d.attendance.historyEnabled),
     },
   };
 }

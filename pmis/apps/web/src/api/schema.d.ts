@@ -29634,6 +29634,29 @@ export interface components {
             bearer: {
                 writeScopeEnabled: boolean;
             };
+            attendance: {
+                enabled: boolean;
+                clockInEnabled: boolean;
+                clockOutEnabled: boolean;
+                geofenceCheckEnabled: boolean;
+                radiusM: number;
+                perSiteRadiusEnabled: boolean;
+                accuracyThresholdM: number;
+                offSiteClockEnabled: boolean;
+                offSiteReasonRequired: boolean;
+                offSiteApprovalRequired: boolean;
+                offlineQueueEnabled: boolean;
+                maxOfflineQueueAgeHours: number;
+                syncOnReconnect: boolean;
+                notificationsEnabled: boolean;
+                notifyApproverOnOffSite: boolean;
+                notifyEmployeeOnDecision: boolean;
+                centralUnitTopics: boolean;
+                auditTrailEnabled: boolean;
+                readPermissionKey: "attendance.read";
+                managePermissionKey: "admin.settings";
+                historyEnabled: boolean;
+            };
         };
         ConnectMobileFeatures: {
             enabled: boolean;

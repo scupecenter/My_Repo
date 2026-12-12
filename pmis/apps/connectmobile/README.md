@@ -8,7 +8,8 @@ is governed by the full settings contract in `src/settings.ts`: communication
 (chat, channels, voice notes, voice and video calls, meetings), employee
 services (tasks, approvals, notifications inbox, calendar, announcements,
 documents, search, dashboard, delegations, absence requests, daily plan,
-issues, field forms, sites, registers, knowledge, weather), the central
+issues, field forms, sites, registers, knowledge, weather), GPS
+clock-in/clock-out attendance (below), the central
 notifications unit topics, external channels off by default, approvals
 online-only, push payloads carry IDs only, and an emergency kill switch that
 preserves data and pending work. PMO is not part of the mobile application.
@@ -34,6 +35,21 @@ id and marketplace cards. There is no second wrapper; the carry proof for
 everything the retired wrappers held is in `apps/web/mobile/README.md`. The shell, offline briefcase, push and bearer-token scope contracts
 are in `src/shell.ts`, `src/offline.ts`, `src/push.ts` and `src/bearer.ts`
 (bearer write scope off by default, ADR 0002 item 8).
+
+GPS clock-in / clock-out (`src/attendance.ts`, settings section
+`attendance`, OFF by default, off-site clocking off by default): the mobile
+surface of the one attendance engine — clock in/out at a site inside its
+geofence radius (default 50 m, per-site override) with a GPS accuracy
+threshold (default 100 m; clock-out is never trapped), or elsewhere with a
+reason and the admin approval flow. The server `attendance.config` is the
+authority for radius/accuracy/approval and re-checks every punch
+(`POST /me/attendance/clock-in|clock-out`); punches queue offline and sync in
+order (idempotency key = client action id, approvals stay online-only),
+notifications go through the central notifications unit (`approval_due` to
+approvers, `system` to the person), every punch/decision/adjustment is
+audited, reports read under `attendance.read` and settings/decisions under
+`admin.settings`, labels in Arabic and English. Punch events only, no
+continuous tracking.
 
 Next slices, in dependency order: native shell auth/device registration,
 offline briefcase on encrypted SQLite, Connect surfaces on the single chosen

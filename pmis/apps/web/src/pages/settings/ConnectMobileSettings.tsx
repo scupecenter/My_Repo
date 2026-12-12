@@ -463,6 +463,101 @@ const SECTIONS: SectionDef[] = [
         "kind": "bool"
       }
     ]
+  },
+  {
+    "key": "attendance",
+    "fields": [
+      {
+        "path": "attendance.enabled",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.clockInEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.clockOutEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.geofenceCheckEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.radiusM",
+        "kind": "num",
+        "min": 5,
+        "max": 5000
+      },
+      {
+        "path": "attendance.perSiteRadiusEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.accuracyThresholdM",
+        "kind": "num",
+        "min": 5,
+        "max": 1000
+      },
+      {
+        "path": "attendance.offSiteClockEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.offSiteReasonRequired",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.offSiteApprovalRequired",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.offlineQueueEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.maxOfflineQueueAgeHours",
+        "kind": "num",
+        "min": 1,
+        "max": 720
+      },
+      {
+        "path": "attendance.syncOnReconnect",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.notificationsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.notifyApproverOnOffSite",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.notifyEmployeeOnDecision",
+        "kind": "bool"
+      },
+      {
+        "path": "attendance.centralUnitTopics",
+        "kind": "locked-bool"
+      },
+      {
+        "path": "attendance.auditTrailEnabled",
+        "kind": "locked-bool"
+      },
+      {
+        "path": "attendance.readPermissionKey",
+        "kind": "locked-text"
+      },
+      {
+        "path": "attendance.managePermissionKey",
+        "kind": "locked-text"
+      },
+      {
+        "path": "attendance.historyEnabled",
+        "kind": "bool"
+      }
+    ]
   }
 ];
 
@@ -484,7 +579,7 @@ const testidOf = (path: string) => `cmset-f-${path.replaceAll('.', '-')}`;
  * Settings > Connect > Mobile (migration 9732, contract 0.15.9732): the one
  * Connect Mobile settings screen. The full contract is editable here —
  * communication, employee services, auth/device, offline briefcase, capture,
- * location, Arabic/English/RTL accessibility, the emergency kill switch,
+ * location, GPS clock-in/clock-out attendance, Arabic/English/RTL accessibility, the emergency kill switch,
  * push, the bearer-token write scope and the App Marketplace release cards.
  * Off by default; external channels (WhatsApp/SMS/Telegram), location
  * tracking and the bearer-token write scope stay off until an admin enables

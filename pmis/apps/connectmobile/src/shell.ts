@@ -17,6 +17,7 @@ export type ShellScreen =
   | 'approvals'
   | 'inbox'
   | 'sites'
+  | 'attendance'
   | 'connect'
   | 'settings'
   | 'locked'
