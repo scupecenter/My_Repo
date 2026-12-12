@@ -257,6 +257,8 @@ import { DataQualityController } from './data-quality/data-quality.controller';
 import { DataQualityService } from './data-quality/data-quality.service';
 import { MediaController } from './media/media.controller';
 import { MediaService } from './media/media.service';
+import { MediaAnnotationsController } from './media/media-annotations.controller';
+import { MediaAnnotationsService } from './media/media-annotations.service';
 import { MediaGeoController } from './media/geo.controller';
 import { GeoService } from './media/geo.service';
 import { MediaExportService } from './media/media-export.service';
@@ -419,6 +421,7 @@ GuestAccessController,
       WarehouseStockCardController, // 0.15.593 (own line)
       OnAirBoardController, // 0.15.896 (own line)
       MediaController, // 0.15.292 (own line: the long lines above conflict on every merge)
+      MediaAnnotationsController, // 0.15.4266 (FT-13 proofing)
       MediaGeoController, // 0.15.539 (own line)
       DataQualityController, // 0.15.538
       SnapshotWeekdayController, // 0.15.430 (own line)
@@ -507,6 +510,7 @@ GuestAccessService,
       MediaExportService, // media export (own line)
       DashboardFinanceService, // 0.15.206 (own line)
       MediaService, // 0.15.292
+      MediaAnnotationsService, // 0.15.4266
       GeoService, // 0.15.539 (own line)
       DataQualityService, // 0.15.538
       SnapshotWeekdayService, // 0.15.430 (own line)
