@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { keepPreviousData, useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
+import type { ServerTotals } from '@/lib/selectionTotals';
 import type { ImportBatch, Job, ImportBatchResult, ImportDecisionRequest, ImportRow, Page, RegisterDefinition, RegisterRecord, RegisterRecordInput, RegisterRecordPatch, RegisterRecordState, RegisterRecordStep, Template, UploadedBatch, UserRef } from './types';
 
 export type RecordFilters = { q: string; region_id: string; state: string; record_type: string; site_id?: string; /** 0.15.240: intake-triage state (triage-enabled registers) */ triage?: string; /** 0.15.31 (F3): the AND/OR filter tree as JSON */ filter?: string };
@@ -17,6 +18,13 @@ export const useRegisterRecords = (key: string, f: RecordFilters, enabled = true
     getNextPageParam: (last) => last.page.next_cursor ?? undefined,
   });
 
+/** C3-4: the server total over the filtered set (`GET /registers/:key/records/totals`), the reference figure beside the local selection bar. No retry and no error surface: until the server answers, the bar simply shows its local figure and names the server one as the reference. */
+export const useRegisterTotals = (key: string, f: RecordFilters, enabled = true) =>
+  useQuery({
+    queryKey: ['register-totals', key, f], enabled, retry: false, staleTime: 30_000,
+    queryFn: () => api.get<ServerTotals>(`/registers/${key}/records/totals`, { query: { ...f } }),
+  });
+
 export const useRegisterRecord = (key: string, id: string | null) =>
   useQuery({ queryKey: ['register-record', key, id], enabled: !!id, queryFn: () => api.get<RegisterRecord>(`/registers/${key}/records/${id}`) });
 
@@ -30,6 +38,7 @@ const settle = (qc: QueryClient, key: string, id?: string) => {
   void qc.invalidateQueries({ queryKey: ['register-records', key] });
   if (id) void qc.invalidateQueries({ queryKey: ['register-record', key, id] });
   void qc.invalidateQueries({ queryKey: ['register-defs'] });
+  void qc.invalidateQueries({ queryKey: ['register-totals', key] });
   // Q131: the record's document slots move with submit, approval and rejection
   void qc.invalidateQueries({ queryKey: ['record-slots', key] });
 };
