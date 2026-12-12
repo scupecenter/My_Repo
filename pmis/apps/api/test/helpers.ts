@@ -105,6 +105,13 @@ export async function superDbHrap(): Promise<PgClient> {
   return c;
 }
 
+/** Superuser connection to the time tracking database (migrations 1452 and 1840; see global-setup). */
+export async function superDbTm(): Promise<PgClient> {
+  const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_TM });
+  await c.connect();
+  return c;
+}
+
 /** Superuser connection to the Master create-sites database (migration 0155; see global-setup). */
 export async function superDbMcs(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_MCS });

@@ -304,6 +304,29 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 
 **Route planner (0863, N-081).** No table. `ui.features` section `map` gains the optional text `route_link_url`. The route itself is browser only and is never stored.
 **Record-event webhooks (0860).** `register_records` (trigger `z_outbound_record`) to `outbound_deliveries` through `outbound_destinations` (`events`, new `registers` text[] of `register_definitions.register_key`, empty means all). Payload holds ids, the register key, the time and a link path only. Signing, retry and log are the existing D8 ones.
+**SPI/CPI reading (DB-B).** Display only: no table, no endpoint. `lib/indexReading.ts`, `pages/dashboardIndexReading.tsx`. Same SPI value as before (Project Status progress vs plan index).
+
+**SPI/CPI wording (DB-B2).** Setting `dashboard.index_texts` (migration 1051, `GET/PUT /settings/dashboard/index-texts`, admin.settings edit, reason, If-Match, audit). Read by `IndexReading` for every SPI/CPI value; the RAG colours still come from `dashboard.progress_rag`. No new table.
+
+**CPI reading in the Finance hub (DB-B3).** Display only: the CPI column of the budget table uses `IndexReading` (compact) with the DB-B2 edges and wording. No table, no endpoint.
+
+**CPI dashboard card (DB-B4).** Card code `ops_cpi` (migration 1052, catalogue patch). Reads `GET /finance-hub/budget` (site lines: earned value over actual cost) with the same reader rule; drawn by `IndexReading`. No table, no endpoint.
+
+**Budget actual cost with advances (DB-F1).** `finance-budget.service.ts` adds, per site line, the net of approved advances (`financial_advances`: disbursed minus settlement returns) to the invoices; fields `invoiced`, `advances`, `advances_included`. Reader rule: needs the Advances register view. No table, no migration.
+
+**Earned value from the weight tree (DB-F2).** `finance-budget.service.ts` reads the site progress from `dash_project_status` grouped by site (the Project Status weights), replacing the task share. Follows the caller's dashboard rights; no table, no migration.
+
+**Contract value (DB-F3).** Migration 1053: Contractors register fields `contract_value` / `contract_currency` (list `Currency`), columns `external_party_contracts.amount/currency` copied by `p4b_contractors_on_approved`; shown on the budget party lines (`finance-budget.service.ts`). Reference only, not added to the actual cost.
+
+**Committed cost (DB-F4).** Migration 1054: Procurement register fields `po_value` / `po_currency` (list Currency). `GET /finance-hub/budget` lines show `committed` from approved, current, not Cancelled orders by site and by `external_party_id`; same reader rule as advances (Procurement view regions). Derived, nothing stored beyond the two fields.
+
+**Equipment cost (DB-F5).** Migration 1055: `tools_equipment.purchase_cost/purchase_currency/purchase_date`; `invoices.equipment_id` declared in `register_links` (picker, Related records both sides, orphans). `GET /finance-hub/budget` `equipment[]` = purchase cost + linked invoices. Reader: Tools and equipment view regions + Invoices regions.
+
+**Budget category (DB-F6).** Migration 1056: list `BudgetCategory` (Settings > Lists); `finance.budgets` lines take an optional `category` (validated against the list in `admin_set_finance_budgets`). Budget report: `category` per line and `by_category`. Same rules as the budgets setting.
+
+**Labor cost (DB-F7).** Migration 1840: setting `finance.rates` (role code -> hourly, active; Settings > Finance hub) and `time_cost_by_site()` = hours of `time_entries` (1452, ENG-12) x rate of the primary role, per site, totals only, bounded by the Invoices view regions. Budget report `labor_*`. Not added to actual cost. One extra SELECT policy on `time_entries` for the definer role only.
+
+**Finance per order (FINAL-H1).** Contract 0.15.1066, no migration. `GET /finance-hub/orders` joins Procurement orders (`po_value`) with the Contract Quantities lines, invoices (`procurement_record_id`, not Cancelled) and approved advances (`procurement_record_id`, net of returns). Each column follows the region rule of its own register; the Finance controls card shows it. Read only.
 **Warehouse materials flow (FINAL-H4).** Contract 0.15.1414, no migration. `GET /warehouse/materials-flow` joins posted `wh_movements` (receipt, issue, return) per item with the Contract Quantities lines (`warehouse_item_id`) and, when installed, the Site Material Reconciliation register (`installed_qty`). Flow tab of the Warehouse screen. Read only.
 
 

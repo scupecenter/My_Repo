@@ -58,6 +58,7 @@ const ALERT_RULES: AlertRuleRow[] = [
   },
 ];
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
+let frate: { rates: { role: string; hourly: number; active: boolean }[]; version: number } = { rates: [], version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
 let scoreAdj: { points: number; reason: string } | null = null;
@@ -592,10 +593,13 @@ const DASH_CATALOGUE = {
     { code: 'ops_scurve', label_en: 'Progress curve: planned vs actual, velocity and forecast', label_ar: 'منحنى التقدم: المخطط مقابل الفعلي والسرعة والتوقع' },
     { code: 'ops_permits_hse', label_en: 'Permits and HSE: status, validity, stop-work and PTW checks', label_ar: 'التصاريح والسلامة: الحالة والصلاحية وإيقاف العمل وفحوصات تصاريح العمل' },
     { code: 'ops_gecol_hlc', label_en: 'Power and fiber readiness: GECOL and HLC waiting sites by age', label_ar: 'جاهزية الكهرباء والألياف: مواقع GECOL وHLC المنتظرة حسب العمر' },
+    { code: 'ops_cpi', label_en: 'CPI: earned value against actual cost', label_ar: 'CPI: القيمة المنجزة مقابل التكلفة الفعلية' },
     { code: 'ops_contractors', label_en: 'Contractor and supplier scorecard: levels, delay and quality', label_ar: 'بطاقة أداء المقاولين والموردين: المستويات والتأخير والجودة' },
     { code: 'ops_quality', label_en: 'Quality: open snags and NCR, closure age, first-time acceptance', label_ar: 'الجودة: الـSnag والـNCR المفتوحة وعمر الإغلاق والقبول من أول مرة' },
     { code: 'ops_approvals', label_en: 'Pending approvals: waiting review or approval, ages per role', label_ar: 'الموافقات المعلقة: بانتظار المراجعة أو الاعتماد، الأعمار حسب الدور' },
     { code: 'activity_calendar', label_en: 'Activity heat calendar: deliveries, approvals and issues per day', label_ar: 'تقويم النشاط الحراري: التسليمات والموافقات والقضايا يوميًا' },
+    { code: 'sites_treemap', label_en: 'Treemap: sites by region and status', label_ar: 'خريطة شجرية: المواقع حسب المنطقة والحالة' },
+    { code: 'pipeline_funnel', label_en: 'Pipeline funnel', label_ar: 'قمع المسار' },
     { code: 'hub_cards', label_en: 'Hub tiles: open work, stock, quality, safety, test pass rate, contractors, finance', label_ar: 'بطاقات المراكز: العمل المفتوح والمخزون والجودة والسلامة ونسبة نجاح الاختبار والمقاولون والمالية' },
     { code: 'kpi_disciplines', label_en: 'KPI tiles per discipline: design, procurement, civil, TE, handover, power and fiber', label_ar: 'مؤشرات لكل تخصص: التصميم والمشتريات والمدني والتركيبات والتسليم والكهرباء والألياف' },
     { code: 'ops_phase', label_en: 'Phase scope: sites per project phase, progress and derived targets', label_ar: 'نطاق المراحل: المواقع لكل مرحلة والتقدم والمستهدفات المشتقة' },
@@ -666,6 +670,9 @@ let fmState = { version: 0, method: 'mean', updated_at: null as string | null, u
 const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
 const bandsView = () => ({ ...bandsState });
+/** The SPI and CPI band edges and wording (contract 0.15.1054): the setting dashboard.index_texts, 0.95 and 1.05, built-in wording, version 0 until the first save. */
+let itState = { version: 0, lower: 0.95, upper: 1.05, texts_en: {} as Record<string, string>, texts_ar: {} as Record<string, string>, updated_at: null as string | null, updated_by: null as null };
+const itView = () => ({ ...itState });
 /** Outbound notifications (contract 0.15.475): the switch is OFF by default, no destination, version 0 until the first save. */
 type InSrc = import('@/api/inbound').InboundSource;
 let inState = { sources: [] as InSrc[] };
@@ -786,6 +793,7 @@ const mpaMe = () => uid(viewer()?.employee_id ?? '9999');
 const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r.status === 'open' && Date.parse(r.expires_at) < now) { r.status = 'expired'; r.decided_at = new Date().toISOString(); r.row_version += 1; } };
 
 export const settingsHandlers = [
+// N-062 (0833): the switch of comment replies and field comments (on by default), kept in commentThreads.ts for the comment handlers
   http.get(`${B}/import-header-aliases`, ({ request }) => {
     const g = guard(); if (g) return g;
     const reg = new URL(request.url).searchParams.get('register');
@@ -1267,6 +1275,22 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     bandsState = { ...bandsState, version: bandsState.version + 1, green: b.green!, amber: b.amber!, updated_at: new Date().toISOString() };
     return HttpResponse.json(bandsView(), tag(bandsState.version));
+  }),
+  // ------------------------------------------------------------------ SPI and CPI wording (contract 0.15.1054)
+  http.get(`${B}/settings/dashboard/index-texts`, () => { const g = guard(); if (g) return g; return HttpResponse.json(itView(), tag(itState.version)); }),
+  http.put(`${B}/settings/dashboard/index-texts`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, itState.version); if (p) return p;
+    const b = (await request.json()) as { lower?: number; upper?: number; texts_en?: Record<string, string>; texts_ar?: Record<string, string>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (!(b.lower! > 0) || b.lower! > 10) errs.push({ path: '/lower', code: 'invalid' });
+    if (!(b.upper! > 0) || b.upper! > 10) errs.push({ path: '/upper', code: 'invalid' });
+    if (!errs.length && b.lower! >= b.upper!) errs.push({ path: '/lower', code: 'invalid_order' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    itState = { ...itState, version: itState.version + 1, lower: b.lower!, upper: b.upper!, texts_en: b.texts_en ?? {}, texts_ar: b.texts_ar ?? {}, updated_at: new Date().toISOString() };
+    return HttpResponse.json(itView(), tag(itState.version));
   }),
   // ------------------------------------------------------------------ goals (contract 0.15.160)
   http.get(`${B}/settings/goals`, () => { const g = guard(); if (g) return g; return HttpResponse.json(goalsView(), tag(goalsState.version)); }),
@@ -3010,13 +3034,13 @@ export const settingsHandlers = [
         if (o.enabled !== undefined && typeof o.enabled !== 'boolean') errs.push({ path: `${path}/enabled`, code: 'invalid' });
         if (o.change_days !== undefined && (!Number.isInteger(o.change_days) || (o.change_days as number) < 1 || (o.change_days as number) > 30)) errs.push({ path: `${path}/change_days`, code: 'out_of_range' });
       } else if (name === 'finance_hub') {
-        for (const k of Object.keys(o)) if (!['widgets', 'settle_warn_days', 'aging_days', 'match_tolerance_pct', 'block_payment'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of Object.keys(o)) if (!['widgets', 'cost_budget', 'settle_warn_days', 'aging_days', 'match_tolerance_pct', 'block_payment'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
         if (o.match_tolerance_pct !== undefined && (typeof o.match_tolerance_pct !== 'number' || o.match_tolerance_pct < 0 || o.match_tolerance_pct > 100)) errs.push({ path: `${path}/match_tolerance_pct`, code: 'invalid' });
         if (o.block_payment !== undefined && typeof o.block_payment !== 'boolean') errs.push({ path: `${path}/block_payment`, code: 'invalid' });
         const w = o.widgets as Record<string, unknown> | undefined;
         if (!w || typeof w !== 'object') errs.push({ path: `${path}/widgets`, code: 'invalid' });
         else for (const k of Object.keys(w)) {
-          if (!['advances', 'invoices', 'controls', 'quick_links', 'templates', 'outstanding'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
+          if (!['advances', 'invoices', 'controls', 'cost', 'quick_links', 'templates', 'outstanding'].includes(k)) errs.push({ path: `${path}/widgets/${k}`, code: 'unknown_key' });
           else if (typeof w[k] !== 'boolean') errs.push({ path: `${path}/widgets/${k}`, code: 'invalid' });
         }
         if (!Number.isInteger(o.settle_warn_days)) errs.push({ path: `${path}/settle_warn_days`, code: 'invalid' });
@@ -3204,6 +3228,36 @@ export const settingsHandlers = [
     const r = reasonErr(b.reason); if (r) return r;
     perf = { thresholds: b.thresholds, version: perf.version + 1 };
     return HttpResponse.json({ thresholds: perf.thresholds, version: perf.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(perf.version));
+  }),
+  http.get(`${B}/settings/finance-budgets`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: null, updated_by: null }, tag(fbud.version)); }),
+  http.put(`${B}/settings/finance-budgets`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, fbud.version); if (p) return p;
+    const b = await body<{ reason?: string; budgets: typeof fbud.budgets }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const seen = new Set<string>();
+    for (const [i, l] of b.budgets.lines.entries()) {
+      if (seen.has(`${l.scope}:${l.ref}`)) return problem(422, 'validation_failed', 'One line per site or contractor.', { errors: [{ path: `/budgets/lines/${i + 1}/ref`, code: 'duplicate' }] });
+      seen.add(`${l.scope}:${l.ref}`);
+    }
+    fbud = { budgets: b.budgets, version: fbud.version + 1 };
+    return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(fbud.version));
+  }),
+  http.get(`${B}/settings/finance-rates`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json({ rates: frate.rates, currency: fbud.budgets.currency, version: frate.version, can_edit: true, updated_at: null, updated_by: null }, tag(frate.version)); }),
+  http.put(`${B}/settings/finance-rates`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, frate.version); if (p) return p;
+    const b = await body<{ reason?: string; rates: { rates: typeof frate.rates } }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const seen = new Set<string>();
+    for (const [i, x] of b.rates.rates.entries()) {
+      if (seen.has(x.role)) return problem(422, 'validation_failed', 'One row per role.', { errors: [{ path: `/rates/${i + 1}/role`, code: 'duplicate' }] });
+      seen.add(x.role);
+    }
+    frate = { rates: b.rates.rates, version: frate.version + 1 };
+    return HttpResponse.json({ rates: frate.rates, currency: fbud.budgets.currency, version: frate.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(frate.version));
   }),
   // ------------------------------------------------------------------ company score (K5, migration 0878)
   http.get(`${B}/reports/company-score`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ as_of: '2026-11-28T12:00:00.000Z', weights: scoreCfg.weights, adjust_bound: scoreCfg.adjust_bound, grace_days: scoreCfg.grace_days, items: [scoreOf()] }); }),

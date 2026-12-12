@@ -26,4 +26,18 @@ export class FinanceBudgetController {
     res.setHeader('ETag', etagHeader(r.version));
     return r;
   }
+
+  @Get('settings/finance-rates')
+  async getRates(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.getRates();
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/finance-rates')
+  async putRates(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.putRates(ifMatch, body);
+    res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
 }

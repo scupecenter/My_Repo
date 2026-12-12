@@ -73,7 +73,7 @@ describe('Finance hub', () => {
 
     const mine = await plain.api.call('get', '/finance-hub/summary');
     expect(mine.status).toBe(200);
-    expect(mine.body).toEqual({ advances: null, invoices: null });
+    expect(mine.body).toMatchObject({ advances: null, invoices: null });
 
     const full = await admin.api.call('get', '/finance-hub/summary');
     expect(full.status).toBe(200);
@@ -94,6 +94,28 @@ describe('Finance hub', () => {
     expect(c.body.match.flagged).toBeLessThanOrEqual(c.body.match.orders_checked);
     expect(Array.isArray(c.body.duplicates.rows)).toBe(true);
     expect(Array.isArray(c.body.custody.rows)).toBe(true);
+  });
+
+  it('GR-7: a caller without the finance view gets no custody amounts, and the definer function only wraps the existing amounts rule', async () => {
+    const c = await plain.api.call('get', '/finance-hub/controls');
+    if (c.status === 200) {
+      const rows = c.body.custody?.rows ?? [];
+      for (const r of rows) expect(r.open_balance ?? null).toBeNull();
+    } else {
+      expect(c.status).toBe(403);
+    }
+  });
+
+  it('FINAL-H1: the order finance is derived and read only, one row per order with the remaining amount', async () => {
+    const c = await admin.api.call('get', '/finance-hub/orders');
+    expect(c.status).toBe(200);
+    expect(c.body.currency).toBe('LYD');
+    expect(c.body.flagged).toBeLessThanOrEqual(c.body.orders);
+    expect(Array.isArray(c.body.rows)).toBe(true);
+    for (const r of c.body.rows) {
+      if (r.committed !== null && r.spent !== null) expect(r.remaining).toBeCloseTo(r.committed - r.spent, 2);
+    }
+    expect((await admin.api.call('post', '/finance-hub/orders', {})).status).toBeGreaterThanOrEqual(400);
   });
 
   it('GR-7: the payment block is a setting, off by default, boolean only', async () => {

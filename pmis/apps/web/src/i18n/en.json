@@ -417,7 +417,23 @@
     "tpl_adv": "Financial advances (TPL-ADV)",
     "tpl_inv": "Invoices (TPL-INVOICES)",
     "open_register": "Open",
-    "open_templates": "Templates"
+    "open_templates": "Templates",
+    "ord_title": "Finance per order",
+    "ord_note": "Budget (the Contract Quantities lines), committed (order value), invoiced and net advances of each order. Derived, nothing is blocked.",
+    "ord_order": "Order",
+    "ord_budget": "Budget",
+    "ord_committed": "Committed",
+    "ord_invoiced": "Invoiced",
+    "ord_advances": "Advances",
+    "ord_remaining": "Remaining",
+    "ord_new": "New for this order",
+    "ord_new_invoice": "Invoice",
+    "ord_new_advance": "Advance",
+    "ord_flagged": "Orders with a difference",
+    "ord_flag_committed_over_budget": "committed above the budget",
+    "ord_flag_spent_over_committed": "invoiced and advanced above the commitment",
+    "ord_flag_no_order_value": "no order value in this currency",
+    "ord_none": "No approved orders yet."
   },
   "dhub": {
     "title": "Data hub",
@@ -4368,7 +4384,7 @@
     "empty_filtered": "No sites match the filters of this view.",
     "card_tools": {"csv": "Export this card as CSV", "note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
-    "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance.", "warranty": "Warranty and DLP", "warranty_sub": "{{expired}} ended, {{soon}} within {{days}} days", "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register."},
+    "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance.", "warranty": "Warranty and DLP", "warranty_sub": "{{expired}} ended, {{soon}} within {{days}} days", "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register.", "orders": "Orders to check", "orders_sub": "of {{n}} orders", "orders_hint": "Orders whose committed amount is over budget or whose spending is over committed; opens the finance hub."},
     "alerts_strip": {"title": "Alerts", "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.", "expired": "{{count}} expired", "soon": "{{count}} due within {{days}} days", "jobs": "{{count}} failed job run(s) in 24 hours", "links": "{{links}} link(s) with {{rows}} dangling row(s)", "none": "Nothing needs attention.", "team_certs": "Team safety certificates", "open_team_certs": "Open the Contractors register", "open_expiry": "Open the register", "open_jobs": "Open the job log", "open_links": "Open link health", "settings": "Expiry radar settings"},
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
