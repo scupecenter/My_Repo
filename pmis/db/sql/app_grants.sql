@@ -1,23 +1,62 @@
 -- Deployment step (not a migration): table rights of the application role. Run as the migration role or a superuser
 -- after every `migrate deploy`. Blanket grants first, then the narrowing that 001, 008 and 009 require.
--- Every narrowing names BOTH sham_app and pmis_app (P-M1): rights granted to the NOLOGIN alias pmis_app flow to
--- sham_app through the 8853 membership, so a REVOKE of sham_app alone would leave an inherited grant in place.
+-- Alias-fed grants (EXC-GRANTS-CATCHALL, 2026-12-09): the blanket rights go to the NOLOGIN alias pmis_app; sham_app is
+-- a member of pmis_app (8853, INHERIT) and holds every table, sequence and function right through the membership.
+-- The preamble below clears sham_app's direct rights (the one-time copies 8853 and the 9403 sweep make), so a REVOKE
+-- that names pmis_app alone is effective for sham_app too: one narrowing line covers both roles, and a forgotten
+-- dual line can no longer leave a silent direct grant. Narrowing lines keep naming BOTH sham_app and pmis_app
+-- (harmless under this model; the dual form stays the rule for new lines, and the lines below are unchanged).
 -- 9403: a migration numbered after 8856 that still names an alias (OWNER TO pmis_definer, GRANT ... TO pmis_reset_owner) is repaired here,
 -- before the grants, on every deployment (installer, test setup): the sweep copies the alias rights to the sham_* role, moves the ownership,
 -- rewrites quoted pmis_* role names in function bodies and re-points policies. Idempotent; a no-op without the sham_* roles.
 DO $$ BEGIN
   IF to_regprocedure('public.ren_sham_sweep()') IS NOT NULL THEN PERFORM public.ren_sham_sweep(); END IF;
 END $$;
+-- Rule-5 exemption (check-db-grants.mjs): the three preamble REVOKEs below are single-role BY DESIGN. They clear
+-- sham_app's direct copies so the alias-fed model holds; naming pmis_app here as well would strip the EXECUTE
+-- rights migrations grant pmis_app on individual functions (the blanket below re-grants only tables and sequences,
+-- never functions). The rule exempts exactly these ALL TABLES / ALL SEQUENCES / ALL FUNCTIONS forms; every
+-- table-narrowing REVOKE in this file and in migrations stays dual (FROM sham_app, pmis_app).
+-- Feed the alias first (fix after the first red CI on this branch): pre-8856 migrations grant many functions to
+-- sham_app directly (app_begin, rl_*, data_reset_maintenance, ...), and the 9403 sweep only copies alias->sham,
+-- so pmis_app never held those. Revoking ALL FUNCTIONS from sham_app without this feed removed them entirely
+-- (42501 on every door). Tables and sequences need no feed: the blanket below re-grants them to pmis_app in full.
+-- The copy gives pmis_app nothing sham_app does not already hold (pmis_app is NOLOGIN; sham_app inherits it back
+-- through the 8853 membership), and a right sham_app has only through PUBLIC or the membership is already covered.
+DO $$
+DECLARE r record;
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    FOR r IN
+      SELECT p.oid::regprocedure::text AS sig
+      FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'public' AND p.prokind IN ('f', 'p', 'w')
+        AND has_function_privilege('sham_app', p.oid, 'EXECUTE')
+        AND NOT has_function_privilege('pmis_app', p.oid, 'EXECUTE')
+    LOOP
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', r.sig);
+    END LOOP;
+  END IF;
+END $$;
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON ALL TABLES IN SCHEMA public FROM sham_app;
+    REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM sham_app;
+    REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM sham_app;
+  END IF;
+END $$;
 GRANT USAGE ON SCHEMA public TO sham_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO sham_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO sham_app;
+GRANT USAGE ON SCHEMA public TO pmis_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO pmis_app;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO pmis_app;
 
 REVOKE UPDATE, DELETE, TRUNCATE ON audit_log FROM sham_app, pmis_app;      -- 001: append-only
 SELECT idm_revoke_app_writes('sham_app');                         -- 008: identity tables only through idm_*
 SELECT idm_revoke_app_writes('pmis_app');
 REVOKE ALL ON local_credentials FROM sham_app, pmis_app;                    -- 009: password hashes only through auth_local_*
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_sessions FROM sham_app, pmis_app;  -- 013: created only by auth_session_create, never deleted
-GRANT UPDATE (last_activity_at, stepup_at, current_screen, revoked_at, revoked_by, revoke_reason) ON user_sessions TO sham_app;
+GRANT UPDATE (last_activity_at, stepup_at, current_screen, revoked_at, revoked_by, revoke_reason) ON user_sessions TO sham_app, pmis_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON departments, message_threads, message_participants, messages, announcements,
   announcement_targets, announcement_recipients, announcement_responses FROM sham_app, pmis_app;  -- 010: only through idm_*, msg_*, ann_*
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON task_instances, workflow_steps, comments, task_level_actors, task_level_voters, comment_mentions FROM sham_app, pmis_app;  -- 014: the approval engine writes only through wf_* functions
@@ -31,7 +70,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON site_gate_state FROM sham_app, pmis_a
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON matrix_cells, matrix_cell_assignees, matrix_state FROM sham_app, pmis_app;  -- 0020: the Responsibility Matrix is written only through matrix_save (audited, with a reason, If-Match)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_movements, wh_movement_lines, wh_movement_lots, warehouse_item_need_rules, warehouse_items, warehouse_serials, warehouse_site_qty, as_built_items FROM sham_app, pmis_app;  -- 0026, 0027: warehouse and As-Built items only through admin_save_* and wh_* / reg_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notifications FROM sham_app, pmis_app;  -- 0031: rows are created only by the definer functions; the owner of a row changes only read_at and snoozed_until (RLS limits them to their own rows)
-GRANT UPDATE (read_at, snoozed_until) ON notifications TO sham_app;
+GRANT UPDATE (read_at, snoozed_until) ON notifications TO sham_app, pmis_app;
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON watches, status_updates FROM sham_app, pmis_app;  -- 0031: only through x_follow, x_unfollow, x_status_post and x_status_edit
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON template_definitions, template_versions, import_batches, import_batch_rows FROM sham_app, pmis_app;  -- 0037: templates, versions, batches and rows are written only by tpl_sync*, imp_stage_batch, imp_submit_batch and imp_decide_batch
 REVOKE ALL ON user_totp, user_recovery_codes, auth_pending FROM sham_app, pmis_app;  -- 0033: encrypted TOTP secrets, recovery-code hashes and pending sign-ins only through auth_totp_*, auth_pending_* and idm_*_two_factor
@@ -95,7 +134,7 @@ BEGIN
     AND a.attname NOT IN ('id', 'site_code', 'name', 'name_ar', 'region_id', 'cluster_id', 'latitude', 'longitude',
                           'workflow_locks', 'workflow_locks_changed_at', 'workflow_locks_changed_by', 'workflow_locks_reason',  -- 0085: the locks change only through site_workflow_locks_set
                           'is_active', 'merged_into_site_id', 'merged_at', 'merged_by');  -- 0935/9342 (#3463): the merge state changes only through admin_merge_sites (owner sham_definer)
-  EXECUTE format('GRANT UPDATE (%s) ON sites TO sham_app', cols);
+  EXECUTE format('GRANT UPDATE (%s) ON sites TO sham_app, pmis_app', cols);
 END $$;
 REVOKE ALL ON import_batch_jobs FROM sham_app, pmis_app;  -- 0074 / 0075: the background runs of a big batch (New sites, register, stream, Master apply) only through imp_async_start, imp_async_step, imp_async_chunk_tasks, imp_async_pending, imp_async_abandon and imp_batch_job_json (owner sham_definer)
 REVOKE ALL ON import_uploads FROM sham_app, pmis_app;  -- 0083: the uploads staged in the background and their parsed rows only through imp_upload_start, imp_upload_step, imp_upload_pending, imp_upload_abandon, imp_upload_json, imp_uploads_running_json and mi_stage_start (owner sham_definer)
@@ -128,14 +167,24 @@ REVOKE ALL ON data_reset_marker, data_reset_requests, data_reset_request_files F
 -- 0152: the selectable reset adds no table; the request's scope columns live on data_reset_requests (revoked above). sham_app executes data_reset_dry_run and the catalogue data_reset_parts / data_reset_project_parts / data_reset_closure only.
 -- 0154: the backup choice of a request (require_backup) adds no table; the column lives on data_reset_requests (revoked above). sham_app has no right on data_reset_request_hash.
 REVOKE ALL ON library_form_templates, library_generated_docs FROM sham_app, pmis_app;  -- 0151 (W5): the forms of Library > Forms only through lib_form_template_save / _approve / _retire, the generated documents only through lib_generate, lib_generated_attach and lib_generated_void, their file only through lib_generated_read (audited); doc_sequences.form_code keeps the 0053 rights (read only)
-GRANT SELECT ON library_form_templates TO sham_app;  -- 0151: the forms are read by every session (row security: a signed-in session)
-GRANT SELECT (id, template_id, number, site_id, region_id, task_id, doc_type_id, status, remarks, generated_by, generated_at, void_reason, voided_by, voided_at) ON library_generated_docs TO sham_app;  -- 0151: the list columns only (region row security), never the file (html) nor the data
+GRANT SELECT ON library_form_templates TO sham_app, pmis_app;  -- 0151: the forms are read by every session (row security: a signed-in session)
+GRANT SELECT (id, template_id, number, site_id, region_id, task_id, doc_type_id, status, remarks, generated_by, generated_at, void_reason, voided_by, voided_at) ON library_generated_docs TO sham_app, pmis_app;  -- 0151: the list columns only (region row security), never the file (html) nor the data
 -- 0162: no new table and no new right. local_credentials (reset_hash, reset_requested_at, reset_expires_at) stays unreadable and unwritable by sham_app: the reset link only through auth_pwreset_request, auth_pwreset_context and auth_pwreset_complete (owner sham_identity_owner).
 -- 0163: no new table and no new right: roles.dashboard_tabs and roles.hide_messages_inbox are changed only through idm_role_set_dashboard_access (System Admin, step-up, audit); sham_app reads the result through app_dashboard_tabs and app_nav_hidden.
 REVOKE ALL ON task_sla_choices FROM sham_app, pmis_app;  -- 0170: the explicit no-SLA choices only through admin_task_sla_none and sla_task_overview (owner sham_definer, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON issue_task_map FROM sham_app, pmis_app;  -- 0171: the task -> issue category map only through admin_issue_task_map_save
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM sham_app, pmis_app;  -- 0255: the file text only through document_text_put (owner sham_definer)
 
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app, pmis_app;  -- 0256: browsers are written only through the push_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app, pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
+REVOKE ALL ON rate_limit_events FROM sham_app, pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM sham_app, pmis_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner sham_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM sham_app, pmis_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON job_registry FROM sham_app, pmis_app;  -- 1097: the scheduler registry is written only through admin_save_job_registry (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON link_triggers, link_trigger_proposals FROM sham_app, pmis_app;  -- 0629: the link triggers and their proposals are written only through link_trigger_save and the trigger run functions (owner sham_definer, audited)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON scope_flags, scope_flag_state FROM sham_app, pmis_app;  -- 1093: the workflow scope flags and their version are written only through admin_save_scope_flags (owner sham_definer, audited, with a reason); read through scope_flags_json. SELECT stays (the blanket grant): the scenario_task_rules -> scope_flags foreign key needs it when sham_app writes the rules
+REVOKE ALL ON settings_scoped FROM sham_app, pmis_app;  -- 9152: the scoped settings are read and written only through settings_resolve, settings_scoped_list, admin_save_scoped_setting and admin_delete_scoped_setting (owner sham_definer; each checks the System Admin right)
+REVOKE ALL ON api_tokens FROM sham_app, pmis_app;  -- 0890: personal API tokens only through api_tokens_state, admin_set_api_tokens, api_token_list, api_token_create, api_token_revoke, api_token_lookup and api_token_used (owner sham_definer, audited); the setting security.api_tokens changes only through admin_set_api_tokens (guarded key)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app, pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app, pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
 REVOKE ALL ON rate_limit_events FROM sham_app, pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
@@ -154,6 +203,7 @@ REVOKE ALL ON approval_quorum_policies, approval_quorum_votes, vendor_sla_rules,
 REVOKE ALL ON github_repos, github_links, github_events FROM sham_app, pmis_app;  -- 4263: GitHub inbound only through github_* definer functions
 
 REVOKE ALL ON ext_integration_settings, scim_identities, esign_envelopes, sync_links, sync_events, releases, release_items FROM sham_app, pmis_app;  -- 4296: external integrations/releases only through definer doors
+
 -- G15 (RL-INV-05/06, Ahmed's release 2026-12-07): the remaining direct-write tables move behind their definer doors. Class A (no RLS: the
 -- write grant was live) is the first 8 lines; class B (RLS already denies sham_app, so the grant was dead weight; defence in depth against a
 -- future policy mistake) is the rest. SELECT stays (the blanket grant). The RL-INV-05 allowlist (19 names) is unchanged. Every door named

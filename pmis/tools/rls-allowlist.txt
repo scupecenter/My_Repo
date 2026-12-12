@@ -81,3 +81,6 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 inbound_keys # inbound integration keys; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 inbound_requests # inbound request log; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
+notifications # has row security (0030); sham_app and pmis_app keep UPDATE (read_at, snoozed_until) on their own rows only, rows created by definer functions, every other write revoked in app_grants.sql (0031_x_inbox_follow)
+library_form_templates # has row security; sham_app and pmis_app keep SELECT on the global form templates (a signed-in session reads them), writes revoked in app_grants.sql (0151_library)
+library_generated_docs # has row security by region; sham_app and pmis_app keep SELECT on the list columns only, never the file (html) nor the data, writes revoked in app_grants.sql (0151_library)
