@@ -56,7 +56,7 @@ export function ClientBrandingSettings() {
       </div>
       <Check testid="client-branding-enabled" label={t('clientSetup.branding_enabled')} value={v.enabled} disabled={dis} onChange={(x) => patch({ enabled: x })} />
       <div className="grid gap-3 sm:grid-cols-2">
-        <Text testid="client-branding-name" label={t('clientSetup.client_name')} value={v.client_name} disabled={dis} maxLength={80} onChange={(x) => patch({ client_name: x })} />
+        <Text testid="client-branding-name" label={t('clientSetup.client_name')} value={v.client_name} disabled={dis} maxLength={60} onChange={(x) => patch({ client_name: x })} />
         <Text testid="client-branding-short" label={t('clientSetup.short_name')} value={v.short_name} disabled={dis} maxLength={24} onChange={(x) => patch({ short_name: x })} />
         <label className="block text-sm">
           <span className="mb-1 block font-medium">{t('clientSetup.primary_color')}</span>

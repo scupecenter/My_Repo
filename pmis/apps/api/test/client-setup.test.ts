@@ -49,7 +49,8 @@ describe('Client Setup (10860)', () => {
   it('reads off by default for every signed-in user; can_edit only for the admin', async () => {
     const a = await read(admin);
     expect(a.status).toBe(200);
-    expect(a.body.branding).toMatchObject({ enabled: false, client_name: '' });
+    expect(a.body.branding.enabled).toBe(false);
+    expect(a.body.branding.client_name.length).toBeGreaterThan(1); // one branding source: ui.product_name
     expect(a.body.trial).toMatchObject({ enabled: false, status: 'disabled', duration_days: 30 });
     expect(a.body.can_edit).toBe(true);
     const p = await read(plain);
@@ -86,6 +87,10 @@ describe('Client Setup (10860)', () => {
     expect(again.status).toBe(409);
     const audits = await q<{ after: any }>(db, `SELECT after FROM audit_log WHERE action = 'client_branding_update' AND entity_id = 'client.branding' ORDER BY id DESC LIMIT 1`);
     expect(audits[0]?.after).toMatchObject({ enabled: true, client_name: 'Acme Telecom' });
+    const stored = await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'client.branding'`);
+    expect(stored[0]?.v.client_name).toBeUndefined(); // the name lives only in ui.product_name
+    const pname = await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'ui.product_name'`);
+    expect(pname[0]?.v.name).toBe('Acme Telecom');
     const off = await putBranding(admin, { ...BRANDING_OFF, reason: REASON }, `"${res.body.branding.version}"`);
     expect(off.status).toBe(200);
     expect(off.body.branding.enabled).toBe(false);

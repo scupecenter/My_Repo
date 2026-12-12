@@ -26,8 +26,8 @@ GRANT SELECT ON ui_assets TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('client.branding',
-        '{"enabled": false, "client_name": "", "short_name": "", "primary_color": "", "accent_color": "", "show_on_login": true, "show_in_app": true, "show_in_reports": true, "show_in_emails": true, "footer_text": "", "support_email": "", "website": ""}'::jsonb,
-        '10860: client branding (white-label) of Settings > Client Setup {enabled, client_name, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website}. Changed only through admin_set_client_branding.', now()),
+        '{"enabled": false, "short_name": "", "primary_color": "", "accent_color": "", "show_on_login": true, "show_in_app": true, "show_in_reports": true, "show_in_emails": true, "footer_text": "", "support_email": "", "website": ""}'::jsonb,
+        '10860: client branding (white-label) of Settings > Client Setup {enabled, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website}. Changed only through admin_set_client_branding.', now()),
        ('client.trial',
         '{"enabled": false, "duration_days": 30, "started_at": null, "demo_data": "none", "demo_seeded_at": null, "show_banner": true, "banner_text": "", "warn_days": 7, "expiry_behaviour": "notify_only", "visible_to": "all"}'::jsonb,
         '10860: trial period of Settings > Client Setup {enabled, duration_days, started_at, demo_data, demo_seeded_at, show_banner, banner_text, warn_days, expiry_behaviour, visible_to}. Changed only through admin_set_client_trial.', now())
@@ -61,7 +61,7 @@ BEGIN
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN v := '{}'::jsonb; END IF;
   RETURN jsonb_build_object(
     'enabled', coalesce(jsonb_typeof(v -> 'enabled') = 'boolean' AND (v ->> 'enabled')::boolean, false),
-    'client_name', CASE WHEN jsonb_typeof(v -> 'client_name') = 'string' THEN left(v ->> 'client_name', 80) ELSE '' END,
+    'client_name', coalesce(public.ui_product_name_public() ->> 'name', ''),
     'short_name', CASE WHEN jsonb_typeof(v -> 'short_name') = 'string' THEN left(v ->> 'short_name', 24) ELSE '' END,
     'primary_color', CASE WHEN v ->> 'primary_color' ~ '^#[0-9A-Fa-f]{6}$' THEN lower(v ->> 'primary_color') ELSE '' END,
     'accent_color', CASE WHEN v ->> 'accent_color' ~ '^#[0-9A-Fa-f]{6}$' THEN lower(v ->> 'accent_color') ELSE '' END,
@@ -170,7 +170,7 @@ BEGIN
   web := btrim(coalesce(p_value ->> 'website', ''));
   IF jsonb_typeof(p_value -> 'enabled') <> 'boolean' THEN PERFORM public.wfe_err1('/enabled', 'invalid', 'Say whether client branding is on.'); END IF;
   IF (p_value ->> 'enabled')::boolean AND char_length(name) < 2 THEN PERFORM public.wfe_err1('/client_name', 'invalid', 'The client name is required while branding is on.'); END IF;
-  IF char_length(name) > 80 OR name ~ '[[:cntrl:]]' THEN PERFORM public.wfe_err1('/client_name', 'invalid', 'The client name must be 80 characters at most, without control characters.'); END IF;
+  IF char_length(name) > 60 OR name ~ '[[:cntrl:]]' THEN PERFORM public.wfe_err1('/client_name', 'invalid', 'The client name must be 60 characters at most, without control characters.'); END IF;
   IF char_length(short) > 24 OR short ~ '[[:cntrl:]]' THEN PERFORM public.wfe_err1('/short_name', 'invalid', 'The short name must be 24 characters at most.'); END IF;
   IF prim <> '' AND prim !~ '^#[0-9a-f]{6}$' THEN PERFORM public.wfe_err1('/primary_color', 'invalid', 'Use a colour like #12545c.'); END IF;
   IF acc <> '' AND acc !~ '^#[0-9a-f]{6}$' THEN PERFORM public.wfe_err1('/accent_color', 'invalid', 'Use a colour like #12545c.'); END IF;
@@ -178,7 +178,7 @@ BEGIN
   IF sup <> '' AND sup !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN PERFORM public.wfe_err1('/support_email', 'invalid', 'Use a valid support email.'); END IF;
   IF web <> '' AND web !~ '^https?://[^[:space:]]+$' THEN PERFORM public.wfe_err1('/website', 'invalid', 'Use a website address starting with http:// or https://.'); END IF;
   clean := jsonb_build_object(
-    'enabled', (p_value ->> 'enabled')::boolean, 'client_name', name, 'short_name', short,
+    'enabled', (p_value ->> 'enabled')::boolean, 'short_name', short,
     'primary_color', prim, 'accent_color', acc,
     'show_on_login', coalesce(jsonb_typeof(p_value -> 'show_on_login') = 'boolean' AND (p_value ->> 'show_on_login')::boolean, true),
     'show_in_app', coalesce(jsonb_typeof(p_value -> 'show_in_app') = 'boolean' AND (p_value ->> 'show_in_app')::boolean, true),
@@ -190,12 +190,20 @@ BEGIN
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'client.branding' FOR UPDATE;
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('client.branding') THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  before := public.client_branding_value();
-  IF before = clean THEN
+  before := public.client_branding_value() - 'client_name';
+  IF before = clean AND NOT ((p_value ->> 'enabled')::boolean AND name <> coalesce(public.ui_product_name_public() ->> 'name', '')) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the client branding settings.'));
   END IF;
   UPDATE public.settings SET value = clean, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'client.branding';
-  PERFORM public.log_audit_write('client_branding_update', 'setting', 'client.branding', before, clean, btrim(p_reason));
+  -- One branding source: the client name IS ui.product_name (0920), written through its own door
+  -- (its audit row included); client.branding stores colours/surfaces/short name only. Saving with
+  -- branding off never clears the product name.
+  IF (p_value ->> 'enabled')::boolean AND name <> coalesce(public.ui_product_name_public() ->> 'name', '') THEN
+    PERFORM public.admin_set_ui_product_name(name, btrim(p_reason), NULL);
+  END IF;
+  PERFORM public.log_audit_write('client_branding_update', 'setting', 'client.branding',
+    before || jsonb_build_object('client_name', coalesce(public.ui_product_name_public() ->> 'name', '')),
+    clean || jsonb_build_object('client_name', coalesce(public.ui_product_name_public() ->> 'name', '')), btrim(p_reason));
   RETURN public.client_setup_state();
 END $$;
 

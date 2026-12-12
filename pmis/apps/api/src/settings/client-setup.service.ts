@@ -87,7 +87,7 @@ export interface ClientBrandingPublicDto {
 const color = z.string().trim().regex(/^(#[0-9a-fA-F]{6})?$/, 'Use a colour like #12545c.');
 const brandingBody = z.object({
   enabled: z.boolean(),
-  client_name: z.string().trim().max(80),
+  client_name: z.string().trim().max(60),
   short_name: z.string().trim().max(24),
   primary_color: color,
   accent_color: color,
