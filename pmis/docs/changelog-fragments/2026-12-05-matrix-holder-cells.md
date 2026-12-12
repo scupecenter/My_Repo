@@ -1,0 +1,1 @@
+- Matrix cells (migration 4148, G-C1): default L1/L3 cells for the 8 registers without any; holders named in Settings.

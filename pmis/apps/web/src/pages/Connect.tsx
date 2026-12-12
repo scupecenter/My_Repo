@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink, useMatch, useParams } from 'react-router-dom';
 import { touchMyPresence, useMeetingsFeatures, useMyPresence, useSetMyPresence, useSetMyPresenceSettings } from '@/api/mt';
+import { usePresenceFeatures } from '@/api/msg';
 import { PRESENCE_DOT } from '@/components/PresenceDot';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Messages } from './Messages';
@@ -15,6 +16,8 @@ import { Meetings } from './Meetings';
  */
 function PresencePicker() {
   const { t } = useTranslation();
+
+  const master = usePresenceFeatures();
   const set = useSetMyPresence();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<'available' | 'busy' | 'away' | 'dnd'>('available');
@@ -23,6 +26,8 @@ function PresencePicker() {
   const presence = useMyPresence();
   const prefs = useSetMyPresenceSettings();
   const cur = presence.data?.status ?? 'available';
+  // 8072: the picker serves the same doors, which the connect presence master now gates; hidden while it is off.
+  if (master.data?.enabled !== true) return null;
   const autoAway = presence.data?.auto_away === true;
   // The activity heartbeat restarts the auto-Away clock: at most once a minute, only while the switch is on.
   const last = useRef(0);
