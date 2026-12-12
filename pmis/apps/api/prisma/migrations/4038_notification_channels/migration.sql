@@ -10,9 +10,10 @@
 --   Doors:   admin_outbound_channels, admin_save_outbound_channel, admin_outbound_test, admin_outbound_requeue. Worker doors: outbound_claim_channels, outbound_mark_channel.
 
 CREATE TABLE IF NOT EXISTS outbound_channels (
-  channel text PRIMARY KEY CHECK (channel IN ('whatsapp', 'sms', 'telegram', 'mock')),
+  channel text PRIMARY KEY CHECK (channel IN ('whatsapp', 'sms', 'telegram', 'mock') OR channel ~ '^custom_[a-z][a-z0-9_]{1,39}$'),
   enabled boolean NOT NULL DEFAULT false,
-  provider text NOT NULL DEFAULT 'default' CHECK (provider IN ('default')),
+  provider text NOT NULL DEFAULT 'default' CHECK (provider IN ('default', 'custom')),
+  definition jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(definition) = 'object'),
   sender text NOT NULL DEFAULT '' CHECK (char_length(sender) <= 100),
   secret_enc text,
   templates jsonb NOT NULL DEFAULT '{}'::jsonb CHECK (jsonb_typeof(templates) = 'object'),
@@ -126,14 +127,14 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'master_enabled', coalesce((SELECT value #>> '{}' FROM public.settings WHERE key = 'integrations.outbound_enabled'), 'false') = 'true',
     'locked', public.security_lock_active('disable_export'),
     'channels', coalesce((SELECT jsonb_agg(jsonb_build_object('channel', c.channel, 'enabled', c.enabled, 'provider', c.provider, 'sender', c.sender,
-        'has_key', c.secret_enc IS NOT NULL, 'templates', c.templates, 'max_attempts', c.max_attempts, 'backoff_minutes', to_jsonb(c.backoff_minutes),
+        'has_key', c.secret_enc IS NOT NULL, 'definition', c.definition, 'templates', c.templates, 'max_attempts', c.max_attempts, 'backoff_minutes', to_jsonb(c.backoff_minutes),
         'version', c.version, 'updated_at', c.updated_at,
         'queued', (SELECT count(*) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.status = 'queued' AND l.held_since IS NULL),
         'held', (SELECT count(*) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.status = 'queued' AND l.held_since IS NOT NULL),
         'sent_24h', (SELECT count(*) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.status = 'sent' AND l.sent_at > now() - interval '24 hours'),
         'dead_24h', (SELECT count(*) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.status = 'dead' AND l.created_at > now() - interval '24 hours'),
         'last_error', (SELECT left(l.last_error, 200) FROM public.outbound_deliveries l WHERE l.channel = c.channel AND l.last_error IS NOT NULL ORDER BY l.created_at DESC LIMIT 1))
-        ORDER BY array_position(ARRAY['whatsapp', 'sms', 'telegram', 'mock'], c.channel)) FROM public.outbound_channels c), '[]'::jsonb))
+        ORDER BY array_position(ARRAY['whatsapp', 'sms', 'telegram', 'mock'], c.channel) NULLS LAST, c.channel) FROM public.outbound_channels c), '[]'::jsonb))
 $$;
 
 CREATE OR REPLACE FUNCTION admin_outbound_channels() RETURNS jsonb
@@ -155,7 +156,7 @@ BEGIN
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
   IF p_version IS NOT NULL AND p_version <> cur.version THEN PERFORM public.wf_err('precondition_failed'); END IF;
   IF p_enabled IS NULL THEN errs := errs || public.reg_err_item('/enabled', 'required', 'true or false.'); END IF;
-  IF coalesce(p_provider, 'default') <> 'default' THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'default.'); END IF;
+  IF coalesce(p_provider, 'default') <> 'default' AND NOT (p_key LIKE 'custom\_%' AND p_provider = 'custom') THEN errs := errs || public.reg_err_item('/provider', 'invalid', 'default (custom for an admin-defined channel).'); END IF;
   IF p_key = 'whatsapp' AND snd <> '' AND snd !~ '^[0-9]{5,30}$' THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'The sender id of the account (digits).'); END IF;
   IF p_key = 'sms' AND snd <> '' AND snd !~ '^(\+[1-9][0-9]{6,14}|[A-Za-z0-9 ]{3,11})$' THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'A number in international form or a sender name of 3 to 11 letters and digits.'); END IF;
   IF p_key IN ('telegram', 'mock') AND char_length(snd) > 100 THEN errs := errs || public.reg_err_item('/sender', 'invalid', 'At most 100 characters.'); END IF;
@@ -185,6 +186,35 @@ BEGIN
   PERFORM public.log_audit_write('outbound_channel_save', 'outbound_channel', p_key, before,
     jsonb_build_object('enabled', p_enabled, 'sender', snd, 'templates', tpl, 'max_attempts', p_max_attempts, 'backoff_minutes', to_jsonb(p_backoff), 'has_key', haskey, 'key_changed', p_secret_enc IS NOT NULL OR coalesce(p_clear_key, false)),
     btrim(p_reason));
+  RETURN public.outbound_channels_json();
+END $$;
+
+
+-- Admin-defined channel (add-ability): a new program/provider is added entirely from settings, no coding.
+-- The definition (labels, https endpoint, auth kind, sender, payload/message templates, events, attempts/backoff)
+-- is stored in definition; the secret is sealed in secret_enc (write-only). The channel is created OFF; the admin
+-- test-sends through the generic adapter and only then turns it on with admin_save_outbound_channel.
+CREATE OR REPLACE FUNCTION admin_add_custom_channel(p_definition jsonb, p_secret_enc text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE k text := p_definition ->> 'key'; errs jsonb := '[]'::jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF jsonb_typeof(p_definition) <> 'object' THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/definition', 'invalid', 'An object.')))); END IF;
+  IF k IS NULL OR k !~ '^custom_[a-z][a-z0-9_]{1,39}$' THEN errs := errs || public.reg_err_item('/key', 'invalid', 'custom_ followed by a lower-case slug.'); END IF;
+  IF coalesce(p_definition ->> 'label_en', '') = '' OR coalesce(p_definition ->> 'label_ar', '') = '' THEN errs := errs || public.reg_err_item('/label', 'required', 'Arabic and English labels.'); END IF;
+  IF coalesce(p_definition ->> 'endpoint', '') !~ '^https://[^@[:space:]]+$' OR char_length(coalesce(p_definition ->> 'endpoint', '')) > 500 THEN errs := errs || public.reg_err_item('/endpoint', 'invalid', 'An https URL of at most 500 characters, with no credentials in it.'); END IF;
+  IF coalesce(p_definition ->> 'auth', '') NOT IN ('none', 'bearer', 'basic', 'api_key_header', 'hmac_sha256') THEN errs := errs || public.reg_err_item('/auth', 'invalid', 'none, bearer, basic, api_key_header or hmac_sha256.'); END IF;
+  IF coalesce(p_definition ->> 'auth', '') <> 'none' AND p_secret_enc IS NULL THEN errs := errs || public.reg_err_item('/secret', 'required', 'Enter the key of the provider.'); END IF;
+  IF EXISTS (SELECT 1 FROM public.outbound_channels WHERE channel = k) THEN errs := errs || public.reg_err_item('/key', 'conflict', 'A channel with this key already exists.'); END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  INSERT INTO public.outbound_channels (channel, enabled, provider, definition, sender, secret_enc, templates, max_attempts, backoff_minutes, updated_by)
+  VALUES (k, false, 'custom', p_definition - 'secret', left(coalesce(p_definition ->> 'sender', ''), 100), p_secret_enc,
+    CASE WHEN jsonb_typeof(p_definition -> 'templates') = 'object' THEN p_definition -> 'templates' ELSE '{}'::jsonb END,
+    CASE WHEN (p_definition ->> 'max_attempts') ~ '^[1-8]$' THEN (p_definition ->> 'max_attempts')::integer ELSE 3 END,
+    '{1,5,30}'::integer[], public.app_actor());
+  PERFORM public.log_audit_write('outbound_channel_add', 'outbound_channel', k, NULL,
+    jsonb_build_object('enabled', false, 'provider', 'custom', 'has_key', p_secret_enc IS NOT NULL), btrim(p_reason));
   RETURN public.outbound_channels_json();
 END $$;
 
@@ -276,7 +306,7 @@ BEGIN
     END LOOP;
     REVOKE INSERT, UPDATE, DELETE ON outbound_channels FROM pmis_app;  -- the channels (and their encrypted key) are written only through the admin_*outbound_channel doors (owner pmis_definer)
     REVOKE SELECT ON outbound_channels FROM pmis_app;
-    GRANT SELECT (channel, enabled, provider, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by) ON outbound_channels TO pmis_app;  -- every column but secret_enc: the encrypted key is read only by outbound_claim_channels (owner pmis_definer)
+    GRANT SELECT (channel, enabled, provider, definition, sender, templates, max_attempts, backoff_minutes, version, updated_at, updated_by) ON outbound_channels TO pmis_app;  -- every column but secret_enc: the encrypted key is read only by outbound_claim_channels (owner pmis_definer)
   END IF;
 END $$;
 
