@@ -319,6 +319,12 @@ jobs:
         working-directory: pmis
         run: node tools/check-register-visibility.mjs
 
+      - name: Generated ERD and API docs are up to date
+        working-directory: pmis
+        run: |
+          python3 -m pip install --quiet pyyaml
+          python3 tools/docs/gen-docs.py --check
+
       - name: File backup copies the integrity anchors (fake restic)
         working-directory: pmis
         run: bash infra/backup/test-files-backup.sh
