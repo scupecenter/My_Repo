@@ -413,6 +413,7 @@ describe('hybrid mode list', () => {
       'PUT /settings/signin-block', 'GET /settings/signin-block/public',
       // contract 0.15.595: resource capacity planning
       'GET /settings/capacity-plan', 'PUT /settings/capacity-plan', 'GET /capacity/plan',
+      'GET /settings/pmo-allocation', 'PUT /settings/pmo-allocation', 'GET /pmo/allocations', 'POST /pmo/allocations', 'GET /pmo/allocations/:id', 'POST /pmo/allocations/:id/commit', 'POST /pmo/allocations/:id/release', 'POST /pmo/allocations/:id/cancel', 'POST /pmo/allocations/:id/resolve', 'GET /pmo/allocations/export', 'GET /pmo/allocations/conflicts', 'GET /pmo/allocations/skills/:person_id/:skill', 'POST /pmo/allocations/simulate', 'GET /pmo/allocation-simulations', 'POST /pmo/allocation-simulations', 'GET /pmo/allocation-simulations/:id', 'PUT /pmo/allocation-simulations/:id', 'DELETE /pmo/allocation-simulations/:id',
       // contract 0.15.292: the media gallery
       'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files',
       'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /media/settings',

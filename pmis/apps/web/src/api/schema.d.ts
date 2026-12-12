@@ -9505,6 +9505,262 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/allocations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The dated allocations of one region, or of every region (0.15.9647)
+         * @description Dated allocation by hours or by percentages, with the skill of each row. Requested, committed, released and cancelled rows; expired requests are flagged. Reads need `sites` view on the region. The list also returns the allocation settings and whether the caller may write.
+         */
+        get: operations["listPmoAllocations"];
+        put?: never;
+        /**
+         * Request capacity (0.15.9647)
+         * @description A request starts in `requested`. The skill must be in the capacity plan. The response carries the weeks the request would push over capacity. Needs `sites` edit on the region.
+         */
+        post: operations["requestPmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The allocations as a CSV download (0.15.9647)
+         * @description The same region scope and filters as the list, as CSV. Reads need `sites` view on the region.
+         */
+        get: operations["exportPmoAllocations"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/conflicts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The over-allocated weeks of the committed allocations (0.15.9647)
+         * @description One row per person and week over the configured threshold. Reads need `sites` view on the region.
+         */
+        get: operations["getPmoAllocationConflicts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/simulate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Simulate proposals against the committed allocations (0.15.9647)
+         * @description A simulation never writes anything and is never applied before approval. Reads need `sites` view on the region. At most 20 proposals per run.
+         */
+        post: operations["simulatePmoAllocations"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocation-simulations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The saved allocation simulations (0.15.9647)
+         * @description Saved scenarios only; a simulation itself never writes. Reads need `sites` view on the region.
+         */
+        get: operations["listPmoAllocationSimulations"];
+        put?: never;
+        /**
+         * Save an allocation simulation (0.15.9647)
+         * @description Needs `overrides.reassign` administer on the region. The saved copy keeps the proposals and the summary of the run.
+         */
+        post: operations["savePmoAllocationSimulation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocation-simulations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One saved allocation simulation (0.15.9647)
+         * @description Reads need `sites` view on the region.
+         */
+        get: operations["getPmoAllocationSimulation"];
+        /**
+         * Update a saved allocation simulation (0.15.9647)
+         * @description Needs `overrides.reassign` administer on the region. The body carries the version last read (412 `precondition_failed` when it moved).
+         */
+        put: operations["updatePmoAllocationSimulation"];
+        post?: never;
+        /**
+         * Hide a saved allocation simulation (0.15.9647)
+         * @description Hiding never deletes: the row stays in the database with `removed_at` set. Needs `overrides.reassign` administer on the region.
+         */
+        delete: operations["hidePmoAllocationSimulation"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/skills/{person_id}/{skill}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The skill match of one person (0.15.9647)
+         * @description Whether the skill is in the capacity plan, the competencies the person holds for it, and the best level held. Reads need `sites` view on the region.
+         */
+        get: operations["getPmoAllocationSkills"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One dated allocation (0.15.9647)
+         * @description Reads need `sites` view on the region.
+         */
+        get: operations["getPmoAllocation"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}/commit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Commit a requested allocation (0.15.9647)
+         * @description Needs `overrides.reassign` administer on the region; the requester cannot commit an own request. Refused with 422 `conflict_over_allocated` while any week of the span is over capacity. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
+         */
+        post: operations["commitPmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}/release": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Release a committed allocation (0.15.9647)
+         * @description Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
+         */
+        post: operations["releasePmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a requested allocation (0.15.9647)
+         * @description Needs `overrides.reassign` administer on the region. The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
+         */
+        post: operations["cancelPmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/pmo/allocations/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a requested or committed allocation (0.15.9647)
+         * @description Move it to other dates, reduce its hours or percentage, or reassign it to another person. Needs `overrides.reassign` administer on the region. A committed allocation must come out with no over-allocated week left (422 `conflict_over_allocated` otherwise). The body carries a reason (3+ characters) and the version last read (412 `precondition_failed` when it moved).
+         */
+        post: operations["resolvePmoAllocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/capacity-plan": {
         parameters: {
             query?: never;
@@ -9522,6 +9778,30 @@ export interface paths {
          * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422 (a crew skill or an effort skill must be in the skills list, crew ids and task codes are unique); saving the values in force is 409 `invalid_transition`. Audited `capacity_plan_update`.
          */
         put: operations["setCapacityPlanSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/pmo-allocation": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The PMO allocation settings (0.15.9647)
+         * @description The PMO type is a setting (supportive, controlling, directive or strategic); it gates no feature. Every signed-in user may read it. `can_edit` is true for a System Admin or a delegate of `settings` edit for all regions.
+         */
+        get: operations["getPmoAllocationSettings"];
+        /**
+         * Set the PMO allocation settings (reason, step-up, If-Match, audited) (0.15.9647)
+         * @description A System Admin, or a delegate of `settings` edit for all regions. A reason (3+ characters), a step-up (401 `step_up_required`) and `If-Match` (428 / 412) are required. Unknown keys and invalid values are 422; saving the values in force is 409 `invalid_transition`. Audited `pmo_allocation_update`.
+         */
+        put: operations["setPmoAllocationSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -28909,6 +29189,231 @@ export interface components {
                     cells: components["schemas"]["CapacityCell"][];
                 }[];
             }[];
+        };
+        PmoAllocationSettings: {
+            /** @enum {string} */
+            pmo_type: string | null;
+            /** @enum {string} */
+            default_mode: "hours" | "percentages";
+            default_weekly_hours: number;
+            over_allocation_pct: number;
+            request_ttl_days: number;
+            simulation_weeks: number;
+            /** @description Tell the requester and the allocated person of a commit, release, cancel or resolve (off by default). */
+            notify_decisions: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        PmoAllocationSettingsInput: components["schemas"]["WithReason"] & {
+            /** @enum {string} */
+            
+            /** @enum {string} */
+            default_mode: "hours" | "percentages";
+            default_weekly_hours: number;
+            over_allocation_pct: number;
+            request_ttl_days: number;
+            simulation_weeks: number;
+            notify_decisions: boolean;
+        };
+        PmoAllocation: {
+            id: string;
+            site_id: string;
+            site_code: string;
+            region_id: components["schemas"]["RegionId"];
+            person_id?: string | null;
+            person_name?: string | null;
+            skill_code: string;
+            skill_name: string;
+            /** @enum {string} */
+            mode: "hours" | "percentages";
+            hours?: number | null;
+            pct?: number | null;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            /** @enum {string} */
+            status: "requested" | "committed" | "released" | "cancelled";
+            note?: string | null;
+            decision_reason?: string | null;
+            version: number;
+            requested_by_name: string;
+            decided_by_name?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+            /** @description True when a request passed its request TTL without a decision. */
+            expired: boolean;
+        };
+        PmoAllocationList: {
+            items: components["schemas"]["PmoAllocation"][];
+            can_write: boolean;
+            settings: components["schemas"]["PmoAllocationSettings"];
+        };
+        PmoAllocationProposal: {
+            site_id: string;
+            person_id?: string | null;
+            person_name?: string | null;
+            skill_code: string;
+            /** @enum {string} */
+            mode: "hours" | "percentages";
+            hours?: number | null;
+            pct?: number | null;
+            /** Format: date */
+            start_date: string;
+            /** Format: date */
+            end_date: string;
+            note?: string | null;
+        };
+        PmoAllocationDecision: components["schemas"]["WithReason"] & {
+            version: number;
+        };
+        PmoAllocationResolveInput: components["schemas"]["WithReason"] & {
+            version: number;
+            /** @enum {string} */
+            action: "move" | "reduce" | "reassign";
+            /** Format: date */
+            start_date?: string | null;
+            /** Format: date */
+            end_date?: string | null;
+            hours?: number | null;
+            pct?: number | null;
+            person_id?: string | null;
+            person_name?: string | null;
+        };
+        PmoAllocationCreated: {
+            id: string;
+            version: number;
+            /** @enum {string} */
+            status: "requested" | "committed" | "released" | "cancelled";
+            would_conflict: components["schemas"]["PmoAllocationConflict"][];
+        };
+        PmoAllocationConflict: {
+            person_id?: string | null;
+            person_name?: string | null;
+            /** Format: date */
+            week: string;
+            capacity_hours: number;
+            allocated_hours: number;
+            load_pct: number;
+            /** @enum {string} */
+            status: "over";
+            allocation_ids: string[];
+        };
+        PmoAllocationConflicts: {
+            /** Format: date */
+            as_of: string;
+            region_id?: components["schemas"]["RegionId"] | null;
+            items: components["schemas"]["PmoAllocationConflict"][];
+        };
+        PmoAllocationSkills: {
+            person_id: string;
+            person_name?: string | null;
+            employee_no?: string | null;
+            skill_code: string;
+            skill_name?: string | null;
+            in_plan: boolean;
+            competencies: {
+                code: string;
+                /** @enum {string} */
+                level: "Awareness" | "Practitioner" | "Advanced" | "Trainer";
+            }[];
+            direct_match: boolean;
+            /** @enum {string} */
+            best_level?: "Awareness" | "Practitioner" | "Advanced" | "Trainer" | null;
+        };
+        PmoAllocationSimulationRow: {
+            person_id?: string | null;
+            person_name?: string | null;
+            /** Format: date */
+            week: string;
+            capacity_hours: number;
+            allocated_hours: number;
+            load_pct: number;
+            /** @enum {string} */
+            status: "none" | "ok" | "tight" | "over";
+            allocation_ids: string[];
+        };
+        PmoAllocationSimulationResult: {
+            /** Format: date */
+            as_of: string;
+            region_id?: components["schemas"]["RegionId"] | null;
+            weeks: number;
+            proposals: number;
+            totals: {
+                people: number;
+                over: number;
+                tight: number;
+                ok: number;
+            };
+            rows: components["schemas"]["PmoAllocationSimulationRow"][];
+        };
+        PmoAllocationSimulation: {
+            id: string;
+            name: string;
+            note?: string | null;
+            region_id?: components["schemas"]["RegionId"] | null;
+            version: number;
+            proposals: number;
+            summary: {
+                /** Format: date */
+                as_of: string;
+                proposals: number;
+                people: number;
+                over: number;
+                tight: number;
+                ok: number;
+            };
+            created_by_name: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PmoAllocationSimulationList: {
+            items: components["schemas"]["PmoAllocationSimulation"][];
+            can_write: boolean;
+        };
+        PmoAllocationSimulationDetail: {
+            id: string;
+            name: string;
+            note?: string | null;
+            region_id?: components["schemas"]["RegionId"] | null;
+            version: number;
+            proposals: components["schemas"]["PmoAllocationProposal"][];
+            summary: {
+                /** Format: date */
+                as_of: string;
+                proposals: number;
+                people: number;
+                over: number;
+                tight: number;
+                ok: number;
+            };
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PmoAllocationSimulationInput: {
+            name: string;
+            note?: string | null;
+            region_id?: components["schemas"]["RegionId"] | null;
+            proposals: components["schemas"]["PmoAllocationProposal"][];
+        };
+        PmoAllocationSimulationUpdate: components["schemas"]["PmoAllocationSimulationInput"] & {
+            version: number;
+        };
+        PmoAllocationSimulateInput: {
+            region_id?: components["schemas"]["RegionId"] | null;
+            proposals: components["schemas"]["PmoAllocationProposal"][];
         };
         /** @description 0.15.97. Settings, Screens, Login page (setting `ui.login_page`, migration 0197). */
         LoginPage: {
@@ -52402,6 +52907,505 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    listPmoAllocations: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+                /** @enum {string} */
+                status?: "requested" | "committed" | "released" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The allocations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The allocation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    requestPmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationProposal"];
+            };
+        };
+        responses: {
+            /** @description Requested. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationCreated"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    commitPmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationDecision"];
+            };
+        };
+        responses: {
+            /** @description Committed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    releasePmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationDecision"];
+            };
+        };
+        responses: {
+            /** @description Released. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    cancelPmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationDecision"];
+            };
+        };
+        responses: {
+            /** @description Cancelled. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resolvePmoAllocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationResolveInput"];
+            };
+        };
+        responses: {
+            /** @description Resolved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportPmoAllocations: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+                status?: "requested" | "committed" | "released" | "cancelled";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAllocationConflicts: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The over-allocated weeks. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationConflicts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAllocationSkills: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                person_id: string;
+                skill: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The skill match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSkills"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    simulatePmoAllocations: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationSimulateInput"];
+            };
+        };
+        responses: {
+            /** @description The simulation result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulationResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listPmoAllocationSimulations: {
+        parameters: {
+            query?: {
+                region_id?: components["schemas"]["RegionId"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved simulations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulationList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    savePmoAllocationSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationSimulationInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getPmoAllocationSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The saved simulation. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulationDetail"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updatePmoAllocationSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationSimulationUpdate"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSimulation"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    hidePmoAllocationSimulation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Hidden. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPmoAllocationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setPmoAllocationSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+
     getLoginPage: {
         parameters: {
             query?: never;

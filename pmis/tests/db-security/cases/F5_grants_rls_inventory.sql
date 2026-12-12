@@ -305,3 +305,14 @@ FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
 CROSS JOIN (VALUES ('TRUNCATE'), ('REFERENCES'), ('TRIGGER')) AS pr(p)
 WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p') AND has_table_privilege('pmis_app', c.oid, p);
 -- @end
+
+-- @case RL-INV-12
+-- @title the three PMO allocation tables (0.15.9647, migration 9647) have row-level security enabled and forced and no direct grant to pmis_app: only SECURITY DEFINER doors read and write them
+-- @category grants-rls
+-- @expect output none
+SELECT coalesce(string_agg(c.relname || ':' || p, ', ' ORDER BY c.relname, p), 'none')
+FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+CROSS JOIN (VALUES ('SELECT'), ('INSERT'), ('UPDATE'), ('DELETE')) AS pr(p)
+WHERE n.nspname = 'public' AND c.relname IN ('pmo_allocations', 'pmo_allocation_simulations', 'pmo_allocation_simulation_items')
+  AND (NOT c.relrowsecurity OR NOT c.relforcerowsecurity OR has_table_privilege('pmis_app', c.oid, p));
+-- @end

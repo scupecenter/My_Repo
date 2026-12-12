@@ -6,7 +6,7 @@ import { API_BASE } from '@/api/client';
 import type { Comment, Notification, StatusUpdate, UserRef } from '@/api/types';
 import { tripoliToday } from '@/lib/today';
 import { weekStartOf } from '@/lib/x';
-import { ballFor, db, save, STAFF, toDetail, viewer, type MockTask } from './db';
+import { ballFor, capacityPlan, db, save, STAFF, toDetail, viewer, type MockTask } from './db';
 import { find, guard, page, problem } from './handlers';
 import { threadFields } from './commentThreads';
 import { staffRef, uid } from './ids';
@@ -17,6 +17,68 @@ const me = (): UserRef => { const v = viewer()!; return { id: uid(v.employee_id 
 /** A lead in the mock: the System Admin account and the Team Lead account (they hold the reassign right). */
 const isLead = () => ['pm', 'reviewer'].includes(viewer()?.key ?? '');
 const invalid = (path: string, code = 'invalid') => problem(422, 'validation_failed', 'Validation failed', { errors: [{ path, code, message: code }] });
+
+// ---- PMO-04 (0.15.9647): allocation mock state. Weekly capacity is 40 hours per person; hours spread evenly over the weeks of the span.
+type PmoProposal = { site_id: string; person_id?: string | null; person_name?: string | null; skill_code: string; mode: 'hours' | 'percentages'; hours?: number | null; pct?: number | null; start_date: string; end_date: string; note?: string | null };
+type PmoAllocRow = { id: string; site_id: string; site_code: string; region_id: number; person_id: string | null; person_name: string | null; skill_code: string; skill_name: string; mode: 'hours' | 'percentages'; hours: number | null; pct: number | null; start_date: string; end_date: string; status: 'requested' | 'committed' | 'released' | 'cancelled'; note: string | null; decision_reason: string | null; version: number; requested_by_id: string; requested_by_name: string; decided_by_name: string | null; decided_at: string | null; created_at: string; updated_at: string; expired: boolean };
+const PMO_WEEK_CAP = 40;
+const pmoMonday = (d: string) => { const dt = new Date(`${d}T00:00:00Z`); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7)); return dt.toISOString().slice(0, 10); };
+const pmoWeeks = (a: string, b: string) => { const out: string[] = []; const d = new Date(`${pmoMonday(a)}T00:00:00Z`); const end = new Date(`${pmoMonday(b)}T00:00:00Z`); while (d <= end) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 7); } return out; };
+const pmoWeekly = (x: { mode: string; hours?: number | null; pct?: number | null; start_date: string; end_date: string }) => x.mode === 'percentages' ? Math.round(((x.pct ?? 0) * PMO_WEEK_CAP) / 100 * 100) / 100 : Math.round(((x.hours ?? 0) / Math.max(1, pmoWeeks(x.start_date, x.end_date).length)) * 100) / 100;
+const pmoAllocSettingsView = () => ({ pmo_type: null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
+const pmoAllocations: PmoAllocRow[] = [
+  { id: 'a0000000-0000-4000-8000-000000000001', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1003'), person_name: 'Omar Khalid', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 40, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'requested', note: null, decision_reason: null, version: 1, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: null, decided_at: null, created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T10:00:00.000Z', expired: false },
+  { id: 'a0000000-0000-4000-8000-000000000002', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1004'), person_name: 'Layla Mansour', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 100, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'committed', note: null, decision_reason: 'December cover', version: 2, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: 'Admin', decided_at: '2026-12-10T11:00:00.000Z', created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T11:00:00.000Z', expired: false },
+];
+const pmoSimulations: { id: string; name: string; note: string | null; region_id: number | null; version: number; summary: { as_of: string; proposals: number; people: number; over: number; tight: number; ok: number }; created_at: string; updated_at: string; proposal_list: PmoProposal[] }[] = [];
+const pmoProposalErrors = (list: PmoProposal[]) => {
+  const errs: { path: string; code: string }[] = [];
+  if (list.length > 20) errs.push({ path: '/proposals', code: 'too_many' });
+  list.forEach((a, i) => {
+    if (!a.site_id) errs.push({ path: `/proposals/${i}/site_id`, code: 'required' });
+    if (!a.person_id && !a.person_name) errs.push({ path: `/proposals/${i}/person_id`, code: 'required' });
+    if (!/^[a-z0-9_]{2,30}$/.test(a.skill_code ?? '')) errs.push({ path: `/proposals/${i}/skill_code`, code: 'invalid' });
+    if (a.mode !== 'hours' && a.mode !== 'percentages') errs.push({ path: `/proposals/${i}/mode`, code: 'invalid' });
+    if (a.mode === 'hours' && !(a.hours && a.hours > 0)) errs.push({ path: `/proposals/${i}/hours`, code: 'out_of_range' });
+    if (a.mode === 'percentages' && !(a.pct && a.pct >= 1 && a.pct <= 100)) errs.push({ path: `/proposals/${i}/pct`, code: 'out_of_range' });
+    if (!a.start_date || !a.end_date || a.end_date < a.start_date) errs.push({ path: `/proposals/${i}/end_date`, code: 'invalid' });
+  });
+  return errs;
+};
+const pmoLoadRows = (region: number | null, extra?: Omit<PmoProposal, 'site_id' | 'skill_code'> | null, excludeId?: string) => {
+  const key = (person_id: string | null, person_name: string | null) => `${person_id ?? ''}|${person_name ?? ''}`;
+  const rows = new Map<string, { person_id: string | null; person_name: string | null; week: string; allocated: number; ids: string[] }>();
+  const add = (person_id: string | null, person_name: string | null, week: string, hours: number, id?: string) => {
+    const k = `${key(person_id, person_name)}|${week}`;
+    const r = rows.get(k) ?? { person_id, person_name, week, allocated: 0, ids: [] };
+    r.allocated = Math.round((r.allocated + hours) * 100) / 100;
+    if (id) r.ids.push(id);
+    rows.set(k, r);
+  };
+  for (const a of pmoAllocations) {
+    if (a.status !== 'committed' || (region !== null && a.region_id !== region) || a.id === excludeId) continue;
+    for (const w of pmoWeeks(a.start_date, a.end_date)) add(a.person_id, a.person_name, w, pmoWeekly(a), a.id);
+  }
+  if (extra) for (const w of pmoWeeks(extra.start_date, extra.end_date)) add(extra.person_id ?? null, extra.person_name ?? null, w, pmoWeekly(extra));
+  return [...rows.values()].map((r) => ({ person_id: r.person_id, person_name: r.person_name ?? r.person_id, week: r.week, capacity_hours: PMO_WEEK_CAP, allocated_hours: r.allocated, load_pct: Math.round((r.allocated / PMO_WEEK_CAP) * 100), status: r.allocated / PMO_WEEK_CAP > 1 ? 'over' as const : r.allocated / PMO_WEEK_CAP > 0.85 ? 'tight' as const : 'ok' as const, allocation_ids: r.ids }));
+};
+const pmoConflicts = (region: number | null, extra?: Omit<PmoProposal, 'site_id' | 'skill_code'> | null, excludeId?: string) => pmoLoadRows(region, extra, excludeId).filter((r) => r.status === 'over');
+const pmoSimulate = (proposals: PmoProposal[], region: number | null) => {
+  const rows = pmoLoadRows(region);
+  const byKey = new Map(rows.map((r) => [`${r.person_id ?? ''}|${r.person_name ?? ''}|${r.week}`, r]));
+  for (const p of proposals) {
+    for (const w of pmoWeeks(p.start_date, p.end_date)) {
+      const k = `${p.person_id ?? ''}|${p.person_name ?? ''}|${w}`;
+      const cur = byKey.get(k);
+      const add = pmoWeekly(p);
+      if (cur) { cur.allocated_hours = Math.round((cur.allocated_hours + add) * 100) / 100; cur.load_pct = Math.round((cur.allocated_hours / PMO_WEEK_CAP) * 100); cur.status = cur.load_pct > 100 ? 'over' : cur.load_pct > 85 ? 'tight' : 'ok'; }
+      else byKey.set(k, { person_id: p.person_id ?? null, person_name: p.person_name ?? p.person_id ?? null, week: w, capacity_hours: PMO_WEEK_CAP, allocated_hours: add, load_pct: Math.round((add / PMO_WEEK_CAP) * 100), status: add / PMO_WEEK_CAP > 1 ? 'over' : add / PMO_WEEK_CAP > 0.85 ? 'tight' : 'ok', allocation_ids: [] });
+    }
+  }
+  const all = [...byKey.values()].sort((a, b) => b.load_pct - a.load_pct || a.week.localeCompare(b.week));
+  const people = new Set(all.map((r) => `${r.person_id ?? ''}|${r.person_name ?? ''}`)).size;
+  return { as_of: tripoliToday(), region_id: region, weeks: 8, proposals: proposals.length, totals: { people, over: all.filter((r) => r.status === 'over').length, tight: all.filter((r) => r.status === 'tight').length, ok: all.filter((r) => r.status === 'ok').length }, rows: all };
+};
 
 // ---------------------------------------------------------------------------------------------------------------- mentions
 /**
@@ -436,5 +498,166 @@ export const xHandlers = [
     u.version += 1; u.updated_at = new Date().toISOString(); save();
     return HttpResponse.json({ ...u, editable: true }, { headers: { ETag: `"${u.version}"` } });
   }),
+  // ---- PMO-04 (0.15.9647): dated resource allocation by hours or percentages, request-and-commit, conflicts and simulation (in memory)
+  http.get(`${B}/pmo/allocations`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const q = new URL(request.url).searchParams;
+    const region = q.get('region_id'), status = q.get('status');
+    const items = pmoAllocations.filter((a) => (!region || String(a.region_id) === region) && (!status || a.status === status));
+    return HttpResponse.json({ items, can_write: isLead(), settings: pmoAllocSettingsView() });
+  }),
+  http.get(`${B}/pmo/allocations/export`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const q = new URL(request.url).searchParams;
+    const region = q.get('region_id'), status = q.get('status');
+    const rows = pmoAllocations.filter((a) => (!region || String(a.region_id) === region) && (!status || a.status === status))
+      .map((a) => [a.id, a.site_code, a.region_id, `"${String(a.person_name ?? '').replace(/"/g, '""')}"`, a.skill_code, a.mode, a.hours ?? '', a.pct ?? '', a.start_date, a.end_date, a.status, a.version, a.expired].join(','));
+    return new HttpResponse(['id,site_code,region_id,person_name,skill_code,mode,hours,pct,start_date,end_date,status,version,expired', ...rows].join('\n') + '\n',
+      { headers: { 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': 'attachment; filename="pmo-allocations.csv"' } });
+  }),
+  http.get(`${B}/pmo/allocations/conflicts`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const region = new URL(request.url).searchParams.get('region_id');
+    return HttpResponse.json({ as_of: tripoliToday(), region_id: region ? Number(region) : null, items: pmoConflicts(region ? Number(region) : null) });
+  }),
+  http.post(`${B}/pmo/allocations/simulate`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { region_id?: number | null; proposals?: PmoProposal[] };
+    if (!Array.isArray(b.proposals)) return invalid('/proposals');
+    const errs = pmoProposalErrors(b.proposals);
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    return HttpResponse.json(pmoSimulate(b.proposals, b.region_id ?? null));
+  }),
+  http.get(`${B}/pmo/allocation-simulations`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ items: [...pmoSimulations].reverse().map((x) => ({ id: x.id, name: x.name, note: x.note, region_id: x.region_id, version: x.version, proposals: x.proposal_list.length, summary: x.summary, created_by_name: 'Admin', created_at: x.created_at, updated_at: x.updated_at })), can_write: isLead() });
+  }),
+  http.post(`${B}/pmo/allocation-simulations`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead saves a simulation.');
+    const b = (await request.json()) as { name?: string; note?: string | null; region_id?: number | null; proposals?: PmoProposal[] };
+    if (!b.name?.trim() || b.name.length > 120) return invalid('/name');
+    if (!Array.isArray(b.proposals) || b.proposals.length === 0) return invalid('/proposals', 'required');
+    const errs = pmoProposalErrors(b.proposals);
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    const r = pmoSimulate(b.proposals, b.region_id ?? null);
+    const now = new Date().toISOString();
+    const x = { id: crypto.randomUUID(), name: b.name.trim(), note: b.note ?? null, region_id: b.region_id ?? null, version: 1, summary: { as_of: r.as_of, proposals: r.proposals, people: r.totals.people, over: r.totals.over, tight: r.totals.tight, ok: r.totals.ok }, created_at: now, updated_at: now, proposal_list: b.proposals };
+    pmoSimulations.push(x);
+    return HttpResponse.json({ id: x.id, version: x.version, summary: x.summary }, { status: 201 });
+  }),
+  http.get(`${B}/pmo/allocation-simulations/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const x = pmoSimulations.find((y) => y.id === params.id);
+    return x ? HttpResponse.json(x) : problem(404, 'not_found', 'Not found');
+  }),
+  http.put(`${B}/pmo/allocation-simulations/:id`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead saves a simulation.');
+    const x = pmoSimulations.find((y) => y.id === params.id);
+    if (!x) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { name?: string; note?: string | null; region_id?: number | null; proposals?: PmoProposal[]; version?: number };
+    if (b.version !== x.version) return problem(412, 'precondition_failed', 'The simulation changed since it was read.');
+    if (!b.name?.trim() || !Array.isArray(b.proposals) || b.proposals.length === 0) return invalid('/name');
+    const r = pmoSimulate(b.proposals, b.region_id ?? null);
+    Object.assign(x, { name: b.name.trim(), note: b.note ?? null, region_id: b.region_id ?? null, version: x.version + 1, updated_at: new Date().toISOString(), proposal_list: b.proposals, summary: { as_of: r.as_of, proposals: r.proposals, people: r.totals.people, over: r.totals.over, tight: r.totals.tight, ok: r.totals.ok } });
+    return HttpResponse.json({ id: x.id, version: x.version, summary: x.summary });
+  }),
+  http.delete(`${B}/pmo/allocation-simulations/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead hides a simulation.');
+    const i = pmoSimulations.findIndex((y) => y.id === params.id);
+    if (i < 0) return problem(404, 'not_found', 'Not found');
+    pmoSimulations.splice(i, 1);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/pmo/allocations/skills/:person_id/:skill`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const skill = String(params.skill);
+    const codes = capacityPlan().skills.map((x) => x.code);
+    const name = capacityPlan().skills.find((x) => x.code === skill)?.name_en ?? null;
+    return HttpResponse.json({ person_id: params.person_id, person_name: null, employee_no: null, skill_code: skill, skill_name: name, in_plan: codes.includes(skill), competencies: [], direct_match: false, best_level: null });
+  }),
+  http.post(`${B}/pmo/allocations`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead requests capacity.');
+    const b = (await request.json()) as PmoProposal & { note?: string | null };
+    const errs = pmoProposalErrors([b]);
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    if (!capacityPlan().skills.some((x) => x.code === b.skill_code)) return invalid('/skill_code');
+    const now = new Date().toISOString();
+    const x: PmoAllocRow = { id: crypto.randomUUID(), site_id: b.site_id, site_code: 'TR101', region_id: 1, person_id: b.person_id ?? null, person_name: b.person_name ?? null, skill_code: b.skill_code, skill_name: capacityPlan().skills.find((y) => y.code === b.skill_code)?.name_en ?? b.skill_code, mode: b.mode, hours: b.mode === 'hours' ? b.hours ?? null : null, pct: b.mode === 'percentages' ? b.pct ?? null : null, start_date: b.start_date, end_date: b.end_date, status: 'requested', note: b.note ?? null, decision_reason: null, version: 1, requested_by_id: me().id, requested_by_name: me().display_name, decided_by_name: null, decided_at: null, created_at: now, updated_at: now, expired: false };
+    pmoAllocations.push(x);
+    const would = pmoConflicts(null, { person_id: x.person_id, person_name: x.person_name, mode: x.mode, hours: x.hours, pct: x.pct, start_date: x.start_date, end_date: x.end_date });
+    return HttpResponse.json({ id: x.id, version: 1, status: 'requested', would_conflict: would }, { status: 201 });
+  }),
+  http.get(`${B}/pmo/allocations/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const x = pmoAllocations.find((y) => y.id === params.id);
+    return x ? HttpResponse.json(x) : problem(404, 'not_found', 'Not found');
+  }),
+  http.post(`${B}/pmo/allocations/:id/commit`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const x = pmoAllocations.find((y) => y.id === params.id);
+    if (!x) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { version?: number; reason?: string };
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead commits an allocation.');
+    if (x.requested_by_id === me().id) return problem(403, 'action_forbidden', 'The requester cannot commit an own request.');
+    if (b.version !== x.version) return problem(412, 'precondition_failed', 'The allocation changed since it was read.');
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    if (x.status !== 'requested') return problem(409, 'invalid_transition', 'Only a requested allocation is committed.');
+    // pmo_alloc_commit refuses only when the request's own person is over-allocated: another person's conflict must not block this commit.
+    const over = pmoConflicts(null, { person_id: x.person_id, person_name: x.person_name, mode: x.mode, hours: x.hours, pct: x.pct, start_date: x.start_date, end_date: x.end_date })
+      .filter((r) => (x.person_id !== null && r.person_id === x.person_id) || (x.person_id === null && r.person_name === x.person_name));
+    if (over.length) return problem(422, 'validation_failed', 'Over-allocated weeks remain; resolve the conflict first.', { errors: [{ path: '/commit', code: 'conflict_over_allocated', message: 'Over-allocated weeks remain.' }] });
+    x.status = 'committed'; x.decision_reason = b.reason!.trim(); x.decided_by_name = me().display_name; x.decided_at = new Date().toISOString(); x.version += 1; x.updated_at = new Date().toISOString(); save();
+    return HttpResponse.json(x);
+  }),
+  http.post(`${B}/pmo/allocations/:id/release`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const x = pmoAllocations.find((y) => y.id === params.id);
+    if (!x) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { version?: number; reason?: string };
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead releases an allocation.');
+    if (b.version !== x.version) return problem(412, 'precondition_failed', 'The allocation changed since it was read.');
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    if (x.status !== 'committed') return problem(409, 'invalid_transition', 'Only a committed allocation is released.');
+    x.status = 'released'; x.decision_reason = b.reason!.trim(); x.decided_by_name = me().display_name; x.decided_at = new Date().toISOString(); x.version += 1; x.updated_at = new Date().toISOString(); save();
+    return HttpResponse.json(x);
+  }),
+  http.post(`${B}/pmo/allocations/:id/cancel`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const x = pmoAllocations.find((y) => y.id === params.id);
+    if (!x) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { version?: number; reason?: string };
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead cancels an allocation.');
+    if (b.version !== x.version) return problem(412, 'precondition_failed', 'The allocation changed since it was read.');
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    if (x.status !== 'requested') return problem(409, 'invalid_transition', 'Only a requested allocation is cancelled.');
+    x.status = 'cancelled'; x.decision_reason = b.reason!.trim(); x.decided_by_name = me().display_name; x.decided_at = new Date().toISOString(); x.version += 1; x.updated_at = new Date().toISOString(); save();
+    return HttpResponse.json(x);
+  }),
+  http.post(`${B}/pmo/allocations/:id/resolve`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const x = pmoAllocations.find((y) => y.id === params.id);
+    if (!x) return problem(404, 'not_found', 'Not found');
+    const b = (await request.json()) as { version?: number; action?: string; start_date?: string | null; end_date?: string | null; hours?: number | null; pct?: number | null; person_name?: string | null; reason?: string };
+    if (!isLead()) return problem(403, 'action_forbidden', 'Only a lead resolves an allocation.');
+    if (b.version !== x.version) return problem(412, 'precondition_failed', 'The allocation changed since it was read.');
+    if ((b.reason ?? '').trim().length < 3) return invalid('/reason');
+    if (!['move', 'reduce', 'reassign'].includes(b.action ?? '')) return invalid('/action');
+    if (x.status !== 'requested' && x.status !== 'committed') return problem(409, 'invalid_transition', 'Only a requested or committed allocation is resolved.');
+    const next = { ...x };
+    if (b.action === 'move') { if (!b.start_date || !b.end_date || b.end_date < b.start_date) return invalid('/end_date'); next.start_date = b.start_date; next.end_date = b.end_date; }
+    if (b.action === 'reduce') { if (x.mode === 'hours' && !(b.hours && b.hours > 0)) return invalid('/hours'); if (x.mode === 'percentages' && !(b.pct && b.pct >= 1 && b.pct <= 100)) return invalid('/pct'); next.hours = x.mode === 'hours' ? b.hours ?? null : null; next.pct = x.mode === 'percentages' ? b.pct ?? null : null; }
+    if (b.action === 'reassign') { if (!b.person_name?.trim()) return invalid('/person_id'); next.person_id = null; next.person_name = b.person_name.trim(); }
+    if (x.status === 'committed') {
+      const over = pmoConflicts(null, { person_id: next.person_id, person_name: next.person_name, mode: next.mode, hours: next.hours, pct: next.pct, start_date: next.start_date, end_date: next.end_date }, x.id);
+      if (over.length) return problem(422, 'validation_failed', 'Over-allocated weeks remain after this resolve.', { errors: [{ path: '/resolve', code: 'conflict_over_allocated', message: 'Over-allocated weeks remain.' }] });
+    }
+    Object.assign(x, next, { decision_reason: b.reason!.trim(), decided_by_name: me().display_name, decided_at: new Date().toISOString(), version: x.version + 1, updated_at: new Date().toISOString() }); save();
+    return HttpResponse.json(x);
+  }),
+
 ];
 

@@ -572,6 +572,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |
+| pmo_allocations | Dated allocations (migration 9647); they follow their site. |
+| pmo_allocation_simulations | Saved allocation simulations (migration 9647); they follow their region. |
+| pmo_allocation_simulation_items | The proposals of a saved allocation simulation (migration 9647); they follow their simulation. |
 | change_requests | Change Control. |
 | rf_design_records | RF & Design register. |
 | acquisition_candidates | Acquisition register. |

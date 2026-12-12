@@ -1,0 +1,131 @@
+# PMO-04: Dated resource allocation, request-and-commit, conflicts and simulation
+
+Status: built 2026-12-11 (migration 9647, contract 0.15.9647). PMO tab row 19, Phase 2.
+
+## What it is
+
+Dated allocation of people to sites by hours or by percentages, with the skill of
+each row, a request-and-commit workflow, conflict resolution for over-allocated
+weeks, and allocation simulation. A simulation never writes anything and is never
+applied before approval.
+
+## What it reuses (not rebuilt)
+
+- **Capacity planning (#1550, migration 1463, setting `capacity.plan`).** The
+  weekly hours of a person come from the `people` entry of the plan when present,
+  else from the allocation default weekly hours. The skills a request may name
+  are the skills of the plan.
+- **Competencies register (#3400, migration 8616, table `staff_competencies`).**
+  The skill match of a person reads the competencies the person holds: a direct
+  match is a competency code equal to the skill code, and the best level held is
+  the highest of Awareness, Practitioner, Advanced, Trainer.
+- **What-if simulation (#1933, migrations 2680/2681/9303).** The saved-scenario
+  shape (name, proposals, last summary, version check, hide never delete),
+  the run-never-writes rule, the rate limit and the RLS + SECURITY DEFINER door
+  pattern are taken from it. The simulation engine itself is allocation-specific
+  (weekly loads per person), not the what-if schedule engine.
+- **Resource levelling of N-096 (#795, `GET /capacity/levelling`).** That door is
+  read-only: it suggests a shift and a person decides. It has no dated
+  allocation, no skills matching, no request-and-commit and no simulation, so it
+  does not cover this item. This item is the write side: a person decides and
+  the system applies the decision.
+
+## Setting `pmo.allocation`
+
+The PMO type is a setting (`pmo_type`: supportive, controlling, directive or
+strategic; default controlling). It gates no feature: every feature and every
+setting is available in every type. The other values:
+
+- `default_mode` (hours or percentages, default hours).
+- `default_weekly_hours` (1 to 168, default 40).
+- `over_allocation_pct` (50 to 200, default 100): the threshold above which a
+  week counts as over-allocated.
+- `request_ttl_days` (1 to 30, default 7): a request past this age without a
+  decision is flagged expired.
+- `simulation_weeks` (1 to 26, default 8): the horizon a simulation reports.
+- `notify_decisions` (default off): a commit, release, cancel or resolve
+  tells the requester and the allocated person in the inbox (kind
+  `pmo_allocation`, registered in the notification catalogue), linking to
+  the allocation page.
+
+Guarded like `capacity.plan` (`settings_guarded_keys`): a System Admin edits it
+with a reason, a step-up and If-Match; the save is audited `pmo_allocation_update`.
+
+## Tables
+
+- `pmo_allocations`: site, region, person (id or name), skill code, mode
+  (hours or percentages), hours or percentage, dated span, status (requested,
+  committed, released, cancelled), note, decision reason, version, requester
+  and decider, `removed_at` (never deleted, only hidden). Part of the data
+  reset, sites part.
+- `pmo_allocation_simulations`: a saved scenario (name, note, region, version,
+  summary of the run, `removed_at`).
+- `pmo_allocation_simulation_items`: the proposals of a saved scenario.
+
+All three have row-level security enabled and forced, a SELECT-only policy, no
+grant to the app role, and are reached only through SECURITY DEFINER doors.
+Decisions are audited (`pmo_allocation_applied`).
+
+## Workflow
+
+1. **Request.** A lead with `sites` edit on the region requests capacity for a
+   person and a skill, by hours or by percentage, over a dated span. The skill
+   must be in the capacity plan. The answer carries the weeks the request would
+   push over capacity.
+2. **Commit.** A lead with `overrides.reassign` administer commits a requested
+   allocation. The requester cannot commit an own request. While any week of
+   the span is over capacity the commit is refused with 422
+   `conflict_over_allocated`.
+3. **Resolve.** Move the span to other dates, reduce the hours or percentage,
+   or reassign the row to another person. A committed allocation must come out
+   with no over-allocated week left.
+4. **Release / cancel.** A committed allocation is released; a requested one
+   is cancelled. Every decision carries a reason (3+ characters) and the
+   version last read (412 when it moved).
+5. **Conflicts.** `GET /pmo/allocations/conflicts` lists the over-allocated
+   weeks of the committed allocations, one row per person and week, with the
+   load percentage.
+6. **Simulation.** `POST /pmo/allocations/simulate` runs up to 20 proposals
+   against the committed allocations and reports per-person weekly loads
+   (ok up to 85%, tight up to the threshold, over above). It writes nothing.
+   A run can be saved as a scenario (`GET`/`POST /pmo/allocation-simulations`,
+   `GET`/`PUT /pmo/allocation-simulations/{id}`, `DELETE` hides it);
+   saving needs `overrides.reassign` administer.
+7. **Export.** `GET /pmo/allocations/export` downloads the list (the same
+   region scope and filters) as CSV.
+
+## Weekly load
+
+Hours spread evenly over the weeks of the span (Monday to Monday). A percentage
+row is that percentage of the person's weekly hours. A week is over when its
+load exceeds `over_allocation_pct`.
+
+## Web
+
+Page `pmo/allocation` (nav `pmo_allocation`, work group): the conflicts section,
+the allocations table with commit, release, cancel and resolve, the request
+form, the simulation run with save, the CSV export, and the settings section
+(PMO type select, the defaults and the decision-notification switch, saved
+through the guarded settings dialog).
+
+## Tests
+
+- `apps/api/test/pmo-allocation.test.ts`: request, requester-cannot-commit,
+  commit, commit refused while over, resolve (move, reduce), release, cancel,
+  conflicts, skills, simulation (no write), saved scenarios (save, list, 412,
+  hide, 404), settings doors.
+- `apps/web/src/pages/PmoAllocation.test.tsx`: the seeded conflict, commit of
+  the seeded request, a new request plus simulation, saving the PMO type.
+- `tests/db-security/cases/F5_grants_rls_inventory.sql` case RL-INV-12: the
+  three tables have RLS enabled and forced and no direct grant to `pmis_app`.
+
+## Endpoints
+
+`GET /settings/pmo-allocation`, `PUT /settings/pmo-allocation`,
+`GET`/`POST /pmo/allocations`, `GET /pmo/allocations/{id}`,
+`POST /pmo/allocations/{id}/commit`, `/release`, `/cancel`, `/resolve`,
+`GET /pmo/allocations/conflicts`,
+`GET /pmo/allocations/skills/{person_id}/{skill}`,
+`POST /pmo/allocations/simulate`, `GET /pmo/allocations/export`,
+`GET`/`POST /pmo/allocation-simulations`,
+`GET`/`PUT`/`DELETE /pmo/allocation-simulations/{id}`.
