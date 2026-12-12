@@ -809,7 +809,7 @@ const SR = () => (C() as ReturnType<typeof C> & { salesReadiness?: {
     { plan: 'premium', response_hours: { critical: 1, high: 2, medium: 8, low: 24 }, resolution_hours: { critical: 8, high: 24, medium: 72, low: 120 }, business_hours: 'Sun-Sat 08:00-20:00', channels: ['in_app', 'email', 'phone'] },
   ],
   cases: [],
-});
+};
 const srStatus = () => {
   const s = SR();
   return {

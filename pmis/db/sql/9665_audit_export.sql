@@ -201,8 +201,8 @@ BEGIN
   add_rows := '
     {"group": "sales", "key": "sales.audit.export_retention_days", "kind": "int", "min": 30, "max": 3650, "default": 365}
   ]';
-  IF def !~ '\\}\\s*\\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
-  def := regexp_replace(def, '\\}(\\s*)\\]''::jsonb', '},' || replace(add_rows, '\\', '\\\\') || '''::jsonb');
+  IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
+  def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
   EXECUTE def;
 END $$;
 
@@ -214,8 +214,8 @@ BEGIN
   add_rows := '
     {"group": "sales", "key": "sales.audit.seal_interval_hours", "kind": "int", "min": 1, "max": 168, "default": 24}
   ]';
-  IF def !~ '\\}\\s*\\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
-  def := regexp_replace(def, '\\}(\\s*)\\]''::jsonb', '},' || replace(add_rows, '\\', '\\\\') || '''::jsonb');
+  IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
+  def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
   EXECUTE def;
 END $$;
 

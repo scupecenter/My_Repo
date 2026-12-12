@@ -124,8 +124,8 @@ BEGIN
   add_rows := '
     {"group": "sales", "key": "sales.license.expiry_reminder_days", "kind": "int", "min": 0, "max": 365, "default": 30}
   ]';
-  IF def !~ '\\}\\s*\\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
-  def := regexp_replace(def, '\\}(\\s*)\\]''::jsonb', '},' || replace(add_rows, '\\', '\\\\') || '''::jsonb');
+  IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
+  def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
   EXECUTE def;
 END $$;
 

@@ -138,8 +138,8 @@ BEGIN
   add_rows := '
     {"group": "sales", "key": "sales.setup.show_wizard", "kind": "bool", "default": true}
   ]';
-  IF def !~ '\\}\\s*\\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
-  def := regexp_replace(def, '\\}(\\s*)\\]''::jsonb', '},' || replace(add_rows, '\\', '\\\\') || '''::jsonb');
+  IF def !~ '\}\s*\]''::jsonb' THEN RAISE EXCEPTION 'system_values_catalogue has an unexpected shape'; END IF;
+  def := regexp_replace(def, '\}(\s*)\]''::jsonb', '},' || replace(add_rows, '\', '\\') || '''::jsonb');
   EXECUTE def;
 END $$;
 
