@@ -22,7 +22,7 @@ import {
 } from './engines.schema';
 
 /**
- * Engine package H (migrations 10710-10714, contracts 0.15.10710-0.15.10714): the one API door
+ * Engine package H (migrations 9930-9934, contracts 0.15.9930-0.15.9934): the one API door
  * of the search, scoring, validation/contract, labels and attachment engines. Each engine's
  * core is its database function family (registry + guarded doors + audit); this service only
  * validates the request shape and calls the door, so permission, region, ranking, banding,
@@ -63,7 +63,7 @@ export class EnginesService {
       'can_write', app_user_is_system_admin(app_actor())) AS j`);
   }
 
-  // Search (10710)
+  // Search (9930)
   searchCorpora() {
     return this.call(Prisma.sql`SELECT search_corpora_json() AS j`);
   }
@@ -100,7 +100,7 @@ export class EnginesService {
     return this.call(Prisma.sql`SELECT search_index_remove(${b.corpus_key}, ${b.entity_id}) AS j`);
   }
 
-  // Scoring (10711)
+  // Scoring (9931)
   scoreProfiles() {
     return this.call(Prisma.sql`SELECT score_profiles_json() AS j`);
   }
@@ -128,7 +128,7 @@ export class EnginesService {
     );
   }
 
-  // Validation / contract (10712)
+  // Validation / contract (9932)
   contractSchemas() {
     return this.call(Prisma.sql`SELECT contract_schemas_json() AS j`);
   }
@@ -145,7 +145,7 @@ export class EnginesService {
     );
   }
 
-  // Labels (10713)
+  // Labels (9933)
   labels(q: Query) {
     return this.call(
       Prisma.sql`SELECT labels_json(${oneParam(q, 'namespace') ?? null}, ${oneParam(q, 'prefix') ?? null}) AS j`,
@@ -172,7 +172,7 @@ export class EnginesService {
     );
   }
 
-  // Attachments (10714)
+  // Attachments (9934)
   attachmentProfiles() {
     return this.call(Prisma.sql`SELECT attachment_profiles_json() AS j`);
   }

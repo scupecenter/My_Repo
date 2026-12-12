@@ -1,5 +1,5 @@
--- 10710_search_engine (engine package H, search, 2026-12-12): one search engine over registered corpora.
--- Mirror: db/sql/10710_search_engine.sql (kept byte-identical).
+-- 9930_search_engine (engine package H, search, 2026-12-12): one search engine over registered corpora.
+-- Mirror: db/sql/9930_search_engine.sql (kept byte-identical).
 --
 -- WHAT. The corpus registry and the index every search reads: global search, every list screen,
 -- chat (Connect), settings search and mobile register a corpus here and populate index entries

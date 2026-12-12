@@ -6,7 +6,7 @@ import { G } from './reg-helpers';
 import { actor, plainAdmin } from './wf-helpers';
 
 /**
- * Engine package H (migrations 10710-10714) against a real database: a corpus is registered,
+ * Engine package H (migrations 9930-9934) against a real database: a corpus is registered,
  * an entry indexed and found through Arabic-normalised full-text search inside its region and
  * not outside it; a score profile evaluates with banding and history; a contract schema
  * generates its artefacts and validates; labels resolve with fallback; an attachment registers

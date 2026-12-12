@@ -5,7 +5,7 @@ import type { Query as QueryParams } from '../common/query';
 import { EnginesService } from './engines.service';
 
 /**
- * Engine package H (contracts 0.15.10710-0.15.10714): search, scoring, validation/contract,
+ * Engine package H (contracts 0.15.9930-0.15.9934): search, scoring, validation/contract,
  * labels and attachments behind one door. Reads need a signed-in caller; the database doors
  * re-check module, region and System Admin rules, so this controller adds no right.
  */

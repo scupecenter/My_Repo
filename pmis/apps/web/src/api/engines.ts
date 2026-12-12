@@ -5,7 +5,7 @@ import type { components } from './schema';
 type S = components['schemas'];
 
 /**
- * Engine package H (migrations 10710-10714): search, scoring, validation/contract, labels and
+ * Engine package H (migrations 9930-9934): search, scoring, validation/contract, labels and
  * attachments. One client over the /engines door; screens register corpora, profiles, schemas
  * and labels instead of re-implementing ranking, banding, validation or label fallback.
  */

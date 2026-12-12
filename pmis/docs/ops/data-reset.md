@@ -616,6 +616,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wiki_pages | Wiki pages of the Library (FT-08, migrations 4250/8066): project knowledge, hidden pages included; they go with the documents part. |
 | wiki_page_versions | The saved history of the wiki pages (8066); they follow their page. |
 | wiki_page_sites | The site links of the wiki pages (8066); they follow their page. |
+| media_annotations | Review pins on stored images and PDFs (FT-13, migration 4266); they go with the documents part. |
+| annotation_rounds | Approval rounds of a review pin (FT-13, migration 4266); they follow their pin. |
 | import_batch_jobs | Background runs of batches. |
 | import_uploads | Background uploads. |
 | master_reconciliation_runs | Legacy Master uploads (stored file quarantined). |

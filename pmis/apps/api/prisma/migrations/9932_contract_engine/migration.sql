@@ -1,5 +1,5 @@
--- 10712_contract_engine (engine package H, validation/contract, 2026-12-12): schemas declared once.
--- Mirror: db/sql/10712_contract_engine.sql (kept byte-identical).
+-- 9932_contract_engine (engine package H, validation/contract, 2026-12-12): schemas declared once.
+-- Mirror: db/sql/9932_contract_engine.sql (kept byte-identical).
 --
 -- WHAT. The contract registry: a schema is declared once as a field list (name, type, required,
 -- enum, range, length, pattern) and this engine generates the three artefacts that used to be

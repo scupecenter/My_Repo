@@ -10,18 +10,18 @@ import {
 } from '../src/engines/engines.schema';
 
 /**
- * Engine package H (migrations 10710-10714): static contract checks. The five migrations and
+ * Engine package H (migrations 9930-9934): static contract checks. The five migrations and
  * their db/sql mirrors are byte-identical, every engine registers its settings group, the
  * shared package carries the same enum values as the database checks, and the request schemas
  * reject what the database doors reject.
  */
 const root = join(__dirname, '..', '..', '..');
 const migs = [
-  '10710_search_engine',
-  '10711_scoring_engine',
-  '10712_contract_engine',
-  '10713_label_engine',
-  '10714_attachment_engine',
+  '9930_search_engine',
+  '9931_scoring_engine',
+  '9932_contract_engine',
+  '9933_label_engine',
+  '9934_attachment_engine',
 ];
 
 describe('engine package H contracts', () => {
@@ -45,11 +45,11 @@ describe('engine package H contracts', () => {
   });
 
   it('seeds the handoff corpora and profiles other packages populate', () => {
-    const search = readFileSync(join(root, 'db/sql/10710_search_engine.sql'), 'utf8');
+    const search = readFileSync(join(root, 'db/sql/9930_search_engine.sql'), 'utf8');
     for (const key of ['global.sites', 'list.documents', 'chat.messages', 'settings.keys', 'mobile.global']) {
       expect(search).toContain(`'${key}'`);
     }
-    const attachments = readFileSync(join(root, 'db/sql/10714_attachment_engine.sql'), 'utf8');
+    const attachments = readFileSync(join(root, 'db/sql/9934_attachment_engine.sql'), 'utf8');
     for (const key of ['documents', 'media', 'qc_evidence', 'message', 'signature', 'mobile_capture']) {
       expect(attachments).toContain(`('${key}'`);
     }

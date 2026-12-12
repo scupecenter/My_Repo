@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 /**
- * Engine package H (migrations 10710-10714): request shapes of the five engines.
+ * Engine package H (migrations 9930-9934): request shapes of the five engines.
  * The same definitions live in the contract registry (contract_schemas) and in the shared
  * package pmis/packages/contracts, so API, web, mobile and Connect validate identically.
  */

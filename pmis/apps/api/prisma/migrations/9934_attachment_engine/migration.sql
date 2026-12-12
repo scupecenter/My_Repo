@@ -1,5 +1,5 @@
--- 10714_attachment_engine (engine package H, attachments, 2026-12-12): one attachment record.
--- Mirror: db/sql/10714_attachment_engine.sql (kept byte-identical).
+-- 9934_attachment_engine (engine package H, attachments, 2026-12-12): one attachment record.
+-- Mirror: db/sql/9934_attachment_engine.sql (kept byte-identical).
 --
 -- WHAT. Byte storage stays the existing single door (documents/storage.service.ts, cleared by
 -- the audit and not rebuilt); this migration adds the one attachment record over it: owner

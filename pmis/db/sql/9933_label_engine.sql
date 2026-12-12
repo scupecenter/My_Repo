@@ -1,5 +1,5 @@
--- 10713_label_engine (engine package H, labels/i18n, 2026-12-12): one label catalogue.
--- Mirror: db/sql/10713_label_engine.sql (kept byte-identical).
+-- 9933_label_engine (engine package H, labels/i18n, 2026-12-12): one label catalogue.
+-- Mirror: db/sql/9933_label_engine.sql (kept byte-identical).
 --
 -- WHAT. UI strings, entity labels and message templates keyed once and served to web, mobile,
 -- Connect, API and DB consumers; the API and DB reference keys for system labels while

@@ -1,5 +1,5 @@
--- 10711_scoring_engine (engine package H, scoring, 2026-12-12): one scoring/ranking engine.
--- Mirror: db/sql/10711_scoring_engine.sql (kept byte-identical).
+-- 9931_scoring_engine (engine package H, scoring, 2026-12-12): one scoring/ranking engine.
+-- Mirror: db/sql/9931_scoring_engine.sql (kept byte-identical).
 --
 -- WHAT. The company-score model generalised: a profile declares factors (measure key read from
 -- the metrics engine by the consumer, good/bad mapping in either direction, weight, minimum

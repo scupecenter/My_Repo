@@ -1,6 +1,6 @@
 # Engine package H — search, scoring, validation/contract, labels, attachments
 
-Migrations 10710–10714, contracts 0.15.10710–0.15.10714. Engine audit §3.9–§3.13 and the
+Migrations 9930–9934, contracts 0.15.9930–0.15.9934. Engine audit §3.9–§3.13 and the
 §2 search, widget/KPI and data-quality rows. One foundational PR based on current main; no
 branch owned by another package is edited (#3907 settings registry, #3360 mobile, #4015
 Report Center, #3915 and the Connect chain are consumers through handoffs below).
@@ -15,7 +15,7 @@ mobile and Connect, so no layer keeps its own copy of normalisation, banding, va
 label fallback or attachment profile rules. Parallel paths are removed by consumers
 registering here in merge order; this PR deletes nothing and breaks no queue.
 
-## 10710 Search
+## 9930 Search
 
 - Registry `search_corpora` (key, bilingual labels, module, scope kind
   global/list/chat/settings/mobile, owner package, consumer state, weight, enabled) and
@@ -35,7 +35,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
   door. Global and list search are the same query with a different corpus set.
 - Settings `search_engine`: enabled, fuzzy_enabled, max_results (1–200), min_query_length.
 
-## 10711 Scoring
+## 9931 Scoring
 
 - `score_profiles` (bands as data), `score_factors` (measure key, weight, good/bad mapping
   in either direction, minimum sample), `score_history` (total, band, RAG, coverage, factor
@@ -49,7 +49,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
   and widgets read the band instead of owning thresholds.
 - Settings `scoring_engine`: enabled, min_coverage_pct, history_retention_days (0 = keep).
 
-## 10712 Validation / contract
+## 9932 Validation / contract
 
 - `contract_schemas` + version history. A schema is declared once as a field list (name,
   type, required, enum, range, length, pattern); `contract_artifacts` generates the OpenAPI
@@ -60,7 +60,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
 - Seeded schemas: `engine.reason_input`, `engine.rag_band`, `engine.attachment_status`.
 - Settings `contract_engine`: enabled, strict_unknown_fields.
 
-## 10713 Labels / i18n
+## 9933 Labels / i18n
 
 - `label_catalogue` (key, namespace, English, Arabic, source ui/entity/message/api/db,
   version). UI strings, entity labels and message templates keyed once and served to web,
@@ -71,7 +71,7 @@ registering here in merge order; this PR deletes nothing and breaks no queue.
   missing-Arabic count in one place.
 - Settings `label_engine`: enabled, require_arabic (off by default).
 
-## 10714 Attachments
+## 9934 Attachments
 
 - Byte storage stays the existing single door (`documents/storage.service.ts`, cleared by
   the audit, not rebuilt). `attachment_profiles` decide owner types, mime/extension

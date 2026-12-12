@@ -1,5 +1,5 @@
 /**
- * Shared contract definitions (engine package H, migrations 10710-10714).
+ * Shared contract definitions (engine package H, migrations 9930-9934).
  *
  * One declaration feeds every layer: the API validates with the same rules through the
  * contract registry (contract_schemas / contract_validate), web, mobile and Connect import
@@ -73,7 +73,7 @@ export const DEFAULT_SCORE_BANDS: readonly ScoreBand[] = [
   { min: 0, band: 'poor', rag: 'red' },
 ];
 
-/** The one banding/RAG rule, twin of score_band (migration 10711). */
+/** The one banding/RAG rule, twin of score_band (migration 9931). */
 export function bandFor(total: number | null, bands: readonly ScoreBand[] = DEFAULT_SCORE_BANDS): { band: string | null; rag: Rag } {
   if (total === null) return { band: null, rag: 'grey' };
   const hit = [...bands].filter((b) => b.min <= total).sort((a, b) => b.min - a.min)[0];
@@ -137,7 +137,7 @@ export interface FieldError {
   message: string;
 }
 
-/** Runtime validator, twin of contract_validate (migration 10712): same errors, same codes. */
+/** Runtime validator, twin of contract_validate (migration 9932): same errors, same codes. */
 export function validateContract(
   schema: ContractSchemaDef,
   payload: Record<string, unknown>,
@@ -240,13 +240,15 @@ export interface LabelEntry {
   ar: string;
 }
 
-/** Label fallback, twin of label_resolve (migration 10713): locale, then English, then the key. */
+/** Label fallback, twin of label_resolve (migration 9933): locale, then English, then the key. */
 export function resolveLabel(
   catalogue: ReadonlyMap<string, LabelEntry> | Record<string, LabelEntry>,
   key: string,
   locale: Locale,
 ): { key: string; locale: Locale; text: string; found: boolean; missing_arabic: boolean } {
-  const entry = catalogue instanceof Map ? catalogue.get(key) : catalogue[key];
+  const entry = typeof (catalogue as ReadonlyMap<string, LabelEntry>).get === 'function'
+    ? (catalogue as ReadonlyMap<string, LabelEntry>).get(key)
+    : (catalogue as Record<string, LabelEntry>)[key];
   if (!entry) return { key, locale, text: key, found: false, missing_arabic: locale === 'ar' };
   return {
     key,
@@ -277,7 +279,7 @@ export interface AttachmentProfileDef {
   download_audit: boolean;
 }
 
-/** Profile check, twin of attachment_register validation (migration 10714). */
+/** Profile check, twin of attachment_register validation (migration 9934). */
 export function checkAttachment(
   profile: AttachmentProfileDef,
   file: { owner_type: string; original_name: string; mime_type: string; size_bytes: number },

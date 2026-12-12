@@ -1,6 +1,6 @@
 # @sham/contracts
 
-Shared definitions of engine package H (migrations 10710-10714): search normalisation and
+Shared definitions of engine package H (migrations 9930-9934): search normalisation and
 LIKE escaping, scoring bands and weighted evaluation, contract schemas with generated
 OpenAPI fragments, database CHECK expressions and enum lists, the label resolver and
 bilingual-name fallback, and attachment profile checks.
