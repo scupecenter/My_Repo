@@ -36,6 +36,7 @@ import { SiteTaskField } from './SiteTaskField';
 import { SiteGateField } from './SiteGateField';
 import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
 import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
+import { fetchLinkDerive } from '@/api/registerLinks';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
@@ -272,6 +273,15 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const saveWarn = useRegisterSaveWarnings(key, site?.id, typed(data) as Record<string, unknown>, warnable && editable && (!record || record.state === 'entry'));
   const sections = sectionsFor(def, data);
   const set = (code: string, v: unknown) => { setPrefilled((p) => { if (!p.has(code)) return p; const n = new Set(p); n.delete(code); return n; }); setData((d) => ({ ...d, [code]: v })); setDirty(true); setServer((s) => { const n = { ...s }; delete n[code]; return n; }); };
+  // L1: when a record is picked for a declared link, copy the fields the Settings rules name into the fields that are still empty (the person can change them)
+  const fillDerived = async (field: string, entityId: string) => {
+    try {
+      const fills = await fetchLinkDerive(key, field, entityId);
+      if (fills.length === 0) return;
+      setData((d) => { const n = { ...d }; for (const x of fills) if (n[x.to_field] === undefined || n[x.to_field] === null || n[x.to_field] === '') n[x.to_field] = x.value; return n; });
+      setDirty(true);
+    } catch { /* a missing right or a network error only means nothing is filled */ }
+  };
   // GR-4 (0.15.1366): a new Warranty / DLP record starts with the months of Settings (contractor and scope of the site); only while the person has not typed their own
   const wdmContractor = typeof data.contractor_record_id === 'string' && data.contractor_record_id ? data.contractor_record_id : null;
   const wdm = useWarrantyMonthsFor(site?.id, wdmContractor, key === 'warranty_dlp' && !record && editable);
@@ -491,7 +501,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                         : key === 'invoices' && f.code === 'supplier_party_id'
                         ? <SupplierSelect value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} />
                         : key !== 'hlc' && declaredLinks?.some((l) => l.field === f.code)
-                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => set(f.code, v)} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
+                        ? <RecordLinkSelect registerKey={key} field={f.code} siteId={site?.id} value={data[f.code]} onChange={(v) => { set(f.code, v); if (v) void fillDerived(f.code, v); }} editable={editable} invalid={!!show} targetLabel={declaredLinks.find((l) => l.field === f.code)?.target_register || declaredLinks.find((l) => l.field === f.code)?.target_source || undefined} hint={linkHint(data, f.code)} />
                         : editable && !(key === 'dismantle' && f.code === 'closing_rn_ref' && data.closing_rn_id) ? <FieldInput field={f} value={data[f.code]} onChange={(v) => set(f.code, v)} invalid={!!show} ctx={ctx} />
                         : f.type === 'child_list' ? <FieldInput field={f} value={data[f.code]} onChange={() => undefined} disabled ctx={ctx} />
                         : <div className="font-semibold whitespace-pre-line" data-testid={`reg-view-${f.code}`}>{showValue(f, data[f.code], lang, t, ctx)}</div>}
