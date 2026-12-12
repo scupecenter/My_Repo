@@ -30771,7 +30771,8 @@ export interface components {
         SystemValueItem: {
             key: string;
             /** @enum {string} */
-            kind: "int" | "int_list" | "bool" | "text_list";
+            kind: "int" | "int_list" | "bool" | "text_list" | "enum";
+            values?: string[];
             min?: number;
             max?: number;
             min_items?: number;

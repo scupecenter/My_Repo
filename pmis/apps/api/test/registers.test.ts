@@ -45,7 +45,7 @@ describe('catalogue and read access', () => {
     expect(res.body.items[0].fields.map((f: { code: string }) => f.code)).toContain('power_on_date');
     const admin = await plainAdmin(app, db);
     const all = await admin.api.call('get', '/registers');
-    expect(all.body.items.map((i: { register_key: string }) => i.register_key).sort()).toEqual(['acceptance_tests', 'acquisition', 'as_built', 'car_dispatcher', 'change_control', 'contract_boq', 'contractors', 'deliverables', 'dismantle', 'financial_advances', 'gecol', 'hlc', 'incidents', 'invoices', 'issues', 'lessons_learned', 'meetings', 'permits_hse', 'procurement', 'quality', 'readiness_handover', 'rf_design', 'risks', 'tenders', 'tools_equipment', 'warehouse', 'warranty_dlp']);
+    expect(all.body.items.map((i: { register_key: string }) => i.register_key).sort()).toEqual(['acceptance_tests', 'acquisition', 'as_built', 'benefit_reviews', 'benefits_realization', 'car_dispatcher', 'change_control', 'contract_boq', 'contractors', 'deliverables', 'dismantle', 'financial_advances', 'gecol', 'hlc', 'incidents', 'invoices', 'issues', 'lessons_learned', 'meetings', 'permits_hse', 'procurement', 'quality', 'readiness_handover', 'rf_design', 'risks', 'tenders', 'tools_equipment', 'warehouse', 'warranty_dlp']);
     const permits = all.body.items.find((i: { register_key: string }) => i.register_key === 'permits_hse');
     expect(permits.fields.find((f: { code: string }) => f.code === 'permit_type').options.map((o: { value: string }) => o.value)).toContain('Access - CW');
     expect(permits.fields.find((f: { code: string }) => f.code === 'na_approved_by').read_only).toBe(true);
