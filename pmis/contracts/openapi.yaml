@@ -16447,6 +16447,44 @@ paths:
                     items: {$ref: '#/components/schemas/ConnectMobileDevice'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/app-releases:
+    get:
+      tags: [notifications]
+      operationId: listConnectMobileAppReleases
+      summary: Enabled Connect Mobile app releases for download (0.15.9732)
+      description: |
+        0.15.9732. The latest enabled, scan-passed marketplace release of each Connect Mobile card
+        (mobile:connect-mobile-android APK/AAB, mobile:connect-mobile-ios IPA) for every signed-in user while
+        Connect Mobile is open; Android also needs the direct-download setting. A settings admin previews the
+        releases before the switches are on. The admin records and enables releases from Settings > Screens >
+        Marketplace approvals (card, version, SHA-256 fingerprint, download/App Store link, scan result) and
+        turns the module on in Settings > Connect > Mobile; no coding or SQL. The download link rides the
+        first line of the release changelog.
+      x-db-path: mobile_app_releases
+      responses:
+        '200':
+          description: The enabled app releases.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [card_key, version, scan_status, enabled]
+                      properties:
+                        card_key: {type: string}
+                        version: {type: string}
+                        fingerprint: {type: [string, 'null']}
+                        changelog_en: {type: [string, 'null']}
+                        changelog_ar: {type: [string, 'null']}
+                        scan_status: {type: string}
+                        enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /connect-mobile/sync/actions:
     post:
       tags: [me]

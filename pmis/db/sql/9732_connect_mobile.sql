@@ -527,3 +527,42 @@ CREATE OR REPLACE FUNCTION public.marketplace_snapshot_key_allowed(p_key text) R
 LANGUAGE sql IMMUTABLE STRICT AS $$
   SELECT p_key IN ('weather.config', 'documents.ocr_enabled', 'mobile.features')
 $$;
+
+-- The download door: the latest enabled, scan-passed release of each Connect
+-- Mobile card, for every signed-in user while Connect Mobile is open (module
+-- on, kill switch off). Android also needs the direct-download setting unless
+-- the caller is a settings admin previewing before the switches are on. The
+-- admin records and enables releases from Settings > Screens > Marketplace
+-- approvals and turns the module on in Settings > Connect > Mobile; no SQL.
+CREATE OR REPLACE FUNCTION public.mobile_app_releases() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v_admin boolean; v_open boolean; v_direct boolean;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  v_admin := coalesce(public.app_actor_is_admin('admin.settings', 'view'), false);
+  v_open := public.mobile_open();
+  v_direct := coalesce((public.mobile_features() -> 'settings' -> 'distribution' ->> 'directDownloadEnabled')::boolean, false);
+  IF NOT (v_open OR v_admin) THEN RETURN jsonb_build_object('items', '[]'::jsonb); END IF;
+  RETURN jsonb_build_object('items', coalesce((
+    SELECT jsonb_agg(item ORDER BY item ->> 'card_key') FROM (
+      SELECT DISTINCT ON (r.card_key) jsonb_build_object(
+        'card_key', r.card_key, 'version', r.version, 'fingerprint', r.fingerprint,
+        'changelog_en', r.changelog_en, 'changelog_ar', r.changelog_ar,
+        'scan_status', r.scan_status, 'enabled', r.enabled) AS item
+      FROM public.marketplace_releases r
+      WHERE r.enabled AND r.scan_status = 'scan_pass'
+        AND r.card_key IN ('mobile:connect-mobile-android', 'mobile:connect-mobile-ios')
+        AND (v_admin OR r.card_key <> 'mobile:connect-mobile-android' OR v_direct)
+      ORDER BY r.card_key, r.released_at DESC
+    ) latest), '[]'::jsonb));
+END $$;
+
+DO $$
+BEGIN
+  ALTER FUNCTION public.mobile_app_releases() OWNER TO pmis_definer;
+  REVOKE ALL ON FUNCTION public.mobile_app_releases() FROM PUBLIC;
+  GRANT EXECUTE ON FUNCTION public.mobile_app_releases() TO pmis_definer;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION public.mobile_app_releases() TO pmis_app;
+  END IF;
+END $$;

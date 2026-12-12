@@ -28,42 +28,27 @@ Then open the native project:
 The APK/AAB and IPA are produced by the build environment (Android SDK /
 Xcode / Apple Developer account); they are not committed to the repo.
 
-## Publish in the App Marketplace
+## Publish in the App Marketplace (settings only, no coding)
 
-A System Admin records one release per app file with
-`admin_record_marketplace_release`. The release changelog carries the
-download link (first line, plain URL); the Mobile app settings page shows
-the download button from it.
+A System Admin does everything from the settings screens:
 
-Android (APK direct download):
+1. Host the APK file at a stable https address (the system records the
+   link; it does not serve the file itself). For iOS use the App Store link.
+2. Settings > Screens > Marketplace approvals > **Record a release**: pick
+   the card (`mobile:connect-mobile-android` or
+   `mobile:connect-mobile-ios`), enter the version, the SHA-256
+   fingerprint, the download/App Store link, what changed (English and
+   Arabic), the security scan (**Scan passed**) and its result, with a
+   reason. Compatibility limits are optional.
+3. **Enable** the release in the same screen (a release can be enabled only
+   after its scan passed with fingerprint and scan result recorded).
+4. Settings > Connect > Mobile: turn Connect Mobile on (and **Direct
+   download** for the Android APK), then save with a reason.
 
-```sql
-select admin_record_marketplace_release(
-  'mobile:connect-mobile-android', '1.0.0', '<fingerprint>',
-  '<compat-min>', '<compat-max>',
-  'https://<download-host>/connect-mobile-1.0.0.apk
-Android app (APK). Install the APK directly on Android.',
-  'https://<download-host>/connect-mobile-1.0.0.apk
-تطبيق أندرويد (APK). ثبّت ملف APK مباشرة على أندرويد.',
-  '<scan-status>');
-```
-
-iOS (App Store link):
-
-```sql
-select admin_record_marketplace_release(
-  'mobile:connect-mobile-ios', '1.0.0', '<fingerprint>',
-  '<compat-min>', '<compat-max>',
-  'https://apps.apple.com/<store-link>
-iOS app (IPA). Install from the App Store.',
-  'https://apps.apple.com/<store-link>
-تطبيق آيفون (IPA). ثبّت من متجر التطبيقات.',
-  '<scan-status>');
-```
-
-Replace `<...>` with the real values of the published build. The card keys
-are `mobile:connect-mobile-android` and `mobile:connect-mobile-ios`
-(`src/api/mobileApp.ts`).
+Every signed-in user then sees the enabled cards with the download/App
+Store button in Settings > Connect > Mobile (served by
+`GET /connect-mobile/app-releases`); Android installs from the APK
+directly, iOS from the App Store.
 
 ## Native capabilities
 

@@ -8,7 +8,7 @@ describe('connect mobile doors (no signed-in actor)', () => {
     try {
       for (const call of ['mobile_features()', 'mobile_open()', 'mobile_features_state()', "admin_set_mobile_features('{\"enabled\":true}'::jsonb, 'test reason')", "admin_set_mobile_features('{\"settings\":{\"enabled\":true,\"killSwitch\":true}}'::jsonb, 'test reason')",
         "mobile_device_register('dev-1', 'ios', 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', NULL, NULL)",
-        "mobile_device_unregister('dev-1')", 'mobile_my_devices()', 'mobile_push_keys_state()',
+        "mobile_device_unregister('dev-1')", 'mobile_my_devices()', 'mobile_push_keys_state()', 'mobile_app_releases()',
         "mobile_push_key_set('apns', NULL, 'test reason')",
         "mobile_sync_action('act-1', 'device_heartbeat', NULL, '{}'::jsonb)"]) {
         await expect(bare.query(`SELECT ${call}`), call).rejects.toThrow(/no signed-in actor/);

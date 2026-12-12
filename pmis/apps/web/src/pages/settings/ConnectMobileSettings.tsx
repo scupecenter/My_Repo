@@ -930,6 +930,7 @@ function MobileReleaseCards({ settings }: { settings: ConnectMobileSettings }) {
       <h3 className="font-bold">{t('cmset.release_title')}</h3>
       <p className="text-sm text-mute">{t('cmset.release_intro')}</p>
       <p className="text-sm text-mute">{t('cmset.release_note')}</p>
+      <p className="text-sm text-mute" data-testid="cmset-release-steps">{t('cmset.release_steps')}</p>
       <div className="grid gap-3 md:grid-cols-2">{card('android')}{card('ios')}</div>
     </div>
   );

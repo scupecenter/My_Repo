@@ -348,6 +348,11 @@ export class ConnectMobileService {
     return { items };
   }
 
+  /** Enabled, scan-passed Connect Mobile app releases for download (any signed-in user; admins preview). */
+  async appReleases(): Promise<Record<string, unknown>> {
+    return this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_app_releases() AS r`);
+  }
+
   async pushKeysState(): Promise<Record<string, unknown>> {
     const r = await this.call<Record<string, unknown>>(Prisma.sql`SELECT mobile_push_keys_state() AS r`);
     return {

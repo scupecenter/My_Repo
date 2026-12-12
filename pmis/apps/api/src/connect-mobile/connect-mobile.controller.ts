@@ -34,6 +34,11 @@ export class ConnectMobileController {
     return this.mobile.syncActions(auth, body);
   }
 
+  @Get('connect-mobile/app-releases')
+  appReleases() {
+    return this.mobile.appReleases();
+  }
+
   @Get('settings/connect-mobile-push-keys')
   pushKeys() {
     return this.mobile.pushKeysState();

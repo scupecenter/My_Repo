@@ -10453,6 +10453,32 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/connect-mobile/app-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Enabled Connect Mobile app releases for download (0.15.9732)
+         * @description 0.15.9732. The latest enabled, scan-passed marketplace release of each Connect Mobile card
+         *     (mobile:connect-mobile-android APK/AAB, mobile:connect-mobile-ios IPA) for every signed-in user while
+         *     Connect Mobile is open; Android also needs the direct-download setting. A settings admin previews the
+         *     releases before the switches are on. The admin records and enables releases from Settings > Screens >
+         *     Marketplace approvals (card, version, SHA-256 fingerprint, download/App Store link, scan result) and
+         *     turns the module on in Settings > Connect > Mobile; no coding or SQL. The download link rides the
+         *     first line of the release changelog.
+         */
+        get: operations["listConnectMobileAppReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/connect-mobile/sync/actions": {
         parameters: {
             query?: never;
@@ -54383,6 +54409,38 @@ export interface operations {
                 content: {
                     "application/json": {
                         items: components["schemas"]["ConnectMobileDevice"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listConnectMobileAppReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enabled app releases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            card_key: string;
+                            version: string;
+                            fingerprint?: string | null;
+                            changelog_en?: string | null;
+                            changelog_ar?: string | null;
+                            scan_status: string;
+                            enabled: boolean;
+                        }[];
                     };
                 };
             };
