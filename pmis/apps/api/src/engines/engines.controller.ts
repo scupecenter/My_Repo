@@ -10,6 +10,7 @@ export class EnginesController {
 
   @Get('catalogue')
   catalogue(@Auth() _auth: AuthContext) {
+    void _auth;
     return this.svc.catalogue();
   }
 
