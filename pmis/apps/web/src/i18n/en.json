@@ -12883,6 +12883,23 @@
     "status": "Status",
     "owner": "Owner",
     "due_date": "Due date",
-    "overdue": "Overdue"
+    "overdue": "Overdue",
+    "appetite_title": "Risk appetite and reserve",
+    "appetite_note": "Appetite levels and limits per scope and category, contingency and management reserves with audited draws, and the expected-monetary-value adequacy check. Off by default; the admin only chooses, activates and adds data.",
+    "appetite_enabled": "Enable risk appetite and reserve",
+    "appetite_currency": "Currency",
+    "appetite_statement": "Appetite statement",
+    "appetite_max_exposure": "Maximum exposure amount (0 = no limit)",
+    "appetite_max_single": "Maximum single-risk amount (0 = no limit)",
+    "appetite_max_critical": "Maximum critical risks (0 = no limit)",
+    "appetite_reserve_method": "Reserve method",
+    "appetite_method_emv": "Expected monetary value",
+    "appetite_method_percent": "Percent of basis",
+    "appetite_method_allocated": "Allocated amount",
+    "appetite_contingency_pct": "Contingency reserve %",
+    "appetite_management_pct": "Management reserve %",
+    "appetite_review_days": "Review cadence (days)",
+    "appetite_reason": "Reason",
+    "appetite_save": "Save"
   }
 }

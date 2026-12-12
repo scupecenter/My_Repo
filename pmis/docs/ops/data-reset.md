@@ -566,6 +566,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_risk_appetite | Deleted with the sites part | The risk appetite levels and limits (9924). |
+| pmo_risk_reserves | Deleted with the sites part | The contingency and management reserves (9924). |
+| pmo_risk_reserve_draws | Deleted with the sites part | The reserve draws (9924). |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |

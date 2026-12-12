@@ -12997,6 +12997,23 @@
     "status": "الحالة",
     "owner": "المالك",
     "due_date": "تاريخ الاستحقاق",
-    "overdue": "متأخرة"
+    "overdue": "متأخرة",
+    "appetite_title": "شهية المخاطر والاحتياطي",
+    "appetite_note": "مستويات الشهية وحدودها لكل نطاق وفئة، واحتياطيا الطوارئ والإدارة مع سحوبات مدققة، وفحص كفاية القيمة النقدية المتوقعة. معطّل افتراضيًا؛ والمسؤول يختار ويفعّل ويضيف البيانات فقط.",
+    "appetite_enabled": "تفعيل شهية المخاطر والاحتياطي",
+    "appetite_currency": "العملة",
+    "appetite_statement": "بيان الشهية",
+    "appetite_max_exposure": "أقصى مبلغ تعرض (0 = بلا حد)",
+    "appetite_max_single": "أقصى مبلغ لخطر واحد (0 = بلا حد)",
+    "appetite_max_critical": "أقصى عدد للمخاطر الحرجة (0 = بلا حد)",
+    "appetite_reserve_method": "طريقة الاحتياطي",
+    "appetite_method_emv": "القيمة النقدية المتوقعة",
+    "appetite_method_percent": "نسبة من الأساس",
+    "appetite_method_allocated": "مبلغ مخصص",
+    "appetite_contingency_pct": "احتياطي الطوارئ %",
+    "appetite_management_pct": "احتياطي الإدارة %",
+    "appetite_review_days": "دورية المراجعة (أيام)",
+    "appetite_reason": "السبب",
+    "appetite_save": "حفظ"
   }
 }

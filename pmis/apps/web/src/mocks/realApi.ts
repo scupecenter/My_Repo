@@ -1228,6 +1228,8 @@ export const REAL_API_AUTH_USERS = [
   // PMO-05 (migration 9794; apps/api: pmo-risk): cross-project risk routes.
   ['get', '/pmo/risks/aggregation'],
   ['get', '/pmo/risks/exposure-trend'],
+  ['get', '/pmo/risks/appetite/settings'],
+  ['put', '/pmo/risks/appetite/settings'],
   ['get', '/pmo/risks/settings'],
   ['put', '/pmo/risks/settings'],
   ['get', '/pmo/risks/:riskId/responses'],
