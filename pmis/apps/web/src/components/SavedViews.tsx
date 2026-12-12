@@ -1,12 +1,13 @@
 import { Bookmark, Link2, Pin, PinOff, Save, Star, Share2, Trash2, UserCheck } from 'lucide-react';
 import { UNDO_MS } from '@/lib/optimistic';
 import { useEffect, useRef, useState } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useGroups, useRoles } from '@/api/admin';
 import { useRegions } from '@/api/sites';
 import type { UserPickerItem } from '@/api/types';
-import { importLocalViews, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewSort } from '@/api/views';
+import { importLocalViews, savedViewsKey, useDefaultViewOps, useDefaultViews, useHomePinOps, useHomePins, useSavedViewOps, useSavedViews, type LocalView, type SavedView, type SavedViewAudience, type SavedViewColumns, type SavedViewList, type SavedViewSort } from '@/api/views';
 import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import { addRecent, folderOf, FOLDER_KEY, foldersOf } from '@/lib/viewFolders';
@@ -39,6 +40,13 @@ const withoutStamp = (f: Record<string, unknown> | undefined) => { const { [COLU
 // The key stays as it is.
 export const legacyKey = (screen: string) => `pmis.logviews.${screen}`;
 
+/** The imported views joined into the cached list, in the server's order (mine first, then by name), without duplicates. */
+const mergeViews = (old: SavedView[], fresh: SavedView[]) => {
+  const seen = new Set(fresh.map((v) => v.id));
+  return [...old.filter((v) => !seen.has(v.id)), ...fresh]
+    .sort((a, b) => Number(b.is_owner) - Number(a.is_owner) || (a.name.toLowerCase() < b.name.toLowerCase() ? -1 : a.name.toLowerCase() > b.name.toLowerCase() ? 1 : 0));
+};
+
 /**
  * Saved views of one list screen (P10, owner answers Q115 and Q117). A view is the screen's filters, its columns (order, hidden, width, density)
  * and its sort, kept on the server per user. The owner may share it with roles, groups, people or everyone when they hold views.share; the server
@@ -51,6 +59,7 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
 }) {
   const { t } = useTranslation();
   const toast = useToast();
+  const qc = useQueryClient();
   const q = useSavedViews(screen);
   const ops = useSavedViewOps(screen);
   const pinsQ = useHomePins();
@@ -82,16 +91,25 @@ export function SavedViews<F>({ screen, value, onApply, empty, table, sort, onSo
   const fail = (e: unknown) => toast(errText(e, t), 'err');
 
   // First use: the views this browser kept locally move to the server once (the server skips what it already imported).
+  // The import starts with the first render, in parallel with the list fetch: waiting for the list first chained three round
+  // trips (list, import, refetch) behind every other query of the page, so on a slow first paint the migrated views arrived
+  // after the list had already rendered without them.
   useEffect(() => {
-    if (imported.current || !q.isSuccess) return;
+    if (imported.current) return;
     imported.current = true;
     const local = loadPref<unknown>(legacyKey(screen), []);
     if (!Array.isArray(local) || !local.length) return;
     importLocalViews(screen, local as LocalView[]).then((r) => {
       try { localStorage.removeItem(legacyKey(screen)); } catch { /* blocked storage: the server import is idempotent */ }
-      if (r.imported) { toast(t('savedViews.imported', { count: r.imported })); void q.refetch(); }
+      if (!r.imported) return;
+      toast(t('savedViews.imported', { count: r.imported }));
+      // The import answers with the created views: show them at once instead of waiting for another list round trip.
+      // The list is still invalidated, so a fetch that was already running cannot leave the merged views out.
+      const key = savedViewsKey(screen);
+      qc.setQueryData<SavedViewList>(key, (old) => (old ? { ...old, items: mergeViews(old.items, r.items) } : old));
+      void qc.invalidateQueries({ queryKey: key });
     }, () => { /* keep them locally and try again next time */ });
-  }, [q.isSuccess, screen]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [screen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const content = () => ({
     filters: { ...(value as unknown as Record<string, unknown>), ...(table?.screen ? { [COLUMNS_FOR]: table.screen } : {}), ...(newFolder.trim() ? { [FOLDER_KEY]: newFolder.trim().slice(0, 60) } : {}) },

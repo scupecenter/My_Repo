@@ -14,14 +14,14 @@ export type SavedViewPatch = S['SavedViewPatch'];
 export type Draft = S['Draft'];
 export type SavedViewList = { items: SavedView[]; can_share: 'none' | 'limited' | 'all'; can_manage: boolean };
 
-const KEY = (screen: string) => ['saved-views', screen] as const;
+export const savedViewsKey = (screen: string) => ['saved-views', screen] as const;
 
 export const useSavedViews = (screen: string) =>
-  useQuery({ queryKey: KEY(screen), queryFn: () => api.get<SavedViewList>('/saved-views', { query: { screen_key: screen } }) });
+  useQuery({ queryKey: savedViewsKey(screen), queryFn: () => api.get<SavedViewList>('/saved-views', { query: { screen_key: screen } }) });
 
 export function useSavedViewOps(screen: string) {
   const qc = useQueryClient();
-  const settle = () => void qc.invalidateQueries({ queryKey: KEY(screen) });
+  const settle = () => void qc.invalidateQueries({ queryKey: savedViewsKey(screen) });
   return {
     create: useMutation<SavedView, ApiError, Omit<SavedViewInput, 'screen_key'>>({ mutationFn: (b) => api.post('/saved-views', { body: { ...b, screen_key: screen } }), onSuccess: settle }),
     update: useMutation<SavedView, ApiError, { view: SavedView; patch: SavedViewPatch }>({
