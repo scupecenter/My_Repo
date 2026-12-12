@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { useEntityChanges, type FieldChange } from '@/api/logs';
 import { fmtDateTime } from '@/lib/time';
 import { PersonTag } from '@/components/PersonTag';
-import { ViaChip, valueText } from './bits';
+import { ViaChip, changeLabel, valueText } from './bits';
 import { useCanReadAudit } from './FieldHistory';
 import { LoadingSkeleton } from '@/components/States';
 
@@ -42,7 +42,7 @@ export function ChangeDiff({ entityType, entityId }: { entityType: string; entit
             <ul className="mt-1 space-y-1">
               {g.changes.map((c) => (
                 <li key={c.id} className="flex flex-wrap items-center gap-1" dir="auto" data-testid={`change-${c.id}`}>
-                  <span className="font-semibold">{(ar ? c.field_label_ar : c.field_label_en) || c.field}</span>
+                  <span className="font-semibold">{changeLabel(c, ar, t('logs.link_field'))}</span>
                   <span className="mono text-mute" data-testid={`change-old-${c.id}`}>{valueText(c.old_value)}</span>
                   <ArrowRight size={14} aria-hidden className="rtl:rotate-180" />
                   <span className="mono" data-testid={`change-new-${c.id}`}>{valueText(c.new_value)}</span>

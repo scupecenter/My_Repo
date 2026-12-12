@@ -6,6 +6,7 @@ import { useRegisterComments } from '@/api/x';
 import { useEntityChanges } from '@/api/logs';
 import { fmtDateTime } from '@/lib/time';
 import { CommentBody } from './Comments';
+import { changeLabel } from './logs/bits';
 import { useCanReadAudit } from './logs/FieldHistory';
 
 type Kind = 'comment' | 'step' | 'change';
@@ -29,7 +30,7 @@ export function RegisterActivity({ registerKey, recordId, entityId, hasThread }:
     const out: Row[] = [];
     for (const c of comments.data?.items ?? []) out.push({ id: `c-${c.id}`, kind: 'comment', at: c.created_at, who: c.author.display_name, body: <CommentBody text={c.body} />, reached: c.mentions?.map((m) => m.display_name) });
     for (const s of hist.data?.items ?? []) out.push({ id: `s-${s.id}`, kind: 'step', at: s.created_at, who: s.acted_by?.display_name ?? '', body: <>{t(`step.${s.action}`, { defaultValue: s.action })} · L{s.level}{s.note ? ` — ${s.note}` : ''}</> });
-    for (const x of changes.data ?? []) out.push({ id: `f-${x.id}`, kind: 'change', at: x.at, who: x.actor?.name ?? '', body: <>{lang === 'ar' ? x.field_label_ar || x.field_label_en : x.field_label_en}: <span className="text-mute">{show(x.old_value)}</span> → <b>{show(x.new_value)}</b></> });
+    for (const x of changes.data ?? []) out.push({ id: `f-${x.id}`, kind: 'change', at: x.at, who: x.actor?.name ?? '', body: <>{changeLabel(x, lang === 'ar', t('logs.link_field'))}: <span className="text-mute">{show(x.old_value)}</span> → <b>{show(x.new_value)}</b></> });
     return out.sort((a, b) => b.at.localeCompare(a.at));
   }, [comments.data, hist.data, changes.data, lang, t]);
   const list = kind === 'all' ? rows : rows.filter((r) => r.kind === kind);

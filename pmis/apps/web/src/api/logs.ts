@@ -20,7 +20,7 @@ export type AuditRow = AuditEntry & { via?: Via | null; device?: DeviceInfo | nu
 export type FieldChange = {
   id: string; audit_id: number; at: string; actor: LogActor; on_behalf_of: LogActor | null;
   entity_type: string; entity_id: string; entity_label: string; site_id: string | null; site_code: string | null; region_id: number | null;
-  field: string; field_label_en: string; field_label_ar: string; old_value: unknown; new_value: unknown;
+  action?: string; field: string; field_label_en: string; field_label_ar: string; old_value: unknown; new_value: unknown;
   via: Via; batch_id: string | null; ip: string | null; device: DeviceInfo; user_agent: string | null; session_id: string | null;
   auth_method: 'local' | 'oidc'; mfa: boolean; reason: string | null;
 };
