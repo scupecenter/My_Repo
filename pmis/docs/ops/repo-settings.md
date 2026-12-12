@@ -23,6 +23,8 @@ These settings live on GitHub, not in the code. The owner applies them in the re
 - Secret scanning: enable. Push protection: enable.
 - Dependabot alerts: enable. Dependabot security updates: enable. Version updates come from `.github/dependabot.yml`.
 
+- Updates: `.github/dependabot.yml` opens one grouped minor/patch pull request per folder every Monday and each major update alone. The Security workflow (grype, semgrep, gitleaks, licences) runs on every pull request, on every push to main and every Monday at 03:17 UTC, so a new vulnerability in an old dependency is found without a commit. A failed scheduled run is the alert.
+
 State found on 2026-11-27 through the API: the branch is not protected; secret scanning, push protection and Dependabot security updates are off; the repository has no description or topics; there was no license file (this PR adds one).
 
 ## 4. Labels (Issues > Labels)
