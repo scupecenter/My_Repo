@@ -381,6 +381,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/admin/security-alerts/:id/ack'],
   ['get', '/settings/log-retention'],
   ['put', '/settings/log-retention'],
+  ['get', '/settings/log-legal-hold'],
+  ['put', '/settings/log-legal-hold'],
   ['get', '/settings/security-alerts'],
   ['put', '/settings/security-alerts'],
   ['get', '/reports/activity'],

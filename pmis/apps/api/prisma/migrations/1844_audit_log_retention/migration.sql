@@ -209,6 +209,39 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 3b. The purge deletes audit_log rows, so the two foreign keys into audit_log go: the chain entries stay as the
+--     verification anchor past purged_through (the security_log_chain shape, whose security_id has no foreign key),
+--     and the field changes stay as their own evidence (they carry at/actor/field and are read by entity, not by audit row).
+--     The legal-hold release alert rule joins security_alerts_rule_check and the configurable severities, patched in
+--     place from the stored text (the 0420 pattern), so rules added by other migrations stay.
+-- ---------------------------------------------------------------------------------------------------------------------
+ALTER TABLE public.audit_log_chain DROP CONSTRAINT IF EXISTS audit_log_chain_audit_id_fkey;
+ALTER TABLE public.audit_field_changes DROP CONSTRAINT IF EXISTS audit_field_changes_audit_id_fkey;
+
+DO $$
+DECLARE def text;
+BEGIN
+  SELECT pg_get_constraintdef(c.oid) INTO def FROM pg_constraint c WHERE c.conrelid = 'public.security_alerts'::regclass AND c.conname = 'security_alerts_rule_check';
+  IF def IS NOT NULL AND def NOT LIKE '%legal_hold_released%' THEN
+    def := replace(def, '''retention_reduced''::text', '''retention_reduced''::text, ''legal_hold_released''::text');
+    IF def NOT LIKE '%legal_hold_released%' THEN RAISE EXCEPTION 'security_alerts_rule_check: unexpected definition'; END IF;
+    ALTER TABLE public.security_alerts DROP CONSTRAINT security_alerts_rule_check;
+    EXECUTE 'ALTER TABLE public.security_alerts ADD CONSTRAINT security_alerts_rule_check ' || def;
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text;
+BEGIN
+  SELECT pg_get_functiondef('public.sec_rule_default_severities()'::regprocedure) INTO def;
+  IF def NOT LIKE '%legal_hold_released%' THEN
+    def := replace(def, '"backup_missing": "high"', '"backup_missing": "high", "legal_hold_released": "high"');
+    IF def NOT LIKE '%legal_hold_released%' THEN RAISE EXCEPTION 'sec_rule_default_severities: unexpected definition'; END IF;
+    EXECUTE def;
+  END IF;
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 4. The purge: archive the expired prefix, then delete it, chain-aware (the security-log precedent)
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
