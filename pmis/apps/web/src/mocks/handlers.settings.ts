@@ -146,6 +146,8 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'pmo', key: 'pmo.benefit_plan_required', kind: 'bool', default: false },
   { group: 'pmo', key: 'pmo.negative_benefits_enabled', kind: 'bool', default: false },
   { group: 'pmo', key: 'pmo.negative_benefit_mitigation_required', kind: 'bool', default: false },
+  { group: 'pmo', key: 'pmo.benefit_owner_after_closure_required', kind: 'bool', default: false },
+  { group: 'pmo', key: 'pmo.benefit_post_closure_review_months', kind: 'int', min: 1, max: 120, default: 24 },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {

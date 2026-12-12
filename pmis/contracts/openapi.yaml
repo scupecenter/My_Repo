@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.9628
+  version: 0.15.9929
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9929 (2026-12-12): Benefit owner after closure (migration 9929, mirror `db/sql/9929_benefit_owner_after_closure.sql`): owner after closure, handover date and acceptance, post-closure review horizon and `benefits_post_closure_json`, behind `pmo.benefit_owner_after_closure_required` (off by default). Additive; no new path.

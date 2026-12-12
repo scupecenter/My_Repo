@@ -73,3 +73,23 @@ describe('System values enum kind', () => {
     expect(itemInvalid(it, 'gamma')).toBe(true);
   });
 });
+
+describe('System values, benefit owner after closure (0.15.9929)', () => {
+  it('shows the pmo owner settings off by default and saves activating them with a reason', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const required = await screen.findByTestId('sv-pmo_benefit_owner_after_closure_required');
+    expect(required).not.toBeChecked();
+    expect(screen.getByTestId('sv-pmo_benefit_post_closure_review_months')).toHaveValue(24);
+    expect(screen.getByTestId('sv-pmo-save')).toBeDisabled();
+    await u.click(required);
+    await u.click(screen.getByTestId('sv-pmo-save'));
+    await u.type(await screen.findByTestId('sv-pmo-dialog-reason'), 'require an owner after closure');
+    await u.click(screen.getByTestId('sv-pmo-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('sv-pmo_benefit_owner_after_closure_required')).toBeChecked());
+    const cfg = await api.get<{ items: { key: string; value: unknown; is_set: boolean }[] }>('/settings/system-values/pmo');
+    expect(cfg.items.find((i) => i.key === 'pmo.benefit_owner_after_closure_required')).toMatchObject({ value: true, is_set: true });
+    expect(cfg.items.find((i) => i.key === 'pmo.benefit_post_closure_review_months')).toMatchObject({ value: 24, is_set: false });
+  }, T);
+});
