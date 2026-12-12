@@ -52,6 +52,17 @@ describe('Contract lifecycle page', () => {
     expect(screen.getByTestId('cl-open-CL-1')).toHaveTextContent('CL-1');
   });
 
+  it('shows the disabled notice and asks for nothing while the setting is off', async () => {
+    await signIn('pm');
+    server.use(http.get(`${API_BASE}/settings/ui-features`, () => HttpResponse.json({
+      sections: { contract_lifecycle: { enabled: false } }, version: 1,
+    })));
+    renderApp(<Routed />, { route: '/contract-lifecycle' });
+    expect(await screen.findByTestId('cl-disabled')).toBeInTheDocument();
+    expect(screen.queryByTestId('cl-new')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('cl-summary')).not.toBeInTheDocument();
+  });
+
   it('opens the detail with the contractor, the amendment and the lifecycle actions', async () => {
     await signIn('pm');
     useMocks();

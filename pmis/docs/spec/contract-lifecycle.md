@@ -13,7 +13,8 @@ contract — no states, no amendments, no renewal, no closure. This item builds 
 The allowed moves are `pmo_contract_allowed_transition()` and are enforced twice: the API checks
 before the write (clean 422) and the `pmo_contract_transition_check` trigger refuses anything else at
 the database. `closed` and `terminated` are ends: nothing moves out of them, and a closed or terminated
-contract takes no further edits. A draft or awarded contract is edited directly; once active, a contract
+contract takes no further edits — renewal fields included, enforced by the API (422) and by the
+`pmo_contract_closed_guard` trigger. Awarding stamps `award_date` when none was given. A draft or awarded contract is edited directly; once active, a contract
 changes only through amendments (the API allows only the renewal fields to be edited in place).
 
 ## Tables (new, migration 9636)
@@ -29,6 +30,9 @@ changes only through amendments (the API allows only the renewal fields to be ed
   (`draft`, `approved`, `rejected`, `applied`), effective date, reason.
 - `pmo_contract_events` — the append-only history of the lifecycle (created, awarded, activated,
   suspended, resumed, amendment applied, renewal started/completed, expired, closed, terminated).
+  Append-only is enforced for the app role: its row-level-security policies are read and insert
+  only, and its update/delete privileges are revoked (the data reset still clears the history
+  with the contracts it belongs to).
 
 ## Triggers
 
@@ -39,7 +43,9 @@ changes only through amendments (the API allows only the renewal fields to be ed
 - `pmo_contract_amendment_apply` — applying an amendment moves its value delta and new end date onto
   the contract, advances `current_amendment_no`, and records the event. It fires once per amendment
   (only on the move into `applied`), only while the contract is awarded, active or in renewal, only
-  forward in amendment order, and never below a zero value.
+  forward in amendment order, and never below a zero value. A new end date before an explicit
+  renewal date is refused (the API answers a clean 422 first), and a `renewal` amendment must
+  extend the term.
 
 ## Links (read, never rebuilt)
 
@@ -61,13 +67,19 @@ changes only through amendments (the API allows only the renewal fields to be ed
 - Renewal is a workflow, not a state jump: `POST .../renewal/start` moves an active or expired
   contract to `renewal_pending`; `POST .../renewal/complete` writes a `renewal` amendment with the new
   end date (and an optional value change), applies it through the amendment trigger, and returns the
-  contract to `active`.
+  contract to `active`. The new end date must extend the term (after the current end date). With
+  more than one approval level, completing a renewal also needs the `approve` grant, because it
+  writes and applies the renewal amendment in one step; the approval authority is exercised, never
+  bypassed.
 
 ## API
 
 Module `contract_lifecycle` (view / create / edit / approve grants; region-scoped on the linked site,
-site-less contracts are global like the contractors register). All writes run in the request
-transaction; `PUT` takes `If-Match` on the row version.
+site-less contracts are global like the contractors register). The region scope binds writes too:
+creating a contract on a site, or moving one to a site, outside the caller's regions answers 403.
+The contractor name is shown (list and detail alike) only to callers who may view the contractors
+register. Malformed ids, paging and dates answer a clean 422, never a database error. All writes
+run in the request transaction; `PUT` takes `If-Match` on the row version.
 
 - `GET /contract-lifecycle` — list (state, site, contractor, search, expiring-only, limit/offset).
 - `GET /contract-lifecycle/summary` — counts by state, live totals by currency, expiring / expired /
@@ -88,7 +100,11 @@ Two sections, seeded and validated in place (same pattern as the contractor watc
 - `contract_lifecycle`: `enabled`, `expiry_warn_days` (30), `renewal_warn_days` (45),
   `critical_days` (14), `default_currency` (`LYD`), `amendment_approval_levels` (1),
   `require_reason` (true). With 1 approval level a draft amendment can be applied directly; with 2
-  or 3 it must be approved first. Edited in Settings > Screens > Contract lifecycle.
+  or 3 it must be approved first. While `enabled` is off, every lifecycle door answers 403
+  `module_forbidden` and the page shows the disabled notice and asks for nothing. Edited in
+  Settings > Screens > Contract lifecycle. Both sections are in the OpenAPI `UiFeatures` /
+  `UiFeaturesPatch` schemas (`UiContractLifecycle`, `UiPmo`, contract 0.15.9636) and the generated
+  `schema.d.ts`.
 - `pmo`: `type` — Supportive, Controlling, Directive or Strategic (default Controlling). The type is
   a setting only: it is returned with the summary and shown on the page, and no code path gates any
   feature or setting on it. Every feature and every setting stays available in every PMO type.
@@ -109,8 +125,6 @@ Two sections, seeded and validated in place (same pattern as the contractor watc
   generator is a follow-up.
 - The create form takes the site, contractor and advance ids as text copied from their screens; a
   picker for each link is a follow-up.
-- The OpenAPI `UiFeatures` schema and the generated `schema.d.ts` pick the two new ui.features
-  sections up on the next regeneration; the web uses local types and a contained cast until then.
 - The lifecycle is not part of the project data reset: its links are uuids with no foreign key, so a
   reset leaves them resolving to null instead of breaking. Adding the lifecycle to the reset is a
   follow-up owned by the data-reset workstream.

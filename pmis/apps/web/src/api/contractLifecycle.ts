@@ -4,10 +4,9 @@ import { useUiFeaturesSetting } from './uiFeatures';
 
 /**
  * PMO-12 (migration 9636): the contract lifecycle — draft -> award -> active -> amendments -> renewal -> closure.
- * The types here are local: the OpenAPI UiFeatures schema and the generated schema.d.ts pick the two new
- * ui.features sections (contract_lifecycle, pmo) up on the next regeneration, so the settings page reads and
- * writes them through the generic /settings/ui-features endpoint with a contained cast, and the lifecycle
- * endpoints are typed here instead of through components['schemas'].
+ * The two ui.features sections (contract_lifecycle, pmo) are in the OpenAPI UiFeatures schema and the
+ * generated schema.d.ts (contract 0.15.9636); the lifecycle endpoints are typed here instead of through
+ * components['schemas'].
  */
 
 export type PmoType = 'Supportive' | 'Controlling' | 'Directive' | 'Strategic';
@@ -35,15 +34,14 @@ export const CONTRACT_LIFECYCLE_SEED: ContractLifecycleSettings = {
 export const PMO_SEED: PmoSettings = { type: 'Controlling' };
 
 /** The contract lifecycle settings (Settings > Screens > Contract lifecycle), complete. The save goes through the
- *  generic /settings/ui-features endpoint like the Finance hub settings; the two new sections ride in the same
- *  sections object (see ContractLifecycleSettings, which casts them — the generated UiFeaturesPatch type catches
- *  up on the next regeneration). */
+ *  generic /settings/ui-features endpoint like the Finance hub settings; the two sections ride in the same
+ *  sections object. */
 export function useContractLifecycleSettings(): { lifecycle: ContractLifecycleSettings; pmo: PmoSettings; version: number } {
   const q = useUiFeaturesSetting();
-  const saved = (q.data?.sections ?? {}) as unknown as { contract_lifecycle?: Partial<ContractLifecycleSettings>; pmo?: Partial<PmoSettings> };
+  const saved = q.data?.sections;
   return {
-    lifecycle: { ...CONTRACT_LIFECYCLE_SEED, ...saved.contract_lifecycle },
-    pmo: { ...PMO_SEED, ...saved.pmo, type: PMO_TYPES.includes(saved.pmo?.type as PmoType) ? (saved.pmo!.type as PmoType) : PMO_SEED.type },
+    lifecycle: { ...CONTRACT_LIFECYCLE_SEED, ...saved?.contract_lifecycle },
+    pmo: { ...PMO_SEED, ...saved?.pmo, type: PMO_TYPES.includes(saved?.pmo?.type as PmoType) ? (saved!.pmo.type as PmoType) : PMO_SEED.type },
     version: q.data?.version ?? 0,
   };
 }

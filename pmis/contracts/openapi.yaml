@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9636
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9636 (2026-12-11, PMO-12): the contract lifecycle (migration 9636, mirror `db/sql/9636_pmo_contract_lifecycle.sql`). Additive. `ui.features` gains the sections `contract_lifecycle` (`UiContractLifecycle`: enabled, expiry and renewal warning days, the critical window, the default currency, the amendment approval levels, reason required; Settings > Screens > Contract lifecycle — while `enabled` is off every contract lifecycle door answers 403 `module_forbidden`) and `pmo` (`UiPmo`: the PMO type, Supportive, Controlling, Directive or Strategic, default Controlling — a setting only, it gates no feature and every feature and setting stays available in every type). A stored value without a section takes the seed.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -31151,6 +31152,22 @@ components:
         min_score: { type: integer, minimum: 0, maximum: 100, description: A company score below this is flagged (0 turns it off). }
         min_late_tasks: { type: integer, minimum: 0, maximum: 1000, description: Late tasks at or above this are flagged (0 turns it off). }
         show_ok: { type: boolean, description: Also list companies with no flag. }
+    UiContractLifecycle:
+      type: object
+      description: '0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice.'
+      properties:
+        enabled: { type: boolean, description: The contract lifecycle module switch (default true). }
+        expiry_warn_days: { type: integer, minimum: 1, maximum: 365, description: A live contract ending within this many days warns about expiry (default 30). }
+        renewal_warn_days: { type: integer, minimum: 1, maximum: 365, description: A live contract whose renewal date is within this many days warns about renewal (default 45). }
+        critical_days: { type: integer, minimum: 0, maximum: 90, description: An expiry within this many days is critical (default 14). }
+        default_currency: { type: string, pattern: '^[A-Z]{3}$', description: The currency a new contract takes when none is given (default LYD). }
+        amendment_approval_levels: { type: integer, minimum: 1, maximum: 3, description: 'With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1).' }
+        require_reason: { type: boolean, description: A lifecycle move, a renewal start and a renewal completion need a reason (default true). }
+    UiPmo:
+      type: object
+      description: '0.15.9636 (PMO-12): the PMO type (Settings > Screens > Contract lifecycle). A setting only: it gates no feature, and every feature and every setting stays available in every type.'
+      properties:
+        type: { type: string, enum: [Supportive, Controlling, Directive, Strategic], description: The PMO type (default Controlling). }
     UiCpm:
       type: object
       description: '0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface).'
@@ -36351,7 +36368,7 @@ components:
     UiFeatures:
       type: object
       description: '0.15.185. The sections of the interface features setting; every section is complete.'
-      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch]
+      required: [avatars, new_badge, inbox, panel, data_hub, row_quick, dash_number_format, field_pwa, field_registers, map, unsaved_guard, finance_hub, polling, records, charts, my_day, field_first, triage, cpm, contractor_watch, contract_lifecycle, pmo]
       properties:
         avatars: { $ref: '#/components/schemas/UiAvatars' }
         new_badge: { $ref: '#/components/schemas/UiNewBadge' }
@@ -36381,6 +36398,8 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
+        pmo: { $ref: '#/components/schemas/UiPmo' }
     UiFeaturesPatch:
       type: object
       additionalProperties: false
@@ -36413,6 +36432,8 @@ components:
         contractor_watch: { $ref: '#/components/schemas/UiContractorWatch' }
         cpm: { $ref: '#/components/schemas/UiCpm' }
         field_first: { $ref: '#/components/schemas/UiFieldFirst' }
+        contract_lifecycle: { $ref: '#/components/schemas/UiContractLifecycle' }
+        pmo: { $ref: '#/components/schemas/UiPmo' }
     UiFeaturesSetting:
       type: object
       required: [sections, version]

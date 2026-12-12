@@ -237,6 +237,7 @@
   "cl": {
     "title": "Contract lifecycle",
     "note": "Contracts from draft to award, active, amendments, renewal and closure.",
+    "disabled": "The contract lifecycle is disabled in Settings > Screens > Contract lifecycle.",
     "pmo_type": "PMO type: {{type}}",
     "new": "New contract",
     "total": "Contracts",

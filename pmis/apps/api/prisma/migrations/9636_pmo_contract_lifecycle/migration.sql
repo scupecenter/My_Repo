@@ -1,6 +1,6 @@
 -- 9636_pmo_contract_lifecycle: the contract lifecycle (PMO-12, Phase 4): draft -> award -> active -> amendments -> renewal -> closure.
 -- Mirror: db/sql/9636_pmo_contract_lifecycle.sql (kept identical).
--- Additive only: one enum, three new tables, one view, five functions, three triggers, one nav row and two ui.features sections
+-- Additive only: one enum, three new tables, one view, six functions, four triggers, one nav row and two ui.features sections
 -- (contract_lifecycle, pmo). No existing table, function, grant or permission changes, except the in-place, idempotent seed/validate
 -- patch for the two new ui.features sections (same pattern as 8905).
 -- Rollout: applies to the contract lifecycle only. The lifecycle READS the contractors register (company records, latest version),
@@ -152,9 +152,11 @@ DECLARE
   c_state pmo_contract_state;
   c_no int;
   c_value numeric(19, 2);
+  c_end date;
+  c_renewal date;
 BEGIN
   IF TG_OP = 'UPDATE' AND OLD.status = 'applied' THEN RETURN NEW; END IF;
-  SELECT state, current_amendment_no, contract_value INTO c_state, c_no, c_value
+  SELECT state, current_amendment_no, contract_value, end_date, renewal_due_date INTO c_state, c_no, c_value, c_end, c_renewal
     FROM pmo_contracts WHERE id = NEW.contract_id FOR UPDATE;
   IF c_state IS NULL THEN RAISE EXCEPTION 'pmo_contract_amendment_apply: contract % is gone', NEW.contract_id; END IF;
   IF c_state NOT IN ('awarded', 'active', 'renewal_pending') THEN
@@ -165,6 +167,13 @@ BEGIN
   END IF;
   IF c_value + NEW.value_delta < 0 THEN
     RAISE EXCEPTION 'pmo_contract_amendment_apply: amendment % would take the contract value below zero', NEW.amendment_no;
+  END IF;
+  IF NEW.new_end_date IS NOT NULL AND c_renewal IS NOT NULL AND NEW.new_end_date < c_renewal
+     AND c_renewal IS DISTINCT FROM c_end THEN
+    RAISE EXCEPTION 'pmo_contract_amendment_apply: amendment % ends % before the renewal date %', NEW.amendment_no, NEW.new_end_date, c_renewal;
+  END IF;
+  IF NEW.amendment_type = 'renewal' AND NEW.new_end_date IS NOT NULL AND c_end IS NOT NULL AND NEW.new_end_date <= c_end THEN
+    RAISE EXCEPTION 'pmo_contract_amendment_apply: a renewal extends the term (% is not after %)', NEW.new_end_date, c_end;
   END IF;
   UPDATE pmo_contracts
      SET contract_value = contract_value + NEW.value_delta,
@@ -179,6 +188,16 @@ BEGIN
 END;
 $$ LANGUAGE plpgsql;
 
+-- Closed and terminated are ends in the data too: no further edits of any field, renewal fields included.
+CREATE OR REPLACE FUNCTION pmo_contract_closed_guard() RETURNS trigger AS $$
+BEGIN
+  IF OLD.state IN ('closed', 'terminated') THEN
+    RAISE EXCEPTION 'pmo_contract_closed_guard: contract % is % and takes no further edits', OLD.contract_ref, OLD.state;
+  END IF;
+  RETURN NEW;
+END;
+$$ LANGUAGE plpgsql;
+
 DROP TRIGGER IF EXISTS pmo_contract_transition_tg ON pmo_contracts;
 CREATE TRIGGER pmo_contract_transition_tg
   BEFORE UPDATE OF state ON pmo_contracts FOR EACH ROW EXECUTE FUNCTION pmo_contract_transition_check();
@@ -188,6 +207,9 @@ CREATE TRIGGER pmo_contract_touch_tg
 DROP TRIGGER IF EXISTS pmo_contract_renewal_due_tg ON pmo_contracts;
 CREATE TRIGGER pmo_contract_renewal_due_tg
   BEFORE INSERT OR UPDATE OF end_date, renewal_due_date ON pmo_contracts FOR EACH ROW EXECUTE FUNCTION pmo_contract_renewal_due_default();
+DROP TRIGGER IF EXISTS pmo_contract_closed_guard_tg ON pmo_contracts;
+CREATE TRIGGER pmo_contract_closed_guard_tg
+  BEFORE UPDATE ON pmo_contracts FOR EACH ROW EXECUTE FUNCTION pmo_contract_closed_guard();
 DROP TRIGGER IF EXISTS pmo_contract_amendment_apply_tg ON pmo_contract_amendments;
 CREATE TRIGGER pmo_contract_amendment_apply_tg
   AFTER INSERT OR UPDATE OF status ON pmo_contract_amendments FOR EACH ROW
@@ -320,8 +342,14 @@ ALTER TABLE public.pmo_contract_amendments FORCE ROW LEVEL SECURITY;
 CREATE POLICY pmo_contract_amendments_app ON public.pmo_contract_amendments FOR ALL TO sham_app USING (true) WITH CHECK (true);
 ALTER TABLE public.pmo_contract_events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.pmo_contract_events FORCE ROW LEVEL SECURITY;
-CREATE POLICY pmo_contract_events_app ON public.pmo_contract_events FOR ALL TO sham_app USING (true) WITH CHECK (true);
-GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events TO pmis_definer;
+-- The events history is append-only for the app role: read and insert policies only, no update or delete
+-- policy, and the update/delete privileges are revoked. The data reset (pmis_reset_owner, below) still
+-- clears the history with the contracts it belongs to.
+CREATE POLICY pmo_contract_events_app_select ON public.pmo_contract_events FOR SELECT TO sham_app USING (true);
+CREATE POLICY pmo_contract_events_app_insert ON public.pmo_contract_events FOR INSERT TO sham_app WITH CHECK (true);
+REVOKE UPDATE, DELETE ON public.pmo_contract_events FROM sham_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.pmo_contracts, public.pmo_contract_amendments TO pmis_definer;
+GRANT SELECT, INSERT ON public.pmo_contract_events TO pmis_definer;
 GRANT SELECT, DELETE ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events TO pmis_reset_owner;
 REVOKE ALL ON public.pmo_contracts, public.pmo_contract_amendments, public.pmo_contract_events FROM pmis_app;
 

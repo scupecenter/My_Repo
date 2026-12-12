@@ -20850,6 +20850,31 @@ export interface components {
             /** @description Also list companies with no flag. */
             show_ok?: boolean;
         };
+        /** @description 0.15.9636 (PMO-12): the contract lifecycle (Settings > Screens > Contract lifecycle). While enabled is off, every contract lifecycle door answers 403 module_forbidden and the page shows the disabled notice. */
+        UiContractLifecycle: {
+            /** @description The contract lifecycle module switch (default true). */
+            enabled?: boolean;
+            /** @description A live contract ending within this many days warns about expiry (default 30). */
+            expiry_warn_days?: number;
+            /** @description A live contract whose renewal date is within this many days warns about renewal (default 45). */
+            renewal_warn_days?: number;
+            /** @description An expiry within this many days is critical (default 14). */
+            critical_days?: number;
+            /** @description The currency a new contract takes when none is given (default LYD). */
+            default_currency?: string;
+            /** @description With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first, and completing a renewal then also needs the approve grant (default 1). */
+            amendment_approval_levels?: number;
+            /** @description A lifecycle move, a renewal start and a renewal completion need a reason (default true). */
+            require_reason?: boolean;
+        };
+        /** @description 0.15.9636 (PMO-12): the PMO type (Settings > Screens > Contract lifecycle). A setting only: it gates no feature, and every feature and every setting stays available in every type. */
+        UiPmo: {
+            /**
+             * @description The PMO type (default Controlling).
+             * @enum {string}
+             */
+            type?: "Supportive" | "Controlling" | "Directive" | "Strategic";
+        };
         /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
         UiCpm: {
             /** @description Compute float and mark near critical stages (default true). */
@@ -26207,6 +26232,8 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            contract_lifecycle: components["schemas"]["UiContractLifecycle"];
+            pmo: components["schemas"]["UiPmo"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -26237,6 +26264,8 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            contract_lifecycle?: components["schemas"]["UiContractLifecycle"];
+            pmo?: components["schemas"]["UiPmo"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];

@@ -32,10 +32,9 @@ export function ContractLifecycleSettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="cl-settings-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
-  const extra = q.data.sections as unknown as { contract_lifecycle?: Partial<ContractLifecycleSettings>; pmo?: Partial<PmoSettings> };
   const base: { lifecycle: ContractLifecycleSettings; pmo: PmoSettings } = {
-    lifecycle: { ...CONTRACT_LIFECYCLE_SEED, ...extra.contract_lifecycle },
-    pmo: { ...PMO_SEED, ...extra.pmo, type: PMO_TYPES.includes(extra.pmo?.type as PmoSettings['type']) ? extra.pmo!.type as PmoSettings['type'] : PMO_SEED.type },
+    lifecycle: { ...CONTRACT_LIFECYCLE_SEED, ...saved.contract_lifecycle },
+    pmo: { ...PMO_SEED, ...saved.pmo, type: PMO_TYPES.includes(saved.pmo?.type as PmoSettings['type']) ? saved.pmo!.type as PmoSettings['type'] : PMO_SEED.type },
   };
   const v = f ?? base;
   const setNum = (key: 'expiry_warn_days' | 'renewal_warn_days' | 'critical_days', raw: string) =>
@@ -43,7 +42,7 @@ export function ContractLifecycleSettings() {
   const bad = (key: 'expiry_warn_days' | 'renewal_warn_days', n: number) => !Number.isInteger(n) || n < 1 || n > 365;
   const badCritical = !Number.isInteger(v.lifecycle.critical_days) || v.lifecycle.critical_days < 0 || v.lifecycle.critical_days > 90;
   const badCurrency = !/^[A-Z]{3}$/.test(v.lifecycle.default_currency);
-  const sections = { ...UI_FEATURES_SEED, ...saved, contract_lifecycle: v.lifecycle, pmo: v.pmo } as unknown as UiFeaturesPatch;
+  const sections: UiFeaturesPatch = { ...UI_FEATURES_SEED, ...saved, contract_lifecycle: v.lifecycle, pmo: v.pmo };
   return (
     <div className="space-y-4" data-testid="page-cl-settings">
       <section className="card space-y-3 p-4">

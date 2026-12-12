@@ -8,7 +8,7 @@ import {
   CONTRACT_STATES, type AmendmentBody, type ContractCreateBody, type ContractState,
   useAddAmendment, useApplyAmendment, useApproveAmendment, useCompleteRenewal, useContractLifecycleDetail,
   useContractLifecycleExpiry, useContractLifecycleList, useContractLifecycleSummary, useCreateContract,
-  useRejectAmendment, useStartRenewal, useTransitionContract,
+  useContractLifecycleSettings, useRejectAmendment, useStartRenewal, useTransitionContract,
 } from '@/api/contractLifecycle';
 
 const EMPTY_CREATE: ContractCreateBody = {
@@ -37,10 +37,13 @@ export function ContractLifecycle() {
   const [amend, setAmend] = useState<AmendmentBody>(EMPTY_AMEND);
   const [renewal, setRenewal] = useState({ new_end_date: '', value_delta: '', reason: '' });
 
-  const summary = useContractLifecycleSummary();
-  const expiry = useContractLifecycleExpiry();
-  const list = useContractLifecycleList({ state: state || undefined, search: search || undefined, expiring, limit: 50 });
-  const detail = useContractLifecycleDetail(selectedId);
+  // The enabled setting gates the page as it gates the API: off shows the notice and asks for nothing.
+  const settings = useContractLifecycleSettings();
+  const enabled = settings.lifecycle.enabled;
+  const summary = useContractLifecycleSummary(enabled);
+  const expiry = useContractLifecycleExpiry(enabled);
+  const list = useContractLifecycleList({ state: state || undefined, search: search || undefined, expiring, limit: 50 }, enabled);
+  const detail = useContractLifecycleDetail(selectedId, enabled);
   const doCreate = useCreateContract();
   const doTransition = useTransitionContract();
   const doAddAmend = useAddAmendment();
@@ -99,10 +102,12 @@ export function ContractLifecycle() {
           <p className="text-sm text-mute">{t('cl.note')}</p>
           {summary.data && <p className="text-xs text-mute">{t('cl.pmo_type', { type: summary.data.pmo_type })}</p>}
         </div>
-        <button className="btn btn-accent" data-testid="cl-new" onClick={() => setShowCreate((v) => !v)}>{t('cl.new')}</button>
+        {enabled && <button className="btn btn-accent" data-testid="cl-new" onClick={() => setShowCreate((v) => !v)}>{t('cl.new')}</button>}
       </div>
 
-      {summary.isError || expiry.isError || list.isError ? (
+      {!enabled ? (
+        <p className="card p-4 text-mute" data-testid="cl-disabled">{t('cl.disabled')}</p>
+      ) : summary.isError || expiry.isError || list.isError ? (
         <p role="alert" className="card p-4 text-lateInk">{errText(summary.error ?? expiry.error ?? list.error, t)}</p>
       ) : !summary.data || !list.data ? (
         <QueryFallback queries={[summary, list]} />
