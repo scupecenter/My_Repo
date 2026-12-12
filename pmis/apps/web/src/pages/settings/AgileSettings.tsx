@@ -2,7 +2,7 @@ import { CalendarRange } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAgileSettings, useSetAgileSettings } from '@/api/agile';
+import { useAgileHybridSettings, useAgileSettings, useSetAgileHybridSettings, useSetAgileSettings } from '@/api/agile';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -15,6 +15,95 @@ type Draft = { enabled: boolean; default_length_days: number; max_length_days: n
  * Settings > Workflow > Sprints (FT-28/29/30; migration 4285, contract 0.15.4285). On by default. Whether sprints can be planned, the default and the longest
  * length, whether items can join an active sprint, and how many completed sprints velocity covers. A System Admin saves with a reason and a step-up (audited).
  */
+
+/** Hybrid delivery modes (9926): waterfall, agile or hybrid per portfolio, programme, project or team. Off by default. */
+function HybridSettingsCard() {
+  const { t } = useTranslation();
+  const q = useAgileHybridSettings();
+  const save = useSetAgileHybridSettings();
+  if (!q.data) return null;
+  const st = q.data.settings;
+  const modes = ['waterfall', 'agile', 'hybrid'] as const;
+  const cadences = ['weekly', 'biweekly', 'monthly', 'quarterly'] as const;
+  return (
+    <form
+      className="card space-y-4 p-4"
+      data-testid="agile-hybrid-settings"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const fd = new FormData(e.currentTarget);
+        const v: Record<string, string> = {};
+        for (const [k, val] of fd.entries()) v[k] = String(val);
+        let mapping: { gate_code: string; sprint_cadence: string }[] = [];
+        try { mapping = JSON.parse(v.hybrid_gate_sprint_mapping || '[]') as typeof mapping; } catch { mapping = st.hybrid_gate_sprint_mapping; }
+        save.mutate({
+          settings: {
+            enabled: 'enabled' in v,
+            default_mode: v.default_mode || 'hybrid',
+            modes: modes.filter((m) => `mode_${m}` in v),
+            cadences: cadences.filter((c) => `cadence_${c}` in v),
+            require_gate_review: 'require_gate_review' in v,
+            allow_mode_change: 'allow_mode_change' in v,
+            hybrid_gate_sprint_mapping: mapping,
+          },
+          reason: v.reason,
+          version: q.data.version,
+        });
+      }}
+    >
+      <div>
+        <h2 className="font-bold">{t('agileSettings.hybrid_title')}</h2>
+        <p className="text-sm text-mute">{t('agileSettings.hybrid_note')}</p>
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="enabled" className="mt-1" defaultChecked={st.enabled} data-testid="agile-hybrid-enabled" />
+        <span className="font-semibold">{t('agileSettings.hybrid_enabled')}</span>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-semibold">{t('agileSettings.hybrid_default_mode')}</span>
+        <select name="default_mode" className="input w-48" defaultValue={st.default_mode} data-testid="agile-hybrid-default-mode">
+          {modes.map((m) => <option key={m} value={m}>{t(`agileSettings.hybrid_mode_${m}`)}</option>)}
+        </select>
+      </label>
+      <div className="flex flex-wrap gap-4">
+        {modes.map((m) => (
+          <label key={m} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name={`mode_${m}`} defaultChecked={st.modes.includes(m)} data-testid={`agile-hybrid-mode-${m}`} />
+            {t(`agileSettings.hybrid_mode_${m}`)}
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-4">
+        {cadences.map((c) => (
+          <label key={c} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name={`cadence_${c}`} defaultChecked={st.cadences.includes(c)} data-testid={`agile-hybrid-cadence-${c}`} />
+            {t(`agileSettings.hybrid_cadence_${c}`)}
+          </label>
+        ))}
+      </div>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="require_gate_review" className="mt-1" defaultChecked={st.require_gate_review} data-testid="agile-hybrid-gate-review" />
+        <span className="font-semibold">{t('agileSettings.hybrid_gate_review')}</span>
+      </label>
+      <label className="flex items-start gap-2 text-sm">
+        <input type="checkbox" name="allow_mode_change" className="mt-1" defaultChecked={st.allow_mode_change} data-testid="agile-hybrid-allow-change" />
+        <span className="font-semibold">{t('agileSettings.hybrid_allow_change')}</span>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-semibold">{t('agileSettings.hybrid_mapping')}</span>
+        <textarea name="hybrid_gate_sprint_mapping" className="input" dir="ltr" rows={3}
+          defaultValue={JSON.stringify(st.hybrid_gate_sprint_mapping)} data-testid="agile-hybrid-mapping" />
+        <span className="text-xs text-mute">{t('agileSettings.hybrid_mapping_note')}</span>
+      </label>
+      <label className="flex flex-col gap-1 text-sm">
+        <span className="font-semibold">{t('agileSettings.hybrid_reason')}</span>
+        <input name="reason" required minLength={3} maxLength={500} className="input" data-testid="agile-hybrid-reason" />
+      </label>
+      <button type="submit" className="btn btn-accent" data-testid="agile-hybrid-save">{t('common.save')}</button>
+    </form>
+  );
+}
+
 export function AgileSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -37,6 +126,7 @@ export function AgileSettings() {
     </label>
   );
   return (
+    <div className="space-y-4">
     <section className="card space-y-4 p-4" data-testid="page-agile-settings">
       <div>
         <h2 className="flex items-center gap-2 font-bold"><CalendarRange size={16} aria-hidden />{t('agileSettings.title')}</h2>
@@ -71,5 +161,7 @@ export function AgileSettings() {
         </FormDialog>
       )}
     </section>
+    <HybridSettingsCard />
+    </div>
   );
 }

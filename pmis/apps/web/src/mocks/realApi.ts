@@ -1033,6 +1033,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/agile/sprints/:id/report'],
   ['get', '/agile/sprints/:id/series'],
   ['get', '/agile/velocity'],
+  ['get', '/agile/hybrid/settings'],
+  ['put', '/agile/hybrid/settings'],
   ['get', '/settings/agile'],
   ['put', '/settings/agile'],
   // Contract 0.15.34 (P1 of the 2026-11-17 audit; apps/api: exports): the Master-format export (parts, start, the caller's exports, download).

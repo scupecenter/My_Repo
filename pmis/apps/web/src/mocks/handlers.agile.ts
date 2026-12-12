@@ -33,6 +33,8 @@ const itemJson = (i: Item) => {
 const live = (id: string) => items.filter((i) => i.sprint_id === id && !i.removed);
 
 export const agileHandlers = [
+  http.get(`${B}/agile/hybrid/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, default_mode: 'hybrid', modes: ['waterfall', 'agile', 'hybrid'], cadences: ['weekly', 'biweekly', 'monthly', 'quarterly'], require_gate_review: true, allow_mode_change: true, hybrid_gate_sprint_mapping: [] }, version: 1, updated_at: null }); }),
+  http.put(`${B}/agile/hybrid/settings`, async ({ request }) => { const g = guard(); if (g) return g; if (!isAdmin()) return problem(403, 'action_forbidden', 'Administrators only'); const b = await request.json() as { settings?: object; reason?: string; version?: number }; if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
   http.get(`${B}/settings/agile`, () => { const g = guard(); if (g) return g; const j = { ...agileCfg, can_edit: isAdmin() }; return HttpResponse.json(j, { headers: { ETag: `"${j.version}"` } }); }),
   http.put(`${B}/settings/agile`, async ({ request }) => {
     const g = guard(); if (g) return g;

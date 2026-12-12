@@ -84,3 +84,20 @@ export const useRemoveSprintItem = () => {
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['agile'] }); },
   });
 };
+
+/** Hybrid delivery settings (9926): explicit waterfall/agile/hybrid mode per scope. Off by default. */
+export interface AgileHybridSettings {
+  enabled: boolean; default_mode: string; modes: string[]; cadences: string[];
+  require_gate_review: boolean; allow_mode_change: boolean;
+  hybrid_gate_sprint_mapping: { gate_code: string; sprint_cadence: string }[];
+}
+export interface AgileHybridSettingsState { settings: AgileHybridSettings; version: number; updated_at: string | null }
+export const useAgileHybridSettings = () =>
+  useQuery({ queryKey: ['agile-hybrid-settings'], queryFn: () => api.get<AgileHybridSettingsState>('/agile/hybrid/settings') });
+export const useSetAgileHybridSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<AgileHybridSettingsState, ApiError, { settings: AgileHybridSettings; reason: string; version?: number }>({
+    mutationFn: (body) => api.put('/agile/hybrid/settings', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['agile-hybrid-settings'] }); },
+  });
+};
