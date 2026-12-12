@@ -1,8 +1,8 @@
 import { z } from "zod";
 
-/** POST /settings/registry and PUT /settings/registry/{key} bodies (contract 0.15.9639, audit P17). The database checks the key, group, kind, screen and owner door again. */
+/** POST /settings/registry and PUT /settings/registry/{key} bodies (contract 0.15.9639, audit P17). The database checks the key, group, kind, screen and owner door again. A key starts lowercase; a later segment may be uppercase (forms.blank_rows.DN, 10183). */
 
-const keySchema = z.string().regex(/^[a-z][a-z0-9._-]*$/).max(128);
+const keySchema = z.string().regex(/^[a-z][A-Za-z0-9._-]*$/).max(128);
 const ownerDoorSchema = z.string().regex(/^[a-z][a-z0-9_]*$/).max(128);
 const screenSchema = z.union([z.literal("no screen"), z.string().regex(/^\/[a-z0-9/_-]+$/).max(128)]);
 const descriptionSchema = z.string().max(500);
