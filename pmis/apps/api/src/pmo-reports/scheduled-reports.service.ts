@@ -89,7 +89,8 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
     const u = parse(z.string().uuid(), id);
     const item = ((await this.list()).items as ScheduleRow[]).find((i) => i.id === u);
     if (!item) throw problems.notFound('Schedule');
-    const run = await this.runOne(auth.user.id, item, new Date(item.next_due_at));
+    // a manual run is its own instant: keying it by the next due instant would replay the same run on every press
+    const run = await this.runOne(auth.user.id, item, new Date());
     await this.markQuiet(item.id, run.id, run.status === 'failed' ? (run.error ?? 'failed') : null);
     return run;
   }
