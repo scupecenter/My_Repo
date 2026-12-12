@@ -582,6 +582,8 @@
     "invoices": "Invoices",
     "deliverables": "Deliverables",
     "tools_equipment": "Tools & Equipment",
+    "sms_connectors": "SMS Connectors",
+    "calendar_connectors": "Calendar Connectors",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
     "tenders": "Bids & Tenders",

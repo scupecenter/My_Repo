@@ -582,6 +582,8 @@
     "invoices": "الفواتير",
     "deliverables": "المخرجات",
     "tools_equipment": "الأدوات والمعدات",
+    "sms_connectors": "موصلات الرسائل النصية",
+    "calendar_connectors": "موصلات التقويم",
     "contract_boq": "كميات العقد (BOQ)",
     "warranty_dlp": "متابعة الضمان وفترة العيوب",
     "tenders": "العطاءات والمناقصات",
