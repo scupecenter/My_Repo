@@ -3809,6 +3809,8 @@ export const settingsHandlers = [
     x.status = next as PmoScenarioRow['status'];
     return HttpResponse.json(x);
   }),
+  http.get(`${B}/pmo-baseline/evm/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ settings: { enabled: false, currency: 'USD', variance_threshold_pct: 10, variance_threshold_amount: 0, require_variance_narrative: true, eac_method: 'cpi_spi', forecast_methods: ['cpi', 'cpi_spi', 'budget_rate', 'bottom_up'] }, version: 1, updated_at: null }); }),
+  http.post(`${B}/pmo-baseline/evm/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g; const b = await body<{ settings?: object; reason?: string; version?: number }>(request); if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required'); return HttpResponse.json({ settings: b.settings, version: (b.version ?? 1) + 1, updated_at: new Date().toISOString() }); }),
   http.get(`${B}/pmo-baseline/counters`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pbCounters()); }),
   http.post(`${B}/pmo-baseline/rollup`, async ({ request }) => {
     const g = guard(); if (g) return g;

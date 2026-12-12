@@ -643,6 +643,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo-baseline/scenarios'],
   ['post', '/pmo-baseline/scenarios/:id/links'],
   ['post', '/pmo-baseline/scenarios/:id/status'],
+  ['get', '/pmo-baseline/evm/settings'],
+  ['post', '/pmo-baseline/evm/settings'],
   ['get', '/pmo-baseline/counters'],
   ['post', '/pmo-baseline/rollup'],
   ['get', '/settings/schedules'],

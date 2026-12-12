@@ -168,3 +168,16 @@ export const usePmoBaselineRollup = () =>
   usePmoBaselineMutation<PmoBaselineRollup, PmoBaselineRollupInput>((body) =>
     api.post("/pmo-baseline/rollup", { body }),
   );
+
+/** EVM control-account settings (9923): variance thresholds and the forecast method. Off by default. */
+export interface PmoEvmSettings {
+  enabled: boolean; currency: string; variance_threshold_pct: number; variance_threshold_amount: number;
+  require_variance_narrative: boolean; eac_method: string; forecast_methods: string[];
+}
+export interface PmoEvmSettingsState { settings: PmoEvmSettings; version: number; updated_at: string | null }
+export const usePmoEvmSettings = () =>
+  useQuery({ queryKey: [KEY, "evm-settings"], queryFn: () => api.get<PmoEvmSettingsState>("/pmo-baseline/evm/settings") });
+export const useSavePmoEvmSettings = () =>
+  usePmoBaselineMutation<PmoEvmSettingsState, { settings: PmoEvmSettings; reason: string; version?: number }>((body) =>
+    api.post("/pmo-baseline/evm/settings", { body }),
+  );

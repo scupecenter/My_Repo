@@ -698,7 +698,20 @@
       "source_funding": "Funding",
       "source_capacity": "Capacity",
       "source_schedule": "Schedule",
-      "source_simulation": "Simulation"
+      "source_simulation": "Simulation",
+      "evm_settings_title": "EVM control accounts",
+      "evm_settings_note": "Control accounts with period planned/earned/actual values and variance analysis (CV/SV, CPI/SPI, EAC/ETC/VAC, TCPI). Off by default; the admin only chooses, activates and adds data.",
+      "evm_enabled": "Enable EVM control accounts",
+      "evm_currency": "Currency",
+      "evm_threshold_pct": "Variance threshold %",
+      "evm_threshold_amount": "Variance threshold amount",
+      "evm_eac_method": "Estimate-at-completion method",
+      "evm_require_narrative": "Require a variance narrative and corrective action beyond the threshold",
+      "evm_save": "Save",
+      "evm_method_cpi": "CPI",
+      "evm_method_cpi_spi": "CPI x SPI",
+      "evm_method_budget_rate": "Budget rate",
+      "evm_method_bottom_up": "Bottom-up"
     },
   "toast": {
     "done": "Done",

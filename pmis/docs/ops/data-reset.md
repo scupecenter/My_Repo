@@ -571,6 +571,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_evm_control_accounts | Deleted with the sites part | The EVM control accounts (9923). |
+| pmo_evm_periods | Deleted with the sites part | The EVM periods per control account (9923). |
 | pmo_baseline_costs | Planned costs per baseline version, site and currency; deleted with the sites part. |
 | pmo_baseline_cost_matches | Matched actual costs per baseline version, site and currency; deleted with the sites part. |
 | pmo_scenarios | The shared scenario identities; deleted with the sites part. |

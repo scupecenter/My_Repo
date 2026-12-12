@@ -79,7 +79,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE cur jsonb; nxt jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN (SELECT jsonb_object_keys('{"enabled": false, "currency": "USD", "variance_threshold_pct": 10, "variance_threshold_amount": 0, "require_variance_narrative": true, "eac_method": "cpi_spi", "forecast_methods": ["cpi", "cpi_spi", "budget_rate", "bottom_up"]}'::jsonb)))
@@ -171,7 +171,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE actor uuid := public.app_actor(); st jsonb := public.pmo_evm_settings(); nid uuid; ver int; acct uuid;
 BEGIN
   PERFORM public.pmo_evm_gate();
-  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_kind = 'control_account' THEN
     INSERT INTO public.pmo_evm_control_accounts (code, name_en, name_ar, scope_ref, wbs_code, obs_code, cbs_code,
@@ -246,6 +246,35 @@ BEGIN
   END IF;
 END $$;
 
+
+-- Data reset coverage (0152): the new tables are classified delete/sites in data_reset_plan()
+-- and placed in the delete order of data_reset_core() (children before parents, before the sites).
+-- Both patches are idempotent: a table already classified is left alone.
+DO $$
+DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_evm_periods''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the baseline_entries anchor was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ', (''pmo_evm_periods'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_evm_control_accounts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    hit := hit + 1;
+    IF position('''pmo_evm_periods''' IN def) = 0 THEN
+    IF position('''baseline_entries''' IN def) > 0 THEN
+      EXECUTE replace(def, '''baseline_entries''', '''pmo_evm_periods'', ''pmo_evm_control_accounts'', ''baseline_entries''');
+    ELSE
+      RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found';
+    END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
+END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_evm_control_accounts_applied', 'workflow', NULL, jsonb_build_object('migration', 9923, 'note', 'EVM control accounts and variance analysis with EAC/ETC/VAC/TCPI, off by default.'),

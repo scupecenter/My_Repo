@@ -16,6 +16,8 @@ import {
   usePmoBaselineStatus,
   usePmoBaselineVersions,
   usePmoEvmAvailability,
+  usePmoEvmSettings,
+  useSavePmoEvmSettings,
   usePmoEvmStatus,
   usePmoFinancialPeriods,
   usePmoScenarios,
@@ -51,6 +53,77 @@ function formValues(e: React.FormEvent<HTMLFormElement>) {
   const out: Record<string, string> = {};
   for (const [k, v] of fd.entries()) out[k] = String(v);
   return { values: out, form: e.currentTarget };
+}
+
+
+function EvmSettingsCard() {
+  const { t } = useTranslation();
+  const q = usePmoEvmSettings();
+  const save = useSavePmoEvmSettings();
+  if (!q.data) return null;
+  const st = q.data.settings;
+  const methods = ["cpi", "cpi_spi", "budget_rate", "bottom_up"] as const;
+  return (
+    <form
+      className="space-y-3 rounded-md border border-line p-3"
+      data-testid="pmo-evm-settings"
+      onSubmit={(e) => {
+        const { values, form } = formValues(e);
+        save.mutate({
+          settings: {
+            enabled: "enabled" in values,
+            currency: (values.currency || "USD").toUpperCase(),
+            variance_threshold_pct: Number(values.variance_threshold_pct || 0),
+            variance_threshold_amount: Number(values.variance_threshold_amount || 0),
+            require_variance_narrative: "require_variance_narrative" in values,
+            eac_method: values.eac_method || "cpi_spi",
+            forecast_methods: methods.filter((m) => `fm_${m}` in values),
+          },
+          reason: values.reason,
+          version: q.data.version,
+        }, { onSuccess: () => form.reset() });
+      }}
+    >
+      <h3 className="font-semibold">{t("pmoBaseline.evm_settings_title")}</h3>
+      <p className="text-sm text-mute">{t("pmoBaseline.evm_settings_note")}</p>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="enabled" defaultChecked={st.enabled} data-testid="pmo-evm-enabled" />
+        {t("pmoBaseline.evm_enabled")}
+      </label>
+      <div className="grid gap-3 sm:grid-cols-2">
+        <label className={labelCls}>{t("pmoBaseline.evm_currency")}
+          <input name="currency" defaultValue={st.currency} maxLength={3} className={inputCls} dir="ltr" data-testid="pmo-evm-currency" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.evm_threshold_pct")}
+          <input type="number" name="variance_threshold_pct" defaultValue={st.variance_threshold_pct} step="any" min={0} className={inputCls} data-testid="pmo-evm-threshold-pct" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.evm_threshold_amount")}
+          <input type="number" name="variance_threshold_amount" defaultValue={st.variance_threshold_amount} step="any" min={0} className={inputCls} data-testid="pmo-evm-threshold-amount" />
+        </label>
+        <label className={labelCls}>{t("pmoBaseline.evm_eac_method")}
+          <select name="eac_method" defaultValue={st.eac_method} className={inputCls} data-testid="pmo-evm-eac-method">
+            {methods.map((m) => <option key={m} value={m}>{t(`pmoBaseline.evm_method_${m}`)}</option>)}
+          </select>
+        </label>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        {methods.map((m) => (
+          <label key={m} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" name={`fm_${m}`} defaultChecked={st.forecast_methods.includes(m)} data-testid={`pmo-evm-fm-${m}`} />
+            {t(`pmoBaseline.evm_method_${m}`)}
+          </label>
+        ))}
+      </div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" name="require_variance_narrative" defaultChecked={st.require_variance_narrative} data-testid="pmo-evm-require-narrative" />
+        {t("pmoBaseline.evm_require_narrative")}
+      </label>
+      <label className={labelCls}>{t("pmoBaseline.reason")}
+        <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("pmoBaseline.reason_ph")} />
+      </label>
+      <button type="submit" className="btn" data-testid="pmo-evm-save">{t("pmoBaseline.evm_save")}</button>
+    </form>
+  );
 }
 
 /**
@@ -500,6 +573,8 @@ export function PmoBaselineSettings() {
           <button type="submit" className="btn self-end" data-testid="pmo-set-scenario-status">{t("pmoBaseline.set_status")}</button>
         </form>
       </div>
+
+      <EvmSettingsCard />
 
       <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-rollup">
         <h3 className="font-semibold">{t("pmoBaseline.rollup_title")}</h3>

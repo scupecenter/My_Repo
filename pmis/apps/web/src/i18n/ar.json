@@ -698,7 +698,20 @@
       "source_funding": "تمويل",
       "source_capacity": "قدرة",
       "source_schedule": "جدولة",
-      "source_simulation": "محاكاة"
+      "source_simulation": "محاكاة",
+      "evm_settings_title": "حسابات ضبط القيمة المكتسبة",
+      "evm_settings_note": "حسابات الضبط مع القيم المخططة والمكتسبة والفعلية لكل فترة وتحليل الانحراف. معطّل افتراضيًا؛ والمسؤول يختار ويفعّل ويضيف البيانات فقط.",
+      "evm_enabled": "تفعيل حسابات ضبط القيمة المكتسبة",
+      "evm_currency": "العملة",
+      "evm_threshold_pct": "حد الانحراف %",
+      "evm_threshold_amount": "مبلغ حد الانحراف",
+      "evm_eac_method": "طريقة تقدير التكلفة عند الإكمال",
+      "evm_require_narrative": "اشتراط سرد الانحراف والإجراء التصحيحي عند تجاوز الحد",
+      "evm_save": "حفظ",
+      "evm_method_cpi": "مؤشر أداء التكلفة",
+      "evm_method_cpi_spi": "مؤشرا التكلفة والجدول",
+      "evm_method_budget_rate": "معدل الموازنة",
+      "evm_method_bottom_up": "من الأسفل إلى الأعلى"
     },
   "toast": {
     "done": "تم",
