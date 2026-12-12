@@ -10,6 +10,15 @@ import { ArchiveSettings } from './ArchiveSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
+import { MessagingSettings } from './MessagingSettings';
+import { ChannelsSettings } from './ChannelsSettings';
+import { ReactionsSettings } from './ReactionsSettings';
+import { ConnectSearchSettings } from './ConnectSearchSettings';
+import { ConnectPinsSettings } from './ConnectPinsSettings';
+import { ConnectChannelThreadsSettings } from './ConnectChannelThreadsSettings';
+import { ConnectPresenceSettings } from './ConnectPresenceSettings';
+import { ConnectLinkPreviewsSettings } from './ConnectLinkPreviewsSettings';
+import { MeetingsSettings } from './MeetingsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
@@ -147,6 +156,8 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
   { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
+  // Connect (the 2026-12-02 communication program): Chat and Channels settings live here; Mail, Meetings, Calls and Attendance join with their modules
+  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'meetings' }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
@@ -365,6 +376,15 @@ export function SettingsRoutes() {
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
+          <Route path="connect/messaging" element={<MessagingSettings />} />
+          <Route path="connect/channels" element={<ChannelsSettings />} />
+          <Route path="connect/reactions" element={<ReactionsSettings />} />
+          <Route path="connect/search" element={<ConnectSearchSettings />} />
+          <Route path="connect/pins" element={<ConnectPinsSettings />} />
+          <Route path="connect/channel-threads" element={<ConnectChannelThreadsSettings />} />
+          <Route path="connect/presence" element={<ConnectPresenceSettings />} />
+          <Route path="connect/link-previews" element={<ConnectLinkPreviewsSettings />} />
+          <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
@@ -432,49 +452,4 @@ export function SettingsRoutes() {
           <Route path="export" element={<ExportSchedulesScreen />} />
           <Route path="bi" element={<BiFeed />} />
           <Route path="bundle" element={<SettingsBundle />} />
-          <Route path="structure" element={<StructureByTemplate />} />
-          <Route path="start" element={<StartChecklist />} />
-          <Route path="quality" element={<DataQualityScreen />} />
-          <Route path="reset" element={<DataReset />} />
-          <Route path="health" element={<SystemHealth />} />
-          <Route path="training" element={<TrainingModeSettings />} />
-          <Route path="schedules" element={<SchedulesSettings />} />
-          <Route path="file-limits" element={<FileLimitsSettings />} />
-          <Route path="scoped" element={<ScopedSettings />} />
-          <Route path="values" element={<SystemValues />} />
-          <Route path="changes" element={<ConfigChanges />} />
-        </Route>
-        <Route path="security" element={<TabFrame tab="security" />}>
-          <Route index element={<Navigate to="staff" replace />} />
-          <Route path="staff" element={<RequireSecurity><StaffVisibility /></RequireSecurity>} />
-          <Route path="retention" element={<RequireSecurity><Retention /></RequireSecurity>} />
-          <Route path="dlp" element={<RequireSecurity><Dlp /></RequireSecurity>} />
-          <Route path="locks" element={<RequireSecurity><SecurityLocks /></RequireSecurity>} />
-          <Route path="limits" element={<RequireSecurity><OpsLimits /></RequireSecurity>} />
-          <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
-          <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
-          <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
-          <Route path="passkeys" element={<RequireSecurity><Passkeys /></RequireSecurity>} />
-          <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
-          <Route path="staff" element={<StaffVisibility />} />
-          <Route path="retention" element={<Retention />} />
-          <Route path="dlp" element={<Dlp />} />
-          <Route path="locks" element={<SecurityLocks />} />
-          <Route path="limits" element={<OpsLimits />} />
-          <Route path="alerts" element={<AlertSettingsPanel />} />
-          <Route path="support" element={<SupportAccess />} />
-          <Route path="guests" element={<GuestAccess />} />
-          <Route path="newdevice" element={<NewDeviceCode />} />
-          <Route path="passkeys" element={<Passkeys />} />
-          <Route path="signinblock" element={<SigninBlockSettings />} />
-          <Route path="explain" element={<AccessExplanationSettings />} />
-          <Route path="review" element={<AccessReviewSettings />} />
-          <Route path="viewlog" element={<ViewLogSettingsPage />} />
-          <Route path="tokens" element={<ApiTokens />} />
-          <Route path="emailin" element={<EmailInSettingsPage />} />
-        </Route>
-        {Object.entries(LEGACY_SETTINGS_PATHS).map(([old, to]) => <Route key={old} path={old} element={<LegacyRedirect to={to} />} />)}
-      </Route>
-    </Routes>
-  );
-}
+          <Route path="structure" el
