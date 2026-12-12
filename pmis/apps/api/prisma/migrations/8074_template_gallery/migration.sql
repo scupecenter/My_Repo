@@ -97,7 +97,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE cur jsonb; res jsonb; nxt jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   nxt := public.tpl_gallery_normalize(p_body, true);
   INSERT INTO public.settings (key, value, description, updated_at)
