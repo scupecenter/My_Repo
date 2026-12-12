@@ -150,11 +150,15 @@ export class UsersService {
       if (Number.isNaN(regionId)) throw problems.validation([{ path: '/region_id', code: 'invalid', message: 'Region is 1 to 99.' }]);
     }
     const adv = await this.filters.fromQuery('users', q); // the + Filter tree of the screen users (the module view grant is checked above)
+    // The `q` text is normalised once (search_norm, as global search does): the LIKE pattern then matches the indexed search text
+    // (users_search_trgm, 0098) instead of scanning every row. A `q` that normalises to nothing (diacritics only) matches nothing.
+    const norm = text ? (await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`)[0]?.n ?? '' : null;
+    if (text && norm === '') return { items: [], page: { limit, next_cursor: null, total: 0 } };
     const { rows, total } = await this.repo.list(
       { status, roleId, groupId, regionId, adv },
       limit,
       cursor ? [cursor[0] as string, cursor[1] as string] : null,
-      text ? likePattern(text) : null,
+      norm ? likePattern(norm) : null,
     );
     const items = rows.slice(0, limit);
     const last = items[items.length - 1];
@@ -269,7 +273,9 @@ export class UsersService {
   async listDeleted(auth: AuthContext, q: Query): Promise<{ items: (UserDto & { can_restore: boolean; restore_blocked_reason: string | null })[]; page: { limit: number; next_cursor: null; total: number } }> {
     await this.access.requireModuleView(auth, 'admin.users');
     const text = one(q, 'q')?.trim();
-    const { rows, total } = await this.repo.list({ deleted: true }, 200, null, text ? likePattern(text) : null);
+    const norm = text ? (await this.db.tx.$queryRaw<{ n: string }[]>`SELECT search_norm(${text}) AS n`)[0]?.n ?? '' : null;
+    if (text && norm === '') return { items: [], page: { limit: 200, next_cursor: null, total: 0 } };
+    const { rows, total } = await this.repo.list({ deleted: true }, 200, null, norm ? likePattern(norm) : null);
     const blockers = await this.repo.restoreBlockers(rows.map((u) => u.id));
     const items = rows
       .sort((a, b) => (b.deleted_at?.getTime() ?? 0) - (a.deleted_at?.getTime() ?? 0))
