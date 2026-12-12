@@ -122,3 +122,12 @@ edit it) or `app.module.ts`.
   round-trip, gate sanity, save-function text guard) and web test `notificationOptionsMatrix.test.tsx`
   (eight switches per row with the six new ones off, record column, dormant email fields + check + test-mail
   422, dormant VAPID fields + check). They run in CI; no clone and no local test run in this environment.
+
+
+## Engine contract
+
+This matrix is the type x method decision of the central notifications unit: in-app, push, email,
+SMS and WhatsApp (plus Telegram, webhook and chat) are chosen here once per type, with personal
+preferences, the one quiet test, digest and escalation applied by the engine. Emitters use
+`notify_emit` / `notify()` only; report alerts are engine modes sharing the one hit log and keep no
+channel store of their own. Notifications are a separate central unit, not part of Connect.
