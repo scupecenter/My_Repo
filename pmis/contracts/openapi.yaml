@@ -562,6 +562,7 @@ info:
     - 0.15.3010 (2026-12-01): the delay card of the dashboard looks its suspension and delay-period rows up once per call (migration 3010, mirror `db/sql/3010_dash_delay_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.5080 (2026-12-05): the end-to-end CW bounds E2E-B1 / B2 / B3 as data (decision D40; migration 5080, mirror `db/sql/5080_sla_e2e_bounds.sql`). Additive. `GET /settings/sla-e2e-bounds` (`SlaE2eBounds`, ETag) lists the three bounds, fixed for every site, seeded 11-23 (adaption only), 22-38 (tower, rooftop), 38-62 (tower, greenfield) in working days; `PUT /settings/sla-e2e-bounds` (step-up, reason, If-Match; System Admin or a delegate of `task_definitions` edit for all regions, the gate of `PUT /settings/scenario-rules`; audited `sla_e2e_bounds_update`) saves the three together (422 `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`). `GET /sites/{site_id}/sla-e2e` (`SlaE2eSite`) evaluates one site: the variant by scope (adaption only, or a tower by the Master O value RT / GF), the start (the PR date when the CW is outsourced, else the PO / WO date), the end (the CW PAC), the elapsed working days (to today until the PAC), the bound and the colour. No B-5 bound is added when the site has an analysis: the E2E bound is the same with or without one (`b5_bound_added` is always false).
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
+    - 0.15.1382 (2026-12-01): FR-4 state model, step 1 (migration 1382, mirror `db/sql/1382_fr4_state_kind.sql`; spec `docs/plans/specs/fr4-state-model-kind-column.md`). Additive. A list value gains `kind` (open, progress, waiting, done, late, rejected, neutral; default `neutral`; a CHECK in the database): `ListValue`, `ListValueInput`, `ListValuePatch` and the `RegisterField.options[]` items (and the child-list column options) carry it. The shipped state lists are backfilled by their codes; every other value starts neutral. Display only in this step: no permission, visibility, validation or stored-data change; a record keeps storing the value code.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
     - 0.15.3706 (2026-12-09): docs only, no migration, no behaviour or data shape change. The descriptions of the site map route and of the `official_calendar_pending` field now say "the bundled outline of the country" and "the official national calendar"; `schema.d.ts` is regenerated from them.
     ## Changes since 0.1
@@ -37743,6 +37744,7 @@ components:
               label_ar: { type: [string, 'null'] }
               groups: { type: array, items: { type: string }, description: '0.12.5. Functional groups of the value (for example CW, TE; closed for an action status).' }
               colour: { type: [string, 'null'], description: '0.15.244. The colour set for the value in Settings, Lists (#RRGGBB); null when none. Display only.' }
+              kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the list value; drives the shared state chip. Display only.' }
     ListRef:
       type: object
       description: '0.12.5 (Q104). The list catalogue a list field reads.'
@@ -37801,7 +37803,7 @@ components:
         risks: { type: object, additionalProperties: { type: string }, description: '0.15.883. id -> risk code (the action items of a meeting can name a risk).' }
     ListValue:
       type: object
-      required: [id, code, label_en, aliases, groups, sort_order, is_active, version]
+      required: [id, code, label_en, aliases, groups, sort_order, is_active, version, kind]
       properties:
         id: { type: string, format: uuid }
         code: { type: string, description: 'Stable: the text stored in the records.' }
@@ -37811,6 +37813,7 @@ components:
         groups: { type: array, items: { type: string } }
         sort_order: { type: integer }
         is_active: { type: boolean }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). The state kind of the value: drives the shared state chip. A fixed set; default neutral.' }
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'] }
@@ -37889,6 +37892,7 @@ components:
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = neutral.' }
         reason: { type: string, minLength: 3 }
     ListValuePatch:
       type: object
@@ -37904,6 +37908,7 @@ components:
         colour: { type: [string, 'null'], pattern: '^#[0-9A-Fa-f]{6}$' }
         is_default: { type: boolean }
         parent_code: { type: [string, 'null'], maxLength: 80 }
+        kind: { type: string, enum: [open, progress, waiting, done, late, rejected, neutral], description: '0.15.1382 (FR-4). Absent = unchanged.' }
         reason: { type: string, minLength: 3 }
     LegacyConversionProposal:
       type: object
