@@ -280,6 +280,11 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+      # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
+      # a cleanup that removes a dead export deletes its baseline row in the same PR.
+      - name: Dead web exports (no new ones beyond the baseline)
+        working-directory: pmis
+        run: node tools/checks/check-dead-web-exports.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
 

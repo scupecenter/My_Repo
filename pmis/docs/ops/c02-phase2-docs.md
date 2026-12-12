@@ -18,9 +18,11 @@ Inventory on main: `docs/review` and `docs/handover` no longer exist. The 114 fi
 stay. Nothing left to archive.
 
 ## Item 5 tooling (the scan the spec asked CI to run)
-`tools/checks/check-dead-web-exports.mjs` is available to run by hand: an exported name of `apps/web/src` with
+`tools/checks/check-dead-web-exports.mjs` runs in CI (the "Dead web exports" step of
+`.github/workflows/ci.yml`): an exported name of `apps/web/src` with
 no reference in any other file is a dead export. Baseline
-`tools/checks/dead-web-exports-baseline.txt` (414 rows at the baseline date) is the allowed list
-while the phase-3 cleanup PRs (starting with #1461) shrink it; a NEW dead export fails the
-script, and a cleanup deletes the row in the same PR. Adding it as a CI step is a separate proposal for the owner of the CI configuration. Record a fresh baseline only from a clean
+`tools/checks/dead-web-exports-baseline.txt` (469 rows, regenerated from main on
+2026-12-12) is the allowed list
+while the phase-3 cleanup PRs (starting with #1461) shrink it; a NEW dead export fails CI,
+and a cleanup deletes the row in the same PR. Record a fresh baseline only from a clean
 main, with `--record`.
