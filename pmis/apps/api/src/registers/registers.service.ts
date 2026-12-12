@@ -605,6 +605,12 @@ export class RegistersService {
       const dv = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT derive_values(${rows.map((r) => r.id)}::uuid[]) AS j`);
       for (const [id, o] of Object.entries(dv[0]?.j ?? {})) derivedBy.set(id, o);
     }
+    // 5133 (D33): the calculated controls of Readiness & Handover, read from Change Control and Quality Inspections (never stored): `change_ready` and `itp_ready`.
+    const readyIds = rows.filter((r) => r.register_key === 'readiness_handover').map((r) => r.id);
+    if (readyIds.length) {
+      const rc = await this.db.tx.$queryRaw<{ j: Record<string, Record<string, unknown>> | null }[]>(Prisma.sql`SELECT readiness_controls(${readyIds}::uuid[]) AS j`);
+      for (const [id, o] of Object.entries(rc[0]?.j ?? {})) derivedBy.set(id, { ...(derivedBy.get(id) ?? {}), ...o });
+    }
     const byCell = new Map<string, MatrixAssigneeDto[]>();
     for (const a of assignees) {
       const dto: MatrixAssigneeDto = { kind: a.kind as MatrixAssigneeDto['kind'], ref_id: a.ref_id, label: a.label, employee_id: a.kind === 'user' ? (a.employee_id?.trim() ?? null) : null };

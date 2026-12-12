@@ -38004,7 +38004,7 @@ components:
       type: object
       required: [id, register_key, state, data, version]
       properties:
-        derived: { type: object, additionalProperties: true, description: '0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record.' }
+        derived: { type: object, additionalProperties: true, description: '0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record. 5133 (D33): a Readiness & Handover record also carries `change_ready` and `itp_ready` here, each an object with `ready` and the counts behind it (`changes_in_flight`, `cutover_window_needed`, `cutover_window_approved`; `hold_points`, `hold_points_open`), calculated from Change Control and Quality Inspections and never stored.' }
         procurement_contractor: { $ref: '#/components/schemas/ExternalPartyRef', description: '0.15.90. GECOL and HLC records only: the Contractor company from Procurement by Site ID (read only, never stored on the record). HLC: the company of the Procurement record it links to; otherwise the company of the latest approved Procurement record of the site that names one. Absent when none. `external_party` of a GECOL or HLC record stays what the approval rules use (the party the record itself is approved for).' }
         docs:
           type: object

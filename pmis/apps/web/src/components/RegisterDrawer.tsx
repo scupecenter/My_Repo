@@ -504,6 +504,28 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
               </div>
             </section>
           ))}
+          {rk === 'readiness_handover' && record && (() => {
+            const c = record.derived as Record<string, { ready?: boolean; changes_in_flight?: number; cutover_window_needed?: boolean; cutover_window_approved?: boolean; hold_points?: number; hold_points_open?: number } | undefined> | undefined;
+            const ch = c?.change_ready, itp = c?.itp_ready;
+            if (!ch && !itp) return null;
+            return (
+              <section aria-labelledby="rs-calc-controls" data-testid="reg-section-calc-controls" className="space-y-2">
+                <h3 id="rs-calc-controls" className="font-semibold">{t('registers.calc_controls')}</h3>
+                {ch && (
+                  <div className="rounded border border-line bg-card p-2 text-sm" data-testid="reg-calc-change-ready">
+                    <span className="font-semibold">{t('registers.change_ready')}: </span>{ch.ready ? t('registers.ready_yes') : t('registers.ready_no')}
+                    <p className="text-xs text-mute">{t('registers.change_ready_why', { n: ch.changes_in_flight ?? 0, cutover: ch.cutover_window_needed ? (ch.cutover_window_approved ? t('registers.cutover_ok') : t('registers.cutover_missing')) : t('registers.cutover_not_needed') })}</p>
+                  </div>
+                )}
+                {itp && (
+                  <div className="rounded border border-line bg-card p-2 text-sm" data-testid="reg-calc-itp-ready">
+                    <span className="font-semibold">{t('registers.itp_ready')}: </span>{itp.ready ? t('registers.ready_yes') : t('registers.ready_no')}
+                    <p className="text-xs text-mute">{t('registers.itp_ready_why', { open: itp.hold_points_open ?? 0, total: itp.hold_points ?? 0 })}</p>
+                  </div>
+                )}
+              </section>
+            );
+          })()}
           {hasContractor && (
             <section aria-labelledby="rs-contractor" data-testid="reg-section-contractor" className="space-y-2">
               <h3 id="rs-contractor" className="font-semibold">{t('registers.contractor')}</h3>

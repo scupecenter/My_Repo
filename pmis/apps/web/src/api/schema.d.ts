@@ -27720,7 +27720,7 @@ export interface components {
         /** @enum {string} */
         RegisterRecordState: "entry" | "in_review" | "in_approval" | "approved" | "voided";
         RegisterRecord: {
-            /** @description 0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record. */
+            /** @description 0.15.260. Values this record shows from another register by the rules of `derive.rules`, keyed by the rule output. Only the configured value, never the source record. 5133 (D33): a Readiness & Handover record also carries `change_ready` and `itp_ready` here, each an object with `ready` and the counts behind it (`changes_in_flight`, `cutover_window_needed`, `cutover_window_approved`; `hold_points`, `hold_points_open`), calculated from Change Control and Quality Inspections and never stored. */
             derived?: {
                 [key: string]: unknown;
             };
