@@ -1,5 +1,6 @@
 # ENG-28: one shared calendar engine (SLA calendars)
 
+Approved by the owner on 2026-12-02.
 Migration 3150 (mirror `db/sql/3150_calendar_engine.sql`), contract 0.15.3150. Its own PR.
 
 ## Rule
