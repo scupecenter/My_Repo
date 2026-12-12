@@ -112,7 +112,7 @@ The dashboard finds each column by its three header rows, never by its position 
 | OV-11 | Weighted progress by activity | One bar per activity: Actual %, with a Planned tick. Green ≥ 95% of plan, amber ≥ 85%, else red. Plan coverage noted | Project Status activity table | ignores filters | none | `GET /project-status` activities | Planned may be "not available" (DB-08) |
 | OV-12 | Sites on the map | One dot per site with valid coordinates (lat 18–34.5, lon 8–26), coloured by current milestone, larger when behind baseline. Legend toggles; count of sites without coordinates | H, I, FX state | all | dot → site card | `GET /dashboard/site-map` (0.14.5) | **Built 2026-11-05** (technical decision "site map"): a tower per site with a light coloured by current stream or milestone, pulsing in progress, steady green once On-Air is reached, red ring when late or behind baseline; bundled country outline, no tiles. G-D05 closed for the map |
 | OV-13 | Decisions required | The top 5 by weight `w`. Rules: see the list after this table | V…FM, GA:GD, Risk Register, Data Quality | all | each item → its list or modal | **none** | No endpoint (G-D04). Port the heuristic as-is (legacy is the KPI reference). Working days (DF-02) |
-| OV-14 | Regions by milestone (heat) | B-13 for milestones Site Release … HOTO, one row per region | E + milestones | all | cell → `ms` list for that region | `GET /dashboard/by-region` | `RegionKpi.by_milestone` holds reached counts only, without app or plan per cell (G-D06) |
+| OV-14 | Regions by milestone (heat) | B-13 for milestones Site Release … HOTO, one row per region | E + milestones | all | cell → `ms` list for that region | `GET /dashboard/by-region` | `RegionKpi.by_milestone` holds reached counts only, without app or plan per cell (G-D06, closed by migration 7200: `by_milestone_detail`) |
 | OV-15 | Site status | Stack bar of FZ: Not Started, In Progress, On Hold, Completed. The cancelled count is shown as a note | FZ | all | `status` list | `/sites?overall_status=` (count) | No count endpoint. The pipeline `meta` could carry it (G-D07) |
 | OV-16 | Risks | 5×5 matrix of open risks (Status not Closed) by Probability × Impact. Cell colour: score ≥ 15 crit, ≥ 10 watch, ≥ 5 light green, else ok. Top 3 by Risk Score | Risk Register | none | modal: full register | `/registers/risks/records` | Thresholds from Setting (rules.md §10, D70) |
 | OV-17 | Data quality | Checks with Rows > 0, sorted High, then Medium, then by rows. Top 7 and "N of M checks need action" | Data Quality (27 checks, D68) | none | DQ modal | **none** | DF-19, G-D08 |
@@ -164,7 +164,7 @@ The config is at LD L917–L930.
     - Done means approved (DF-01).
     - The `Scope = Done + Pending + Not Due` check applies (DB-01).
     - No endpoint (G-D12).
-- **SC-14, Regions heat:** OV-14 limited to the section milestones (G-D06).
+- **SC-14, Regions heat:** OV-14 limited to the section milestones (G-D06, closed by migration 7200).
 
 ### 4.3 Tab 3, Schedule (LD L1041)
 - **SC-15, Schedule against baseline.** Per milestone it shows:
@@ -262,7 +262,7 @@ The config is at LD L917–L930.
 | ID | KPI | Definition | Workspace source | Notes |
 |---|---|---|---|---|
 | PX-01 | Final Closure KPI | Sites closed, % closed, pending CW FAC and TE FAC with their ages (rules.md §6.1; DB-09) | `GET /dashboard/final-closure` | owner-answers-2026-11-04.md. Not mixed into Project Status. `FinalClosureKpi` lacks the "Not due" counts (in DLP) of the D67 pattern (G-D16). Formula open (Q16) |
-| PX-02 | Delay attribution | Delay days per responsible party, % unattributed, overlapping periods (rules.md §8; DB-10) | `GET /dashboard/delay-attribution` | AAT SE is never a party. `DelayAttribution` lacks % unattributed, the overlap count, and the per step, region and contractor breakdown (G-D17). Q7 |
+| PX-02 | Delay attribution | Delay days per responsible party, % unattributed, overlapping periods (rules.md §8; DB-10) | `GET /dashboard/delay-attribution` | AAT SE is never a party. `DelayAttribution` lacks % unattributed, the overlap count, (G-D17: percent unattributed and overlap closed; the per step, region and contractor breakdown closed by migration 7201 `by_step`, `by_region`, `by_contractor`). Q7 |
 | PX-03 | Health index | 6 factors, each ≤ 100, with weights from the `health_index` weight set (rules.md §9; DB-11) | `GET /dashboard/health-index` | Replaces the legacy pill. Factors D and I approved (Q121, migration 0046): no draft label. Bands Q35 |
 | PX-04 | No holder | Tasks with no eligible holder (owner-answers-2026-11-04.md B10) | `RegionKpi.no_holder` | |
 | PX-05 | Overrides flagged | Admin-override tasks are flagged in, or excluded from, every KPI (owner-answers-2026-11-04.md) | `KpiMeta.override_flagged_count`, `exclude_overrides` | |
@@ -331,7 +331,7 @@ They are listed so that the P3 backlog is complete (BP §06 dict rows 540–570)
 | G-D03 | No time series: weekly cumulative actual and baseline per milestone, forecast (ECD and rate), weekly throughput, and snapshots for KPIs other than Project Status |
 | G-D04 | No "decisions required" endpoint |
 | G-D05 | `SiteListItem` lacks latitude and longitude, site type, contractor, vendor, days in step, behind-baseline days and the open issue, all needed by the map, the register and the lists. **The map part is closed (0.14.5):** `GET /dashboard/site-map` carries coordinates, the current stream and milestone, On-Air reached, late tasks and the baseline signal; the rest stays open for the register and the lists |
-| G-D06 | `RegionKpi.by_milestone` has reached counts only. The heat needs applicable and plan counts per region × milestone |
+| G-D06 | `RegionKpi.by_milestone` has reached counts only. The heat needs applicable and plan counts per region × milestone | **Closed by migration 7200 (`by_milestone_detail`).**
 | G-D07 | No Overall Status counts endpoint (stack bar) |
 | G-D08 | No data-quality endpoint (alert-rule violations per rule and site) |
 | G-D09 | No Swap and Relocation table, and no dismantle summary |
@@ -342,7 +342,7 @@ They are listed so that the P3 backlog is complete (BP §06 dict rows 540–570)
 | G-D14 | No partner scorecard |
 | G-D15 | No quality and closure funnel, RSL histogram or cutover summary |
 | G-D16 | `FinalClosureKpi` lacks the Scope / Done / Pending / Not Due counts (rules.md §6.1, D67 pattern) |
-| G-D17 | `DelayAttribution` lacks % unattributed, the overlapping-periods count, and the per step, region and contractor breakdown |
+| G-D17 | `DelayAttribution` lacks % unattributed, the overlapping-periods count, and the per step, region and contractor breakdown | **Closed by migrations 7201 and the earlier percent and overlap fields.**
 | G-D18 | No Exceptions & Alerts endpoint |
 | G-D19 | No WH Complete Units endpoint (Need, Dispatched, Remaining Need, Shortfall per need unit) |
 | G-D20 | `HealthIndex.band` exists, but its thresholds are not defined (Q35) |
@@ -360,7 +360,7 @@ They are listed so that the P3 backlog is complete (BP §06 dict rows 540–570)
 | Issues | OV-08, SC-23 (counted per owner, sites for "sites with an open issue", Q36), age in working days | Needs `issues.view`. See Q124. |
 | Health index | PX-03 (formula version 1), bands from the setting `dashboard.health_bands` (Q35) | Approved, Q121 (0046). Closes G-D20. |
 | Delay attribution | PX-02 (draft) | Attribution periods and suspension days since 0046 (Q122, section 11). |
-| Regions | OV-14 reduced to counts reached per milestone, progress, health and late tasks per region | No applicable and plan counts per cell (G-D06 stays open). |
+| Regions | OV-14 reduced to counts reached per milestone, progress, health and late tasks per region | No applicable and plan counts per cell (G-D06 closed by migration 7200: `by_milestone_detail`). |
 | Reference date | Q34: default today; a past date reads the weekly snapshot dated that day, otherwise it is computed from dated facts; `basis.source` says which | The legacy "period from" is not kept. |
 | Snapshots | PX-08 and DB-12: `site_snapshots` per site, `progress_snapshots` per region and for the project (Project Status, headline, pipeline, streams, health); written by `dash_snapshot_take`, never rewritten | Every Thursday (D186, since 0059; Sunday from 0046) and on the last day of each month (Q127, sections 11 and 12). |
 
@@ -401,3 +401,18 @@ Open points: Q175 to Q187 in `open-questions.md`.
 figures can be up to 30 seconds old and `meta.as_of` says when they were read. Settings, goals, weights and the other configuration writes clear it at once. See `docs/ops/load-test.md`.
 
 Open points: Q340 to Q393 in `open-questions.md`.
+
+## 14. Gap status after the later builds (checked against main)
+The gap list in section 9 is the state at contract 0.1. Later sections close part of it:
+
+| Gap | Status | Where |
+|---|---|---|
+| G-D02 | Closed: plan, in work, waiting, blocked, overdue open, achieved late, on time, variance | Section 10 (pipeline) |
+| G-D16 | Closed: `not_due` is on the Final Closure KPI | `FinalClosureKpi` in the API schema |
+| G-D17 | Closed for `unattributed_pct` and `overlapping_periods` (periods of one task may not overlap, so the count is 0 by rule). The per step, region and contractor breakdown is closed by migration 7201 (`by_step`, `by_region`, `by_contractor`) | Section 11 |
+| G-D20 | Closed: bands come from the setting `dashboard.health_bands` | Section 10 |
+| G-D06 | Closed by migration 7200: `by_milestone_detail` holds applicable, done and plan counts per region and milestone (the reference date is passed to the regions section through a transaction-local setting) | Section 10 (Regions) |
+| G-D12 | Checkpoints: the pipeline node already carries Applicable, Done, In work, Waiting (not due), Blocked and % done per milestone, and Applicable = Done + In work + Waiting + Blocked holds (tested). A separate checkpoints table is a page layout over the same node. WIP and age and "where sites wait" are open | Section 10 (pipeline) |
+| G-D13 | Closed by `GET /dashboard/slips` (migration 7202, draft PR #2835) | SC-18 |
+
+Section 10 "Not built" is older than the later builds. Built since: OV-13 decisions, OV-16 risk matrix, OV-17 data quality, OV-18 and OV-19 swap and relocation (the extras section), the P85 and P90 of the SLA, the region forecast date, and the Flow section (weekly throughput of On-Air sites and tasks). Still not built: the weekly series per milestone and burn-up (OV-07, OV-10, SC-09), PX-07 WH Complete Units, SC-26 and SC-27 partner scorecards (no source of partner data), SC-21 where sites wait.
