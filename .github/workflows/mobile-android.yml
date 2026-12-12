@@ -1,0 +1,71 @@
+# Connect Mobile Android build (APK/AAB).
+# Builds the Capacitor Android app from pmis/apps/web and uploads the
+# installable debug-signed APK and AAB as a workflow artifact, listed for
+# download in the in-system App Marketplace (mobile:connect-mobile-android).
+# Release signing stays external: the keystore is never committed; see
+# pmis/apps/web/android/app/build.gradle (CONNECT_KEYSTORE_PATH env).
+# Secrets: none.
+name: Connect Mobile Android
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [build/siteconnect-foundation]
+    paths:
+      - '.github/workflows/mobile-android.yml'
+      - 'pmis/apps/web/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-android-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Connect Mobile Android APK/AAB
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: pmis/apps/web/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Install web dependencies
+        working-directory: pmis/apps/web
+        run: npm ci
+
+      - name: Build web assets and sync Capacitor Android
+        working-directory: pmis/apps/web
+        run: |
+          npm run build
+          npx cap sync android
+
+      - name: Build APK and AAB
+        working-directory: pmis/apps/web/android
+        run: ./gradlew assembleDebug bundleDebug --stacktrace
+
+      - name: List build outputs
+        run: |
+          find pmis/apps/web/android/app/build/outputs -type f \( -name '*.apk' -o -name '*.aab' \) -exec ls -l {} \;
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: connect-mobile-android
+          path: |
+            pmis/apps/web/android/app/build/outputs/apk/debug/*.apk
+            pmis/apps/web/android/app/build/outputs/bundle/debug/*.aab
+          if-no-files-found: error
+          retention-days: 30
