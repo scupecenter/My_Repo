@@ -23,6 +23,9 @@ describe('feed writer', () => {
     const ics = buildFeedIcs([{ uid: 'task-1', kind: 'planned', date: '2026-12-01', site_code: 'S1', title: 'Install, test', code: 'T1' }], new Date('2026-11-28T00:00:00Z'));
     expect(ics).toContain('DTSTART;VALUE=DATE:20261201');
     expect(ics).toContain('SUMMARY:S1 Install\\, test');
+    expect(ics).toContain('PRODID:-//Sham PMIS//Personal feed//EN');
+    expect(ics).toContain('X-WR-CALNAME:Sham My dates');
+    expect(ics).toContain('UID:task-1@gsdn-feed');
     expect(ics.endsWith('\r\n')).toBe(true);
   });
 });

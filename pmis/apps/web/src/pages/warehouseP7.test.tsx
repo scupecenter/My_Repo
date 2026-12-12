@@ -73,6 +73,16 @@ describe('P7 in the Warehouse screen', () => {
     expect(await within(screen.getByTestId('wh-gaps-vendor')).findAllByText('Not set')).toHaveLength(7);
   });
 
+  it('sources the WL vendor options from the WLVendor list, not a fixed pair (B1, migration 0912)', async () => {
+    await signIn('pm');
+    show('/warehouse');
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('wh-tab-gaps'));
+    await u.click(await screen.findByTestId('wh-vendor-edit-7'));
+    const opts = within(await screen.findByTestId('wh-vendor-select')).getAllByRole('option').map((o) => o.textContent);
+    expect(opts).toEqual(['Not set', 'Cambium', 'Intracom']);
+  });
+
   it('lets the admin set the WL vendor of a region from the gaps tab, with a reason (D58)', async () => {
     await signIn('pm');
     show('/warehouse');

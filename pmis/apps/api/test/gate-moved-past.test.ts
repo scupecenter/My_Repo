@@ -302,7 +302,7 @@ describe('0134: a gate the site moved past is open, MW alignment is N/A without 
     await refresh(s.id);   // the gate watch writes the rows of site_gate_state
     const d8 = (await tasks(s.id)).D8!.id;
     const oid = (await overrides(main.id, 'gate_moved_past_open'))[0]!.id;
-    for (const role of ['gmp_forger', 'pmis_definer']) {
+    for (const role of ['gmp_forger', 'sham_definer']) {
       for (const sql of [`UPDATE task_instances SET state = 'na', is_na = true, no_microwave_na = true, no_microwave_na_at = now() WHERE id = '${d8}'`,
         `UPDATE site_gate_state SET historical_open_override = '${oid}', historical_open_at = now() WHERE site_id = '${s.id}' AND gate_code = 'G5'`]) {
         await db.query('BEGIN');

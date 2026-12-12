@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request, scope approved 2026-11-23).
+# Sham PMIS: reset the PROJECT DATA of a server, keeping users, accounts and configuration (owner request, scope approved 2026-11-23).
 # The contract (every table, KEEP / DELETE / MIXED, with the reason) is docs/ops/data-reset.md; the database part is reset-project-data.sql, a
 # wrapper of data_reset_core (migration 0146). With two or more System Admins the same reset is also offered in Settings > Data reset (four eyes).
 #
@@ -113,7 +113,7 @@ trap cleanup EXIT
 # ------------------------------------------------------------------------------------------------------------------------------------------------
 # Dry run (always first)
 # ------------------------------------------------------------------------------------------------------------------------------------------------
-echo "GSDN Workspace project data reset: database $DB_NAME (port $DB_PORT), documents in $STORAGE_DIR"
+echo "Sham PMIS project data reset: database $DB_NAME (port $DB_PORT), documents in $STORAGE_DIR"
 echo
 psql_su -v execute=false -v parts="$PARTS" < "$SQL_FILE" > "$WORK/plan.txt" || die "The dry run failed (see the message above). Nothing was changed."
 print_plan "$WORK/plan.txt"
