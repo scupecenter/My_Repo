@@ -154,6 +154,31 @@ export class CodeIntegrityService implements OnApplicationBootstrap, OnModuleDes
     }
   }
 
+  /**
+   * Live integrity status for the protection screen: verifies against the signed
+   * manifest at read time (never a stored status field), so the screen cannot show
+   * a stale or hand-entered result. Read-only: no alert is emitted from a read.
+   */
+  async liveStatus(): Promise<{ status: string; detail: string; checked_at: string; source: string; findings: number }> {
+    const checked_at = new Date().toISOString();
+    try {
+      const { integrity } = await this.settings();
+      if (!integrity.enabled) return { status: 'unknown', detail: 'Code integrity checks are off in Settings.', checked_at, source: 'live', findings: 0 };
+      const root = this.codeRoot(integrity);
+      const manifestPath =
+        integrity.manifest_path || process.env.SHAM_INTEGRITY_MANIFEST || join(root, 'pmis', 'integrity-manifest.json');
+      const findings = verifyIntegrity(root, readManifest(manifestPath), this.publicKey(integrity, root), integrity.exclusions);
+      if (findings.length === 0) return { status: 'ok', detail: '', checked_at, source: 'live', findings: 0 };
+      return {
+        status: 'mismatch',
+        detail: findings.slice(0, 5).map((f) => `${f.kind}:${f.path}`).join(', '),
+        checked_at, source: 'live', findings: findings.length,
+      };
+    } catch (e) {
+      return { status: 'unknown', detail: e instanceof Error ? e.message.split('\n')[0]! : 'integrity check failed', checked_at, source: 'live', findings: 0 };
+    }
+  }
+
   /** Record + alert immediately through the central notifications door (audit, throttle, recipients, channels). */
   private async alert(
     kind: 'code_tamper' | 'unsigned_update',
