@@ -8,7 +8,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { CompanyScoreService } from '../contractors/company-score.service';
 import { RegistersService } from '../registers/registers.service';
-import { REPORT_GROUPS, REPORTS, reportByKey, type ReportBy, type ReportDef } from './report-catalogue';
+import { REPORT_GROUPS, REPORTS, reportByKey, sourceKindOf, type ReportBy, type ReportDef } from './report-catalogue';
 import { joinRuns, joinSchema } from './report-join';
 
 /** One report run reads at most this many rows (the row limit of Settings > Reports caps it lower in step 5). */
@@ -53,8 +53,8 @@ export class ReportsService {
   constructor(private readonly db: DbService, private readonly access: AccessService, private readonly registers: RegistersService, private readonly score: CompanyScoreService) {}
 
   /** The ready reports the caller may run: the register must be one the caller can view in at least one region. */
-  async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: Omit<ReportDef, 'register' | 'source'>[] }> {
-    const items: Omit<ReportDef, 'register' | 'source'>[] = [];
+  async library(): Promise<{ groups: { key: string; label_en: string; label_ar: string }[]; items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string })[] }> {
+    const items: (Omit<ReportDef, 'register' | 'source'> & { definition_kind: 'ready'; source_kind: string })[] = [];
     const modules = await this.moduleOf(REPORTS.filter((r) => !r.source).map((r) => r.register));
     const pmoReady = await this.pmoEngineReady();
     for (const r of REPORTS) {
@@ -65,7 +65,7 @@ export class ReportsService {
       if (regs !== null && regs.length === 0) continue;
       const { register: _register, source: _source, ...pub } = r;
       void _register; void _source;
-      items.push(pub);
+      items.push({ ...pub, definition_kind: 'ready', source_kind: sourceKindOf(r) });
     }
     const groups = Object.entries(REPORT_GROUPS).map(([key, [label_en, label_ar]]) => ({ key, label_en, label_ar }));
     return { groups, items };
@@ -242,11 +242,18 @@ export class ReportsService {
   /**
    * The contractor and company ranking: the first ready report. It reads the scoring engine of K5 (the same numbers as the Companies ranking and the
    * dashboard scorecard), best total first. Nothing is typed here: every figure is computed on read, so the as-of stamp is the time of the read. Needs the
-   * contractors view. The band (Strong 80 to 100, Fair 60 to 79, Weak 0 to 59, No data) is the grouping.
+   * contractors view. The band is the grouping, and its edges are read from the one thresholds store
+   * (rag.thresholds, context contractor_ranking, Settings > RAG thresholds) when that context is enabled;
+   * the catalogue defaults of that context (Strong from 80, Fair from 60) stand until then. No band edge
+   * is hardcoded as a private rule here.
    */
   private async rankingRun(auth: AuthContext, def: ReportDef, by: ReportBy): Promise<ReportRun> {
     const r = await this.score.ranking(auth);
-    const band = (t: number | null) => (t === null ? 'No data' : t >= 80 ? 'Strong 80 to 100' : t >= 60 ? 'Fair 60 to 79' : 'Weak 0 to 59');
+    const rag = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null }[]>(Prisma.sql`SELECT value AS v FROM settings WHERE key = 'rag.thresholds'`);
+    const ctx = ((rag[0]?.v ?? {}) as Record<string, unknown>).contractor_ranking as { enabled?: boolean; green?: number; amber?: number } | undefined;
+    const green = ctx?.enabled && typeof ctx.green === 'number' && typeof ctx.amber === 'number' && ctx.green > ctx.amber ? ctx.green : 80;
+    const amber = ctx?.enabled && typeof ctx.green === 'number' && typeof ctx.amber === 'number' && ctx.green > ctx.amber ? ctx.amber : 60;
+    const band = (t: number | null) => (t === null ? 'No data' : t >= green ? `Strong ${green} to 100` : t >= amber ? `Fair ${amber} to ${green - 1}` : `Weak 0 to ${amber - 1}`);
     const FACTOR_LABELS: Record<string, [string, string]> = {
       schedule: ['Schedule', 'الجدول الزمني'], quality: ['Quality', 'الجودة'], snags: ['Snags', 'الملاحظات'], delays: ['Delays', 'التأخير'],
       cost_of_delay: ['Cost of delay', 'كلفة التأخير'], completed_work: ['Completed work', 'الأعمال المنجزة'], compliance: ['Compliance', 'الالتزام'], responsiveness: ['Responsiveness', 'سرعة الاستجابة'],

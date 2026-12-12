@@ -47,3 +47,19 @@ export const REPORTS: readonly ReportDef[] = [
 ];
 
 export const reportByKey = (key: string): ReportDef | undefined => REPORTS.find((r) => r.key === key);
+
+/**
+ * The one source index of the Report Center: every ready report is a
+ * definition in this catalogue, keyed by `report_key` — the same key the
+ * delivery register, schedules, subscriptions and alerts carry. User-built
+ * reports are definitions in saved_views, keyed by id; folders, tags,
+ * templates, calculated fields and drill state attach to that id, and
+ * per-user layouts/designs are presentation over a definition, never a
+ * second definition store. `source_kind` names the engine a definition
+ * reads through (a register read, the scoring engine, the sites rollup or
+ * the metrics dictionary), never a private query.
+ */
+export type ReportSourceKind = 'register' | 'company_score' | 'sites' | 'pmo_metrics';
+export const sourceKindOf = (r: ReportDef): ReportSourceKind => r.source ?? 'register';
+export const REPORT_SOURCE_INDEX: readonly { key: string; definition_kind: 'ready'; source_kind: ReportSourceKind; group: ReportGroup }[] =
+  REPORTS.map((r) => ({ key: r.key, definition_kind: 'ready' as const, source_kind: sourceKindOf(r), group: r.group }));
