@@ -57,7 +57,7 @@ const ROWS: Row[] = [
   ['branding_client_setup', 'both', ['request:install'], ['settings', 'identity_auth', 'import'], 'Settings > Identity (white-label, trial, checklist; admin activates)', [], '#4024/#4025'],
   ['relations_graph', 'both', ['request:validate', 'event:link_changed'], ['registers', 'project_portfolio'], 'Settings > Register links (editor); catalogue is read-only', ['link_triggers'], '#4028'],
   ['locks', 'both', ['request:acquire', 'schedule:expire'], ['state_approval', 'presence_realtime'], 'Settings > Security > Locks', ['daily'], '#4026'],
-  ['automation', 'both', ['event:engine_event', 'event:pmo_event', 'event:record_event', 'schedule:daily_scan', 'schedule:per_flow'], ['notifications', 'state_approval', 'registers', 'integration', 'project_portfolio'], 'Settings > Alerts > Automations (automation.orchestration master + per-action + event_intake, ALL OFF; rules OFF; preview + fire log)', ['automation_flows', 'alert_rules'], '#3471'],
+  ['automation', 'both', ['event:engine_event', 'event:pmo_event', 'event:record_event', 'schedule:daily_scan', 'schedule:per_flow'], ['notifications', 'state_approval', 'registers', 'integration', 'project_portfolio'], 'Settings > Alerts > Automations (automation.orchestration master + per-action + event_intake + outbox, ALL OFF; rules OFF; preview + fire log)', ['automation_flows', 'alert_rules'], '#3471'],
   ['integration', 'both', ['event:webhook_in', 'schedule:outbound_retry'], ['automation', 'notifications', 'registers'], 'Settings > Integrations (destinations, inbound, OFF default)', ['outbound_send'], '#3862'],
   ['report_center', 'both', ['request', 'schedule:report_schedules', 'event:threshold'], ['metrics', 'export_print', 'notifications', 'saved_views'], 'Report Center settings (definitions, schedules, alerts)', ['export_schedules'], '#4015'],
   ['connect_messaging', 'both', ['event:message', 'event:presence'], ['notifications', 'presence_realtime', 'identity_auth'], 'Connect settings (DND, presence; notifications stay outside Connect)', [], 'main'],
@@ -78,6 +78,9 @@ const ROWS: Row[] = [
   ['documents_esign', 'both', ['request:send_envelope', 'event:slot_filled'], ['attachment', 'template_form', 'notifications', 'integration'], 'Documents settings (slots; e-sign OFF default)', ['document_ocr'], '#4028'],
 ];
 
+/** Frozen engine count (architecture review P4): a new engine replaces/merges, never silently grows the list. */
+export const EXPECTED_ENGINE_COUNT = 38;
+
 export const ENGINE_REGISTRY: EngineEntry[] = ROWS.map(
   ([key, layer, triggers, links, settings_door, job_codes, carrier]) =>
     ({ key, layer, triggers, links, settings_door, job_codes, carrier }),
@@ -86,6 +89,7 @@ export const ENGINE_REGISTRY: EngineEntry[] = ROWS.map(
 /** Registry integrity: unique keys, every link resolves, every engine names triggers + a settings door. */
 export function registryErrors(entries: EngineEntry[] = ENGINE_REGISTRY): string[] {
   const errs: string[] = [];
+  if (entries.length !== EXPECTED_ENGINE_COUNT) errs.push(`engine_count:${entries.length}!=${EXPECTED_ENGINE_COUNT}`);
   const keys = new Set<string>();
   for (const e of entries) {
     if (keys.has(e.key)) errs.push(`duplicate_key:${e.key}`);
@@ -141,6 +145,7 @@ export function orchestrationView(
     registry_errors: registryErrors(),
     driving: {
       event_intake: 'automation_emit_event(source, event, subject, dedupe) — #3471, OFF until automation.orchestration event_intake is on',
+      outbox: 'automation_event_outbox (#3471, P4): transactional enqueue in the emitter transaction, canonical layer-free occurrence dedupe, drain with admin max-attempts/retry/batch, dead-letter kept; OFF until the outbox switch is on',
       flows: 'Settings > Alerts > Automations (#3471): rules OFF, preview/dry-run, fire log, claim-release retry, escalate action',
       scheduler: 'job_registry + jobEnabled (main): admin switch per loop with reason/audit; run history in job_runs (Logs > Job runs)',
       pmo_ticks: 'pmo_ticks (#3916): six ticks OFF, journalled in pmo_tick_runs, loop gated by job_registry code pmo_ticks',

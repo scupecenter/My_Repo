@@ -86,6 +86,9 @@ the engine beneath them; whatever can be unified is unified.
   not bypass. Remaining: emitters wired per engine at consumer merge,
   duplicate automation carriers (#3405/#3169/#3175) killed at merge order
   in favour of #3471.
+- Engine count is frozen at 38 (`EXPECTED_ENGINE_COUNT`; `registryErrors` fails on drift — a new
+  engine replaces or merges, never silently grows the list), and `driving.outbox` names the #3471
+  transactional outbox with canonical cross-layer dedupe (P4).
 - Admin screen over this read door: Settings > Alerts > Orchestration
   (`Orchestration.tsx` + `api/engines.ts`) lists every engine with layer,
   triggers, links, settings door, scheduler codes and live health, links

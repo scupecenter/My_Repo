@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyseGraph, graphImpact } from '../src/engines/graph';
 import { canTransitionEsign, formatDocumentRef, parseDocumentRef, slotIsGlobal, slotOwnerError } from '../src/engines/document-esign';
-import { ENGINE_REGISTRY, engineHealth, orchestrationView, registryErrors } from '../src/engines/orchestration';
+import { ENGINE_REGISTRY, EXPECTED_ENGINE_COUNT, engineHealth, orchestrationView, registryErrors } from '../src/engines/orchestration';
 
 /** Package I: the one dependency graph engine + documents/e-sign vocabulary. Pure, no database. */
 describe('graph engine', () => {
@@ -66,7 +66,8 @@ describe('documents / e-sign vocabulary', () => {
 
 describe('orchestration registry (one list gathers every engine)', () => {
   it('is complete and internally consistent: PMIS + PMO + both, links resolve, settings doors named', () => {
-    expect(ENGINE_REGISTRY.length).toBeGreaterThanOrEqual(37);
+    expect(ENGINE_REGISTRY.length).toBe(38);
+    expect(EXPECTED_ENGINE_COUNT).toBe(38);
     expect(registryErrors()).toEqual([]);
     expect(ENGINE_REGISTRY.some((e) => e.layer === 'pmo')).toBe(true);
     expect(ENGINE_REGISTRY.some((e) => e.layer === 'both')).toBe(true);
@@ -90,5 +91,6 @@ describe('orchestration registry (one list gathers every engine)', () => {
     expect(v.engine_count).toBe(ENGINE_REGISTRY.length);
     expect(Object.values(v.health_counts).reduce((a: number, n: any) => a + n, 0)).toBe(v.engine_count);
     expect(v.driving.activation).toMatch(/System Admin only/);
+    expect(v.driving.outbox).toMatch(/canonical layer-free occurrence dedupe/);
   });
 });
