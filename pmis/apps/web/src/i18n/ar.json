@@ -1737,6 +1737,7 @@
     "6": "السبت"
   },
   "settings": {
+    "section_data_pmo-export": "تصدير PMO",
     "mode_show_advanced": "عرض التبويبات المتقدمة",
     "mode_hide_advanced": "إخفاء التبويبات المتقدمة",
     "mode_locked": "قفل المسؤول الاختيارات الشخصية، لذلك لم يتغير الوضع.",
@@ -12987,5 +12988,28 @@
     "smtpTlsNone": "بدون",
     "smtpUsername": "اسم مستخدم SMTP (اختياري: يُستخدم مستخدم البريد)",
     "smtpSecret": "كلمة مرور SMTP (اختياري: تُستخدم كلمة مرور البريد)"
+  },
+  "pmoExportSet": {
+    "title": "إعدادات التصدير",
+    "note": "كل خيارات تصدير PMO في مكان واحد واضح.",
+    "off_by_default": "مغلق افتراضياً. المسؤول يختار ويفعّل ويضيف البيانات فقط، ولا حاجة لأي برمجة.",
+    "default_format": "الصيغة الافتراضية",
+    "default_format_hint": "تُستخدم عند عدم اختيار صيغة.",
+    "default_format_pdf": "pdf",
+    "default_format_xlsx": "xlsx",
+    "default_format_docx": "docx",
+    "default_format_png": "png",
+    "pdf_orientation": "اتجاه PDF",
+    "pdf_orientation_hint": "عمودي أو أفقي.",
+    "pdf_orientation_portrait": "عمودي",
+    "pdf_orientation_landscape": "أفقي",
+    "site_row_cap": "صفوف حزمة الموقع",
+    "site_row_cap_hint": "أقصى صفوف في حزمة موقع واحدة.",
+    "bulk_max_sites": "مواقع التصدير الجماعي",
+    "bulk_max_sites_hint": "أقصى مواقع في تصدير جماعي واحد.",
+    "include_cover": "تضمين صفحة غلاف",
+    "include_cover_hint": "مغلق افتراضياً.",
+    "notify_on_done": "إشعار عند جاهزية التصدير",
+    "notify_on_done_hint": "مغلق افتراضياً."
   }
 }

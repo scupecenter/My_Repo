@@ -1737,6 +1737,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_pmo-export": "PMO export",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12873,5 +12874,28 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "pmoExportSet": {
+    "title": "Export settings",
+    "note": "All PMO export options in one clear place.",
+    "off_by_default": "Off by default. An admin only chooses, activates and adds data; no coding is needed.",
+    "default_format": "Default format",
+    "default_format_hint": "Used when no format is chosen.",
+    "default_format_pdf": "pdf",
+    "default_format_xlsx": "xlsx",
+    "default_format_docx": "docx",
+    "default_format_png": "png",
+    "pdf_orientation": "PDF orientation",
+    "pdf_orientation_hint": "Portrait or landscape.",
+    "pdf_orientation_portrait": "Portrait",
+    "pdf_orientation_landscape": "Landscape",
+    "site_row_cap": "Rows per site package",
+    "site_row_cap_hint": "Maximum rows in one site package.",
+    "bulk_max_sites": "Sites per bulk export",
+    "bulk_max_sites_hint": "Maximum sites in one bulk export.",
+    "include_cover": "Include cover page",
+    "include_cover_hint": "Off by default.",
+    "notify_on_done": "Notify when export is ready",
+    "notify_on_done_hint": "Off by default."
   }
 }
