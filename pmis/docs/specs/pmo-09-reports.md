@@ -95,3 +95,15 @@ as-of, recorded as `result.window {from, to, days, source}`.
 Notifications: manual, due-on-open and unattended runs all notify through
 the central `notify()` pipeline per `notify_on_run`/`notify_on_failure`,
 once per due instant (an idempotent replay does not re-notify).
+
+## Binding merge order and tables-first writing (2026-12-12, architecture priority 2)
+
+#3913 (migration 9645, the dictionary tables `pmo_metric_definitions` +
+`pmo_metric_inputs`) merges **before** this PR (#3874, migration 9649).
+Merging in the other order would let the `pmo.metrics_dictionary` setting
+copy overwrite table definitions and silently lose admin edits.
+
+Metrics writing is tables-first: `admin_set_pmo_metric` and
+`admin_delete_pmo_metric` write the dictionary tables first and regenerate
+the setting from them as a mirror for older readers, in the same
+transaction. No path writes the setting first and copies it back.

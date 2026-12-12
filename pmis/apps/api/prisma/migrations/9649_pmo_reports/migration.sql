@@ -1,4 +1,8 @@
 -- ---------------------------------------------------------------------------------------------------------------------
+-- BINDING MERGE ORDER (architecture priority 2): #3913 (migration 9645, dictionary tables)
+-- merges BEFORE this PR (#3874, migration 9649). Metrics writing is tables-first:
+-- admin_set_pmo_metric/admin_delete_pmo_metric write pmo_metric_definitions +
+-- pmo_metric_inputs first and regenerate the pmo.metrics_dictionary setting mirror.
 -- 9649_pmo_reports: PMO-09 reports — the metrics dictionary, the OData v4 datasets and the scheduled reports.
 -- Report OUTPUTS only (content, dictionary, OData, scheduling). No export format, no mail and no file: that is the
 -- separate export item. Mirror: db/sql/9649_pmo_reports.sql (kept identical to prisma/migrations/9649_pmo_reports/migration.sql).
@@ -262,14 +266,52 @@ BEGIN
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('pmo.metrics_dictionary') THEN PERFORM public.wf_err('precondition_failed'); END IF;
   items := coalesce(cur -> 'items', '[]'::jsonb);
   SELECT x INTO old FROM jsonb_array_elements(items) x WHERE x ->> 'key' = p_key;
-  IF old IS NOT NULL AND old = nxt THEN
+  IF old IS NULL THEN
+    SELECT x INTO old FROM jsonb_array_elements(coalesce(cur -> 'stored_items', '[]'::jsonb)) x WHERE x ->> 'key' = p_key;
+  END IF;
+  IF old IS NOT NULL AND (old - 'row_version') = nxt THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'This is already the metric definition in force.'));
   END IF;
-  UPDATE public.settings SET value = jsonb_build_object('items',
-      coalesce((SELECT jsonb_agg(x) FROM jsonb_array_elements(items) x WHERE x ->> 'key' <> p_key), '[]'::jsonb) || jsonb_build_array(nxt)),
-    updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
+  -- TABLES FIRST (architecture priority 2, binding order #3913 before #3874):
+  -- the dictionary tables of 9645 are the single source. The definition and its
+  -- inputs are written there first; the pmo.metrics_dictionary setting is then
+  -- regenerated from the tables as a mirror for older readers, in the same
+  -- transaction. The setting is never written first and copied back.
+  IF to_regclass('public.pmo_metric_definitions') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'pmo_metric_definitions'
+                    AND column_name = 'definition_en') THEN
+    EXECUTE $q$
+      INSERT INTO public.pmo_metric_definitions
+        (key, name_en, name_ar, definition_en, definition_ar, formula, unit, scope,
+         recomputable, kind, source, drill, active, updated_at, updated_by)
+      VALUES ($1 ->> 'key', $1 ->> 'title_en', $1 ->> 'title_ar', $1 ->> 'definition_en',
+              $1 ->> 'definition_ar', $1 ->> 'formula', $1 ->> 'unit', 'all',
+              ($1 ->> 'kind') IN ('direct', 'weighted'), $1 ->> 'kind', $1 ->> 'source',
+              $1 ->> 'drill', coalesce(($1 ->> 'active')::boolean, true), now(), public.app_actor())
+      ON CONFLICT (key) DO UPDATE SET
+        name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar,
+        definition_en = EXCLUDED.definition_en, definition_ar = EXCLUDED.definition_ar,
+        formula = EXCLUDED.formula, unit = EXCLUDED.unit,
+        recomputable = EXCLUDED.recomputable, kind = EXCLUDED.kind,
+        source = EXCLUDED.source, drill = EXCLUDED.drill, active = EXCLUDED.active,
+        row_version = public.pmo_metric_definitions.row_version + 1,
+        updated_at = now(), updated_by = public.app_actor() $q$ USING nxt;
+    EXECUTE $q$ DELETE FROM public.pmo_metric_inputs WHERE metric_key = $1 $q$ USING p_key;
+    EXECUTE $q$
+      INSERT INTO public.pmo_metric_inputs (metric_key, name, source)
+      SELECT $1, i ->> 'name', i ->> 'source'
+        FROM jsonb_array_elements(coalesce($2 -> 'inputs', '[]'::jsonb)) i
+      ON CONFLICT (metric_key, name) DO UPDATE SET source = EXCLUDED.source $q$ USING p_key, nxt;
+    UPDATE public.settings SET value = jsonb_build_object('items', public.pmo_dictionary_items()),
+      updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
+  ELSE
+    -- Standalone fallback (9645 not merged yet): the setting is the only store.
+    UPDATE public.settings SET value = jsonb_build_object('items',
+        coalesce((SELECT jsonb_agg(x) FROM jsonb_array_elements(items) x WHERE x ->> 'key' <> p_key), '[]'::jsonb) || jsonb_build_array(nxt)),
+      updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
+  END IF;
   PERFORM public.log_audit_write('pmo_metric_save', 'pmo_metric', p_key, old, nxt, btrim(p_reason));
-  PERFORM public.pmo_dictionary_sync_from_setting(p_key);
   RETURN public.pmo_metrics_json();
 END $$;
 
@@ -296,11 +338,25 @@ BEGIN
              WHERE s.key = 'pmo.report_schedules' AND (x -> 'spec' -> 'metrics') ? p_key) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'A schedule uses this metric. Remove it from the schedule first.'));
   END IF;
-  UPDATE public.settings SET value = jsonb_build_object('items',
-      coalesce((SELECT jsonb_agg(x) FROM jsonb_array_elements(items) x WHERE x ->> 'key' <> p_key), '[]'::jsonb)),
-    updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
+  -- TABLES FIRST (architecture priority 2): deactivate in the dictionary
+  -- tables first, then regenerate the setting mirror from the tables.
+  IF to_regclass('public.pmo_metric_definitions') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'pmo_metric_definitions'
+                    AND column_name = 'definition_en') THEN
+    EXECUTE $q$
+      UPDATE public.pmo_metric_definitions
+         SET active = false, row_version = row_version + 1,
+             updated_at = now(), updated_by = public.app_actor()
+       WHERE key = $1 $q$ USING p_key;
+    UPDATE public.settings SET value = jsonb_build_object('items', public.pmo_dictionary_items()),
+      updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
+  ELSE
+    UPDATE public.settings SET value = jsonb_build_object('items',
+        coalesce((SELECT jsonb_agg(x) FROM jsonb_array_elements(items) x WHERE x ->> 'key' <> p_key), '[]'::jsonb)),
+      updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
+  END IF;
   PERFORM public.log_audit_write('pmo_metric_delete', 'pmo_metric', p_key, old, NULL, btrim(p_reason));
-  PERFORM public.pmo_dictionary_sync_from_setting(p_key);
   RETURN public.pmo_metrics_json();
 END $$;
 
@@ -375,8 +431,10 @@ BEGIN
     IF jsonb_typeof(spec -> 'metrics') <> 'array' OR jsonb_array_length(spec -> 'metrics') > 20 THEN
       PERFORM public.wfe_err1('/spec/metrics', 'invalid', 'metrics is a list of at most 20.');
     END IF;
-    SELECT value -> 'items' INTO dict FROM public.settings WHERE key = 'pmo.metrics_dictionary';
-    dict := coalesce(dict, '[]'::jsonb);
+    -- Tables-first: validate against the dictionary doors (tables when 9645
+    -- is present, setting fallback standalone), never the mirror directly.
+    dict := coalesce(public.pmo_dictionary_items(), '[]'::jsonb)
+         || coalesce(public.pmo_dictionary_stored_items(), '[]'::jsonb);
     FOR el IN SELECT value FROM jsonb_array_elements(spec -> 'metrics') LOOP
       IF jsonb_typeof(el) <> 'string' OR (el #>> '{}') !~ '^[a-z][a-z0-9_]{0,59}$' OR NOT (dict @> jsonb_build_array(jsonb_build_object('key', el #>> '{}'))) THEN
         PERFORM public.wfe_err1('/spec/metrics', 'invalid', 'Each metric is a key of the metrics dictionary.');
@@ -921,10 +979,11 @@ VALUES ('pmo_reports_applied', 'workflow', NULL,
 -- Engine unification (package C): the pmo.metrics_dictionary setting is a
 -- MIGRATED ADAPTER/CONSUMER. The dictionary tables of #3913
 -- (pmo_metric_definitions + pmo_metric_inputs, migration 9645) are the
--- single source; when they are present this migration (9649, later) copies
--- any setting-only definition into the tables once, reads items from the
--- tables, and writes through to the tables (the setting stays as a mirror
--- for older readers). Drill, OData and scheduling consume the same items.
+-- single source; when they are present this migration (9649, later, binding
+-- order #3913 first) reconciles any setting-only seeded definition into the
+-- tables once at apply time, reads items from the tables, and every admin
+-- write goes to the tables first with the setting regenerated as a mirror
+-- for older readers. Drill, OData and scheduling consume the same items.
 -- Without #3913 the setting remains the fallback so this PR stands alone.
 DO $$
 BEGIN
@@ -988,8 +1047,12 @@ BEGIN
     'version', public.settings_etag('pmo.metrics_dictionary'),
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
 END $$;
--- Write-through: after the setting mirror changes, the tables (single
--- source) are brought to the same definition in the same transaction.
+-- Tables-first mirror regeneration (architecture priority 2). The name is
+-- kept for any existing caller, but the direction is inverted: the dictionary
+-- tables are the single source and the pmo.metrics_dictionary setting is
+-- regenerated FROM them. Nothing writes the setting first and copies it back
+-- into the tables any more. p_key is accepted and ignored: the whole mirror
+-- is regenerated, so it can never drift from the tables.
 CREATE OR REPLACE FUNCTION public.pmo_dictionary_sync_from_setting(p_key text DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
@@ -997,44 +1060,14 @@ BEGIN
      OR NOT EXISTS (SELECT 1 FROM information_schema.columns
                      WHERE table_schema = 'public' AND table_name = 'pmo_metric_definitions'
                        AND column_name = 'definition_en') THEN RETURN; END IF;
-  PERFORM set_config('pmis.pmo_sync_key', coalesce(p_key, ''), true);
-  EXECUTE $q$
-    INSERT INTO public.pmo_metric_definitions
-      (key, name_en, name_ar, definition_en, definition_ar, formula, unit, scope, recomputable,
-       kind, source, drill, active, updated_at, updated_by)
-    SELECT x ->> 'key', x ->> 'title_en', x ->> 'title_ar', x ->> 'definition_en', x ->> 'definition_ar',
-           x ->> 'formula', x ->> 'unit', 'all', true, x ->> 'kind', x ->> 'source', x ->> 'drill',
-           coalesce((x ->> 'active')::boolean, true), now(), public.app_actor()
-      FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
-     WHERE s.key = 'pmo.metrics_dictionary' AND (current_setting('pmis.pmo_sync_key', true) = '' OR x ->> 'key' = current_setting('pmis.pmo_sync_key', true))
-    ON CONFLICT (key) DO UPDATE SET
-      name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar,
-      definition_en = EXCLUDED.definition_en, definition_ar = EXCLUDED.definition_ar,
-      formula = EXCLUDED.formula, unit = EXCLUDED.unit, kind = EXCLUDED.kind,
-      source = EXCLUDED.source, drill = EXCLUDED.drill, active = EXCLUDED.active,
-      row_version = public.pmo_metric_definitions.row_version + 1,
-      updated_at = now(), updated_by = public.app_actor() $q$;
-  EXECUTE $q$
-    UPDATE public.pmo_metric_definitions d SET active = false, updated_at = now(), updated_by = public.app_actor()
-     WHERE d.active
-       AND ((current_setting('pmis.pmo_sync_key', true) = '' AND d.definition_en IS NOT NULL AND d.kind IN ('direct','weighted'))
-            OR d.key = current_setting('pmis.pmo_sync_key', true))
-       AND NOT EXISTS (SELECT 1 FROM public.settings s,
-                              jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
-                        WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = d.key) $q$;
-  EXECUTE $q$
-    DELETE FROM public.pmo_metric_inputs i
-     WHERE (current_setting('pmis.pmo_sync_key', true) = '' OR i.metric_key = current_setting('pmis.pmo_sync_key', true)) AND EXISTS (SELECT 1 FROM public.settings s,
-                          jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
-                    WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = i.metric_key) $q$;
-  EXECUTE $q$
-    INSERT INTO public.pmo_metric_inputs (metric_key, name, source)
-    SELECT x ->> 'key', i ->> 'name', i ->> 'source'
-      FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x,
-           jsonb_array_elements(coalesce(x -> 'inputs', '[]'::jsonb)) i
-     WHERE s.key = 'pmo.metrics_dictionary'
-       AND (current_setting('pmis.pmo_sync_key', true) = '' OR x ->> 'key' = current_setting('pmis.pmo_sync_key', true))
-    ON CONFLICT (metric_key, name) DO UPDATE SET source = EXCLUDED.source $q$;
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('pmo.metrics_dictionary', '{"items": []}'::jsonb,
+          'PMO reports (9649): mirror of the metrics dictionary tables (9645), regenerated tables-first.', now())
+  ON CONFLICT (key) DO NOTHING;
+  UPDATE public.settings
+     SET value = jsonb_build_object('items', public.pmo_dictionary_items()),
+         updated_by = public.app_actor(), updated_at = clock_timestamp()
+   WHERE key = 'pmo.metrics_dictionary';
 END $$;
 DO $$
 DECLARE f text;
@@ -1238,3 +1271,14 @@ VALUES ('pmo_metric_value_unified_applied', 'workflow', NULL,
     'stored', 'pmo_metric_values (scope all, latest ref_date on or before as_of)',
     'portfolio_aggregation', 'pmo_reports_portfolio_json(integer,date)'),
   'One value door for every consumer; source named, unavailable is NULL with a reason (migration 9649).');
+
+-- Tables-first finish: with 9645 present, the setting mirror is regenerated
+-- from the dictionary tables at apply time, so the seeded setting copy above
+-- can never shadow a table definition an admin already edited.
+SELECT public.pmo_dictionary_sync_from_setting();
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('pmo_metrics_tables_first_applied', 'workflow', NULL,
+  jsonb_build_object('single_source', 'pmo_metric_definitions+pmo_metric_inputs',
+    'mirror', 'pmo.metrics_dictionary setting, regenerated from the tables',
+    'binding_order', '#3913 (9645) before #3874 (9649)'),
+  'Architecture priority 2: metrics writing is tables-first (migration 9649).');
