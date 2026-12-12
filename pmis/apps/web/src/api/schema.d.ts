@@ -8757,6 +8757,135 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/client-setup/migration-import": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Client Setup migration/import settings (client_setup.migration_import)
+         * @description 0.15.10870 (migration 10870). Settings > Client Setup (إعداد العميل) > Migration/import, the one section for client installation topics. Off by default: nothing imports until an admin enables it. Admin settings view; `can_edit` for a System Admin or an all-regions delegate of `settings` edit.
+         */
+        get: operations["getClientSetupMigrationImport"];
+        /**
+         * Change migration/import settings (reason, If-Match, audited)
+         * @description 0.15.10870. Reason and If-Match required; audited with values before and after.
+         */
+        put: operations["setClientSetupMigrationImport"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/entities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Entities and fields migration/import can bring in
+         * @description 0.15.10870. Sites, users, companies and document types, each with its natural key and mappable fields. Register data keeps using the template import.
+         */
+        get: operations["getClientSetupImportEntities"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Migration/import runs, newest first */
+        get: operations["listClientSetupImportRuns"];
+        put?: never;
+        /**
+         * Stage a file and preview it (writes no target rows)
+         * @description 0.15.10870. Upload the client's CSV, TSV, JSON or Excel file with a field mapping; every row is staged and answered as create, update, skip or error with reasons. Refused while the feature is disabled or the entity is not allowed. Audited with a reason.
+         */
+        post: operations["createClientSetupImportRun"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/migration-import/runs/{run_id}
+    "/settings/client-setup/migration-import/runs/{run_id}
+    "/settings/client-setup/migration-import/runs/{run_id}
+    "/settings/client-setup/migration-import/runs/{run_id}
+    "/settings/client-setup/commercial-checklist": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Client Setup commercial checklist settings (client_setup.commercial_checklist)
+         * @description 0.15.10870 (migration 10870). Settings > Client Setup (إعداد العميل) > Commercial checklist. Off by default.
+         */
+        get: operations["getClientSetupChecklistSettings"];
+        /** Change commercial checklist settings (reason, If-Match, audited) */
+        put: operations["setClientSetupChecklistSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/commercial-checklist/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Checklist steps with live verification and progress summary
+         * @description 0.15.10870. Each step answers status, owner, due date, evidence and a verification computed from live system state, so completion is checked, not just ticked.
+         */
+        get: operations["listClientSetupChecklistItems"];
+        put?: never;
+        /** Add a custom checklist step (reason, audited) */
+        post: operations["createClientSetupChecklistItem"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/client-setup/commercial-checklist/items/{item_id}
+    "/settings/client-setup/commercial-checklist/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Re-add missing default steps (never deletes progress; reason, audited) */
+        post: operations["resetClientSetupChecklist"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/template-change-notice": {
         parameters: {
             query?: never;
@@ -28169,6 +28298,213 @@ export interface components {
             reason: string;
         };
         /** @description 0.14.6. The setting `imports.async_rows`: above this number of rows a send or a decision of a batch runs in the background. */
+/** @description 0.15.10870. The setting `client_setup.migration_import` (Settings > Client Setup > Migration/import), off by default. */
+        ClientSetupMigrationImportSettings: {
+            enabled: boolean;
+            allowed_entities: ("sites" | "users" | "companies" | "document_types")[];
+            max_rows: number;
+            max_file_mb: number;
+            /** @enum {string} */
+            duplicate_policy: "skip" | "update" | "fail";
+            allow_update_existing: boolean;
+            require_reason: boolean;
+            allow_undo: boolean;
+            default_region_code: string | null;
+            notify_on_complete: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ClientSetupMigrationImportSettingsInput: {
+            enabled: boolean;
+            allowed_entities: ("sites" | "users" | "companies" | "document_types")[];
+            max_rows: number;
+            max_file_mb: number;
+            /** @enum {string} */
+            duplicate_policy: "skip" | "update" | "fail";
+            allow_update_existing: boolean;
+            require_reason: boolean;
+            allow_undo: boolean;
+            default_region_code: string | null;
+            notify_on_complete: boolean;
+            reason: string;
+        };
+        ClientSetupImportEntities: {
+            items: {
+                /** @enum {string} */
+                entity: "sites" | "users" | "companies" | "document_types";
+                natural_key: string;
+                fields: {
+                    code: string;
+                    required: boolean;
+                    type: string;
+                }[];
+            }[];
+        };
+        ClientSetupImportRunInput: {
+            /** @enum {string} */
+            entity: "sites" | "users" | "companies" | "document_types";
+            source_name: string;
+            file_name: string;
+            /** @enum {string} */
+            format: "csv" | "tsv" | "json" | "xlsx";
+            /** @description File text for csv, tsv and json. */
+            content_text?: string;
+            /** @description Base64 file bytes for xlsx. */
+            content_base64?: string;
+            /** @description Target field code to source column header. */
+            mapping: {
+                [key: string]: string;
+            };
+            reason: string;
+        };
+        ClientSetupReasonInput: {
+            reason: string;
+        };
+        ClientSetupImportRow: {
+            row_no: number;
+            source_key?: string | null;
+            /** @enum {string} */
+            action: "create" | "update" | "skip" | "error";
+            status: string;
+            errors: {
+                [key: string]: unknown;
+            }[];
+            mapped?: {
+                [key: string]: unknown;
+            };
+            /** Format: uuid */
+            target_id?: string | null;
+        };
+        ClientSetupImportRun: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            entity: "sites" | "users" | "companies" | "document_types";
+            source_name: string;
+            file_name: string;
+            /** @enum {string} */
+            format: "csv" | "tsv" | "json" | "xlsx";
+            /** @enum {string} */
+            status: "previewed" | "applied" | "partially_applied" | "failed" | "undone";
+            mapping: {
+                [key: string]: string;
+            };
+            counts: {
+                total: number;
+                create: number;
+                update: number;
+                skip: number;
+                error: number;
+                applied?: number;
+                undone?: number;
+            };
+            rows?: components["schemas"]["ClientSetupImportRow"][];
+            row_total?: number;
+            /** @description The ETag value. */
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            created_by?: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            applied_at?: string | null;
+            /** Format: date-time */
+            undone_at?: string | null;
+        };
+        ClientSetupImportRunList: {
+            items: components["schemas"]["ClientSetupImportRun"][];
+            total: number;
+        };
+/** @description 0.15.10870. The setting `client_setup.commercial_checklist` (Settings > Client Setup > Commercial checklist), off by default. */
+        ClientSetupChecklistSettings: {
+            enabled: boolean;
+            require_owner: boolean;
+            require_evidence: boolean;
+            notify_overdue: boolean;
+            overdue_grace_days: number;
+            allow_custom_steps: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            /** @description The ETag value. */
+            version: number;
+            can_edit: boolean;
+        };
+        ClientSetupChecklistSettingsInput: {
+            enabled: boolean;
+            require_owner: boolean;
+            require_evidence: boolean;
+            notify_overdue: boolean;
+            overdue_grace_days: number;
+            allow_custom_steps: boolean;
+            reason: string;
+        };
+        ClientSetupChecklistItem: {
+            /** Format: uuid */
+            id: string;
+            step_key: string;
+            title_en: string;
+            title_ar: string;
+            description_en?: string | null;
+            description_ar?: string | null;
+            sort_order: number;
+            /** @enum {string} */
+            status: "pending" | "in_progress" | "done" | "blocked" | "not_applicable";
+            /** Format: uuid */
+            owner_id?: string | null;
+            owner_name?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            /** Format: date-time */
+            completed_at?: string | null;
+            completed_by?: components["schemas"]["UserRef"] | null;
+            evidence_link?: string | null;
+            notes?: string | null;
+            /** @description The settings screen that owns this step. */
+            link?: string | null;
+            verify: {
+                /** @enum {string} */
+                state: "verified" | "not_verified" | "manual";
+                detail?: string | null;
+            };
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+        };
+        ClientSetupChecklistItems: {
+            items: components["schemas"]["ClientSetupChecklistItem"][];
+            summary: {
+                total: number;
+                done: number;
+                blocked: number;
+                overdue: number;
+                percent: number;
+            };
+        };
+        ClientSetupChecklistItemInput: {
+            step_key: string;
+            title_en: string;
+            title_ar: string;
+            description_en?: string | null;
+            description_ar?: string | null;
+            sort_order?: number;
+            reason: string;
+        };
+        ClientSetupChecklistItemPatch: {
+            /** @enum {string} */
+            status?: "pending" | "in_progress" | "done" | "blocked" | "not_applicable";
+            /** Format: uuid */
+            owner_id?: string | null;
+            /** Format: date */
+            due_date?: string | null;
+            evidence_link?: string | null;
+            notes?: string | null;
+            reason: string;
+            version: number;
+        };
         ImportsSettings: {
             async_rows: number;
             /** @description The default (50). */
@@ -51072,6 +51408,426 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+        };
+    };
+    applyClientSetupImportRun: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The applied run. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    createClientSetupChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupChecklistItemInput"];
+            };
+        };
+        responses: {
+            /** @description The steps after adding. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    createClientSetupImportRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupImportRunInput"];
+            };
+        };
+        responses: {
+            /** @description The previewed run. */
+            201: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getClientSetupChecklistSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getClientSetupImportEntities: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportEntities"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getClientSetupImportReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description CSV report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getClientSetupImportRun: {
+        parameters: {
+            query?: {
+                rows_limit?: number;
+                rows_offset?: number;
+                row_status?: string;
+            };
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The run. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getClientSetupMigrationImport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupMigrationImportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listClientSetupChecklistItems: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The steps. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listClientSetupImportRuns: {
+        parameters: {
+            query?: {
+                limit?: number;
+                offset?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The runs. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRunList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    resetClientSetupChecklist: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The steps after reset. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setClientSetupChecklistSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupChecklistSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    setClientSetupMigrationImport: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupMigrationImportSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupMigrationImportSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    undoClientSetupImportRun: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The undone run. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupImportRun"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateClientSetupChecklistItem: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ClientSetupChecklistItemPatch"];
+            };
+        };
+        responses: {
+            /** @description The steps after the update. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientSetupChecklistItems"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     setTemplateChangeNotice: {

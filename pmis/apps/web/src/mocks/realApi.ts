@@ -1230,6 +1230,22 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // Contract 0.15.10870 (migration 10870): Client Setup, migration / import and the commercial checklist
+  ['get', '/settings/client-setup/migration-import'],
+  ['put', '/settings/client-setup/migration-import'],
+  ['get', '/settings/client-setup/migration-import/entities'],
+  ['post', '/settings/client-setup/migration-import/runs'],
+  ['get', '/settings/client-setup/migration-import/runs'],
+  ['get', '/settings/client-setup/migration-import/runs/:id'],
+  ['post', '/settings/client-setup/migration-import/runs/:id/apply'],
+  ['post', '/settings/client-setup/migration-import/runs/:id/undo'],
+  ['get', '/settings/client-setup/migration-import/runs/:id/report.csv'],
+  ['get', '/settings/client-setup/commercial-checklist'],
+  ['put', '/settings/client-setup/commercial-checklist'],
+  ['get', '/settings/client-setup/commercial-checklist/items'],
+  ['post', '/settings/client-setup/commercial-checklist/items'],
+  ['patch', '/settings/client-setup/commercial-checklist/items/:id'],
+  ['post', '/settings/client-setup/commercial-checklist/reset'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10870 (2026-12-12): Client Setup migration/import and commercial checklist (migration 10870, mirror `db/sql/10870_client_setup_onboarding.sql`; spec `docs/specs/client-setup-onboarding.md`). Additive, off by default. Settings gains one clearly labeled first tab, Client Setup (إعداد العميل, tab key `client-setup`), holding every client-installation topic; this change adds its Migration/import and Commercial checklist sections (branding and trial join the same tab). Migration/import (`client_setup.migration_import`): `GET`/`PUT /settings/client-setup/migration-import`, `GET .../entities`, `POST .../runs` stages a CSV/TSV/JSON/XLSX file with field mapping and previews create/update/skip/error per row without writing target rows, `POST .../runs/{id}/apply` applies per row in its own savepoint, `GET .../runs/{id}/report.csv` reports what imported and what failed and why, `POST .../runs/{id}/undo` deactivates created rows and restores updated ones. Entities: sites, users (pending, no credential), companies, document types. Commercial checklist (`client_setup.commercial_checklist`): seeded sale-to-operation steps with status, owner, due date, evidence and live verification from system state; custom steps and a reset that never deletes progress. New tables `client_import_runs`, `client_import_rows`, `commercial_checklist_items` (RLS, definer doors only). No new permission key or role.
     - 0.15.10900 (2026-12-12): engine unification G (migration 10900, mirror `db/sql/10900_engine_unification_g.sql`): one import runner with profiles and a staging contract (paste and inbox alignment included), one export door with a kind registry (`POST /exports`, `GET /exports`, `GET /exports/kinds`, `GET /exports/{id}/download`; the disable_export lock on start and download; print/PDF kinds render through PdfService in their handler), and one template/form engine (registry, placeholder grammar, renderer, sanitizer, field-definition model) with registry reads, a render preview and the guarded `engines` settings (`GET/PUT /engines/settings`, reason, If-Match, audit). Additive: every per-feature import, export and form route keeps its own rights, audit and behaviour; carrier kinds register in the registry instead of building their own service.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
@@ -769,7 +770,6 @@ paths:
       summary: The import profile registry (10900) — key, source kind, EN/AR label, module, staged, undo and status (migrated, carrier, remaining).
       responses:
         '200': { description: The registry. }
-
   /engines/import/paste-preview:
     post:
       operationId: previewPastedImport
@@ -14010,6 +14010,314 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/migration-import:
+    get:
+      tags: [settings]
+      operationId: getClientSetupMigrationImport
+      summary: Client Setup migration/import settings (client_setup.migration_import)
+      description: |
+        0.15.10870 (migration 10870). Settings > Client Setup (إعداد العميل) > Migration/import, the one section for client installation topics. Off by default: nothing imports until an admin enables it. Admin settings view; `can_edit` for a System Admin or an all-regions delegate of `settings` edit.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupMigrationImportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setClientSetupMigrationImport
+      summary: Change migration/import settings (reason, If-Match, audited)
+      description: |
+        0.15.10870. Reason and If-Match required; audited with values before and after.
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientSetupMigrationImportSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupMigrationImportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/migration-import/entities:
+    get:
+      tags: [settings]
+      operationId: getClientSetupImportEntities
+      summary: Entities and fields migration/import can bring in
+      description: |
+        0.15.10870. Sites, users, companies and document types, each with its natural key and mappable fields. Register data keeps using the template import.
+      responses:
+        '200':
+          description: The catalogue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupImportEntities'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/client-setup/migration-import/runs:
+    get:
+      tags: [settings]
+      operationId: listClientSetupImportRuns
+      summary: Migration/import runs, newest first
+      parameters:
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 200}}
+      - {name: offset, in: query, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: The runs.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupImportRunList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createClientSetupImportRun
+      summary: Stage a file and preview it (writes no target rows)
+      description: |
+        0.15.10870. Upload the client's CSV, TSV, JSON or Excel file with a field mapping; every row is staged and answered as create, update, skip or error with reasons. Refused while the feature is disabled or the entity is not allowed. Audited with a reason.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientSetupImportRunInput'}
+      responses:
+        '201':
+          description: The previewed run.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupImportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/client-setup/migration-import/runs/{run_id}:
+    get:
+      tags: [settings]
+      operationId: getClientSetupImportRun
+      summary: One migration/import run with its rows
+      parameters:
+      - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: rows_limit, in: query, schema: {type: integer, minimum: 1, maximum: 1000}}
+      - {name: rows_offset, in: query, schema: {type: integer, minimum: 0}}
+      - {name: row_status, in: query, schema: {type: string}}
+      responses:
+        '200':
+          description: The run.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupImportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/client-setup/migration-import/runs/{run_id}/apply:
+    post:
+      tags: [settings]
+      operationId: applyClientSetupImportRun
+      summary: Apply a previewed run, row by row
+      description: |
+        0.15.10870. Each row applies in its own savepoint: a bad row is recorded with its error and never corrupts the good rows. Reason and If-Match required; audited.
+      parameters:
+      - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientSetupReasonInput'}
+      responses:
+        '200':
+          description: The applied run.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupImportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/migration-import/runs/{run_id}/undo:
+    post:
+      tags: [settings]
+      operationId: undoClientSetupImportRun
+      summary: Undo an applied run
+      description: |
+        0.15.10870. Rows the run created are deactivated and rows it updated are restored from their before-snapshot; nothing is hard-deleted. Reason required; audited.
+      parameters:
+      - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientSetupReasonInput'}
+      responses:
+        '200':
+          description: The undone run.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupImportRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/client-setup/migration-import/runs/{run_id}/report.csv:
+    get:
+      tags: [settings]
+      operationId: getClientSetupImportReport
+      summary: The run report as CSV (what imported, what failed and why)
+      parameters:
+      - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: CSV report.
+          content:
+            text/csv:
+              schema: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/client-setup/commercial-checklist:
+    get:
+      tags: [settings]
+      operationId: getClientSetupChecklistSettings
+      summary: Client Setup commercial checklist settings (client_setup.commercial_checklist)
+      description: |
+        0.15.10870 (migration 10870). Settings > Client Setup (إعداد العميل) > Commercial checklist. Off by default.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupChecklistSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setClientSetupChecklistSettings
+      summary: Change commercial checklist settings (reason, If-Match, audited)
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientSetupChecklistSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupChecklistSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/commercial-checklist/items:
+    get:
+      tags: [settings]
+      operationId: listClientSetupChecklistItems
+      summary: Checklist steps with live verification and progress summary
+      description: |
+        0.15.10870. Each step answers status, owner, due date, evidence and a verification computed from live system state, so completion is checked, not just ticked.
+      responses:
+        '200':
+          description: The steps.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupChecklistItems'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createClientSetupChecklistItem
+      summary: Add a custom checklist step (reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientSetupChecklistItemInput'}
+      responses:
+        '201':
+          description: The steps after adding.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupChecklistItems'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/client-setup/commercial-checklist/items/{item_id}:
+    patch:
+      tags: [settings]
+      operationId: updateClientSetupChecklistItem
+      summary: Update a checklist step (status, owner, due date, evidence; reason, audited)
+      parameters:
+      - {name: item_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientSetupChecklistItemPatch'}
+      responses:
+        '200':
+          description: The steps after the update.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupChecklistItems'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/client-setup/commercial-checklist/reset:
+    post:
+      tags: [settings]
+      operationId: resetClientSetupChecklist
+      summary: Re-add missing default steps (never deletes progress; reason, audited)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientSetupReasonInput'}
+      responses:
+        '200':
+          description: The steps after reset.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetupChecklistItems'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/template-change-notice:
     get:
       tags: [settings]
@@ -38418,6 +38726,220 @@ components:
         default: { type: string, enum: [first, last] }
         registers: { type: object, additionalProperties: { type: string, enum: [first, last] } }
         reason: { type: string, minLength: 3, maxLength: 1000 }
+    ClientSetupMigrationImportSettings:
+      type: object
+      description: '0.15.10870. The setting `client_setup.migration_import` (Settings > Client Setup > Migration/import), off by default.'
+      required: [enabled, allowed_entities, max_rows, max_file_mb, duplicate_policy, allow_update_existing, require_reason, allow_undo, default_region_code, notify_on_complete, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        allowed_entities: { type: array, items: { type: string, enum: [sites, users, companies, document_types] } }
+        max_rows: { type: integer, minimum: 1, maximum: 50000 }
+        max_file_mb: { type: integer, minimum: 1, maximum: 50 }
+        duplicate_policy: { type: string, enum: [skip, update, fail] }
+        allow_update_existing: { type: boolean }
+        require_reason: { type: boolean }
+        allow_undo: { type: boolean }
+        default_region_code: { type: [string, 'null'] }
+        notify_on_complete: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    ClientSetupMigrationImportSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, allowed_entities, max_rows, max_file_mb, duplicate_policy, allow_update_existing, require_reason, allow_undo, default_region_code, notify_on_complete, reason]
+      properties:
+        enabled: { type: boolean }
+        allowed_entities: { type: array, items: { type: string, enum: [sites, users, companies, document_types] } }
+        max_rows: { type: integer, minimum: 1, maximum: 50000 }
+        max_file_mb: { type: integer, minimum: 1, maximum: 50 }
+        duplicate_policy: { type: string, enum: [skip, update, fail] }
+        allow_update_existing: { type: boolean }
+        require_reason: { type: boolean }
+        allow_undo: { type: boolean }
+        default_region_code: { type: [string, 'null'] }
+        notify_on_complete: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ClientSetupImportEntities:
+      type: object
+      required: [items]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            required: [entity, natural_key, fields]
+            properties:
+              entity: { type: string, enum: [sites, users, companies, document_types] }
+              natural_key: { type: string }
+              fields:
+                type: array
+                items:
+                  type: object
+                  required: [code, required, type]
+                  properties:
+                    code: { type: string }
+                    required: { type: boolean }
+                    type: { type: string }
+    ClientSetupImportRunInput:
+      type: object
+      additionalProperties: false
+      required: [entity, source_name, file_name, format, mapping, reason]
+      properties:
+        entity: { type: string, enum: [sites, users, companies, document_types] }
+        source_name: { type: string, minLength: 1, maxLength: 200 }
+        file_name: { type: string, minLength: 1, maxLength: 300 }
+        format: { type: string, enum: [csv, tsv, json, xlsx] }
+        content_text: { type: string, description: 'File text for csv, tsv and json.' }
+        content_base64: { type: string, description: 'Base64 file bytes for xlsx.' }
+        mapping: { type: object, additionalProperties: { type: string }, description: 'Target field code to source column header.' }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ClientSetupReasonInput:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ClientSetupImportRow:
+      type: object
+      required: [row_no, action, status, errors]
+      properties:
+        row_no: { type: integer }
+        source_key: { type: [string, 'null'] }
+        action: { type: string, enum: [create, update, skip, error] }
+        status: { type: string }
+        errors: { type: array, items: { type: object, additionalProperties: true } }
+        mapped: { type: object, additionalProperties: true }
+        target_id: { type: [string, 'null'], format: uuid }
+    ClientSetupImportRun:
+      type: object
+      required: [id, entity, source_name, file_name, format, status, mapping, counts, version, created_at]
+      properties:
+        id: { type: string, format: uuid }
+        entity: { type: string, enum: [sites, users, companies, document_types] }
+        source_name: { type: string }
+        file_name: { type: string }
+        format: { type: string, enum: [csv, tsv, json, xlsx] }
+        status: { type: string, enum: [previewed, applied, partially_applied, failed, undone] }
+        mapping: { type: object, additionalProperties: { type: string } }
+        counts:
+          type: object
+          required: [total, create, update, skip, error]
+          properties:
+            total: { type: integer }
+            create: { type: integer }
+            update: { type: integer }
+            skip: { type: integer }
+            error: { type: integer }
+            applied: { type: integer }
+            undone: { type: integer }
+        rows: { type: array, items: { $ref: '#/components/schemas/ClientSetupImportRow' } }
+        row_total: { type: integer }
+        version: { type: integer, description: The ETag value. }
+        created_at: { type: string, format: date-time }
+        created_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        applied_at: { type: [string, 'null'], format: date-time }
+        undone_at: { type: [string, 'null'], format: date-time }
+    ClientSetupImportRunList:
+      type: object
+      required: [items, total]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ClientSetupImportRun' } }
+        total: { type: integer }
+    ClientSetupChecklistSettings:
+      type: object
+      description: '0.15.10870. The setting `client_setup.commercial_checklist` (Settings > Client Setup > Commercial checklist), off by default.'
+      required: [enabled, require_owner, require_evidence, notify_overdue, overdue_grace_days, allow_custom_steps, version, can_edit]
+      properties:
+        enabled: { type: boolean }
+        require_owner: { type: boolean }
+        require_evidence: { type: boolean }
+        notify_overdue: { type: boolean }
+        overdue_grace_days: { type: integer, minimum: 0, maximum: 365 }
+        allow_custom_steps: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer, description: The ETag value. }
+        can_edit: { type: boolean }
+    ClientSetupChecklistSettingsInput:
+      type: object
+      additionalProperties: false
+      required: [enabled, require_owner, require_evidence, notify_overdue, overdue_grace_days, allow_custom_steps, reason]
+      properties:
+        enabled: { type: boolean }
+        require_owner: { type: boolean }
+        require_evidence: { type: boolean }
+        notify_overdue: { type: boolean }
+        overdue_grace_days: { type: integer, minimum: 0, maximum: 365 }
+        allow_custom_steps: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ClientSetupChecklistItem:
+      type: object
+      required: [id, step_key, title_en, title_ar, sort_order, status, verify, version]
+      properties:
+        id: { type: string, format: uuid }
+        step_key: { type: string }
+        title_en: { type: string }
+        title_ar: { type: string }
+        description_en: { type: [string, 'null'] }
+        description_ar: { type: [string, 'null'] }
+        sort_order: { type: integer }
+        status: { type: string, enum: [pending, in_progress, done, blocked, not_applicable] }
+        owner_id: { type: [string, 'null'], format: uuid }
+        owner_name: { type: [string, 'null'] }
+        due_date: { type: [string, 'null'], format: date }
+        completed_at: { type: [string, 'null'], format: date-time }
+        completed_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        evidence_link: { type: [string, 'null'] }
+        notes: { type: [string, 'null'] }
+        link: { type: [string, 'null'], description: 'The settings screen that owns this step.' }
+        verify:
+          type: object
+          required: [state]
+          properties:
+            state: { type: string, enum: [verified, not_verified, manual] }
+            detail: { type: [string, 'null'] }
+        version: { type: integer }
+        updated_at: { type: [string, 'null'], format: date-time }
+    ClientSetupChecklistItems:
+      type: object
+      required: [items, summary]
+      properties:
+        items: { type: array, items: { $ref: '#/components/schemas/ClientSetupChecklistItem' } }
+        summary:
+          type: object
+          required: [total, done, blocked, overdue, percent]
+          properties:
+            total: { type: integer }
+            done: { type: integer }
+            blocked: { type: integer }
+            overdue: { type: integer }
+            percent: { type: integer }
+    ClientSetupChecklistItemInput:
+      type: object
+      additionalProperties: false
+      required: [step_key, title_en, title_ar, reason]
+      properties:
+        step_key: { type: string, minLength: 1, maxLength: 80 }
+        title_en: { type: string, minLength: 1, maxLength: 200 }
+        title_ar: { type: string, minLength: 1, maxLength: 200 }
+        description_en: { type: [string, 'null'], maxLength: 1000 }
+        description_ar: { type: [string, 'null'], maxLength: 1000 }
+        sort_order: { type: integer }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    ClientSetupChecklistItemPatch:
+      type: object
+      additionalProperties: false
+      required: [reason, version]
+      properties:
+        status: { type: string, enum: [pending, in_progress, done, blocked, not_applicable] }
+        owner_id: { type: [string, 'null'], format: uuid }
+        due_date: { type: [string, 'null'], format: date }
+        evidence_link: { type: [string, 'null'], maxLength: 1000 }
+        notes: { type: [string, 'null'], maxLength: 2000 }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+        version: { type: integer }
     ImportsSettings:
       type: object
       description: '0.14.6. The setting `imports.async_rows`: above this number of rows a send or a decision of a batch runs in the background.'

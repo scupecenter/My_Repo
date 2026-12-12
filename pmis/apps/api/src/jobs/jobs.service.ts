@@ -40,6 +40,8 @@ export interface DailyJobResult {
   /** 0362 (A9): approval digest notices written by this run */
   approvalDigests?: number;
   templateNotices?: number;
+  /** 10870: commercial checklist overdue notices (in-app only) written by this run; only when the checklist and its notify_overdue setting are on */
+  checklistOverdue?: number;
 }
 
 /** The wall-clock parts of an instant in a time zone, and the zone's offset from UTC at that instant (milliseconds). */
@@ -167,6 +169,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (expiring > 0) result.expiryNotices = expiring;
         const changed = await this.templateChanges();
         if (changed > 0) result.templateNotices = changed;
+        const overdue = await this.checklistOverdue();
+        if (overdue > 0) result.checklistOverdue = overdue;
       }
       this.lastRun = { at: new Date(), result };
       await this.runs.finish(run, result ? 'ok' : 'skipped', result ? result.slaApplied + result.reminders + (result.snapshots ?? 0) + (result.contractorAlerts ?? 0) + (result.calendarReset ?? 0) : null, null,
@@ -416,6 +420,18 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('template change notice failed');
       await this.syslog.write('error', 'template change notice failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 10870: overdue commercial checklist steps tell their owner (or the System Admins when unowned); the setting client_setup.commercial_checklist gates it in the database, off by default. */
+  private async checklistOverdue(): Promise<number> {
+    if (!(await this.jobEnabled('client_setup_overdue'))) return 0;
+    const n = await this.runs.run('client_setup_overdue', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT client_setup_checklist_overdue_notify() AS n`)[0]?.n ?? 0));
+    if (n === null) {
+      this.log.warn('client setup overdue notice failed');
+      await this.syslog.write('error', 'client setup overdue notice failed', {});
       return 0;
     }
     return n;
