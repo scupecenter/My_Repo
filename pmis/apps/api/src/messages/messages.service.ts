@@ -16,7 +16,7 @@ const startSchema = z.object({
 }).strict();
 const replySchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
 
-export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean }
+export interface MessageContactsDto { manager: UserRef | null; reports: UserRef[]; can_message_anyone: boolean; directory: UserRef[] }
 export interface MessageItemDto { id: string; author: UserRef; body: string; created_at: Date }
 export interface MessageThreadDto {
   id: string;
@@ -61,7 +61,7 @@ interface SummaryRow {
 export class MessagesService {
   constructor(private readonly db: DbService) {}
 
-  async contacts(auth: AuthContext): Promise<MessageContactsDto> {
+  async contacts(auth: AuthContext, q?: string): Promise<MessageContactsDto> {
     const mgr = await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
       SELECT m.id::text AS id, m.display_name, trim(m.employee_id) AS emp FROM users u JOIN users m ON m.id = u.manager_id
       WHERE u.id = ${auth.user.id}::uuid AND m.status = 'active'`;
@@ -69,10 +69,21 @@ export class MessagesService {
       SELECT r.id::text AS id, r.display_name, trim(r.employee_id) AS emp FROM users r
       WHERE r.manager_id = ${auth.user.id}::uuid AND r.status = 'active' ORDER BY r.display_name, r.id::text`;
     const m = mgr[0];
+    // ISO-DEEP-D-NEW-05: an admin may message anyone, so contacts must also discover recipients:
+    // directory = active users (except self), optionally filtered by ?q= on name / employee id.
+    const term = q?.trim().slice(0, 80) ?? '';
+    const directory = auth.state.isAdmin
+      ? await this.db.tx.$queryRaw<{ id: string; display_name: string; emp: string | null }[]>`
+          SELECT r.id::text AS id, r.display_name, trim(r.employee_id) AS emp FROM users r
+          WHERE r.id <> ${auth.user.id}::uuid AND r.status = 'active'
+            AND (${term} = '' OR r.display_name ILIKE '%' || ${term} || '%' OR trim(r.employee_id) ILIKE '%' || ${term} || '%')
+          ORDER BY r.display_name, r.id::text LIMIT 200`
+      : [];
     return {
       manager: m ? ref(m.id, m.display_name, m.emp) : null,
       reports: reports.map((r) => ref(r.id, r.display_name, r.emp)),
       can_message_anyone: auth.state.isAdmin,
+      directory: directory.map((r) => ref(r.id, r.display_name, r.emp)),
     };
   }
 
