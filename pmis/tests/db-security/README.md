@@ -187,7 +187,7 @@ The job must fail on exit code 1 and on exit code 2. Keep `results/last-run.json
 
 Cases present in the folder that the table above does not describe (checked against the folder on 2026-12-04). Each file starts with its own comment header.
 
-- `cases/91_hlc_procurement.sql`
+- `cases/91_optical_fiber_procurement.sql`
 - `cases/92_gates_scope_match.sql`
 - `cases/94_logs_core.sql`
 - `cases/95_dashboard_owner_answers.sql`

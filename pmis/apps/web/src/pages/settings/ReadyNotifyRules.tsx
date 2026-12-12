@@ -9,7 +9,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings, Registers, ready notices (contract 0.15.4997). One row per rule: when a record of the source register is approved (optionally only when one field has a
- * given value), the entry holders of the target register are told. The Procurement (HLC) to HLC rule is the seed and is on; the proposals are off.
+ * given value), the entry holders of the target register are told. The Procurement to Optical fiber rule is the seed and is on; the proposals are off.
  */
 export function ReadyNotifyRulesScreen() {
   const { t, i18n } = useTranslation();
