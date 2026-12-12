@@ -939,6 +939,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/integrations/inbound/sources/:id'],
   ['post', '/settings/integrations/inbound/sources'],
   ['post', '/settings/integrations/inbound/sources/:id/archive'],
+  ['put', '/settings/integrations/inbound/sources/:id/pull'],
   ['post', '/settings/integrations/inbound/sources/:id/keys'],
   ['post', '/settings/integrations/inbound/sources/:id/preview'],
   ['get', '/settings/integrations/inbound/sources/:id/requests'],

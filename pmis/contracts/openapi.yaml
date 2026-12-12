@@ -1,7 +1,7 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9433
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
@@ -15,6 +15,7 @@ info:
 
     - 0.15.1420 (2026-12-01): approval limits per register, role, level and amount (FINAL-S5 part 3; migration 1420, mirror `db/sql/1420_approval_limits.sql`). Additive. New `GET/PUT /settings/approvals/limits` (setting `approvals.limits`, empty by default). Approving a record above the limit of the actor's role answers 409 `invalid_transition` with `reason: approval_limit_exceeded`, `limit` and `next_level`. A System Admin is not refused; the override is audited.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
+    - 0.15.9433 (2026-12-03): REG-PROP-6, a scheduled pull joins the signed push (migration 9433, mirror `db/sql/9433_inbound_pull.sql`; spec `docs/plans/specs/inbound-pull.md`). Additive: an inbound source gains an optional pull (an https URL the job timer asks on an interval, the body through the same map-and-draft path as a push) and `PUT /settings/integrations/inbound/sources/{id}/pull`. Off by default; opens entry drafts only; the pull token is stored encrypted and never returned.
     - 0.15.1251 (2026-12-03): the failed-jobs lookback joins the operational limits and the Online-now sessions listing reads the session idle setting (Settings deep review item 12A remainder; migration 1251, mirror `db/sql/1251_alert_lookback_hours.sql`; depends on 0.15.312). Additive. `OpsLimitItem.key` gains `jobs.alert_lookback_hours` (24, how far back the admin alerts strip looks for failed job runs) in the new group `system`, and `OpsLimitItem.group` gains `system`. The Online-now sessions listing now reads `session.idle_hours` (0402) instead of its own hardcoded 8 hours, the same number the session validity check already reads. Both services read through the 30-second limits cache, so a change applies within 30 seconds.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9371 (2026-12-04): the bounds of the derived site-complexity coefficient as Settings fields (DAY1-16b; migration 9371, mirror `db/sql/9371_dash_site_complexity_clamp.sql`). Additive. 0.15.593 clamps every coefficient to [0.25, 4] with the numbers written in the build functions. The new setting `dashboard.site_complexity_clamp` (default the same two numbers, so nothing changes until a save) holds them; `GET`/`PUT /settings/dashboard/site-complexity-weighting` gain optional `min_coefficient` (0.05 to 1) and `max_coefficient` (1 to 20), left out keeps the current bound. Same guards and audit row as 4682. The derivation of the coefficient is unchanged.
@@ -19664,6 +19665,25 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/pull:
+    put:
+      tags: [settings]
+      operationId: saveInboundPull
+      summary: Set or clear the scheduled pull of a source (off until a URL is set)
+      description: "0.15.9433. `admin.settings` edit. Audited `inbound_pull_save`. Body: pull_url (https, public addresses only, null clears and disables), pull_interval_min (5-10080, default 60), pull_token (null keeps it, clear_token drops it), reason. The job timer pulls due sources and feeds each body through the same map-and-draft path as a signed push; a pull opens entry drafts only."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: 'OK. The overview shows pull_url, pull_interval_min, pull_last_at and pull_token (never the token itself).'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/inbound/sources/{id}/keys:
     post:
       tags: [settings]

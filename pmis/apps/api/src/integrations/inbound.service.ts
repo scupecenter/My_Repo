@@ -10,10 +10,15 @@ import { parse, uuidSchema } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
-import { inboundArchiveSchema, inboundKeySchema, inboundPreviewSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
+import { inboundPullSchema, inboundArchiveSchema, inboundKeySchema, inboundPreviewSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
 import { bodySha256, nonceOk, timestampFresh, verifyInbound } from "./inbound.signing";
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./outbound.service";
 
 const RETRY_EVERY_MS = 60_000;
+const PULL_EVERY_MS = 60_000;
+const PULL_TIMEOUT_MS = 10_000;
+/** The pull body cap: the same 100kb the signed push is limited to by the JSON body parser (app.factory). */
+export const PULL_MAX_BODY_BYTES = 100 * 1024;
 /** Per caller address, before anything else is looked at: a guard against key guessing. */
 const PER_IP_PER_MINUTE = 300;
 
@@ -31,6 +36,29 @@ export interface InboundResult {
 }
 
 /**
+ * One pull GET (9433). The URL is resolved again here, at pull time, and the connection is pinned to
+ * the validated public addresses: the save-time check alone cannot stop a DNS answer that changed
+ * since (rebinding), and the bearer token must never be sent to a private address. Redirects are not
+ * followed (a 3xx is a failure, as with the signed push path), and the body is capped at
+ * PULL_MAX_BODY_BYTES while it streams in. Throws on a refused address, a non-2xx status, an
+ * oversized body or non-JSON; the caller logs the failure as a rejected request.
+ */
+export async function pullJsonBody(url: string, token: string | null): Promise<unknown> {
+  const resolved = await resolveWebhookUrl(url);
+  if ("error" in resolved) throw new Error(`pull url not allowed: ${resolved.error}`);
+  const headers: Record<string, string> = { accept: "application/json", "accept-encoding": "identity" };
+  if (token) headers["authorization"] = `Bearer ${token}`;
+  const res = await requestPinnedHttpsBody(resolved.target, {
+    method: "GET",
+    headers,
+    timeoutMs: PULL_TIMEOUT_MS,
+    maxResponseBytes: PULL_MAX_BODY_BYTES,
+  });
+  if (res.status < 200 || res.status >= 300) throw new Error(`http ${res.status}`);
+  return JSON.parse(res.body.toString("utf8")) as unknown;
+}
+
+/**
  * Gap 12 (migration 4084): signed inbound pushes that open entry drafts. Off by default. The admin doors need admin.settings. The receiver is public on purpose
  * (a machine has no session) and so does everything the database cannot: the per-key HMAC check over `<timestamp>.<nonce>.<body>`, the 5 minute window and the
  * constant-time compare. The database does the rest in one function (source on, replay, rate, daily cap, log, draft). Secrets are encrypted with the existing key
@@ -40,6 +68,7 @@ export interface InboundResult {
 export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger("inbound");
   private timer: NodeJS.Timeout | undefined;
+  private pullTimer: NodeJS.Timeout | undefined;
   private busy: Promise<unknown> | null = null;
 
   constructor(
@@ -53,11 +82,15 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.config.jobsEnabled) return;
     this.timer = setInterval(() => void this.retryDue(), RETRY_EVERY_MS);
     this.timer.unref();
+    this.pullTimer = setInterval(() => void this.pullDue(), PULL_EVERY_MS);
+    this.pullTimer.unref();
   }
 
   async onModuleDestroy(): Promise<void> {
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
+    if (this.pullTimer) clearInterval(this.pullTimer);
+    this.pullTimer = undefined;
     if (this.busy) await this.busy.catch(() => undefined);
   }
 
@@ -143,6 +176,22 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     const sid = parse(uuidSchema, id);
     const b = parse(inboundPreviewSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`SELECT admin_inbound_preview(${sid}::uuid, ${JSON.stringify(b.body)}::jsonb) AS j`);
+    return r[0]!.j;
+  }
+
+  /** PUT /settings/integrations/inbound/sources/:id/pull: the scheduled pull of a source (9433). The URL passes the webhook guard (https, public addresses). */
+  async savePull(_auth: AuthContext, id: string, raw: unknown) {
+    void _auth;
+    await this.access.requireAdmin("admin.settings", "edit");
+    const sid = parse(uuidSchema, id);
+    const b = parse(inboundPullSchema, raw);
+    if (b.pull_url !== null) {
+      const bad = await checkWebhookUrl(b.pull_url);
+      if (bad) throw problems.validation([{ path: "/pull_url", code: "invalid", message: `The pull URL is not allowed: ${bad}.` }]);
+    }
+    const enc = b.clear_token ? "" : b.pull_token !== null ? encryptSecret(this.key(), sid, Buffer.from(b.pull_token, "utf8")) : null;
+    const r = await this.db.tx.$queryRaw<{ j: J }[]>(Prisma.sql`
+      SELECT admin_save_inbound_pull(${sid}::uuid, ${b.pull_url}::text, ${b.pull_interval_min}::int, ${enc}::text, ${b.reason}::text) AS j`);
     return r[0]!.j;
   }
 
@@ -239,6 +288,47 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       .then((r) => r[0]?.n ?? 0)
       .catch((e: unknown) => {
         this.log.warn(`inbound retry failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+        return 0;
+      })
+      .finally(() => {
+        this.busy = null;
+      });
+    this.busy = p;
+    return p;
+  }
+
+  // ------------------------------------------------------------------ the pull job
+  /**
+   * Pulls the due sources once each (9433): GET the configured https URL (resolved again and pinned at pull time, body capped
+   * at the signed-push limit; see pullJsonBody) and feed the JSON body through inbound_receive, the same
+   * map, type checks, daily cap, dry run and request log as a signed push. A refused address, redirect, non-2xx, oversized or JSON failure is logged as a
+   * rejected request (reason pull_failed). pull_last_at is marked on every attempt, so the interval is the only throttle. Never throws.
+   */
+  pullDue(): Promise<number> {
+    if (this.busy) return this.busy as Promise<number>;
+    const p = (async () => {
+      const due = await this.inJob((tx) => tx.$queryRaw<{ source_id: string; url: string; token_enc: string | null }[]>(Prisma.sql`SELECT * FROM inbound_pull_due(10::int)`));
+      let done = 0;
+      for (const d of due) {
+        try {
+          const token = d.token_enc ? decryptSecret(this.key(), d.source_id, d.token_enc).toString("utf8") : null;
+          const body: unknown = await pullJsonBody(d.url, token);
+          const text = JSON.stringify(body);
+          await this.inJob((tx) =>
+            tx.$queryRaw(Prisma.sql`SELECT inbound_receive(${d.source_id}::uuid, ${"pull"}::text, ${"pull"}::text, ${bodySha256(text)}::text, ${bodySha256(text)}::text, ${text}::jsonb) AS j`),
+          );
+        } catch (e: unknown) {
+          this.log.warn(`inbound pull of ${d.source_id} failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
+          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_reject(${d.source_id}::uuid, ${"pull"}::text, ${"pull"}::text, ${"pull_failed"}::text)`)).catch(() => undefined);
+        } finally {
+          await this.inJob((tx) => tx.$queryRaw(Prisma.sql`SELECT inbound_pull_mark(${d.source_id}::uuid)`)).catch(() => undefined);
+        }
+        done += 1;
+      }
+      return done;
+    })()
+      .catch((e: unknown) => {
+        this.log.warn(`inbound pull failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
         return 0;
       })
       .finally(() => {

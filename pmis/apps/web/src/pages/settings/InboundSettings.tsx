@@ -7,6 +7,7 @@ import {
   useInbound,
   useInboundRequests,
   useRetryInboundRequest,
+  useSaveInboundPull,
   useRevokeInboundKey,
   useSaveInboundSource,
   type InboundSource,
@@ -23,6 +24,7 @@ type Dlg =
   | { t: "revoke"; keyId: string }
   | { t: "archive"; src: InboundSource }
   | { t: "retry"; id: string }
+  | { t: "pull"; src: InboundSource }
   | { t: "flip"; src: InboundSource; over: Partial<InboundSource> };
 
 const mapText = (m: { from: string; to: string }[]) => m.map((x) => `${x.from}=${x.to}`).join("\n");
@@ -43,10 +45,12 @@ export function InboundSettings() {
   const addKey = useAddInboundKey();
   const revoke = useRevokeInboundKey();
   const retry = useRetryInboundRequest();
+  const savePull = useSaveInboundPull();
   const [dlg, setDlg] = useState<Dlg | null>(null);
   const [watch, setWatch] = useState<string | null>(null);
   const log = useInboundRequests(watch);
   const [f, setF] = useState({ code: "", label: "", register_key: "", record_type: "", site_id: "", map: "", cap: "200", rate: "60", ips: "" });
+  const [pf, setPf] = useState({ url: "", interval: "60", token: "", clear: false });
   const [sample, setSample] = useState('{"po": {"number": "PO-1"}}');
   const [result, setResult] = useState<string | null>(null);
   if (!q.data) return <QueryFallback queries={[q]} testid="inbound-loading" />;
@@ -76,6 +80,7 @@ export function InboundSettings() {
       {sources.map((s) => (
         <fieldset key={s.id} className="space-y-2 rounded-md border border-line p-3 text-sm" data-testid={`inbound-src-${s.code}`}>
           <legend className="px-1 font-semibold">{s.label} <span className="mono text-xs text-mute" dir="ltr">({s.code})</span></legend>
+          <div className="text-xs text-mute">{s.pull_url ? `${t("inbound.pull")}: ${s.pull_url} · ${s.pull_interval_min}m${s.pull_last_at ? ` · ${t("inbound.pull_last", { at: s.pull_last_at.slice(0, 16).replace("T", " ") })}` : ""}` : t("inbound.pull_off")}</div>
           <div className="text-xs text-mute">{t("inbound.feeds", { register: s.register_key })} · {t("inbound.today", { a: s.today.accepted, d: s.today.dry_run, r: s.today.rejected, f: s.today.retry })}</div>
           <div className="flex flex-wrap gap-3">
             <label className="flex items-center gap-1"><input type="checkbox" data-testid={`inbound-on-${s.code}`} checked={s.enabled} onChange={(e) => flip(s, { enabled: e.target.checked })} />{t("inbound.enabled")}</label>
@@ -83,6 +88,7 @@ export function InboundSettings() {
             <button className="btn" onClick={() => openSource(s)}>{t("inbound.edit")}</button>
             <button className="btn" data-testid={`inbound-newkey-${s.code}`} onClick={() => setDlg({ t: "key", src: s })}>{t("inbound.new_key")}</button>
             <button className="btn" data-testid={`inbound-log-${s.code}`} onClick={() => setWatch(watch === s.id ? null : s.id)}>{t("inbound.log")}</button>
+            <button className="btn" data-testid={`inbound-pull-${s.code}`} onClick={() => { setPf({ url: s.pull_url ?? "", interval: String(s.pull_interval_min ?? 60), token: "", clear: false }); setDlg({ t: "pull", src: s }); }}>{t("inbound.pull")}</button>
             <button className="btn" onClick={() => setDlg({ t: "archive", src: s })}>{t("inbound.archive")}</button>
           </div>
           <ul className="space-y-1 text-xs">
@@ -191,6 +197,28 @@ export function InboundSettings() {
         <FormDialog open onClose={close} testid="inbound-flip-dialog" title={t("inbound.change")} busy={save.isPending} error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ id: dlg.src.id, rev: dlg.src.rev, body: input(dlg.src, dlg.over, reason) }, { onSuccess: done })}>
           <p className="text-sm">{t("inbound.change_note")}</p>
+        </FormDialog>
+      )}
+
+
+      {dlg?.t === "pull" && (
+        <FormDialog open onClose={close} testid="inbound-pull-dialog" title={t("inbound.pull")} busy={savePull.isPending}
+          disabled={pf.url.trim() !== "" && !pf.url.trim().startsWith("https://")}
+          error={savePull.isError ? errText(savePull.error, t) : null}
+          onSubmit={(reason) => savePull.mutate({ id: dlg.src.id, body: { pull_url: pf.url.trim() || null, pull_interval_min: Math.min(10080, Math.max(5, Number(pf.interval) || 60)), pull_token: pf.token || null, clear_token: pf.clear, reason } }, { onSuccess: done })}>
+          <div className="space-y-2">
+            <p className="text-xs text-mute">{t("inbound.pull_note")}</p>
+            <label className="block text-sm">{t("inbound.pull_url")}
+              <input className="input mt-1 w-full" dir="ltr" data-testid="inbound-pull-url" value={pf.url} maxLength={500} onChange={(e) => setPf({ ...pf, url: e.target.value })} /></label>
+            <label className="block text-sm">{t("inbound.pull_interval")}
+              <input className="input mt-1 w-28" inputMode="numeric" data-testid="inbound-pull-interval" value={pf.interval} onChange={(e) => setPf({ ...pf, interval: e.target.value })} /></label>
+            <label className="block text-sm">{t("inbound.pull_token")}
+              <input className="input mt-1 w-full" dir="ltr" type="password" autoComplete="new-password" data-testid="inbound-pull-token" value={pf.token} maxLength={500} onChange={(e) => setPf({ ...pf, token: e.target.value })} />
+              {dlg.src.pull_token && <span className="text-xs text-mute">{t("inbound.pull_token_set")}</span>}</label>
+            {dlg.src.pull_token && (
+              <label className="flex items-center gap-1 text-sm"><input type="checkbox" data-testid="inbound-pull-clear" checked={pf.clear} onChange={(e) => setPf({ ...pf, clear: e.target.checked })} />{t("inbound.pull_clear_token")}</label>
+            )}
+          </div>
         </FormDialog>
       )}
 

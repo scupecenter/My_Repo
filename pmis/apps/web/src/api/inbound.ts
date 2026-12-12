@@ -16,6 +16,10 @@ export interface InboundSource {
   daily_cap: number;
   rate_per_min: number;
   ip_allowlist: string[];
+  pull_url: string | null;
+  pull_interval_min: number;
+  pull_last_at: string | null;
+  pull_token: boolean;
   archived: boolean;
   rev: number;
   keys: InboundKey[];
@@ -93,3 +97,12 @@ export function useRetryInboundRequest() {
 }
 export const previewInbound = (id: string, body: Record<string, unknown>) =>
   api.post<{ mapped: Record<string, unknown>; errors: string[]; register_key: string }>(`${BASE}/sources/${id}/preview`, { body: { body } });
+
+export interface InboundPullInput { pull_url: string | null; pull_interval_min: number; pull_token: string | null; clear_token: boolean; reason: string }
+export function useSaveInboundPull() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { id: string; body: InboundPullInput }>({
+    mutationFn: ({ id, body }) => api.put(`${BASE}/sources/${id}/pull`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}

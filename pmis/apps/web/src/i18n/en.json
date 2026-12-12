@@ -7304,7 +7304,16 @@
       "confirm_archive": "Archive {{label}}? It stops receiving requests.",
       "confirm_retry": "Retry this request now?",
       "change": "Change source",
-      "change_note": "Change this setting. The reason is kept in the audit log."
+      "change_note": "Change this setting. The reason is kept in the audit log.",
+      "pull": "Scheduled pull",
+      "pull_note": "Optional: the job timer asks this https address on the interval and feeds the answer through the same map and draft path as a signed push. Empty means no pull. The pull runs only while the source is on.",
+      "pull_url": "Pull address (https, empty = off)",
+      "pull_interval": "Pull every (minutes, 5-10080)",
+      "pull_token": "Pull token (optional, stored encrypted, never shown again)",
+      "pull_token_set": "A pull token is set. Leave empty to keep it.",
+      "pull_clear_token": "Clear the pull token",
+      "pull_last": "Last pull {{at}}",
+      "pull_off": "No scheduled pull"
   },
   "outbound": {
     "channels_title": "Messaging apps and SMS",
