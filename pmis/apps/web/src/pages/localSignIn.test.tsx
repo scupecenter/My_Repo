@@ -408,6 +408,12 @@ describe('hybrid mode list', () => {
       // contract 0.15.97: Settings, Screens, Login page and its public read
       'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits', 'PUT /settings/ops-limits', 'GET /settings/file-limits',
       'PUT /settings/file-limits', 'GET /settings/meeting-carry-over', 'PUT /settings/meeting-carry-over', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group',
+      'GET /pmo-baseline/status', 'GET /pmo-baseline/versions', 'GET /pmo-baseline/versions/:id', 'POST /pmo-baseline/versions/draft',
+      'POST /pmo-baseline/versions/:id/entries', 'POST /pmo-baseline/versions/:id/approve', 'POST /pmo-baseline/versions/:id/costs', 'POST /pmo-baseline/versions/:id/match-costs',
+      'GET /pmo-baseline/evm/:site_id', 'GET /pmo-baseline/evm/:site_id/availability', 'GET /pmo-baseline/progress/:site_id', 'GET /pmo-baseline/actuals/:site_id',
+      'GET /pmo-baseline/periods', 'GET /pmo-baseline/periods/match', 'POST /pmo-baseline/periods', 'POST /pmo-baseline/periods/:id/close',
+      'POST /pmo-baseline/person-rates', 'GET /pmo-baseline/scenarios', 'GET /pmo-baseline/scenarios/:id', 'POST /pmo-baseline/scenarios',
+      'POST /pmo-baseline/scenarios/:id/links', 'POST /pmo-baseline/scenarios/:id/status', 'GET /pmo-baseline/counters', 'POST /pmo-baseline/rollup',
       'GET /settings/schedules', 'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode',
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot', 'GET /settings/signin-block',
       'PUT /settings/signin-block', 'GET /settings/signin-block/public',
