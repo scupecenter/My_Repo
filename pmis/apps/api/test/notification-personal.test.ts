@@ -5,6 +5,16 @@ import { makeUser, startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
+// 9464: the worker doors refuse a session without their signed job context; run the call as that job, then clear it.
+const jobQuery = async (job: string, sql: string, params?: unknown[]) => {
+  await db.query(`SELECT set_config('app.job_name', $1, false)`, [job]);
+  try {
+    return await db.query(sql, params);
+  } finally {
+    await db.query(`SELECT set_config('app.job_name', '', false)`);
+  }
+};
+
 /**
  * Migration 0583 (contract 0.15.531): the personal layer on top of the applied policy. Own type choices, scheduled do-not-disturb and snooze, the cross-transaction
  * dedupe, the decisions the person can read, the test notice, the org switches (audited), and the data reset classes. Every test restores the org switches.
@@ -129,7 +139,7 @@ describe('do-not-disturb and snooze', () => {
     const sub = `https://push.example.test/${u.id}`;
     await db.query(`INSERT INTO push_subscriptions (user_id, endpoint, p256dh, auth, last_notification_at) VALUES ($1, $2, 'BPublicKeyForTestingOnly1234567890', 'authsecret12345', now() - interval '1 day')`, [u.id, sub]);
     await db.query(`INSERT INTO notifications (user_id, channel, kind, title, link) VALUES ($1, 'in_app', 'task_assigned', 'x', '/q')`, [u.id]);
-    const due = async () => (await db.query(`SELECT count(*)::int AS n FROM push_due(200) WHERE endpoint = $1`, [sub])).rows[0].n as number;
+    const due = async () => (await jobQuery('web_push', `SELECT count(*)::int AS n FROM push_due(200) WHERE endpoint = $1`, [sub])).rows[0].n as number;
     expect(await due()).toBe(0);                                                           // held in quiet time
     await db.query(`UPDATE notification_user_prefs SET snooze_until = NULL WHERE user_id = $1`, [u.id]);
     expect(await due()).toBe(1);                                                           // sent when quiet ends

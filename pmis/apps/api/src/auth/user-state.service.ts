@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import type { UserState } from './auth.types';
 
 const TTL_MS = 60_000;
@@ -26,12 +27,16 @@ export class UserStateService {
     const hit = this.cache.get(userId);
     let base = hit && Date.now() - hit.at < TTL_MS ? hit.state : undefined;
     if (!base) {
-      const rows = await this.db.client.$queryRaw<StateRow[]>(Prisma.sql`
+      // 9464: guest_session_state is read before a person is signed in (session guard): it checks the signed user_state job context
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('user_state'));
+        return tx.$queryRaw<StateRow[]>(Prisma.sql`
         SELECT app_user_is_system_admin(${userId}::uuid) AS is_admin,
                EXISTS (SELECT 1 FROM user_role_assignments a WHERE a.user_id = ${userId}::uuid AND a.valid_from <= now()
                        AND (a.valid_to IS NULL OR a.valid_to > now())) AS has_assignment,
                (SELECT l.must_change FROM auth_local_lookup(${email}) l) AS must_change,
                guest_session_state(${userId}::uuid) AS guest`);
+      });
       const r = rows[0];
       base = { isAdmin: r?.is_admin ?? false, hasAssignment: r?.has_assignment ?? false, mustChange: r?.must_change ?? false,
         guest: r?.guest ? { expiresAt: new Date(r.guest.expires_at), ended: r.guest.ended } : null };

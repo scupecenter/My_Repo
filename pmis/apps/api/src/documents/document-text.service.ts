@@ -7,6 +7,7 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService, Tx } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
@@ -51,12 +52,20 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
     this.timer = null;
   }
 
+  /** 9464: the text and OCR doors check the signed document_text job context; one call, one transaction. */
+  private docJob<T>(fn: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext('document_text'));
+      return fn(tx);
+    });
+  }
+
   /** One batch. Returns how many files were indexed and how many ended in a failure status. Skips quietly when nothing is pending. */
   async indexBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
     if (this.busy) return { done: 0, failed: 0 };
     this.busy = true;
     try {
-      const rows = await this.db.client.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_text_pending(${limit}::int)`);
+      const rows = await this.docJob((tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_text_pending(${limit}::int)`));
       if (rows.length === 0) return { done: 0, failed: 0 };
       const id = await this.runs.start('document_text_index');
       let done = 0, failed = 0;
@@ -68,7 +77,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
         } catch {
           res = { status: 'failed', text: '' };
         }
-        await this.db.client.$executeRaw(Prisma.sql`SELECT document_text_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`);
+        await this.docJob((tx) => tx.$executeRaw(Prisma.sql`SELECT document_text_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
         if (res.status === 'failed') failed++; else done++;
       }
       await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', done, failed > 0 ? `${failed} file(s) could not be read for indexing` : null, { indexed: done, failed });
@@ -96,7 +105,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
   async ocrBatch(limit = TEXT_INDEX_BATCH): Promise<{ done: number; failed: number }> {
     const on = await this.asJob('document_text', (tx) => tx.$queryRaw<{ v: boolean }[]>`SELECT coalesce((SELECT (s.value ->> 'enabled')::boolean FROM public.settings s WHERE s.key = 'documents.ocr_enabled'), false) AS v`);
     if (!on[0]?.v) return { done: 0, failed: 0 };
-    const rows = await this.asJob('document_text', (tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`));
+    const rows = await this.docJob((tx) => tx.$queryRaw<Pending[]>(Prisma.sql`SELECT * FROM document_ocr_pending(${limit}::int)`));
     if (rows.length === 0) return { done: 0, failed: 0 };
     const id = await this.runs.start('document_ocr');
     let worker: Awaited<ReturnType<typeof ocrWorkerFactory>>;
@@ -133,7 +142,7 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
           res = { status: 'empty', text: '' };
           failed++;
         }
-        await this.asJob('document_text', (tx) => tx.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
+        await this.docJob((tx) => tx.$executeRaw(Prisma.sql`SELECT document_ocr_put(${r.file_id}::uuid, ${res.status}::text, ${res.text}::text)`));
         if (res.status === 'done') done++;
       }
     } finally {
