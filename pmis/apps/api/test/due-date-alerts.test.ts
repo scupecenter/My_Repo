@@ -46,8 +46,8 @@ describe('due date reminders (9885) and overdue escalation (9886)', () => {
     const rec = async (key: string, data: Record<string, unknown>, extra = ''): Promise<void> => {
       await db.query(
         `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, is_global, state, is_current, data, approved_at)
-         VALUES (gen_random_uuid(), 1, $1, $2, NULL, $3, 'approved', true, $4::jsonb, now()) ${extra}`,
-        [key, key === 'issues' ? site.id : null, key === 'risks', JSON.stringify(data)]);
+         VALUES (gen_random_uuid(), 1, $1, $2, $3, $4, 'approved', true, $5::jsonb, now()) ${extra}`,
+        [key, key === 'risks' ? null : site.id, key === 'risks' ? null : 3, key === 'risks', JSON.stringify(data)]);
     };
     await rec('issues', { pending_issue: 'Due issue', owner_user: owner.id, raised_date: day(-1), due_date: day(3), issue_status: 'Open' });
     await rec('risks', { risk_statement: 'Due risk', risk_owner_user: owner.id, probability: 2, impact: 3, next_review_date: day(3), target_date: day(30), status: 'Open' });
@@ -75,8 +75,8 @@ describe('due date reminders (9885) and overdue escalation (9886)', () => {
     const today = (await db.query('SELECT cal_today()::text AS d')).rows[0].d as string;
     const past = new Date(Date.parse(today) - 3 * 86400000).toISOString().slice(0, 10);
     await db.query(
-      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, state, is_current, data, approved_at)
-       VALUES (gen_random_uuid(), 1, 'issues', $1, 'approved', true, $2::jsonb, now())`,
+      `INSERT INTO register_records (entity_id, version_no, register_key, site_id, region_id, state, is_current, data, approved_at)
+       VALUES (gen_random_uuid(), 1, 'issues', $1, 3, 'approved', true, $2::jsonb, now())`,
       [site.id, JSON.stringify({ pending_issue: 'Overdue issue', owner_user: owner.id, raised_date: past, due_date: past, issue_status: 'Open' })]);
     await setSetting('due_dates.escalation', { enabled: false, overdue_days: [3], escalate_after_days: 3, quiet_start: 22, quiet_end: 7, channels: { in_app: true, email: false, push: false }, version: 0 });
     expect((await db.query(`SELECT due_date_escalation_scan(${atHour(10)}) AS n`)).rows[0].n).toBe(0);

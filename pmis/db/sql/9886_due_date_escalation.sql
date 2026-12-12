@@ -253,3 +253,44 @@ BEGIN
     EXECUTE replace(def, anchor, E'  IF enabled THEN PERFORM public.due_date_escalation_scan(p_now); END IF;\n' || anchor);
   END IF;
 END $$;
+
+-- Central notifications unit: the two kinds join notif_catalogue() (ord 71/72, after due_date at 70) so the policy
+-- matrix governs them (in-app/email channels and recipient columns), mail_kind_catalogue() so Settings can offer
+-- them for mail, and outbound_event_kinds() so a destination may list them. Nothing is sent by listing alone:
+-- the escalation switch, the policy gate and each destination's own choice still decide.
+DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
+BEGIN
+  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  IF position('''due_date_overdue''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
+    EXECUTE replace(def, anchor, E',\n    (71, ''due_date_overdue'', ''sla'', ''Due date overdue'', ''تجاوز موعد الاستحقاق'', ''due_date_overdue'', ARRAY[''holder''], false, false, false, false),\n    (72, ''due_date_escalation'', ''sla'', ''Due date overdue escalation'', ''تصعيد تجاوز موعد الاستحقاق'', ''due_date_escalation'', ARRAY[''team_lead''], false, false, false, false)' || anchor);
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text; before text; k text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  FOREACH k IN ARRAY ARRAY['due_date', 'due_date_overdue', 'due_date_escalation'] LOOP
+    IF position(quote_literal(k) IN def) = 0 THEN
+      before := def;
+      def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ' || quote_literal(k) || E'\\1]) WITH ORDINALITY');
+      IF def = before THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    END IF;
+  END LOOP;
+  EXECUTE def;
+END $$;
+
+DO $$
+DECLARE def text; k text; extra text := '';
+BEGIN
+  def := pg_get_functiondef('public.outbound_event_kinds()'::regprocedure);
+  FOREACH k IN ARRAY ARRAY['due_date_overdue', 'due_date_escalation'] LOOP
+    IF position(quote_literal(k) IN def) = 0 THEN extra := extra || ', ' || quote_literal(k); END IF;
+  END LOOP;
+  IF extra <> '' THEN
+    IF position(']::text[]' IN def) = 0 THEN RAISE EXCEPTION 'outbound_event_kinds(): the end of the list was not found'; END IF;
+    EXECUTE replace(def, ']::text[]', extra || ']::text[]');
+  END IF;
+END $$;
