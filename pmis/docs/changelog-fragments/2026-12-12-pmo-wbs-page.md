@@ -1,0 +1,1 @@
+- WBS gets a dedicated page (/pmo-wbs) linked to the workflow editor and tasks, and its complete settings move to their own clear screen (Settings > Screens > WBS), off by default, bilingual.

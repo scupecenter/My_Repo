@@ -1737,6 +1737,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_screens_wbs": "WBS",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12863,5 +12864,16 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "pmoWbsPage": {
+    "title": "Work breakdown structure (WBS)",
+    "note": "Plan one site as a hierarchy of work packages with dependencies, critical path, what-if simulation and resource levelling. Pick a region, then a site.",
+    "workflow_link": "Workflow editor",
+    "tasks_link": "Tasks and workload",
+    "settings_link": "WBS settings",
+    "off_title": "WBS is off",
+    "off_note": "An admin can turn WBS on in Settings, Screens, WBS. Nothing changes until then.",
+    "off_by_default": "Off by default. An admin only chooses and activates; no coding is needed.",
+    "range": "Allowed: {{min}} to {{max}}."
   }
 }
