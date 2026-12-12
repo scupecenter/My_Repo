@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -33,10 +33,12 @@ describe('Settings, orchestration registry', () => {
     expect(screen.getByTestId('orch-driving-open-pmo_ticks')).toBeTruthy();
     expect(screen.getByTestId('orch-door-automation')).toHaveAttribute('href', '/admin/settings/alerts/automation');
     expect(screen.getByTestId('orch-automation-settings')).toHaveTextContent('master=false');
-    // No activation control anywhere on the screen: doors are links only.
-    expect(screen.queryByRole('button', { name: /activate|enable|turn on/i })).toBeNull();
-    expect(screen.queryByRole('switch')).toBeNull();
-    expect(screen.queryByRole('checkbox')).toBeNull();
+    // No activation control anywhere on the screen: doors are links only. Scoped to the
+    // orchestration section: the Settings shell around it has its own change-preview switch.
+    const section = within(screen.getByTestId('page-orchestration'));
+    expect(section.queryByRole('button', { name: /activate|enable|turn on/i })).toBeNull();
+    expect(section.queryByRole('switch')).toBeNull();
+    expect(section.queryByRole('checkbox')).toBeNull();
   });
 
   it('filters rows by search', async () => {
