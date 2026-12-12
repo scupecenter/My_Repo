@@ -11,10 +11,14 @@ scheduled pull half of the gap: the API asks a configured URL on an interval and
   NULL keeps it), `inbound_pull_due(p_limit)` (enabled, not archived, pull_url set, last+interval<=now(), NULLS FIRST, cap 20),
   `inbound_pull_mark(p_source)` (sets pull_last_at). Grants by the 4084 pattern (pmis_definer execute; admin door to pmis_app). rls-allowlist note if a new table is added - none here.
 - Service: second 60s interval next to retryDue (same busy-flag pattern, jobsEnabled gate): for each due source, decrypt token (if any),
-  GET the URL (10s timeout, `authorization: Bearer <token>` when set, NO redirects followed), pass the JSON body through `inbound_receive`
+  GET the URL (10s timeout, `authorization: Bearer <token>` when set, NO redirects followed, response body capped at the signed-push
+  limit of 100kb while it streams in), pass the JSON body through `inbound_receive`
   (key 'pull', ip 'pull', nonce = body sha) - the same map, type checks, daily cap, dry run and request log as a signed push; a fetch or JSON
   failure is logged as a rejected request with reason `pull_failed`; `inbound_pull_mark` runs on every attempt (the interval is the throttle).
-- SSRF: block link-local/loopback/private ranges after DNS resolution, like the outbound destination pattern (check webhooks service for its guard and reuse it).
+- SSRF: block link-local/loopback/private ranges after DNS resolution, like the outbound destination pattern (reuse its guard).
+  The check runs at save time AND again at pull time: the pull resolves once and connects only to the pinned validated addresses
+  (`resolveWebhookUrl` + `requestPinnedHttpsBody` in outbound.service), so a DNS answer that changes after saving (rebinding) can
+  never steer the pull, bearer token included, to a private address. A test refuses private literals at pull time.
 - Controller: `PUT /settings/integrations/inbound/{id}/pull` -> savePull; overview json gains pull_url/interval/last_at/has_token (patch inbound_overview_json in place, idempotent).
 - Test `apps/api/test/inbound-pull.test.ts`: pull off by default (no row due), save door validation + audit + token not readable back, due selection before/after mark, interval respected, dry-run pull opens no draft.
 - Docs: HANDOVER bullet, openapi history 0.15.9433 + pull fields on the source schema + the pull door path, AR fragment. Mirror cmp-verified.

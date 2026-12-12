@@ -1,7 +1,10 @@
 import type { Client as PgClient } from 'pg';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { beginAs, makeAdmin, superDb } from './helpers';
+import { pullJsonBody, PULL_MAX_BODY_BYTES } from '../src/integrations/inbound.service';
 
 /**
  * Migration 9433 (REG-PROP-6, inbound pull). A source pulls on an interval only while on and with a URL; the save door validates,
@@ -67,5 +70,27 @@ describe('inbound pull (migration 9433)', () => {
     await save('https://erp.example.com/feed', 30, '');
     expect((await db.query(`SELECT pull_token_enc FROM inbound_sources WHERE id = $1`, [sid])).rows[0].pull_token_enc).toBeNull();
     await db.query('ROLLBACK');
+  });
+
+  it('refuses a private address at pull time, before the bearer token is sent (DNS rebinding after save)', async () => {
+    // Literal private/loopback/metadata addresses need no DNS: the pull itself must refuse them,
+    // not only the save door, so a name that rebinds after saving can never receive the token.
+    for (const url of [
+      'https://127.0.0.1/feed',
+      'https://10.0.0.5/feed',
+      'https://172.16.0.5/feed',
+      'https://192.168.1.5/feed',
+      'https://169.254.169.254/latest/meta-data',
+      'https://[::1]/feed',
+      'https://[::ffff:7f00:1]/feed',
+      'https://localhost/feed',
+      'http://8.8.8.8/feed',
+    ]) await expect(pullJsonBody(url, 'secret-token'), url).rejects.toThrow(/pull url not allowed/);
+    // The pull has no unpinned request path left and caps the body at the signed-push limit.
+    const src = readFileSync(join(__dirname, '..', 'src', 'integrations', 'inbound.service.ts'), 'utf8');
+    expect(src).not.toMatch(/\bfetch\s*\(/);
+    expect(src).toContain('resolveWebhookUrl(url)');
+    expect(src).toContain('requestPinnedHttpsBody(resolved.target');
+    expect(PULL_MAX_BODY_BYTES).toBe(100 * 1024);
   });
 });

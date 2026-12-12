@@ -12,11 +12,13 @@ import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { inboundPullSchema, inboundArchiveSchema, inboundKeySchema, inboundPreviewSchema, inboundRetrySchema, inboundRevokeSchema, inboundSourceSchema } from "./inbound.schema";
 import { bodySha256, nonceOk, timestampFresh, verifyInbound } from "./inbound.signing";
-import { checkWebhookUrl } from "./outbound.service";
+import { checkWebhookUrl, requestPinnedHttpsBody, resolveWebhookUrl } from "./outbound.service";
 
 const RETRY_EVERY_MS = 60_000;
 const PULL_EVERY_MS = 60_000;
 const PULL_TIMEOUT_MS = 10_000;
+/** The pull body cap: the same 100kb the signed push is limited to by the JSON body parser (app.factory). */
+export const PULL_MAX_BODY_BYTES = 100 * 1024;
 /** Per caller address, before anything else is looked at: a guard against key guessing. */
 const PER_IP_PER_MINUTE = 300;
 
@@ -31,6 +33,29 @@ type J = Record<string, unknown>;
 export interface InboundResult {
   http: number;
   body: J;
+}
+
+/**
+ * One pull GET (9433). The URL is resolved again here, at pull time, and the connection is pinned to
+ * the validated public addresses: the save-time check alone cannot stop a DNS answer that changed
+ * since (rebinding), and the bearer token must never be sent to a private address. Redirects are not
+ * followed (a 3xx is a failure, as with the signed push path), and the body is capped at
+ * PULL_MAX_BODY_BYTES while it streams in. Throws on a refused address, a non-2xx status, an
+ * oversized body or non-JSON; the caller logs the failure as a rejected request.
+ */
+export async function pullJsonBody(url: string, token: string | null): Promise<unknown> {
+  const resolved = await resolveWebhookUrl(url);
+  if ("error" in resolved) throw new Error(`pull url not allowed: ${resolved.error}`);
+  const headers: Record<string, string> = { accept: "application/json", "accept-encoding": "identity" };
+  if (token) headers["authorization"] = `Bearer ${token}`;
+  const res = await requestPinnedHttpsBody(resolved.target, {
+    method: "GET",
+    headers,
+    timeoutMs: PULL_TIMEOUT_MS,
+    maxResponseBytes: PULL_MAX_BODY_BYTES,
+  });
+  if (res.status < 200 || res.status >= 300) throw new Error(`http ${res.status}`);
+  return JSON.parse(res.body.toString("utf8")) as unknown;
 }
 
 /**
@@ -274,8 +299,9 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
 
   // ------------------------------------------------------------------ the pull job
   /**
-   * Pulls the due sources once each (9433): GET the configured https URL and feed the JSON body through inbound_receive, the same
-   * map, type checks, daily cap, dry run and request log as a signed push. A fetch, redirect, non-2xx or JSON failure is logged as a
+   * Pulls the due sources once each (9433): GET the configured https URL (resolved again and pinned at pull time, body capped
+   * at the signed-push limit; see pullJsonBody) and feed the JSON body through inbound_receive, the same
+   * map, type checks, daily cap, dry run and request log as a signed push. A refused address, redirect, non-2xx, oversized or JSON failure is logged as a
    * rejected request (reason pull_failed). pull_last_at is marked on every attempt, so the interval is the only throttle. Never throws.
    */
   pullDue(): Promise<number> {
@@ -285,11 +311,8 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
       let done = 0;
       for (const d of due) {
         try {
-          const headers: Record<string, string> = {};
-          if (d.token_enc) headers["authorization"] = `Bearer ${decryptSecret(this.key(), d.source_id, d.token_enc).toString("utf8")}`;
-          const res = await fetch(d.url, { headers, redirect: "error", signal: AbortSignal.timeout(PULL_TIMEOUT_MS) });
-          if (!res.ok) throw new Error(`http ${res.status}`);
-          const body: unknown = await res.json();
+          const token = d.token_enc ? decryptSecret(this.key(), d.source_id, d.token_enc).toString("utf8") : null;
+          const body: unknown = await pullJsonBody(d.url, token);
           const text = JSON.stringify(body);
           await this.inJob((tx) =>
             tx.$queryRaw(Prisma.sql`SELECT inbound_receive(${d.source_id}::uuid, ${"pull"}::text, ${"pull"}::text, ${bodySha256(text)}::text, ${bodySha256(text)}::text, ${text}::jsonb) AS j`),

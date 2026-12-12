@@ -4,6 +4,8 @@ import { createHmac, randomUUID } from "node:crypto";
 import { lookup } from "node:dns/promises";
 import { request as httpsRequest } from "node:https";
 import { isIP, type LookupFunction } from "node:net";
+import type { Readable } from "node:stream";
+import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
@@ -216,10 +218,31 @@ export function requestPinnedHttps(
   target: ResolvedWebhookUrl,
   opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
 ): Promise<number> {
+  return pinnedHttps(target, opts, null).then((r) => r.status);
+}
+
+/**
+ * The same pinned request, returning the response body instead of discarding it. The body is read
+ * as a stream and rejected as soon as it grows past maxResponseBytes (counted after decompression,
+ * so a compressed body cannot expand past the cap in memory); nothing is buffered beyond the cap.
+ * Redirects are never followed: a 3xx comes back as the status, with its body, for the caller to refuse.
+ */
+export function requestPinnedHttpsBody(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number; maxResponseBytes: number },
+): Promise<{ status: number; body: Buffer }> {
+  return pinnedHttps(target, opts, opts.maxResponseBytes);
+}
+
+function pinnedHttps(
+  target: ResolvedWebhookUrl,
+  opts: { method: string; headers: Record<string, string>; body?: string; timeoutMs?: number },
+  maxResponseBytes: number | null,
+): Promise<{ status: number; body: Buffer }> {
   const { url: u, host, addresses } = target;
   const body = opts.body ?? "";
   const hostHeader = `${isIP(host) === 6 ? `[${host}]` : host}${u.port ? `:${u.port}` : ""}`;
-  return new Promise<number>((resolve, reject) => {
+  return new Promise<{ status: number; body: Buffer }>((resolve, reject) => {
     let settled = false;
     const done = (fn: () => void) => {
       if (!settled) {
@@ -243,13 +266,50 @@ export function requestPinnedHttps(
           "user-agent": "sham-outbound/1.0",
           ...opts.headers,
           host: hostHeader,
-          "content-length": String(Buffer.byteLength(body)),
+          ...(opts.body === undefined ? {} : { "content-length": String(Buffer.byteLength(body)) }),
         },
       },
       (res) => {
         const status = res.statusCode ?? 0;
-        res.destroy();
-        done(() => resolve(status));
+        if (maxResponseBytes === null) {
+          res.destroy();
+          done(() => resolve({ status, body: Buffer.alloc(0) }));
+          return;
+        }
+        const fail = (e: Error) => {
+          res.destroy();
+          req.destroy();
+          done(() => reject(e));
+        };
+        const encoding = String(res.headers["content-encoding"] ?? "identity").toLowerCase().trim();
+        if (encoding === "identity" || encoding === "") {
+          const declared = Number(res.headers["content-length"]);
+          if (Number.isFinite(declared) && declared > maxResponseBytes) {
+            fail(new Error(`response body larger than ${maxResponseBytes} bytes`));
+            return;
+          }
+        }
+        let stream: Readable = res;
+        if (encoding === "gzip" || encoding === "x-gzip") stream = res.pipe(createGunzip());
+        else if (encoding === "deflate") stream = res.pipe(createInflate());
+        else if (encoding === "br") stream = res.pipe(createBrotliDecompress());
+        else if (encoding !== "identity" && encoding !== "") {
+          fail(new Error(`unsupported content-encoding: ${encoding}`));
+          return;
+        }
+        const chunks: Buffer[] = [];
+        let total = 0;
+        res.on("error", (e) => done(() => reject(e)));
+        stream.on("data", (chunk: Buffer) => {
+          total += chunk.length;
+          if (total > maxResponseBytes) {
+            fail(new Error(`response body larger than ${maxResponseBytes} bytes`));
+            return;
+          }
+          chunks.push(chunk);
+        });
+        stream.on("error", (e: Error) => done(() => reject(e)));
+        stream.on("end", () => done(() => resolve({ status, body: Buffer.concat(chunks, total) })));
       },
     );
     req.on("error", (e) => done(() => reject(e)));
