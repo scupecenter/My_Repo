@@ -41,10 +41,15 @@ import {
   useRegisterDefs,
   useRegisterRecord,
   useRegisterRecords,
+  useRegisterTotals,
   useTemplates,
   useUpdateRecord,
   type RecordFilters,
+  type RegisterTotalsColumn,
 } from "@/api/registers";
+import { useGridMenus } from "@/api/uiFeatures";
+import { fmtTotal, TOTAL_FNS, type TotalFn } from "@/lib/columnTotals";
+import { loadPref, savePref } from "@/lib/localPref";
 import { decodeFilter, encodeFilter, type FilterTree } from "@/api/views";
 import { PIVOT_NONE } from "@/lib/pivot";
 import { cellRule, DEFAULT_REVIEW_RULE, isClosedRisk, rowRule, TONE_STYLE, type RuleKind } from "@/lib/condFormat";
@@ -58,7 +63,7 @@ import { PmDuePanel } from "@/components/PmDuePanel";
 import { IssueStoppedPanel } from "@/components/IssueStoppedPanel";
 import { LayoutPanel, type ViewOption } from "@/components/LayoutPanel";
 import { FieldHistory } from "@/components/logs/FieldHistory";
-import { useExtra } from "@/lib/uiExtras";
+import { setExtra, useExtra } from "@/lib/uiExtras";
 import type { ChartKind } from "@/components/ChartView";
 import { useRememberedView } from "@/lib/viewPreference";
 import { useOpenRecordMode } from "@/lib/openRecordPref";
@@ -201,6 +206,29 @@ const undoDeadline = (ms = 8000) => Date.now() + ms;
 /** N-080: one row of the change-history panel (the last 10 saved edits of this screen, each with its revert). */
 type UndoEntry = { id: number; text: string; at: number; until: number; used: boolean; run: () => void };
 
+/** G3-2: one totals cell of the register totals row (the WideTable pattern): the function choice per column, saved per device under
+ * `sham.totals.register-<key>.<code>`, and the total of the filtered rows from the server. The value is formatted like the cell formats it:
+ * a percentage total carries `%` (percentage cells store whole numbers); a currency total is a plain number — the rows may mix currencies,
+ * so no single symbol is shown. */
+function RegisterTotalsCell({ code, label, col, storeKey, fieldType }: { code: string; label: string; col: RegisterTotalsColumn; storeKey: string; fieldType?: string }) {
+  const { t, i18n } = useTranslation();
+  const k = `sham.totals.${storeKey}.${code}`;
+  const [fn, setFn] = useState<TotalFn>(() => {
+    const v = loadPref<string>(k, "sum");
+    return (TOTAL_FNS as readonly string[]).includes(v) ? (v as TotalFn) : "sum";
+  });
+  const value = fn === "count" ? col.count : fn === "sum" ? col.sum : fn === "avg" ? col.avg : fn === "min" ? col.min : col.max;
+  return (
+    <span className="flex items-center gap-1 whitespace-nowrap" data-testid={`register-totals-cell-${code}`}>
+      <select className="input w-auto px-1 py-0 text-xs" aria-label={t("totals.fn_for", { col: label })} data-testid={`register-totals-fn-${code}`} value={fn}
+        onChange={(e) => { const v = e.target.value as TotalFn; setFn(v); savePref(k, v); }}>
+        {TOTAL_FNS.map((f) => <option key={f} value={f}>{t(`totals.${f}`)}</option>)}
+      </select>
+      <span className="font-semibold tabular-nums" data-testid={`register-totals-value-${code}`} data-fn={fn}>{fmtTotal(value, i18n.language)}{fieldType === "percentage" ? "%" : ""}</span>
+    </span>
+  );
+}
+
 function RegisterList({ def }: { def: RegisterDefinition }) {
   const { t, i18n } = useTranslation();
   const toast = useToast();
@@ -288,11 +316,18 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
           ]
         : [];
   const tab = f.record_type;
-  const list = useRegisterRecords(key, {
+  const listFilters: RecordFilters = {
     ...f,
     record_type: tab,
     ...(adv ? { filter: adv } : {}),
-  });
+  };
+  const list = useRegisterRecords(key, listFilters);
+  // G3-2: the totals row — the org switch `grid_menus.totals` (Settings > Screens > Interface, G3-1) and the device switch `totals_row`
+  // (Layout panel > Display) must both be on; the totals come from the server over the same filtered rows the list shows.
+  const gridMenus = useGridMenus();
+  const totalsRowOn = useExtra("totals_row");
+  const showTotals = gridMenus.totals && totalsRowOn;
+  const totals = useRegisterTotals(key, listFilters, showTotals && layout === "list");
   const save = useUpdateRecord(key);
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
@@ -1002,6 +1037,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             ) : undefined}
             cards={view === "vertical" && layout === "board" ? { value: tbl.display.card, onChange: (v) => tbl.setDisplay({ card: v }) } : undefined}
             table={view === "vertical" && (layout === "list" || layout === "wide") ? tbl : undefined}
+            totals={view === "vertical" && (layout === "list" || layout === "wide") ? { value: totalsRowOn, disabled: !gridMenus.totals, onChange: (v) => setExtra("totals_row", v) } : undefined}
             formatCols={layout === "list" ? formatCols : undefined}
           />
         }
@@ -1457,6 +1493,28 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
                   <ErrorState onRetry={() => void list.refetch()} />
                 )}
               </div>
+              {layout === "list" && showTotals && totals.data && tbl.cols.some((c) => c.id.startsWith("f:") && totals.data!.columns.some((x) => x.code === c.id.slice(2))) && (
+                <div
+                  role="row"
+                  data-testid="register-totals"
+                  className="sticky bottom-0 z-10 grid w-full items-center border-t-2 border-line bg-card text-sm font-medium"
+                  style={{ gridTemplateColumns: tracks(tbl.cols, true), minWidth: W }}
+                >
+                  <div className="sticky start-0 z-10 bg-inherit px-2 py-1" style={{ gridColumn: "1 / span 2" }} title={t("totals.filtered_count", { count: totals.data.filtered })}>
+                    <span className="whitespace-nowrap text-xs font-semibold text-mute">{t("totals.label")}: {totals.data.filtered} · {t("totals.scope_filtered")}</span>
+                  </div>
+                  {tbl.cols.slice(1).map((c) => {
+                    const code = c.id.startsWith("f:") ? c.id.slice(2) : null;
+                    const col = code ? totals.data!.columns.find((x) => x.code === code) : undefined;
+                    const field = code ? def.fields.find((x) => x.code === code) : undefined;
+                    return (
+                      <div key={c.id} data-col={c.id} className="min-w-0 px-2 py-1">
+                        {col && field ? <RegisterTotalsCell code={code!} label={fieldLabel(field, i18n.language)} col={col} storeKey={`register-${key}`} fieldType={field.type} /> : null}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
             </div>
           </div>
           )}
