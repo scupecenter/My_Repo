@@ -34,10 +34,10 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
 
     const cur = await admin.api.call("get", "/settings/rag-thresholds");
     expect(cur.status).toBe(200);
-    expect(cur.body.items.length).toBe(28);
+    expect(cur.body.items.length).toBe(30);
     // 2860 carries the previously enabled contractor performance thresholds over unchanged (nothing resets on deploy):
     // the four contractor_* items stay enabled, every new context starts off.
-    const carried = new Set(["contractor_snag_return_pct", "contractor_quality_fail_pct", "contractor_snag_overdue_pct", "contractor_contract_expiry_days"]);
+    const carried = new Set(["contractor_snag_return_pct", "contractor_quality_fail_pct", "contractor_snag_overdue_pct", "contractor_contract_expiry_days", "health_score"]);
     for (const it of cur.body.items as { code: string; enabled: boolean }[]) {
       expect(it.enabled, it.code).toBe(carried.has(it.code));
     }
@@ -49,6 +49,9 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
     expect(byCode.get("site_open_snags")).toMatchObject({ green: 0, amber: 3, direction: "lower" });
     expect(byCode.get("warehouse_receive_rate")).toMatchObject({ green: 90, amber: 75, direction: "higher" });
     expect(byCode.get("delay_risk")).toMatchObject({ green: 29, amber: 59, direction: "lower" });
+    // the health and contractor-ranking bands are contexts of the one store
+    expect(byCode.get("health_score")).toMatchObject({ green: 85, amber: 70, direction: "higher", enabled: true });
+    expect(byCode.get("contractor_ranking")).toMatchObject({ green: 80, amber: 60, direction: "higher", enabled: false });
     // any signed-in user reads the numbers (they only colour what the reader already sees)
     const read = await g.entry.api.call("get", "/settings/rag-thresholds");
     expect(read.status).toBe(200);

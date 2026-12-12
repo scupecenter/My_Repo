@@ -25,6 +25,10 @@
 --      amber = the medium edge; high up to 16 and critical from 20 stay structural to the 5x5 matrix).
 --   6. kpi_threshold alert rules point at the same thresholds: the rule's own `value` is now optional; a rule without it fires at the
 --      KPI's shared green edge.
+--   7. The health score bands are the health_score context: dashboard.health_bands is carried over once (enabled, same
+--      numbers), health_bands_json()/admin_save_health_bands() become adapters over the store (contract and audit action
+--      unchanged), and dash_sec_health bands the one health computation from rag_contexts_resolved(). The contractor
+--      ranking bands are the contractor_ranking context. No second thresholds store remains editable.
 -- No table, no permission-key or role change: one guarded settings key. The 15 functions of this migration get the standard 0113
 -- grants (pmis_definer owns, PUBLIC revoked, pmis_app EXECUTE) - execution rights on the doors the app calls, no table access.
 -- Every new context (site health, milestone, warehouse) is off by default, so nothing changes on deploy.
@@ -248,6 +252,23 @@ BEGIN
   END IF;
 END $$;
 
+-- The health bands carry over once, even when the store was already seeded
+-- by an earlier deploy: while the health_score context is absent, the
+-- dashboard.health_bands numbers land enabled, so nothing recolours. A
+-- stored context (enabled or not) is never overwritten here.
+DO $$
+DECLARE hb jsonb;
+BEGIN
+  IF public.rag_thresholds_store() ? 'health_score' THEN RETURN; END IF;
+  SELECT s.value INTO hb FROM public.settings s WHERE s.key = 'dashboard.health_bands';
+  UPDATE public.settings
+     SET value = value || jsonb_build_object('health_score', jsonb_build_object(
+           'enabled', true,
+           'green', coalesce((hb ->> 'green')::numeric, 85),
+           'amber', coalesce((hb ->> 'amber')::numeric, 70)))
+   WHERE key = 'rag.thresholds';
+END $$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 5. The five migrations onto the engine
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -302,6 +323,59 @@ BEGIN
   RETURN public.progress_rag_json();
 END
 $$;
+
+-- 5b2. dashboard.health_bands: the health score bands are the health_score context; the doors adapt, the contract
+-- (green, amber, version, updated_at/by; whole numbers, green above amber; audit action health_bands_update) is unchanged.
+CREATE OR REPLACE FUNCTION health_bands_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE s record; ctx jsonb;
+BEGIN
+  SELECT c INTO ctx FROM jsonb_array_elements(public.rag_contexts_resolved()) c WHERE c ->> 'code' = 'health_score';
+  SELECT updated_at, updated_by INTO s FROM public.settings WHERE key = 'rag.thresholds';
+  RETURN jsonb_build_object(
+    'green', coalesce((ctx ->> 'green')::int, 85),
+    'amber', coalesce((ctx ->> 'amber')::int, 70),
+    'version', CASE WHEN s.updated_by IS NULL THEN 0 ELSE floor(extract(epoch FROM s.updated_at))::int END,
+    'updated_at', CASE WHEN s.updated_by IS NULL THEN NULL ELSE s.updated_at END,
+    'updated_by', s.updated_by);
+END
+$$;
+
+CREATE OR REPLACE FUNCTION admin_save_health_bands(p_green integer, p_amber integer, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE errs jsonb := '[]'::jsonb;
+BEGIN
+  IF p_green IS NULL OR p_green < 1 OR p_green > 100 THEN
+    errs := errs || public.reg_err_item('/green', 'invalid', 'A whole number from 1 to 100.');
+  END IF;
+  IF p_amber IS NULL OR p_amber < 0 OR p_amber > 99 THEN
+    errs := errs || public.reg_err_item('/amber', 'invalid', 'A whole number from 0 to 99.');
+  END IF;
+  IF jsonb_array_length(errs) = 0 AND p_green <= p_amber THEN
+    errs := errs || public.reg_err_item('/green', 'invalid_order', 'Green must be above amber.');
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  PERFORM public.rag_thresholds_merge(
+    jsonb_build_object('health_score', jsonb_build_object('enabled', true, 'green', p_green, 'amber', p_amber)),
+    p_reason, p_version, 'health_bands_update');
+  RETURN public.health_bands_json();
+END
+$$;
+
+-- The one health computation (dash_sec_health, migration 0039) bands from
+-- the health_score context of the one thresholds store, not from the old
+-- dashboard.health_bands key. Patched in place; the anchor is the exact
+-- calc_setting call of the only definition.
+DO $$
+DECLARE def text; anchor text := $a$public.calc_setting('dashboard.health_bands', '{"green":85,"amber":70}'::jsonb)$a$;
+BEGIN
+  def := pg_get_functiondef('public.dash_sec_health(date,boolean,integer[],boolean,jsonb,jsonb)'::regprocedure);
+  IF position('rag_contexts_resolved' IN def) > 0 THEN RETURN; END IF;
+  IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'dash_sec_health has no dashboard.health_bands anchor'; END IF;
+  def := replace(def, anchor,
+    $r$(SELECT jsonb_build_object('green', c -> 'green', 'amber', c -> 'amber') FROM jsonb_array_elements(public.rag_contexts_resolved()) c WHERE c ->> 'code' = 'health_score')$r$);
+  EXECUTE def;
+END $$;
 
 -- 5c. contractors.performance: the four measures are the contractor_* contexts; min_sample stays in the old key. The version
 -- covers both stores, so a change through either door is seen by the other's readers.
@@ -564,6 +638,7 @@ BEGIN
     'rag_colour(numeric,numeric,numeric,text)', 'rag_catalogue()', 'rag_thresholds_store()', 'rag_thresholds_json()',
     'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text,jsonb)', 'admin_save_rag_thresholds(jsonb,text,integer)',
     'sla_colour(integer,integer,integer)', 'progress_rag_json()', 'admin_save_progress_rag(jsonb,text,integer)',
+    'health_bands_json()', 'admin_save_health_bands(integer,integer,text,integer)',
     'contractor_perf_version()', 'contractor_perf_thresholds_json()', 'admin_set_contractor_perf_thresholds(jsonb,text,integer)',
     'dashboard_settings_json()', 'alert_rules_kpi_run(jsonb,date)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -574,6 +649,7 @@ BEGIN
       'rag_colour(numeric,numeric,numeric,text)', 'rag_catalogue()', 'rag_thresholds_store()', 'rag_thresholds_json()',
       'rag_contexts_resolved()', 'rag_thresholds_merge(jsonb,text,integer,text,jsonb)', 'admin_save_rag_thresholds(jsonb,text,integer)',
       'sla_colour(integer,integer,integer)', 'progress_rag_json()', 'admin_save_progress_rag(jsonb,text,integer)',
+    'health_bands_json()', 'admin_save_health_bands(integer,integer,text,integer)',
       'contractor_perf_version()', 'contractor_perf_thresholds_json()', 'admin_set_contractor_perf_thresholds(jsonb,text,integer)',
       'dashboard_settings_json()', 'alert_rules_kpi_run(jsonb,date)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
