@@ -351,7 +351,18 @@
     "default_currency": "Default currency",
     "amendment_approval_levels": "Amendment approval levels",
     "levels_note": "With 1 level a draft amendment can be applied directly; with 2 or 3 it must be approved first.",
-    "require_reason": "A reason is required for a lifecycle move"
+    "require_reason": "A reason is required for a lifecycle move",
+    "construction_title": "Construction pack",
+    "construction_note": "Delay recovery, claims, extension-of-time notices and deadlines, HSE safety with LTIFR, and final account with handover. Off by default; while off, every construction door answers not found.",
+    "construction_enabled": "Construction pack enabled",
+    "construction_eot_notice_days": "EOT notice within (days)",
+    "construction_eot_response_days": "EOT response within (days)",
+    "construction_claim_notice_days": "Claim notice within (days)",
+    "construction_delay_recovery_trigger_days": "Delay recovery plan after (days)",
+    "construction_final_account_days": "Final account due after completion (days)",
+    "construction_hse_ltifr_target": "HSE LTIFR target",
+    "construction_require_handover_checklist": "Handover checklist required before the final account is agreed",
+    "construction_notify_admins": "Notify admins of construction changes"
   },
   "trip": {
     "title": "Vehicle / advance",

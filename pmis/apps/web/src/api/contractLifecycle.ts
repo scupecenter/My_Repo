@@ -177,3 +177,43 @@ export const useCompleteRenewal = () =>
   useContractMutation<ContractDetail, { id: string; body: { new_end_date: string; value_delta?: number; reason?: string } }>(
     ({ id, body }) => api.post(`/contract-lifecycle/${id}/renewal/complete`, { body }),
   );
+
+/** Construction pack (migration 9927): delay recovery, claims, EOT notices, HSE and final account.
+ *  Settings `construction.pack`, off by default; edited in Settings > Screens > Contract lifecycle. */
+export interface ConstructionPackSettings {
+  enabled: boolean;
+  eot_notice_days: number;
+  eot_response_days: number;
+  claim_notice_days: number;
+  delay_recovery_trigger_days: number;
+  hse_ltifr_target: number;
+  final_account_days: number;
+  require_handover_checklist: boolean;
+  notify_admins: boolean;
+}
+
+export const CONSTRUCTION_PACK_SEED: ConstructionPackSettings = {
+  enabled: false, eot_notice_days: 28, eot_response_days: 42, claim_notice_days: 28,
+  delay_recovery_trigger_days: 14, hse_ltifr_target: 1, final_account_days: 90,
+  require_handover_checklist: true, notify_admins: true,
+};
+
+export interface ConstructionPackSettingsState {
+  settings: ConstructionPackSettings;
+  version: number;
+  updated_at?: string | null;
+}
+
+export const useConstructionPackSettings = () =>
+  useQuery({
+    queryKey: ['construction-pack', 'settings'], staleTime: 15_000,
+    queryFn: () => api.get<ConstructionPackSettingsState>('/construction/settings'),
+  });
+
+export function useSaveConstructionPackSettings() {
+  const qc = useQueryClient();
+  return useMutation<ConstructionPackSettingsState, ApiError, { settings: ConstructionPackSettings; reason: string; version: number }>({
+    mutationFn: (body) => api.put('/construction/settings', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['construction-pack'] }); },
+  });
+}

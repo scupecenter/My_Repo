@@ -1239,6 +1239,12 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/contract-lifecycle/:id/amendments/:amendmentId/apply'],
   ['post', '/contract-lifecycle/:id/renewal/start'],
   ['post', '/contract-lifecycle/:id/renewal/complete'],
+  // Construction pack (migration 9927): settings, records, deadlines and the save door.
+  ['get', '/construction/settings'],
+  ['put', '/construction/settings'],
+  ['get', '/construction'],
+  ['get', '/construction/deadlines'],
+  ['post', '/construction/:kind'],
   ['put', '/settings/bi-feed'],
 ] as const;
 

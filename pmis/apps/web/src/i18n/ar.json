@@ -351,7 +351,18 @@
     "default_currency": "العملة الافتراضية",
     "amendment_approval_levels": "مستويات اعتماد التعديل",
     "levels_note": "بمستوى واحد يمكن تطبيق تعديل مسودة مباشرة؛ بمستويين أو ثلاثة يجب اعتماده أولاً.",
-    "require_reason": "السبب مطلوب عند نقل دورة الحياة"
+    "require_reason": "السبب مطلوب عند نقل دورة الحياة",
+    "construction_title": "حزمة الإنشاءات",
+    "construction_note": "استرداد التأخير والمطالبات وإشعارات تمديد المدة ومهلها وسلامة الصحة والبيئة مع معدل إصابات الوقت الضائع والحساب الختامي مع التسليم. متوقفة افتراضياً؛ وأثناء التوقف يجيب كل باب إنشاءات بغير موجود.",
+    "construction_enabled": "حزمة الإنشاءات مفعّلة",
+    "construction_eot_notice_days": "إشعار تمديد المدة خلال (أيام)",
+    "construction_eot_response_days": "الرد على تمديد المدة خلال (أيام)",
+    "construction_claim_notice_days": "إشعار المطالبة خلال (أيام)",
+    "construction_delay_recovery_trigger_days": "خطة استرداد التأخير بعد (أيام)",
+    "construction_final_account_days": "استحقاق الحساب الختامي بعد الإنجاز (أيام)",
+    "construction_hse_ltifr_target": "هدف معدل إصابات الوقت الضائع",
+    "construction_require_handover_checklist": "قائمة فحص التسليم مطلوبة قبل الاتفاق على الحساب الختامي",
+    "construction_notify_admins": "إشعار المسؤولين بتغييرات الإنشاءات"
   },
   "trip": {
     "title": "سيارة / عهدة",

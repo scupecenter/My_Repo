@@ -3,7 +3,8 @@ import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
 import {
-  CONTRACT_LIFECYCLE_SEED, type ContractLifecycleSettings,
+  CONSTRUCTION_PACK_SEED, CONTRACT_LIFECYCLE_SEED, useConstructionPackSettings, useSaveConstructionPackSettings,
+  type ConstructionPackSettings, type ContractLifecycleSettings,
 } from '@/api/contractLifecycle';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures, type UiFeaturesPatch } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -77,6 +78,7 @@ export function ContractLifecycleSettings() {
           <input type="checkbox" disabled={!can} data-testid="cls-require-reason" checked={v.lifecycle.require_reason}
             onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, require_reason: e.target.checked } })} />{t('cls.require_reason')}</label>
       </section>
+      <ConstructionPackSettingsSection can={can} />
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
@@ -91,5 +93,65 @@ export function ContractLifecycleSettings() {
           onSubmit={(reason) => save.mutate({ sections, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
       )}
     </div>
+  );
+}
+
+const CONSTRUCTION_DAY_FIELDS = [
+  ['eot_notice_days', 365], ['eot_response_days', 365], ['claim_notice_days', 365],
+  ['delay_recovery_trigger_days', 365], ['final_account_days', 730],
+] as const;
+
+/**
+ * Construction pack (migration 9927): delay recovery, claims, extension-of-time notices, HSE safety and
+ * final account with handover. Off by default; the admin only chooses, activates and adds data.
+ */
+function ConstructionPackSettingsSection({ can }: { can: boolean }) {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useConstructionPackSettings(), save = useSaveConstructionPackSettings();
+  const [f, setF] = useState<ConstructionPackSettings | null>(null);
+  const [open, setOpen] = useState(false);
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="construction-pack-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
+  const v = f ?? { ...CONSTRUCTION_PACK_SEED, ...q.data.settings };
+  const badDays = CONSTRUCTION_DAY_FIELDS.some(([key, max]) => !Number.isInteger(v[key]) || v[key] < 1 || v[key] > max);
+  const badLtifr = !(v.hse_ltifr_target > 0) || v.hse_ltifr_target > 100;
+  return (
+    <section className="card space-y-3 p-4" data-testid="construction-pack-settings">
+      <div><h2 className="font-bold">{t('cls.construction_title')}</h2><p className="text-sm text-mute">{t('cls.construction_note')}</p></div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="construction-enabled" checked={v.enabled}
+          onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('cls.construction_enabled')}</label>
+      {CONSTRUCTION_DAY_FIELDS.map(([key, max]) => (
+        <label key={key} className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t(`cls.construction_${key}`)}</span>
+          <input type="number" min={1} max={max} disabled={!can} data-testid={`construction-${key}`} className="input w-24" value={v[key]}
+            onChange={(e) => setF({ ...v, [key]: Number(e.target.value) })} />
+        </label>
+      ))}
+      <label className="flex items-center gap-2 text-sm">
+        <span className="min-w-52">{t('cls.construction_hse_ltifr_target')}</span>
+        <input type="number" min={0} step="any" disabled={!can} data-testid="construction-hse_ltifr_target" className="input w-24" value={v.hse_ltifr_target}
+          onChange={(e) => setF({ ...v, hse_ltifr_target: Number(e.target.value) })} />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="construction-require_handover_checklist" checked={v.require_handover_checklist}
+          onChange={(e) => setF({ ...v, require_handover_checklist: e.target.checked })} />{t('cls.construction_require_handover_checklist')}</label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="construction-notify_admins" checked={v.notify_admins}
+          onChange={(e) => setF({ ...v, notify_admins: e.target.checked })} />{t('cls.construction_notify_admins')}</label>
+      {can ? (
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-accent" data-testid="construction-save" disabled={!f || badDays || badLtifr}
+            onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="construction-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+        </div>
+      ) : <p className="text-sm text-mute" data-testid="construction-read-only">{t('tstd.settings_read_only')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="construction-dialog" title={t('cls.construction_title')} busy={save.isPending}
+          error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ settings: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+      )}
+    </section>
   );
 }
