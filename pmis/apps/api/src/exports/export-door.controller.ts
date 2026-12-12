@@ -7,7 +7,7 @@ import { downloadHeaders } from '../documents/naming';
 import { ExportDoorService } from './export-door.service';
 
 /**
- * U-07 (contract 0.15.4231): the one export door. `POST /exports {kind, format?, params?}` starts any export
+ * Engine unification G (migration 10900, contract 0.15.10900): the one export door. `POST /exports {kind, format?, params?}` starts any export
  * of the kind registry (`GET /exports/kinds`); an async kind answers 202 with its job, a sync kind 200 with
  * the file. `GET /exports` lists the caller's own jobs across kinds, and every async job downloads through the
  * one route `GET /exports/{id}/download`. The existing per-feature endpoints are unchanged.

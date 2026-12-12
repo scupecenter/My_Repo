@@ -141,7 +141,11 @@ import { ProgressRagService } from './dashboard/progress-rag.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
+import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController } from './integrations/external-integrations.controller';
+import { ExternalIntegrationsService } from './integrations/external-integrations.service';
+import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
+import { GithubService } from './integrations/github.service'; // FT-14 (4263: GitHub inbound)
 import { InboundAdminController, InboundReceiveController } from './integrations/inbound.controller';
 import { InboundService } from './integrations/inbound.service';
 import { MarketplaceRequestsController } from './settings/marketplace-requests.controller'; // 0.15.5073 (own line)
@@ -199,6 +203,8 @@ import { NavLayoutController } from './settings/nav-layout.controller';
 import { NavLayoutService } from './settings/nav-layout.service';
 import { DeriveRulesController } from './settings/derive-rules.controller';
 import { DeriveRulesService } from './settings/derive-rules.service';
+import { ReadyNotifyController } from './settings/ready-notify.controller';
+import { ReadyNotifyService } from './settings/ready-notify.service';
 import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
@@ -348,12 +354,14 @@ import { CompanyRecordsController } from './contractors/company-records.controll
 import { CompanyRecordsService } from './contractors/company-records.service';
 import { ContractorPerformanceService } from './contractors/contractor-performance.service';
 import { ExportsController } from './exports/exports.controller';
-import { ExportDoorController } from './exports/export-door.controller';
-import { ExportDoorService } from './exports/export-door.service';
 import { MasterExportService } from './exports/master-export.service';
 import { WeeklyPackService } from './exports/weekly-pack.service';
 import { PdfService } from './pdf/pdf.service';
 import { ExportSchedulesService } from './exports/export-schedules.service';
+import { ExportDoorController } from './exports/export-door.controller'; // 0.15.10900 engine unification G
+import { ExportDoorService } from './exports/export-door.service'; // 0.15.10900
+import { ExportKindRegistry } from './exports/kinds'; // 0.15.10900
+import { EnginesController } from './template-engine/engines.controller'; // 0.15.10900
 import { AbsencesController, ReassignmentController } from './reassignment/reassignment.controller';
 import { AbsencesService } from './reassignment/absences.service';
 import { DailyPlanController, DailyPlanSettingsController } from './daily-plan/daily-plan.controller';
@@ -395,7 +403,7 @@ export function appModuleFor(config: AppConfig) {
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
       NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
-TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController,
+TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController,
 OpsLimitsController, 
 StartChecklistController,
       JobRegistryController, LinkFillsController,
@@ -423,9 +431,12 @@ GuestAccessController,
       ProgressRagController, // 0.15.432 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
+      GithubController, // FT-14 (4263: GitHub inbound, own line)
+      GithubAdminController, // FT-14 (4263: GitHub inbound, own line)
       InboundAdminController, // 0.15.4084 (own line)
       InboundReceiveController, // 0.15.4084 (own line)
       MarketplaceRequestsController, // 0.15.5073 (own line)
+      ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,
@@ -458,7 +469,7 @@ GuestAccessController,
       WikiSettingsController, // 0.15.8066 (FT-08 wiki settings)
       SearchController, SiteMergeController, // 0.15.17 (F4)
       ExportsController, // 0.15.34: Master-format export
-      ExportDoorController, // 0.15.4231 (U-07): the one export door with the kind registry
+      ExportDoorController, EnginesController, // 0.15.10900 engine unification G
       AbsencesController, ReassignmentController, // 0.15.54 (migration 0140): absences and the lead decisions (B12b)
       DailyPlanController, DailyPlanSettingsController, // 0.15.67 (migration 0149): My Work > Daily Plan (W7)
       StaffRegistryController, // 0.15.56 (0142): staff registry card, visibility, edit
@@ -483,7 +494,7 @@ GuestAccessController,
       DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
       NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
-TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService,
+TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService,
 OpsLimitsService, 
 StartChecklistService,
       JobRegistryService, LinkFillsService,
@@ -509,8 +520,10 @@ GuestAccessService,
       ProgressRagService, // 0.15.432 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
+      GithubService, // FT-14 (4263: GitHub inbound, own line)
       InboundService, // 0.15.4084 (own line)
       MarketplaceRequestsService, // 0.15.5073 (own line)
+      ExternalIntegrationsService, // 4296 (own line)
       ForecastMethodService, // 0.15.474 (own line)
       CurveSourceService, // 0.15.1190 (own line)
       DashboardFlowService,
@@ -542,8 +555,7 @@ GuestAccessService,
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250
       SearchService, // 0.15.17 (F4)
-      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, // dashboard item 7 (0.15.861) // 0.15.34
-      ExportDoorService, // 0.15.4231 (U-07)
+      MasterExportService, ExportSchedulesService, WeeklyPackService, PdfService, ExportDoorService, ExportKindRegistry, // 0.15.10900 // dashboard item 7 (0.15.861) // 0.15.34
       AbsencesService, ReassignmentService, // 0.15.54 (migration 0140)
       DailyPlanService, // 0.15.67 (migration 0149)
       StaffRegistryService, // 0.15.56 (0142)

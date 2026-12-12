@@ -8,6 +8,7 @@ import { canEditDisplayDefaults } from '@/components/TableStandard';
 import { useToast } from '@/components/Toast';
 import { fieldErrors } from '@/lib/fields';
 import { FieldErr } from './Calendar';
+import { LoadingSkeleton } from '@/components/States';
 
 /**
  * Settings > Screens > Dashboard, card (DB-P13, migration 1072): how the dashboard shows a figure that is not available and an empty result. Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section dash_empty_state). Display only.
@@ -22,7 +23,7 @@ export function DashEmptyStateSettings() {
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="des-error">{errText(q.error, t)}</p>;
-  if (!q.data) return <p className="text-mute">{t('common.loading')}</p>;
+  if (!q.data) return <LoadingSkeleton rows={3} />;
   const saved = q.data.sections as unknown as { dash_empty_state?: Partial<UiDashEmptyState> };
   const v: UiDashEmptyState = f ?? { ...DASH_EMPTY_STATE_SEED, ...saved.dash_empty_state };
   return (

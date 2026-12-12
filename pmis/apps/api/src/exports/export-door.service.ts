@@ -1,5 +1,5 @@
 import { Injectable, StreamableFile } from '@nestjs/common';
-import { Prisma } from '@prisma/client';
+import { Prisma } from '../generated/prisma/client';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { problems } from '../common/problem';
@@ -12,7 +12,8 @@ import { ZipService } from '../documents/zip.service';
 import { LogsService } from '../logs/logs.service';
 import { MasterImportService } from '../master-import/master-import.service';
 import { MediaExportService } from '../media/media-export.service';
-import { EXPORT_KINDS, EXPORT_KIND_MAP, doorKindOf, type ExportKind, type ExportJobKind } from './kinds';
+import { doorKindOf, ExportKindRegistry, type ExportKind, type ExportJobKind } from './kinds';
+import { ProblemException } from '../common/problem';
 import { MasterExportService } from './master-export.service';
 
 /** The job row of `document_export_jobs` as the door lists it (the internal kind lives in `scope.kind`). */
@@ -48,12 +49,13 @@ export interface DoorFile {
 }
 
 const XLSX_MIME = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-const JOB_KINDS: ExportJobKind[] = ['master_export', 'zip_export', 'media_export', 'audit_export', 'security_export'];
 
 /**
- * U-07 (contract 0.15.4231): the dispatch of the one export door. The door validates the kind against the
- * registry (`kinds.ts`) and hands the work to the existing service of the kind; the permission, owner, lock,
- * audit and expiry behaviour of each kind is the service's own and is not changed here.
+ * Engine unification G (migration 10900, contract 0.15.10900): the dispatch of the one export door. The door
+ * validates the kind against the registry (`kinds.ts`), refuses while the `engines.export` setting or the
+ * `disable_export` lock is off/on, and hands the work to the kind's handler (a built-in service or a carrier
+ * that registered itself); the permission, region, owner, audit, delivery and expiry behaviour of each kind is
+ * the handler's own and is not changed here. Print/PDF kinds render through PdfService inside their handler.
  */
 @Injectable()
 export class ExportDoorService {
@@ -67,17 +69,26 @@ export class ExportDoorService {
     private readonly plan: DailyPlanService,
     private readonly mi: MasterImportService,
     private readonly announcements: AnnouncementsService,
+    private readonly registry: ExportKindRegistry,
   ) {}
 
   /** `GET /exports/kinds`: the registry as the door serves it (any signed-in user; modules and formats only). */
   kinds(): { items: ExportKind[] } {
-    return { items: [...EXPORT_KINDS] };
+    return { items: this.registry.kinds() };
   }
 
-  private static body(raw: unknown): { kind: string; format?: string; params: Record<string, unknown> } {
+  /** The `engines.export` kill switch (migration 10900): off refuses new door starts; per-feature routes and downloads keep their own rules. */
+  private async requireDoorEnabled(): Promise<void> {
+    const rows = await this.db.tx.$queryRaw<{ j: { export?: { enabled?: boolean } } }[]>(Prisma.sql`SELECT engines_settings_json() AS j`);
+    if (rows[0]?.j?.export?.enabled === false) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The export door is switched off by a System Admin (Settings > Engines).' });
+    }
+  }
+
+  private body(raw: unknown): { kind: string; format?: string; params: Record<string, unknown> } {
     const b = (raw ?? {}) as Record<string, unknown>;
-    if (typeof b.kind !== 'string' || !EXPORT_KIND_MAP.has(b.kind)) {
-      throw problems.validation([{ path: '/kind', code: 'unknown_kind', message: `kind is one of: ${EXPORT_KINDS.map((k) => k.key).join(', ')}.` }]);
+    if (typeof b.kind !== 'string' || !this.registry.kind(b.kind)) {
+      throw problems.validation([{ path: '/kind', code: 'unknown_kind', message: `kind is one of: ${this.registry.kinds().map((k) => k.key).join(', ')}.` }]);
     }
     if (b.format !== undefined && typeof b.format !== 'string') throw problems.validation([{ path: '/format', code: 'type', message: 'format is a string.' }]);
     if (b.params !== undefined && (typeof b.params !== 'object' || b.params === null || Array.isArray(b.params))) {
@@ -97,10 +108,19 @@ export class ExportDoorService {
     requestId: string | undefined,
     onStarted: (go: () => void) => void,
   ): Promise<{ mode: 'async'; job: unknown } | { mode: 'sync'; file: DoorFile }> {
-    const { kind, format, params } = ExportDoorService.body(raw);
-    const def = EXPORT_KIND_MAP.get(kind) as ExportKind;
+    await this.requireDoorEnabled();
+    const { kind, format, params } = this.body(raw);
+    const def = this.registry.kind(kind) as ExportKind;
     if (format && def.formats && !def.formats.includes(format)) {
       throw problems.validation([{ path: '/format', code: 'unsupported', message: `format is one of: ${def.formats.join(', ')}.` }]);
+    }
+    const carrier = this.registry.handler(kind);
+    if (carrier) {
+      const out = await carrier.start(auth, params, format, idemKey, requestId, onStarted);
+      return def.mode === 'async' ? { mode: 'async', job: out } : { mode: 'sync', file: out as DoorFile };
+    }
+    if (def.status !== 'migrated') {
+      throw problems.validation([{ path: '/kind', code: 'kind_unavailable', message: `The ${kind} export is not available through the door yet; use its own screen.` }]);
     }
     switch (kind) {
       case 'master':
@@ -169,11 +189,12 @@ export class ExportDoorService {
   async list(auth: AuthContext, q: Record<string, unknown>): Promise<{ items: DoorJobDto[]; page: { limit: number; next_cursor: string | null } }> {
     const limit = parseLimit(typeof q.limit === 'string' ? q.limit : undefined);
     const cursor = decodeCursor(typeof q.cursor === 'string' ? q.cursor : undefined, 2);
-    const kindFilter = typeof q.kind === 'string' && EXPORT_KIND_MAP.has(q.kind) ? (EXPORT_KIND_MAP.get(q.kind) as ExportKind).job_kind : null;
+    const kindFilter = typeof q.kind === 'string' ? (this.registry.kind(q.kind)?.job_kind ?? null) : null;
+    const jobKinds = this.registry.jobKinds();
     const rows = await this.db.tx.$queryRaw<DoorJobRow[]>(Prisma.sql`
       SELECT id, scope, status, progress, file_count, size_bytes, error, created_at, finished_at, expires_at
       FROM document_export_jobs
-      WHERE requested_by = ${auth.user.id}::uuid AND scope ->> 'kind' = ANY (${JOB_KINDS}::text[]) AND purged_at IS NULL
+      WHERE requested_by = ${auth.user.id}::uuid AND scope ->> 'kind' = ANY (${jobKinds}::text[]) AND purged_at IS NULL
         AND (expires_at IS NULL OR expires_at > now() - interval '1 day')
         ${kindFilter ? Prisma.sql`AND scope ->> 'kind' = ${kindFilter}` : Prisma.empty}
         ${cursor ? Prisma.sql`AND (created_at, id) < (${cursor[0] as string}::timestamptz, ${cursor[1] as string}::uuid)` : Prisma.empty}
@@ -191,8 +212,14 @@ export class ExportDoorService {
   async download(auth: AuthContext, rawId: string): Promise<{ file: StreamableFile; headers: Record<string, string> }> {
     const id = uuidSchema.safeParse(rawId).success ? rawId : null;
     const rows = id
-      ? await this.db.tx.$queryRaw<{ kind: string | null }[]>(Prisma.sql`SELECT scope ->> 'kind' AS kind FROM document_export_jobs WHERE id = ${id}::uuid AND purged_at IS NULL`)
+      ? await this.db.tx.$queryRaw<{ kind: string | null; scope: { kind?: string; export_kind?: string | null; pmo_kind?: string | null } | null }[]>(Prisma.sql`SELECT scope ->> 'kind' AS kind, scope FROM document_export_jobs WHERE id = ${id}::uuid AND purged_at IS NULL`)
       : [];
+    const doorKind = doorKindOf(rows[0]?.scope ?? { kind: rows[0]?.kind ?? undefined });
+    const carrier = this.registry.handler(doorKind);
+    if (carrier?.download) {
+      const r = await carrier.download(auth, rawId);
+      return { file: r.file as StreamableFile, headers: r.headers };
+    }
     switch (rows[0]?.kind) {
       case 'master_export':
         return this.master.download(auth, rawId);

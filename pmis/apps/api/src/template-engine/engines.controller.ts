@@ -1,0 +1,96 @@
+import { Body, Controller, Get, Headers, Post, Put, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { z } from 'zod';
+import { AccessService } from '../access/access.service';
+import type { AuthContext } from '../auth/auth.types';
+import { Auth } from '../auth/decorators';
+import { StepUpService } from '../auth/step-up.service';
+import { etagHeader, parseIfMatch } from '../common/etag';
+import { ProblemException, problems } from '../common/problem';
+import { parse } from '../common/zod';
+import { DbService } from '../db/db.service';
+import { Prisma } from '../generated/prisma/client';
+import { IMPORT_PROFILES } from '../imports/import-runner';
+import { placeholderErrors, renderTemplate, TEMPLATE_KINDS, type TemplateKindKey } from './template-engine';
+
+const renderBody = z.object({
+  kind: z.enum(['library', 'field_form', 'intake', 'record_template', 'custom_field', 'register', 'mail']),
+  body: z.string().max(100000),
+  data: z.record(z.string(), z.unknown()).default({}),
+  mode: z.enum(['text', 'html']).default('text'),
+}).strict();
+
+const settingsBody = z.object({
+  reason: z.string().trim().min(3).max(1000),
+  import: z.object({ enabled: z.boolean(), paste_max_rows: z.number().int().min(1).max(50000), inbox_enabled: z.boolean() }).strict(),
+  export: z.object({ enabled: z.boolean(), notify_on_done: z.boolean(), retention_days: z.number().int().min(1).max(90) }).strict(),
+  templates: z.object({ enabled: z.boolean(), render_preview: z.boolean(), sanitize_html: z.boolean() }).strict(),
+}).strict();
+
+interface EnginesSettings {
+  import: { enabled: boolean; paste_max_rows: number; inbox_enabled: boolean };
+  export: { enabled: boolean; notify_on_done: boolean; retention_days: number };
+  templates: { enabled: boolean; render_preview: boolean; sanitize_html: boolean };
+  version: number;
+  can_edit: boolean;
+}
+
+/**
+ * Engine unification G (migration 10900, contract 0.15.10900): the registry reads and the settings of the three
+ * unified engines (import, export/print, templates/forms). Registry reads are for every signed-in user (keys,
+ * labels, modules and status only — no data). The render preview renders the caller's own body and data through
+ * the one renderer/sanitizer and stores nothing. Settings change only by a System Admin with reason, step-up and
+ * If-Match, audited in the database door; the export door and the preview read the same setting.
+ */
+@Controller('engines')
+export class EnginesController {
+  constructor(private readonly db: DbService, private readonly access: AccessService, private readonly stepUp: StepUpService) {}
+
+  @Get('import/profiles')
+  importProfiles() {
+    return { items: IMPORT_PROFILES };
+  }
+
+  @Get('templates/kinds')
+  templateKinds() {
+    return { items: TEMPLATE_KINDS };
+  }
+
+  @Post('templates/render')
+  async render(@Body() raw: unknown) {
+    const b = parse(renderBody, raw);
+    const settings = await this.settings();
+    if (!settings.templates.enabled || !settings.templates.render_preview) {
+      throw new ProblemException(403, 'action_forbidden', { detail: 'The template render preview is switched off by a System Admin (Settings > Engines).' });
+    }
+    const errs = placeholderErrors(b.kind as TemplateKindKey, b.body);
+    if (errs.length) throw problems.validation(errs);
+    const mode = b.mode === 'html' && !settings.templates.sanitize_html ? 'text' : b.mode;
+    return { kind: b.kind, mode, rendered: renderTemplate(b.body, b.data, { mode }) };
+  }
+
+  @Get('settings')
+  async getSettings(@Res({ passthrough: true }) res: Response) {
+    const s = await this.settings();
+    res.setHeader('ETag', etagHeader(s.version));
+    return s;
+  }
+
+  @Put('settings')
+  async putSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() raw: unknown, @Res({ passthrough: true }) res: Response) {
+    await this.access.requireAdmin('settings', 'edit');
+    await this.stepUp.require(auth);
+    const version = parseIfMatch(ifMatch);
+    const b = parse(settingsBody, raw);
+    const rows = await this.db.tx.$queryRaw<{ j: EnginesSettings }[]>(Prisma.sql`
+      SELECT admin_set_engines_settings(${JSON.stringify({ import: b.import, export: b.export, templates: b.templates })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    const s = rows[0]!.j;
+    res.setHeader('ETag', etagHeader(s.version));
+    return s;
+  }
+
+  private async settings(): Promise<EnginesSettings> {
+    const rows = await this.db.tx.$queryRaw<{ j: EnginesSettings }[]>(Prisma.sql`SELECT engines_settings_json() AS j`);
+    return rows[0]!.j;
+  }
+}
