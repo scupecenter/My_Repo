@@ -151,9 +151,10 @@ BEGIN
     UNION ALL SELECT 'sites_per_project_avg', (SELECT CASE WHEN count(DISTINCT s.project_id) = 0 THEN 0 ELSE round(count(*)::numeric / count(DISTINCT s.project_id), 2) END FROM public.sites s WHERE s.project_id = ANY (visible))
     UNION ALL SELECT 'regions_covered', (SELECT count(DISTINCT region_id)::numeric FROM public.sites s WHERE s.project_id = ANY (visible))
   LOOP
-    INSERT INTO public.pmo_metric_values (scope_key, metric_key, ref_date, value, inputs_hash, computed_by)
-    VALUES (p_scope_key, k, ref, v, h, actor)
-    ON CONFLICT (scope_key, metric_key, ref_date) DO UPDATE SET value = EXCLUDED.value, inputs_hash = EXCLUDED.inputs_hash, computed_at = now(), computed_by = EXCLUDED.computed_by;
+    INSERT INTO public.pmo_metric_values (scope_key, metric_key, ref_date, value, inputs_hash, computed_by, portfolio_id, contributor, definition_version)
+    VALUES (p_scope_key, k, ref, v, h, actor, scope_portfolio, 'pmo_metrics_compute',
+            (SELECT d.row_version FROM public.pmo_metric_definitions d WHERE d.key = k))
+    ON CONFLICT (scope_key, metric_key, ref_date) DO UPDATE SET value = EXCLUDED.value, inputs_hash = EXCLUDED.inputs_hash, computed_at = now(), computed_by = EXCLUDED.computed_by, portfolio_id = EXCLUDED.portfolio_id, contributor = EXCLUDED.contributor, definition_version = EXCLUDED.definition_version, status = 'available', unavailable_reason = NULL;
     vals := vals || jsonb_build_object(k, v);
   END LOOP;
   RETURN jsonb_build_object('scope_key', p_scope_key, 'ref_date', ref, 'computed_at', now(), 'inputs_hash', h, 'metrics', vals);
@@ -167,8 +168,16 @@ DECLARE r jsonb;
 BEGIN
   IF NOT EXISTS (SELECT 1 FROM public.pmo_metric_definitions d WHERE d.key = p_metric_key) THEN PERFORM public.wf_err('not_found'); END IF;
   SELECT jsonb_build_object(
-      'scope_key', mv.scope_key, 'metric_key', mv.metric_key, 'ref_date', mv.ref_date, 'value', mv.value,
+      'scope_key', mv.scope_key, 'metric_key', mv.metric_key, 'ref_date', mv.ref_date,
+      'value', CASE WHEN mv.status = 'unavailable' THEN NULL ELSE mv.value END,
+      'status', mv.status, 'unavailable_reason', mv.unavailable_reason,
+      'coverage_num', mv.coverage_num, 'coverage_den', mv.coverage_den,
+      'coverage_ratio', CASE WHEN mv.coverage_den IS NULL OR mv.coverage_den = 0 THEN NULL
+                             ELSE round(mv.coverage_num / mv.coverage_den, 6) END,
+      'portfolio_id', mv.portfolio_id, 'project_id', mv.project_id, 'region_id', mv.region_id,
+      'definition_version', mv.definition_version, 'contributor', mv.contributor,
       'inputs_hash', mv.inputs_hash, 'computed_at', mv.computed_at,
+      'formula', d.formula, 'unit', d.unit, 'kind', d.kind, 'source', d.source,
       'recomputable', d.recomputable, 'dependency', d.dependency)
     INTO r
     FROM public.pmo_metric_values mv JOIN public.pmo_metric_definitions d ON d.key = mv.metric_key
