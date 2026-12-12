@@ -11302,6 +11302,12 @@
     "go": "متابعة",
     "text": "سيُطبَّق «{{what}}» على {{count}} عنصرًا. هل تتابع؟"
   },
+  "settingsSidebar": {
+    "mobile_menu": "قائمة الإعدادات",
+    "home_last_section": "ابدأ من آخر قسم",
+    "read": "مقروء",
+    "matches": "{{count}} مطابقة"
+  },
   "mywork_bulk": {
     "bar": "إجراءات جماعية على المهام المحددة",
     "selected": "تم تحديد {{count}}",
