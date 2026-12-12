@@ -25,3 +25,17 @@ Formulas are off for every register by default. An admin turns them on per regis
 - A direct write of a computed column is refused with 422.
 - A formula that names an unknown column, or a computed column as a source, is refused with 422.
 - Formula values are rounded to 4 decimals.
+
+## One formula engine (package I, 2026-12-12)
+
+Register computed columns and report calculated fields are one language at
+two widths. The register surface is the numeric subset (`+ - * /`,
+parentheses, `min`/`max`/`round`, 40 nodes, depth 6); the report surface
+adds text, date and condition functions and writes `[column_code]`
+references. Shared semantics: a missing or non-numeric operand gives an
+empty value, division by zero gives an empty value, and rounding is the
+same on both surfaces. A formula can be carried between the surfaces with
+`toReportFormulaText` / `parseReportFormulaSubset`; report-only widenings
+are refused on the register surface, never silently accepted. Handoff:
+package E (#3993) consumes this subset definition instead of a second
+numeric grammar.

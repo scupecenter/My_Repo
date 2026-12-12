@@ -45,3 +45,34 @@ describe('formulaDisplay and formulaColumns', () => {
     expect(formulaColumns(undefined)).toEqual([]);
   });
 });
+
+import { evaluateFormula, parseReportFormulaSubset, toReportFormulaText, FORMULA_ENGINE } from './columnFormula';
+describe('one formula engine (package I): shared subset with report calculated fields', () => {
+  it('pins the shared semantics: null propagates, division by zero is null, round matches', () => {
+    const r = parseFormula('round(price*qty/discount, 2)', codes);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    expect(evaluateFormula(r.expr, { price: 10, qty: 3, discount: 4 })).toBe(7.5);
+    expect(evaluateFormula(r.expr, { price: 10, qty: 3, discount: 0 })).toBeNull();
+    expect(evaluateFormula(r.expr, { price: 10, qty: 3 })).toBeNull();
+    expect(evaluateFormula(r.expr, { price: 'x', qty: 3, discount: 4 })).toBeNull();
+    const m = parseFormula('min(price, qty)', codes);
+    if (m.ok) expect(evaluateFormula(m.expr, { price: 5 })).toBeNull();
+    expect(FORMULA_ENGINE.divisionByZero).toBe('null');
+  });
+  it('round-trips to report-surface text and back', () => {
+    const r = parseFormula('(price*qty)-max(discount, 5)', codes);
+    expect(r.ok).toBe(true);
+    if (!r.ok) return;
+    const text = toReportFormulaText(r.expr);
+    expect(text).toBe('(([price]*[qty])-MAX([discount], 5))');
+    const back = parseReportFormulaSubset(text, codes);
+    expect(back).toEqual(r);
+    expect(parseReportFormulaSubset('ROUND([total] / 3, 2)', codes).ok).toBe(true);
+  });
+  it('refuses report-only widenings instead of silently accepting them', () => {
+    for (const src of ["IF([price] > 1, 1, 0)", '[calc:other] + 1', "UPPER('x')", '[price] % 2', '[price] = 1']) {
+      expect(parseReportFormulaSubset(src, codes)).toMatchObject({ ok: false, error: 'syntax' });
+    }
+  });
+});
