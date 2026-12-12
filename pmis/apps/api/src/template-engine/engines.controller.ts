@@ -36,15 +36,6 @@ const mappingSuggestBody = z.object({
   profile_key: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
   headers: z.array(z.string().max(200)).max(200),
 }).strict();
-const mappingLearnBody = z.object({
-  profile_key: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
-  mappings: z.array(z.object({ source_header: z.string().trim().min(1).max(200), target_field: z.string().trim().min(1).max(120) }).strict()).min(1).max(200),
-  reason: z.string().trim().min(3).max(1000),
-}).strict();
-const mappingSuggestBody = z.object({
-  profile_key: z.string().trim().regex(/^[a-z][a-z0-9_.-]{1,79}$/),
-  headers: z.array(z.string().max(200)).max(200),
-}).strict();
 const settingsBody = z.object({
   reason: z.string().trim().min(3).max(1000),
   import: z.object({ enabled: z.boolean(), paste_max_rows: z.number().int().min(1).max(50000), inbox_enabled: z.boolean() }).strict(),
