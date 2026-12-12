@@ -1230,6 +1230,25 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // Contract 0.15.9649 (migration 9649; apps/api: pmo-reports): the metrics dictionary, the portfolio aggregation, the OData v4 datasets and the scheduled reports.
+  ['get', '/pmo-reports/metrics'],
+  ['get', '/pmo-reports/metrics/:x'],
+  ['put', '/pmo-reports/metrics/:x'],
+  ['delete', '/pmo-reports/metrics/:x'],
+  ['get', '/pmo-reports/metrics/:x/value'],
+  ['get', '/pmo-reports/metrics/:x/drill'],
+  ['get', '/pmo-reports/portfolio'],
+  ['get', '/pmo-reports/settings'],
+  ['put', '/pmo-reports/settings'],
+  ['get', '/pmo-reports/schedules'],
+  ['put', '/pmo-reports/schedules'],
+  ['delete', '/pmo-reports/schedules/:x'],
+  ['post', '/pmo-reports/schedules/:x/run'],
+  ['get', '/pmo-reports/runs'],
+  ['get', '/pmo-reports/runs/:x'],
+  ['get', '/bi/odata'],
+  ['get', '/bi/odata/$metadata'],
+  ['get', '/bi/odata/:x'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

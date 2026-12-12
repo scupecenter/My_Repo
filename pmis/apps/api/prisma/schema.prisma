@@ -2509,6 +2509,22 @@ model JobRun {
   @@map("job_runs")
 }
 
+model PmoReportRun {
+  id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  schedule_id     String?   @db.Uuid
+  owner_id        String    @db.Uuid
+  report_key      String
+  scope           Json
+  status          String    @default("running")
+  result          Json?
+  error           String?
+  idempotency_key String    @unique
+  started_at      DateTime  @default(dbgenerated("clock_timestamp()")) @db.Timestamptz(6)
+  finished_at     DateTime? @db.Timestamptz(6)
+
+  @@map("pmo_report_runs")
+}
+
 model Deployment {
   id          BigInt   @id @default(autoincrement())
   deployed_at DateTime @default(now()) @db.Timestamptz(6)
