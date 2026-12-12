@@ -246,6 +246,10 @@ export function InterfaceSettings() {
           <input type="number" min={1} max={30} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-change-days" value={v.my_day?.change_days ?? 3} onChange={(e) => set('my_day', { ...v.my_day, change_days: Number(e.target.value) })} />
           <FieldErr errs={errs} path="/sections/my_day/change_days" />
         </label>
+        <label className="block text-sm font-semibold">{t('ui.my_day_pins_limit')}
+          <input type="number" min={1} max={50} className="input mt-1 w-28 font-normal" disabled={!can || v.my_day?.enabled === false} data-testid="ui-my-day-pins-limit" value={v.my_day?.pins_limit ?? 20} onChange={(e) => set('my_day', { ...v.my_day, pins_limit: Number(e.target.value) })} />
+          <FieldErr errs={errs} path="/sections/my_day/pins_limit" />
+        </label>
       </section>
       <section className="card space-y-3 p-4" data-testid="ui-calendar-feed">
         <div>

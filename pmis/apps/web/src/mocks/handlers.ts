@@ -31,6 +31,43 @@ export function ifMatch(req: Request, t: MockTask) {
 }
 export const find = (id: string) => db().tasks.find((t) => t.id === id) ?? db().extra.find((t) => t.id === id) ?? touch(id);
 
+/** C5-12 (0.15.10550 / 0.15.10551): the mock My Day pins and box order, per signed-in viewer. */
+type MyDayMockPin = {
+  kind: string; ref_id: string; source_box: string; position: number; resolved: boolean;
+  reason: string | null; label: string | null; link: string | null; state: string | null; level_kind: string | null;
+};
+const myDayPinsMemory = { key: '', pins: [] as MyDayMockPin[], box_order: [] as string[] };
+function myDayPinsStore() {
+  const key = viewer()?.key ?? '';
+  if (myDayPinsMemory.key !== key) { myDayPinsMemory.key = key; myDayPinsMemory.pins = []; myDayPinsMemory.box_order = []; }
+  return myDayPinsMemory;
+}
+function myDayPrefsStore() { return myDayPinsStore(); }
+function myDayPinsState() {
+  const s = myDayPinsStore();
+  const limit = (db().cfg.uiFeatures?.sections as Record<string, { pins_limit?: number }> | undefined)?.my_day?.pins_limit ?? 20;
+  return { pins: s.pins, pins_limit: limit, count: s.pins.length };
+}
+function myDayMockPin(kind: string, refId: string, sourceBox: string): MyDayMockPin | null {
+  const base = { kind, ref_id: refId, source_box: sourceBox, position: 0, resolved: true, reason: null as string | null, label: null as string | null, link: null as string | null, state: null as string | null, level_kind: null as string | null };
+  if (kind === 'task') {
+    const t = find(refId);
+    if (!t) return null;
+    return { ...base, label: `${t.site_code} ${t.task_code} · ${t.name_en}`, link: '/my-work', state: t.state };
+  }
+  if (kind === 'approval') {
+    const t = find(refId);
+    if (!t || (t.state !== 'in_review' && t.state !== 'in_approval')) return null;
+    return { ...base, label: `${t.site_code} ${t.task_code} · ${t.name_en}`, link: '/approvals', state: t.state, level_kind: t.level_kind === 'approve' ? 'approve' : 'review' };
+  }
+  if (kind === 'notification') {
+    const n = db().notifications.find((x) => x.id === refId);
+    if (!n) return null;
+    return { ...base, label: n.title, link: n.link ?? '/inbox' };
+  }
+  return null;
+}
+
 export function transition(t: MockTask, op: 'pass' | 'approve' | 'reject', note?: string) {
   if (op === 'pass') { t.state = 'in_approval'; t.level_kind = 'approve'; t.current_level = 3; }
   else if (op === 'approve') { t.state = 'approved'; t.actual_date = t.actual_date ?? '2026-10-25'; }
@@ -140,6 +177,59 @@ export const handlers = [
     const md = (db().cfg.uiFeatures?.sections as Record<string, { enabled?: boolean; change_days?: number }> | undefined)?.my_day ?? {};
     const late = v.key === 'pm' ? db().extra.filter((t) => t.sla?.colour === 'red').length : 0;
     return HttpResponse.json({ enabled: md.enabled !== false, late, due_today: 0, awaiting_my_approval: approvalsFor().length, followed_changed: 0, change_days: md.change_days ?? 3 });
+  }),
+
+  // C5-12 (0.15.10550 / 0.15.10551): the caller's My Day pins and box order (in-memory in the mock,
+  // reset when the signed-in viewer changes). Task/approval pins resolve against the mock tasks,
+  // notification pins against the mock notifications; the other kinds have no mock source and answer
+  // 422 at add, like an unresolvable target on the server.
+  http.get(`${B}/me/day/pins`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(myDayPinsState());
+  }),
+  http.post(`${B}/me/day/pins`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const body = await request.json() as { op?: string; kind?: string; ref_id?: string; source_box?: string; pins?: { kind: string; ref_id: string }[] };
+    const s = myDayPinsStore();
+    const limit = (db().cfg.uiFeatures?.sections as Record<string, { pins_limit?: number }> | undefined)?.my_day?.pins_limit ?? 20;
+    if (body.op === 'add') {
+      const key = `${body.kind}:${body.ref_id}`;
+      if (!s.pins.some((p) => `${p.kind}:${p.ref_id}` === key)) {
+        const pin = myDayMockPin(body.kind ?? '', body.ref_id ?? '', body.source_box ?? '');
+        if (!pin) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/ref_id', code: 'not_found', message: 'That item is gone or not visible to you.' }] });
+        if (s.pins.length >= limit) return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/pins', code: 'too_many', message: `At most ${limit} pins in My Day. Unpin one first.` }] });
+        s.pins.push({ ...pin, position: s.pins.length });
+      }
+    } else if (body.op === 'remove') {
+      s.pins = s.pins.filter((p) => !(p.kind === body.kind && p.ref_id === body.ref_id));
+      s.pins.forEach((p, i) => { p.position = i; });
+    } else if (body.op === 'reorder') {
+      const want = body.pins ?? [];
+      const have = new Set(s.pins.map((p) => `${p.kind}:${p.ref_id}`));
+      if (want.length !== s.pins.length || want.some((p) => !have.has(`${p.kind}:${p.ref_id}`))) {
+        return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/pins', code: 'invalid', message: 'The new order must hold exactly the pins you have now.' }] });
+      }
+      const byKey = new Map(s.pins.map((p) => [`${p.kind}:${p.ref_id}`, p]));
+      s.pins = want.map((p, i) => ({ ...byKey.get(`${p.kind}:${p.ref_id}`)!, position: i }));
+    } else {
+      return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/op', code: 'invalid', message: 'op is add, remove or reorder.' }] });
+    }
+    return HttpResponse.json(myDayPinsState());
+  }),
+  http.get(`${B}/me/day/prefs`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ box_order: myDayPrefsStore().box_order });
+  }),
+  http.put(`${B}/me/day/prefs`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const body = await request.json() as { box_order?: unknown };
+    const order = body.box_order;
+    const keys = ['late', 'due_today', 'awaiting', 'followed', 'daily_plan', 'inbox', 'meetings', 'gate_decisions', 'pmo_approvals', 'benefit_reviews', 'risk_escalations'];
+    if (!Array.isArray(order) || order.length > keys.length || order.some((k) => typeof k !== 'string' || !keys.includes(k)) || new Set(order).size !== order.length) {
+      return problem(422, 'validation_failed', 'Validation failed', { errors: [{ path: '/box_order', code: 'invalid', message: 'box_order is the eleven box keys, each once.' }] });
+    }
+    myDayPrefsStore().box_order = [...order] as string[];
+    return HttpResponse.json({ box_order: myDayPrefsStore().box_order });
   }),
 
   // ---- approvals
