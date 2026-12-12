@@ -606,7 +606,10 @@ DECLARE ent public.pmo_ledger_entries%ROWTYPE; inv jsonb; inv_state text; inv_am
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
-  SELECT * INTO ent FROM public.pmo_ledger_entries WHERE pmo_ledger_entries.id = p_entry FOR UPDATE;
+  -- Serialize matches on one entry with a transaction advisory lock: the definer has no UPDATE
+  -- grant on the (immutable) entries table, so SELECT ... FOR UPDATE would be permission denied.
+  PERFORM pg_advisory_xact_lock(hashtextextended(p_entry::text, 9613));
+  SELECT * INTO ent FROM public.pmo_ledger_entries WHERE pmo_ledger_entries.id = p_entry;
   IF ent.id IS NULL THEN PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'This ledger entry does not exist.')); END IF;
   IF p_invoice_entity IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/invoice_entity_id', 'invalid', 'An invoice.')));
