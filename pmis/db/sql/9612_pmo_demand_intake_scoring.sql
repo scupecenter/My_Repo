@@ -108,79 +108,216 @@ VALUES ('pmo.demand', '{"scoring_criteria": [{"code": "strategic_fit", "label_en
         'PMO-02 (migration 9612): demand intake, scoring and funding settings. System Admin writes. The PMO type is a setting only and gates nothing.', now())
 ON CONFLICT (key) DO NOTHING;
 
+-- Canonical PMO settings doors (architecture priority 1, 2026-12-12).
+-- ONE definition of pmo_settings_json() / admin_save_pmo_settings(jsonb,text,integer):
+-- the canonical text lives in #3916 (migration 9677); the identical text is carried in
+-- #3863 (9612), #3871 (9795) and #3913 (9643) only so each of those branches applies
+-- standalone before #3916 merges. Whichever copy applies last, the live functions are
+-- byte-identical, so no section is ever silently overwritten by a divergent definition.
+-- The document is the union of the three former documents, one home per section:
+--   pmo.settings  -> version + export/allocation/reports/rounding/reconciliation/
+--                    strategy/contracts/metrics (#3913)
+--   pmo.demand    -> pmo_type (live from pmo.type), scoring_criteria, funding_ceiling,
+--                    min_total_score, demand_version (#3863, threshold #3916/9675);
+--                    served only to admin.settings viewers, as before
+--   pmo.maturity  -> type, maturity_target_level, definitions, levels, can_edit,
+--                    maturity_version (#3871)
+-- admin_save_pmo_settings dispatches on payload shape: a demand payload
+-- (pmo_type/scoring_criteria/funding_ceiling/min_total_score) writes pmo.demand under
+-- the System Admin rule; a sections payload writes pmo.settings under the
+-- admin.settings-edit rule. A payload mixing both is refused, so the single
+-- If-Match version always names exactly one document. Extra keys already stored in
+-- pmo.demand (for example min_total_score from 9675) are preserved on save.
 CREATE OR REPLACE FUNCTION public.pmo_settings_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; live_type text;
+DECLARE
+  doc jsonb; demand jsonb; mat jsonb; mat_at timestamptz; mat_by uuid; live_type text;
+  defs jsonb := '[]'::jsonb; lvls jsonb := '[]'::jsonb; target int;
+  can_demand boolean;
 BEGIN
-  IF NOT (public.app_actor_is_admin('admin.settings', 'view') OR public.app_actor_is_admin('admin.settings', 'edit')) THEN
-    RAISE EXCEPTION 'pmo demand settings: admin.settings view required' USING ERRCODE = 'insufficient_privilege';
+  IF public.app_actor() IS NULL THEN
+    RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  SELECT s.value INTO v FROM public.settings s WHERE s.key = 'pmo.demand';
-  v := coalesce(v, '{}'::jsonb);
-  -- CG-07: the PMO type is read live from the pmo.type setting (PMO-13, #3865) whenever that row exists;
-  -- the stored pmo.demand value is only the fallback until #3865 lands.
+  -- #3913 document (pmo.settings), documented defaults when the row is missing.
+  SELECT jsonb_build_object(
+    'version', coalesce((value ->> 'version')::int, 0),
+    'export', coalesce(value -> 'export', '{"default_format":"xlsx","notify_on_done":false,"include_audit":false}'::jsonb),
+    'allocation', coalesce(value -> 'allocation', '{"default_weekly_hours":40,"allow_overload":false}'::jsonb),
+    'reports', coalesce(value -> 'reports', '{"default_scope":"all","include_unverified":false}'::jsonb),
+    'rounding', coalesce(value -> 'rounding', '{"deviation_bound":0.01}'::jsonb),
+    'reconciliation', coalesce(value -> 'reconciliation', '{"enabled":true}'::jsonb),
+    'strategy', coalesce(value -> 'strategy', '{"fit_weight":30}'::jsonb),
+    'contracts', coalesce(value -> 'contracts', '{"contractor_freshness_days":365}'::jsonb),
+    'metrics', coalesce(value -> 'metrics', '{"scope_default":"all"}'::jsonb),
+    'updated_at', updated_at,
+    'updated_by', updated_by)
+  INTO doc FROM public.settings WHERE key = 'pmo.settings';
+  doc := coalesce(doc, jsonb_build_object('version', 0,
+    'export', '{"default_format":"xlsx","notify_on_done":false,"include_audit":false}'::jsonb,
+    'allocation', '{"default_weekly_hours":40,"allow_overload":false}'::jsonb,
+    'reports', '{"default_scope":"all","include_unverified":false}'::jsonb,
+    'rounding', '{"deviation_bound":0.01}'::jsonb,
+    'reconciliation', '{"enabled":true}'::jsonb,
+    'strategy', '{"fit_weight":30}'::jsonb,
+    'contracts', '{"contractor_freshness_days":365}'::jsonb,
+    'metrics', '{"scope_default":"all"}'::jsonb,
+    'updated_at', NULL::timestamptz,
+    'updated_by', NULL::uuid));
+  -- #3871 document (pmo.maturity + stage-gate definitions/levels when present).
+  SELECT value, updated_at, updated_by INTO mat, mat_at, mat_by FROM public.settings WHERE key = 'pmo.maturity';
+  target := coalesce(nullif((mat ->> 'target_level'), '')::int, 3);
+  IF target < 1 OR target > 5 THEN target := 3; END IF;
+  IF to_regprocedure('public.pmo_stage_gate_definitions_json()') IS NOT NULL THEN
+    EXECUTE 'SELECT public.pmo_stage_gate_definitions_json()' INTO defs;
+  END IF;
+  IF to_regprocedure('public.pmo_maturity_levels_json()') IS NOT NULL THEN
+    EXECUTE 'SELECT public.pmo_maturity_levels_json()' INTO lvls;
+  END IF;
   SELECT s.value #>> '{}' INTO live_type FROM public.settings s WHERE s.key = 'pmo.type';
-  -- The type is never stored in pmo.demand: it is injected on read from the live pmo.type
-  -- setting, with the starting type as the read-time default until that row exists.
-  v := jsonb_set(v - 'pmo_type', '{pmo_type}',
-    to_jsonb(CASE WHEN live_type IN ('supportive', 'controlling', 'directive', 'strategic') THEN live_type ELSE 'controlling' END));
-  RETURN v;
+  doc := doc || jsonb_build_object(
+    'type', CASE WHEN live_type IN ('supportive', 'controlling', 'directive', 'strategic') THEN live_type ELSE NULL END,
+    'maturity_target_level', target,
+    'maturity_version', public.settings_etag('pmo.maturity'),
+    'maturity_updated_at', mat_at,
+    'maturity_updated_by', mat_by,
+    'can_edit', (public.app_actor_is_admin('settings', 'edit')
+                 AND public.app_actor_region_filter('settings', 'edit') IS NULL),
+    'definitions', coalesce(defs, '[]'::jsonb),
+    'levels', coalesce(lvls, '[]'::jsonb));
+  -- #3863 document (pmo.demand), admin.settings viewers only, as before.
+  can_demand := public.app_actor_is_admin('admin.settings', 'view')
+             OR public.app_actor_is_admin('admin.settings', 'edit');
+  IF can_demand THEN
+    SELECT value INTO demand FROM public.settings WHERE key = 'pmo.demand';
+    demand := coalesce(demand, '{}'::jsonb);
+    doc := doc || jsonb_build_object(
+      'pmo_type', CASE WHEN live_type IN ('supportive', 'controlling', 'directive', 'strategic')
+                       THEN live_type ELSE 'controlling' END,
+      'scoring_criteria', coalesce(demand -> 'scoring_criteria', '[]'::jsonb),
+      'funding_ceiling', demand -> 'funding_ceiling',
+      'min_total_score', coalesce((demand ->> 'min_total_score')::numeric, 3.00),
+      'demand_version', coalesce((demand ->> 'version')::int, 1));
+  END IF;
+  RETURN doc;
 END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_save_pmo_settings(p_json jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor(); cur jsonb; v int; before jsonb; nv jsonb;
-  crit jsonb; codes text[] := '{}'; w int := 0; c jsonb; ceiling numeric; live_type text;
+DECLARE
+  a uuid := public.app_actor(); cur jsonb; before jsonb; after jsonb; v int;
+  errs jsonb := '[]'::jsonb; crit jsonb; codes text[] := '{}'; w int := 0; c jsonb;
+  ceiling numeric; live_type text; nv jsonb; is_demand boolean; is_sections boolean;
 BEGIN
-  IF a IS NULL OR NOT public.app_actor_is_system_admin() THEN
-    RAISE EXCEPTION 'pmo demand settings: System Admin only' USING ERRCODE = 'insufficient_privilege';
-  END IF;
   PERFORM public.calc_require_reason(p_reason);
-  IF p_json IS NULL OR NOT (p_json ? 'pmo_type') OR NOT (p_json ? 'scoring_criteria') OR NOT (p_json ? 'funding_ceiling') THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'required', 'message', 'pmo_type, scoring_criteria and funding_ceiling are required.'))));
+  IF p_json IS NULL OR jsonb_typeof(p_json) IS DISTINCT FROM 'object' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'required', 'message', 'A settings document is required.'))));
   END IF;
-  IF NOT ((p_json ->> 'pmo_type') IN ('supportive', 'controlling', 'directive', 'strategic')) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/pmo_type', 'code', 'invalid', 'message', 'supportive, controlling, directive or strategic.'))));
+  is_demand := p_json ?| ARRAY['pmo_type', 'scoring_criteria', 'funding_ceiling', 'min_total_score'];
+  is_sections := p_json ?| ARRAY['export', 'allocation', 'reports', 'rounding', 'reconciliation', 'strategy', 'contracts', 'metrics'];
+  IF is_demand AND is_sections THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'Save the demand settings and the PMO sections separately; one version names one document.'))));
   END IF;
-  -- CG-07: once the pmo.type row exists (#3865 merged), the PMO type lives there alone (PMO-13 owns the
-  -- write); a PMO-02 save carrying a different type is refused instead of storing a dead copy.
-  SELECT s.value #>> '{}' INTO live_type FROM public.settings s WHERE s.key = 'pmo.type';
-  IF live_type IN ('supportive', 'controlling', 'directive', 'strategic')
-     AND (p_json ->> 'pmo_type') <> live_type THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/pmo_type', 'code', 'invalid', 'message', 'The PMO type lives in the PMO type settings (PMO-13); change it there.'))));
-  END IF;
-  crit := p_json -> 'scoring_criteria';
-  IF jsonb_typeof(crit) <> 'array' OR jsonb_array_length(crit) < 1 OR jsonb_array_length(crit) > 12 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria', 'code', 'invalid', 'message', '1 to 12 criteria.'))));
-  END IF;
-  FOR c IN SELECT jsonb_array_elements(crit) LOOP
-    IF (c ->> 'code') IS NULL OR (c ->> 'code') !~ '^[a-z][a-z0-9_]{1,40}$' OR (c ->> 'code') = ANY (codes) THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria/code', 'code', 'invalid', 'message', 'Each criterion needs a unique code such as strategic_fit.'))));
+  IF is_demand THEN
+    -- #3863 write: System Admin only, criteria weights add to 100, type has one home.
+    IF a IS NULL OR NOT public.app_actor_is_system_admin() THEN
+      RAISE EXCEPTION 'pmo demand settings: System Admin only' USING ERRCODE = 'insufficient_privilege';
     END IF;
-    codes := codes || (c ->> 'code');
-    IF (c ->> 'label_en') IS NULL OR char_length(btrim(c ->> 'label_en')) < 1 OR char_length(c ->> 'label_en') > 80 THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria/label_en', 'code', 'invalid', 'message', 'Each criterion needs a label of 1 to 80 characters.'))));
+    IF NOT (p_json ? 'pmo_type') OR NOT (p_json ? 'scoring_criteria') OR NOT (p_json ? 'funding_ceiling') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/', 'code', 'required', 'message', 'pmo_type, scoring_criteria and funding_ceiling are required.'))));
     END IF;
-    IF (c ->> 'weight') IS NULL OR (c ->> 'weight')::int < 1 OR (c ->> 'weight')::int > 100 THEN
-      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria/weight', 'code', 'out_of_range', 'message', 'Each weight is 1 to 100.'))));
+    IF NOT ((p_json ->> 'pmo_type') IN ('supportive', 'controlling', 'directive', 'strategic')) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/pmo_type', 'code', 'invalid', 'message', 'supportive, controlling, directive or strategic.'))));
     END IF;
-    w := w + (c ->> 'weight')::int;
-  END LOOP;
-  IF w <> 100 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria', 'code', 'invalid', 'message', 'The weights must add to 100.'))));
+    SELECT s.value #>> '{}' INTO live_type FROM public.settings s WHERE s.key = 'pmo.type';
+    IF live_type IN ('supportive', 'controlling', 'directive', 'strategic')
+       AND (p_json ->> 'pmo_type') <> live_type THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/pmo_type', 'code', 'invalid', 'message', 'The PMO type lives in the PMO type settings (PMO-13); change it there.'))));
+    END IF;
+    crit := p_json -> 'scoring_criteria';
+    IF jsonb_typeof(crit) <> 'array' OR jsonb_array_length(crit) < 1 OR jsonb_array_length(crit) > 12 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria', 'code', 'invalid', 'message', '1 to 12 criteria.'))));
+    END IF;
+    FOR c IN SELECT jsonb_array_elements(crit) LOOP
+      IF (c ->> 'code') IS NULL OR (c ->> 'code') !~ '^[a-z][a-z0-9_]{1,40}$' OR (c ->> 'code') = ANY (codes) THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria/code', 'code', 'invalid', 'message', 'Each criterion needs a unique code such as strategic_fit.'))));
+      END IF;
+      codes := codes || (c ->> 'code');
+      IF (c ->> 'label_en') IS NULL OR char_length(btrim(c ->> 'label_en')) < 1 OR char_length(c ->> 'label_en') > 80 THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria/label_en', 'code', 'invalid', 'message', 'Each criterion needs a label of 1 to 80 characters.'))));
+      END IF;
+      IF (c ->> 'weight') IS NULL OR (c ->> 'weight')::int < 1 OR (c ->> 'weight')::int > 100 THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria/weight', 'code', 'out_of_range', 'message', 'Each weight is 1 to 100.'))));
+      END IF;
+      w := w + (c ->> 'weight')::int;
+    END LOOP;
+    IF w <> 100 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/scoring_criteria', 'code', 'invalid', 'message', 'The weights must add to 100.'))));
+    END IF;
+    ceiling := (p_json ->> 'funding_ceiling')::numeric;
+    IF ceiling IS NOT NULL AND ceiling < 0 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/funding_ceiling', 'code', 'out_of_range', 'message', 'The ceiling is 0 or more, or empty for no ceiling.'))));
+    END IF;
+    IF (p_json ->> 'min_total_score') IS NOT NULL
+       AND ((p_json ->> 'min_total_score')::numeric < 0 OR (p_json ->> 'min_total_score')::numeric > 5) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/min_total_score', 'code', 'out_of_range', 'message', 'The minimum score is 0 to 5 (0 disables the minimum).'))));
+    END IF;
+    INSERT INTO public.settings (key, value, description, updated_at)
+      VALUES ('pmo.demand', '{"version":1}'::jsonb, 'PMO demand settings (canonical door, migration 9677).', now())
+      ON CONFLICT (key) DO NOTHING;
+    SELECT s.value INTO cur FROM public.settings s WHERE s.key = 'pmo.demand' FOR UPDATE;
+    v := coalesce((cur ->> 'version')::int, 1);
+    IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
+    before := cur;
+    -- Preserve every other stored key (min_total_score from 9675 above all):
+    -- a save never silently drops a setting another migration added.
+    nv := coalesce(cur, '{}'::jsonb) || jsonb_build_object(
+      'scoring_criteria', crit, 'funding_ceiling', ceiling, 'version', v + 1)
+      || CASE WHEN p_json ? 'min_total_score'
+              THEN jsonb_build_object('min_total_score', (p_json ->> 'min_total_score')::numeric)
+              ELSE '{}'::jsonb END;
+    UPDATE public.settings SET value = nv, updated_by = a, updated_at = clock_timestamp() WHERE key = 'pmo.demand';
+    PERFORM public.log_audit_write('pmo_settings_update', 'setting', 'pmo.demand', before, nv, btrim(p_reason));
+    RETURN public.pmo_settings_json();
   END IF;
-  ceiling := (p_json ->> 'funding_ceiling')::numeric;
-  IF ceiling IS NOT NULL AND ceiling < 0 THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/funding_ceiling', 'code', 'out_of_range', 'message', 'The ceiling is 0 or more, or empty for no ceiling.'))));
-  END IF;
-  SELECT s.value INTO cur FROM public.settings s WHERE s.key = 'pmo.demand' FOR UPDATE;
-  v := coalesce((cur ->> 'version')::int, 1);
+  -- #3913 write: the pmo.settings sections, admin.settings edit, partial merge.
+  PERFORM public.calc_require_admin('admin.settings', true);
+  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+    VALUES ('pmo.settings', '{"version":0}'::jsonb, 'PMO settings document (migration 9643).', NULL, now()) ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'pmo.settings' FOR UPDATE;
+  cur := public.pmo_settings_json();
+  v := (cur ->> 'version')::int;
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
-  before := cur;
-  nv := jsonb_build_object('scoring_criteria', crit, 'funding_ceiling', ceiling, 'version', v + 1);
-  UPDATE public.settings SET value = nv, updated_by = a, updated_at = clock_timestamp() WHERE key = 'pmo.demand';
-  PERFORM public.log_audit_write('pmo_settings_update', 'setting', 'pmo.demand', before, nv, btrim(p_reason));
-  RETURN nv;
+  IF (p_json -> 'export' ->> 'default_format') IS NOT NULL AND (p_json -> 'export' ->> 'default_format') NOT IN ('xlsx', 'csv') THEN
+    errs := errs || public.reg_err_item('/export/default_format', 'invalid', 'xlsx or csv.');
+  END IF;
+  IF (p_json -> 'allocation' ->> 'default_weekly_hours') IS NOT NULL AND ((p_json -> 'allocation' ->> 'default_weekly_hours')::numeric < 1 OR (p_json -> 'allocation' ->> 'default_weekly_hours')::numeric > 168) THEN
+    errs := errs || public.reg_err_item('/allocation/default_weekly_hours', 'invalid', '1 to 168 hours.');
+  END IF;
+  IF (p_json -> 'rounding' ->> 'deviation_bound') IS NOT NULL AND ((p_json -> 'rounding' ->> 'deviation_bound')::numeric < 0 OR (p_json -> 'rounding' ->> 'deviation_bound')::numeric > 1) THEN
+    errs := errs || public.reg_err_item('/rounding/deviation_bound', 'invalid', '0 to 1.');
+  END IF;
+  IF (p_json -> 'strategy' ->> 'fit_weight') IS NOT NULL AND ((p_json -> 'strategy' ->> 'fit_weight')::numeric < 0 OR (p_json -> 'strategy' ->> 'fit_weight')::numeric > 100) THEN
+    errs := errs || public.reg_err_item('/strategy/fit_weight', 'invalid', '0 to 100.');
+  END IF;
+  IF (p_json -> 'contracts' ->> 'contractor_freshness_days') IS NOT NULL AND ((p_json -> 'contracts' ->> 'contractor_freshness_days')::numeric < 1 OR (p_json -> 'contracts' ->> 'contractor_freshness_days')::numeric > 3650) THEN
+    errs := errs || public.reg_err_item('/contracts/contractor_freshness_days', 'invalid', '1 to 3650 days.');
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  before := cur - 'updated_at' - 'updated_by';
+  UPDATE public.settings SET value = jsonb_build_object(
+      'version', v + 1,
+      'export', (cur -> 'export') || coalesce(p_json -> 'export', '{}'::jsonb),
+      'allocation', (cur -> 'allocation') || coalesce(p_json -> 'allocation', '{}'::jsonb),
+      'reports', (cur -> 'reports') || coalesce(p_json -> 'reports', '{}'::jsonb),
+      'rounding', (cur -> 'rounding') || coalesce(p_json -> 'rounding', '{}'::jsonb),
+      'reconciliation', (cur -> 'reconciliation') || coalesce(p_json -> 'reconciliation', '{}'::jsonb),
+      'strategy', (cur -> 'strategy') || coalesce(p_json -> 'strategy', '{}'::jsonb),
+      'contracts', (cur -> 'contracts') || coalesce(p_json -> 'contracts', '{}'::jsonb),
+      'metrics', (cur -> 'metrics') || coalesce(p_json -> 'metrics', '{}'::jsonb)),
+    updated_by = public.app_actor(), updated_at = now() WHERE key = 'pmo.settings';
+  after := public.pmo_settings_json();
+  PERFORM public.log_audit_write('pmo_settings_update', 'setting', 'pmo.settings', before, after - 'updated_at' - 'updated_by', btrim(p_reason));
+  RETURN after;
 END $$;
 
 -- One demand row, shaped for the API (requester and decider named, site and region carried for the capacity read).

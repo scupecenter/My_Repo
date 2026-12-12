@@ -24,6 +24,7 @@ const settingsSchema = z.object({
   pmo_type: z.enum(PMO_TYPES),
   scoring_criteria: z.array(criterionSchema).min(1).max(12),
   funding_ceiling: z.number().min(0).nullable(),
+  min_total_score: z.number().min(0).max(5).optional(),
   reason,
 }).strict();
 const submitSchema = z.object({
@@ -74,12 +75,29 @@ export class PmoDemandService {
   ) {}
 
   // ------------------------------------------------------------------ settings
+  /**
+   * The canonical pmo_settings_json() returns the union PMO document; this endpoint
+   * serves only the demand section, with demand_version as its ETag version.
+   */
+  private demandSettings(j: Json): { body: Json; version: number } {
+    const version = typeof j.demand_version === 'number' ? j.demand_version : 1;
+    return {
+      body: {
+        pmo_type: j.pmo_type,
+        scoring_criteria: j.scoring_criteria,
+        funding_ceiling: j.funding_ceiling ?? null,
+        min_total_score: j.min_total_score ?? 3,
+        version,
+      },
+      version,
+    };
+  }
+
   /** GET /settings/pmo-demand */
   async settings(auth: AuthContext): Promise<{ body: Json; version: number }> {
     await this.access.requireModuleView(auth, 'admin.settings');
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT pmo_settings_json() AS j`);
-    const j = r[0]!.j;
-    return { body: j, version: typeof j.version === 'number' ? j.version : 1 };
+    return this.demandSettings(r[0]!.j);
   }
 
   /** PUT /settings/pmo-demand (System Admin via the door, step-up): criteria weights must add to 100. */
@@ -89,9 +107,8 @@ export class PmoDemandService {
     await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`
-      SELECT admin_save_pmo_settings(${JSON.stringify({ pmo_type: b.pmo_type, scoring_criteria: b.scoring_criteria, funding_ceiling: b.funding_ceiling })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
-    const j = r[0]!.j;
-    return { body: j, version: typeof j.version === 'number' ? j.version : 1 };
+      SELECT admin_save_pmo_settings(${JSON.stringify({ pmo_type: b.pmo_type, scoring_criteria: b.scoring_criteria, funding_ceiling: b.funding_ceiling, ...(b.min_total_score !== undefined ? { min_total_score: b.min_total_score } : {}) })}::jsonb, ${b.reason}::text, ${version}::int) AS j`);
+    return this.demandSettings(r[0]!.j);
   }
 
   // ------------------------------------------------------------------ demands
