@@ -667,10 +667,10 @@ const bandsView = () => ({ ...bandsState });
 type InSrc = import('@/api/inbound').InboundSource;
 let inState = { sources: [] as InSrc[] };
 const inView = () => ({ sources: inState.sources });
-type ObDest = { id: string; kind: 'webhook' | 'email' | 'chat' | 'whatsapp' | 'sms' | 'telegram' | 'mock'; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
+type ObDest = { id: string; kind: string; label: string; target: string; has_secret: boolean; events: string[]; registers: string[]; active: boolean; archived_at: string | null; updated_at: string; queued: number; dead: number };
 let obState = { version: 0, enabled: false, destinations: [] as ObDest[] };
 const obView = () => ({ enabled: obState.enabled, locked: false, version: obState.version, event_kinds: ['task_assigned', 'task_rejected', 'reassigned', 'assignment_request', 'followed_change', 'site_draft_assigned', 'site_draft_approved', 'site_draft_returned', 'absence_alert', 'import_batch', 'record_created', 'record_status_changed', 'record_approved', 'record_deleted', 'approval_due', 'sla_escalation', 'record_rejected', 'gate_passed', 'record_cancelled', 'sla_not_started', 'sla_missing_attachment', 'sla_near_max', 'sla_exceeded', 'sla_record_breach', 'sla_record_warning', 'sla_record_overdue', 'sla_task_warning', 'sla_task_overdue', 'due_date', 'expiry_radar', 'team_safety_cert', 'alert_rule', 'snag_raised', 'snag_closed', 'risk_raised', 'risk_changed'], register_keys: ['issues', 'risks', 'permits'], destinations: obState.destinations });
-type ObChannel = { channel: 'whatsapp' | 'sms' | 'telegram' | 'mock'; enabled: boolean; provider: 'default'; sender: string; has_key: boolean; to_recipient: boolean; templates: Record<string, string>; max_attempts: number; backoff_minutes: number[]; version: number; updated_at: string; queued: number; held: number; sent_24h: number; dead_24h: number; last_error: string | null };
+type ObChannel = { channel: string; enabled: boolean; provider: 'default' | 'custom'; definition?: Record<string, unknown>; sender: string; has_key: boolean; to_recipient: boolean; templates: Record<string, string>; max_attempts: number; backoff_minutes: number[]; version: number; updated_at: string; queued: number; held: number; sent_24h: number; dead_24h: number; last_error: string | null };
 const chInit = (): ObChannel[] => (['whatsapp', 'sms', 'telegram', 'mock'] as const).map((channel) => ({ channel, enabled: false, provider: 'default', sender: '', has_key: false, to_recipient: false, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30], version: 1, updated_at: '2026-12-01T09:00:00Z', queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }));
 let chState = chInit();
 /** The channels the organisation sends to the recipient on (the person's own phone): on, with the switch on. Read by the personal notification mock. */
@@ -1128,6 +1128,16 @@ export const settingsHandlers = [
     return HttpResponse.json(obView());
   }),
   http.get(`${B}/settings/integrations/outbound/channels`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(chView()); }),
+  http.post(`${B}/settings/integrations/outbound/channels/custom`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { reason?: string; secret?: string; definition?: Record<string, unknown> & { key?: string; sender?: string; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; auth?: string } };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    const def = b.definition ?? {};
+    if (!/^custom_[a-z][a-z0-9_]{1,39}$/.test(def.key ?? '') || chState.some((c) => c.channel === def.key)) return fields({ path: '/key', code: 'invalid' });
+    if (def.auth !== 'none' && !b.secret) return fields({ path: '/secret', code: 'required' });
+    chState = [...chState, { channel: def.key!, enabled: false, provider: 'custom', definition: def, sender: def.sender ?? '', has_key: !!b.secret, to_recipient: false, templates: def.templates ?? {}, max_attempts: def.max_attempts ?? 3, backoff_minutes: def.backoff_minutes ?? [1, 5, 30], version: 1, updated_at: new Date().toISOString(), queued: 0, held: 0, sent_24h: 0, dead_24h: 0, last_error: null }];
+    return HttpResponse.json(chView());
+  }),
   http.put(`${B}/settings/integrations/outbound/channels/:key`, async ({ request, params }) => {
     const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { enabled?: boolean; sender?: string; secret?: string; clear_key?: boolean; to_recipient?: boolean; templates?: Record<string, string>; max_attempts?: number; backoff_minutes?: number[]; reason?: string };
@@ -1135,7 +1145,7 @@ export const settingsHandlers = [
     if (!cur) return problem(404, 'not_found', 'No such channel');
     const errs: { path: string; code: string }[] = [];
     const hasKey = b.clear_key ? false : cur.has_key || !!b.secret;
-    if (b.enabled && cur.channel !== 'mock' && !hasKey) errs.push({ path: '/secret', code: 'required' });
+    if (b.enabled && cur.channel !== 'mock' && (cur.definition as { auth?: string } | undefined)?.auth !== 'none' && !hasKey) errs.push({ path: '/secret', code: 'required' });
     if (b.enabled && (cur.channel === 'whatsapp' || cur.channel === 'sms') && !(b.sender ?? '').trim()) errs.push({ path: '/sender', code: 'required' });
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
@@ -1149,7 +1159,7 @@ export const settingsHandlers = [
     const d = obState.destinations.find((x) => x.id === params.id);
     if (!d) return problem(404, 'not_found', 'No such destination');
     const ch = chState.find((c) => c.channel === d.kind);
-    if (!ch || !ch.enabled || !obState.enabled) return fields({ path: '/channel', code: 'off' });
+    if (!obState.enabled || (ch && !ch.enabled)) return fields({ path: '/channel', code: 'off' });
     return HttpResponse.json({ delivery_id: 'e0000000-0000-4000-8000-000000000001' });
   }),
   http.post(`${B}/settings/integrations/outbound/deliveries/:id/requeue`, async ({ request, params }) => {

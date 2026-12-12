@@ -20,7 +20,7 @@ import { OutboundChannelsCard } from "./OutboundChannelsCard";
 
 const CHANNEL_KINDS = ["whatsapp", "sms", "telegram", "mock"] as const;
 const KINDS: readonly OutboundKind[] = ["webhook", "email", "chat", ...CHANNEL_KINDS];
-const isChannelKind = (k: OutboundKind): k is (typeof CHANNEL_KINDS)[number] => (CHANNEL_KINDS as readonly string[]).includes(k);
+const isChannelKind = (k: OutboundKind): boolean => (CHANNEL_KINDS as readonly string[]).includes(k) || k.startsWith("custom_");
 
 type Dlg =
   | { t: "enabled"; value: boolean }
@@ -109,7 +109,7 @@ export function OutboundSettings() {
           {s.destinations.map((d) => (
             <li key={d.id} className="rounded border border-line p-2 text-sm" data-testid={`outbound-dest-${d.id}`}>
               <div className="font-semibold">
-                {d.label} <span className="mono text-xs text-mute">({t(`outbound.kind_${d.kind}`)})</span>
+                {d.label} <span className="mono text-xs text-mute">({t(`outbound.kind_${d.kind}`, { defaultValue: d.kind })})</span>
               </div>
               <div className="mono text-xs break-all" dir="ltr">{d.target}</div>
               <div className="text-xs text-mute">
@@ -247,8 +247,9 @@ export function OutboundSettings() {
           <div className="space-y-2">
             <label className="block text-sm">
               {t("outbound.kind")}
-              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = KINDS.find((x) => x === e.target.value) ?? "webhook"; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
+              <select className="input mt-1 w-48" data-testid="outbound-kind" value={kind} disabled={!!dlg.dest} onChange={(e) => { const k = e.target.value; setKind(k); setEvents((v) => v.filter((x) => CHAT_EVENTS.includes(x) === (k === "chat"))); }}>
                 {KINDS.map((k) => <option key={k} value={k} data-testid={k === "chat" ? "outbound-kind-chat" : undefined}>{t(`outbound.kind_${k}`)}</option>)}
+                {(chq.data?.channels ?? []).filter((c) => c.channel.startsWith("custom_")).map((c) => { const def = (c.definition ?? {}) as { label_en?: string; label_ar?: string }; return <option key={c.channel} value={c.channel}>{def.label_en || c.channel}</option>; })}
               </select>
             </label>
             <label className="block text-sm">

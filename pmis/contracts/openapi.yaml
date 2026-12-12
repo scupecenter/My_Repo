@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9627 (2026-12-12): admin-defined notification channels from settings (migration 9627): `POST /settings/integrations/outbound/channels/custom` creates a custom_* channel OFF with a sealed secret; destinations may be of a custom_* kind; test send covers custom destinations; the policy matrix may store custom_* columns (off by default). Also 0.15.9626: test send for webhook/chat/email destinations and WhatsApp approved_template_name/language settings.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -19114,6 +19115,26 @@ paths:
               schema: {$ref: '#/components/schemas/OutboundChannels'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/channels/custom:
+    post:
+      tags: [settings]
+      operationId: addCustomOutboundChannel
+      summary: Add an admin-defined channel (created off, secret write-only)
+      description: 0.15.9627. `admin.settings` edit, reason, audited as `outbound_channel_add`. The definition (labels, https endpoint, auth, sender, payload/message templates, events, attempts/backoff) is stored; the secret is sealed and never returned. Nothing sends until the master switch and the channel are on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundCustomChannelInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundChannels'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/outbound/channels/{key}:
     put:
       tags: [settings]
@@ -19121,7 +19142,7 @@ paths:
       summary: Save one channel (reason, audited, key write-only)
       description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
       parameters:
-      - {name: key, in: path, required: true, schema: {type: string, enum: [whatsapp, sms, telegram, mock]}}
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}}
       requestBody:
         required: true
         content:
@@ -40683,9 +40704,10 @@ components:
       type: object
       required: [channel, enabled, provider, sender, has_key, to_recipient, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error]
       properties:
-        channel: {type: string, enum: [whatsapp, sms, telegram, mock]}
+        channel: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}
         enabled: {type: boolean}
-        provider: {type: string, enum: [default]}
+        provider: {type: string, enum: [default, custom]}
+        definition: {type: object, description: 'Admin-defined channel definition (custom channels only; never the secret).'}
         sender: {type: string}
         has_key: {type: boolean}
         to_recipient: {type: boolean, description: 'Send to the profile phone of the person a notice is for (whatsapp and sms).'}
@@ -40713,7 +40735,7 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         enabled: {type: boolean}
-        provider: {type: string, enum: [default], default: default}
+        provider: {type: string, enum: [default, custom], default: default}
         sender: {type: string, maxLength: 100}
         secret: {type: string, minLength: 8, maxLength: 500, description: 'Write-only. Optional on update (kept when absent).'}
         clear_key: {type: boolean, default: false}
@@ -40722,6 +40744,34 @@ components:
         max_attempts: {type: integer, minimum: 1, maximum: 8}
         backoff_minutes: {type: array, minItems: 1, maxItems: 8, items: {type: integer, minimum: 1, maximum: 1440}}
         version: {type: integer, minimum: 0}
+    OutboundCustomChannelInput:
+      type: object
+      required: [reason, definition]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        secret: {type: string, minLength: 1, maxLength: 500, description: 'Write-only; required unless auth is none.'}
+        definition:
+          type: object
+          required: [key, label_en, label_ar, endpoint, auth, payload_template, events]
+          additionalProperties: false
+          properties:
+            key: {type: string, pattern: '^custom_[a-z][a-z0-9_]{1,39}$'}
+            label_en: {type: string, minLength: 1, maxLength: 80}
+            label_ar: {type: string, minLength: 1, maxLength: 80}
+            endpoint: {type: string, maxLength: 500, description: 'https, no credentials in the URL.'}
+            method: {type: string, enum: [POST, PUT], default: POST}
+            auth: {type: string, enum: [none, bearer, basic, api_key_header, hmac_sha256]}
+            auth_header: {type: string, maxLength: 64}
+            timestamp_header: {type: string, maxLength: 64}
+            sender: {type: string, maxLength: 100}
+            payload_template: {type: string, minLength: 1, maxLength: 2000, description: 'JSON with {text} {to} {sender} {title} {event} {link} {at} {key}.'}
+            templates: {type: object, additionalProperties: {type: string, minLength: 1, maxLength: 500}}
+            events: {type: array, minItems: 1, items: {type: string}}
+            max_text: {type: integer, minimum: 1, maximum: 4000, default: 1000}
+            max_attempts: {type: integer, minimum: 1, maximum: 8, default: 3}
+            backoff_minutes: {type: array, minItems: 1, maxItems: 8, items: {type: integer, minimum: 1, maximum: 1440}}
+            headers: {type: object, additionalProperties: {type: string, maxLength: 200}}
     HealthBandsInput:
       type: object
       required: [green, amber]

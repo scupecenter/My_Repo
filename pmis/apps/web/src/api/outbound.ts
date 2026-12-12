@@ -2,8 +2,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
 /** 0.15.475 (D8): outbound notifications to a webhook or an email address. Off by default; Settings > Alerts > Outbound. */
-export type OutboundKind = "webhook" | "email" | "chat" | "whatsapp" | "sms" | "telegram" | "mock";
-export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock";
+export type OutboundKind = "webhook" | "email" | "chat" | "whatsapp" | "sms" | "telegram" | "mock" | (string & {});
+export type ChannelKey = "whatsapp" | "sms" | "telegram" | "mock" | (string & {});
+export interface CustomChannelDefinition { key: string; label_en: string; label_ar: string; endpoint: string; method: "POST" | "PUT"; auth: "none" | "bearer" | "basic" | "api_key_header" | "hmac_sha256"; auth_header?: string; timestamp_header?: string; sender: string; payload_template: string; templates: Record<string, string>; events: string[]; max_text: number; max_attempts: number; backoff_minutes: number[]; headers?: Record<string, string> }
 
 export interface OutboundDestination {
   id: string;
@@ -49,7 +50,8 @@ export interface OutboundDelivery {
 export interface OutboundChannel {
   channel: ChannelKey;
   enabled: boolean;
-  provider: "default";
+  provider: "default" | "custom";
+  definition?: CustomChannelDefinition | Record<string, never>;
   sender: string;
   has_key: boolean;
   to_recipient: boolean;
@@ -72,7 +74,7 @@ export interface OutboundChannels {
 export interface OutboundChannelInput {
   reason: string;
   enabled: boolean;
-  provider?: "default";
+  provider?: "default" | "custom";
   sender: string;
   secret?: string;
   clear_key?: boolean;
@@ -134,6 +136,14 @@ export function useSaveOutboundChannel() {
       void qc.invalidateQueries({ queryKey: ["outboundChannels"] });
       void qc.invalidateQueries({ queryKey: KEY });
     },
+  });
+}
+
+export function useAddCustomChannel() {
+  const qc = useQueryClient();
+  return useMutation<OutboundChannels, ApiError, { reason: string; definition: CustomChannelDefinition; secret?: string }>({
+    mutationFn: (body) => api.post(`${BASE}/channels/custom`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["outboundChannels"] }),
   });
 }
 

@@ -49,7 +49,7 @@ export const outboundEnabledPutSchema = z.object({ reason, enabled: z.boolean() 
 export const outboundDestinationSchema = z
   .object({
     reason,
-    kind: z.enum(["webhook", "email", "chat", "whatsapp", "sms", "telegram", "mock"]),
+    kind: z.union([z.enum(["webhook", "email", "chat", "whatsapp", "sms", "telegram", "mock"]), z.string().regex(/^custom_[a-z][a-z0-9_]{1,39}$/)]),
     label: z.string().trim().min(1).max(120),
     target: z.string().trim().min(5).max(500),
     secret: z.string().min(16).max(200).optional(),
@@ -67,7 +67,7 @@ export const outboundChannelSchema = z
   .object({
     reason,
     enabled: z.boolean(),
-    provider: z.literal("default").default("default"),
+    provider: z.enum(["default", "custom"]).default("default"),
     sender: z.string().trim().max(100).default(""),
     secret: z.string().min(8).max(500).optional(),
     clear_key: z.boolean().default(false),
@@ -80,5 +80,29 @@ export const outboundChannelSchema = z
   })
   .strict();
 
-export const outboundChannelKeySchema = z.enum(["whatsapp", "sms", "telegram", "mock"]);
+export const outboundChannelKeySchema = z.union([z.enum(["whatsapp", "sms", "telegram", "mock"]), z.string().regex(/^custom_[a-z][a-z0-9_]{1,39}$/)]);
+
+/** POST /settings/integrations/outbound/channels/custom (9627): one admin-defined channel, created OFF. */
+export const outboundCustomChannelSchema = z.object({
+  reason,
+  definition: z.object({
+    key: z.string().regex(/^custom_[a-z][a-z0-9_]{1,39}$/),
+    label_en: z.string().trim().min(1).max(80),
+    label_ar: z.string().trim().min(1).max(80),
+    endpoint: z.string().trim().min(1).max(500),
+    method: z.enum(["POST", "PUT"]).default("POST"),
+    auth: z.enum(["none", "bearer", "basic", "api_key_header", "hmac_sha256"]),
+    auth_header: z.string().trim().max(64).optional(),
+    timestamp_header: z.string().trim().max(64).optional(),
+    sender: z.string().trim().max(100).default(""),
+    payload_template: z.string().min(1).max(2000),
+    templates: z.record(z.string().max(60), z.string().min(1).max(500)).default({}),
+    events: z.array(z.enum(OUTBOUND_EVENT_KINDS)).min(1).max(OUTBOUND_EVENT_KINDS.length),
+    max_text: z.number().int().min(1).max(4000).default(1000),
+    max_attempts: z.number().int().min(1).max(8).default(3),
+    backoff_minutes: z.array(z.number().int().min(1).max(1440)).min(1).max(8).default([1, 5, 30]),
+    headers: z.record(z.string().max(64), z.string().max(200)).optional(),
+  }).strict(),
+  secret: z.string().min(1).max(500).optional(),
+}).strict();
 export const outboundReasonSchema = z.object({ reason }).strict();

@@ -7336,7 +7336,19 @@
     "whatsapp_template_note": "A business-started WhatsApp message outside the 24 hour window needs an approved template. Enter its name and language; both empty sends plain text.",
     "whatsapp_template_name": "Approved template name",
     "whatsapp_template_language": "Template language",
-    "whatsapp_template_error": "Enter the template name (lower-case, digits, underscore) and language together, for example en, ar or en_US."
+    "whatsapp_template_error": "Enter the template name (lower-case, digits, underscore) and language together, for example en, ar or en_US.",
+    "custom_add": "Add a channel",
+    "custom_note": "Add any program or provider from settings, with no coding. The channel is created off; add a destination of its kind, test, then turn it on.",
+    "custom_slug": "Key (custom_…)",
+    "custom_label_en": "Name (English)",
+    "custom_label_ar": "Name (Arabic)",
+    "custom_endpoint": "Endpoint (https)",
+    "custom_method": "Method",
+    "custom_auth": "Authentication",
+    "custom_auth_header": "Auth header name",
+    "custom_payload": "Payload template (JSON, {text} {to} {sender} {title} {event} {link} {at} {key})",
+    "custom_events": "Events (comma separated)",
+    "custom_max_text": "Maximum text length"
   },
   "curveSource": {
     "title": "Progress curve source",

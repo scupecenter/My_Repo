@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { MockAdapter, classify, createAdapters, renderMessage, recipientOk, type FetchLike } from "../src/integrations/channels";
+import { MockAdapter, buildCustomRequest, classify, createAdapters, renderMessage, recipientOk, validateCustomChannel, type CustomChannelDefinition, type FetchLike } from "../src/integrations/channels";
 
 /** N-063: the provider adapters against a stubbed fetch (request shape, answer mapping, no key in an error), the mock, and the message text. No network, no database. */
 type Call = { url: string; init: Parameters<FetchLike>[1] };
@@ -125,5 +125,27 @@ describe("the message text", () => {
     expect(recipientOk("telegram", "-1001234567890")).toBe(true);
     expect(recipientOk("telegram", "@ops_group")).toBe(true);
     expect(recipientOk("telegram", "x")).toBe(false);
+  });
+});
+
+describe("admin-defined channel (9627)", () => {
+  const def: CustomChannelDefinition = {
+    key: "custom_ops_chat", label_en: "Ops chat", label_ar: "محادثة العمليات",
+    endpoint: "https://hooks.example.test/send", method: "POST", auth: "hmac_sha256",
+    sender: "pmis", payload_template: '{"to":"{to}","text":"{text}"}', templates: {},
+    events: ["task_assigned"], max_text: 1000, max_attempts: 3, backoff_minutes: [1, 5, 30],
+  };
+  it("validates the definition and refuses a bad endpoint or payload", () => {
+    expect(validateCustomChannel(def)).toEqual([]);
+    expect(validateCustomChannel({ ...def, endpoint: "http://x.test" }).join(" ")).toContain("/endpoint");
+    expect(validateCustomChannel({ ...def, payload_template: '{"a":1}' }).join(" ")).toContain("/payload_template");
+    expect(validateCustomChannel({ ...def, key: "whatsapp" }).join(" ")).toContain("/key");
+  });
+  it("builds a signed request with JSON-escaped text and no secret in the body", () => {
+    const r = buildCustomRequest(def, { to: "room-1", text: 'Hi "ops"\nline', key: "d1" }, "fake-secret", 1700000000);
+    expect(JSON.parse(r.body)).toEqual({ to: "room-1", text: 'Hi "ops"\nline' });
+    expect(r.body).not.toContain("fake-secret");
+    expect(r.headers["x-timestamp"]).toBe("1700000000");
+    expect(r.headers["x-signature"]).toMatch(/^sha256=[0-9a-f]{64}$/);
   });
 });

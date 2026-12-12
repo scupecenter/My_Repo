@@ -15,8 +15,8 @@ import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { gated } from "../jobs/job-gate";
-import { AdapterRegistry, ChannelKey, createAdapters, recipientOk, renderMessage } from "./channels";
-import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
+import { AdapterRegistry, ChannelKey, buildCustomRequest, classify, createAdapters, CUSTOM_KEY, recipientOk, renderMessage, validateCustomChannel, type CustomChannelDefinition } from "./channels";
+import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
 const TIMEOUT_MS = 10_000;
@@ -383,20 +383,37 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     return r[0]!.j;
   }
 
+  /** POST /settings/integrations/outbound/channels/custom (9627): add one admin-defined channel from settings, created OFF; the secret is sealed write-only. */
+  async addCustomChannel(_auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(outboundCustomChannelSchema, raw);
+    const errs = validateCustomChannel(b.definition);
+    if (b.definition.auth !== "none" && !b.secret) errs.push("/secret: enter the key of the provider.");
+    const badUrl = await checkWebhookUrl(b.definition.endpoint);
+    if (badUrl) errs.push(`/endpoint: ${badUrl}.`);
+    if (errs.length) throw problems.validation(errs.map((e) => { const i = e.indexOf(":"); return { path: e.slice(0, i), code: "invalid", message: e.slice(i + 2) }; }));
+    const enc = b.secret ? encryptSecret(this.key(), `outbound-channel:${b.definition.key}`, Buffer.from(b.secret, "utf8")) : null;
+    const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT admin_add_custom_channel(${JSON.stringify(b.definition)}::jsonb, ${enc}::text, ${b.reason}::text) AS j`);
+    return r[0]!.j;
+  }
+
   /** PUT /settings/integrations/outbound/channels/:key. The provider key is encrypted with the existing key (AES-256-GCM, the channel is the authenticated data) and never returned. */
   async saveChannel(_auth: AuthContext, key: string, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const ck = parse(outboundChannelKeySchema, key);
     const b = parse(outboundChannelSchema, raw);
-    if (b.secret) {
-      const bad = this.adapters[ck].validateSecret(b.secret);
+    if (b.secret && !CUSTOM_KEY.test(ck)) {
+      const bad = this.adapters[ck as ChannelKey].validateSecret(b.secret);
       if (bad) throw problems.validation([{ path: "/secret", code: "invalid", message: bad }]);
     }
+    if (CUSTOM_KEY.test(ck) && b.provider !== "custom") throw problems.validation([{ path: "/provider", code: "invalid", message: "custom." }]);
+    if (!CUSTOM_KEY.test(ck) && b.provider !== "default") throw problems.validation([{ path: "/provider", code: "invalid", message: "default." }]);
     const enc = b.secret ? encryptSecret(this.key(), `outbound-channel:${ck}`, Buffer.from(b.secret, "utf8")) : null;
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT admin_save_outbound_channel(${ck}::text, ${b.enabled}::boolean, ${b.provider}::text, ${b.sender}::text, ${enc}::text, ${b.clear_key}::boolean,
         ${JSON.stringify(b.templates)}::jsonb, ${b.max_attempts}::int, ${b.backoff_minutes}::int[], ${b.reason}::text, ${b.version ?? null}::int) AS j`);
-    if (b.to_recipient === undefined) return r[0]!.j;
+    if (b.to_recipient === undefined || CUSTOM_KEY.test(ck)) return r[0]!.j;
     const t = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT admin_set_outbound_to_recipient(${ck}::text, ${b.to_recipient}::boolean, ${b.reason}::text) AS j`);
     return t[0]!.j;
   }
@@ -437,12 +454,12 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   /** The messenger channels (N-063): claim, build the text from the template, call the adapter of the channel, mark the answer. Never throws. */
   private async drainChannels(): Promise<{ claimed: number; sent: number; failed: number }> {
     const out = { claimed: 0, sent: 0, failed: 0 };
-    type Claimed = { id: string; destination_id: string; channel: ChannelKey; target: string; payload: Record<string, unknown>; attempts: number; provider: string; sender: string; secret_enc: string | null; templates: Record<string, unknown> };
+    type Claimed = { id: string; destination_id: string; channel: string; target: string; payload: Record<string, unknown>; attempts: number; provider: string; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition: Record<string, unknown> | null };
     let claimed: Claimed[];
     try {
       claimed = await this.db.client.$transaction(async (tx) => {
         await applyContext(tx, jobContext("outbound_send"));
-        return tx.$queryRaw<Claimed[]>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, channel, target, payload, attempts, provider, sender, secret_enc, templates FROM outbound_claim_channels(10::int)`);
+        return tx.$queryRaw<Claimed[]>(Prisma.sql`SELECT id::text AS id, destination_id::text AS destination_id, channel, target, payload, attempts, provider, sender, secret_enc, templates, definition FROM outbound_claim_channels(10::int)`);
       });
     } catch (e) {
       this.log.warn(`channel claim failed: ${e instanceof Error ? e.message.split("\n")[0] : "unknown"}`);
@@ -470,11 +487,12 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
   }
 
   /** One attempt through the adapter of the channel. Never throws; the key is read here and goes nowhere but the adapter. */
-  private async sendOne(d: { id: string; channel: ChannelKey; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown> }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
+  private async sendOne(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
     try {
-      const adapter = this.adapters[d.channel];
+      if (CUSTOM_KEY.test(d.channel)) return await this.sendCustom(d);
+      const adapter = this.adapters[d.channel as ChannelKey];
       if (!adapter) return { ok: false, retry: false, error: "no adapter" };
-      if (!recipientOk(d.channel, d.target)) return { ok: false, retry: false, error: "recipient not valid" };
+      if (!recipientOk(d.channel as ChannelKey, d.target)) return { ok: false, retry: false, error: "recipient not valid" };
       let secret = "";
       if (d.channel !== "mock") {
         if (!d.secret_enc) return { ok: false, retry: false, error: "no key" };
@@ -485,6 +503,32 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     } catch (e) {
       return { ok: false, retry: true, error: e instanceof Error && e.name === "TimeoutError" ? "timeout" : "send failed" };
     }
+  }
+
+  /** One attempt through an admin-defined channel: definition from the claim, SSRF resolve+pin like a webhook, secret decrypted here only. Never throws. */
+  private async sendCustom(d: { id: string; channel: string; target: string; payload: Record<string, unknown>; sender: string; secret_enc: string | null; templates: Record<string, unknown>; definition?: Record<string, unknown> | null }): Promise<{ ok: boolean; retry: boolean; id?: string; http?: number; error?: string }> {
+    const def = (d.definition ?? {}) as unknown as CustomChannelDefinition;
+    const errs = validateCustomChannel(def);
+    if (errs.length || def.key !== d.channel) return { ok: false, retry: false, error: "definition not valid" };
+    if (d.target.length < 5 || d.target.length > 100) return { ok: false, retry: false, error: "recipient not valid" };
+    let secret = "";
+    if (def.auth !== "none") {
+      if (!d.secret_enc) return { ok: false, retry: false, error: "no key" };
+      secret = decryptSecret(this.key(), `outbound-channel:${d.channel}`, d.secret_enc).toString("utf8");
+    }
+    const text = renderMessage(d.templates, d.payload, this.config.appBaseUrl, def.max_text);
+    const req = buildCustomRequest(def, {
+      to: d.target, text, key: d.id,
+      title: typeof d.payload.title === "string" ? d.payload.title : text,
+      event: typeof d.payload.event === "string" ? d.payload.event : "",
+      link: typeof d.payload.link === "string" ? d.payload.link : "",
+      at: typeof d.payload.at === "string" ? d.payload.at : "",
+    }, secret);
+    const resolved = await resolveWebhookUrl(req.url);
+    if ("error" in resolved) return { ok: false, retry: false, error: resolved.error };
+    const status = await requestPinnedHttps(resolved.target, { method: req.method, headers: req.headers, body: req.body });
+    const c = classify(status);
+    return c.ok ? { ok: true, retry: false, http: status } : { ok: false, retry: c.retry, http: status, error: `HTTP ${status}` };
   }
 
   private async drain(): Promise<{ claimed: number; sent: number; failed: number }> {

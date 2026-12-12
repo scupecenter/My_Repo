@@ -7380,7 +7380,19 @@
     "whatsapp_template_note": "رسالة واتساب تبدأها المنظمة خارج نافذة 24 ساعة تحتاج قالبًا معتمدًا. أدخل اسمه ولغته؛ تركهما فارغين يرسل نصًا عاديًا.",
     "whatsapp_template_name": "اسم القالب المعتمد",
     "whatsapp_template_language": "لغة القالب",
-    "whatsapp_template_error": "أدخل اسم القالب (أحرف صغيرة وأرقام وشرطة سفلية) واللغة معًا، مثل en أو ar أو en_US."
+    "whatsapp_template_error": "أدخل اسم القالب (أحرف صغيرة وأرقام وشرطة سفلية) واللغة معًا، مثل en أو ar أو en_US.",
+    "custom_add": "إضافة قناة",
+    "custom_note": "أضف أي برنامج أو مزود من الإعدادات دون برمجة. تُنشأ القناة مغلقة؛ أضف وجهة من نوعها واختبر ثم فعّلها.",
+    "custom_slug": "المفتاح (custom_…)",
+    "custom_label_en": "الاسم (إنجليزي)",
+    "custom_label_ar": "الاسم (عربي)",
+    "custom_endpoint": "نقطة النهاية (https)",
+    "custom_method": "الطريقة",
+    "custom_auth": "المصادقة",
+    "custom_auth_header": "اسم ترويسة المصادقة",
+    "custom_payload": "قالب الحمولة (JSON، {text} {to} {sender} {title} {event} {link} {at} {key})",
+    "custom_events": "الأحداث (مفصولة بفواصل)",
+    "custom_max_text": "الحد الأقصى لطول النص"
   },
   "curveSource": {
     "title": "مصدر منحنى التقدم",

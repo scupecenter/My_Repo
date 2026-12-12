@@ -44,6 +44,11 @@ export class OutboundController {
     return this.svc.channels(auth);
   }
 
+  @Post("channels/custom")
+  addCustomChannel(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.addCustomChannel(auth, body);
+  }
+
   @Put("channels/:key")
   saveChannel(@Auth() auth: AuthContext, @Param("key") key: string, @Body() body: unknown) {
     return this.svc.saveChannel(auth, key, body);
