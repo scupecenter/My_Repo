@@ -2,7 +2,7 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import { randomBytes } from "node:crypto";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { startApp, superDb } from "./helpers";
+import { beginAs, startApp, superDb } from "./helpers";
 import type { Actor } from "./wf-helpers";
 import { actor, plainAdmin } from "./wf-helpers";
 
@@ -97,7 +97,11 @@ describe("the unified notifications module (ENG-24, 3030)", () => {
     // notify_one returns the row id; the 1097 notify() writes through the same engine
     const nid = (await db.query(`SELECT public.notify_one($1, 'eng24_one', 'One', NULL, NULL) AS id`, [uid])).rows[0].id;
     expect(nid).toBeTruthy();
+    // 9485: notify() proves its caller in the database, so the legacy call runs as a signed job
+    await db.query("BEGIN");
+    await beginAs(db, null, { via: "job", jobName: "daily_digest" });
     await db.query(`SELECT public.notify('eng24_legacy', 'task', NULL, ARRAY[$1]::uuid[], 'Legacy title')`, [uid]);
+    await db.query("COMMIT");
     expect((await notifRows(uid)).some((r) => r.kind === "eng24_legacy" && r.title === "Legacy title")).toBe(true);
   });
 

@@ -76,7 +76,7 @@ UPDATE as_built_type_sources SET item_group = 'CORE' WHERE field_code = 'router_
 -- @end
 
 -- @case P4A-09
--- @title Alice writes the issues register rows directly (the projections are retired; register writes go through the guarded functions)
+-- @title Alice writes the issues register rows directly (register writes go through the guarded functions)
 -- @category p4a_feeds
 -- @actor ALICE
 -- @region 1

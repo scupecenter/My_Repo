@@ -7,7 +7,8 @@
 --   projection.
 --
 --   1. Preflight: reg_projection_guard (3991) over issues and risks, entity mode.
---   2. Writer removals: p4a_feed_issue_risk drops; p4a_feed_on_approved loses the arm; zz_p4a_feed is recreated without them.
+--   2. Writer removals: p4a_feed_issue_risk drops and p4a_feed_on_approved_record (3991) loses the issues/risks arm;
+--      the dispatch stays inside outbound_on_register_record() (9880), no trigger is added.
 --   3. Reader repoint inside SQL: the issue branch of view site_master_values reads register_records (the view is
 --      re-stated in full from the 3991 text with only this branch changed).
 --   4. reg_clean_cell (0883): the issue/risk action-link arms check the register.
@@ -29,24 +30,24 @@ END $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 2. The feed and its dispatch arm.
 -- ---------------------------------------------------------------------------------------------------------------------
-DROP FUNCTION public.p4a_feed_issue_risk(uuid);
-
-CREATE OR REPLACE FUNCTION p4a_feed_on_approved() RETURNS trigger
+-- The dispatch itself is not a trigger of its own: 3991 dropped zz_p4a_feed and p4a_feed_on_approved()
+-- and folded the feed into outbound_on_register_record() through p4a_feed_on_approved_record()
+-- (patched in by 9880, after 8110/8111 replace that function). So the issues/risks arm goes from
+-- p4a_feed_on_approved_record() here, in the 3991 shape, and no row trigger is added back.
+CREATE OR REPLACE FUNCTION public.p4a_feed_on_approved_record(p_id uuid, p_key text, p_site uuid) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 BEGIN
-  CASE NEW.register_key
-    WHEN 'change_control' THEN PERFORM public.p4a_feed_change(NEW.id);
-    WHEN 'rf_design' THEN IF NEW.site_id IS NOT NULL THEN PERFORM public.p4a_feed_rf(NEW.id); END IF;
-    WHEN 'acquisition' THEN IF NEW.site_id IS NOT NULL THEN PERFORM public.p4a_feed_acquisition(NEW.id); END IF;
+  CASE p_key
+    WHEN 'change_control' THEN PERFORM public.p4a_feed_change(p_id);
+    WHEN 'rf_design' THEN IF p_site IS NOT NULL THEN PERFORM public.p4a_feed_rf(p_id); END IF;
+    WHEN 'acquisition' THEN IF p_site IS NOT NULL THEN PERFORM public.p4a_feed_acquisition(p_id); END IF;
     ELSE NULL;
   END CASE;
-  RETURN NULL;
 END $$;
-DROP TRIGGER zz_p4a_feed ON public.register_records;
-CREATE TRIGGER zz_p4a_feed AFTER UPDATE OF state ON register_records
-  FOR EACH ROW WHEN (NEW.state = 'approved' AND OLD.state IS DISTINCT FROM 'approved'
-                     AND NEW.register_key IN ('change_control', 'rf_design', 'acquisition'))
-  EXECUTE FUNCTION p4a_feed_on_approved();
+ALTER FUNCTION public.p4a_feed_on_approved_record(uuid, text, uuid) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.p4a_feed_on_approved_record(uuid, text, uuid) FROM PUBLIC;
+
+DROP FUNCTION public.p4a_feed_issue_risk(uuid);
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3. The issue branch of site_master_values (main's 0158 name; the view is re-stated from the final 3991 text, only this branch changed).

@@ -12,7 +12,8 @@
 --      p4a_feed_rf and p4a_feed_acquisition lose their typed-table INSERT (their site side effects stay, the acquisition sign-off read moves to
 --      register_records); p4a_feed_readiness and p4a_feed_as_built are pure projections and are dropped with their dispatch arms; trigger zz_p4a_feed
 --      is recreated without readiness_handover and as_built.
---   3. Reader repoint inside SQL: the readiness branch of view site_master_values reads register_records.
+--   3. Reader repoint inside SQL: every typed-table branch of the readers (view site_master_values and its readiness branch, v_purchase_requests, and the
+--      procurement, gecol, hlc and permit readers of 3d) now reads register_records.
 --   4. Lists in step: site_merge_tables() loses the ten retired tables (issues stays until part 2); data_reset_plan() and data_reset_core() lose the
 --      eleven names (patched in place, anchor-checked, the 1629 pattern).
 --   3f. The F5 same-site snag rule moves to the register layer: reg_validate_catalog_base refuses a Quality record whose data names
@@ -170,7 +171,8 @@ END $$;
 ALTER FUNCTION public.p4a_feed_on_approved_record(uuid, text, uuid) OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.p4a_feed_on_approved_record(uuid, text, uuid) FROM PUBLIC;
 -- Row-trigger budget: the feed no longer has its own trigger (zz_p4a_feed, 0062); it runs inside the register_records AFTER INSERT OR UPDATE trigger function
--- (patched at the end of section 4b), on the same condition: the state became approved on one of the five registers.
+-- outbound_on_register_record(), on the same condition: the state became approved on one of the five registers. The dispatch is patched into that
+-- function by migration 9880, not here: 8110 and 8111 replace the function body after this migration runs, so a patch applied here would be lost.
 DROP TRIGGER zz_p4a_feed ON public.register_records;
 DROP FUNCTION public.p4a_feed_on_approved();
 
@@ -662,7 +664,7 @@ CREATE OR REPLACE VIEW v_purchase_requests WITH (security_invoker = true) AS
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 3c. The permit helper chain without the permit_records composite type (the type vanishes with the table): scalar-parameter
 -- redefinitions of permit_na_ok / permit_valid_on / permit_start (bodies unchanged otherwise), their two live callers repointed
--- to the approved permits_hse register records (gate_eval latest 0127, register_save_warnings latest 1626), then the old
+-- to the approved permits_hse register records (gate_eval latest 0127 plus the 1421 acceptance_tests/gate_codes patch, register_save_warnings latest 1626), then the old
 -- composite-signature helpers and the orphaned permit_default_expiry trigger function dropped. has_expiry keeps the typed
 -- table's behaviour: the record's value, else the permit type's default (the 0016 trigger/backfill rule).
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -809,6 +811,17 @@ BEGIN
     EXIT WHEN nd = d OR v2;
     d := CASE WHEN v2 THEN g0 ELSE nd END;
   END LOOP;
+  -- 1421 (G-2): a gate named in ui.features acceptance.gate_codes stays blocked until the site has an approved acceptance test with result Pass (off by default)
+  DECLARE acc jsonb := public.calc_setting('ui.features', '{}'::jsonb) #> '{sections,acceptance}';
+  BEGIN
+    IF acc IS NOT NULL AND acc ->> 'gate_requires_pass' = 'true' AND jsonb_typeof(acc -> 'gate_codes') = 'array' AND jsonb_exists(acc -> 'gate_codes', p_gate)
+       AND NOT EXISTS (SELECT 1 FROM public.register_records rr WHERE rr.register_key = 'acceptance_tests' AND rr.site_id = p_site AND rr.is_current AND rr.state = 'approved'
+                       AND rr.data ->> 'result' = 'Pass') THEN
+      blocked := true;
+      rs := rs || jsonb_build_array(jsonb_build_object('kind', 'condition_not_met', 'ref_code', 'acceptance_tests',
+        'message', 'An approved acceptance test with result Pass is needed for this gate.', 'count', NULL));
+    END IF;
+  END;
   reasons := rs;
   -- 0127: a gate a historical load approved directly has moved past (an admin override of kind historical_gate_open, revertible) is open whatever its
   -- conditions say; the date is the one its other conditions give (the milestone before it at least); a Change Control suspension below still applies
@@ -1331,8 +1344,8 @@ BEGIN
 END $$;
 ALTER FUNCTION public.calc_after_register_record_change(text, public.register_records, public.register_records) OWNER TO pmis_definer;
 REVOKE ALL ON FUNCTION public.calc_after_register_record_change(text, public.register_records, public.register_records) FROM PUBLIC;
--- Row-trigger budget (docs/ops/trigger-budget.json): this rule runs inside the existing register_records insert/update trigger (outbound_on_register_record, patched at the end of
--- section 4b) and, for a delete, in the one statement trigger z_reg_after_delete (a statement trigger is not a row trigger). No row trigger is added for it.
+-- Row-trigger budget (docs/ops/trigger-budget.json): this rule runs inside the existing register_records insert/update trigger (outbound_on_register_record,
+-- dispatch patched in by migration 9880) and, for a delete, in the one statement trigger z_reg_after_delete. No row trigger is added for it.
 
 -- 3g. sla_resolve_start_pre_0076 (reached through sla_resolve_start and sla_resolve_start_pre_0145): the PR:<scope> start event read the
 --     procurement projection; it reads the approved procurement register records now (earliest PR date of the scope on the site). Rest unchanged.
@@ -1476,27 +1489,9 @@ REVOKE ALL ON FUNCTION public.reg_after_delete_effects() FROM PUBLIC;
 CREATE TRIGGER z_reg_after_delete AFTER DELETE ON public.register_records
   REFERENCING OLD TABLE AS old_rows FOR EACH STATEMENT EXECUTE FUNCTION public.reg_after_delete_effects();
 
--- Insert and update: both rules run inside the existing register_records AFTER INSERT OR UPDATE trigger function (z_outbound_record, 0860), patched in place from its live text,
--- anchored and idempotent, same owner and rights. They run first, before the outbound-event early returns.
-DO $$
-DECLARE def text; pos int;
-BEGIN
-  def := pg_get_functiondef('public.outbound_on_register_record()'::regprocedure);
-  IF position('calc_after_register_record_change' IN def) = 0 THEN
-    pos := position(E'\nBEGIN\n' IN def);
-    IF pos = 0 THEN RAISE EXCEPTION '3991: outbound_on_register_record has no BEGIN to patch'; END IF;
-    EXECUTE left(def, pos + 6)
-      || E'  IF TG_OP = \'INSERT\' THEN\n'
-      || E'    PERFORM public.calc_after_register_record_change(\'INSERT\', NULL, NEW);\n'
-      || E'    PERFORM public.wh_installed_on_as_built_record(\'INSERT\', NULL, NEW);\n'
-      || E'  ELSE\n'
-      || E'    PERFORM public.calc_after_register_record_change(\'UPDATE\', OLD, NEW);\n'
-      || E'    PERFORM public.wh_installed_on_as_built_record(\'UPDATE\', OLD, NEW);\n'
-      || E'    IF NEW.state = \'approved\' AND OLD.state IS DISTINCT FROM \'approved\' THEN PERFORM public.p4a_feed_on_approved_record(NEW.id, NEW.register_key, NEW.site_id); END IF;\n'
-      || E'  END IF;\n'
-      || substr(def, pos + 7);
-  END IF;
-END $$;
+-- Insert and update: the feed, calculation and installed-quantity dispatch runs inside the existing register_records AFTER INSERT OR UPDATE
+-- trigger function outbound_on_register_record() (z_outbound_record, 0860), patched in by migration 9880. It cannot be patched here: migrations
+-- 8110 and 8111 CREATE OR REPLACE that function with a full body after this migration, which would silently drop a dispatch added at 3991.
 
 -- the existing data is recomputed from the register once
 SELECT public.wh_sync_all_installed();
