@@ -102,6 +102,30 @@ describe('expiry radar screen', () => {
     expect(screen.queryByTestId('radar-dup')).toBeNull();
   });
 
+  it('edits the contract-payment and end reminders (1532): off by default, switch, lead times and end toggles save', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    open();
+    const contract = await screen.findByTestId('radar-row-contract_payments');
+    expect(within(contract).getByTestId('radar-on-contract_payments')).not.toBeChecked();
+    expect(within(contract).getByTestId('radar-lead-contract_payments-7')).toBeInTheDocument();
+    expect(screen.getByTestId('radar-on-delegation_ends')).not.toBeChecked();
+    expect(screen.getByTestId('radar-ends-groups')).toBeChecked();
+    await u.click(screen.getByTestId('radar-on-contract_payments'));
+    await u.type(screen.getByTestId('radar-lead-input-contract_payments'), '30');
+    await u.click(screen.getByTestId('radar-lead-add-contract_payments'));
+    await u.click(screen.getByTestId('radar-on-delegation_ends'));
+    await u.click(screen.getByTestId('radar-ends-groups'));
+    await u.click(screen.getByTestId('radar-save'));
+    await u.type(await screen.findByTestId('radar-dialog-reason'), 'Turn on payment and end reminders');
+    await u.click(screen.getByTestId('radar-dialog-submit'));
+    await screen.findByTestId('radar-row-contract_payments');
+    const saved = await api.get<ExpiryRadarSetting>('/settings/expiry-radar');
+    expect(saved.contract_payments).toEqual({ enabled: true, lead_days: [7, 14, 30] });
+    expect(saved.delegation_ends).toEqual({ enabled: true, lead_days: [7, 14], roles: true, delegations: true, groups: false });
+    expect(screen.getByTestId('radar-save')).toBeDisabled();
+  });
+
   it('shows who last changed the setting and when, after a save', async () => {
     await signIn('pm');
     const u = userEvent.setup();

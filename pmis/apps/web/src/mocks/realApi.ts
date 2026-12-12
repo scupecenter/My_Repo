@@ -58,6 +58,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/groups/:id'],
   ['post', '/groups/:id/members'],
   ['delete', '/groups/:id/members/:userId'],
+  ['patch', '/groups/:id/members/:userId'],
   // Contract 0.4.0: departments, direct manager, messages, announcements (ADR 0013).
   ['get', '/departments'],
   ['post', '/departments'],

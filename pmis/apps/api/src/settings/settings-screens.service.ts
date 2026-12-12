@@ -4,7 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { StepUpService } from '../auth/step-up.service';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
-import { ProblemException, problems } from '../common/problem';
+import { FieldError, ProblemException, problems } from '../common/problem';
 import { AccessService } from '../access/access.service';
 import { DbService } from '../db/db.service';
 
@@ -18,6 +18,58 @@ function split(raw: unknown): { reason: string | null; rest: Record<string, unkn
     throw problems.validation([{ path: '/reason', code: 'invalid', message: 'The reason is text.' }]);
   }
   return { reason: typeof reason === 'string' ? reason : null, rest };
+}
+
+
+/** One reminder source of the expiry radar setting (migration 1532): a switch and its lead times. */
+export interface ReminderSource { enabled: boolean; lead_days: number[] }
+/** The delegation/role/group end reminders: the source plus which end dates are watched. */
+export interface DelegationEnds extends ReminderSource { roles: boolean; delegations: boolean; groups: boolean }
+
+const DEFAULT_LEADS = [7, 14];
+
+/** The stored value as the screen reads it: off and [7, 14] when absent or unreadable; the end-date toggles default on. */
+function normSource(v: unknown): ReminderSource {
+  const o = (v !== null && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  const leads = Array.isArray(o.lead_days)
+    ? [...new Set(o.lead_days.filter((d): d is number => typeof d === 'number' && Number.isInteger(d) && d >= 1 && d <= 365))].sort((a, b) => a - b)
+    : [];
+  return { enabled: o.enabled === true, lead_days: leads.length > 0 ? leads : [...DEFAULT_LEADS] };
+}
+function normDelegationEnds(v: unknown): DelegationEnds {
+  const o = (v !== null && typeof v === 'object' && !Array.isArray(v) ? v : {}) as Record<string, unknown>;
+  return { ...normSource(v), roles: o.roles !== false, delegations: o.delegations !== false, groups: o.groups !== false };
+}
+
+/** Checks one reminder source of a save body (closed keys, 1 to 6 different lead times of 1 to 365 days); absent toggles keep the current value. */
+function parseSource(name: string, v: unknown, toggles: string[], current: Record<string, boolean>, errs: FieldError[]): Record<string, unknown> {
+  if (v === null || typeof v !== 'object' || Array.isArray(v)) {
+    errs.push({ path: `/${name}`, code: 'invalid', message: 'An object with enabled and lead_days.' });
+    return {};
+  }
+  const o = v as Record<string, unknown>;
+  for (const k of Object.keys(o)) {
+    if (!['enabled', 'lead_days', ...toggles].includes(k)) errs.push({ path: `/${name}/${k}`, code: 'unknown_key', message: 'Unknown key.' });
+  }
+  if (typeof o.enabled !== 'boolean') errs.push({ path: `/${name}/enabled`, code: 'invalid', message: 'true or false.' });
+  const leads = o.lead_days;
+  if (!Array.isArray(leads) || leads.length < 1 || leads.length > 6) {
+    errs.push({ path: `/${name}/lead_days`, code: 'invalid', message: 'From 1 to 6 lead times.' });
+  } else {
+    if (leads.some((d) => typeof d !== 'number' || !Number.isInteger(d) || d < 1 || d > 365)) {
+      errs.push({ path: `/${name}/lead_days`, code: 'out_of_range', message: 'Whole days from 1 to 365.' });
+    }
+    if (new Set(leads).size !== leads.length) errs.push({ path: `/${name}/lead_days`, code: 'duplicate', message: 'Each lead time once.' });
+  }
+  const out: Record<string, unknown> = {
+    enabled: o.enabled === true,
+    lead_days: Array.isArray(leads) ? [...(leads as number[])].sort((a, b) => a - b) : [],
+  };
+  for (const t of toggles) {
+    if (o[t] !== undefined && typeof o[t] !== 'boolean') errs.push({ path: `/${name}/${t}`, code: 'invalid', message: 'true or false.' });
+    out[t] = typeof o[t] === 'boolean' ? o[t] : current[t] !== false;
+  }
+  return out;
 }
 
 /**
@@ -78,17 +130,47 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_idle_task_alert(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
-  // ------------------------------------------------------------------ expiry radar (migration 0760)
-  /** GET /settings/expiry-radar (System Admin or a delegate of admin.settings: the radar's lead times and the date fields that can be chosen) */
-  expiryRadar(): Promise<{ version: number }> {
-    return this.one(Prisma.sql`SELECT expiry_radar_json() AS j`);
+  // ------------------------------------------------------------------ expiry radar (migration 0760; reminder sources 1532)
+  /** The two reminder keys of expiry.radar as stored (the register door does not carry them). */
+  private async reminderKeys(): Promise<{ contract_payments: ReminderSource; delegation_ends: DelegationEnds }> {
+    const rows = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null }[]>(
+      Prisma.sql`SELECT value AS v FROM settings WHERE key = 'expiry.radar'`,
+    );
+    const v = rows[0]?.v ?? {};
+    return { contract_payments: normSource(v.contract_payments), delegation_ends: normDelegationEnds(v.delegation_ends) };
   }
 
-  /** PUT /settings/expiry-radar (If-Match) */
-  setExpiryRadar(ifMatch: string | undefined, raw: unknown): Promise<{ version: number }> {
+  /** GET /settings/expiry-radar (System Admin or a delegate of admin.settings: the radar's lead times, the date fields that can be chosen, and the contract-payment and end reminders) */
+  async expiryRadar(): Promise<{ version: number } & Record<string, unknown>> {
+    const base = await this.one<Record<string, unknown> & { version: number }>(Prisma.sql`SELECT expiry_radar_json() AS j`);
+    return { ...base, ...(await this.reminderKeys()) };
+  }
+
+  /**
+   * PUT /settings/expiry-radar (If-Match). The register list goes through admin_set_expiry_radar (rights, reason, version, audit); that door
+   * replaces the whole setting value, so the two reminder keys are merged back in the same transaction through
+   * admin_set_expiry_radar_reminders. A body without them keeps the stored values, so no save can silently drop or switch them.
+   */
+  async setExpiryRadar(ifMatch: string | undefined, raw: unknown): Promise<{ version: number } & Record<string, unknown>> {
     const version = parseIfMatch(ifMatch);
     const { reason, rest } = split(raw);
-    return this.one(Prisma.sql`SELECT admin_set_expiry_radar(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
+    const { contract_payments, delegation_ends, ...registers } = rest;
+    const current = await this.reminderKeys();
+    const errs: FieldError[] = [];
+    const contract = contract_payments === undefined
+      ? current.contract_payments
+      : parseSource('contract_payments', contract_payments, [], {}, errs);
+    const delegation = delegation_ends === undefined
+      ? current.delegation_ends
+      : parseSource('delegation_ends', delegation_ends, ['roles', 'delegations', 'groups'], current.delegation_ends as unknown as Record<string, boolean>, errs);
+    if (errs.length > 0) throw problems.validation(errs);
+    const saved = await this.one<Record<string, unknown> & { version: number }>(
+      Prisma.sql`SELECT admin_set_expiry_radar(${JSON.stringify(registers)}::jsonb, ${reason}::text, ${version}::int) AS j`,
+    );
+    const merged = await this.one<{ contract_payments: ReminderSource; delegation_ends: DelegationEnds }>(
+      Prisma.sql`SELECT admin_set_expiry_radar_reminders(${JSON.stringify(contract)}::jsonb, ${JSON.stringify(delegation)}::jsonb, ${reason}::text) AS j`,
+    );
+    return { ...saved, ...merged };
   }
 
   // ------------------------------------------------------------------ table display (W8, migration 0148)

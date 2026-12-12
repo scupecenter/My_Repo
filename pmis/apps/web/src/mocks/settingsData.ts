@@ -110,6 +110,9 @@ export function initCfg() {
     // 0.15.640 (migration 0760): the expiry radar (the registers it watches, and the date fields that can be chosen)
     expiryRadar: {
       enabled: true, version: 1,
+      // 1532: the two reminder sources, off by default
+      contract_payments: { enabled: false, lead_days: [7, 14] },
+      delegation_ends: { enabled: false, lead_days: [7, 14], roles: true, delegations: true, groups: true },
       registers: [
         { register_key: 'permits_hse', name_en: 'Permits & HSE', name_ar: 'التصاريح والسلامة', field: 'valid_to', field_label_en: 'Valid To', field_label_ar: 'ساري حتى', lead_days: [7, 14, 30] },
         { register_key: 'acquisition', name_en: 'Acquisition', name_ar: 'الاستحواذ', field: 'lease_expiry_date', field_label_en: 'Lease Expiry Date', field_label_ar: null, lead_days: [7, 14, 30] },

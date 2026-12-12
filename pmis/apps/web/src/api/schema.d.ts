@@ -2967,7 +2967,11 @@ export interface paths {
         delete: operations["removeGroupMember"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear the end date of a membership
+         * @description The date only drives an in-app reminder before the end (setting `expiry.radar`, key `delegation_ends`); the member stays until removed. Same rights and System Admin rules as removing a member. `ends_on` null clears it; a date in the past is 422.
+         */
+        patch: operations["setGroupMemberEnd"];
         trace?: never;
     };
     "/delegations": {
@@ -6945,12 +6949,12 @@ export interface paths {
         };
         /**
          * Expiry radar setting (0.15.640)
-         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`), and the contract-payment (`contract_payments`) and delegation/role/group end (`delegation_ends`) reminder sources of migration 1532, off by default.
          */
         get: operations["getExpiryRadarSetting"];
         /**
          * Save the expiry radar (0.15.640)
-         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after). 0.15.1532: `contract_payments` and `delegation_ends` edit the two reminder sources of the same setting (switch, 1 to 6 lead times; the end reminders also choose roles, delegations and group memberships). Absent, they keep their stored values; a save never drops them. Audited (`expiry_radar_reminders_update`) when they change.
          */
         put: operations["setExpiryRadarSetting"];
         post?: never;
@@ -22221,6 +22225,11 @@ export interface components {
                 status?: components["schemas"]["UserStatus"];
                 /** Format: date-time */
                 added_at: string;
+                /**
+                 * Format: date
+                 * @description Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.
+                 */
+                ends_on?: string | null;
             }[];
         };
         Delegation: {
@@ -26832,10 +26841,30 @@ export interface components {
                 label_ar?: string | null;
             }[];
         };
+        /** @description Contract payment reminders (1532): notice before a contract payment falls due. Off by default; reminder only, no invoice is created. */
+        ExpiryRadarContractPayments: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+        };
+        /** @description End reminders (1532): notice before a delegation, a role assignment or a group membership ends. Off by default; reminder only, nothing is extended or removed. On save the three toggles may be absent and keep their stored values. */
+        ExpiryRadarDelegationEnds: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+            /** @description Watch role assignment end dates. */
+            roles: boolean;
+            /** @description Watch delegation end dates. */
+            delegations: boolean;
+            /** @description Watch group membership end dates. */
+            groups: boolean;
+        };
         ExpiryRadarSetting: {
             enabled: boolean;
             version: number;
             registers: components["schemas"]["ExpiryRadarRegister"][];
+            contract_payments: components["schemas"]["ExpiryRadarContractPayments"];
+            delegation_ends: components["schemas"]["ExpiryRadarDelegationEnds"];
             /** @description Active, enabled registers with at least one active date field. */
             candidates: components["schemas"]["ExpiryRadarCandidate"][];
             /** Format: date-time */
@@ -40810,6 +40839,39 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    setGroupMemberEnd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: components["parameters"]["GroupId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    ends_on: string | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listDelegations: {
         parameters: {
             query?: {
@@ -48155,6 +48217,18 @@ export interface operations {
                         /** @description One notice per record and date up to N days after the date; 0 = off (1450). */
                         overdue_days?: number;
                     }[];
+                    contract_payments?: components["schemas"]["ExpiryRadarContractPayments"];
+                    /** @description End reminders (1532). The three toggles may be absent and keep their stored values. */
+                    delegation_ends?: {
+                        enabled: boolean;
+                        lead_days: number[];
+                        /** @description Watch role assignment end dates. */
+                        roles?: boolean;
+                        /** @description Watch delegation end dates. */
+                        delegations?: boolean;
+                        /** @description Watch group membership end dates. */
+                        groups?: boolean;
+                    };
                 };
             };
         };

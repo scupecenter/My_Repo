@@ -243,6 +243,47 @@ describe('expiry radar setting', () => {
     const back = await put(admin, { enabled: true, reason: 'Put the seed back', registers: keep }, etag(again));
     expect(back.status).toBe(200);
   });
+  it('exposes the contract-payment and end reminders (1532): off by default, editable, validated, preserved when omitted', async () => {
+    const cur = await admin.api.call('get', '/settings/expiry-radar');
+    expect(cur.body.contract_payments).toEqual({ enabled: false, lead_days: [7, 14] });
+    expect(cur.body.delegation_ends).toEqual({ enabled: false, lead_days: [7, 14], roles: true, delegations: true, groups: true });
+    const keep = cur.body.registers.map((r: { register_key: string; field: string; lead_days: number[]; enabled: boolean; recipients: string; repeat_days: number; overdue_days: number }) => ({ register_key: r.register_key, field: r.field, lead_days: r.lead_days, enabled: r.enabled, recipients: r.recipients, repeat_days: r.repeat_days, overdue_days: r.overdue_days }));
+    const bad = await put(admin, {
+      enabled: true, registers: keep, reason: 'Bad reminder sources',
+      contract_payments: { enabled: 'yes', lead_days: [7, 7, 400], extra: 1 },
+      delegation_ends: { enabled: true, lead_days: [], groups: 'yes' },
+    }, etag(cur));
+    expect(bad.status).toBe(422);
+    expect(codes(bad)).toEqual(expect.arrayContaining(['/contract_payments/enabled:invalid', '/contract_payments/lead_days:out_of_range', '/contract_payments/lead_days:duplicate', '/contract_payments/extra:unknown_key', '/delegation_ends/lead_days:invalid', '/delegation_ends/groups:invalid']));
+    const res = await put(admin, {
+      enabled: true, registers: keep, reason: 'Turn on payment and end reminders',
+      contract_payments: { enabled: true, lead_days: [14, 3] },
+      delegation_ends: { enabled: true, lead_days: [30, 7], roles: true, delegations: false, groups: true },
+    }, etag(cur));
+    expect(res.status, JSON.stringify(res.body)).toBe(200);
+    expect(res.body.contract_payments).toEqual({ enabled: true, lead_days: [3, 14] });
+    expect(res.body.delegation_ends).toEqual({ enabled: true, lead_days: [7, 30], roles: true, delegations: false, groups: true });
+    const stored = (await q<{ v: any }>(db, `SELECT value AS v FROM settings WHERE key = 'expiry.radar'`))[0]!.v;
+    expect(stored.contract_payments).toEqual({ enabled: true, lead_days: [3, 14] });
+    expect(stored.delegation_ends.enabled).toBe(true);
+    const rows = await audit('expiry_radar_reminders_update');
+    expect(rows).toHaveLength(1);
+    expect(rows[0]).toMatchObject({ entity_id: 'expiry.radar', reason: 'Turn on payment and end reminders' });
+    // a save without the two keys (an older client) preserves them instead of dropping them
+    const again = await admin.api.call('get', '/settings/expiry-radar');
+    const preserved = await put(admin, { enabled: true, registers: keep, reason: 'Registers only save' }, etag(again));
+    expect(preserved.status, JSON.stringify(preserved.body)).toBe(200);
+    expect(preserved.body.contract_payments).toEqual({ enabled: true, lead_days: [3, 14] });
+    expect(preserved.body.delegation_ends).toEqual({ enabled: true, lead_days: [7, 30], roles: true, delegations: false, groups: true });
+    // put the seed back so the suite leaves the reminders off as it found them
+    const last = await admin.api.call('get', '/settings/expiry-radar');
+    const back = await put(admin, {
+      enabled: true, registers: keep, reason: 'Back to the seed',
+      contract_payments: { enabled: false, lead_days: [7, 14] },
+      delegation_ends: { enabled: false, lead_days: [7, 14], roles: true, delegations: true, groups: true },
+    }, etag(last));
+    expect(back.status).toBe(200);
+  });
 });
 
 // =====================================================================================================================
