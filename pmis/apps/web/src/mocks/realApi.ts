@@ -821,6 +821,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/contractor-merge/preview'],
   ['post', '/settings/contractor-merge'],
   ['get', '/settings/contractor-merge/log'],
+  ['get', '/settings/contractor-merge/settings'],
+  ['put', '/settings/contractor-merge/settings'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],

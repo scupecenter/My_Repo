@@ -160,4 +160,39 @@ describe('data intake review queue', () => {
     expect((await admin.api.call('post', '/settings/contractor-merge', { keep: k2, duplicate: d2, reason: 'team clash' })).status).toBe(422);
     expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM external_teams WHERE party_id = $1`, [d2]))[0]!.n).toBe('1');
   });
+
+  it('duplicate-merge thresholds are off by default, audited with If-Match, and the manual merge stays available (10840)', async () => {
+    const admin = await plainAdmin(app, db);
+    const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
+    expect((await viewer.api.call('get', '/settings/contractor-merge/settings')).status).toBe(403);
+    const cur = await admin.api.call('get', '/settings/contractor-merge/settings');
+    expect(cur.status).toBe(200);
+    expect(cur.body).toMatchObject({ enabled: false, similarity_threshold: 0.9, candidate_threshold: 0.4, require_preview: true, require_reason: true });
+    const put = (body: Record<string, unknown>, version?: number) =>
+      admin.api.call('put', '/settings/contractor-merge/settings', body, version === undefined ? {} : { 'If-Match': `"${version}"` });
+    const cfg = { enabled: true, similarity_threshold: 0.8, candidate_threshold: 0.5, require_preview: true, require_reason: true, reason: 'tune the suggestion' };
+    expect((await put(cfg)).status).toBe(428);
+    expect((await put(cfg, cur.body.version + 9)).status).toBe(412);
+    expect((await put({ ...cfg, candidate_threshold: 0.95 }, cur.body.version)).status).toBe(422);
+    expect((await put({ ...cfg, similarity_threshold: 1.5 }, cur.body.version)).status).toBe(422);
+    const saved = await put(cfg, cur.body.version);
+    expect(saved.status).toBe(200);
+    expect(saved.body).toMatchObject({ enabled: true, similarity_threshold: 0.8, candidate_threshold: 0.5, version: cur.body.version + 1 });
+    expect(await q(db, `SELECT 1 FROM audit_log WHERE action = 'duplicate_merge_settings' AND entity_id = 'imports.duplicate_merge'`)).not.toHaveLength(0);
+    // preview reports the pair similarity against the thresholds; a dissimilar pair is still mergeable by hand
+    const tag = `DM${Date.now()}`;
+    const mk = async (name: string) => (await q<{ id: string }>(db, `INSERT INTO external_parties (name, type, is_active) VALUES ($1, 'cw_contractor', true) RETURNING id`, [name]))[0]!.id;
+    const keep = await mk(`${tag} Alpha Works`), dup = await mk(`${tag} Zebra Holdings`);
+    const pv = await admin.api.call('get', `/settings/contractor-merge/preview?keep=${keep}&duplicate=${dup}`);
+    expect(pv.status).toBe(200);
+    expect(pv.body.ok).toBe(true);
+    expect(typeof pv.body.similarity).toBe('number');
+    expect(pv.body.duplicate_merge).toMatchObject({ enabled: true, similarity_threshold: 0.8 });
+    expect(pv.body.auto_suggested).toBe(pv.body.similarity >= 0.8);
+    expect((await admin.api.call('post', '/settings/contractor-merge', { keep, duplicate: dup, reason: '' })).status).toBe(422);
+    expect((await admin.api.call('post', '/settings/contractor-merge', { keep, duplicate: dup, reason: 'manual merge below threshold' })).status).toBe(200);
+    // restore the defaults for the other tests
+    const now = await admin.api.call('get', '/settings/contractor-merge/settings');
+    expect((await put({ enabled: false, similarity_threshold: 0.9, candidate_threshold: 0.4, require_preview: true, require_reason: true, reason: 'restore defaults' }, now.body.version)).status).toBe(200);
+  });
 });

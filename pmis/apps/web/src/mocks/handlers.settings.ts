@@ -504,6 +504,8 @@ const importsView = () => {
 };
 /** D49 part 3 (0.15.322): imports.upload_policy. */
 const MERGE = { templates_owner: false, version: 1, updated_at: null as string | null };
+const DUPMERGE = { enabled: false, similarity_threshold: 0.9, candidate_threshold: 0.4, require_preview: true, require_reason: true, version: 1, updated_at: null as string | null };
+const dupMergeView = () => ({ ...DUPMERGE, updated_by: null });
 const mergeView = () => ({ templates_owner: MERGE.templates_owner, default: false, updated_at: MERGE.updated_at, updated_by: null, version: MERGE.version, can_edit: isAdmin(), can_merge: isAdmin() });
 const MATCH = { auto: 90, review: 60, gap: 10, version: 1, updated_at: null as string | null };
 const matchView = () => ({ auto: MATCH.auto, review: MATCH.review, gap: MATCH.gap, defaults: { auto: 90, review: 60, gap: 10 }, updated_at: MATCH.updated_at, updated_by: null, version: MATCH.version, can_edit: isAdmin() });
@@ -1501,13 +1503,33 @@ export const settingsHandlers = [
     Object.assign(MERGE, { templates_owner: b.templates_owner!, version: MERGE.version + 1, updated_at: new Date().toISOString() });
     return HttpResponse.json(mergeView(), tag(MERGE.version));
   }),
+  http.get(`${B}/settings/contractor-merge/settings`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(dupMergeView(), tag(DUPMERGE.version)); }),
+  http.put(`${B}/settings/contractor-merge/settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const p = ver(request, DUPMERGE.version); if (p) return p;
+    const b = await body<{ enabled?: boolean; similarity_threshold?: number; candidate_threshold?: number; require_preview?: boolean; require_reason?: boolean; reason?: string }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (typeof b.require_preview !== 'boolean') errs.push({ path: '/require_preview', code: 'invalid' });
+    if (typeof b.require_reason !== 'boolean') errs.push({ path: '/require_reason', code: 'invalid' });
+    if (typeof b.similarity_threshold !== 'number' || b.similarity_threshold < 0 || b.similarity_threshold > 1) errs.push({ path: '/similarity_threshold', code: 'out_of_range' });
+    if (typeof b.candidate_threshold !== 'number' || b.candidate_threshold < 0 || b.candidate_threshold > 1) errs.push({ path: '/candidate_threshold', code: 'out_of_range' });
+    if (!errs.length && b.candidate_threshold! > b.similarity_threshold!) errs.push({ path: '/candidate_threshold', code: 'out_of_range' });
+    if (errs.length) return fields(...errs);
+    Object.assign(DUPMERGE, { enabled: b.enabled!, similarity_threshold: b.similarity_threshold!, candidate_threshold: b.candidate_threshold!,
+      require_preview: b.require_preview!, require_reason: b.require_reason!, version: DUPMERGE.version + 1, updated_at: new Date().toISOString() });
+    return HttpResponse.json(dupMergeView(), tag(DUPMERGE.version));
+  }),
   http.get(`${B}/settings/contractor-merge/preview`, ({ request }) => {
     const g = needAdmin(); if (g) return g;
     const u = new URL(request.url);
     const keep = u.searchParams.get('keep') ?? '', duplicate = u.searchParams.get('duplicate') ?? '';
     const conflicts = keep.toLowerCase() === duplicate.toLowerCase() ? [{ code: 'same_contractor' }] : [];
     return HttpResponse.json({ ok: conflicts.length === 0, keep: { id: '00000000-0000-4000-8000-0000000000c1', name: keep, type: 'cw_contractor' }, duplicate: { id: '00000000-0000-4000-8000-0000000000c2', name: duplicate, type: 'cw_contractor' },
-      moves: [{ table: 'external_teams', column: 'party_id', rows: 2 }, { table: 'task_instances', column: 'party_id', rows: 5 }], aliases: 1, conflicts });
+      moves: [{ table: 'external_teams', column: 'party_id', rows: 2 }, { table: 'task_instances', column: 'party_id', rows: 5 }], aliases: 1, conflicts,
+      similarity: 0.92, duplicate_merge: dupMergeView(), is_candidate: 0.92 >= DUPMERGE.candidate_threshold,
+      meets_similarity_threshold: 0.92 >= DUPMERGE.similarity_threshold, auto_suggested: DUPMERGE.enabled && 0.92 >= DUPMERGE.similarity_threshold });
   }),
   http.post(`${B}/settings/contractor-merge`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

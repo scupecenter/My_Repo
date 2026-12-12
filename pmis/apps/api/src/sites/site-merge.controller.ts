@@ -1,4 +1,6 @@
-import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { etagHeader } from '../common/etag';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
 import { SiteMergeService } from './site-merge.service';
@@ -28,6 +30,20 @@ export class SiteMergeController {
   @Get('settings/contractor-merge/preview')
   contractorPreview(@Query() q: unknown) {
     return this.svc.contractorPreview(q);
+  }
+
+  @Get('settings/contractor-merge/settings')
+  async contractorMergeSettings(@Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.contractorMergeSettings();
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
+  @Put('settings/contractor-merge/settings')
+  async setContractorMergeSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.svc.setContractorMergeSettings(ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
   }
 
   @Get('settings/contractor-merge/log')
