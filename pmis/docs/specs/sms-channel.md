@@ -70,10 +70,10 @@ registers it under the channel key `sms`. Two helpers (`classifySms`, `postSmsJs
 file compiles on main before #3881 merges; the merge keeps the registry copy and deletes the
 local one (see "Merge steps").
 
-## Migration 9628 (`9628_sms_channel_providers`, contract 0.15.9628)
+## Migration 9650 (`9650_sms_channel_providers`, contract 0.15.9650)
 
 4038 locks `provider` to `'default'` (or `'custom'` for an admin-defined channel) and its save door
-refuses any other provider, so a provider choice needs a migration. 9628 does only that, against
+refuses any other provider, so a provider choice needs a migration. 9650 does only that, against
 the current 4038 text at #2819 head (custom channels included):
 
 - `ALTER TABLE outbound_channels`: drop `outbound_channels_provider_check`, add the same check
@@ -83,11 +83,11 @@ the current 4038 text at #2819 head (custom channels included):
   still accepts `default` only. (Verified by diff against the current 4038 body: only the provider
   rule lines differ.)
 - No table, no row, no grant, no permission key, no role. The seeded rows keep provider
-  `default`. The mirror `pmis/db/sql/9628_sms_channel_providers.sql` is byte-identical to the
+  `default`. The mirror `pmis/db/sql/9650_sms_channel_providers.sql` is byte-identical to the
   Prisma migration.
-- **9628 renumber**: this migration was 9620, which collided with #3885 (task due reminder, created
-  first, keeps 9620); it is now 9628, after 9626/9627 of #2819, and preserves the `custom` provider
-  those added. No `9628` migration on main. It applies after 4038: on a database without
+- **9650 renumber**: this migration was 9620, which collided with #3885 (task due reminder, created
+  first, keeps 9620); it is now 9650, after 9626/9627 of #2819, and preserves the `custom` provider
+  those added. No `9650` migration on main. It applies after 4038: on a database without
   4038 it fails at the `ALTER TABLE`, which is the correct order check, not a silent pass.
 - Merge order: **#2819 first, then #3881, then this PR**.
 
@@ -157,8 +157,8 @@ channel is enabled AND the channel has a key, and only to destinations of kind `
 
 ## Merge steps (after #2819, then #3881)
 
-1. Rebase this PR; re-check migration 9628 against the merged 4038 text (the save-door body must
-   still match except the provider rule, custom included) and re-verify 9628 is free.
+1. Rebase this PR; re-check migration 9650 against the merged 4038 text (the save-door body must
+   still match except the provider rule, custom included) and re-verify 9650 is free.
 2. Delete the local `classifySms`/`postSmsJson`/`renderSmsText` copies in `sms.adapter.ts` and use
    the registry's `classify`/`postJson`/`renderMessage`; delete the local `SmsProviderAdapter` /
    `SmsSendInput` / `SmsSendResult` types and import them from `channel-registry.ts`.

@@ -1,5 +1,5 @@
--- 9628_sms_channel_providers (SMS channel, contract 0.15.9628): the provider choice of the SMS channel.
--- Mirror: db/sql/9628_sms_channel_providers.sql (kept byte-identical).
+-- 9650_sms_channel_providers (SMS channel, contract 0.15.9650): the provider choice of the SMS channel.
+-- Mirror: db/sql/9650_sms_channel_providers.sql (kept byte-identical).
 --
 -- Applies after 4038 (open PR #2819), which created outbound_channels with provider 'default' (or 'custom' for an
 -- admin-defined channel) and the save door refusing any other provider. This migration widens the provider to the SMS providers of
