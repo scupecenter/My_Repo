@@ -42,7 +42,7 @@ import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge,
 import { LegacyConversion } from './LegacyConversion';
 import { LabelPicker } from './LabelPicker';
 import { useWarrantyMonthsFor } from '@/api/warrantyMonths';
-import { RecordTemplateBar } from './RecordTemplateBar';
+import { RecordTemplateBar, type DefaultFillMeta } from './RecordTemplateBar';
 import { RejectDialog } from './RejectDialog';
 import { useToast } from './Toast';
 import { LoadingSkeleton } from './States';
@@ -188,6 +188,10 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const [rtype, setRtype] = useState<string>((record ?? copyOf)?.record_type ?? (fromShortage ? 'pr' : ''));
   // 0.15.103: the columns prefilled from the admin's defaults on a new record; a column leaves the set when the person edits it
   const [prefilled, setPrefilled] = useState<Set<string>>(() => (record || copyOf ? new Set() : new Set(Object.keys(columnDefaults(rawDef)))));
+  // Migration 10501 (C5-3): the values the default template filled, so "clear the fill" can
+  // remove exactly those (a field the person edited since keeps the edited value) while the
+  // default itself stays set. The same button serves the phone layout (the row wraps).
+  const [defaultFill, setDefaultFill] = useState<{ values: Data; meta: DefaultFillMeta } | null>(null);
   // B3 (0.15.731): a NEW record with a chosen site prefills the flagged columns (register_fields.prefill_from_last, seeded on the team columns) and, on the
   // registers whose form picks the contractor, the contractor itself, from the site's latest record; the values are marked prefilled, stay editable and are
   // never saved by themselves (the server never fills them: an API call or a template import stays as sent)
@@ -252,7 +256,29 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   /** The values sent: those of the chosen record type only. */
   const typed = (d: Data) => (untypedRecord ? d : typeData(rawDef, rtype, d));
   // item 14: derived dates (off by default). A value is filled only into an empty field or one that still holds the value derived earlier, so a typed date always wins.
-  const dd = { ...DERIVED_OFF, ...useUiFeatures().derived_dates };
+  const uiFeatures = useUiFeatures();
+  const dd = { ...DERIVED_OFF, ...uiFeatures.derived_dates };
+  const clearFillOn = uiFeatures.field_defaults?.clear_fill_button === true;
+  const clearTheFill = () => {
+    if (!defaultFill) return;
+    const filled = defaultFill.values;
+    setData((x) => {
+      const next: Data = { ...x };
+      for (const [k, v] of Object.entries(filled)) if (JSON.stringify(next[k]) === JSON.stringify(v)) delete next[k];
+      return next;
+    });
+    setPrefilled((prevSet) => { const n = new Set(prevSet); Object.keys(filled).forEach((k) => n.delete(k)); return n; });
+    setDefaultFill(null);
+    toast(t('recTpl.fill_cleared'), 'ok', {
+      action: {
+        label: t('recTpl.restore_fill'),
+        onClick: () => {
+          setData((x) => { const f: Data = {}; for (const [k, v] of Object.entries(filled)) if (x[k] === undefined || x[k] === '' || x[k] === null) f[k] = v; return { ...x, ...f }; });
+          setDefaultFill({ values: filled, meta: defaultFill.meta });
+        },
+      },
+    });
+  };
   const derivedRef = useRef<Record<string, string>>({});
   const [derivedNow, setDerivedNow] = useState<string[]>([]);
   useEffect(() => {
@@ -434,7 +460,27 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         )}
 
         {record && <LabelPicker kind="register_record" refId={record.id} context={rk} />}
-        <RecordTemplateBar def={rawDef} record={record} onApply={(d, type) => { setData((x) => ({ ...x, ...(dd.template_tokens ? resolveTokens(d, { today: new Date().toLocaleDateString('en-CA'), me: session?.user?.id ?? null }) : d) })); if (type) setRtype(type); setPrefilled(new Set()); setDirty(true); }} />
+        <RecordTemplateBar def={rawDef} record={record} recordType={rtype} onApply={(d, type) => { setData((x) => ({ ...x, ...(dd.template_tokens ? resolveTokens(d, { today: new Date().toLocaleDateString('en-CA'), me: session?.user?.id ?? null }) : d) })); if (type) setRtype(type); setPrefilled(new Set()); setDefaultFill(null); setDirty(true); }}
+          onApplyDefault={(d, type, meta) => {
+            const known = new Set(rawDef.fields.map((f) => f.code));
+            const ignored = Object.keys(d).filter((k) => !known.has(k));
+            if (ignored.length) console.debug('field default: ignored values for removed fields', ignored);
+            const fill = dd.template_tokens ? resolveTokens(d, { today: new Date().toLocaleDateString('en-CA'), me: session?.user?.id ?? null }) : d;
+            setData((x) => { const f: Data = {}; for (const [k, v] of Object.entries(fill)) if (known.has(k) && (x[k] === undefined || x[k] === '' || x[k] === null)) f[k] = v; return { ...x, ...f }; });
+            if (type && !rtype) setRtype(type);
+            setPrefilled((p) => { const n = new Set(p); Object.keys(fill).forEach((k) => { if (known.has(k)) n.add(k); }); return n; });
+            setDefaultFill((prevFill) => {
+              const values: Data = { ...(prevFill?.values ?? {}) };
+              for (const [k, v] of Object.entries(fill)) if (known.has(k)) values[k] = v;
+              return { values, meta };
+            });
+          }} />
+        {!record && clearFillOn && defaultFill && Object.keys(defaultFill.values).length > 0 && (
+          <p className="flex flex-wrap items-center gap-2 text-sm" data-testid="record-clear-fill-row">
+            <button type="button" className="btn px-2 py-1 text-xs" data-testid="record-clear-fill" onClick={clearTheFill}>{t('recTpl.clear_fill')}</button>
+            <span className="text-xs text-mute">{t('recTpl.clear_fill_hint')}</span>
+          </p>
+        )}
         {derivedNow.length > 0 && <p className="text-xs text-mute" data-testid="derived-note">{t('ui.dd_suggested', { fields: derivedNow.map((c) => rawDef.fields.find((f) => f.code === c)?.label_en ?? c).join(', ') })}</p>}
         <form onSubmit={(e) => e.preventDefault()} className="space-y-5" noValidate>
           {def.site_scoped && (
