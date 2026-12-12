@@ -170,6 +170,17 @@ BEGIN
       errs := errs || jsonb_build_object('path', '/certified_sources', 'code', 'invalid', 'message', 'Certified sources are src_<register> or pmo_<family>.');
     END IF;
   END IF;
+  -- ISO-DEEP-E-PROB-01: admin-addable catalogue entries, disabled by default.
+  IF p_cfg ? 'catalogue_entries' THEN
+    IF jsonb_typeof(p_cfg -> 'catalogue_entries') <> 'array' OR jsonb_array_length(p_cfg -> 'catalogue_entries') > 100 THEN
+      errs := errs || jsonb_build_object('path', '/catalogue_entries', 'code', 'invalid', 'message', 'At most 100 catalogue entries.');
+    ELSIF EXISTS (SELECT 1 FROM jsonb_array_elements(p_cfg -> 'catalogue_entries') e
+                  WHERE coalesce(e ->> 'report_key', '') !~ '^[a-z][a-z0-9_]{1,60}$'
+                     OR coalesce(e ->> 'source', '') !~ '^src_[a-z0-9_]{1,60}$'
+                     OR coalesce(btrim(e ->> 'label_en'), '') = '' OR coalesce(btrim(e ->> 'label_ar'), '') = '') THEN
+      errs := errs || jsonb_build_object('path', '/catalogue_entries', 'code', 'invalid', 'message', 'Each entry needs report_key, source src_<register>, label_en and label_ar.');
+    END IF;
+  END IF;
   RETURN errs;
 END $$;
 
