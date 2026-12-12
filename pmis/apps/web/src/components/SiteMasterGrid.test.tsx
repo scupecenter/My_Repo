@@ -322,6 +322,19 @@ describe("Site Master grid", () => {
       expect(onEditCell).toHaveBeenCalledTimes(2);
     });
 
+    it("R3-4: writes nothing when a paste or fill down is bigger than the pastemax cap", () => {
+      const onEditCell = vi.fn();
+      renderApp(<SiteMasterGrid menu={cw} rows={rrows} rangeEdit maxPasteCells={2} onEditCell={onEditCell} />);
+      fireEvent.mouseDown(cell("S-A", 3), { button: 0 });
+      fireEvent.paste(screen.getByTestId("site-master-grid-scroll"), clip("1\tx\r\n2\ty\r\n"));
+      expect(onEditCell).not.toHaveBeenCalled();
+      expect(screen.getByTestId("site-master-grid-range-note").textContent).toContain("More than 2 cells");
+      fireEvent.mouseDown(cell("S-A", 3), { button: 0 });
+      fireEvent.mouseDown(cell("S-C", 3), { button: 0, shiftKey: true });
+      fireEvent.paste(screen.getByTestId("site-master-grid-scroll"), clip("7"));
+      expect(onEditCell).not.toHaveBeenCalled();
+    });
+
     it("does nothing when the option is off", () => {
       const onEditCell = vi.fn();
       renderApp(<SiteMasterGrid menu={cw} rows={rrows} onEditCell={onEditCell} />);

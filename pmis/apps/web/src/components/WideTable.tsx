@@ -1,5 +1,5 @@
 import { Pencil } from 'lucide-react';
-import { useState, type ReactNode } from 'react';
+import { useState, type ClipboardEvent, type KeyboardEvent as RKeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { errText } from '@/components/FormDialog';
@@ -11,6 +11,10 @@ import { loadPref, savePref } from '@/lib/localPref';
 import { useExtra } from '@/lib/uiExtras';
 import type { Display } from '@/lib/tablePrefs';
 import { DateInput } from '@/components/DateInput';
+import { applicable, norm, parseClipboard, planFillDown, planPaste, toClipboard, type PasteItem, type Pos, type Range } from '@/lib/tablePaste';
+
+/** E4: most cells one paste or fill may write (a screen can pass its own; the preview shows the count before anything is saved). */
+export const WIDE_PASTE_MAX = 500;
 
 /** The editor of one cell of the wide table. */
 export type WideInput = 'date' | 'number' | 'list' | 'text' | 'boolean';
@@ -54,7 +58,7 @@ export interface WideCell {
   text: string;
   /** what to draw instead of the plain text (a chip); `text` stays the value of the empty check */
   node?: ReactNode;
-  edit?: { input: WideInput; initial: string; options?: { value: string; label: string }[]; hint?: string } | null;
+  edit?: { input: WideInput; initial: string; options?: { value: string; label: string }[]; hint?: string; /** FR-16: the screen's rule for a pasted or filled value; the reason text, or null when it passes */ check?: (value: string | number | boolean) => string | null } | null;
   reason?: string;
   target?: boolean;
 }
@@ -69,15 +73,17 @@ const FROZEN = [{ id: 'num', px: NUM_W, pinned: true }, { id: 'site', px: ID_W, 
 /**
  * The shared wide table (owner request 2026-11-22; generalised for every register and log by W2 of plan 2026-11-23-next-ui-cleanup): one row per
  * record, the columns of the screen left to right, the section and group headers above the column names (adjacent equal headers merge; a column
- * without a group spans the group and name rows). Not a spreadsheet: no cell selection, no fill-down, no range or multi-cell paste. The table and
+ * without a group spans the group and name rows). E4 adds a cell range (click, Shift+click), copy of the range, fill down (Ctrl+D) and paste of a spreadsheet range with a per-cell preview; every written cell still goes through `onSave`. The table and
  * its scroller are LTR in both locales, so the columns read left to right; # and the first column (Site ID) are frozen.
  * Editing: a cell whose adapter gives an `edit` opens a typed inline editor (click or Enter), Save or Esc. One edit changes only that cell, through
  * `onSave`, the screen's existing save path (its rights, locks, version check and errors); a refusal keeps the editor open and says why.
  */
 export function WideTable<R extends WideTableRow>({
   testid, tableTestid, scrollTestid, label, dataMenu, idHeader, idCell, columns, rows, cell, onSave, errorText, depth, display, busy, height, sel,
-  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle, totals,
+  picked, onPick, onPickAll, hasMore, loadingMore, onMore, moreTestid, loaded, filtered, onClear, emptyTestid, emptyTitle, totals, maxPasteCells: maxPasteOverride,
 }: {
+  /** most cells one paste or fill may write; unset = the Display default `pastemax` (Settings > Display), else 500 */
+  maxPasteCells?: number;
   testid: string; tableTestid: string; scrollTestid: string; label: string; dataMenu?: string;
   /** the header of the frozen second column (Site ID) */
   idHeader: string;
@@ -98,8 +104,58 @@ export function WideTable<R extends WideTableRow>({
   totals?: WideTotals<R>;
 }) {
   const { t } = useTranslation();
+  const maxPasteCells = maxPasteOverride ?? display?.pastemax ?? WIDE_PASTE_MAX;
   const [editing, setEditing] = useState<{ row: string; col: string; draft: string; error: string | null; pending: boolean } | null>(null);
   const cols = columns;
+  const [range, setRange] = useState<Range | null>(null);
+  const [preview, setPreview] = useState<{ items: PasteItem[]; kind: 'paste' | 'fill'; saving: boolean; done: number; error: string | null } | null>(null);
+  const inRange = (r: number, c: number) => { if (!range) return false; const n = norm(range); return r >= n.r0 && r <= n.r1 && c >= n.c0 && c <= n.c1; };
+  const cellAt = (r: number, c: number) => {
+    const row = rows[r], col = cols[c];
+    if (!row || !col) return { edit: null, row: '', col: '' };
+    const x = cell(row, col);
+    return { edit: x.edit ?? null, row: row.code, col: col.header };
+  };
+  const textAt = (r: number, c: number) => { const row = rows[r], col = cols[c]; return row && col ? cell(row, col).text : ''; };
+  const rawAt = (r: number, c: number) => { const e = cellAt(r, c).edit; return e ? e.initial : textAt(r, c); };
+  const editable = (t: EventTarget | null) => t instanceof HTMLElement && /^(INPUT|SELECT|TEXTAREA)$/.test(t.tagName);
+  const mark = (r: number, c: number, shift: boolean) => setRange((cur) => (shift && cur ? { a: cur.a, b: { r, c } } : { a: { r, c }, b: { r, c } }));
+  const onPaste = (e: ClipboardEvent) => {
+    if (editable(e.target) || !range || busy) return;
+    const grid = parseClipboard(e.clipboardData.getData('text/plain'));
+    if (!grid.length || (grid.length === 1 && grid[0]!.length === 1 && !grid[0]![0])) return;
+    e.preventDefault();
+    const n = norm(range); const start: Pos = { r: n.r0, c: n.c0 };
+    // one copied value pasted over a bigger selection fills the selection (as spreadsheets do)
+    const fillAll = grid.length === 1 && grid[0]!.length === 1 && (n.r1 > n.r0 || n.c1 > n.c0);
+    const g = fillAll ? Array.from({ length: n.r1 - n.r0 + 1 }, () => Array.from({ length: n.c1 - n.c0 + 1 }, () => grid[0]![0]!)) : grid;
+    setPreview({ items: planPaste(g, start, rows.length, cols.length, cellAt), kind: 'paste', saving: false, done: 0, error: null });
+  };
+  const onCopy = (e: ClipboardEvent) => {
+    if (editable(e.target) || !range) return;
+    const n = norm(range); if (n.r0 === n.r1 && n.c0 === n.c1) return;
+    const g: string[][] = [];
+    for (let r = n.r0; r <= n.r1; r++) g.push(Array.from({ length: n.c1 - n.c0 + 1 }, (_, j) => textAt(r, n.c0 + j)));
+    e.clipboardData.setData('text/plain', toClipboard(g)); e.preventDefault();
+  };
+  const onGridKey = (e: RKeyboardEvent) => {
+    if (editable(e.target) || busy || !range) return;
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd') {
+      e.preventDefault();
+      setPreview({ items: planFillDown(range, rawAt, rows.length, cols.length, cellAt), kind: 'fill', saving: false, done: 0, error: null });
+    }
+  };
+  const confirmPreview = async () => {
+    if (!preview || preview.saving) return;
+    const todo = applicable(preview.items).slice(0, maxPasteCells);
+    setPreview({ ...preview, saving: true, done: 0, error: null });
+    let done = 0;
+    for (const it of todo) {
+      try { await onSave(rows[it.r]!, cols[it.c]!, it.value as string | number | boolean); done += 1; setPreview((p) => (p ? { ...p, done } : p)); }
+      catch (e) { setPreview((p) => (p ? { ...p, saving: false, done, error: `${it.row} / ${it.col}: ${(errorText ?? defaultError)(e)}` } : p)); return; }
+    }
+    setPreview(null);
+  };
   const levels = depth ?? (cols.some((c) => c.mid?.trim()) ? 3 : cols.some((c) => c.top?.trim()) ? 2 : 1);
   // W8 item 2: up to three header rows: the section (row 1), the group (row 2), the column name only (row 3). Adjacent equal headers merge; a
   // column without a group spans rows 2 and 3; a group never crosses two sections.
@@ -155,7 +211,7 @@ export function WideTable<R extends WideTableRow>({
   return (
     <div className="card overflow-hidden" data-testid={testid} {...(display ? displayAttrs(display) : {})}>
       {/* dir=ltr on the scroller too: in the Arabic UI an RTL scroller would open the LTR table at its right end (the last columns) */}
-      <div dir="ltr" className="overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: height }} data-testid={scrollTestid} tabIndex={0} aria-label={label}>
+      <div dir="ltr" className="overflow-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" style={{ maxHeight: height }} data-testid={scrollTestid} tabIndex={0} aria-label={label} onPaste={onPaste} onCopy={onCopy} onKeyDown={onGridKey}>
         <div dir="ltr" role="table" aria-label={label} aria-colcount={cols.length + 2} className="text-sm" style={{ minWidth: width }} data-menu={dataMenu} data-depth={levels} data-testid={tableTestid}>
           <div role="rowgroup" className="sticky top-0 z-sticky-hi grid" style={{ gridTemplateColumns: template, gridTemplateRows: `repeat(${levels}, ${HEAD}px)` }}>
             <div role="row" style={{ display: 'contents' }}>
@@ -190,12 +246,12 @@ export function WideTable<R extends WideTableRow>({
                 <div role="row" key={r.id} style={{ gridTemplateColumns: template }} data-testid={`wide-row-${k}`} data-selected={cur || undefined} className={`grid hover:bg-hover ${bg}`}>
                   <div role="cell" className={`border-b border-e border-line px-2 text-center text-mute ${bg}`} style={stick('num', 20)}><span className="flex items-center justify-center gap-1"><input type="checkbox" className="h-4 w-4" aria-label={t('table.select_row', { code: r.code })} data-testid={`wide-select-${k}`} checked={picked.has(k)} onChange={() => onPick(k)} /><span data-wide-row-no={n}>{n}</span></span></div>
                   <div role="cell" className={`border-b border-e border-line px-2 ${bg}`} style={stick('site', 20)}><span className="flex items-center gap-1"><b className="mono">{r.code}</b>{idCell?.(r)}</span></div>
-                  {cols.map((c) => {
+                  {cols.map((c, ci) => {
                     const x = cell(r, c);
                     const shown = x.node && x.text ? x.node : <span className={x.text ? '' : 'text-mute'}>{noMarks(x.text) || t('sites.wide_not_entered')}</span>;
                     const isEditing = !!x.edit && editing?.row === r.id && editing.col === c.key;
                     return (
-                      <div role="cell" key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} title={x.reason ?? (x.text || undefined)} className={`min-w-0 ${isEditing ? 'overflow-visible' : 'overflow-hidden text-ellipsis'} border-b border-e border-line px-2 ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
+                      <div role="cell" key={c.key} data-col={c.key} data-editable={x.edit ? 'true' : undefined} data-range={inRange(i, ci) || undefined} onMouseDown={(e) => mark(i, ci, e.shiftKey)} title={x.reason ?? (x.text || undefined)} className={`min-w-0 ${isEditing ? 'overflow-visible' : 'overflow-hidden text-ellipsis'} border-b border-e border-line px-2 ${inRange(i, ci) ? 'bg-accentSoft' : ''} ${rowPad(display?.density ?? 'comfortable')} ${display?.wrap ? 'max-w-72 whitespace-normal' : 'whitespace-nowrap'}`} data-testid={x.target ? `wide-cell-${k}-${c.key}` : undefined}>
                         {isEditing && x.edit && editing ? (
                           <span className="flex flex-col gap-0.5">
                           <span className="flex items-center gap-1">
@@ -256,6 +312,31 @@ export function WideTable<R extends WideTableRow>({
         </div>
         {loaded && !rows.length && (filtered ? <NoResults testid={emptyTestid} onClear={onClear} /> : <EmptyState testid={emptyTestid} title={emptyTitle} />)}
       </div>
+      {preview && (() => {
+        const ok = applicable(preview.items); const bad = preview.items.filter((x) => !x.ok); const over = ok.length > maxPasteCells;
+        return (
+          <div role="dialog" aria-modal="true" aria-label={t('tablePaste.title')} className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" data-testid="wide-paste-preview">
+            <div className="card max-h-[80vh] w-[36rem] max-w-[95vw] overflow-auto p-4">
+              <h2 className="mb-2 font-semibold">{t(preview.kind === 'fill' ? 'tablePaste.title_fill' : 'tablePaste.title')}</h2>
+              <p className="mb-2 text-sm" data-testid="wide-paste-summary">{t('tablePaste.summary', { ok: ok.length, bad: bad.length, same: preview.items.filter((x) => x.same).length })}</p>
+              {over && <p role="alert" className="mb-2 text-sm text-red-600" data-testid="wide-paste-over">{t('tablePaste.too_many', { max: maxPasteCells })}</p>}
+              <div role="table" aria-label={t('tablePaste.title')} className="mb-2 w-full text-xs"><div role="rowgroup">
+                {preview.items.filter((x) => !x.same).slice(0, 200).map((x) => (
+                  <div role="row" key={`${x.r}:${x.c}`} className="flex gap-2" data-testid={`wide-paste-item-${x.row}-${cols[x.c]?.key}`} data-ok={x.ok}>
+                    <div role="cell" className="mono">{x.row}</div><div role="cell">{x.col}</div><div role="cell" className="text-mute">{x.before || '-'}</div><div role="cell">{x.raw}</div>
+                    <div role="cell" className={x.ok ? 'text-green-700' : 'text-red-600'}>{x.ok ? t('tablePaste.ok') : x.error === 'rule' ? (x.reason ?? t('tablePaste.err_rule')) : t(`tablePaste.err_${x.error}`)}</div>
+                  </div>
+                ))}
+              </div></div>
+              {preview.error && <p role="alert" className="mb-2 text-sm text-red-600" data-testid="wide-paste-error">{preview.error}</p>}
+              <div className="flex justify-end gap-2">
+                <button type="button" className="btn" disabled={preview.saving} data-testid="wide-paste-cancel" onClick={() => setPreview(null)}>{t('common.cancel')}</button>
+                <button type="button" className="btn btn-primary" disabled={preview.saving || !ok.length || over} data-testid="wide-paste-apply" onClick={() => void confirmPreview()}>{preview.saving ? t('tablePaste.saving', { done: preview.done, total: ok.length }) : t('tablePaste.apply', { n: ok.length })}</button>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
       {hasMore && <button type="button" className="btn m-2" data-testid={moreTestid} disabled={loadingMore} onClick={onMore}>{t('siteMaster.more')}</button>}
     </div>
   );

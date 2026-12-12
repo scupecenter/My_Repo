@@ -26008,6 +26008,8 @@ export interface components {
             select_all_max?: number;
             /** @description 0.15.832 (0832). Range copy, paste and fill-down on the Site Master grid. Optional in a PUT (an older client that does not send it keeps working); the GET always returns it (default true). */
             rangeedit?: boolean;
+            /** @description 0.15.3810 (3810). The most cells one paste or fill-down may write, a whole number from 10 to 5000. Optional in a PUT; the GET always returns it (default 500). */
+            pastemax?: number;
         };
         TableDisplaySetting: {
             defaults: components["schemas"]["TableDisplay"];

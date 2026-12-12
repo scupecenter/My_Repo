@@ -8,7 +8,7 @@ import { BoardGrid, type BoardColumn } from '@/components/Board';
 import { CalendarGrid } from '@/components/CalendarGrid';
 import { INLINE_TYPES } from '@/components/GridCellEditor';
 import { Holders } from '@/components/HolderChip';
-import { fieldLabel, showValue } from '@/components/RegisterFields';
+import { fieldLabel, issueText, showValue } from '@/components/RegisterFields';
 import { STATE_TONE } from '@/components/RegisterDrawer';
 import { SiteMap } from '@/components/SiteMap';
 import { ChartView, type ChartKind } from '@/components/ChartView';
@@ -19,7 +19,8 @@ import { fmtDate } from '@/lib/time';
 import { StateChip, StatusChip } from '@/components/TableKit';
 import { EmptyState } from '@/components/States';
 import { WideTable, type WideCell, type WideColumn, type WideInput, type WideTableRow } from '@/components/WideTable';
-import { isHidden, sectionIdOf, typeHides } from '@/lib/registerForms';
+import { isHidden, sectionIdOf, typeHides, validateRecord } from '@/lib/registerForms';
+import { tripoliToday } from '@/lib/today';
 import { measureBreakdown } from '@/lib/viewAnalytics';
 import { buildPivot, cellKey, PIVOT_NONE, type PivotAxisValue } from '@/lib/pivot';
 import { GroupSummary, type SummarySegment } from '@/components/GroupSummary';
@@ -150,7 +151,9 @@ export function RegisterWide({ pending, def, records, admin, regionName, onOpen,
       : !input ? t('regviews.why_in_record') : undefined;
     if (reason || !input) return { text, reason, target: true };
     const initial = v === undefined || v === null ? '' : String(v);
-    return { text, ...(wait ? { node: <span data-testid={`wide-pending-${r.id}-${f.code}`}>{text}<span className="chip ms-1 bg-waitBg text-waitInk">{t('batchedit.pending_chip')}</span></span> } : {}), target: true, edit: { input, initial, options: (f.options ?? []).map((o) => ({ value: o.value, label: (lang === 'ar' && o.label_ar) || o.label_en })) } };
+    return { text, ...(wait ? { node: <span data-testid={`wide-pending-${r.id}-${f.code}`}>{text}<span className="chip ms-1 bg-waitBg text-waitInk">{t('batchedit.pending_chip')}</span></span> } : {}), target: true, edit: { input, initial, options: (f.options ?? []).map((o) => ({ value: o.value, label: (lang === 'ar' && o.label_ar) || o.label_en })),
+      // FR-16: a pasted or filled value meets the same register rules as the form (required, date range, not in the future, list, order of dates); the server repeats them
+      check: (nv) => { const iss = validateRecord(def, { ...r.data, [f.code]: nv }, r.site_id ?? null, tripoliToday())[f.code]; return iss ? issueText(t, fieldLabel(f, lang), iss) : null; } } };
   };
   const rows: WRow[] = records.map((r, i) => ({ id: r.id, key: r.id, code: r.site_code ?? '-', rowNo: i + 1, rec: r }));
   return (

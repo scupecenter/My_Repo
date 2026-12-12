@@ -35,13 +35,13 @@ afterAll(async () => {
 const etag = (res: { headers: Record<string, unknown> }): string => String(res.headers.etag);
 const codes = (res: { body: any }): string[] => (res.body.errors ?? []).map((e: { path: string; code: string }) => `${e.path}:${e.code}`).sort();
 const put = (who: Actor, body: unknown, tag?: string) => who.api.call('put', '/settings/table-display', body, tag === undefined ? {} : { 'If-Match': tag });
-const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false, groupbar: false, rangeedit: false, select_all_max: 2000 };
+const GOOD = { size: 'lg', align: 'center', density: 'normal', wrap: true, zebra: false, groupbar: false, rangeedit: false, select_all_max: 2000, pastemax: 800 };
 
 describe('W8: Settings > Display (table display defaults)', () => {
   it('every signed-in user reads the defaults (the seed before any save) with an ETag', async () => {
     const res = await plain.api.call('get', '/settings/table-display');
     expect(res.status).toBe(200);
-    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'rangeedit', 'select_all_max', 'size', 'wrap', 'zebra']);
+    expect(Object.keys(res.body.defaults).sort()).toEqual(['align', 'density', 'groupbar', 'pastemax', 'rangeedit', 'select_all_max', 'size', 'wrap', 'zebra']);
     expect(etag(res)).toBe(`"${res.body.version}"`);
   });
 
@@ -87,6 +87,23 @@ describe('W8: Settings > Display (table display defaults)', () => {
     expect(off.body.defaults.rangeedit).toBe(false);
     const back = await put(admin, { defaults: { ...base, rangeedit: true }, reason: 'Back to the default' }, etag(off));
     expect(back.status).toBe(200);
+  });
+
+  it('E4: pastemax is optional in a PUT (an older client), reads as 500 when missing, and must be a whole number from 10 to 5000', async () => {
+    const cur = await admin.api.call('get', '/settings/table-display');
+    expect(cur.body.defaults.pastemax).toBe(500);
+    const base = { size: 'md', align: 'start', density: 'comfortable', wrap: false, zebra: true, groupbar: true, rangeedit: true };
+    for (const bad of [9, 5001, 12.5, '500']) {
+      const r = await put(admin, { defaults: { ...base, pastemax: bad }, reason: 'Bad value' }, etag(cur));
+      expect(r.status).toBe(422);
+      expect(codes(r)).toEqual(['/defaults/pastemax:invalid']);
+    }
+    const set = await put(admin, { defaults: { ...base, pastemax: 1200 }, reason: 'Larger paste cap' }, etag(cur));
+    expect(set.status).toBe(200);
+    expect(set.body.defaults.pastemax).toBe(1200);
+    const old = await put(admin, { defaults: base, reason: 'Older client without pastemax' }, etag(set));
+    expect(old.status).toBe(200);
+    expect(old.body.defaults.pastemax).toBe(500);
   });
 
   it('Item 9: groupbar is optional in a PUT (an older client), reads as on when missing, and must be true or false', async () => {
