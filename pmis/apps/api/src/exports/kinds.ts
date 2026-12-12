@@ -69,7 +69,7 @@ export function doorKindOf(scope: { kind?: string; export_kind?: string | null; 
     case 'security_export':
       return 'security_log';
     case 'pmo_export':
-      return scope?.pmo_kind === 'bulk' ? 'pmo_bulk' : 'pmo_site_package';
+      return scope?.pmo_kind === 'bulk' || scope?.export_kind === 'bulk' ? 'pmo_bulk' : 'pmo_site_package';
     default:
       return 'unknown';
   }
