@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.10423 (2026-12-12, C3-8): PMO register templates — starter rows for the PMO registers (migration 10423, mirror `db/sql/10423_pmo_register_templates.sql`). Additive. New table `pmo_register_templates` with a shipped default per register (a standard risk starter of 4 rows, a standard lessons starter of 3 rows; both enabled for every PMO type); new paths `GET /pmo-register-templates?register_key=` (the templates of one register with `current_pmo_type` and `enabled_for_current_type` per template; the current type is read from the global `pmo.type` setting, default `controlling`), `POST /pmo-register-templates` (admin: a custom template of 1 to 20 starter rows; every row is validated against the register's active fields), `PATCH /pmo-register-templates/{id}` (admin, If-Match), `POST /pmo-register-templates/{id}/default` (admin: the organisation default for the register, one per register), `POST /pmo-register-templates/{id}/archive` (admin; a shipped template or the default cannot be hidden) and `POST /pmo-register-templates/{id}/apply` (needs `create` on the register: one record per starter row through the normal create path, one bulk-operation row of kind `template_apply`; a row that fails is reported and the rest still land; a site-scoped register needs a site; a template not enabled for the current PMO type answers 422). A template only creates records through the normal create path, so every right, field rule and value check applies. No seed rows ship for benefits, contracts or decisions: those registers do not exist yet, so their fields cannot be validated; an admin creates their templates the moment they land.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
     - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
@@ -27614,6 +27615,136 @@ paths:
               schema: {$ref: '#/components/schemas/RecordTemplate'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+  /pmo-register-templates:
+    get:
+      tags: [pmo-register-templates]
+      operationId: listPmoRegisterTemplates
+      summary: The templates of one register (0.15.10423)
+      parameters:
+        - {name: register_key, in: query, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}}
+      responses:
+        '200':
+          description: Active templates, the default first, with the current PMO type.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplateList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [pmo-register-templates]
+      operationId: savePmoRegisterTemplate
+      summary: Save a custom template of starter rows (0.15.10423)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateInput'}
+      responses:
+        '201':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-register-templates/{id}:
+    patch:
+      tags: [pmo-register-templates]
+      operationId: updatePmoRegisterTemplate
+      summary: Edit a template (0.15.10423)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateUpdateInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo-register-templates/{id}/default:
+    post:
+      tags: [pmo-register-templates]
+      operationId: setPmoRegisterTemplateDefault
+      summary: Make a template the default of its register (0.15.10423)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateReasonInput'}
+      responses:
+        '200':
+          description: The template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-register-templates/{id}/archive:
+    post:
+      tags: [pmo-register-templates]
+      operationId: archivePmoRegisterTemplate
+      summary: Hide a template (0.15.10423)
+      description: Stays stored, drops out of the list. Never deleted. A shipped template or the default cannot be hidden.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateReasonInput'}
+      responses:
+        '200':
+          description: The hidden template.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplate'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-register-templates/{id}/apply:
+    post:
+      tags: [pmo-register-templates]
+      operationId: applyPmoRegisterTemplate
+      summary: Create the starter rows of a template (0.15.10423)
+      description: One record per starter row through the normal create path; a row that fails is reported and the rest still land.
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRegisterTemplateApplyInput'}
+      responses:
+        '201':
+          description: How many rows were created and how many were refused.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegisterTemplateApplyResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /wiki:
     get:
       tags: [wiki]
@@ -29918,6 +30049,88 @@ components:
         name: {type: string, minLength: 1, maxLength: 60}
         record_type: {type: [string, 'null']}
         data: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}
+    PmoRegisterTemplate:
+      type: object
+      required: [id, register_key, name_en, name_ar, record_type, pmo_types, is_default, is_system, is_active, rows, version, created_at, updated_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        register_key: {type: string}
+        name_en: {type: string, minLength: 1, maxLength: 60}
+        name_ar: {type: [string, 'null']}
+        record_type: {type: [string, 'null']}
+        pmo_types: {type: array, items: {type: string, enum: [supportive, controlling, directive, strategic]}}
+        is_default: {type: boolean}
+        is_system: {type: boolean}
+        is_active: {type: boolean}
+        rows: {type: array, minItems: 1, maxItems: 20, items: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}}
+        enabled_for_current_type: {type: boolean}
+        version: {type: integer}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    PmoRegisterTemplateInput:
+      type: object
+      required: [register_key, name_en, rows, reason]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, pattern: '^[a-z][a-z0-9_-]{0,80}$'}
+        name_en: {type: string, minLength: 1, maxLength: 60}
+        name_ar: {type: string, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        pmo_types: {type: array, maxItems: 4, items: {type: string, enum: [supportive, controlling, directive, strategic]}}
+        rows: {type: array, minItems: 1, maxItems: 20, items: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    PmoRegisterTemplateUpdateInput:
+      type: object
+      required: [name_en, rows, reason]
+      additionalProperties: false
+      properties:
+        name_en: {type: string, minLength: 1, maxLength: 60}
+        name_ar: {type: string, maxLength: 60}
+        record_type: {type: [string, 'null']}
+        pmo_types: {type: array, maxItems: 4, items: {type: string, enum: [supportive, controlling, directive, strategic]}}
+        rows: {type: array, minItems: 1, maxItems: 20, items: {type: object, maxProperties: 200, additionalProperties: {$ref: '#/components/schemas/RecordTemplateValue'}}}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    PmoRegisterTemplateReasonInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    PmoRegisterTemplateList:
+      type: object
+      required: [register_key, current_pmo_type, items]
+      additionalProperties: false
+      properties:
+        register_key: {type: string}
+        current_pmo_type: {type: string, enum: [supportive, controlling, directive, strategic]}
+        items: {type: array, items: {$ref: '#/components/schemas/PmoRegisterTemplate'}}
+    PmoRegisterTemplateApplyInput:
+      type: object
+      required: []
+      additionalProperties: false
+      properties:
+        site_id: {type: string, format: uuid}
+    PmoRegisterTemplateApplyResult:
+      type: object
+      required: [template_id, register_key, created, rejected, created_ids, rejected_rows, bulk_action_id]
+      additionalProperties: false
+      properties:
+        template_id: {type: string, format: uuid}
+        register_key: {type: string}
+        created: {type: integer}
+        rejected: {type: integer}
+        created_ids: {type: array, items: {type: string, format: uuid}}
+        rejected_rows:
+          type: array
+          items:
+            type: object
+            required: [index, reason]
+            additionalProperties: false
+            properties:
+              index: {type: integer}
+              reason: {type: string}
+        bulk_action_id: {type: string, format: uuid}
     WikiBlock:
       type: object
       description: One block of the shared rich-doc editor (headings, paragraph, quote, list, checklist).
