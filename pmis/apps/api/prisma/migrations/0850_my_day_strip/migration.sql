@@ -3,7 +3,7 @@
 --   my_day {enabled, change_days} - show the strip, and how far back "followed sites changed" reaches (days).
 -- ui_features_seed() and ui_features_validate(jsonb) are patched IN PLACE and idempotently (never rebuilt from an old base),
 -- so every section added by other migrations stays. No table, no permission change.
--- Mirror: db/sql/849_my_day_strip.sql (kept byte-identical).
+-- Mirror: db/sql/850_my_day_strip.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 

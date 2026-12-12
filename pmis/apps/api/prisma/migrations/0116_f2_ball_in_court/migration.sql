@@ -1,5 +1,5 @@
 -- 0116_f2_ball_in_court (F2 of the 2026-11-14 features plan; contract 0.15.30, CHANGELOG 153): who holds the ball and since when, the SLA overrun
--- in working days and the stale update flag. Mirror: db/sql/113_f2_ball_in_court.sql (kept identical).
+-- in working days and the stale update flag. Mirror: db/sql/115_f2_ball_in_court.sql (kept identical).
 --
 -- Read only: nothing here changes a state, a holder, a date or an SLA. The API reads the existing columns (level_opened_at, sla_*), the calendar
 -- functions of 0017 (cal_workdays_between, weekend Friday and Saturday plus the holidays table) and cal_local_date of 0113. Two doors are added:

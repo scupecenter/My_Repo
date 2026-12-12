@@ -1,5 +1,5 @@
 -- 0531_custom_registers: admin-defined custom registers without code (item 11).
--- Mirror: db/sql/530_custom_registers.sql (kept byte-identical).
+-- Mirror: db/sql/591_custom_registers.sql (kept byte-identical).
 --
 -- A custom register is a row of register_definitions with is_custom = true, its fields in register_fields, and its records in register_records, run by the
 -- generic reg_* functions of 0019 (the pattern of Dismantle, Lessons Learned and Invoices). No table and no endpoint per register, no typed projection,

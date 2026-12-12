@@ -1,5 +1,5 @@
 -- 0254_column_defaults: a default value per register column (item 10 of the 2026-11-26 final review), set in Settings > Register columns.
--- Mirror: db/sql/190_column_defaults.sql (kept identical to prisma/migrations/0254_column_defaults/migration.sql).
+-- Mirror: db/sql/253_column_defaults.sql (kept identical to prisma/migrations/0254_column_defaults/migration.sql).
 --
 --   Additive. register_fields gets default_value (jsonb, NULL = no default). The register form prefills it on a NEW record and shows it as prefilled; it is
 --   a convenience of the screen only: the server never fills it in by itself (a template import, an API call or a record saved without the column stay as sent).

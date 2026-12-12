@@ -1,5 +1,5 @@
 -- 0251_goals_targets: goals (targets) with automatic progress. Contract 0.15.150.
--- Mirror: db/sql/250_goals_targets.sql (kept identical to prisma/migrations/0251_goals_targets/migration.sql).
+-- Mirror: db/sql/259_goals_targets.sql (kept identical to prisma/migrations/0260_goals_targets/migration.sql).
 --
 --   A goal says: "N sites reach milestone task X in region R during this month / quarter / year". The progress is never typed: it is counted from the approved
 --   milestone tasks (the same rule as the On-Air counter: an approved task with an actual date in the period, active, not cancelled sites, distinct sites).

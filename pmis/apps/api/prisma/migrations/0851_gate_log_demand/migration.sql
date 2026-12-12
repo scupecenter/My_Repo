@@ -3,7 +3,7 @@
 --   with the vehicle, the driver and a note. Written only by wh_gate_log_add (the warehouse create grant in the movement's region,
 --   audited); read under the same region rule as wh_movements. The demand forecast (GET /warehouse/demand) is computed from the
 --   existing wh_site_need_lines() over the sites with planned tasks, so it needs no table.
--- Mirror: db/sql/850_gate_log_demand.sql (kept byte-identical).
+-- Mirror: db/sql/851_gate_log_demand.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
