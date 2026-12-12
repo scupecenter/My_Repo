@@ -24,6 +24,8 @@ export const MODULES: ModuleDef[] = [
   { key: 'library', name_en: 'Library', screens: [{ key: 'library.forms', name_en: 'Forms (Documents: generate)' }, { key: 'library.archive', name_en: 'Archive' }, { key: 'library.wiki', name_en: 'Wiki' }, { key: 'library.docs', name_en: 'Collaborative docs' }], actions: ['view', 'create'] },
   { key: 'approvals', name_en: 'Approvals', actions: ['view', 'approve', 'view_audit'] },
   { key: 'my_work', name_en: 'My Work', actions: ['view'] },
+  // 0.15.9416 (M4): attendance.read lets a person read the daily report and the payroll figures of the regions of the grant (approved by the owner 2026-12-02). Deciding and adjusting stay admin.settings.
+  { key: 'attendance', name_en: 'Attendance', actions: ['view'] },
   // 0.15.1452 (ENG-12): time.view lets a person see the submitted timesheets of the regions of the grant (approving still needs approvals.approve)
   { key: 'time', name_en: 'Time tracking', actions: ['view'] },
   // 0149 (W7): My Work > Daily Plan; who edits and who locks is the Matrix row daily_plan (L1, L2), the unlock is the override overrides.unlock
