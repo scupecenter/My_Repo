@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
 import { useMe } from '@/api/hooks';
+import { useFixedListCodes } from '@/api/lists';
 import { useRegisterRecord, useUpdateRecord } from '@/api/registers';
 import { useRegions } from '@/api/sites';
 import type { StockLevel, StockMovement, WarehouseItem } from '@/api/types';
@@ -333,7 +334,8 @@ function ReverseMovement({ m, onClose }: { m: StockMovement; onClose: () => void
 }
 
 type ExitKind = QuarantineExitBody['exit_kind'];
-const EXIT_KINDS: ExitKind[] = ['repaired', 'written_off', 'returned_to_supplier'];
+// B2 (1418): the exit kinds come from the fixed-code list WhQuarantineExitKind (Settings > Registers > Lists); this row is the fallback until it loads.
+const EXIT_KINDS_FALLBACK: ExitKind[] = ['repaired', 'written_off', 'returned_to_supplier'];
 
 /** Q270 (contract 0.13.1): one Warehouse document that takes quarantined stock out again, with a reason; L2 approves it in the register. */
 function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) {
@@ -341,6 +343,7 @@ function ExitDialog({ row, onClose }: { row: StockLevel; onClose: () => void }) 
   const toast = useToast();
   const save = useQuarantineExit();
   const free = (row.quarantine ?? 0) - (row.quarantine_pending ?? 0);
+  const EXIT_KINDS = useFixedListCodes('WhQuarantineExitKind', EXIT_KINDS_FALLBACK) as ExitKind[];
   const [kind, setKind] = useState<ExitKind>('repaired');
   const [qty, setQty] = useState(String(free));
   const [serials, setSerials] = useState('');

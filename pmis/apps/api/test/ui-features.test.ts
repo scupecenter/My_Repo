@@ -208,6 +208,20 @@ describe('Settings > Screens > Interface (ui.features)', () => {
     }
   });
 
+  it('the fixed lists WhSupplierReturnStatus and WhQuarantineExitKind (1418, audit B2): seeded, critical, and their codes cannot be added, removed or deactivated', async () => {
+    for (const [code, n] of [['WhSupplierReturnStatus', 5], ['WhQuarantineExitKind', 3]] as const) {
+      const r = await db.query('SELECT count(*)::int AS n FROM list_values WHERE catalogue_code = $1 AND is_active', [code]);
+      expect(r.rows[0].n).toBe(n);
+      const c = await db.query('SELECT critical FROM list_catalogues WHERE code = $1', [code]);
+      expect(c.rows[0].critical).toBe(true);
+      await db.query('SET ROLE pmis_app');
+      await expect(db.query('DELETE FROM list_values WHERE catalogue_code = $1', [code])).rejects.toThrow();
+      await expect(db.query("INSERT INTO list_values (catalogue_code, code, label_en) VALUES ($1, 'Zzz', 'Zzz')", [code])).rejects.toThrow();
+      await expect(db.query('UPDATE list_values SET is_active = false WHERE catalogue_code = $1', [code])).rejects.toThrow();
+      await db.query('RESET ROLE');
+    }
+  });
+
   it('the setting cannot be written around its door (the app role changes nothing; the guard trigger refuses)', async () => {
     const before = (await db.query("SELECT value FROM settings WHERE key = 'ui.features'")).rows[0]?.value;
     try { await db.query("SET ROLE sham_app; UPDATE settings SET value = '{}' WHERE key = 'ui.features'"); } catch { /* refused */ }

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
+import { useFixedListCodes } from '@/api/lists';
 import { useStock, useWhItems } from '@/api/warehouse';
 import { useCreateRma, useRmaSuppliers, fetchRmaPrefill, useReorderLimits, useRmaList, useSaveReorderLimit, useSetRmaStatus, type Rma } from '@/api/warehouseLogistics';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -78,10 +79,13 @@ export function ReorderLimits() {
 }
 
 const NEXT: Record<string, Array<'replaced' | 'credited' | 'rejected' | 'closed'>> = { sent: ['replaced', 'credited', 'rejected'], replaced: ['closed'], credited: ['closed'], rejected: ['closed'] };
+// B2 (1418): the return statuses come from the fixed-code list WhSupplierReturnStatus (Settings > Registers > Lists); this row is the fallback until it loads. The NEXT map is the state machine itself (0412), not a label list.
+const RMA_STATUSES_FALLBACK = ['sent', 'replaced', 'credited', 'rejected', 'closed'];
 
 /** Warehouse > Supplier returns (RMA, contract 0.15.342): what the supplier did with the items sent back from quarantine. Tracking only; the stock moves through the quarantine exit. */
 export function SupplierReturns() {
   const { t } = useTranslation();
+  const RMA_STATUSES = useFixedListCodes('WhSupplierReturnStatus', RMA_STATUSES_FALLBACK);
   const toast = useToast();
   const me = useMe(true).data;
   const can = isAdmin(me) || hasGrant(me, 'create');
@@ -108,7 +112,7 @@ export function SupplierReturns() {
       <div className="mb-3 flex flex-wrap items-center gap-3">
         <select className="input w-auto" aria-label={t('wh.status')} data-testid="wh-rma-filter" value={status} onChange={(e) => setStatus(e.target.value)}>
           <option value="">{t('wh.rma_all')}</option>
-          {['sent', 'replaced', 'credited', 'rejected', 'closed'].map((s) => <option key={s} value={s}>{t(`wh.rma_${s}`)}</option>)}
+          {RMA_STATUSES.map((s) => <option key={s} value={s}>{t(`wh.rma_${s}`)}</option>)}
         </select>
         {can && <button className="btn btn-primary ms-auto" data-testid="wh-rma-new" onClick={() => { setF({ item_id: '', qty: '', supplier: '', party: '', movement: '' }); setErr(null); setAdd(true); }}>{t('wh.rma_new')}</button>}
       </div>
