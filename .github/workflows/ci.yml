@@ -297,7 +297,7 @@ jobs:
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh
+        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/migration-checksums.sh tools/install/verify-migration-checksums.sh tools/install/test-migration-checksums.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
@@ -307,9 +307,13 @@ jobs:
         working-directory: pmis
         run: tools/install/test-rollback.sh
 
+      - name: Migration checksums (installer, fixture)
+        working-directory: pmis
+        run: bash tools/install/test-migration-checksums.sh
+
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
+        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/migration-checksums.sh tools/install/verify-migration-checksums.sh tools/install/test-migration-checksums.sh
 
       - name: Neutral names in live docs
         working-directory: pmis
