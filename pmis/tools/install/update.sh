@@ -62,6 +62,22 @@ repair_storage_owner() {
 }
 repair_storage_owner
 
+# Protection item 3: re-apply narrower permissions on every update, even if the installer
+# below stops early. Secrets 600/640 now; the installer re-applies code-tree modes
+# (root-owned, service read+execute only), writable-only data/log/upload dirs and the
+# systemd hardening, then verifies them. Idempotent. إعادة تطبيق الصلاحيات الضيقة مع كل تحديث.
+if [[ -r "$REPO/pmis/tools/install/lib-permissions.sh" ]]; then
+  # shellcheck source=lib-permissions.sh
+  source "$REPO/pmis/tools/install/lib-permissions.sh"
+  sham_harden_dir /etc/sham 750 root sham
+  sham_harden_secret_file /etc/sham/sham.env 640 root sham
+  sham_harden_secret_file /etc/sham/install.conf 600 root root
+  sham_harden_secret_file /etc/sham/backup.env 640 root sham
+  sham_harden_secret_file /etc/sham/restic.password 640 root sham
+  sham_harden_secret_file /etc/sham/minio.env 640 root sham-minio
+  echo "==> permissions: config/secrets re-applied (600/640); code and systemd verified by the installer below"
+fi
+
 # The installer may have changed in this pull: run the new copy.
 # install-ubuntu.sh runs health-gate.sh after the API restarts and fails when the installation is not healthy.
 exec bash "$REPO/pmis/tools/install/install-ubuntu.sh" --update

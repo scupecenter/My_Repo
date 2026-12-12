@@ -64,9 +64,10 @@ EOF
 chown root:"$SERVICE_USER" "$BACKUP_ENV"
 chmod 640 "$BACKUP_ENV"
 
+install -d -m 700 -o "$SERVICE_USER" -g "$SERVICE_USER" "$STAGING"
 echo "==> Timer: every night at 02:30"
-install -d -m 755 /usr/local/lib/sham
-install -m 755 "$SCRIPT" /usr/local/lib/sham/files-backup.sh   # a copy, so the timer does not depend on the checkout
+install -d -m 750 -o root -g "$SERVICE_USER" /usr/local/lib/sham
+install -m 750 -o root -g "$SERVICE_USER" "$SCRIPT" /usr/local/lib/sham/files-backup.sh   # a copy, so the timer does not depend on the checkout; root-owned, service read+execute only
 cat >/etc/systemd/system/sham-files-backup.service <<EOF
 [Unit]
 Description=Sham PMIS nightly backup of the stored files (restic)
@@ -80,7 +81,27 @@ Group=$SERVICE_USER
 EnvironmentFile=$CONF
 EnvironmentFile=$BACKUP_ENV
 ExecStart=/bin/bash /usr/local/lib/sham/files-backup.sh
+UMask=0027
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
 PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+RemoveIPC=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+ReadOnlyPaths=/usr/local/lib/sham /etc/sham
+ReadWritePaths=-$STAGING -/var/lib/sham
 Nice=10
 IOSchedulingClass=idle
 EOF

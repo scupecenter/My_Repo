@@ -35,6 +35,9 @@ ACME_ROOT=/var/www/letsencrypt
 LE_DIR=${LE_DIR:-/etc/letsencrypt}
 SITE=/etc/nginx/sites-available/sham
 SERVICE_USER=sham
+# Protection item 3 (narrower file permissions): shared helpers, see lib-permissions.sh.
+# shellcheck source=lib-permissions.sh
+source "$SCRIPT_DIR/lib-permissions.sh"
 # Migrations the first installer applied without recording them (used only to adopt an older installation).
 LEGACY_LAST=0009_identity_writes
 
@@ -163,11 +166,11 @@ le_renewal_hook() {
   for f in "$dir/reload-nginx" "$dir/reload-nginx-sham"; do
     if [[ -e $f || -L $f ]]; then
       if [[ $(cat "$f" 2>/dev/null) == "$body" ]]; then
-        chmod 755 "$f"; echo "   Renewal hook already in place: $f"; return 0
+        chmod 700 "$f"; echo "   Renewal hook already in place: $f"; return 0
       fi
       continue
     fi
-    printf '%s\n' "$body" > "$f"; chmod 755 "$f"
+    printf '%s\n' "$body" > "$f"; chmod 700 "$f"
     echo "   Renewal hook installed: $f (nginx is reloaded after each renewal)"
     return 0
   done
@@ -609,13 +612,17 @@ service_dir() {
   runuser -u "$SERVICE_USER" -- test -w "$dir" || die "The service user $SERVICE_USER cannot write $dir. A folder above it is closed to that user; check with: namei -l $dir"
 }
 
-install -d /opt/sham
+# Installed code: owner root, service account read+execute only (750/640), other users
+# nothing. الكود المثبّت ملك root وحساب الخدمة قراءة وتنفيذ فقط.
+sham_harden_dir /opt/sham 750 root "$SERVICE_USER"
 rm -rf "$API_ROOT.new"
-install -d "$API_ROOT.new"
+sham_harden_dir "$API_ROOT.new" 750 root "$SERVICE_USER"
 cp -a dist node_modules package.json prisma "$API_ROOT.new/"
+sham_harden_code_tree "$API_ROOT.new" root "$SERVICE_USER"
 rm -rf "$API_ROOT.old"; [[ -d $API_ROOT ]] && mv "$API_ROOT" "$API_ROOT.old"
+[[ -d $API_ROOT.old ]] && sham_harden_code_tree "$API_ROOT.old" root "$SERVICE_USER"
 mv "$API_ROOT.new" "$API_ROOT"
-chown -R root:root "$API_ROOT"
+sham_verify_not_writable_by "$SERVICE_USER" "$API_ROOT" || die "The service user $SERVICE_USER can write the installed API code in $API_ROOT. Fix the owners/modes (root:$SERVICE_USER, 750/640) and run the installer again."
 cd - >/dev/null
 
 install -d -m 750 -o root -g "$SERVICE_USER" "$CONF_DIR"
@@ -636,6 +643,10 @@ if [[ $STORAGE_MODE == minio ]]; then
   done
   MINIO_BIN=$(command -v minio); MC_BIN=$(command -v mc)
   id -u sham-minio >/dev/null 2>&1 || useradd --system --home-dir "$MINIO_DIR" --shell /usr/sbin/nologin sham-minio
+  # Downloaded binaries: root-owned, execute only for root and the MinIO account.
+  for tool in minio mc; do
+    if [[ -f /usr/local/bin/$tool && ! -L /usr/local/bin/$tool ]]; then chown root:sham-minio "/usr/local/bin/$tool"; chmod 750 "/usr/local/bin/$tool"; fi
+  done
   install -d -m 700 -o sham-minio -g sham-minio "$MINIO_DIR"
   MINIO_ROOT_PASSWORD=${PREV_MINIO_ROOT_PASSWORD:-$(openssl rand -hex 24)}
   umask 077
@@ -660,10 +671,25 @@ EnvironmentFile=$CONF_DIR/minio.env
 ExecStart=$MINIO_BIN server \$MINIO_OPTS \$MINIO_VOLUMES
 Restart=on-failure
 RestartSec=5
+UMask=0027
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+RemoveIPC=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
 ReadWritePaths=$MINIO_DIR
 
 [Install]
@@ -745,7 +771,7 @@ HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-${PREV_HSTS_INCLUDE_SUBDOMAIN
 case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must be on or off (got: $HSTS_INCLUDE_SUBDOMAINS)" ;; esac
 HSTS_VALUE="max-age=31536000"
 [[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
-service_dir "$ANCHOR_DIR" 750
+service_dir "$ANCHOR_DIR" 700
 umask 027
 cat > "$CONF_DIR/sham.env" <<EOF
 # GSDN Workspace settings written by install-ubuntu.sh on $(date -Is). Keep this file private.
@@ -781,7 +807,12 @@ PREV_CSP_MODE='$CSP_MODE'
 PREV_HSTS_INCLUDE_SUBDOMAINS='$HSTS_INCLUDE_SUBDOMAINS'
 EOF
 umask 022
-chown root:"$SERVICE_USER" "$CONF_DIR/sham.env"; chmod 640 "$CONF_DIR/sham.env"; chmod 600 "$CONF_DIR/install.conf"
+# Config/secrets: 640 root:service-group where the service reads them, else 600 root:root.
+sham_harden_secret_file "$CONF_DIR/sham.env" 640 root "$SERVICE_USER"
+sham_harden_secret_file "$CONF_DIR/install.conf" 600 root root
+sham_harden_secret_file "$CONF_DIR/backup.env" 640 root "$SERVICE_USER"
+sham_harden_secret_file "$CONF_DIR/restic.password" 640 root "$SERVICE_USER"
+sham_harden_secret_file "$CONF_DIR/minio.env" 640 root sham-minio
 
 cat > /etc/systemd/system/sham-api.service <<EOF
 [Unit]
@@ -797,10 +828,26 @@ EnvironmentFile=$CONF_DIR/sham.env
 ExecStart=/usr/bin/node $API_ROOT/dist/main.js
 Restart=on-failure
 RestartSec=5
+UMask=0027
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictSUIDSGID=true
+RestrictRealtime=true
+LockPersonality=true
+RemoveIPC=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+SystemCallArchitectures=native
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6 AF_NETLINK
+ReadOnlyPaths=$API_ROOT $CONF_DIR
 ReadWritePaths=-$STORAGE_DIR -$ANCHOR_DIR
 
 [Install]
@@ -861,16 +908,22 @@ else
   rm -f dist/mockServiceWorker.js
   if grep -rlE 'setupWorker|mockServiceWorker' dist >/dev/null 2>&1; then die "The web build contains the mock worker. It was not installed."; fi
 fi
-install -d "$WEB_ROOT"
+# Web code: owner root, nginx worker (www-data) read+execute only; the API service
+# account and other local users get nothing. كود الويب ملك root وnginx قراءة فقط.
+sham_harden_dir "$WEB_ROOT" 750 root www-data
 # previous web app kept next to the new one for rollback.sh
 rm -rf "$WEB_ROOT.old"; cp -a "$WEB_ROOT" "$WEB_ROOT.old"
 rm -rf "${WEB_ROOT:?}"/*
 cp -a dist/. "$WEB_ROOT/"
+sham_harden_code_tree "$WEB_ROOT" root www-data
+[[ -d $WEB_ROOT.old ]] && sham_harden_code_tree "$WEB_ROOT.old" root www-data
+sham_verify_not_writable_by "$SERVICE_USER" "$WEB_ROOT" || die "The service user $SERVICE_USER can write the installed web code in $WEB_ROOT."
 cd - >/dev/null
 
 # ---------------------------------------------------------------- certificate
 say "Preparing the HTTPS certificate"
-install -d "$TLS_DIR" "$ACME_ROOT"
+sham_harden_dir "$TLS_DIR" 750 root root
+sham_harden_dir "$ACME_ROOT" 750 root www-data
 case $TLS_MODE in
   0) CERT_PATH=$PREV_CERT_PATH; KEY_PATH=$PREV_KEY_PATH ;;
   1) # Temporary HTTP server for the ACME challenge, then the real certificate.
@@ -890,15 +943,16 @@ EOF
      KEY_PATH=/etc/letsencrypt/live/$SERVER_NAME/privkey.pem
      install -d /etc/letsencrypt/renewal-hooks/deploy
      printf '#!/bin/sh\nsystemctl reload nginx\n' > /etc/letsencrypt/renewal-hooks/deploy/reload-nginx
-     chmod +x /etc/letsencrypt/renewal-hooks/deploy/reload-nginx ;;
-  2) install -m 644 "$CERT_FILE" "$TLS_DIR/fullchain.pem"
+     chmod 700 /etc/letsencrypt/renewal-hooks/deploy/reload-nginx ;;
+  2) install -m 640 -o root -g root "$CERT_FILE" "$TLS_DIR/fullchain.pem"
      install -m 600 "$KEY_FILE"  "$TLS_DIR/privkey.pem"
      CERT_PATH=$TLS_DIR/fullchain.pem; KEY_PATH=$TLS_DIR/privkey.pem ;;
   3) if (( IS_IP )); then SAN="IP:$SERVER_NAME"; else SAN="DNS:$SERVER_NAME"; fi
      openssl req -x509 -newkey rsa:3072 -sha256 -days 825 -nodes \
        -keyout "$TLS_DIR/privkey.pem" -out "$TLS_DIR/fullchain.pem" \
        -subj "/CN=$SERVER_NAME" -addext "subjectAltName=$SAN" 2>/dev/null
-     chmod 600 "$TLS_DIR/privkey.pem"
+     chown root:root "$TLS_DIR/fullchain.pem" "$TLS_DIR/privkey.pem"
+     chmod 640 "$TLS_DIR/fullchain.pem"; chmod 600 "$TLS_DIR/privkey.pem"
      CERT_PATH=$TLS_DIR/fullchain.pem; KEY_PATH=$TLS_DIR/privkey.pem ;;
   4) CERT_PATH=$LE_DIR/live/$TLS_LE_NAME/fullchain.pem; KEY_PATH=$LE_DIR/live/$TLS_LE_NAME/privkey.pem
      le_renewal_hook ;;
@@ -1094,6 +1148,9 @@ limit_conn_zone \$binary_remote_addr zone=gsdn_conn:10m;
 EOF
 ln -sf "$SITE" /etc/nginx/sites-enabled/sham
 rm -f /etc/nginx/sites-enabled/default
+# nginx config: root only (the master process reads it; workers never do).
+sham_harden_secret_file "$SITE" 640 root root
+sham_harden_secret_file /etc/nginx/conf.d/sham-limits.conf 640 root root
 # nginx before 1.25 does not know "http2 on;": fall back to the old syntax.
 if ! nginx -t 2>/dev/null; then
   sed -i -e '/^  http2 on;$/d' -e "s/listen $HTTPS_PORT ssl;/listen $HTTPS_PORT ssl http2;/" "$SITE"
@@ -1165,6 +1222,21 @@ EOF2
     fi
   fi
 fi
+
+# ---------------------------------------------------------------- permissions verify
+# Protection item 3, verified on every install/update (idempotent re-run): code read-only
+# for the service account, secrets 600/640, writable only data/log/upload dirs.
+say "Verifying file permissions"
+sham_verify_mode /opt/sham 750 root "$SERVICE_USER" || die "Permission check failed for /opt/sham."
+sham_verify_mode "$API_ROOT" 750 root "$SERVICE_USER" || die "Permission check failed for $API_ROOT."
+sham_verify_mode "$WEB_ROOT" 750 root www-data || die "Permission check failed for $WEB_ROOT."
+sham_verify_mode "$CONF_DIR" 750 root "$SERVICE_USER" || die "Permission check failed for $CONF_DIR."
+sham_verify_mode "$CONF_DIR/sham.env" 640 root "$SERVICE_USER" || die "Permission check failed for $CONF_DIR/sham.env."
+sham_verify_mode "$CONF_DIR/install.conf" 600 root root || die "Permission check failed for $CONF_DIR/install.conf."
+sham_verify_not_writable_by "$SERVICE_USER" "$API_ROOT" || die "The service user can write the API code."
+sham_verify_not_writable_by "$SERVICE_USER" "$WEB_ROOT" || die "The service user can write the web code."
+echo "Permissions verified: code root-owned read+execute only for the service account; secrets 600/640; writable only the data/log/upload directories."
+echo "تم التحقق من الصلاحيات: الكود ملك root وقراءة وتنفيذ فقط لحساب الخدمة، والأسرار 600/640، والكتابة فقط في مجلدات البيانات والسجلات والرفع."
 
 # ---------------------------------------------------------------- done
 say "Done"

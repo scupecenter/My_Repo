@@ -52,8 +52,26 @@ else
   ok "$CONF_DIR/install.conf holds no secret lines"
 fi
 
+# Protection item 3: installed code and config dirs (checked when present, so this also
+# works before the first install completes). Code is root-owned, read+execute only for
+# the account that runs it; other local users get nothing.
+if [[ -e $CONF_DIR ]]; then check_file "$CONF_DIR" 750 root "$SERVICE_USER"; fi
+if [[ -e /opt/sham ]]; then check_file /opt/sham 750 root "$SERVICE_USER"; fi
+if [[ -e /opt/sham/api ]]; then check_file /opt/sham/api 750 root "$SERVICE_USER"; fi
+if [[ -e /var/www/sham ]]; then check_file /var/www/sham 750 root www-data; fi
+if [[ -e /etc/ssl/sham/privkey.pem ]]; then check_file /etc/ssl/sham/privkey.pem 600 root root; fi
+# systemd hardening of the API unit (the installer rewrites it on every update).
+if [[ -e /etc/systemd/system/sham-api.service ]]; then
+  for directive in 'UMask=0027' 'NoNewPrivileges=true' 'ProtectSystem=strict' 'ProtectHome=true' 'PrivateTmp=true' 'CapabilityBoundingSet=' 'ReadOnlyPaths=/opt/sham/api /etc/sham'; do
+    if grep -qxF "$directive" /etc/systemd/system/sham-api.service; then ok "sham-api.service has $directive"
+    else bad "sham-api.service is missing $directive (run update.sh)"; fi
+  done
+fi
+
 # Optional files, checked only when the feature was installed.
 if [[ -e $CONF_DIR/minio.env ]]; then check_file "$CONF_DIR/minio.env" 640 root sham-minio; fi
+if [[ -e $CONF_DIR/backup.env ]]; then check_file "$CONF_DIR/backup.env" 640 root "$SERVICE_USER"; fi
+if [[ -e $CONF_DIR/restic.password ]]; then check_file "$CONF_DIR/restic.password" 640 root "$SERVICE_USER"; fi
 if [[ -e $PG_SECRET ]]; then
   actual=$(stat -c '%a' "$PG_SECRET")
   if [[ $actual == 640 || $actual == 600 ]]; then ok "$PG_SECRET (mode $actual)"
