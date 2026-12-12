@@ -1,0 +1,4 @@
+## 2026-12-09: علم "تجاوز المدير" في سجل التدقيق (هجرة 9508)
+**تصحيح دقة فقط.** كانت `idm_audit` تكتب `is_admin_override = true` لكل صف مهما كان الفاعل، فكان فتح رابط مشاركة لوحة المعلومات المجهول أو رفضه يظهر كتجاوز مدير. الآن يكون العلم صحيحًا فقط عندما يكون الفاعل المسجّل مدير نظام؛ ويكون خاطئًا للمجهول وغير المدير. الفاعل ونيابةً عن لم يتغيرا. لا تعبئة رجعية: الصفوف المكتوبة قبل 9508 تبالغ في العلم.
+
+- EN: audit accuracy fix (migration 9508). `idm_audit` wrote `is_admin_override = true` on every row, so an anonymous dashboard-share open or refusal logged as an administrator override. The flag is now true only when the signed-in actor is a System Admin, false for anonymous and non-admin actors. Actor and on-behalf-of are unchanged. No backfill: rows written before 9508 over-report the flag.

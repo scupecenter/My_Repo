@@ -51,6 +51,23 @@ export class InboundAdminController {
     return this.svc.retry(auth, id, body);
   }
 
+  @Post("sources/:id/mode")
+  @HttpCode(200)
+  mode(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.setMode(auth, id, body);
+  }
+
+  @Get("sources/:id/proposals")
+  proposals(@Auth() auth: AuthContext, @Param("id") id: string) {
+    return this.svc.proposals(auth, id);
+  }
+
+  @Post("proposals/:id/decide")
+  @HttpCode(200)
+  decide(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
+    return this.svc.decide(auth, id, body);
+  }
+
   @Post("sources/:id/preview")
   @HttpCode(200)
   preview(@Auth() auth: AuthContext, @Param("id") id: string, @Body() body: unknown) {
