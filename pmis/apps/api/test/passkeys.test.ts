@@ -163,7 +163,7 @@ describe('with passkeys on', () => {
     expect((await api.pendingCall('/auth/local/2fa/passkey', { response: good })).status).toBe(200);
     // replay of the same signed response on a fresh sign-in (old challenge is spent)
     api = await startSignIn(e);
-    o = await api.pendingCall('/auth/local/2fa/passkey/options', {});
+    await api.pendingCall('/auth/local/2fa/passkey/options', {});
     expect((await api.pendingCall('/auth/local/2fa/passkey', { response: good })).status).toBe(401);
     // counter not forward
     api = await startSignIn(e);

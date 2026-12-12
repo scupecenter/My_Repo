@@ -64,7 +64,7 @@ async function buildDatabaseOnce(adminUrl: string, dbName: string, appPassword: 
       try {
         await db.query(readFileSync(join(migrationsDir, d, 'migration.sql'), 'utf8'));
       } catch (e) {
-        throw new Error(`migration ${d} failed: ${(e as Error).message}`);
+        throw new Error(`migration ${d} failed: ${(e as Error).message}`, { cause: e });
       }
     }
     await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));

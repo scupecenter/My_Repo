@@ -615,7 +615,7 @@ export class ImportService {
       const v = cell.value;
       if (v === null || v === undefined) return;
       if (c.derived) return; // grey columns are never read
-      let val: unknown = null;
+      let val: unknown;
       if (typeof v === 'object' && !(v instanceof Date)) {
         const o = v as { formula?: unknown; sharedFormula?: unknown; error?: unknown; text?: unknown; richText?: { text: string }[]; hyperlink?: unknown };
         if (o.formula !== undefined || o.sharedFormula !== undefined) { fail(c, 'formula_not_allowed', 'Cells must hold values, not formulas.'); any = true; return; }

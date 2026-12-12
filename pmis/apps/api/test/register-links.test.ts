@@ -146,7 +146,7 @@ describe('relations map of a site (migration 0859)', () => {
 describe('orphan report of the links (migration 0660)', () => {
   it('lists every active link with its counts for a System Admin, and refuses a call without an actor', async () => {
     await db.query('BEGIN');
-    let none: unknown = null;
+    let none: unknown;
     await db.query('SAVEPOINT s');
     try { await db.query(`SELECT register_link_orphans_report() AS j`); none = 'ran'; } catch (e) { none = (e as { code?: string }).code; }
     await db.query('ROLLBACK TO SAVEPOINT s');
