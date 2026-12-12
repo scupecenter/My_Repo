@@ -3,7 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { actor, makeSite, plainAdmin } from './wf-helpers';
+import { actor, plainAdmin } from './wf-helpers';
 import { PMO_LINKS, PMO_MODULES } from '../src/pmo-integration/pmo-integration.service';
 
 /**

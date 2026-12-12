@@ -1,20 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
-import { z } from 'zod';
 import { mapDbError } from '../common/db-errors';
 import { problems } from '../common/problem';
-import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
-
-const updateSchema = z.object({
-  state: z.enum(['pending', 'active', 'paused', 'down', 'not_configured']),
-  health: z.enum(['ok', 'degraded', 'down', 'unknown']),
-  error_code: z.enum(['unmerged_dependency', 'connector_down', 'missing_erp_contract', 'data_unavailable', 'not_configured']).nullable().optional(),
-  error_message: z.string().max(500).nullable().optional(),
-  reason: z.string().min(1).max(500),
-}).strict();
 
 type Probe = { table?: string; fn?: string };
 type ModuleDef = { key: string; title: string; pr: number; migration: number | null; probes: Probe[]; note: string };
@@ -86,7 +76,9 @@ export class PmoIntegrationService {
     return this.call(Prisma.sql`SELECT pmo_connectors_json() AS j`);
   }
 
-  async updateConnector(_key: string, _body: unknown): Promise<unknown> {
+  async updateConnector(key: string, body: unknown): Promise<unknown> {
+    void key;
+    void body;
     // Read-only consumer over #3862 (integration_links): connector state is owned there,
     // never written from PMO wiring. Kept as a door so clients get an explicit refusal.
     throw problems.badRequest('Connector state is read-only here; it is owned by the ERP integration (#3862).');
