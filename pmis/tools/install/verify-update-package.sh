@@ -14,6 +14,8 @@
 #                                                  it must equal the installed version
 #                         to_version               version this package installs
 #                         artifact_sha256          hex SHA-256 of the artifact file
+#                         commit                   full 40-hex git commit the package installs;
+#                                                  update.sh refuses a pulled tree whose HEAD differs
 #                         signing_key_fingerprint  hex SHA-256 of the DER (SubjectPublicKeyInfo)
 #                                                  encoding of the vendor public key
 #   manifest.json.sig   raw Ed25519 signature over the exact bytes of manifest.json
@@ -154,9 +156,10 @@ FROM_VERSION="$(manifest_field from_version)"
 TO_VERSION="$(manifest_field to_version)"
 ARTIFACT_SHA256="$(manifest_field artifact_sha256)"
 MANIFEST_FINGERPRINT="$(manifest_field signing_key_fingerprint)"
+PACKAGE_COMMIT="$(manifest_field commit)"
 
 for pair in "package_ref:$PACKAGE_REF" "to_version:$TO_VERSION" \
-            "artifact_sha256:$ARTIFACT_SHA256" "signing_key_fingerprint:$MANIFEST_FINGERPRINT"; do
+            "artifact_sha256:$ARTIFACT_SHA256" "signing_key_fingerprint:$MANIFEST_FINGERPRINT" "commit:$PACKAGE_COMMIT"; do
   if [[ -z "${pair#*:}" ]]; then
     echo "ERROR INVALID_MANIFEST: required field '${pair%%:*}' is missing or empty in $MANIFEST" >&2; exit 17
   fi
@@ -167,6 +170,8 @@ ARTIFACT_SHA256="$(normalize_hex "$ARTIFACT_SHA256")"
 MANIFEST_FINGERPRINT="$(normalize_hex "$MANIFEST_FINGERPRINT")"
 [[ "$ARTIFACT_SHA256" =~ ^[0-9a-f]{64}$ ]] || { echo "ERROR INVALID_MANIFEST: artifact_sha256 is not a 64-hex-digit SHA-256" >&2; exit 17; }
 [[ "$MANIFEST_FINGERPRINT" =~ ^[0-9a-f]{64}$ ]] || { echo "ERROR INVALID_MANIFEST: signing_key_fingerprint is not a 64-hex-digit SHA-256" >&2; exit 17; }
+PACKAGE_COMMIT="$(printf '%s' "$PACKAGE_COMMIT" | tr '[:upper:]' '[:lower:]')"
+[[ "$PACKAGE_COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ERROR INVALID_MANIFEST: commit is not a full 40-hex git commit" >&2; exit 17; }
 
 # --- 4. The manifest must name the embedded key (wrong key = refused) -------
 KEY_FINGERPRINT="$(openssl pkey -pubin -in "$PUBLIC_KEY" -outform DER 2>/dev/null | sha256sum | awk '{print $1}')"
@@ -241,5 +246,5 @@ else
   fi
 fi
 
-echo "OK VERIFIED: $PACKAGE_REF $INSTALLED_VERSION -> $TO_VERSION (key $KEY_FINGERPRINT, artifact sha256 $ACTUAL_SHA256)"
+echo "OK VERIFIED: $PACKAGE_REF $INSTALLED_VERSION -> $TO_VERSION (key $KEY_FINGERPRINT, artifact sha256 $ACTUAL_SHA256, commit $PACKAGE_COMMIT)"
 exit 0

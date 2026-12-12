@@ -194,6 +194,21 @@ BEGIN
     'allowed', listed OR NOT coalesce((st ->> 'enforce_modules')::boolean, false));
 END $$;
 
+-- The feature-entry gate (no admin gate): a route decorated with a licensed
+-- module asks this door; enforcement is off by default (sales.entitlements
+-- enforce_modules), an empty module list licenses everything, and only an
+-- enforced, unlisted module is refused.
+CREATE OR REPLACE FUNCTION public.license_module_gate(p_module text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE st jsonb := public.sales_entitlements_settings(); lic public.installation_licenses%ROWTYPE; listed boolean;
+BEGIN
+  SELECT * INTO lic FROM public.installation_licenses ORDER BY activated_at DESC, id DESC LIMIT 1;
+  listed := coalesce(jsonb_array_length(lic.modules), 0) = 0 OR lic.modules ? p_module;
+  RETURN jsonb_build_object('module', p_module, 'licensed', listed,
+    'enforce_modules', coalesce((st ->> 'enforce_modules')::boolean, false),
+    'allowed', listed OR NOT coalesce((st ->> 'enforce_modules')::boolean, false));
+END $$;
+
 -- Central notifications (the central unit, notify_emit): kinds registered in notif_catalogue below, so the
 -- type and method settings of the central notifications unit govern them. Every send is off by default
 -- (notify_license_expiry / notify_support_contract_expiry / notify_package in sales.entitlements).
@@ -348,13 +363,13 @@ GRANT SELECT, DELETE ON public.vendor_support_contracts, public.diagnostics_pack
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['sales_entitlements_settings()', 'sales_entitlements_settings_state()', 'admin_set_sales_entitlements_settings(jsonb,text,integer)', 'sales_entitlements_gate()', 'license_entitlements_json()', 'license_module_allowed(text)', 'sales_entitlements_save(text,jsonb,text)', 'sales_entitlements_notify(text,jsonb)', 'sales_entitlements_expiry_notify()'] LOOP
+  FOREACH f IN ARRAY ARRAY['sales_entitlements_settings()', 'sales_entitlements_settings_state()', 'admin_set_sales_entitlements_settings(jsonb,text,integer)', 'sales_entitlements_gate()', 'license_entitlements_json()', 'license_module_allowed(text)', 'license_module_gate(text)', 'sales_entitlements_save(text,jsonb,text)', 'sales_entitlements_notify(text,jsonb)', 'sales_entitlements_expiry_notify()'] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    GRANT EXECUTE ON FUNCTION public.sales_entitlements_settings_state(), public.admin_set_sales_entitlements_settings(jsonb,text,integer), public.license_entitlements_json(), public.license_module_allowed(text), public.sales_entitlements_save(text,jsonb,text), public.sales_entitlements_expiry_notify() TO pmis_app;
+    GRANT EXECUTE ON FUNCTION public.sales_entitlements_settings_state(), public.admin_set_sales_entitlements_settings(jsonb,text,integer), public.license_entitlements_json(), public.license_module_allowed(text), public.license_module_gate(text), public.sales_entitlements_save(text,jsonb,text), public.sales_entitlements_expiry_notify() TO pmis_app;
     REVOKE ALL ON FUNCTION public.sales_entitlements_notify(text,jsonb) FROM pmis_app;
     REVOKE ALL ON public.vendor_support_contracts, public.diagnostics_packages, public.offline_packages FROM pmis_app;
   END IF;

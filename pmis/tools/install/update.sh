@@ -51,9 +51,23 @@ else
   echo "WARNING: only do this if you deliberately trust this git remote and branch." >&2
 fi
 
+PREV_HEAD="$(git rev-parse HEAD)"
 echo "==> Pulling $BRANCH"
 git pull --ff-only origin "$BRANCH"
 git log --oneline -1
+# Bind the pulled tree to the signed package: when a package was verified, its
+# manifest names the exact commit it installs. A pulled HEAD that differs is
+# not the signed code, so roll back to the previous HEAD and refuse.
+if [[ -n "${SHAM_UPDATE_PACKAGE:-}" ]]; then
+  PACKAGE_COMMIT="$(sed -n 's/.*"commit"[[:space:]]*:[[:space:]]*"\([0-9a-fA-F]\{40\}\)".*/\1/p' "$SHAM_UPDATE_PACKAGE/manifest.json" | head -1 | tr '[:upper:]' '[:lower:]')"
+  PULLED_HEAD="$(git rev-parse HEAD)"
+  if [[ -z "$PACKAGE_COMMIT" || "$PULLED_HEAD" != "$PACKAGE_COMMIT" ]]; then
+    echo "ERROR: pulled HEAD $PULLED_HEAD does not match the signed package commit ${PACKAGE_COMMIT:-<missing>}. Rolling back to $PREV_HEAD and refusing to update." >&2
+    git reset --hard "$PREV_HEAD" >/dev/null
+    exit 1
+  fi
+  echo "==> Pulled tree matches the signed package commit $PACKAGE_COMMIT."
+fi
 # An installation is brought to the current layout before anything else reads a path. Nothing happens on
 # a new server or one already at the current layout. The installer below runs it again.
 bash "$REPO/pmis/tools/install/migrate-layout.sh"

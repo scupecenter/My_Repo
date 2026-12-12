@@ -15,6 +15,7 @@
 #     --package-ref sham-pmis-1.4.0.tar.gz \
 #     --from-version 1.3.0 \
 #     --to-version   1.4.0 \
+#     --commit       <full 40-hex git commit the package installs> \
 #     --out-dir      /path/to/package-1.4.0
 #
 # --from-version is optional; omit it for a package that may be applied
@@ -23,7 +24,7 @@
 #
 # Output package directory:
 #   manifest.json       package_ref, from_version, to_version,
-#                       artifact_sha256, signing_key_fingerprint
+#                       artifact_sha256, signing_key_fingerprint, commit
 #   manifest.json.sig   raw Ed25519 signature over manifest.json bytes
 #   <package_ref>       copy of the artifact, under the package_ref name
 #
@@ -33,7 +34,7 @@
 # reporting success.
 set -euo pipefail
 
-PRIVATE_KEY="" ARTIFACT="" PACKAGE_REF="" FROM_VERSION="" TO_VERSION="" OUT_DIR=""
+PRIVATE_KEY="" ARTIFACT="" PACKAGE_REF="" FROM_VERSION="" TO_VERSION="" OUT_DIR="" COMMIT=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --private-key)  PRIVATE_KEY="${2:-}"; shift 2 ;;
@@ -42,15 +43,18 @@ while [[ $# -gt 0 ]]; do
     --from-version) FROM_VERSION="${2:-}"; shift 2 ;;
     --to-version)   TO_VERSION="${2:-}"; shift 2 ;;
     --out-dir)      OUT_DIR="${2:-}"; shift 2 ;;
+    --commit)       COMMIT="${2:-}"; shift 2 ;;
     -h|--help)      sed -n 's/^# \{0,1\}//p' "$0" | head -50; exit 0 ;;
     *) echo "ERROR USAGE: unknown argument: $1" >&2; exit 2 ;;
   esac
 done
 
 for pair in "private-key:$PRIVATE_KEY" "artifact:$ARTIFACT" "package-ref:$PACKAGE_REF" \
-            "to-version:$TO_VERSION" "out-dir:$OUT_DIR"; do
+            "to-version:$TO_VERSION" "out-dir:$OUT_DIR" "commit:$COMMIT"; do
   [[ -n "${pair#*:}" ]] || { echo "ERROR USAGE: --${pair%%:*} is required" >&2; exit 2; }
 done
+COMMIT="$(printf '%s' "$COMMIT" | tr '[:upper:]' '[:lower:]')"
+[[ "$COMMIT" =~ ^[0-9a-f]{40}$ ]] || { echo "ERROR USAGE: --commit must be a full 40-hex git commit: $COMMIT" >&2; exit 2; }
 command -v openssl >/dev/null 2>&1 || { echo "ERROR MISSING_OPENSSL: openssl is required" >&2; exit 2; }
 [[ -f "$PRIVATE_KEY" ]] || { echo "ERROR: private key not found: $PRIVATE_KEY" >&2; exit 1; }
 [[ -f "$ARTIFACT" ]]    || { echo "ERROR: artifact not found: $ARTIFACT" >&2; exit 1; }
@@ -100,7 +104,8 @@ cp "$ARTIFACT" "$OUT_DIR/$ARTIFACT_NAME"
   printf '  "from_version": "%s",\n' "$FROM_VERSION"
   printf '  "to_version": "%s",\n' "$TO_VERSION"
   printf '  "artifact_sha256": "%s",\n' "$ARTIFACT_SHA256"
-  printf '  "signing_key_fingerprint": "%s"\n' "$FINGERPRINT"
+  printf '  "signing_key_fingerprint": "%s",\n' "$FINGERPRINT"
+  printf '  "commit": "%s"\n' "$COMMIT"
   printf '}\n'
 } > "$OUT_DIR/manifest.json"
 
@@ -121,4 +126,5 @@ echo "  from_version:            ${FROM_VERSION:-(any older version)}"
 echo "  to_version:              $TO_VERSION"
 echo "  artifact_sha256:         $ARTIFACT_SHA256"
 echo "  signing_key_fingerprint: $FINGERPRINT"
+echo "  commit:                  $COMMIT"
 echo "Ship the package directory only. The private key stays offline."

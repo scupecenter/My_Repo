@@ -47,6 +47,7 @@ bash "$SIGN" --private-key "$PRIV" \
   --artifact "$TMP/build/sham-pmis-1.4.0.tar.gz" \
   --package-ref sham-pmis-1.4.0.tar.gz \
   --from-version 1.3.0 --to-version 1.4.0 \
+  --commit 0123456789abcdef0123456789abcdef01234567 \
   --out-dir "$TMP/pkg" >/dev/null \
   || { echo "FAIL: sign-update-package.sh"; exit 1; }
 
@@ -85,7 +86,7 @@ printf 'old artifact\n' > "$TMP/build/sham-pmis-1.2.0.tar.gz"
 bash "$SIGN" --private-key "$PRIV" \
   --artifact "$TMP/build/sham-pmis-1.2.0.tar.gz" \
   --package-ref sham-pmis-1.2.0.tar.gz \
-  --to-version 1.2.0 --out-dir "$TMP/pkg-old" >/dev/null
+  --to-version 1.2.0 --commit fedcba9876543210fedcba9876543210fedcba98 --out-dir "$TMP/pkg-old" >/dev/null
 expect "downgrade refused" 13 "DOWNGRADE" \
   verify "$TMP/pkg-old" 1.3.0 "$PUB"
 expect "same version refused" 13 "DOWNGRADE" \
@@ -109,6 +110,15 @@ expect "placeholder key with explicit opt-out warns, does not verify" 0 "NOT tru
 # --- unknown installed version while signed updates required -------------------
 expect "unknown installed version refused" 19 "MISSING_INSTALLED_VERSION" \
   env -u SHAM_INSTALLED_VERSION bash "$VERIFY" --package "$TMP/pkg" --public-key "$PUB"
+
+# --- commit binding: a package without a valid commit is refused --------------
+expect "signing without a commit refused" 2 "commit" \
+  bash "$SIGN" --private-key "$PRIV" --artifact "$TMP/build/sham-pmis-1.4.0.tar.gz" \
+    --package-ref sham-pmis-1.4.0.tar.gz --to-version 1.4.0 --out-dir "$TMP/pkg-nocommit"
+cp -r "$TMP/pkg" "$TMP/pkg-badcommit"
+sed -i 's/"commit": "[0-9a-f]*"/"commit": "abc"/' "$TMP/pkg-badcommit/manifest.json"
+expect "invalid commit in manifest refused" 17 "INVALID_MANIFEST" \
+  verify "$TMP/pkg-badcommit" 1.3.0 "$PUB"
 
 echo
 echo "test-verify-update-package: $PASS passed, $FAIL failed"
