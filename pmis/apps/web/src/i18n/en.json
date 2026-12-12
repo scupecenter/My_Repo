@@ -1737,6 +1737,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_report-library": "Report library",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12883,5 +12884,18 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "reportLibrarySet": {
+    "title": "Report library settings",
+    "note": "Folders and tags that organise the report library, in one clear place.",
+    "off_by_default": "Nothing is organised by itself. An admin only adds data; no coding is needed.",
+    "counts": "{{folders}} folders · {{tags}} tags · {{reports}} reports",
+    "folders": "Folders",
+    "tags": "Tags",
+    "remove": "Remove",
+    "new_folder": "New folder name",
+    "add_folder": "Add folder",
+    "new_tag": "New tag name",
+    "add_tag": "Add tag"
   }
 }
