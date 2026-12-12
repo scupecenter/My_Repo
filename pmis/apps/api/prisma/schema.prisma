@@ -315,6 +315,38 @@ model Region {
   @@map("regions")
 }
 
+// N-133 (2640): the portfolio layer above the project. Reference table like regions: no row-level security, read by the app
+// role, rows managed by migration while the multi-project programme is set up. One seeded row `program` holds every site.
+model Project {
+  id        String  @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code      String  @unique
+  name_en   String
+  name_ar   String?
+  is_active Boolean @default(true)
+
+  sites   Site[]
+  members ProjectMember[]
+
+  @@map("projects")
+}
+
+// Multi Project (7226): membership drives the post-login picker and the switcher. One default per user.
+model ProjectMember {
+  project_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  is_default Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Restrict)
+  user    User    @relation("ProjectMemberships", fields: [user_id], references: [id], onDelete: Cascade)
+  creator User?   @relation("ProjectMembershipCreator", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@id([project_id, user_id])
+  @@index([user_id])
+  @@map("project_members")
+}
+
 // Fully admin-defined and flat: no main/sub-role split (owner decision 2026-10-29, migration 0016 dropped parent_role_id). Never deleted while assigned (FK + trigger).
 model Role {
   id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -416,6 +448,9 @@ model User {
   @@index([status])
   @@index([manager_id], map: "users_manager_idx")
   @@index([department_id], map: "users_department_idx")
+  project_memberships ProjectMember[] @relation("ProjectMemberships")
+  project_memberships_created ProjectMember[] @relation("ProjectMembershipCreator")
+
   @@map("users")
 }
 
@@ -687,6 +722,7 @@ model Site {
   name                    String
   name_ar                 String? // 0070 (G9): the Arabic site name; name stays the English one
   region_id               Int
+  project_id              String?           @db.Uuid // N-133 (2640): the project this site rolls up to
   workflow_version_id     String            @db.Uuid // the workflow version this site runs on; changed only by migration
   sub_region              String?
   cluster_id              String?           @db.Uuid
@@ -723,6 +759,7 @@ model Site {
   updated_at              DateTime          @updatedAt @db.Timestamptz(6)
 
   region               Region                 @relation(fields: [region_id], references: [id])
+  project              Project?               @relation(fields: [project_id], references: [id])
   workflow             WorkflowDefinition     @relation(fields: [workflow_version_id], references: [id])
   cluster              Cluster?               @relation(fields: [cluster_id], references: [id])
   tasks                TaskInstance[]

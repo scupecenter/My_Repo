@@ -138,6 +138,10 @@ import { DashboardSiteComplexityService } from './dashboard/dashboard-site-compl
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { PortfolioController } from './dashboard/portfolio.controller';
+import { PortfolioService } from './dashboard/portfolio.service';
+import { ProjectsController } from './dashboard/projects.controller';
+import { ProjectsService } from './dashboard/projects.service';
 import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
@@ -430,6 +434,8 @@ GuestAccessController,
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      PortfolioController, // 0.15.2003 (N-133, own line)
+      ProjectsController, // 0.15.7226 (Multi Project, own line)
       RagThresholdsController, // 0.15.4918 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
@@ -520,6 +526,7 @@ GuestAccessService,
       StageTimesService, // 0.15.482 (own line)
       KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      PortfolioService, ProjectsService, // 0.15.2003 (N-133, own line)
       RagThresholdsService, // 0.15.4918 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)

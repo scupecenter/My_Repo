@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
 import { useAlertsStrip, type DashboardOps } from "@/api/dashboard";
+import { usePortfolioSettings } from "@/api/dashboardSettings";
+import { usePortfolioRollup } from "@/api/portfolio";
 import { Card } from "./dashboardBits";
 
 type Ops = DashboardOps | undefined;
@@ -13,6 +15,9 @@ type Tile = { key: string; label: string; value: string; sub?: string; to: strin
  */
 export function HubCardsCard({ ops }: { ops: Ops }) {
   const { t } = useTranslation();
+  // N-133 (0.15.2003): the portfolio tile shows only while an admin turned the setting on; it opens the portfolio screen.
+  const portfolioOn = usePortfolioSettings().data?.enabled === true;
+  const portfolio = usePortfolioRollup(portfolioOn && !!ops);
   const strip = useAlertsStrip(!!ops);
   if (!ops) return null;
   const tiles: Tile[] = [];
@@ -33,6 +38,8 @@ export function HubCardsCard({ ops }: { ops: Ops }) {
   }
   if (ops.finance.available && ops.finance.advances)
     tiles.push({ key: "finance", label: t("dash.hub.finance"), value: String(ops.finance.advances.open), sub: t("dash.hub.finance_sub", { n: ops.finance.advances.total }), to: "/finance-hub", hint: t("dash.hub.finance_hint") });
+  if (portfolioOn && portfolio.data)
+    tiles.push({ key: "portfolio", label: t("dash.hub.portfolio"), value: String(portfolio.data.projects.length), sub: t("dash.hub.portfolio_sub"), to: "/portfolio", hint: t("dash.hub.portfolio_hint") });
   const w = strip.data?.expiries.find((e) => e.register_key === "warranty_dlp");
   if (w)
     tiles.push({ key: "warranty", label: t("dash.hub.warranty"), value: String(w.expired + w.soon), sub: t("dash.hub.warranty_sub", { expired: w.expired, soon: w.soon, days: w.lead_days }), to: "/registers/warranty_dlp", hint: t("dash.hub.warranty_hint") });

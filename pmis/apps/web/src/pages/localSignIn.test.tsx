@@ -360,7 +360,7 @@ describe('hybrid mode list', () => {
       'POST /phone-change-requests/:id/decide',
       // contract 0.12.10: P4a (Q225 site change proposals)
       'POST /sites/:id/change-proposals', 'GET /saved-views', 'POST /saved-views', 'POST /saved-views/import', 'GET /saved-views/filter-fields',
-      'GET /saved-views/filter-fields/:field/values', 'GET /saved-views/:id', 'PATCH /saved-views/:id', 'POST /saved-views/:id/deactivate', 'POST /saved-views/:id/restore',
+      'GET /saved-views/filter-fields/:field/values', 'GET /projects', 'PUT /projects/default', 'GET /settings/multi-project', 'PUT /settings/multi-project', 'GET /portfolio/rollup', 'GET /settings/dashboard/portfolio', 'PUT /settings/dashboard/portfolio', 'GET /saved-views/:id', 'PATCH /saved-views/:id', 'POST /saved-views/:id/deactivate', 'POST /saved-views/:id/restore',
       'POST /saved-views/:id/transfer', 'GET /saved-views/:id/versions',
       // contract 0.15.246 (item 17, migration 0345): the soft "... is editing this record" notice
       'POST /presence/editing', 'POST /presence/editing/stop', 'GET /presence/editing', 'GET /me/dashboard-layout', 'PUT /me/dashboard-layout/:tab',

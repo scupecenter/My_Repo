@@ -486,6 +486,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/saved-views/import'],
   ['get', '/saved-views/filter-fields'], // 0.15.31 (F3)
   ['get', '/saved-views/filter-fields/:field/values'], // 0.15.49
+  ['get', '/projects'],
+  ['put', '/projects/default'],
+  ['get', '/settings/multi-project'],
+  ['put', '/settings/multi-project'],
+  ['get', '/portfolio/rollup'],
+  ['get', '/settings/dashboard/portfolio'],
+  ['put', '/settings/dashboard/portfolio'],
   ['get', '/saved-views/:id'],
   ['patch', '/saved-views/:id'],
   ['post', '/saved-views/:id/deactivate'],

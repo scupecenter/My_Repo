@@ -246,6 +246,12 @@ async function setupInner(): Promise<() => Promise<void>> {
   const hmmDb = await buildDatabase(adminUrl, hmm, appPassword);
   process.env.TEST_DATABASE_URL_HMM = hmmDb.appUrl;
   process.env.TEST_SUPER_URL_HMM = hmmDb.superUrl;
+  // The portfolio database (migration 2640, N-133): the suite rolls every site of its database into the one seeded project and
+  // checks that a region-restricted caller sees only the sites and region rows of their own regions, so it shares no database.
+  const pf = `${dbName}_pf`;
+  const pfDb = await buildDatabase(adminUrl, pf, appPassword);
+  process.env.TEST_DATABASE_URL_PF = pfDb.appUrl;
+  process.env.TEST_SUPER_URL_PF = pfDb.superUrl;
   // The shared calendar engine database (migration 3150, ENG-28): the suite switches the setting calendar.engine and adds a holiday to the default calendar,
   // which every other suite reads, so it shares no database.
   const cale = `${dbName}_cale`;

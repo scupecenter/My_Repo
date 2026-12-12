@@ -1868,6 +1868,7 @@
     "section_screens_weather": "Weather",
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
+    "section_screens_projects": "Projects",
     "section_screens_rag": "RAG thresholds",
     "section_screens_goals": "Goals",
     "section_security_newdevice": "New-device code", "section_security_signinblock": "Sign-in block",
@@ -4369,7 +4370,7 @@
     "empty_filtered": "No sites match the filters of this view.",
     "card_tools": {"csv": "Export this card as CSV", "note": "Card note", "pdf": "Print this card as PDF", "note_hint": "Kept in this browser, shown on this card's PDF. Up to {{max}} characters. Empty removes it.", "drill": "Click a part of the chart to open the matching sites"},
     "compare": {"label": "Compare with", "hint": "Reads the same view for an earlier date and shows the change beside the numbers.", "none": "No comparison", "week": "Last week", "month": "Last month", "vs_week": "vs last week", "vs_month": "vs last month", "chip_hint": "Change against {{mode}} (same filters)", "sticky_on": "Filters pinned", "sticky_off": "Pin filters", "sticky_hint": "Keeps this filter bar in view while you scroll, so one set of filters drives every card. Saved in this browser."},
-    "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance.", "warranty": "Warranty and DLP", "warranty_sub": "{{expired}} ended, {{soon}} within {{days}} days", "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register."},
+    "hub": {"title": "Hub tiles", "hint": "One tile per hub, from the numbers the dashboard already has. A tile shows only when you may see that part. Select a tile to open its hub.", "none": "No hub numbers are available to you.", "work": "Open work", "work_sub": "Waiting for a decision", "work_hint": "Approvals waiting; opens your inbox.", "stock": "Stock", "stock_sub": "Warehouse items waiting", "stock_hint": "Warehouse documents waiting for a step; opens the warehouse.", "ncr": "NCRs open", "ncr_sub": "{{n}} snags open", "ncr_hint": "Open NCRs and snags; opens the quality register.", "pass": "Test pass rate", "pass_sub": "First time acceptance", "pass_hint": "Decided inspections that passed first time.", "safety": "Safety", "safety_sub": "{{n}} permits expired", "safety_hint": "Stop work orders in force; opens the permits register.", "contractors": "Contractors with late snags", "contractors_sub": "of {{n}} compared", "contractors_hint": "Contractors with at least one snag past its target date; opens the contractor score.", "finance": "Advances open", "finance_sub": "of {{n}} advances", "finance_hint": "Advances not yet closed; opens finance.", "portfolio": "Portfolio", "portfolio_sub": "projects", "portfolio_hint": "Progress of every project, region and standout site", "warranty": "Warranty and DLP", "warranty_sub": "{{expired}} ended, {{soon}} within {{days}} days", "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register."},
     "alerts_strip": {"title": "Alerts", "hint": "What needs a look today: dates that ended or end soon (lead times from Settings, Expiry radar), failed background jobs and broken links between registers.", "expired": "{{count}} expired", "soon": "{{count}} due within {{days}} days", "jobs": "{{count}} failed job run(s) in 24 hours", "links": "{{links}} link(s) with {{rows}} dangling row(s)", "none": "Nothing needs attention.", "team_certs": "Team safety certificates", "open_team_certs": "Open the Contractors register", "open_expiry": "Open the register", "open_jobs": "Open the job log", "open_links": "Open link health", "settings": "Expiry radar settings"},
     "spark": {
       "label": "Progress, last {{n}} points: from {{from}}% to {{to}}%"
@@ -7166,6 +7167,32 @@
       "structure_proposal": "A structure change waits for your review",
       "structure_decision": "Your structure proposal was decided"
     }
+  },
+  "portfolio": {
+    "title": "Portfolio",
+    "subtitle": "Every project side by side: progress against plan, SPI, regions, and the best and worst site of each.",
+    "off": "The portfolio rollup is off",
+    "off_hint": "An administrator turns it on in Settings, Dashboard, Portfolio.",
+    "off_open_settings": "Open dashboard settings",
+    "empty": "No projects to roll up",
+    "empty_hint": "No site of your regions has a weighted progress figure yet.",
+    "sites": "{{n}} sites",
+    "sites_short": "Sites",
+    "progress": "Progress",
+    "planned": "Planned",
+    "spi": "SPI",
+    "region": "Region",
+    "best": "Best: {{site}} ({{pct}})",
+    "worst": "Worst: {{site}} ({{pct}})",
+    "rag_green": "On plan",
+    "rag_amber": "Watch",
+    "rag_red": "Behind",
+    "unassigned": "No project yet"
+  },
+  "portfolioSettings": {
+    "title": "Portfolio rollup",
+    "note": "The portfolio screen and its dashboard hub tile show only while this is on. Off by default; nothing changes until it is turned on and saved.",
+    "enabled": "Show the portfolio rollup"
   },
   "progressRag": {
     "title": "Progress figure colours",
@@ -12859,6 +12886,25 @@
   },
   "noAccess": {
     "line": "No access"
+  },
+  "projects": {
+    "picker_title": "Choose a project",
+    "picker_subtitle": "Projects available to you",
+    "settings_title": "Multi Project",
+    "settings_note": "Off by default. When on, people see only the projects they belong to. Existing roles and permissions do not change.",
+    "settings_enabled": "Turn on Multi Project",
+    "settings_picker_after_login": "Ask which project to open after sign-in",
+    "settings_switcher_visible": "Show the project switcher in the top bar",
+    "settings_allow_cross_project_links": "Allow links between projects",
+    "settings_portfolio_readonly": "Portfolio is read-only",
+    "settings_default_project_code": "Default project",
+    "settings_isolation": "Isolate each project in the database (row-level security)",
+    "settings_isolation_note": "Off by default. When on, a person reads and writes only the sites (and their records) of the projects they belong to. Sites with no project stay visible to everyone, background jobs are not limited, a member can un-assign a site, and read doors that run with elevated rights are not isolated.",
+    "switcher": "Project",
+    "empty": "No projects",
+    "empty_hint": "Ask an administrator to add you to a project.",
+    "sites": "{{n}} sites",
+    "default": "Default"
   },
   "dueEscalation": {
     "title": "Overdue escalation",

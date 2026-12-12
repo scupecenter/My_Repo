@@ -1,0 +1,128 @@
+import { useTranslation } from "react-i18next";
+import { Link } from "react-router-dom";
+import { ApiError } from "@/api/client";
+import { usePortfolioSettings } from "@/api/dashboardSettings";
+import { usePortfolioRollup, type PortfolioProject } from "@/api/portfolio";
+import { PageHeader } from "@/components/PageHeader";
+import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from "@/components/States";
+import { RAG_CLASS } from "@/lib/progressRag";
+
+const pct = (v: number | null) => (v == null ? "–" : `${v.toFixed(1)}%`);
+const idx = (v: number | null) => (v == null ? "–" : v.toFixed(3));
+
+/**
+ * N-133 (contract 0.15.2003, migration 2640): the portfolio rollup. One card per project: its weighted progress against plan,
+ * the SPI, its site count, the same figures per region, and its best and worst site. The cards sit side by side for comparison
+ * (one column on the phone). The figures come from GET /portfolio/rollup (the dashboard's own weighting, the caller's regions).
+ * The RAG chip follows the saved SPI thresholds of Settings > Dashboard and stays uncoloured until an admin saves them; it moves
+ * to the unified RAG engine ENG-19 once that exists. The screen shows only while the setting dashboard.portfolio is on
+ * (Settings > Dashboard > Portfolio); opened directly while off, it says so.
+ */
+export function Portfolio() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const settings = usePortfolioSettings();
+  const on = settings.data?.enabled === true;
+  const q = usePortfolioRollup(on);
+
+  const body = () => {
+    if (settings.isLoading) return <LoadingSkeleton testid="portfolio-loading" />;
+    if (settings.error instanceof ApiError && settings.error.status === 403) return <NoPermission testid="portfolio-forbidden" />;
+    if (!on)
+      return (
+        <EmptyState
+          title={t("portfolio.off")}
+          hint={t("portfolio.off_hint")}
+          action={<Link className="btn" to="/settings/dashboard">{t("portfolio.off_open_settings")}</Link>}
+          testid="portfolio-off"
+        />
+      );
+    if (q.isLoading) return <LoadingSkeleton testid="portfolio-loading" />;
+    if (q.error instanceof ApiError && q.error.status === 403) return <NoPermission testid="portfolio-forbidden" />;
+    if (q.isError || !q.data) return <ErrorState onRetry={() => void q.refetch()} testid="portfolio-error" />;
+    const d = q.data;
+    if (!d.projects.length) return <EmptyState title={t("portfolio.empty")} hint={t("portfolio.empty_hint")} testid="portfolio-empty" />;
+    return (
+      <div className="grid gap-4 lg:grid-cols-2" data-testid="portfolio-grid">
+        {d.projects.map((p, i) => (
+          <ProjectCard key={p.project?.id ?? "unassigned"} p={p} lang={lang} testid={`portfolio-project-${p.project?.code ?? "unassigned"}-${i}`} />
+        ))}
+      </div>
+    );
+  };
+
+  return (
+    <div className="mx-auto max-w-6xl p-3">
+      <PageHeader title={t("portfolio.title")} subtitle={t("portfolio.subtitle")} testid="portfolio-header" />
+      {body()}
+    </div>
+  );
+}
+
+function ProjectCard({ p, lang, testid }: { p: PortfolioProject; lang: string; testid: string }) {
+  const { t } = useTranslation();
+  const name = p.project ? ((lang === "ar" && p.project.name_ar) || p.project.name_en) : t("portfolio.unassigned");
+  return (
+    <section className="card p-4" data-testid={testid}>
+      <header className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="text-lg font-bold">{name}</h2>
+        {p.rag && <span className={`chip ${RAG_CLASS[p.rag]}`} data-testid={`${testid}-rag`}>{t(`portfolio.rag_${p.rag}`)}</span>}
+        <span className="ms-auto text-xs text-mute">{t("portfolio.sites", { n: p.sites })}</span>
+      </header>
+      <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+        <div>
+          <div className="text-2xl font-bold tnum" data-testid={`${testid}-progress`}>{pct(p.progress_pct)}</div>
+          <div className="text-xs text-mute">{t("portfolio.progress")}</div>
+        </div>
+        <div>
+          <div className="text-2xl font-bold tnum text-mute" data-testid={`${testid}-planned`}>{pct(p.planned_pct)}</div>
+          <div className="text-xs text-mute">{t("portfolio.planned")}</div>
+        </div>
+        <div>
+          <div className="text-2xl font-bold tnum" data-testid={`${testid}-spi`}>{idx(p.spi)}</div>
+          <div className="text-xs text-mute">{t("portfolio.spi")}</div>
+        </div>
+      </div>
+      {(p.best_site || p.worst_site) && (
+        <p className="mb-3 flex flex-wrap gap-2 text-xs" data-testid={`${testid}-standouts`}>
+          {p.best_site && (
+            <span className={`chip ${RAG_CLASS.green}`} data-testid={`${testid}-best`}>
+              {t("portfolio.best", { site: p.best_site.site_code, pct: pct(p.best_site.progress_pct) })}
+            </span>
+          )}
+          {p.worst_site && (
+            <span className={`chip ${RAG_CLASS.red}`} data-testid={`${testid}-worst`}>
+              {t("portfolio.worst", { site: p.worst_site.site_code, pct: pct(p.worst_site.progress_pct) })}
+            </span>
+          )}
+        </p>
+      )}
+      {p.regions.length > 0 && (
+        <div className="overflow-x-auto">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-xs text-mute">
+                <th scope="col" className="p-1 text-start">{t("portfolio.region")}</th>
+                <th scope="col" className="p-1 text-center">{t("portfolio.sites_short")}</th>
+                <th scope="col" className="p-1 text-center">{t("portfolio.progress")}</th>
+                <th scope="col" className="p-1 text-center">{t("portfolio.planned")}</th>
+                <th scope="col" className="p-1 text-center">{t("portfolio.spi")}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {p.regions.map((r) => (
+                <tr key={r.region_id} data-testid={`${testid}-region-${r.region_id}`}>
+                  <th scope="row" className="p-1 text-start font-semibold">{(lang === "ar" && r.name_ar) || r.name_en}</th>
+                  <td className="p-1 text-center tnum">{r.sites}</td>
+                  <td className="p-1 text-center tnum">{pct(r.progress_pct)}</td>
+                  <td className="p-1 text-center tnum text-mute">{pct(r.planned_pct)}</td>
+                  <td className="p-1 text-center tnum">{idx(r.spi)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
