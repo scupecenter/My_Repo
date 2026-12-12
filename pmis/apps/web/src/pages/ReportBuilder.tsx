@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useStartExport } from '@/api/admin';
-import { useSaveExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
+import { usePreviewScheduleRuns, useSaveExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
 import { decodeFilter, encodeFilter, useFilterFields, useSavedViewOps, useSavedViews, type FilterTree, type SavedView } from '@/api/views';
 import { api } from '@/api/client';
 import { useQuery } from '@tanstack/react-query';
@@ -49,6 +49,7 @@ export function ReportBuilderPage() {
   const [tree, setTree] = useState<FilterTree>(EMPTY_TREE);
   const [cols, setCols] = useState<string[]>([]);
   const [cad, setCad] = useState<ExportScheduleInput['cadence']>('weekly');
+  const [preview, setPreview] = useState<string[] | null>(null); // C1-7 (10284): next runs of the hourly_working draft
   const [mail, setMail] = useState(true);
   const [err, setErr] = useState<string | null>(null);
   const label = (c: Col) => (ar && c.label_ar ? c.label_ar : c.label_en);
@@ -75,6 +76,11 @@ export function ReportBuilderPage() {
     else ops.create.mutate(body(), { onSuccess: (v) => { setOpen(v); toast(t('reports.saved')); }, onError: (e) => setErr(errText(e, t)) });
   };
   const run = () => start.mutate({ view: view() }, { onSuccess: () => toast(t('reports.run_started')), onError: (e) => toast(exportError(e, t, (k) => k), 'err') });
+  const previewRuns = usePreviewScheduleRuns();
+  const showPreview = () => {
+    setPreview(null);
+    previewRuns.mutate({ item: { name: name.trim() || part?.label_en || source, cadence: cad, ...(cad === 'weekly' ? { weekday: 1 } : {}), ...(cad === 'monthly' ? { day_of_month: 1 } : {}), spec: { view: view() } as never, enabled: true }, n: 5 }, { onSuccess: (r) => setPreview((r.runs as string[]).slice(0, 5)) });
+  };
   const schedule = () => sched.mutate({ name: name.trim() || part?.label_en || source, cadence: cad, ...(cad === 'weekly' ? { weekday: 1 } : {}), ...(cad === 'monthly' ? { day_of_month: 1 } : {}), spec: { view: view() } as never, enabled: true, mail },
     { onSuccess: () => toast(t('reports.scheduled')), onError: (e) => toast(errText(e, t), 'err') });
 
@@ -135,12 +141,19 @@ export function ReportBuilderPage() {
             <button type="button" className="btn" disabled={!ready || start.isPending} onClick={run} data-testid="reports-run"><Download size={16} aria-hidden /> {t('reports.run')}</button>
             <span className="ms-auto flex flex-wrap items-center gap-2 text-sm">
               <select className="input" value={cad} onChange={(e) => setCad(e.target.value as ExportScheduleInput['cadence'])} aria-label={t('reports.cadence')} data-testid="reports-cadence">
-                <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option>
+                <option value="daily">{t('exportSchedules.cad_daily')}</option><option value="weekly">{t('exportSchedules.cad_weekly')}</option><option value="monthly">{t('exportSchedules.cad_monthly')}</option><option value="hourly_working">{t('exportSchedules.cad_hourly_working')}</option>
               </select>
               <label className="flex items-center gap-1"><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} data-testid="reports-mail" />{t('reports.mail_me')}</label>
               <button type="button" className="btn" disabled={!ready || sched.isPending} onClick={schedule} data-testid="reports-schedule"><CalendarClock size={16} aria-hidden /> {t('reports.schedule')}</button>
+              <button type="button" className="btn" disabled={!ready || previewRuns.isPending} onClick={showPreview} data-testid="reports-preview-runs">{t('workingHours.next_runs')}</button>
             </span>
           </div>
+          {preview !== null && (
+            <div className="text-sm" data-testid="reports-preview">
+              <h3 className="font-bold">{t('workingHours.next_runs')}</h3>
+              {preview.length === 0 ? <p className="text-mute">{t('workingHours.no_runs')}</p> : <ol className="list-disc ps-5">{preview.map((r) => <li key={r}>{r}</li>)}</ol>}
+            </div>
+          )}
           <p className="text-xs text-mute">{t('reports.rights_note')} <Link to="/admin/settings/data/export" className="text-link" data-testid="reports-schedules-link">{t('reports.manage_schedules')}</Link></p>
         </section>
       </div>

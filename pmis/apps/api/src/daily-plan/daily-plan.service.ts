@@ -248,8 +248,8 @@ export class DailyPlanService {
 
   /** GET /daily-plans/export: both tables of the owner's sheet in one Excel sheet, in its column order. */
   async export(q: Query): Promise<{ buffer: Buffer; fileName: string }> {
-    const d = oneParam(q, 'date');
-    if (d === undefined) throw problems.validation([{ path: '/date', code: 'required', message: 'A date YYYY-MM-DD is required.' }]);
+    // ISO-DEEP-F-NEG-12: sensible export default (today) instead of 422 without params.
+    const d = oneParam(q, 'date') ?? new Date().toISOString().slice(0, 10);
     const sites = many(q, 'site_id');
     if (sites && sites.some((s) => !uuidSchema.safeParse(s).success)) throw problems.validation([{ path: '/site_id', code: 'invalid', message: 'site_id is a list of uuids.' }]);
     const data = await this.one<{ progress: J; tomorrow: J }>(Prisma.sql`
