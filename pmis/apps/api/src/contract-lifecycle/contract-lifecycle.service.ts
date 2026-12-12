@@ -10,6 +10,9 @@ import { DbService } from '../db/db.service';
 
 export const CONTRACT_STATES = ['draft', 'awarded', 'active', 'suspended', 'expired', 'renewal_pending', 'closed', 'terminated'] as const;
 export type ContractState = (typeof CONTRACT_STATES)[number];
+const constructionSettingsSchema = z.object({ settings: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000), version: z.number().int().nullable().optional() }).strict();
+const constructionSaveSchema = z.object({ record: z.record(z.string(), z.unknown()), reason: z.string().trim().min(3).max(1000) }).strict();
+
 const AMENDMENT_TYPES = ['scope', 'value', 'time', 'parties', 'renewal', 'other'] as const;
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
@@ -721,5 +724,24 @@ export class ContractLifecycleService {
       UPDATE pmo_contracts SET state = 'active'::pmo_contract_state, updated_by = ${auth.user.id}::uuid WHERE id = ${id}::uuid`);
     await this.insertEvent(id, 'renewal_completed', auth.user.id, { amendment_no: no[0]!.n, new_end_date: b.new_end_date, value_delta: b.value_delta ?? 0, reason: b.reason ?? null });
     return this.detail(auth, await this.loadContract(id));
+  }
+
+  // --- Construction pack (9927) ---
+  private async constructionOne(sql: Prisma.Sql): Promise<Record<string, unknown>> {
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(sql);
+    return rows[0]!.j;
+  }
+  async constructionSettings() { return this.constructionOne(Prisma.sql`SELECT construction_pack_settings_state() AS j`); }
+  async saveConstructionSettings(auth: AuthContext, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const b = parse(constructionSettingsSchema, raw);
+    return this.constructionOne(Prisma.sql`SELECT admin_set_construction_pack_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+  }
+  async construction() { return this.constructionOne(Prisma.sql`SELECT construction_pack_json() AS j`); }
+  async constructionDeadlines() { return this.constructionOne(Prisma.sql`SELECT construction_deadlines_json() AS j`); }
+  async saveConstruction(auth: AuthContext, kind: string, raw: unknown) {
+    await this.requireGrant(auth, 'edit');
+    const b = parse(constructionSaveSchema, raw);
+    return this.constructionOne(Prisma.sql`SELECT construction_pack_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
   }
 }

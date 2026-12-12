@@ -107,4 +107,17 @@ export class ContractLifecycleController {
   completeRenewal(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
     return this.svc.completeRenewal(auth, id, body);
   }
+
+  // --- Construction pack (9927): delay recovery, claims, EOT, HSE, final account ---
+  @Get('construction/settings')
+  constructionSettings() { return this.svc.constructionSettings(); }
+  @Put('construction/settings')
+  saveConstructionSettings(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.saveConstructionSettings(auth, body); }
+  @Get('construction')
+  construction() { return this.svc.construction(); }
+  @Get('construction/deadlines')
+  constructionDeadlines() { return this.svc.constructionDeadlines(); }
+  @HttpCode(200)
+  @Post('construction/:kind')
+  saveConstruction(@Auth() auth: AuthContext, @Param('kind') kind: string, @Body() body: unknown) { return this.svc.saveConstruction(auth, kind, body); }
 }
