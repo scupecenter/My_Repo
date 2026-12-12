@@ -22,7 +22,7 @@ export function packageCoverLines(data: PmoSitePackageData): [string, string][] 
  * "Procurement (PR / PO / WO)" — the slashes would make ExcelJS throw and fail the whole package, so they become dashes.
  */
 export function sitePackageSheetName(label: string, key: string, used: Set<string>): string {
-  const clean = (s: string): string => s.replace(/[*?:\\/[\]]]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 31).trim();
+  const clean = (s: string): string => s.replace(/[*?:\\/[\]]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 31).trim();
   let name = clean(label) || clean(key) || 'Section';
   if (used.has(name.toLowerCase())) {
     for (let n = 2; ; n++) {
