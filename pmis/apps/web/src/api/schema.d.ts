@@ -20216,7 +20216,7 @@ export interface components {
         AttendancePosition: {
             /**
              * Format: uuid
-             * @description Required for clock-in, ignored for clock-out.
+             * @description The site for clock-in; omitted means clock-in from another place (off_site_clock_enabled, reason always, approval always). Ignored for clock-out.
              */
             site_id?: string;
             latitude: number;
@@ -20250,8 +20250,11 @@ export interface components {
             /** Format: uuid */
             user_id: string;
             display_name?: string;
-            /** Format: uuid */
-            site_id: string;
+            /**
+             * Format: uuid
+             * @description Null for a clock-in from another place.
+             */
+            site_id: string | null;
             site_code?: string | null;
             /** Format: uuid */
             task_id?: string | null;
@@ -20269,7 +20272,8 @@ export interface components {
             raw_in_at?: string;
             /** Format: date-time */
             raw_out_at?: string | null;
-            in_distance_m?: number;
+            /** @description Null for a clock-in from another place. */
+            in_distance_m?: number | null;
             in_radius_m?: number;
             in_on_site: boolean;
             in_accuracy_m?: number;
@@ -20287,6 +20291,8 @@ export interface components {
         };
         AttendanceToday: {
             enabled: boolean;
+            /** @description Clock-in from another place (no site) is allowed. Default false. */
+            off_site_clock_enabled: boolean;
             open?: components["schemas"]["AttendanceEntry"] | null;
             recent: components["schemas"]["AttendanceEntry"][];
         };
@@ -20307,6 +20313,8 @@ export interface components {
             };
             /** @enum {string} */
             beyond_radius: "refuse" | "mark_off_site";
+            /** @description Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision. */
+            off_site_clock_enabled: boolean;
             off_site_approval: boolean;
             accuracy_floor_m: number;
             shifts: components["schemas"]["AttendanceShift"][];
@@ -20319,6 +20327,8 @@ export interface components {
             };
             /** @enum {string} */
             beyond_radius?: "refuse" | "mark_off_site";
+            /** @description Clock-in from another place (no site). Default false; a reason is always required and the punch always waits for an admin decision. */
+            off_site_clock_enabled?: boolean;
             off_site_approval?: boolean;
             accuracy_floor_m?: number;
             shifts?: components["schemas"]["AttendanceShift"][];
