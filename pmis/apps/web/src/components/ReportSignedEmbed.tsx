@@ -40,8 +40,8 @@ export function SignedEmbeds() {
     <section aria-label="My signed embeds">
       <h3>Signed embeds</h3>
       <p>
-        A signed embed shares a frozen snapshot of a report — never live data. At the view limit it stops working and
-        revokes itself; a password, when set, is asked before the snapshot is shown.
+        A signed embed shares one saved-view report with a signed-in viewer — never a public link, and the viewer
+        only ever sees their own data. At the view limit it stops working; a password, when set, is asked on open.
       </p>
       {embeds.length === 0 ? <p>No signed embeds yet.</p> : null}
       <ul>
@@ -97,8 +97,8 @@ function SignedEmbedRow({ embed: e, toast }: { embed: SignedEmbed; toast: (msg: 
 
   return (
     <li data-testid={`embed-${e.id}`}>
-      <strong>{e.label || e.report_key}</strong>
-      <span data-testid={`embed-opens-${e.id}`}>{openCountText(e.open_count, e.max_views)}</span>
+      <strong>{e.label || e.report_name || e.report_view_id}</strong>
+      <span data-testid={`embed-opens-${e.id}`}>{openCountText(e.view_count, e.max_views)}</span>
       <span data-testid={`embed-password-${e.id}`}>{e.has_password ? 'Password set' : 'No password'}</span>
       {e.locked_until ? <span data-testid={`embed-locked-${e.id}`}>Locked until {e.locked_until}</span> : null}
       {e.revoked_at ? <span>Revoked</span> : null}
@@ -154,8 +154,8 @@ export function CreatedEmbedLink({ token }: { token: string }) {
   );
 }
 
-/** Create a signed embed for a frozen snapshot (the snapshot comes from the report builder). */
-export function CreateSignedEmbed({ reportKey, snapshot }: { reportKey: string; snapshot: Record<string, unknown> }) {
+/** Create a signed embed for one saved-view report definition. */
+export function CreateSignedEmbed({ reportViewId }: { reportViewId: string }) {
   const toast = useToast();
   const [label, setLabel] = useState('');
   const [days, setDays] = useState('30');
@@ -172,7 +172,7 @@ export function CreateSignedEmbed({ reportKey, snapshot }: { reportKey: string; 
     const maxViewsNum = maxViews.trim() === '' ? null : Number(maxViews);
     if (maxViewsNum !== null && (!Number.isInteger(maxViewsNum) || maxViewsNum < 1)) { toast('The view limit is a whole number of at least 1, or empty for no limit.'); return; }
     create.mutate(
-      { report_key: reportKey, label: label.trim() || undefined, snapshot, days: daysNum, max_views: maxViewsNum, password: password || null, reason: reason.trim() },
+      { report_view_id: reportViewId, label: label.trim() || undefined, days: daysNum, max_views: maxViewsNum, password: password || undefined, reason: reason.trim() },
       {
         onSuccess: (r) => { setToken(r.token); toast('Signed embed created. Copy the link now — it is shown once.'); },
         onError: () => toast('Creating the signed embed failed.'),
@@ -199,7 +199,7 @@ export function CreateSignedEmbed({ reportKey, snapshot }: { reportKey: string; 
         Password (optional)
         <input data-testid="embed-create-password" type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
-      <span data-testid="embed-create-password-hint">{password === '' ? 'No password — anyone with the link opens it.' : passwordHint(password, 8)}</span>
+      <span data-testid="embed-create-password-hint">{password === '' ? 'No password — a signed-in viewer with the report right opens it.' : passwordHint(password, 8)}</span>
       <label>
         Reason
         <input data-testid="embed-create-reason" value={reason} onChange={(e) => setReason(e.target.value)} />
