@@ -21,6 +21,10 @@ type Json = Record<string, unknown>;
 
 const SSO_PUBLIC_LIMIT = 120;
 export const SSO_STATE_COOKIE = 'sham_sso_state';
+/** One integration engine: SSO registers in the connector registry (#3862, kind sso, identity-owned);
+ *  SCIM provisioning stays the ext-integrations kind scim (ext_enabled/ext_require_enabled), and this
+ *  carrier only adds the group side over the same doors — no second SCIM config or token store. */
+export const SSO_CONNECTOR_REGISTRATION = { kind: 'sso', category: 'identity', owner_engine: 'identity', capabilities: ['oidc', 'saml'] } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const tenantId = z.string().trim().max(253);
