@@ -32,7 +32,8 @@ describe('reports settings', () => {
     expect((await put({ reason: 'x', row_limit: 50 })).status).toBe(422);                    // below the floor
     expect((await put({ reason: 'Bad row limit', row_limit: 50 })).status).toBe(422);
     expect((await put({ reason: 'Bad format', default_format: 'doc' })).status).toBe(422);
-    expect((await put({ reason: 'Bad bands', scope: { health_bands: { green: 50, amber: 70 } } })).status).toBe(422); // green must be above amber
+    expect((await put({ reason: 'Bad bands', scope: { health_bands: { green: 85, amber: 70 } } })).status).toBe(422); // health bands live in the one thresholds store (#1944), not here
+    expect(got.body.config.scope).not.toHaveProperty('health_bands');
     expect((await put({ reason: 'Bad scope', scope: { evm_thresholds: { spi_low: 5 } } })).status).toBe(422);
     expect((await put({ reason: 'ok', row_limit: 1000 })).status).toBe(422);                 // a reason of 2 characters
     const ok = await put({ reason: 'Row limit for the board pack', row_limit: 1000 });

@@ -26,9 +26,14 @@
 -- settings table, already KEEP.
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('reports.config', '{"logo": false, "header_en": "", "header_ar": "", "formats": {}, "row_limit": 5000, "hidden": [], "retention_days": 365, "snapshot_retention_days": 90, "default_recipients_per_team": {}, "default_format": "pdf", "mail_language": "recipient", "scope": {"evm_thresholds": {"spi_low": 0.9, "cpi_low": 0.9}, "health_bands": {"green": 85, "amber": 70}, "board_default_recipients": []}, "certified_sources": []}'::jsonb,
+VALUES ('reports.config', '{"logo": false, "header_en": "", "header_ar": "", "formats": {}, "row_limit": 5000, "hidden": [], "retention_days": 365, "snapshot_retention_days": 90, "default_recipients_per_team": {}, "default_format": "pdf", "mail_language": "recipient", "scope": {"evm_thresholds": {"spi_low": 0.9, "cpi_low": 0.9}, "board_default_recipients": []}, "certified_sources": []}'::jsonb,
         'Reports settings (0897): logo and headers, per-role formats, row limit, hidden reports, retentions, default recipients per team, default format, mail language, scope-aware PMO settings, certified sources. Changed only through admin_set_reports_config.', now())
 ON CONFLICT (key) DO NOTHING;
+-- Health bands are not a reports setting: they are the health_score context
+-- of the one thresholds store (rag.thresholds, #1944). Strip any copy an
+-- earlier seed left in the scope.
+UPDATE public.settings SET value = jsonb_set(value, '{scope}', (value -> 'scope') - 'health_bands')
+ WHERE key = 'reports.config' AND jsonb_typeof(value -> 'scope') = 'object' AND (value -> 'scope') ? 'health_bands';
 
 -- The per-user favourites (m-5) and recent views (m-26).
 CREATE TABLE IF NOT EXISTS public.report_favourites (
@@ -51,7 +56,7 @@ CREATE INDEX IF NOT EXISTS report_recent_views_user_time ON public.report_recent
 -- delegate gets exactly what was delegated.
 CREATE OR REPLACE FUNCTION reports_config_errs(p_cfg jsonb) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE errs jsonb := '[]'::jsonb; k text; v jsonb; r jsonb; scope jsonb; bands jsonb; th jsonb;
+DECLARE errs jsonb := '[]'::jsonb; k text; v jsonb; r jsonb; scope jsonb; th jsonb;
 BEGIN
   IF p_cfg IS NULL OR jsonb_typeof(p_cfg) <> 'object' THEN
     RETURN jsonb_build_array(jsonb_build_object('path', '/', 'code', 'invalid', 'message', 'The config is an object.'));
@@ -128,7 +133,7 @@ BEGIN
       errs := errs || jsonb_build_object('path', '/scope', 'code', 'invalid', 'message', 'The scope is an object.');
     ELSE
       FOR k IN SELECT jsonb_object_keys(scope) LOOP
-        IF k NOT IN ('portfolio_key', 'project_key', 'evm_thresholds', 'health_bands', 'board_default_recipients') THEN
+        IF k NOT IN ('portfolio_key', 'project_key', 'evm_thresholds', 'board_default_recipients') THEN
           errs := errs || jsonb_build_object('path', '/scope/' || left(k, 40), 'code', 'unknown_key', 'message', 'Unknown key.');
         END IF;
       END LOOP;
@@ -146,18 +151,6 @@ BEGIN
            OR (th ? 'cpi_low' AND (jsonb_typeof(th -> 'cpi_low') <> 'number' OR (th ->> 'cpi_low') !~ '^[0-9]+(\.[0-9]+)?$'
              OR (CASE WHEN (th ->> 'cpi_low') ~ '^[0-9]+(\.[0-9]+)?$' THEN (th ->> 'cpi_low')::numeric ELSE -1 END) NOT BETWEEN 0 AND 2)) THEN
           errs := errs || jsonb_build_object('path', '/scope/evm_thresholds', 'code', 'invalid', 'message', 'spi_low and cpi_low are 0 to 2.');
-        END IF;
-      END IF;
-      bands := scope -> 'health_bands';
-      IF scope ? 'health_bands' THEN
-        IF jsonb_typeof(bands) <> 'object'
-           OR (bands ? 'green' AND (jsonb_typeof(bands -> 'green') <> 'number' OR (bands ->> 'green') !~ '^[0-9]+$'
-             OR (CASE WHEN (bands ->> 'green') ~ '^[0-9]+$' THEN (bands ->> 'green')::int ELSE 0 END) NOT BETWEEN 1 AND 100))
-           OR (bands ? 'amber' AND (jsonb_typeof(bands -> 'amber') <> 'number' OR (bands ->> 'amber') !~ '^[0-9]+$'
-             OR (CASE WHEN (bands ->> 'amber') ~ '^[0-9]+$' THEN (bands ->> 'amber')::int ELSE 0 END) NOT BETWEEN 0 AND 99)) THEN
-          errs := errs || jsonb_build_object('path', '/scope/health_bands', 'code', 'invalid', 'message', 'green is 1 to 100 and amber 0 to 99.');
-        ELSIF (bands ? 'green') AND (bands ? 'amber') AND (bands ->> 'green')::int <= (bands ->> 'amber')::int THEN
-          errs := errs || jsonb_build_object('path', '/scope/health_bands', 'code', 'invalid', 'message', 'green is above amber.');
         END IF;
       END IF;
       IF scope ? 'board_default_recipients' THEN
@@ -190,7 +183,9 @@ BEGIN
     PERFORM public.wf_err('module_forbidden', jsonb_build_object('detail', 'You cannot use reports.'));
   END IF;
   SELECT * INTO s FROM public.settings WHERE key = 'reports.config';
-  RETURN jsonb_build_object('config', coalesce(s.value, '{}'::jsonb), 'version', public.settings_etag('reports.config'),
+  RETURN jsonb_build_object('config', CASE WHEN jsonb_typeof(s.value -> 'scope') = 'object'
+      THEN jsonb_set(s.value, '{scope}', (s.value -> 'scope') - 'health_bands') ELSE coalesce(s.value, '{}'::jsonb) END,
+    'version', public.settings_etag('reports.config'),
     'updated_at', s.updated_at, 'updated_by', s.updated_by,
     'can_edit', (public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction") AND public.app_actor_region_filter('admin.settings', 'edit'::"PermissionAction") IS NULL));
 END $$;

@@ -17,7 +17,6 @@ export interface ReportsConfig {
     portfolio_key?: string;
     project_key?: string;
     evm_thresholds: { spi_low: number; cpi_low: number };
-    health_bands: { green: number; amber: number };
     board_default_recipients: string[];
   };
   certified_sources: string[];

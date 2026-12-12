@@ -30372,12 +30372,6 @@ components:
               properties:
                 spi_low: { type: number, minimum: 0, maximum: 2 }
                 cpi_low: { type: number, minimum: 0, maximum: 2 }
-            health_bands:
-              type: object
-              additionalProperties: false
-              properties:
-                green: { type: integer, minimum: 1, maximum: 100 }
-                amber: { type: integer, minimum: 0, maximum: 99 }
             board_default_recipients: { type: array, maxItems: 20, items: { type: string, format: uuid } }
         certified_sources: { type: array, maxItems: 100, items: { type: string } }
     ReportSource:

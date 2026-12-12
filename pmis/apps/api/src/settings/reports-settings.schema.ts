@@ -10,10 +10,6 @@ const scopeSchema = z
       .object({ spi_low: z.number().min(0).max(2).optional(), cpi_low: z.number().min(0).max(2).optional() })
       .strict()
       .optional(),
-    health_bands: z
-      .object({ green: z.number().int().min(1).max(100).optional(), amber: z.number().int().min(0).max(99).optional() })
-      .strict()
-      .optional(),
     board_default_recipients: z.array(uuid).max(20).optional(),
   })
   .strict();

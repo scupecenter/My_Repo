@@ -100,8 +100,7 @@ export function ReportsSettingsScreen() {
           <label className="block">{t('reportsSettings.project_key')}<input className="input mt-1 w-full" maxLength={40} value={cfg.scope.project_key ?? ''} onChange={(e) => setScope({ project_key: e.target.value || undefined })} data-testid="reports-settings-project" /></label>
           <label className="block">{t('reportsSettings.spi_low')}<input className="input mt-1 w-32" type="number" min={0} max={2} step={0.05} value={cfg.scope.evm_thresholds.spi_low} onChange={(e) => setScope({ evm_thresholds: { ...cfg.scope.evm_thresholds, spi_low: Number(e.target.value) } })} data-testid="reports-settings-spi" /></label>
           <label className="block">{t('reportsSettings.cpi_low')}<input className="input mt-1 w-32" type="number" min={0} max={2} step={0.05} value={cfg.scope.evm_thresholds.cpi_low} onChange={(e) => setScope({ evm_thresholds: { ...cfg.scope.evm_thresholds, cpi_low: Number(e.target.value) } })} data-testid="reports-settings-cpi" /></label>
-          <label className="block">{t('reportsSettings.health_green')}<input className="input mt-1 w-32" type="number" min={1} max={100} value={cfg.scope.health_bands.green} onChange={(e) => setScope({ health_bands: { ...cfg.scope.health_bands, green: Number(e.target.value) } })} data-testid="reports-settings-green" /></label>
-          <label className="block">{t('reportsSettings.health_amber')}<input className="input mt-1 w-32" type="number" min={0} max={99} value={cfg.scope.health_bands.amber} onChange={(e) => setScope({ health_bands: { ...cfg.scope.health_bands, amber: Number(e.target.value) } })} data-testid="reports-settings-amber" /></label>
+          <p className="text-mute">{t('reportsSettings.health_note')}</p>
         </fieldset>
       </div>
       <fieldset className="space-y-2 rounded border border-line p-3 text-sm">
