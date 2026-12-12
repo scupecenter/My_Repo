@@ -3,7 +3,7 @@
 --
 -- A full re-scan of the code corpus (settings seeds, calc_setting / log_setting readers, direct settings
 -- reads in SQL and TypeScript, guarded-key triggers, system_values_catalogue(), dynamic key prefixes)
--- found ten live keys still missing from settings_registry, so an admin could not see or edit them in one
+-- found eleven live keys still missing from settings_registry, so an admin could not see or edit them in one
 -- place and the completeness check (9639/10181) still flagged the seeded ones. Each key below is declared
 -- once with the default its seed/reader carries today, the validation its reader or door enforces, global
 -- scope only (every reader reads the settings table, so a value at another layer would never apply), an
@@ -23,7 +23,10 @@
 --   the marketplace compatibility check, which now has an admin editing path instead of none);
 --   logs.integrity.sync_max_rows (int, 200000; seeded 0055, the API integrity door);
 --   library.archive (object, the library_archive_seed() config at version 0; owner
---   admin_set_library_archive on its Archive settings screen -- a live guarded key, not a test fixture).
+--   admin_set_library_archive on its Archive settings screen -- a live guarded key, not a test fixture);
+--   mobile.features (object, {"enabled": false} off by default; owner admin_set_mobile_features on
+--   Settings > Connect > Mobile, migration 9732 -- declared here so Connect Mobile displays over
+--   the registry and completeness holds whichever carrier lands first).
 -- Key validation: the registry key check of 9639 (table CHECK and admin_register_settings_key, mirrored
 -- in the API schema) accepted lowercase only, which rejects the three live forms.blank_rows.<KIND> keys.
 -- It is widened below to a lowercase first letter followed by letters, digits, . - and _; every existing
@@ -66,7 +69,7 @@ BEGIN
   END IF;
 END $$;
 
--- The ten live keys, declared once. ON CONFLICT DO NOTHING, so an administrator's own registration or
+-- The eleven live keys, declared once. ON CONFLICT DO NOTHING, so an administrator's own registration or
 -- attribution edit is never overwritten by re-running this migration.
 INSERT INTO public.settings_registry
   (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
@@ -89,10 +92,12 @@ INSERT INTO public.settings_registry
   ('logs.integrity.sync_max_rows', 'logs', 'int', '200000'::jsonb, 'admin_save_setting', '/settings/registry', 'Largest chain range the integrity button checks inside one request; a larger check runs as a job.',
    'settings registry remaining keys (10183): live key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{"min":1}'::jsonb, '{"control":"number","section":"security/retention","label_en":"Integrity synchronous check rows","label_ar":"صفوف فحص السلامة الفوري","order":110}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/logs/integrity","en":"Log integrity check","ar":"فحص سلامة السجلات"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
   ('library.archive', 'library', 'object', '{"config":{"hidden":[],"order":[],"default_columns":["site","site_name","region","cluster","doc_type","doc_number","version","status","task","uploaded_by","uploaded_at","approved_by","approved_at"],"zip_limit":500},"version":0}'::jsonb, 'admin_set_library_archive', '/settings/library-archive', 'The cards of Library > Archive (hidden, order), the default columns of the Archive list and the bulk zip limit (1 to 5000), with its If-Match version.',
-   'settings registry remaining keys (10183): live key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{"required_keys":["config","version"]}'::jsonb, '{"control":"json","section":"documents/archive","label_en":"Library Archive cards and columns","label_ar":"بطاقات وأعمدة أرشيف المكتبة","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/documents/archive","en":"Archive settings","ar":"إعدادات الأرشيف"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
+   'settings registry remaining keys (10183): live key verified in code, declared with its reader default and limits', now(), ARRAY['global'], '{"required_keys":["config","version"]}'::jsonb, '{"control":"json","section":"documents/archive","label_en":"Library Archive cards and columns","label_ar":"بطاقات وأعمدة أرشيف المكتبة","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/documents/archive","en":"Archive settings","ar":"إعدادات الأرشيف"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb),
+  ('mobile.features', 'mobile', 'object', '{"enabled": false}'::jsonb, 'admin_set_mobile_features', '/settings/connect/mobile', 'Connect Mobile (9732): the full settings contract under settings, plus mirror keys. Off by default. Includes the server address (server.productionUrl, https origin only, empty by default; server.apiPath; runtime override off by default), distribution, auth/device, offline, Connect, employee services, push, capture, location, accessibility, lifecycle, bearer scope, attendance and release settings. Changed only through admin_set_mobile_features with a reason and a step-up.',
+   'settings registry remaining keys (10183): Connect Mobile key declared so mobile displays over the registry whichever carrier lands first', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"connect/mobile","label_en":"Connect Mobile settings","label_ar":"إعدادات Connect Mobile","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/connect/mobile","en":"Connect Mobile settings screen","ar":"شاشة إعدادات Connect Mobile"},{"surface":"mobile","route":"/connect/mobile","en":"Connect Mobile app","ar":"تطبيق Connect Mobile"},{"surface":"web","route":"/admin/settings/data/registry","en":"Settings registry","ar":"سجل الإعدادات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_registry_remaining_keys_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 10183, 'registered', 10),
+        jsonb_build_object('migration', 10183, 'registered', 11),
         'The last unregistered settings keys registered; registry key validation widened for uppercase suffixes (migration 10183, contract 0.15.10183).');

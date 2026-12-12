@@ -30,6 +30,7 @@ export class SettingsEngineService {
 
   /** GET /settings/engine/where-used: generated from the registry consumers declaration. */
   async whereUsed(_auth: AuthContext) {
+    void _auth;
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT settings_where_used_json() AS j`);
     return r[0]!.j;
@@ -37,6 +38,7 @@ export class SettingsEngineService {
 
   /** GET /settings/engine/defaults: shipped (registry default) vs current, generated from the registry. */
   async defaults(_auth: AuthContext) {
+    void _auth;
     await this.access.requireAdmin("admin.settings", "view");
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(Prisma.sql`SELECT settings_defaults_json() AS j`);
     return r[0]!.j;
@@ -44,6 +46,7 @@ export class SettingsEngineService {
 
   /** GET /settings/engine/search: registry search for web, mobile and Connect settings search. */
   async search(_auth: AuthContext, query: unknown) {
+    void _auth;
     await this.access.requireAdmin("admin.settings", "view");
     const q = parse(settingsEngineSearchSchema, query);
     const r = await this.db.tx.$queryRaw<{ j: Json }[]>(

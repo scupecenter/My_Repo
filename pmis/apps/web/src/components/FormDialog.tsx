@@ -28,14 +28,21 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
   const [touched, setTouched] = useState(false);
   // 10180: a destructive confirmation waits the user's confirm_countdown before its button works (0 = no wait). Only danger dialogs wait; saves never do.
   const { countdownSeconds } = useConfirmPrefs();
-  const [left, setLeft] = useState(0);
+  const [deadline, setDeadline] = useState<number | null>(null);
+  const [nowTick, setNowTick] = useState(0);
+  const [countKey, setCountKey] = useState('');
+  const nextCountKey = danger && open ? String(countdownSeconds) : '';
+  if (countKey !== nextCountKey) {
+    setCountKey(nextCountKey);
+    setNowTick(Date.now());
+    setDeadline(nextCountKey && countdownSeconds > 0 ? Date.now() + countdownSeconds * 1000 : null);
+  }
   useEffect(() => {
-    if (!danger || !open) { setLeft(0); return; }
-    setLeft(countdownSeconds);
-    if (countdownSeconds <= 0) return;
-    const t = setInterval(() => setLeft((v) => { if (v <= 1) { clearInterval(t); return 0; } return v - 1; }), 1000);
+    if (deadline === null) return;
+    const t = setInterval(() => setNowTick(Date.now()), 250);
     return () => clearInterval(t);
-  }, [danger, open, countdownSeconds]);
+  }, [deadline]);
+  const left = deadline === null ? 0 : Math.max(0, Math.ceil((deadline - nowTick) / 1000));
   const short = withReason && reason.trim().length < 3;
   // Decision 11: typed input in the dialog (any field, or the reason) is guarded; closing it by Cancel, Esc or a click outside asks first
   const [typed, setTyped] = useState(false);

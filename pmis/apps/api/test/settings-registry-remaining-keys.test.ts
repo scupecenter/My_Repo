@@ -1,8 +1,8 @@
 /**
  * Migration 10183: the last unregistered settings keys registered in the central registry. A full
  * corpus re-scan (seeds, calc/log readers, direct SQL/TypeScript settings reads, guarded triggers,
- * system-values catalogue, dynamic prefixes) found ten live keys still missing; this proves the mirror
- * is identical, the ten are declared once with their verified default, validation, global scope, editor
+ * system-values catalogue, dynamic prefixes) found eleven live keys still missing; this proves the mirror
+ * is identical, the eleven are declared once with their verified default, validation, global scope, editor
  * labels (ar + en), owner door, screen and consumers, the widened key validation accepts the live
  * uppercase-suffix forms.blank_rows.<KIND> keys, writes through the one door honour the declarations,
  * and the completeness check is empty overall.
@@ -48,6 +48,10 @@ const LIVE: Record<string, Record<string, unknown>> = {
     group: 'library', kind: 'object', owner_door: 'admin_set_library_archive', screen: '/settings/library-archive',
     scopes: ['global'], validation: { required_keys: ['config', 'version'] },
   },
+  'mobile.features': {
+    group: 'mobile', kind: 'object', default: { enabled: false }, owner_door: 'admin_set_mobile_features',
+    screen: '/settings/connect/mobile', scopes: ['global'], validation: { required_keys: ['enabled'] },
+  },
 };
 
 type RegItem = Record<string, unknown> & {
@@ -78,7 +82,7 @@ describe('settings registry remaining keys (10183)', () => {
     expect(mig).toBe(mirror);
   });
 
-  it('the ten live keys are declared once with verified defaults, labels and consumers', async () => {
+  it('the eleven live keys are declared once with verified defaults, labels and consumers', async () => {
     const r = await admin.api.call('get', '/settings/registry');
     expect(r.status).toBe(200);
     const byKey = new Map<string, RegItem>(r.body.items.map((i: RegItem) => [i.key, i]));
