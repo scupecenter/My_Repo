@@ -654,6 +654,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/media/items'],
   ['get', '/media/facets'],
   ['get', '/media/items/:kind/:id/thumbnail'],
+  // Contract 0.15.2970: the holder engine switch (apps/api: workflow; migration 2970).
+  ['get', '/workflow/holder-engine/settings'],
+  ['put', '/workflow/holder-engine/settings'],
   ['get', '/media/geo/settings'],
   ['put', '/media/geo/settings'],
   ['get', '/media/geo/status'],

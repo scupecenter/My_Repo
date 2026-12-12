@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { boolParam } from '../common/query';
 import { DbService } from '../db/db.service';
+import { cellAssignees } from './cell-assignees';
 
 export interface UserRefDto {
   id: string;
@@ -222,16 +223,6 @@ export function timingFilters(q: Record<string, unknown>): Prisma.Sql[] {
   return out;
 }
 
-interface AssigneeRow {
-  cell_id: string;
-  kind: string;
-  ref_id: string;
-  label: string;
-  employee_id: string | null;
-  status: string | null;
-  deleted: boolean | null;
-}
-
 interface UserLite {
   id: string;
   display_name: string;
@@ -329,16 +320,7 @@ export class TaskViewService {
     const userIds = [...new Set(rows.map((r) => r.pinned_user).filter((x): x is string => !!x))];
     const partyIds = [...new Set(rows.map((r) => r.external_party_id).filter((x): x is string => !!x))];
 
-    const assignees = cells.length
-      ? await this.db.tx.$queryRaw<AssigneeRow[]>(Prisma.sql`
-          SELECT a.cell_id::text AS cell_id, a.kind::text AS kind, a.ref_id::text AS ref_id,
-            coalesce(u.display_name, ro.name_en, g.name, '') AS label, u.employee_id, u.status::text AS status, (u.deleted_at IS NOT NULL) AS deleted
-          FROM matrix_cell_assignees a
-          LEFT JOIN users u ON a.kind = 'user' AND u.id = a.ref_id
-          LEFT JOIN roles ro ON a.kind = 'role' AND ro.id = a.ref_id
-          LEFT JOIN groups g ON a.kind = 'group' AND g.id = a.ref_id
-          WHERE a.cell_id = ANY(${cells}::uuid[]) ORDER BY label, a.ref_id`)
-      : [];
+    const assignees = await cellAssignees(this.db, cells);
     const users = await this.usersByIds(userIds);
     const parties = partyIds.length
       ? await this.db.tx.$queryRaw<{ id: string; name: string; type: string }[]>(

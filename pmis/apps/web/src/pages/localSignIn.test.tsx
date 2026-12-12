@@ -418,6 +418,8 @@ describe('hybrid mode list', () => {
       'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /media/settings',
       'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
       // contract 0.15.539: the media geotag
+      // contract 0.15.2970: the holder engine switch
+      'GET /workflow/holder-engine/settings', 'PUT /workflow/holder-engine/settings',
       'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',
       'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',
       'GET /media/annotations', 'GET /media/annotations/:id', 'POST /media/annotations', 'POST /media/annotations/:id/decide', 'POST /media/annotations/:id/resolve', 'POST /media/annotations/:id/link-task',

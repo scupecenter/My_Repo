@@ -12166,6 +12166,14 @@
     "editing_task_other": "{{names}} are editing this task",
     "editing_join": ", "
   },
+  "holderEngine": {
+    "title": "Task holders engine",
+    "note": "Who may hold each step of a task is worked out by one shared engine, the same one registers, snags and the daily plan use.",
+    "shared": "Use the shared engine for task holders",
+    "shared_note": "Off by default. Off: task holders are worked out exactly as before. On is refused while the two engines give a different set of holders on any open task. Nobody gains access.",
+    "readonly": "Only a System Admin or a settings delegate can change this.",
+    "confirm": "The new value applies to holder checks from now on."
+  },
   "capture": {
     "dictate": "Dictate",
     "dictate_stop": "Stop dictation",

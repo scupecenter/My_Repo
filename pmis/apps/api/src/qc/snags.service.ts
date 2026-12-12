@@ -20,6 +20,7 @@ import { exifWallToInstant, readExifDate } from '../documents/exif';
 import { sniff } from '../documents/sniff';
 import { StorageService, newObjectKey } from '../documents/storage.service';
 import { MatrixAssigneeDto, TaskViewService, accountStatus } from '../workflow/task-view.service';
+import { cellAssignees } from '../workflow/cell-assignees';
 
 /**
  * QC snags and the photos of their fix (owner answers Q131 / Q132, owner-answers-2026-11-04.md "Documents and QC"), with the P6 follow-up of the owner answers of
@@ -461,10 +462,7 @@ export class SnagsService {
       FROM (SELECT qc_snag_cell(${snagId}::uuid, ${kind}::text) AS cid) x LEFT JOIN matrix_cells c ON c.id = x.cid`);
     const c = cell[0];
     if (!c?.id) return { list: [], rule: 'any_one', any: c?.any ?? false, row: 'quality' };
-    const rows = await this.db.tx.$queryRaw<{ kind: string; ref_id: string; label: string; employee_id: string | null; status: string | null; deleted: boolean | null }[]>(Prisma.sql`
-      SELECT a.kind::text AS kind, a.ref_id::text AS ref_id, coalesce(u.display_name, ro.name_en, g.name, '') AS label, u.employee_id, u.status::text AS status, (u.deleted_at IS NOT NULL) AS deleted
-      FROM matrix_cell_assignees a LEFT JOIN users u ON a.kind = 'user' AND u.id = a.ref_id LEFT JOIN roles ro ON a.kind = 'role' AND ro.id = a.ref_id
-      LEFT JOIN groups g ON a.kind = 'group' AND g.id = a.ref_id WHERE a.cell_id = ${c.id}::uuid ORDER BY label, a.ref_id`);
+    const rows = await cellAssignees(this.db, [c.id]);
     const list = rows.map((a) => {
       const dto: MatrixAssigneeDto = { kind: a.kind as MatrixAssigneeDto['kind'], ref_id: a.ref_id, label: a.label, employee_id: a.kind === 'user' ? (a.employee_id?.trim() ?? null) : null };
       if (a.kind === 'user') {
