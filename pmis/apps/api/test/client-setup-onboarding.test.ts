@@ -40,7 +40,7 @@ afterAll(async () => {
   await app.close();
 });
 
-const migrationSettings = (enabled: boolean) => ({
+const migrationSettings = (enabled: boolean, notify = false) => ({
   reason: 'client setup test',
   enabled,
   allowed_entities: ['sites', 'users', 'companies', 'document_types'],
@@ -51,15 +51,15 @@ const migrationSettings = (enabled: boolean) => ({
   require_reason: true,
   allow_undo: true,
   default_region_code: null,
-  notify_on_complete: false,
+  notify_on_complete: notify,
 });
 
-const checklistSettings = (enabled: boolean) => ({
+const checklistSettings = (enabled: boolean, notify = false) => ({
   reason: 'client setup test',
   enabled,
   require_owner: false,
   require_evidence: false,
-  notify_overdue: false,
+  notify_overdue: notify,
   overdue_grace_days: 0,
   allow_custom_steps: true,
 });
@@ -160,5 +160,65 @@ describe('client setup (0.15.10870)', () => {
     const now = await admin.api.call('get', '/settings/client-setup/commercial-checklist');
     await admin.api.call('put', '/settings/client-setup/commercial-checklist', checklistSettings(false),
       { 'if-match': `"${now.body.version}"` });
+  });
+
+  it('notifies through the central unit: import complete to the admins, overdue step to its owner once a day', async () => {
+    const mig = await admin.api.call('get', '/settings/client-setup/migration-import');
+    await admin.api.call('put', '/settings/client-setup/migration-import', migrationSettings(true, true),
+      { 'if-match': `"${mig.body.version}"` });
+    const siteC = `CS-${suffix}-C`;
+    const preview = await admin.api.call('post', '/settings/client-setup/migration-import/runs', {
+      entity: 'sites', source_name: 'test', file_name: 'sites.csv', format: 'csv',
+      content_text: `code,name,region\n${siteC},Gamma,${regionCode}\n`,
+      mapping: { site_code: 'code', name: 'name', region_code: 'region' },
+      reason: 'client setup test',
+    });
+    expect(preview.status).toBe(201);
+    const run = preview.body as RunBody;
+    const applied = await admin.api.call('post', `/settings/client-setup/migration-import/runs/${run.id}/apply`,
+      { reason: 'client setup test' }, { 'if-match': `"${run.version}"` });
+    expect(applied.status).toBe(200);
+    const importNotes = await db.query(
+      `SELECT title, body, link FROM notifications WHERE user_id = $1 AND kind = 'client_setup_import'
+        AND body LIKE '%1 applied%' ORDER BY created_at DESC LIMIT 1`, [admin.user.id]);
+    expect(importNotes.rows).toHaveLength(1);
+    expect(importNotes.rows[0].link).toBe('/admin/settings/client-setup/import');
+    const migOff = await admin.api.call('get', '/settings/client-setup/migration-import');
+    await admin.api.call('put', '/settings/client-setup/migration-import', migrationSettings(false),
+      { 'if-match': `"${migOff.body.version}"` });
+
+    const chk = await admin.api.call('get', '/settings/client-setup/commercial-checklist');
+    await admin.api.call('put', '/settings/client-setup/commercial-checklist', checklistSettings(true, true),
+      { 'if-match': `"${chk.body.version}"` });
+    const list = await admin.api.call('get', '/settings/client-setup/commercial-checklist/items');
+    const step = (list.body.items as { id: string; step_key: string; title_en: string; version: number }[])
+      .find((i) => i.step_key === 'training')!;
+    const yesterday = new Date(Date.now() - 86_400_000).toISOString().slice(0, 10);
+    const patched = await admin.api.call('patch', `/settings/client-setup/commercial-checklist/items/${step.id}`, {
+      status: 'in_progress', owner_id: admin.user.id, due_date: yesterday,
+      reason: 'client setup test', version: step.version,
+    });
+    expect(patched.status).toBe(200);
+    const sent = await db.query('SELECT client_setup_checklist_overdue_notify() AS n');
+    expect(Number(sent.rows[0].n)).toBeGreaterThanOrEqual(1);
+    const overdueNotes = await db.query(
+      `SELECT count(*)::int AS c FROM notifications WHERE user_id = $1 AND kind = 'client_setup_checklist_overdue'
+        AND title = $2`, [admin.user.id, `Client setup step overdue: ${step.title_en}`]);
+    expect(overdueNotes.rows[0].c).toBe(1);
+    await db.query('SELECT client_setup_checklist_overdue_notify() AS n');
+    const again = await db.query(
+      `SELECT count(*)::int AS c FROM notifications WHERE user_id = $1 AND kind = 'client_setup_checklist_overdue'
+        AND title = $2`, [admin.user.id, `Client setup step overdue: ${step.title_en}`]);
+    expect(again.rows[0].c).toBe(1);
+
+    const after = await admin.api.call('get', '/settings/client-setup/commercial-checklist/items');
+    const current = (after.body.items as { id: string; step_key: string; version: number }[])
+      .find((i) => i.step_key === 'training')!;
+    await admin.api.call('patch', `/settings/client-setup/commercial-checklist/items/${current.id}`, {
+      status: 'pending', owner_id: null, due_date: null, reason: 'client setup test', version: current.version,
+    });
+    const chkOff = await admin.api.call('get', '/settings/client-setup/commercial-checklist');
+    await admin.api.call('put', '/settings/client-setup/commercial-checklist', checklistSettings(false),
+      { 'if-match': `"${chkOff.body.version}"` });
   });
 });

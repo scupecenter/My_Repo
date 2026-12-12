@@ -48,6 +48,16 @@ not just ticked. Steps link to the settings screen that owns the work. Custom st
 can be added when allowed; reset re-adds missing default steps and never deletes
 progress. All changes are audited with a reason.
 
+## Notifications (central unit, off by default)
+Both sends go through the one central notifications unit (`notify_emit`), with their
+kinds registered in its catalogue (`client_setup_import`,
+`client_setup_checklist_overdue`), so its type and method settings govern them.
+With `notify_on_complete` on, applying an import run tells every System Admin it
+finished, with the applied/skipped/error counts and a link to the import screen.
+With the checklist on and `notify_overdue` on, the daily job
+(`client_setup_overdue`) tells each overdue step's owner — or every System Admin
+when the step has no owner — at most once per person, step and due date per day.
+
 ## Security
 Both features are admin settings (`settings` view/edit), off by default, and nothing
 activates by itself. New tables have row-level security with no policy; only

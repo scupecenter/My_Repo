@@ -15,6 +15,10 @@
 -- DOORS ONLY. The three tables have row-level security enabled and no policy: the application role reads and writes
 -- them only through the SECURITY DEFINER functions below (owner pmis_definer, PUBLIC revoked, pmis_app granted).
 -- Every write is audited with log_audit_write. Imported users are created pending assignment with no credential.
+-- NOTIFY. Through the central notifications unit (notify_emit, kinds registered in notif_catalogue): with
+-- notify_on_complete on, applying a run tells every System Admin it finished, with its counts; with the checklist
+-- on and notify_overdue on, the daily job tells each overdue step's owner (or every System Admin when unowned),
+-- at most once per person, step and due date per day. Both off by default.
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('client_setup.migration_import',
@@ -655,6 +659,57 @@ BEGIN
   RETURN tid;
 END $$;
 
+-- ---------------------------------------------------------------- notifications (the central unit, notify_emit)
+-- Both sends are off by default and follow the section settings. The kinds are registered in notif_catalogue below,
+-- so the type and method settings of the central notifications unit govern them like every other kind.
+
+-- Import complete: with notify_on_complete on, every System Admin is told the run finished, with its counts.
+CREATE OR REPLACE FUNCTION client_setup_notify_import(p_run uuid) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.client_setup_mig_cfg(); r public.client_import_runs%ROWTYPE; c jsonb; rcpts uuid[];
+BEGIN
+  IF coalesce((cfg ->> 'notify_on_complete')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
+  SELECT * INTO r FROM public.client_import_runs WHERE id = p_run;
+  IF NOT FOUND OR r.status <> 'applied' THEN RETURN 0; END IF;
+  SELECT array_agg(u) INTO rcpts FROM public.notify_admin_ids() u;
+  IF rcpts IS NULL THEN RETURN 0; END IF;
+  c := public.client_setup_counts(p_run);
+  RETURN public.notify_emit(rcpts, 'client_setup_import', 'Client data import complete',
+    'The ' || r.entity || ' import' || CASE WHEN r.file_name <> '' THEN ' (' || r.file_name || ')' ELSE '' END
+      || ' finished: ' || (c ->> 'applied') || ' applied, ' || (c ->> 'skipped') || ' skipped, '
+      || (c ->> 'error') || ' errors of ' || (c ->> 'total') || ' rows.',
+    '/admin/settings/client-setup/import', NULL, NULL, 'client_setup');
+END $$;
+
+-- Checklist overdue: with the checklist on and notify_overdue on, each overdue step (past its due date plus the grace
+-- days, not done) tells its owner, or every System Admin when it has no owner. The daily job calls this; the
+-- title-window dedupe keeps it to one notice per person, step and due date per day.
+CREATE OR REPLACE FUNCTION client_setup_checklist_overdue_notify() RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE cfg jsonb := public.client_setup_chk_cfg(); item public.commercial_checklist_items%ROWTYPE; rcpts uuid[]; n integer := 0;
+BEGIN
+  IF coalesce((cfg ->> 'enabled')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
+  IF coalesce((cfg ->> 'notify_overdue')::boolean, false) IS NOT TRUE THEN RETURN 0; END IF;
+  FOR item IN SELECT * FROM public.commercial_checklist_items
+               WHERE due_date IS NOT NULL AND status NOT IN ('done', 'not_applicable')
+                 AND due_date < current_date - coalesce((cfg ->> 'overdue_grace_days')::integer, 0)
+               ORDER BY sort_order, created_at LOOP
+    IF item.owner_id IS NOT NULL THEN
+      rcpts := ARRAY[item.owner_id];
+    ELSE
+      SELECT array_agg(u) INTO rcpts FROM public.notify_admin_ids() u;
+    END IF;
+    IF rcpts IS NOT NULL THEN
+      n := n + public.notify_emit(rcpts, 'client_setup_checklist_overdue',
+        'Client setup step overdue: ' || item.title_en,
+        'The commercial checklist step "' || item.title_en || '" was due on ' || item.due_date::text
+          || ' and is still ' || replace(item.status, '_', ' ') || '.',
+        '/admin/settings/client-setup/checklist', NULL, NULL, 'client_setup', 'title_window', interval '1 day');
+    END IF;
+  END LOOP;
+  RETURN n;
+END $$;
+
 CREATE OR REPLACE FUNCTION client_setup_apply_run(p_run uuid, p_version integer, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cfg jsonb := public.client_setup_mig_cfg(); r public.client_import_runs%ROWTYPE; row_r public.client_import_rows%ROWTYPE; msg text;
@@ -692,8 +747,7 @@ BEGIN
     jsonb_build_object('status', 'applied', 'entity', r.entity, 'counts', public.client_setup_counts(p_run),
       'notify_on_complete', coalesce((cfg ->> 'notify_on_complete')::boolean, false)),
     nullif(btrim(coalesce(p_reason, '')), ''));
-  -- notify_on_complete is recorded in the audit row; no notification is sent from here (no safe admin-notify door is
-  -- known to this migration), so the setting takes effect only once such a door is wired.
+  PERFORM public.client_setup_notify_import(p_run);
   RETURN public.client_setup_run_dto(p_run, 200, 0, NULL);
 END $$;
 
@@ -971,10 +1025,43 @@ BEGIN
     'client_setup_apply_run(uuid, integer, text)', 'client_setup_undo_row(text, public.client_import_rows)',
     'client_setup_undo_run(uuid, text)', 'client_setup_seed_checklist()', 'client_setup_verify(text)',
     'client_setup_checklist_items_json()', 'client_setup_checklist_add(jsonb, text)',
-    'client_setup_checklist_patch(uuid, jsonb, text, integer)', 'client_setup_checklist_reset(text)'] LOOP
+    'client_setup_checklist_patch(uuid, jsonb, text, integer)', 'client_setup_checklist_reset(text)',
+    'client_setup_notify_import(uuid)', 'client_setup_checklist_overdue_notify()'] LOOP
     EXECUTE 'ALTER FUNCTION ' || f || ' OWNER TO pmis_definer';
     EXECUTE 'REVOKE ALL ON FUNCTION ' || f || ' FROM PUBLIC';
     EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_definer';
     IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN EXECUTE 'GRANT EXECUTE ON FUNCTION ' || f || ' TO pmis_app'; END IF;
   END LOOP;
+  -- The import-complete send is internal to the apply door; the overdue send is the daily job's door.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'REVOKE ALL ON FUNCTION public.client_setup_notify_import(uuid) FROM pmis_app';
+  END IF;
+END $$;
+
+-- Register the two kinds in the notification catalogue (governed types), wrapping the catalogue that exists.
+DO $$
+BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_10870' AND pronamespace = 'public'::regnamespace) THEN
+    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_base_10870;
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT public.notif_catalogue_base_10870() || jsonb_build_array(
+    jsonb_build_object(
+      'code', 'client_setup_import_complete', 'category', 'system', 'label_en', 'Client data import complete',
+      'label_ar', 'اكتمل استيراد بيانات العميل', 'kind', 'client_setup_import', 'default_recipients', '["system_admins"]'::jsonb,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'default_channels', jsonb_build_object('in_app', true, 'email', false)),
+    jsonb_build_object(
+      'code', 'client_setup_checklist_overdue', 'category', 'system', 'label_en', 'Client setup step overdue',
+      'label_ar', 'تأخرت خطوة في إعداد العميل', 'kind', 'client_setup_checklist_overdue', 'default_recipients', '["affected_user"]'::jsonb,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', false, 'mandatory', false, 'immediate', false,
+      'default_channels', jsonb_build_object('in_app', true, 'email', false)))
+$$;
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.notif_catalogue() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.notif_catalogue() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.notif_catalogue() TO pmis_definer';
 END $$;
