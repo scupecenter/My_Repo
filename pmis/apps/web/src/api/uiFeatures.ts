@@ -26,11 +26,12 @@ export const UI_FEATURES_SEED: UiFeatures = {
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
   dash_print: { filter_header: false, card_csv: false },
+
   calendar_feed: { dlp_end: false, tool_calibration: false, meeting: false, field_trip: false, vehicle_due: false, pm_due: false },
   due_dates: { enabled: false, lead_days: [7, 3, 1, 0], snag: true, issue: true, risk: true, meeting_action: true, document: true },
   derived_dates: { warranty_end: false, equipment_next_due: false, equipment_interval_months: 12, template_tokens: false },
   acceptance: { fail_opens_snag: false, snag_type_id: '', snag_severity: '', snag_scope: 'TE', gate_requires_pass: false, gate_codes: [], pass_rate_in_report: false, pass_rate_amber: 90, pass_rate_red: 75 },
-  field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km' },
+  field_pwa: { enabled: false, cache_hours: 24, max_queue: 50, max_photo_mb: 8, sync_seconds: 60, show_distance: true, distance_unit: 'km', warehouse_outbox: false },
   map: { enabled: false, tile_url: '', min_zoom: 0, max_zoom: 18, attribution: '', center_lat: 32.9, center_lon: 13.2, default_zoom: 6, weather_mode: 'off', weather_note_en: '', weather_note_ar: '', route_link_url: '' },
   unsaved_guard: { enabled: true, settings: true, dialogs: true, drawers: true, inline: true, composers: true, navigation: true, pages: true },
   my_day: { enabled: true, change_days: 3 },

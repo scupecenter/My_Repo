@@ -15,6 +15,17 @@
 export type FieldActionKind = 'snag_photo' | 'snag_submit' | (string & {});
 /** The kinds of the original snag queue; every other kind is sent by a sender registered for it (lib/fieldSync registerFieldSender). */
 export const SNAG_KINDS: readonly string[] = ['snag_photo', 'snag_submit'];
+
+
+/** A delivery or return note made on the device (ENG-6, contract 0.15.1448): sent later with POST /warehouse/movements, which checks the rights again. */
+export interface FieldMovementDraft {
+  record_type: 'te_dn' | 'cw_dn' | 'te_rn' | 'cw_rn';
+  site_id: string;
+  reason?: string;
+  remark?: string;
+  lines: { item_id: string; qty: number; item_label?: string }[];
+}
+
 /** waiting: queued, sent on the next sync; attention: the server refused or the world changed, the person decides; done: sent (kept briefly for the list). */
 export type FieldActionState = 'waiting' | 'attention' | 'done';
 
@@ -46,6 +57,8 @@ export interface FieldAction {
   lat?: number | null;
   lon?: number | null;
   inAppCamera?: boolean;
+""  // warehouse note
+  movement?: FieldMovementDraft;
   // field form (0.15.1496): the site, the kind, the answers and the signature drawn on the device (a PNG data URL)
   siteId?: string;
   formCode?: string;
