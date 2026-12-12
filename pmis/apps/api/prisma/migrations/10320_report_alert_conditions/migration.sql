@@ -416,3 +416,14 @@ VALUES ('report_alert_conditions_applied', 'workflow', NULL,
           'read', 'report_alert_conditions_state', 'write', 'admin_set_report_alert_conditions',
           'audit', jsonb_build_array('report_alert_conditions_update', 'report_alert_condition_update', 'report_alert_condition_delete')),
         'C1-13: advanced report alert conditions (relative change, and/or groups, alert on a saved view) — migration 10320.');
+
+-- The kind joins the governed catalogue, so the type x method matrix governs it like every other type.
+DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
+BEGIN
+  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  IF position('''report_alert_hit''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
+    EXECUTE replace(def, anchor, E',\n    (91, ''report_alert_hit'', ''reports'', ''Report alert condition hit'', ''تحقق شرط تنبيه التقرير'', ''report_alert_hit'', ARRAY[''holder''], false, false, true, false)' || anchor);
+  END IF;
+END $$;
