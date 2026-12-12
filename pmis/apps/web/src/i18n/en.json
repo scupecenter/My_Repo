@@ -4596,6 +4596,8 @@
     "t_your_assignment_letter_is_issued_open_it_and_see_the_copy": "Your assignment letter is issued: open it and see the copy",
     "t_the_assignment_letter_of_the_field_trip_is_issued": "The assignment letter of the field trip is issued",
     "p_field_trip_needs_attention": "A field trip request needs attention: {{x}}",
+    "p_meeting_updated": "Updated: {{x}}",
+    "p_meeting_cancelled": "Cancelled: {{x}}",
 
     "p_site_moved_region": "A site moved to your region: {{x}}",
     "p_absence_recorded": "Absence recorded: {{x}}",

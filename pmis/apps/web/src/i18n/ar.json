@@ -4612,6 +4612,8 @@
     "t_your_assignment_letter_is_issued_open_it_and_see_the_copy": "صدر خطاب تكليفك: افتحه واطّلع على النسخة",
     "t_the_assignment_letter_of_the_field_trip_is_issued": "صدر خطاب تكليف الزيارة الميدانية",
     "p_field_trip_needs_attention": "طلب زيارة ميدانية يحتاج إلى انتباه: {{x}}",
+    "p_meeting_updated": "تم التحديث: {{x}}",
+    "p_meeting_cancelled": "أُلغي: {{x}}",
 
     "p_site_moved_region": "انتقل موقع إلى منطقتك: {{x}}",
     "p_absence_recorded": "سُجّل غياب: {{x}}",
