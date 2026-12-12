@@ -1,9 +1,91 @@
 @import './fonts.css';
 @import './tokens.css';
 @import './appearance.css';
-@tailwind base;
-@tailwind components;
-@tailwind utilities;
+@import "tailwindcss";
+
+/* Tailwind 4, CSS-first theme (was tailwind.config.js, deleted in this PR).
+   Every colour, the font, the Cairo weights and the radius/shadow scales come from
+   the design tokens in tokens.css, so light and dark keep following [data-theme].
+   `inline` inlines the var() references at the use site, so the utilities resolve
+   against the live tokens (and the shadow names do not collide with the token
+   names of the same spelling). */
+@theme inline {
+  --color-bg: var(--bg);
+  --color-card: var(--card);
+  --color-card2: var(--card2);
+  --color-hover: var(--hover);
+  --color-ink: var(--ink);
+  --color-mute: var(--mute);
+  --color-faint: var(--faint);
+  --color-line: var(--line);
+  --color-line2: var(--line2);
+  --color-side: var(--side);
+  --color-sideOn: var(--sideOn);
+  --color-sideMark: var(--sideMark);
+  --color-sideActive: var(--sideActive);
+  --color-accent: var(--accent);
+  --color-accentHover: var(--accentHover);
+  --color-accentInk: var(--accentInk);
+  --color-accentSoft: var(--accentSoft);
+  --color-accentText: var(--accentText);
+  --color-link: var(--link);
+  --color-done: var(--done);
+  --color-doneBg: var(--doneBg);
+  --color-doneInk: var(--doneInk);
+  --color-open: var(--open);
+  --color-openBg: var(--openBg);
+  --color-openInk: var(--openInk);
+  --color-wait: var(--wait);
+  --color-waitBg: var(--waitBg);
+  --color-waitInk: var(--waitInk);
+  --color-late: var(--late);
+  --color-lateBg: var(--lateBg);
+  --color-lateInk: var(--lateInk);
+  --color-lateOn: var(--lateOn);
+  --color-state-done-fg: var(--state-done-fg);
+  --color-state-done-bg: var(--state-done-bg);
+  --color-state-done-border: var(--state-done-border);
+  --color-state-progress-fg: var(--state-progress-fg);
+  --color-state-progress-bg: var(--state-progress-bg);
+  --color-state-progress-border: var(--state-progress-border);
+  --color-state-late-fg: var(--state-late-fg);
+  --color-state-late-bg: var(--state-late-bg);
+  --color-state-late-border: var(--state-late-border);
+  --color-state-locked-fg: var(--state-locked-fg);
+  --color-state-locked-bg: var(--state-locked-bg);
+  --color-state-locked-border: var(--state-locked-border);
+  --color-state-na-fg: var(--state-na-fg);
+  --color-state-na-bg: var(--state-na-bg);
+  --color-state-na-border: var(--state-na-border);
+  --color-state-planned-fg: var(--state-planned-fg);
+  --color-state-planned-bg: var(--state-planned-bg);
+  --color-state-planned-border: var(--state-planned-border);
+  --color-lock: var(--lock);
+  --color-lockBg: var(--lockBg);
+  --color-lockInk: var(--lockInk);
+  --color-scrim: var(--scrim);
+
+  --font-sans: var(--font);
+  /* N-015: Cairo ships 400 and 700 only. font-medium and font-semibold therefore
+     name the weights the browser really draws (the nearest face), so no weight is
+     faked and no 500/600 file is loaded. */
+  --font-weight-medium: 400;
+  --font-weight-semibold: 700;
+
+  /* v3 radius scale preserved: bare rounded was 0.25rem and sm 0.125rem; the old
+     config overrode DEFAULT/md/lg only. */
+  --radius: var(--radius-3);
+  --radius-sm: 0.125rem;
+  --radius-md: var(--radius-4);
+  --radius-lg: var(--radius-6);
+
+  /* v4 renamed the shadow scale (shadow-sm -> shadow-xs, bare shadow -> shadow-sm);
+     the token values stay the same, and the bare shadow keeps the v3 default. */
+  --shadow-xs: var(--shadow-sm);
+  --shadow-sm: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+}
 
 @layer base {
   html { font-family: var(--font); font-size: var(--text-base); }
