@@ -92,9 +92,17 @@ describe('media notices', () => {
     const rows2 = (await db.query(`SELECT 1 FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
     expect(rows2.length).toBe(rows.length);
     expect(again).toBeGreaterThanOrEqual(0);
-    await setNotify({ notify_min_photos: false });
-    await db.query(`DELETE FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`]);
-    expect((await db.query('SELECT media_notify_tick() AS n')).rows[0].n).toBe(0);
+    // The media.gallery setting is shared with test files that run at the same time, so a parallel file can
+    // switch notify_min_photos back on between the write and the tick: switch it off and retry a few times
+    // before judging, like the export-ready check below. The check itself is unchanged.
+    let offTick = -1;
+    for (let attempt = 0; attempt < 5 && offTick !== 0; attempt++) {
+      await setNotify({ notify_min_photos: false });
+      await db.query(`DELETE FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`]);
+      offTick = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
+      if (offTick !== 0) await new Promise((r) => setTimeout(r, 1000));
+    }
+    expect(offTick).toBe(0);
     await setNotify({ notify_min_photos: true });
   });
 
