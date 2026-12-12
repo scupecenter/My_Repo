@@ -111,6 +111,8 @@ describe('link enforce guard (4081)', () => {
       const c = (await db.query(`SELECT register_link_enforce_check('issues', 'guard_fixture_id') AS j`)).rows[0].j;
       expect(c).toMatchObject({ register: 'issues', field: 'guard_fixture_id', target_register: 'risks', rows_with_value: 7, orphan_rows: 5, other_site_rows: 1 });
       await refused(`SELECT register_link_enforce_guard('issues', 'guard_fixture_id', false, 'risks')`);
+      // a declared link keeps its own target: naming a clean register instead does not bypass the guard
+      await refused(`SELECT register_link_enforce_guard('issues', 'guard_fixture_id', false, 'issues')`);
       // other-site alone: shown, not blocking, until same site is on
       await db.query(`INSERT INTO register_links (register_key, field_code, target_register, target_record_type, same_site, label_fields, enforce, sort_order)
                       VALUES ('issues', 'guard_fixture2_id', 'risks', 'guard_type_a', false, ARRAY['title'], false, 991)`);

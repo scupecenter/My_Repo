@@ -15,7 +15,7 @@ CREATE OR REPLACE FUNCTION public.register_link_enforce_check(p_register text, p
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;  -- door rule: a signed-in person or a signed job
-  RETURN (SELECT jsonb_build_object('register', p_register, 'field', p_field, 'target_register', coalesce(p_target_register, k.target_register),
+  RETURN (SELECT jsonb_build_object('register', p_register, 'field', p_field, 'target_register', coalesce(k.target_register, p_target_register),
     'rows_with_value', count(*) FILTER (WHERE coalesce(r.data ->> p_field, '') <> ''),
     'orphan_rows', count(*) FILTER (WHERE coalesce(r.data ->> p_field, '') <> '' AND t.id IS NULL),
     'other_site_rows', count(*) FILTER (WHERE t.id IS NOT NULL AND r.site_id IS NOT NULL AND t.site_id IS DISTINCT FROM r.site_id))
@@ -23,13 +23,13 @@ BEGIN
   LEFT JOIN public.register_links k ON k.register_key = p_register AND k.field_code = p_field
   LEFT JOIN public.register_records r ON r.register_key = p_register AND r.is_current AND r.state <> 'voided'
   LEFT JOIN LATERAL (SELECT x.id, x.site_id FROM public.register_records x
-                      WHERE x.register_key = coalesce(p_target_register, k.target_register) AND x.is_current
+                      WHERE x.register_key = coalesce(k.target_register, p_target_register) AND x.is_current
                         AND x.state = coalesce(k.target_state, 'approved')
                         AND (k.target_record_type IS NULL OR x.record_type = k.target_record_type)
                         AND public.register_link_filter_ok(x.data, k.data_in, k.data_not_like)
                         AND x.entity_id::text = r.data ->> p_field LIMIT 1) t ON true
-  WHERE coalesce(p_target_register, k.target_register) IS NOT NULL
-  GROUP BY coalesce(p_target_register, k.target_register));
+  WHERE coalesce(k.target_register, p_target_register) IS NOT NULL
+  GROUP BY coalesce(k.target_register, p_target_register));
 END $$;
 
 CREATE OR REPLACE FUNCTION public.register_link_enforce_check(p_register text, p_field text) RETURNS jsonb
