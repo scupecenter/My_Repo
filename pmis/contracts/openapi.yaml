@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9922 (2026-12-12): PMO governance (migration 9922, mirror `db/sql/9922_pmo_governance.sql`): financial delegation limits, management-by-exception tolerances, NPV/IRR investment appraisal and the mandatory red-status narrative, behind the `pmo.governance` settings (off by default). Additive.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9690 (2026-12-11): PMO bundle J-4, wave 1 structure (migration 9690, mirror `db/sql/9690_pmo_programmes.sql`; spec `docs/specs/pmo-bundle-j4-features.md`). Programme management (H-01): programmes over any number of projects, lifecycle and manager, programme-level rollup. The settings document `pmo.features.settings` (GET/PUT `/settings/pmo-features`) holds every toggle and number of the bundle, and GET `/pmo-features/refs` is the live dependency record. Merge order J-1 first, then J-2/J-3, then J-4.
     - 0.15.9691 (2026-12-11): PMO bundle J-4, wave 1 structure (migration 9691, mirror `db/sql/9691_pmo_project_dependencies.sql`). Cross-project dependencies (H-03): typed links reusing the #3722 vocabulary (FS/SS/FF/SF), impact propagation with cycles cut, the dependencies board. A project sits in at most one programme.
@@ -713,6 +714,113 @@ tags:
     description: "Saved views of the list screens, shared with roles, groups, users or everyone (Q117), and the caller's server-side drafts (Q115)."
 
 paths:
+  /pmo-features/governance/settings:
+    get:
+      tags: [settings]
+      operationId: pmoGovernanceSettings
+      summary: PMO governance settings
+      x-db-path: pmo_governance_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: pmoGovernanceSettingsSave
+      summary: Save PMO governance settings (audited)
+      x-db-path: admin_set_pmo_governance_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/governance:
+    get:
+      tags: [settings]
+      operationId: pmoGovernance
+      summary: Delegation limits, tolerances, appraisals and status reports
+      x-db-path: pmo_governance_json
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/governance/{kind}:
+    post:
+      tags: [settings]
+      operationId: pmoGovernanceSave
+      summary: Save a delegation limit, tolerance, appraisal or status report (audited)
+      x-db-path: pmo_governance_save
+      parameters:
+      - {name: kind, in: path, required: true, schema: {type: string, enum: [delegation_limit, tolerance, appraisal, status_report]}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/governance/delegation-check:
+    get:
+      tags: [settings]
+      operationId: pmoDelegationCheck
+      summary: Check a financial delegation limit
+      x-db-path: pmo_delegation_check
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo-features/governance/tolerance-check:
+    get:
+      tags: [settings]
+      operationId: pmoToleranceCheck
+      summary: Check a variance against its tolerance
+      x-db-path: pmo_tolerance_check
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/integrations/external:
     get:
       tags: [settings]

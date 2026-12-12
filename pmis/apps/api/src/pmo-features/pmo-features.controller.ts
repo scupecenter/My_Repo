@@ -513,4 +513,28 @@ export class PmoFeaturesController {
   async portalView(@Auth() auth: AuthContext, @Query("portfolio") portfolio: string | undefined) {
     return this.svc.portalView(auth, portfolio);
   }
+
+  // --- PMO governance (9922) ---
+  @Get("governance/settings")
+  async governanceSettings() { return this.svc.governanceSettings(); }
+
+  @Put("governance/settings")
+  async saveGovernanceSettings(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.saveGovernanceSettings(auth, body);
+  }
+
+  @Get("governance")
+  async governance() { return this.svc.governance(); }
+
+  @Post("governance/:kind")
+  async saveGovernance(@Auth() auth: AuthContext, @Param("kind") kind: string, @Body() body: unknown) {
+    return this.svc.saveGovernance(auth, kind, body);
+  }
+
+  @Get("governance/delegation-check")
+  async delegationCheck(@Query() q: Record<string, unknown>) { return this.svc.delegationCheck(q); }
+
+  @Get("governance/tolerance-check")
+  async toleranceCheck(@Query() q: Record<string, unknown>) { return this.svc.toleranceCheck(q); }
+
 }

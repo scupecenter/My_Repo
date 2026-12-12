@@ -529,3 +529,11 @@ export const pmoFeaturesSettingsPutSchema = z
     portal: featuresSection({ enabled: z.boolean() }),
   })
   .strict();
+
+// --- PMO governance (9922) ---
+export const governanceSettingsSchema = z
+  .object({ settings: z.record(z.string(), z.unknown()), reason, version: z.number().int().optional() })
+  .strict();
+export const governanceSaveSchema = z
+  .object({ record: z.record(z.string(), z.unknown()), reason })
+  .strict();

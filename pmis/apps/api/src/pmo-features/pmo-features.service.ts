@@ -32,6 +32,8 @@ import {
   dependencyCreateSchema,
   dependencyPutSchema,
   gateEnforceSchema,
+  governanceSaveSchema,
+  governanceSettingsSchema,
   gateEvidenceSchema,
   lessonCreateSchema,
   lessonPutSchema,
@@ -1090,4 +1092,43 @@ export class PmoFeaturesService {
         SELECT pmo_portal_view_json(${this.userId(auth)}::uuid, ${parse(uuidSchema, portfolio)}::uuid) AS j`,
     );
   }
+
+  // --- PMO governance (9922): delegation limits, tolerances, NPV/IRR, red narrative ---
+  async governanceSettings() {
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_governance_settings_state() AS j`);
+  }
+  async saveGovernanceSettings(_auth: AuthContext, raw: unknown) {
+    await this.admin();
+    const b = parse(governanceSettingsSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT admin_set_pmo_governance_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+  }
+  async governance() {
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT pmo_governance_json() AS j`);
+  }
+  async saveGovernance(_auth: AuthContext, kind: string, raw: unknown) {
+    await this.admin();
+    const b = parse(governanceSaveSchema, raw);
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_governance_save(${kind}::text, ${JSON.stringify(b.record)}::jsonb, ${b.reason}::text) AS j`);
+  }
+  async delegationCheck(q: Record<string, unknown>) {
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_delegation_check(${String(q.role ?? '')}::text, ${typeof q.holder_id === 'string' ? q.holder_id : null}::uuid,
+          ${String(q.category ?? 'expenditure')}::text, ${Number(q.amount ?? 0)}::numeric, ${String(q.currency ?? 'USD')}::text) AS j`);
+  }
+  async toleranceCheck(q: Record<string, unknown>) {
+    return this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_tolerance_check(${String(q.scope_kind ?? 'project')}::text, ${String(q.scope_ref ?? '')}::text,
+          ${String(q.dimension ?? 'cost')}::text,
+          ${q.variance_pct === undefined ? null : Number(q.variance_pct)}::numeric,
+          ${q.variance_days === undefined ? null : Number(q.variance_days)}::int) AS j`);
+  }
+
 }
