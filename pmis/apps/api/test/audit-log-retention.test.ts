@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as Pg } from 'pg';
+import { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { beginAs, loggedIn, makeUser, startApp, superDb } from './helpers';
+import { beginAs, loggedIn, makeUser, startApp } from './helpers';
 import { LogsService } from '../src/logs/logs.service';
 import { JobRunsService } from '../src/logs/job-runs.service';
 import { plainAdmin } from './wf-helpers';
@@ -15,8 +15,12 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  // Own database (TEST_DATABASE_URL_AUDRET, see global-setup): this suite changes the log retention, moves
+  // purged_through and purges the audit chain, and its beginAs/job contexts must not meet the session-context
+  // suite rotating the context key on the shared database.
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AUDRET as string });
+  db = new Pg({ connectionString: process.env.TEST_SUPER_URL_AUDRET });
+  await db.connect();
 });
 afterAll(async () => {
   await db.end();
@@ -36,20 +40,22 @@ describe('migration 1844: audit_log retention', () => {
     expect(j.audit_log_days).toBe(365);
 
     const adm = await plainAdmin(app, db);
+    // beginAs signs for one transaction (the signature covers the transaction id): every door call it covers
+    // shares that transaction, and the refused call rolls back to its savepoint so the transaction can continue.
     await db.query('BEGIN');
     await beginAs(db, adm.user.id, { stepupUntil: new Date(Date.now() + 600_000) });
     const cur = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
-    await db.query('SAVEPOINT below_floor');
+    await db.query('SAVEPOINT refused');
     await expect(
       db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int)', [cur.system_log_days, cur.security_log_days, 300, 'below the floor', cur.version]),
     ).rejects.toThrow();
-    await db.query('ROLLBACK TO SAVEPOINT below_floor');
+    await db.query('ROLLBACK TO SAVEPOINT refused');
     const up = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 400, 'keep the audit a little longer', cur.version])).rows[0].j;
     expect(up.audit_log_days).toBe(400);
     const back = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 365, 'back to the default', cur.version + 1])).rows[0].j;
     expect(back.audit_log_days).toBe(365);
-    expect((await db.query(`SELECT 1 FROM audit_log WHERE action IN ('log_retention_set', 'log_retention_reduced') AND entity_id = 'logs.retention'`)).rowCount).toBeGreaterThanOrEqual(2);
     await db.query('COMMIT');
+    expect((await db.query(`SELECT 1 FROM audit_log WHERE action IN ('log_retention_set', 'log_retention_reduced') AND entity_id = 'logs.retention'`)).rowCount).toBeGreaterThanOrEqual(2);
   });
 
   it('the purge archives the expired prefix, deletes it and the chain verifies past it; the reader doors the archive', async () => {

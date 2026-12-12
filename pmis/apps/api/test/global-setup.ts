@@ -358,6 +358,13 @@ async function setupInner(): Promise<() => Promise<void>> {
   process.env.TEST_SUPER_URL_AI = aiDb.superUrl;
   const aif = `${dbName}_aif`;
   const aifDb = await buildDatabase(adminUrl, aif, appPassword);
+  // The audit-retention database (migration 1844): the suite changes the log retention, moves purged_through and
+  // purges the audit chain, and its beginAs/job contexts must not meet the session-context suite rotating the
+  // context key on the shared database. It shares no database.
+  const audret = `${dbName}_audret`;
+  const audretDb = await buildDatabase(adminUrl, audret, appPassword);
+  process.env.TEST_DATABASE_URL_AUDRET = audretDb.appUrl;
+  process.env.TEST_SUPER_URL_AUDRET = audretDb.superUrl;
   process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
   process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
   process.env.TEST_DATABASE_URL = main.appUrl;
@@ -424,6 +431,7 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${audret} WITH (FORCE)`);
     await a.end();
   };
 }

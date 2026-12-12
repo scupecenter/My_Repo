@@ -123,6 +123,8 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
     return this.run('log_purge', async (tx) => {
       // migration 0055: the mail outbox (sent, given up, logged and suppressed mails older than mail.retention_days) goes with the logs
       // migration 1844: the audit log's expired prefix archives and purges with the logs (logs.retention.audit_log_days, floor 365)
+      // One purge at a time: a manual run beside the nightly one must not race the chain locks or the archive insert.
+      await tx.$queryRaw`SELECT pg_advisory_xact_lock(hashtext('pmis.log_purge'))`;
       const r = await tx.$queryRaw<{ a: bigint; b: bigint; c: bigint; d: bigint }[]>`SELECT log_purge_system_log() AS a, log_purge_security_log() AS b, mail_purge() AS c, log_purge_audit_log() AS d`;
       return Number(r[0]?.a ?? 0) + Number(r[0]?.b ?? 0) + Number(r[0]?.c ?? 0) + Number(r[0]?.d ?? 0);
     });

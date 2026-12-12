@@ -154,7 +154,9 @@ describe('the call doors', () => {
 
 describe('the retention sweep (1662)', () => {
   it('ai_retention_tick deletes only the audit rows older than retention_days', async () => {
-    await put(admin, { ...CFG, retention_days: 30, reason: REASON }, etag(await read(admin)));
+    expect((await put(admin, { ...CFG, retention_days: 30, reason: REASON }, etag(await read(admin)))).status).toBe(200);
+    // The sweep count is global to this suite's own database: start from an empty audit so only the two rows below count.
+    await db.query(`DELETE FROM ai_calls`);
     await db.query(`INSERT INTO ai_calls (user_id, feature, provider, model, status, created_at)
                     VALUES ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '40 days'), ($1, 'draft_text', 'local', 'm', 'ok', now() - interval '2 days')`, [aiUser.user.id]);
     // the sweep is a signed-job door (job_name ai_retention), in its own transaction
@@ -164,7 +166,7 @@ describe('the retention sweep (1662)', () => {
     await db.query('COMMIT');
     expect(Number(n.rows[0]!.n)).toBe(1);
     const left = await q<{ created_at: string }>(db, `SELECT created_at FROM ai_calls WHERE user_id = $1 AND status = 'ok' AND model = 'm'`, [aiUser.user.id]);
-    expect(left.length).toBe(2); // the recent row above plus the earlier finished call of this user
+    expect(left.length).toBe(1);
     const reg = await q<{ code: string; cadence: string }>(db, `SELECT code, cadence FROM job_registry WHERE code = 'ai_retention'`);
     expect(reg).toEqual([{ code: 'ai_retention', cadence: 'daily' }]);
   });
