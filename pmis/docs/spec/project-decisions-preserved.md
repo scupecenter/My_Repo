@@ -128,6 +128,7 @@ Read before any work:
   - The sender and the System Admins see the results (counts, answers, notes, who has not answered) and can export them.
 <!-- the decision file line 74 -->
 - The UI is in English by default, with Arabic (RTL) available as an instant switch. It has light and dark themes and uses the Cairo font, with ERPNext (frappe-ui) colors.
+<!-- CLAUDE.md line 76 -->
 <!-- the decision file line 76 -->
 - **Review backlog (2026-11-28, plan `docs/plans/2026-11-28-review-backlog.md`).** Items N-001 to N-109 are in build scope except those marked hold. Reuse an existing page or mechanism (Lists, existing settings pages, the shared image store) before adding a setting or page, and update the item's status and PR in the plan file in the same PR.
 ## Decisions agreed with the product owner (2026-10-24)
