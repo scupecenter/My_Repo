@@ -370,3 +370,11 @@ BEGIN
     RAISE EXCEPTION 'data_reset_core: the delete-order anchors were not found';
   END IF;
 END $$;
+
+-- Engine F (10920): one decision record. Guarded so this carrier also applies before 10920 merges;
+-- merge order is 10920 first, then this carrier attaches its area trigger.
+DO $$ BEGIN
+  IF to_regprocedure('public.approval_engine_attach(text)') IS NOT NULL THEN
+    PERFORM public.approval_engine_attach('contract_amendment');
+  END IF;
+END $$;
