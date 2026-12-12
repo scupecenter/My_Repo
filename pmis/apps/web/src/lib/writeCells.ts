@@ -22,13 +22,16 @@ import { pastedValue, type PastedField } from './rangePaste';
  *      and are never paste targets.
  *   6. the pasted text itself: empty, not a number, not an ISO date,
  *      not in the list, or a type the grid cannot edit inline.
- * One PATCH per record carries all of that record's pasted fields, with one
- * shared bulk_action_id (م-4 / P3-3) through every PATCH, so the audit log
- * shows one operation, not N unrelated edits. Writes are sequential with
- * progress + cancel (م-6); a version conflict is a skipped cell with a clear
+ * One write door (package I): when a bulk transport is supplied the whole
+ * operation is ONE server bulk-patch call (the #3998 endpoint, one
+ * transaction, one bulk_action_id, per-cell applied/skipped/failed). The
+ * per-record PATCH transport remains only for callers that have not wired
+ * the bulk door yet; the grid hook wires the bulk door, so paste/fill never
+ * fan out into N PATCHes. A version conflict is a skipped cell with a clear
  * reason and the optimistic value is rolled back (م-7). Undo (م-5) restores
  * the before-values by record id — never by row position, so it stays
- * correct after a sort or a filter — as inverse PATCHes under a new bulk id.
+ * correct after a sort or a filter — as one inverse bulk call under a new
+ * bulk id (inverse PATCHes only on the legacy transport).
  */
 
 export type GridRecordState = 'entry' | 'in_review' | 'in_approval' | 'approved' | 'voided';
@@ -98,6 +101,18 @@ export type WriteCellsOutcome =
   | { status: 'needs_confirm'; affected: number; wouldSkip: number; skippedPreview: SkippedCell[] }
   | { status: 'done'; result: WriteCellsResult };
 
+/** One cell of the single bulk-patch door (#3998 contract). */
+export interface BulkWriteCell { record: WriteRecord; fieldCode: string; value: unknown }
+export interface BulkWriteOutcome {
+  applied: Array<{ recordId: string; fieldCode: string; version: number }>;
+  skipped: SkippedCell[];
+}
+export type BulkWriteTransport = (args: {
+  cells: BulkWriteCell[];
+  bulkActionId: string;
+  signal?: AbortSignal;
+}) => Promise<BulkWriteOutcome>;
+
 export interface WriteCellsOptions {
   /** From grid_menus.paste_max_cells (5,000 by default, org-configurable). */
   maxCells: number;
@@ -107,6 +122,8 @@ export interface WriteCellsOptions {
   confirmed?: boolean;
   bulkActionId?: string;
   patch: (args: { record: WriteRecord; data: Record<string, unknown>; bulkActionId: string }) => Promise<WritePatchResult>;
+  /** The one write door: preferred over `patch` whenever supplied. */
+  bulkPatch?: BulkWriteTransport;
   onProgress?: (done: number, total: number) => void;
   signal?: AbortSignal;
   applyOptimistic?: (recordId: string, data: Record<string, unknown>) => void;
@@ -192,7 +209,47 @@ export async function writeCells(cells: WriteCellInput[], opts: WriteCellsOption
   const written: Array<{ record: WriteRecord; before: Record<string, unknown>; after: Record<string, unknown>; version: number }> = [];
   let done = 0;
   const total = writable.length;
-  for (const g of byRecord.values()) {
+  if (opts.bulkPatch && byRecord.size > 0) {
+    if (opts.signal?.aborted) {
+      for (const g of byRecord.values()) for (const code of g.fields) skipped.push({ recordId: g.record.id, fieldCode: code, reason: 'cancelled' });
+    } else {
+      const cells: BulkWriteCell[] = [];
+      for (const g of byRecord.values()) {
+        const before: Record<string, unknown> = {};
+        for (const code of g.fields) { before[code] = g.record.data[code] ?? null; cells.push({ record: g.record, fieldCode: code, value: g.data[code] }); }
+        opts.applyOptimistic?.(g.record.id, g.data);
+        written.push({ record: g.record, before, after: { ...g.data }, version: g.record.version });
+      }
+      try {
+        const out = await opts.bulkPatch({ cells, bulkActionId, signal: opts.signal });
+        const appliedByRecord = new Map<string, { fields: string[]; version: number }>();
+        for (const a of out.applied) {
+          const e = appliedByRecord.get(a.recordId) ?? { fields: [], version: a.version };
+          e.fields.push(a.fieldCode); e.version = a.version; appliedByRecord.set(a.recordId, e);
+        }
+        done = out.applied.length;
+        skipped.push(...out.skipped);
+        // Roll back only the cells the server did not apply; keep applied cells optimistic until refetch.
+        for (const w of written) {
+          const applied = new Set(appliedByRecord.get(w.record.id)?.fields ?? []);
+          const revert: Record<string, unknown> = {};
+          for (const code of Object.keys(w.after)) if (!applied.has(code)) revert[code] = w.before[code];
+          if (Object.keys(revert).length) opts.revertOptimistic?.(w.record.id, revert);
+          w.version = appliedByRecord.get(w.record.id)?.version ?? w.version;
+          w.before = Object.fromEntries(Object.entries(w.before).filter(([code]) => applied.has(code)));
+          w.after = Object.fromEntries(Object.entries(w.after).filter(([code]) => applied.has(code)));
+        }
+        for (let i = written.length - 1; i >= 0; i--) if (Object.keys(written[i]!.after).length === 0) written.splice(i, 1);
+        opts.onProgress?.(done, total);
+      } catch (e) {
+        for (const w of written) opts.revertOptimistic?.(w.record.id, w.before);
+        written.length = 0;
+        const reason: SkipReason = isVersionConflict(e) ? 'version_conflict' : 'save_failed';
+        for (const c of cells) skipped.push({ recordId: c.record.id, fieldCode: c.fieldCode, reason, detail: (e as { message?: string })?.message });
+      }
+    }
+  }
+  for (const g of opts.bulkPatch ? [] : byRecord.values()) {
     if (opts.signal?.aborted) {
       for (const code of g.fields) skipped.push({ recordId: g.record.id, fieldCode: code, reason: 'cancelled' });
       continue;
@@ -223,6 +280,17 @@ export async function writeCells(cells: WriteCellInput[], opts: WriteCellsOption
           const undoBulkId = newBulkActionId();
           let undoneCount = 0;
           const undoSkipped: SkippedCell[] = [];
+          if (opts.bulkPatch) {
+            const cells: BulkWriteCell[] = written.flatMap((w) =>
+              Object.entries(w.before).map(([fieldCode, value]) => ({ record: { ...w.record, version: w.version }, fieldCode, value })));
+            try {
+              const out = await opts.bulkPatch({ cells, bulkActionId: undoBulkId });
+              return { bulkActionId: undoBulkId, done: out.applied.length, skipped: out.skipped };
+            } catch (e) {
+              const reason: SkipReason = isVersionConflict(e) ? 'version_conflict' : 'save_failed';
+              return { bulkActionId: undoBulkId, done: 0, skipped: cells.map((c) => ({ recordId: c.record.id, fieldCode: c.fieldCode, reason, detail: (e as { message?: string })?.message })) };
+            }
+          }
           for (const w of written) {
             const record = { ...w.record, version: w.version };
             try {

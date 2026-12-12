@@ -96,3 +96,15 @@ context menu. No formulas and no editable computed columns, ever, in
 this group. The totals endpoint + totals row ship in G3-2; range select +
 copy + paste + fill UI ship in G3-3; the full test suite (Playwright
 EN + AR + 390px) is completed in G3-3.
+
+
+## Package I — one write door (2026-12-12)
+
+Paste/fill write through the single server bulk-patch door of #3998
+(`POST /registers/:key/records/bulk-patch`, mode `partial`, one
+`bulk_action_id`, per-cell applied/skipped/failed with reasons, versions map
+for undo). `useWriteCells` wires `bulkPatchRegister`; `writeCells` prefers
+the bulk transport and only falls back to per-record PATCH for callers that
+have not wired it. Undo is one inverse bulk call at the applied versions.
+Merge order: #3998 lands before or with this client; the mock implements the
+same contract so e2e never fans out into N PATCHes.

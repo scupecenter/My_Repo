@@ -165,3 +165,47 @@ describe('version conflicts and undo', () => {
     expect(out.result.skipped).toEqual([{ recordId: 'r2', fieldCode: 'name', reason: 'cancelled' }]);
   });
 });
+
+describe('one bulk write door (package I, #3998 contract)', () => {
+  it('sends every writable cell in ONE bulk call, never the per-record PATCH, and maps per-cell results', async () => {
+    const patch = vi.fn(async () => ({ recordId: 'x', version: 4 }));
+    const bulkPatch = vi.fn(async ({ cells }: { cells: Array<{ record: WriteRecord; fieldCode: string }> }) => ({
+      applied: cells.filter((c) => c.fieldCode === 'name').map((c) => ({ recordId: c.record.id, fieldCode: c.fieldCode, version: 4 })),
+      skipped: cells.filter((c) => c.fieldCode !== 'name').map((c) => ({ recordId: c.record.id, fieldCode: c.fieldCode, reason: 'version_conflict' as const })),
+    }));
+    const reverted: Array<[string, Record<string, unknown>]> = [];
+    const out = await writeCells(
+      [cell(rec(), text, 'New'), cell(rec(), num, '12'), cell(rec({ id: 'r2', data: {} }), text, 'Two')],
+      { maxCells: 5000, patch, bulkPatch, revertOptimistic: (id, before) => reverted.push([id, before]) },
+    );
+    expect(out.status).toBe('done');
+    if (out.status !== 'done') return;
+    expect(bulkPatch).toHaveBeenCalledTimes(1);
+    expect(bulkPatch.mock.calls[0]?.[0].cells).toHaveLength(3);
+    expect(bulkPatch.mock.calls[0]?.[0].bulkActionId).toBe(out.result.bulkActionId);
+    expect(patch).not.toHaveBeenCalled();
+    expect(out.result.done).toBe(2);
+    expect(out.result.skipped).toEqual([{ recordId: 'r1', fieldCode: 'amount', reason: 'version_conflict' }]);
+    expect(reverted).toEqual([['r1', { amount: 10 }]]);
+    // undo is one inverse bulk call at the applied version, applied cells only
+    const undo = await out.result.undo!();
+    expect(bulkPatch).toHaveBeenCalledTimes(2);
+    expect(bulkPatch.mock.calls[1]?.[0].cells.map((c: { fieldCode: string }) => c.fieldCode)).toEqual(['name', 'name']);
+    expect(undo.done).toBe(2);
+  });
+
+  it('a failed bulk call reverts every optimistic cell and skips every cell once', async () => {
+    const patch = vi.fn(async () => ({ recordId: 'x', version: 4 }));
+    const bulkPatch = vi.fn(async () => { throw new Error('down'); });
+    const reverted: string[] = [];
+    const out = await writeCells([cell(rec(), text, 'New')], {
+      maxCells: 5000, patch, bulkPatch, revertOptimistic: (id) => reverted.push(id),
+    });
+    expect(out.status).toBe('done');
+    if (out.status !== 'done') return;
+    expect(out.result.done).toBe(0);
+    expect(out.result.skipped).toEqual([{ recordId: 'r1', fieldCode: 'name', reason: 'save_failed', detail: 'down' }]);
+    expect(reverted).toEqual(['r1']);
+    expect(out.result.undo).toBeNull();
+  });
+});

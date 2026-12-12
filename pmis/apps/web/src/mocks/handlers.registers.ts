@@ -303,6 +303,50 @@ export const registerHandlers = [
     R().records.unshift(r); save();
     return HttpResponse.json(toRecord(r), { status: 201, headers: { ETag: `"${r.version}"` } });
   }),
+  // Package I / C3-1 (#3998 contract): the ONE bulk write door. Partial mode applies cell by cell and
+  // reports each cell; all_or_nothing applies none when any cell fails. Version is the optimistic lock.
+  http.post(`${B}/registers/:key/records/bulk-patch`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const def = defOf(params.key as string);
+    if (!def) return problem(404, 'not_found', 'Register not found');
+    const b = (await request.json().catch(() => ({}))) as {
+      bulk_action_id?: string; mode?: string;
+      cells?: Array<{ record_id: string; field: string; value: unknown; version: number }>;
+    };
+    const cells = b.cells ?? [];
+    if (!b.bulk_action_id || cells.length === 0 || cells.length > 5000) return invalid([{ path: '/cells', code: 'invalid' }]);
+    const judge = (c: { record_id: string; field: string; version: number }) => {
+      const r = R().records.find((x) => x.id === c.record_id && x.register_key === params.key);
+      if (!r) return 'not_found';
+      if (r.version !== c.version) return 'version_conflict';
+      if (r.state !== 'entry') return 'workflow_state';
+      if (!actions(r)!.includes('edit')) return 'no_edit_right';
+      const f = def.fields.find((x) => x.code === c.field);
+      if (!f) return 'unknown_field';
+      if (f.read_only) return 'computed';
+      return null;
+    };
+    const reasons = cells.map(judge);
+    const applyAll = b.mode !== 'partial' ? reasons.every((x) => x === null) : true;
+    const versions: Record<string, number> = {};
+    const touched = new Set<string>();
+    const out = cells.map((c, index) => {
+      const reason = reasons[index];
+      if (reason || !applyAll) return { index, record_id: c.record_id, field: c.field, status: reason ? 'failed' : 'skipped', reason: reason ?? 'all_or_nothing' };
+      const r = R().records.find((x) => x.id === c.record_id && x.register_key === params.key)!;
+      if (c.value === null) delete (r.data as Record<string, unknown>)[c.field];
+      else (r.data as Record<string, unknown>)[c.field] = c.value;
+      if (!touched.has(r.id)) { touched.add(r.id); step(r, 'edit', 1); touch(r); }
+      versions[r.id] = r.version;
+      return { index, record_id: c.record_id, field: c.field, status: 'applied' };
+    });
+    if (touched.size) save();
+    const count = (st: string) => out.filter((x) => x.status === st).length;
+    return HttpResponse.json({
+      bulk_action_id: b.bulk_action_id, register_key: params.key, mode: b.mode === 'partial' ? 'partial' : 'all_or_nothing',
+      applied: count('applied'), skipped: count('skipped'), failed: count('failed'), cells: out, versions,
+    });
+  }),
   http.get(`${B}/registers/:key/records/:id`, ({ params }) => {
     const g = guard(); if (g) return g;
     const r = R().records.find((x) => x.id === params.id && x.register_key === params.key);
