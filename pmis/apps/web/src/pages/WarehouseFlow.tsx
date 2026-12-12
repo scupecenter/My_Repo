@@ -8,6 +8,7 @@ export function MaterialsFlowTab() {
   const { t, i18n } = useTranslation();
   const q = useMaterialsFlow();
   if (q.isLoading) return <LoadingSkeleton rows={3} />;
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk">{t('errors.generic')}</p>;
   const f = q.data;
   if (!f) return <EmptyState title={t('wh.flow_none')} />;
   const n = (v: number | null) => (v == null ? '—' : fmtAmount(v, i18n.language));
