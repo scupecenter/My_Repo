@@ -7,6 +7,7 @@ import { FormTemplates } from './FormTemplates';
 import { WebPushSettings } from './WebPushSettings';
 import { WikiPagesSettings } from './WikiPagesSettings';
 import { ArchiveSettings } from './ArchiveSettings';
+import { LegalHoldsSettings } from './LegalHoldsSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
@@ -147,7 +148,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
   { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
-  { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
+  { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'legal-holds' }, { key: 'search', adminOnly: true }] },
   { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
@@ -424,6 +425,7 @@ export function SettingsRoutes() {
           <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
           <Route path="pages" element={<WikiPagesSettings />} />
           <Route path="numbering" element={<NumberSequences />} />
+          <Route path="legal-holds" element={<LegalHoldsSettings />} />
           <Route path="search" element={<DocumentSearchIndex />} />
           </Route>
         <Route path="data" element={<TabFrame tab="data" />}>

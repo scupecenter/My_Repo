@@ -1,0 +1,1 @@
+- Legal hold now blocks deletion itself (purge, recycle-bin emptying, duplicate-merge deletion) while a hold covers a file or site, with matter/custodian on the hold record and one legal_hold_any_active() door for purge/reset flows (migration 11030).

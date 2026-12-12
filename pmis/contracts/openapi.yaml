@@ -55,6 +55,8 @@ info:
     - 0.15.9885 (2026-12-12): R3 Due dates (migration 9885, mirror `db/sql/9885_due_date_alerts.sql`). Additive, off by default. The interface features setting gains the section `due_dates` (`enabled`, `lead_days`, five source switches, schema `UiDueDates`). The hourly notification step sends the in-app notice `due_date` from 07:00 for snag target dates, issue due dates, risk review and target dates, meeting action due dates and document expiry dates. Notify only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     - 0.15.5087 (2026-12-03): DAY1-6 code part, the web sends the screen keys `site-master-<menu>` for the saved views and the filter builder of the Site Master menus (the server stores them so since 0.15.75 and still reads the old `site360-<menu>` key as the new one for one release). UI and code only: no database rename, no path, schema or rule change.
+    - 0.15.1902 (2026-12-01): document classification (item 20; migration 1902, mirror `db/sql/1902_document_classification.sql`; spec `docs/spec/legal-hold.md`). Additive. `DocumentTypeFields.classification` (`public`, `internal` default, `restricted`), set through the existing Library save and publish. A restricted file downloads only for the System Admin, its uploader, holders of its task and holders of `document_types` view in its region (403 `restricted_document`); the zip leaves restricted files out for others. The file download audit row carries `classification`. No new permission, table or grant.
+    - 0.15.1370 (2026-12-01): legal hold on a document file or a site (migration 1370, mirror `db/sql/1370_legal_hold.sql`; spec `docs/spec/legal-hold.md`). Additive. New: `GET /legal-holds` (`listLegalHolds`), `POST /legal-holds` (`placeLegalHold`) and `POST /legal-holds/{hold_id}/release` (`releaseLegalHold`), for the System Admin or an all-regions delegate of `document_types` edit, with a reason, audited. While a hold is active the withdrawal and the move of the file (a file hold covers all versions of its file group; a site hold covers every file in the site's slots) and the voiding of a generated Library document of the site answer 409 `legal_hold`. `ErrorCode` gains `legal_hold`. No new permission.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
     - **Auth**: session cookie `sham_session` created by the local password sign-in (ADR 0012) or the Entra OIDC flow (ADR 0002). Unsafe methods (POST, PUT, PATCH, DELETE)
@@ -112,10 +114,8 @@ info:
 
 
     - 0.15.813 (2026-11-29): no endpoint or field change (N-067, web only, no migration). The Form templates screen can build the HTML file of a checklist from a list of items; the upload, versions, approval and the task code that triggers the form are unchanged.
-    - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
-    - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
     - 0.15.4682 (2026-12-03): the Settings switch of the site-complexity weighting (DAY1-16; migration 4682, mirror `db/sql/4682_dash_site_complexity_switch.sql`). Additive. The setting `dashboard.site_complexity_weighting` exists since 0.15.593 (default true; false pins every derived site coefficient to 1, exactly the previous behaviour) but only SQL could write it. `GET /settings/dashboard/site-complexity-weighting` (`getSiteComplexityWeighting`, needs `dashboard.view`) and `PUT /settings/dashboard/site-complexity-weighting` (`setSiteComplexityWeighting`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_site_complexity_weighting_update`) read and set it. The calculation itself is unchanged. No new key, no table.
 
@@ -319,7 +319,6 @@ info:
     - 0.15.1454 (2026-12-01): ENG-2 step 2, restore a withdrawn document file and the merged-away sites in the recycle bin (migration 1454, mirror `db/sql/1454_recycle_bin_restore.sql`). Additive. `POST /recycle-bin/documents/{id}/restore` (`restoreDocumentFile`, db function `admin_restore_document_file`; System Admin, step-up, reason, audit `document_file_restore`) and `GET /recycle-bin/sites` (`listRecycleBinSites`, `recycle_bin_sites_json`, read only). No table, role or row level security change; the only grants are EXECUTE on the two functions.
     - 0.15.1451 (2026-12-01): ENG-2 step 1, withdrawn document files in the recycle bin, read only (migration 1451, mirror `db/sql/1451_recycle_bin_documents.sql`). Additive. `GET /recycle-bin/documents` (`listRecycleBinDocuments`, db function `recycle_bin_documents_json`, System Admin only). Lists the files withdrawn inside the retention window of the existing recycle bin setting; a withdrawn file is never deleted. No restore operation yet, no change to roles, grants or row level security.
     - 0.15.1365 (2026-12-01): the default card width and section headings of each dashboard tab in Settings > Dashboard (DB-R; migration 1365, mirror `db/sql/1365_dash_default_widths.sql`). `DashboardTabLayout` gains optional `half` and `sections`. Additive: a tab without them behaves as before.
-    - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.9655 (2026-12-05): AU-09, a deactivated user's open claimed tasks return to the group or cell, with an audit entry (migration 5087, mirror `db/sql/5087_return_claims_on_deactivation.sql`). Additive. The system setting key `users.return_claims_on_deactivation` is added to the settings key enum and the unit `switch` to the settings unit enum. No path change, no permission change.
     - 0.15.9650 (2026-12-04): contract sync for the imports background threshold. Additive; documents what the server already answers: `GET /settings/imports` and `PUT /settings/imports` for the setting `imports.async_rows`; above that many rows a send or a decision of a batch runs in the background. Every signed-in user may read it. No permission change.
@@ -21785,6 +21784,89 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /legal-holds:
+    get:
+      tags: [documents]
+      operationId: listLegalHolds
+      summary: Legal holds on files and sites
+      description: System Admin or an all-regions delegate of `document_types` edit (403 otherwise). Newest first, at most 200.
+      parameters:
+        - { name: status, in: query, schema: { type: string, enum: [active, released, all], default: active } }
+      responses:
+        '200':
+          description: The holds.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: { type: array, items: { $ref: '#/components/schemas/LegalHold' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+    post:
+      tags: [documents]
+      operationId: placeLegalHold
+      x-step-up: true
+      summary: Place a legal hold on a file or on a site
+      description: |
+        Same people as the list. A hold on a file covers all versions of its file group; a hold on a site covers every file in the slots of that site.
+        While it is active the file cannot be withdrawn or moved, and a generated Library document of the site cannot be voided (409 `legal_hold`). A new version can still be uploaded.
+        Audited (`legal_hold_place`). 404 when the file or site does not exist; 409 `duplicate` when it is under a hold already.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [scope, target_id, reason]
+              properties:
+                scope: { type: string, enum: [file, site] }
+                target_id: { type: string, format: uuid, description: The file id or the site id. }
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '201':
+          description: The hold.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalHold' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /legal-holds/{hold_id}/release:
+    parameters:
+      - { name: hold_id, in: path, required: true, schema: { type: string, format: uuid } }
+    post:
+      tags: [documents]
+      operationId: releaseLegalHold
+      x-step-up: true
+      summary: Release a legal hold
+      description: Same people as the list. The row is kept with the release reason, who and when (audited `legal_hold_release`). 409 `invalid_transition` when it is released already.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+      responses:
+        '200':
+          description: The released hold.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/LegalHold' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /document-library:
     get:
       tags: [document-library]
@@ -29958,7 +30040,7 @@ components:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
     Conflict:
-      description: State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`).
+      description: State conflict (`already_claimed`, `invalid_transition`, `last_admin`, `already_assigned`, `override_not_revertible`, `migration_not_revertible`, `stale_preview`, `duplicate`, `freeze_active`, `role_in_use`, `legal_hold`).
       content:
         application/problem+json:
           schema: { $ref: '#/components/schemas/Problem' }
@@ -30935,6 +31017,25 @@ components:
           properties:
             total: {type: integer}
             not_classified: {type: integer}
+    LegalHold:
+      type: object
+      required: [id, scope, status, reason, placed_at]
+      properties:
+        id: { type: string, format: uuid }
+        scope: { type: string, enum: [file, site] }
+        status: { type: string, enum: [active, released] }
+        file_id: { type: [string, 'null'], format: uuid }
+        file_name: { type: [string, 'null'] }
+        doc_code: { type: [string, 'null'] }
+        site_id: { type: [string, 'null'], format: uuid }
+        site_code: { type: [string, 'null'] }
+        region_id: { type: [integer, 'null'] }
+        reason: { type: string }
+        placed_by: { type: [object, 'null'], additionalProperties: true }
+        placed_at: { type: string, format: date-time }
+        release_reason: { type: [string, 'null'] }
+        released_by: { type: [object, 'null'], additionalProperties: true }
+        released_at: { type: [string, 'null'], format: date-time }
     LibraryDocStatus:
       type: string
       enum: [due, generated, signed_uploaded, in_review, approved, rejected, superseded]
@@ -31657,6 +31758,8 @@ components:
       type: string
       enum:
         - validation_failed
+        - legal_hold
+        - restricted_document
         - gone
         - conflict
         - unauthenticated
@@ -42211,6 +42314,7 @@ components:
         blank_form_file_id: { type: [string, 'null'], format: uuid }
         form_kind: { oneOf: [{ $ref: '#/components/schemas/FormKind' }, { type: 'null' }], description: 'Set when kind = generated_form.' }
         is_active: { type: boolean, description: 'Deactivate instead of delete.' }
+        classification: { type: string, enum: [public, internal, restricted], description: 'Item 20 (1902). `internal` (default) is the behaviour before this field existed. The files of a `restricted` type open only for the System Admin, the uploader, the holders of the task of the file (any level) and holders of `document_types` view in the region of the file (403 `restricted_document` otherwise); a zip leaves restricted files out for anyone else but the admin, the uploader and those viewers. Every file download audit row carries the level.' }
     DocumentType:
       allOf:
         - $ref: '#/components/schemas/DocumentTypeFields'

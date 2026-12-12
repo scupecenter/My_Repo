@@ -99,6 +99,8 @@ import { DocumentsGridController } from './documents/grid.controller';
 import { DocsGridService } from './documents/grid.service';
 import { DocumentsService } from './documents/documents.service';
 import { LibraryService } from './documents/library.service';
+import { LegalHoldController } from './documents/legal-hold.controller';
+import { LegalHoldService } from './documents/legal-hold.service';
 import { StorageService } from './documents/storage.service';
 import { PushController } from './push/push.controller';
 import { PushService } from './push/push.service';
@@ -411,6 +413,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
+      LegalHoldController,
       ApprovalLimitsController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
@@ -503,6 +506,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)

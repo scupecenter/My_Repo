@@ -21,15 +21,15 @@ const PHOTO_FORMATS = ['JPG', 'PNG', 'HEIC'] as const;
 
 interface Draft {
   code: string; kind: (typeof KINDS)[number]; form_kind: string; name_en: string; name_ar: string; placements: { target: 'task' | 'qc' | 'register'; ref: string }[];
-  mandatory: boolean; rule: string; formats: string; max_size_mb: string; min_files: string; max_files: string; expiry: boolean; active: boolean;
+  mandatory: boolean; rule: string; formats: string; max_size_mb: string; min_files: string; max_files: string; expiry: boolean; active: boolean; classification: 'public' | 'internal' | 'restricted';
   photo_min: string; photo_formats: string[]; camera_only: boolean; blocks_send: boolean;
 }
 
-const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, photo_min: '', photo_formats: [], camera_only: false, blocks_send: false });
+const blank = (): Draft => ({ code: '', kind: 'scanned_document', form_kind: '', name_en: '', name_ar: '', placements: [{ target: 'task', ref: '' }], mandatory: true, rule: '', formats: 'pdf, jpg, jpeg, png', max_size_mb: '20', min_files: '1', max_files: '', expiry: false, active: true, classification: 'internal', photo_min: '', photo_formats: [], camera_only: false, blocks_send: false });
 const fromDoc = (d: DocumentType): Draft => ({
   code: d.code, kind: (d.kind ?? 'scanned_document') as Draft['kind'], form_kind: d.form_kind ?? '', name_en: d.name_en ?? '', name_ar: d.name_ar ?? '', placements: (d.placements ?? []).map((p) => ({ target: p.target, ref: p.ref })),
   mandatory: d.mandatory ?? true, rule: d.condition_rule ? JSON.stringify(d.condition_rule) : '', formats: (d.formats ?? []).join(', '), max_size_mb: String(d.max_size_mb ?? 20), min_files: String(d.min_files ?? 1),
-  max_files: d.max_files == null ? '' : String(d.max_files), expiry: !!d.expiry_tracked, active: d.is_active ?? true,
+  max_files: d.max_files == null ? '' : String(d.max_files), expiry: !!d.expiry_tracked, active: d.is_active ?? true, classification: d.classification ?? 'internal',
   photo_min: d.photo_rules?.min_count == null ? '' : String(d.photo_rules.min_count), photo_formats: d.photo_rules?.formats ?? [], camera_only: !!(d.photo_rules as { camera_only?: boolean } | null)?.camera_only, blocks_send: !!(d.photo_rules as { blocks_send?: boolean } | null)?.blocks_send,
 });
 
@@ -49,7 +49,7 @@ function toBody(d: Draft): { ok: true; body: Omit<DocumentTypeInput, 'reason' | 
     ok: true,
     body: {
       kind: d.kind, name_en: d.name_en.trim(), name_ar: d.name_ar.trim() || null, placements, mandatory: d.mandatory, condition_rule: rule as never, formats, max_size_mb: max, min_files: min, max_files: maxF,
-      photo_rules: photo && Object.keys(photo).length ? (photo as never) : null, expiry_tracked: d.expiry, is_active: d.active, form_kind: d.kind === 'generated_form' ? (d.form_kind as never) : null,
+      photo_rules: photo && Object.keys(photo).length ? (photo as never) : null, expiry_tracked: d.expiry, is_active: d.active, classification: d.classification, form_kind: d.kind === 'generated_form' ? (d.form_kind as never) : null,
     },
   };
 }
@@ -116,6 +116,11 @@ function DocForm({ d, setD, create, errs }: { d: Draft; setD: (x: Draft) => void
       <label className="text-sm font-semibold">{t('docs.lib.min_files')}<input type="number" className="input mt-1 font-normal" data-testid="doc-min-files" value={d.min_files} onChange={(e) => up('min_files', e.target.value)} />{err('/min_files')}</label>
       <label className="text-sm font-semibold">{t('docs.lib.max_files')}<input type="number" className="input mt-1 font-normal" data-testid="doc-max-files" value={d.max_files} placeholder={t('docs.lib.unlimited')} onChange={(e) => up('max_files', e.target.value)} />{err('/max_files')}</label>
       <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" data-testid="doc-expiry" checked={d.expiry} onChange={(e) => up('expiry', e.target.checked)} />{t('docs.lib.expiry')}</label>
+      <label className="text-sm font-semibold">{t('docs.lib.cls')}
+        <select className="input mt-1 block font-normal" data-testid="doc-classification" title={t('docs.lib.cls_hint')} value={d.classification} onChange={(e) => up('classification', e.target.value as Draft['classification'])}>
+          <option value="public">{t('docs.lib.cls_public')}</option><option value="internal">{t('docs.lib.cls_internal')}</option><option value="restricted">{t('docs.lib.cls_restricted')}</option>
+        </select>
+        <span className="text-xs font-normal text-mute">{t('docs.lib.cls_hint')}</span></label>
       {d.kind === 'photo' && (
         <fieldset className="sm:col-span-2 rounded-md border border-line p-2" data-testid="doc-photo-rules">
           <legend className="px-1 text-sm font-semibold">{t('docs.lib.photo_rules')}</legend>
