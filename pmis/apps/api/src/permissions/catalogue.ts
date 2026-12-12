@@ -60,6 +60,12 @@ export const MODULES: ModuleDef[] = [
   { key: 'acceptance_tests', name_en: 'Acceptance Tests & Commissioning', actions: OPERATIONAL },
   { key: 'warranty_dlp', name_en: 'Warranty / DLP Tracker', actions: OPERATIONAL },
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
+  // Construction registers (9928).
+  { key: 'delay_recovery', name_en: 'Delay Recovery Plans', actions: OPERATIONAL },
+  { key: 'construction_claims', name_en: 'Construction Claims', actions: OPERATIONAL },
+  { key: 'eot_requests', name_en: 'Extension of Time (EOT)', actions: OPERATIONAL },
+  { key: 'hse_actions', name_en: 'HSE Actions', actions: OPERATIONAL },
+  { key: 'final_account', name_en: 'Final Account and Handover', actions: OPERATIONAL },
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },

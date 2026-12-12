@@ -142,6 +142,10 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'knowledge', key: 'knowledge.only_approved', kind: 'bool', default: true },
   { group: 'backup', key: 'backup.drive_upload_enabled', kind: 'bool', default: false },
   { group: 'backup', key: 'backup.drive_keep_copies', kind: 'int', min: 1, max: 60, default: 7 },
+  { group: 'construction', key: 'construction.eot_notice_days', kind: 'int', min: 1, max: 365, default: 28 },
+  { group: 'construction', key: 'construction.claim_notice_days', kind: 'int', min: 1, max: 365, default: 28 },
+  { group: 'construction', key: 'construction.hse_action_due_days', kind: 'int', min: 1, max: 365, default: 7 },
+  { group: 'construction', key: 'construction.final_account_required', kind: 'bool', default: false },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
