@@ -679,7 +679,9 @@ export class WarehouseService {
 
   /**
    * N-101 (0851): GET /warehouse/demand - the material need of the sites with open planned tasks in the next `days` days,
-   * aggregated per need group from wh_site_need_lines (confirmed lines only count); the central stock sits beside it.
+   * aggregated per need group from the need lines (confirmed lines only count); the central stock sits beside it.
+   * 8079: the lines are read through wh_site_need_lines_batch(uuid[]), a definer door that wraps wh_site_need_lines (still revoked from the app roles by 8932,
+   * P7-12), needs a signed-in actor and keeps the region check of each site.
    */
   async demand(auth: AuthContext, q: Query): Promise<Record<string, unknown>> {
     const regs = await this.access.requireRegions("warehouse", "view");
@@ -694,10 +696,9 @@ export class WarehouseService {
       ORDER BY 1 LIMIT 500`);
     interface NeedLine { need_unit: string; need_group: string; rule_status: string; need: number | null; short: number | null; line_status: string; items: { item_id: string; item_code: string; item_name: string }[] }
     const byGroup = new Map<string, { need_unit: string; need_group: string; item: { item_id: string; item_code: string; item_name: string } | null; needed: number; short: number; sites: number; pending: boolean }>();
-    // one round trip for all sites (it was one query per site, up to 500), in the order of the site list
+    // one round trip for all sites (it was one query per site, up to 500), in the order of the site list; the batch door wraps wh_site_need_lines (8079) and keeps the region check
     const lines = sites.length === 0 ? [] : await this.db.tx.$queryRaw<(NeedLine & { site_ord: number })[]>(Prisma.sql`
-      SELECT x.ord::int AS site_ord, l.* FROM unnest(${sites.map((x) => x.id)}::uuid[]) WITH ORDINALITY AS x(id, ord)
-      CROSS JOIN LATERAL wh_site_need_lines(x.id) l ORDER BY x.ord`);
+      SELECT * FROM wh_site_need_lines_batch(${sites.map((x) => x.id)}::uuid[])`);
     for (const l of lines) {
       const key = `${l.need_unit}|${l.need_group}`;
       const g = byGroup.get(key) ?? { need_unit: l.need_unit, need_group: l.need_group, item: l.items?.[0] ?? null, needed: 0, short: 0, sites: 0, pending: false };
