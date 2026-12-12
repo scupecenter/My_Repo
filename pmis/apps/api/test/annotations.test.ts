@@ -18,6 +18,7 @@ let admin: Actor;
 let reviewer: Actor;
 let other: Actor;
 let nobody: Actor;
+let outsider: Actor;
 let png = Buffer.alloc(0);
 const ids: Record<string, string> = {};
 
@@ -37,6 +38,7 @@ beforeAll(async () => {
   reviewer = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('library', 'view'), ...G('quality', 'view'), ...G('sites.documents', 'view', 'download_documents')], regions: [5], modules: null });
   other = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('library', 'view')], regions: [5], modules: null });
   nobody = await actor(app, db, { level: 'view', grants: G('approvals', 'view'), regions: [5], modules: null });
+  outsider = await actor(app, db, { level: 'view', grants: [...G('sites', 'view'), ...G('library', 'view')], regions: [6], modules: null });
 
   const site = await makeSite(db, 5);
   ids.site = site.id;
@@ -128,10 +130,27 @@ describe('media annotations (4266)', () => {
     expect(ok.status).toBe(200);
     expect(ok.body).toMatchObject({ status: 'approved', round: 2 });
     expect((await reviewer.api.call('post', `${PATH}/${id}/decide`, { decision: 'approve' })).status).toBe(409);
+    expect((await reviewer.api.call('post', `${PATH}/${id}/resolve`, { resolved: false })).status).toBe(409);
     const rej = await reviewer.api.call('post', PATH, PIN({ body: 'Wrong photo' }));
     const rejected = await reviewer.api.call('post', `${PATH}/${rej.body.id}/decide`, { decision: 'reject', note: 'Not this site' });
     expect(rejected.status).toBe(200);
     expect(rejected.body).toMatchObject({ status: 'open', round: 2 });
+  });
+
+  it('hides a pin from another region on every door, and tells the author the decision', async () => {
+    const r = await reviewer.api.call('post', PATH, PIN({ body: 'Region five only' }));
+    expect(r.status).toBe(201);
+    expect((await outsider.api.call('get', `${PATH}/${r.body.id}`)).status).toBe(404);
+    expect((await outsider.api.call('post', `${PATH}/${r.body.id}/decide`, { decision: 'approve' })).status).toBe(404);
+    expect((await outsider.api.call('post', `${PATH}/${r.body.id}/resolve`, { resolved: true })).status).toBe(404);
+    expect((await outsider.api.call('post', `${PATH}/${r.body.id}/link-task`, { task_id: ids.task })).status).toBe(404);
+    const decided = await admin.api.call('post', `${PATH}/${r.body.id}/decide`, { decision: 'request_changes', note: 'Sharper photo, please' });
+    expect(decided.status).toBe(200);
+    const notes = await db.query(
+      `SELECT title FROM notifications WHERE user_id = $1 AND kind = 'system' AND body = 'Region five only' ORDER BY created_at DESC LIMIT 1`,
+      [reviewer.user.id],
+    );
+    expect(notes.rows[0]?.title).toBe('Changes were requested on your proofing pin');
   });
 
   it('resolves and reopens a pin (author only)', async () => {

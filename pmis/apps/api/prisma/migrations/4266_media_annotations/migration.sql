@@ -137,7 +137,7 @@ END $$;
 -- An approval round on a pin: approve closes it as approved; request changes or reject keeps it open and opens the next round.
 CREATE OR REPLACE FUNCTION public.media_annotation_decide(p_id uuid, p_decision text, p_note text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a public.media_annotations%ROWTYPE;
+DECLARE a public.media_annotations%ROWTYPE; regs int[];
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF p_decision NOT IN ('approve', 'request_changes', 'reject') THEN
@@ -148,6 +148,8 @@ BEGIN
   END IF;
   SELECT * INTO a FROM public.media_annotations WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  regs := public.wf_actor_regions('sites', 'view');
+  IF regs IS NOT NULL AND NOT (a.region_id = ANY (regs)) THEN PERFORM public.wf_err('not_found'); END IF;
   IF a.status = 'approved' THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The pin is already approved.'));
   END IF;
@@ -158,17 +160,31 @@ BEGIN
   ELSE
     UPDATE public.media_annotations SET status = 'open', round = round + 1 WHERE id = p_id RETURNING * INTO a;
   END IF;
+  -- The pin's author hears the decision in the bell (the unified notifications store), unless they decided it themselves.
+  IF a.author_id IS NOT NULL AND a.author_id IS DISTINCT FROM public.app_actor() THEN
+    INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
+    VALUES (a.author_id, 'in_app', 'system',
+      CASE p_decision WHEN 'approve' THEN 'Your proofing pin was approved'
+                      WHEN 'reject' THEN 'Your proofing pin was rejected'
+                      ELSE 'Changes were requested on your proofing pin' END,
+      left(a.body, 200), '/library/media');
+  END IF;
   RETURN public.media_annotation_json(a);
 END $$;
 
 -- Close or reopen a pin without an approval decision: its author or a System Admin.
 CREATE OR REPLACE FUNCTION public.media_annotation_resolve(p_id uuid, p_resolved boolean) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE a public.media_annotations%ROWTYPE;
+DECLARE a public.media_annotations%ROWTYPE; regs int[];
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO a FROM public.media_annotations WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  regs := public.wf_actor_regions('sites', 'view');
+  IF regs IS NOT NULL AND NOT (a.region_id = ANY (regs)) THEN PERFORM public.wf_err('not_found'); END IF;
+  IF a.status = 'approved' THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The pin is already approved.'));
+  END IF;
   IF NOT public.app_actor_is_system_admin() AND a.author_id IS DISTINCT FROM public.app_actor() THEN
     PERFORM public.wf_err('action_forbidden');
   END IF;
@@ -185,10 +201,13 @@ LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE
   a public.media_annotations%ROWTYPE;
   item uuid;
+  regs int[];
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT * INTO a FROM public.media_annotations WHERE id = p_id FOR UPDATE;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  regs := public.wf_actor_regions('sites', 'view');
+  IF regs IS NOT NULL AND NOT (a.region_id = ANY (regs)) THEN PERFORM public.wf_err('not_found'); END IF;
   IF a.checklist_item_id IS NOT NULL THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'The pin already has a task.'));
   END IF;
@@ -199,6 +218,7 @@ END $$;
 
 GRANT SELECT, INSERT, UPDATE, DELETE ON public.media_annotations, public.annotation_rounds TO pmis_definer;
 GRANT SELECT ON public.media_annotations, public.annotation_rounds TO pmis_app;
+GRANT INSERT ON public.notifications TO pmis_definer;
 
 DO $$
 DECLARE f text;
