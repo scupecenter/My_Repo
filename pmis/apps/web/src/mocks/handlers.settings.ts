@@ -361,6 +361,16 @@ const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number
   { key: 'login.ip_max_seconds', group: 'sessions', unit: 'seconds', default: 60, min: 5, max: 3600 },
   { key: 'login.identifier_attempts', group: 'sessions', unit: 'attempts', default: 5, min: 3, max: 50 },
   { key: 'media.thumbnails_per_minute', group: 'media', unit: 'per_minute', default: 120, min: 0, max: 6000 },
+  { key: 'jobs.text_index_seconds', group: 'system', unit: 'seconds', default: 300, min: 60, max: 3600 },
+  { key: 'jobs.export_schedules_seconds', group: 'system', unit: 'seconds', default: 3600, min: 300, max: 86400 },
+  { key: 'jobs.outbound_seconds', group: 'system', unit: 'seconds', default: 30, min: 10, max: 600 },
+  { key: 'jobs.notify_policy_seconds', group: 'system', unit: 'seconds', default: 3600, min: 300, max: 86400 },
+  { key: 'jobs.alerts_seconds', group: 'system', unit: 'seconds', default: 300, min: 60, max: 3600 },
+  { key: 'jobs.purge_seconds', group: 'system', unit: 'seconds', default: 86400, min: 3600, max: 604800 },
+  { key: 'jobs.backup_check_seconds', group: 'system', unit: 'seconds', default: 21600, min: 3600, max: 172800 },
+  { key: 'jobs.mail_seconds', group: 'system', unit: 'seconds', default: 60, min: 15, max: 600 },
+  { key: 'jobs.push_seconds', group: 'system', unit: 'seconds', default: 30, min: 10, max: 600 },
+  { key: 'jobs.import_resume_seconds', group: 'system', unit: 'seconds', default: 120, min: 30, max: 3600 },
   { key: 'rate.export_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.import_per_minute', group: 'rates', unit: 'per_minute', default: 10, min: 0, max: 600 },
   { key: 'rate.search_per_minute', group: 'rates', unit: 'per_minute', default: 60, min: 0, max: 6000 },
@@ -3024,8 +3034,8 @@ export const settingsHandlers = [
         const a = o.aging_days;
         if (!Array.isArray(a) || a.length < 2 || a.length > 6 || !a.every((x) => Number.isInteger(x) && x >= 1 && x <= 365) || a.some((x, i) => i > 0 && (a[i - 1] as number) >= (x as number))) errs.push({ path: `${path}/aging_days`, code: 'invalid' });
       } else if (name === 'polling') {
-        for (const k of Object.keys(o)) if (!['menu_seconds', 'presence_seconds', 'data_hub_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
-        for (const k of ['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const) {
+        for (const k of Object.keys(o)) if (!['menu_seconds', 'presence_seconds', 'data_hub_seconds', 'tv_seconds'].includes(k)) errs.push({ path: `${path}/${k}`, code: 'unknown_key' });
+        for (const k of ['menu_seconds', 'presence_seconds', 'data_hub_seconds', 'tv_seconds'] as const) {
           const n = o[k];
           if (n === undefined) continue;
           if (typeof n !== 'number' || !Number.isInteger(n)) errs.push({ path: `${path}/${k}`, code: 'invalid' });

@@ -36,7 +36,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
   my_day: { enabled: true, change_days: 3 },
   field_first: { tab_bar: false, pull_refresh: false, one_hand: false },
   // 0.15.849 (B-025): refresh intervals, the recent-records count and the timeline colour row (were constants in the code).
-  polling: { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60 },
+  polling: { menu_seconds: 60, presence_seconds: 30, data_hub_seconds: 60, tv_seconds: 60 },
   records: { recent_max: 6 },
   charts: { tones: ['#0f766e', '#b45309', '#1d4ed8', '#9333ea', '#be123c', '#4d7c0f', '#0e7490', '#a16207'] },
   contractor_watch: { enabled: true, include_expiring: true, include_missing: true, min_score: 60, min_late_tasks: 3, show_ok: false },
@@ -48,9 +48,9 @@ export const useUiFeaturesSetting = (enabled = true) =>
   useQuery({ queryKey: ['ui-features'], enabled, staleTime: 300_000, retry: false, queryFn: () => api.get<UiFeaturesSetting>('/settings/ui-features') });
 
 /** 0.15.849 (B-025): the polling intervals in ms (the setting ui.features, section polling; the seed until the setting loads). */
-export function usePollMs(): { menu: number; presence: number; dataHub: number } {
+export function usePollMs(): { menu: number; presence: number; dataHub: number; tv: number } {
   const p = useUiFeatures().polling;
-  return { menu: (p?.menu_seconds ?? 60) * 1000, presence: (p?.presence_seconds ?? 30) * 1000, dataHub: (p?.data_hub_seconds ?? 60) * 1000 };
+  return { menu: (p?.menu_seconds ?? 60) * 1000, presence: (p?.presence_seconds ?? 30) * 1000, dataHub: (p?.data_hub_seconds ?? 60) * 1000, tv: (p?.tv_seconds ?? 60) * 1000 };
 }
 
 /** Every section, each one complete; the seed fills what the server did not send. */

@@ -2,6 +2,8 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { LoopHandle, startLoop } from '../common/loop';
+import { limit } from '../ops/ops-limits';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
@@ -11,7 +13,6 @@ export const JOB_HOUR = 2;
 export const JOB_TIME_ZONE = 'Africa/Tripoli';
 /** 0530 (B1): what one hourly policy step wrote (counts by name) and the digests it ran. */
 export type PolicyTickResult = Record<string, number>;
-const POLICY_TICK_MS = 3_600_000;
 
 export interface DailyJobResult {
   /** open tasks whose SLA terms changed because a future-dated SLA version took effect */
@@ -77,7 +78,7 @@ export function nextRunAt(now: Date, tz: string = JOB_TIME_ZONE, hour: number = 
 export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Jobs');
   private timer: NodeJS.Timeout | undefined;
-  private policyTimer: NodeJS.Timeout | undefined;
+  private policyTimer: LoopHandle | undefined;
   private policyInflight: Promise<PolicyTickResult | null> | undefined;
   private inflight: Promise<DailyJobResult | null> | undefined;
   private stopped = false;
@@ -102,16 +103,15 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (!this.config.jobsEnabled) return;
     await this.scheduleNext();
     this.offHours = onJobHoursChange(() => { if (this.timer) clearTimeout(this.timer); void this.scheduleNext(); });   // 2772: an admin changed the hour
-    void this.runScheduled();                               // once at start-up; never blocks the listen
-    this.policyTimer = setInterval(() => void this.runPolicyTick(), POLICY_TICK_MS);   // 0530 (B1): the notification policy, every hour
-    this.policyTimer.unref();
+    void this.runOnce();                                    // once at start-up; never blocks the listen
+    this.policyTimer = startLoop(() => limit('jobs.notify_policy_seconds') * 1000, () => void this.runPolicyTick());   // 0530 (B1): the notification policy, every hour by default
     void this.runPolicyTick();
   }
 
   async onModuleDestroy(): Promise<void> {
     this.stopped = true;
     this.offHours?.();
-    if (this.policyTimer) clearInterval(this.policyTimer);
+    this.policyTimer?.stop();
     this.policyTimer = undefined;
     if (this.policyInflight) await this.policyInflight.catch(() => undefined);
     if (this.timer) clearTimeout(this.timer);

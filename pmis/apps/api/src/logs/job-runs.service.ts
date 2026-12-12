@@ -3,13 +3,10 @@ import { Prisma } from '../generated/prisma/client';
 import { hostname } from 'node:os';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService, Tx } from '../db/db.service';
+import { LoopHandle, startLoop } from '../common/loop';
+import { limit } from '../ops/ops-limits';
 import { applyContext, jobContext } from './context';
 import { gated } from '../jobs/job-gate';
-
-export const ALERT_EVERY_MS = 5 * 60_000;
-/** 0240: the backup check runs every 6 hours (it raises at most one alert a calendar day). */
-export const BACKUP_CHECK_EVERY_MS = 6 * 60 * 60_000;
-export const PURGE_EVERY_MS = 24 * 3600_000;
 
 /**
  * The job run log (migration 0045, `GET /admin/job-runs`) and the two log jobs: the security alert rules (every 5 minutes) and the retention purge of
@@ -18,33 +15,28 @@ export const PURGE_EVERY_MS = 24 * 3600_000;
 @Injectable()
 export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('JobRuns');
-  private timers: NodeJS.Timeout[] = [];
+  private timers: LoopHandle[] = [];
 
   constructor(private readonly db: DbService, @Inject(APP_CONFIG) private readonly config: AppConfig) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const a = setInterval(() => void gated(this.db, 'security_alerts', () => this.evaluateAlerts()), ALERT_EVERY_MS);
-    const p = setInterval(() => void gated(this.db, 'log_purge', () => this.purge()), PURGE_EVERY_MS);
-    const w = setInterval(() => void gated(this.db, 'historical_waiver_expire', () => this.expireHistoricalWaiver()), ALERT_EVERY_MS);
+    const a = startLoop(() => limit('jobs.alerts_seconds') * 1000, () => void this.evaluateAlerts());
+    const p = startLoop(() => limit('jobs.purge_seconds') * 1000, () => void this.purge());
+    const w = startLoop(() => limit('jobs.alerts_seconds') * 1000, () => void this.expireHistoricalWaiver());
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
-    const dp = setInterval(() => void gated(this.db, 'daily_plan', () => this.dailyPlanTick()), ALERT_EVERY_MS);
+    const dp = startLoop(() => limit('jobs.alerts_seconds') * 1000, () => void this.dailyPlanTick());
     // 0240: the backup check (alert `backup_missing`, one alert a day; the dedup key makes every run after the first of the day a no-op)
-    const bk = setInterval(() => void gated(this.db, 'backup_check', () => this.backupMissingCheck()), BACKUP_CHECK_EVERY_MS);
-    bk.unref();
+    const bk = startLoop(() => limit('jobs.backup_check_seconds') * 1000, () => void this.backupMissingCheck());
     this.timers.push(bk);
-    setTimeout(() => void gated(this.db, 'backup_check', () => this.backupMissingCheck()), 120_000).unref();
-    dp.unref();
+    setTimeout(() => void this.backupMissingCheck(), 120_000).unref();
     this.timers.push(dp);
-    a.unref();
-    p.unref();
-    w.unref();
     this.timers.push(a, p, w);
     setTimeout(() => void gated(this.db, 'log_purge', () => this.purge()), 60_000).unref();
   }
 
   onModuleDestroy(): void {
-    for (const t of this.timers) clearInterval(t);
+    for (const t of this.timers) t.stop();
     this.timers = [];
   }
 

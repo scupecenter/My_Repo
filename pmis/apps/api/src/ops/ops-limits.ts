@@ -25,6 +25,17 @@ export const OPS_LIMIT_DEFAULTS = {
   'login.ip_max_seconds': 60,
   'login.identifier_attempts': 5,
   'media.thumbnails_per_minute': 120,
+  // 1635 (SET-DEEP-4): the background loop periods, read at every arm (common/loop.ts); the limits-cache refresh stays 30 s in the code
+  'jobs.text_index_seconds': 300,
+  'jobs.export_schedules_seconds': 3600,
+  'jobs.outbound_seconds': 30,
+  'jobs.notify_policy_seconds': 3600,
+  'jobs.alerts_seconds': 300,
+  'jobs.purge_seconds': 86400,
+  'jobs.backup_check_seconds': 21600,
+  'jobs.mail_seconds': 60,
+  'jobs.push_seconds': 30,
+  'jobs.import_resume_seconds': 120,
   // 0913 (S-3): the per-person per-minute guard of the heavy routes; 0 = no limit
   'rate.export_per_minute': 10,
   'rate.import_per_minute': 10,

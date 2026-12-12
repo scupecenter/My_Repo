@@ -266,7 +266,7 @@ export function InterfaceSettings() {
           <p className="text-sm text-mute">{t('ui.behaviour_note')}</p>
         </div>
         <div className="grid gap-3 sm:grid-cols-3">
-          {(['menu_seconds', 'presence_seconds', 'data_hub_seconds'] as const).map((k) => (
+          {(['menu_seconds', 'presence_seconds', 'data_hub_seconds', 'tv_seconds'] as const).map((k) => (
             <label key={k} className="block text-sm font-semibold">{t(`ui.poll_${k}`)}
               <input type="number" min={5} max={600} className="input mt-1 w-28 font-normal" disabled={!can} data-testid={`ui-poll-${k}`} value={v.polling?.[k] ?? ''} onChange={(e) => set('polling', { ...v.polling, [k]: Number(e.target.value) })} />
               <FieldErr errs={errs} path={`/sections/polling/${k}`} />

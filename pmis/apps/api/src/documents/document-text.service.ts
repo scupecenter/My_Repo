@@ -7,6 +7,8 @@ import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { SyslogService } from '../auth/syslog.service';
 import { DbService, Tx } from '../db/db.service';
+import { LoopHandle, startLoop } from '../common/loop';
+import { limit } from '../ops/ops-limits';
 import { JobRunsService } from '../logs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
@@ -14,7 +16,6 @@ import { extractText } from './text-extract';
 import { OCR_MAX_BYTES, ocrWorkerFactory, pdfPageRenders } from './ocr-extract';
 import { StorageService } from './storage.service';
 
-export const TEXT_INDEX_EVERY_MS = 5 * 60 * 1000;
 export const TEXT_INDEX_BATCH = 20;
 
 interface Pending { file_id: string; storage_key: string; original_name: string; mime_type: string; size_bytes: bigint | number }
@@ -28,7 +29,7 @@ interface Pending { file_id: string; storage_key: string; original_name: string;
 @Injectable()
 export class DocumentTextService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('DocumentText');
-  private timer: NodeJS.Timeout | null = null;
+  private timer: LoopHandle | null = null;
   private busy = false;
 
   constructor(
@@ -42,12 +43,11 @@ export class DocumentTextService implements OnApplicationBootstrap, OnModuleDest
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => { void gated(this.db, 'document_text_index', () => this.indexBatch()).then(() => gated(this.db, 'document_ocr', () => this.ocrBatch())).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); }, TEXT_INDEX_EVERY_MS);
-    this.timer.unref();
+    this.timer = startLoop(() => limit('jobs.text_index_seconds') * 1000, () => { void this.indexBatch().then(() => this.ocrBatch()).catch((e: unknown) => this.log.warn(`document_text failed: ${e instanceof Error ? e.message : 'error'}`)); });
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.timer?.stop();
     this.timer = null;
   }
 

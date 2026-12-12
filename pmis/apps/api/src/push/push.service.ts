@@ -5,6 +5,8 @@ import webpush from 'web-push';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
+import { LoopHandle, startLoop } from '../common/loop';
+import { limit } from '../ops/ops-limits';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
@@ -12,7 +14,6 @@ import { JobRunsService } from '../logs/job-runs.service';
 import { gated } from '../jobs/job-gate';
 import { RegistersService } from '../registers/registers.service';
 
-export const PUSH_EVERY_MS = 30_000;
 export const PUSH_BATCH = 50;
 /** The whole message a browser receives. Nothing about a site, task or record: the inbox shows the detail after sign-in, with its own filters. */
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
@@ -36,7 +37,7 @@ export type PushSend = (sub: { endpoint: string; keys: { p256dh: string; auth: s
 @Injectable()
 export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Push');
-  private timer: NodeJS.Timeout | null = null;
+  private timer: LoopHandle | null = null;
   private busy = false;
   /** Replaced in tests. */
   send: PushSend;
@@ -54,12 +55,11 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled || !this.enabled) return;
-    this.timer = setInterval(() => { void gated(this.db, 'web_push', () => this.sendDue()).catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); }, PUSH_EVERY_MS);
-    this.timer.unref();
+    this.timer = startLoop(() => limit('jobs.push_seconds') * 1000, () => { void this.sendDue().catch((e: unknown) => this.log.warn(`web push failed: ${e instanceof Error ? e.message : 'error'}`)); });
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.timer?.stop();
     this.timer = null;
   }
 

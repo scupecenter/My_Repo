@@ -2,6 +2,8 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { Prisma } from '../generated/prisma/client';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { LoopHandle, startLoop } from '../common/loop';
+import { limit } from '../ops/ops-limits';
 import { DocumentsService } from '../documents/documents.service';
 import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
@@ -10,7 +12,6 @@ import { gated } from '../jobs/job-gate';
 /** The limit of one chunk transaction (a chunk normally takes a few seconds). */
 export const IMPORT_CHUNK_TIMEOUT_MS = 120_000;
 /** How often the resume job looks for batches left in `processing` (an API restart, a lost process). */
-export const IMPORT_RESUME_EVERY_MS = 2 * 60_000;
 /** A run is resumed by the job when nothing happened for this long (a run of this process is never taken twice). */
 export const IMPORT_RESUME_IDLE_S = 60;
 /** Consecutive chunk failures (not row failures, which are recorded on the row) after which the run is stopped. */
@@ -70,6 +71,7 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
   private readonly log = new Logger('ImportJobs');
   private readonly inflight = new Map<string, Promise<void>>();
   private timers: NodeJS.Timeout[] = [];
+  private loops: LoopHandle[] = [];
   private stopped = false;
   /** Tests switch it off to simulate a process that stops after the request (the resume job then finishes the run). */
   autoStart = true;
@@ -83,9 +85,7 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    const t = setInterval(() => void gated(this.db, 'import_batch_resume', () => this.resumeAll(IMPORT_RESUME_IDLE_S)), IMPORT_RESUME_EVERY_MS);
-    t.unref();
-    this.timers.push(t);
+    this.loops.push(startLoop(() => limit('jobs.import_resume_seconds') * 1000, () => void this.resumeAll(IMPORT_RESUME_IDLE_S)));
     // after a restart: the runs this process was doing are idle now
     const s = setTimeout(() => void gated(this.db, 'import_batch_resume', () => this.resumeAll(0)), 10_000);
     s.unref();
@@ -94,6 +94,7 @@ export class ImportJobsService implements OnApplicationBootstrap, OnModuleDestro
 
   onModuleDestroy(): void {
     this.stopped = true;
+    for (const l of this.loops) l.stop();
     for (const t of this.timers) clearTimeout(t);
     this.timers = [];
   }

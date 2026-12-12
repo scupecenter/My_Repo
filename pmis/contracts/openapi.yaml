@@ -562,6 +562,8 @@ info:
     - 0.15.3010 (2026-12-01): the delay card of the dashboard looks its suspension and delay-period rows up once per call (migration 3010, mirror `db/sql/3010_dash_delay_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.5080 (2026-12-05): the end-to-end CW bounds E2E-B1 / B2 / B3 as data (decision D40; migration 5080, mirror `db/sql/5080_sla_e2e_bounds.sql`). Additive. `GET /settings/sla-e2e-bounds` (`SlaE2eBounds`, ETag) lists the three bounds, fixed for every site, seeded 11-23 (adaption only), 22-38 (tower, rooftop), 38-62 (tower, greenfield) in working days; `PUT /settings/sla-e2e-bounds` (step-up, reason, If-Match; System Admin or a delegate of `task_definitions` edit for all regions, the gate of `PUT /settings/scenario-rules`; audited `sla_e2e_bounds_update`) saves the three together (422 `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`). `GET /sites/{site_id}/sla-e2e` (`SlaE2eSite`) evaluates one site: the variant by scope (adaption only, or a tower by the Master O value RT / GF), the start (the PR date when the CW is outsourced, else the PO / WO date), the end (the CW PAC), the elapsed working days (to today until the PAC), the bound and the colour. No B-5 bound is added when the site has an analysis: the E2E bound is the same with or without one (`b5_bound_added` is always false).
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
+    - 0.15.1250 (2026-12-03): the background loop periods join the operational limits, and the dashboard TV refresh joins the interface settings (Settings deep review item 4; migration 1250, mirror `db/sql/1250_loop_periods.sql`; depends on 0.15.312 and 0.15.849). Additive. `OpsLimitItem.key` gains ten loop periods in the group `system`: `jobs.text_index_seconds` (300), `jobs.export_schedules_seconds` (3600), `jobs.outbound_seconds` (30), `jobs.notify_policy_seconds` (3600), `jobs.alerts_seconds` (300), `jobs.purge_seconds` (86400), `jobs.backup_check_seconds` (21600), `jobs.mail_seconds` (60), `jobs.push_seconds` (30) and `jobs.import_resume_seconds` (120); the API loops read their period at every arm, so a change applies on the next tick. The polling section of `ui.features` gains `tv_seconds` (60, the dashboard TV wall refresh, 5 to 600 like the other polling keys). The 30-second refresh of the limits cache itself and the 1-second re-read of the maintenance flag stay in the code (reasons in the spec). Every default is the number the code used before.
+
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
     - 0.15.3706 (2026-12-09): docs only, no migration, no behaviour or data shape change. The descriptions of the site map route and of the `official_calendar_pending` field now say "the bundled outline of the country" and "the official national calendar"; `schema.d.ts` is regenerated from them.
     ## Changes since 0.1
@@ -36355,6 +36357,7 @@ components:
         menu_seconds: { type: integer, minimum: 5, maximum: 600 }
         presence_seconds: { type: integer, minimum: 5, maximum: 600 }
         data_hub_seconds: { type: integer, minimum: 5, maximum: 600 }
+        tv_seconds: { type: integer, minimum: 5, maximum: 600, description: '0.15.4992 (SET-DEEP-4): the dashboard TV wall refresh.' }
     UiRecords:
       type: object
       description: '0.15.849 (B-025). Records behaviour (Settings > Screens > Interface): `recent_max` how many recent records the browser keeps.'
@@ -39998,9 +40001,10 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
-        group: { type: string, enum: [sessions, rows, exports, media] }
+        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.text_index_seconds, jobs.export_schedules_seconds, jobs.outbound_seconds, jobs.notify_policy_seconds, jobs.alerts_seconds, jobs.purge_seconds, jobs.backup_check_seconds, jobs.mail_seconds, jobs.push_seconds, jobs.import_resume_seconds] }
+        group: { type: string, enum: [sessions, rows, exports, media, system] }
         unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch] }
+
         default: { type: integer }
         min: { type: integer }
         max: { type: integer }

@@ -13,7 +13,7 @@ import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout, useMe, useNotifications, useSession } from '@/api/hooks';
 import { useMenuCounts, useUnreadTotal } from '@/api/msg';
-import { useUiFeatures } from '@/api/uiFeatures';
+import { usePollMs, useUiFeatures } from '@/api/uiFeatures';
 import { setRecentRecordsMax } from '@/lib/recordMemory';
 import { useTrainingMode, useUiIdentity } from '@/api/settings';
 import { useOpenAlertCount } from '@/api/logs';
@@ -237,13 +237,14 @@ function ShellFrame() {
 
   // TV mode (/dashboard?tv=1): the Dashboard alone, larger, refreshed every minute, for a wall screen. Esc or the button leaves it. Same data and permissions as the normal page.
   const tv = loc.pathname === '/dashboard' && new URLSearchParams(loc.search).get('tv') === '1';
+  const tvMs = usePollMs().tv;   // 1635 (SET-DEEP-4): the TV refresh is the setting ui.features polling.tv_seconds
   useEffect(() => {
     if (!tv) return;
-    const id = window.setInterval(() => { void qc.invalidateQueries(); }, 60_000);
+    const id = window.setInterval(() => { void qc.invalidateQueries(); }, tvMs);
     const esc = (e: KeyboardEvent) => { if (e.key === 'Escape') nav('/dashboard'); };
     window.addEventListener('keydown', esc);
     return () => { window.clearInterval(id); window.removeEventListener('keydown', esc); };
-  }, [tv, qc, nav]);
+  }, [tv, qc, nav, tvMs]);
   if (tv) {
     return (
       <div className="min-h-screen bg-bg p-6" data-testid="tv-mode" style={{ zoom: 1.2 }}>

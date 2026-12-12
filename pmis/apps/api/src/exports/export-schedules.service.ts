@@ -5,6 +5,8 @@ import type { AuthContext } from '../auth/auth.types';
 import { parseIfMatch } from '../common/etag';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { ProblemException } from '../common/problem';
+import { LoopHandle, startLoop } from '../common/loop';
+import { limit } from '../ops/ops-limits';
 import { parse } from '../common/zod';
 import { mapDbError } from '../common/db-errors';
 import { DbService } from '../db/db.service';
@@ -36,7 +38,6 @@ const itemSchema = z.object({
 interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }
 interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean }
 interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string }
-const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
 const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack, ...(spec.format ? { format: spec.format } : {}) } : {}), ...(spec.view ? { view: spec.view } : {}) });
 
 /**
@@ -48,19 +49,18 @@ const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.part
 @Injectable()
 export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('ExportSchedules');
-  private timer: NodeJS.Timeout | undefined;
+  private timer: LoopHandle | undefined;
   private inflight: Promise<number> | null = null;
 
   constructor(private readonly db: DbService, private readonly exports: MasterExportService, @Inject(APP_CONFIG) private readonly config: AppConfig, private readonly runs: JobRunsService) {}
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'export_schedules', () => this.runUnattended()), UNATTENDED_EVERY_MS);
-    this.timer.unref();
+    this.timer = startLoop(() => limit('jobs.export_schedules_seconds') * 1000, () => void this.runUnattended());
   }
 
   onModuleDestroy(): void {
-    if (this.timer) clearInterval(this.timer);
+    this.timer?.stop();
   }
 
   /** GET /exports/unattended: the system switch (0659). Read by every signed-in user (the schedule dialog shows it); changed by a System Admin. */

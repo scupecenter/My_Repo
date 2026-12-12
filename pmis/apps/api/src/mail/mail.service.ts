@@ -5,6 +5,8 @@ import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { decodeCursor, encodeCursor, parseLimit } from '../common/cursor';
 import { ProblemException, problems } from '../common/problem';
+import { LoopHandle, startLoop } from '../common/loop';
+import { limit } from '../ops/ops-limits';
 import { Query, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
 import { APP_CONFIG, AppConfig, MailConfig } from '../config/config';
@@ -27,7 +29,6 @@ export interface MailMessage {
   dedupKey?: string;
 }
 
-export const MAIL_EVERY_MS = 60_000;
 const BATCH = 20;
 const OUTCOMES = ['queued', 'retrying', 'sending', 'sent', 'dead', 'logged', 'suppressed'] as const;
 
@@ -48,7 +49,7 @@ const TS_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z$/;
 @Injectable()
 export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly log = new Logger('Mail');
-  private timer: NodeJS.Timeout | undefined;
+  private timer: LoopHandle | undefined;
   private busy: Promise<unknown> | null = null;
   private readonly cfg: MailConfig;
 
@@ -68,12 +69,11 @@ export class MailService implements OnApplicationBootstrap, OnModuleDestroy {
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'mail_send', () => this.processQueue()), MAIL_EVERY_MS);
-    this.timer.unref();
+    this.timer = startLoop(() => limit('jobs.mail_seconds') * 1000, () => void this.processQueue());
   }
 
   async onModuleDestroy(): Promise<void> {
-    if (this.timer) clearInterval(this.timer);
+    this.timer?.stop();
     this.timer = undefined;
     if (this.busy) await this.busy.catch(() => undefined);
   }
