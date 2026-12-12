@@ -22,6 +22,9 @@ describe('Warehouse logistics depth', () => {
     await u.type(within(dlg).getByTestId('wh-rl-level'), '50');
     await fill(u, dlg, 'Keep a buffer');
     expect(await screen.findByTestId('wh-rl-flag-ANT-900')).toBeInTheDocument();
+    const draft = await screen.findByTestId('wh-rl-draft-ANT-900');
+    expect(draft).toHaveAttribute('href', expect.stringContaining('/registers/procurement?record=new&from=reorder'));
+    expect(draft).toHaveAttribute('aria-label');
   });
 
   it('records a supplier return from quarantined stock and moves it to replaced, then closed', async () => {

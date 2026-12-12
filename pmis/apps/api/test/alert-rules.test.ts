@@ -397,6 +397,33 @@ describe('result_failed auto_snag (1368, FINAL-T4 part 2)', () => {
   });
 });
 
+describe('warranty_dlp preset: result_failed with auto_snag on a rejected claim', () => {
+  it('the documented payload passes the params check, is off until saved, and raises one snag per rejected claim', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const st = (await db.query(`SELECT code, stream FROM snag_types WHERE is_active ORDER BY code LIMIT 1`)).rows[0] as { code: string; stream: string | null };
+    const sev = (await db.query(`SELECT code FROM snag_severities WHERE is_active ORDER BY code LIMIT 1`)).rows[0].code as string;
+    const scope = st.stream ?? 'CW';
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const ins = async (data: Record<string, string>) => (await db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'warranty_dlp', NULL, $1, $2, false, true, 'entry', 1, 2, 0, $3, $4::jsonb) RETURNING id`, [site.id, REGION, adminId, JSON.stringify(data)])).rows[0].id as string;
+    await ins({ warranty_kind: 'Defects', start_basis: 'PAC', start_date: '2031-01-01', months: '12', claim_status: 'Rejected' });
+    await ins({ warranty_kind: 'Defects', start_basis: 'PAC', start_date: '2031-01-01', months: '12', claim_status: 'Raised' });
+    const count = async (): Promise<number> => (await db.query(`SELECT count(*)::int AS n FROM snags WHERE site_id = $1`, [site.id])).rows[0].n as number;
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    expect(await count()).toBe(0);                                          // nothing is seeded: no rule, no snag
+    // the payload documented in docs/ops/warranty-dlp.md
+    const preset = { kind: 'result_failed', params: { register_key: 'warranty_dlp', field_code: 'claim_status', fail_values: ['Rejected'], snag_field: 'snag_record_id', auto_snag: { snag_type: st.code, severity: sev, scope } } };
+    await save(rule(`${PREFIX}-wdlp`, preset), 'add the warranty claim rule');
+    await db.query(`SELECT alert_rules_run('2031-04-21'::date) AS n`);
+    expect(await count()).toBe(1);                                          // only the rejected claim
+    await db.query(`SELECT alert_rules_run('2031-04-22'::date) AS n`);
+    expect(await count()).toBe(1);                                          // once per record
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('sla_breach alert rules (0672)', () => {
   it('checks its params and fires once per party and week for late snags, with no amount in the text', async () => {
     await db.query('BEGIN');
@@ -567,6 +594,46 @@ describe('date_approaching alert rules (0700)', () => {
     }
     await db.query(`SELECT alert_rules_run('2031-03-22'::date)`);
     expect(await targetFires(r.rows[0].j.id, 'due:2031-03-28', soon.rows[0].id)).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
+describe('date_approaching overdue_days (2000)', () => {
+  const dateRule = (code: string, over: Record<string, unknown> = {}): Record<string, unknown> => rule(code, {
+    kind: 'date_approaching', params: { register_key: 'permits_hse', date_field: 'valid_to', days_before: 3, overdue_days: 5 },
+    title_en: 'Permit {{record}} due {{due}}', title_ar: 'التصريح {{record}} في {{due}}',
+    body_en: '{{days}} days', body_ar: '{{days}} يوما', ...over,
+  });
+
+  it('validates overdue_days 0..365', async () => {
+    for (const bad of [400, -1, 'x']) {
+      await db.query('BEGIN');
+      await beginAs(db, adminId);
+      await expect(save(dateRule(`${PREFIX}-od-bad`, { params: { register_key: 'permits_hse', date_field: 'valid_to', days_before: 3, overdue_days: bad } }), 'bad overdue')).rejects.toThrow(/\/params\/overdue_days/);
+      await db.query('ROLLBACK');
+    }
+  });
+
+  it('fires once for dates up to overdue_days in the past, not for older or later-than-days_before dates, and a rule without it still skips past dates', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const r = await save(dateRule(`${PREFIX}-od-run`), 'add the overdue rule');
+    const plain = await save(dateRule(`${PREFIX}-od-plain`, { params: { register_key: 'permits_hse', date_field: 'valid_to', days_before: 3 } }), 'add the plain rule');
+    const site = await makeSite(db, REGION, { prefix: PREFIX.toUpperCase() });
+    const ins = (data: Record<string, unknown>) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), 'permits_hse', NULL, $1, $2, false, true, 'approved', 1, 3, 0, $3, $4::jsonb) RETURNING id`,
+      [site.id, REGION, adminId, JSON.stringify(data)]);
+    const late = await ins({ valid_to: '2031-03-17' });
+    const tooOld = await ins({ valid_to: '2031-03-10' });
+    const soon = await ins({ valid_to: '2031-03-23' });
+    await db.query(`SELECT alert_rules_run('2031-03-21'::date)`);
+    expect(await targetFires(r.rows[0].j.id, 'due:2031-03-17', late.rows[0].id)).toBe(1);
+    expect(await targetFires(r.rows[0].j.id, 'due:2031-03-23', soon.rows[0].id)).toBe(1);
+    expect((await db.query('SELECT count(*)::int AS c FROM alert_rule_fires WHERE rule_id = $1 AND target = $2', [r.rows[0].j.id, tooOld.rows[0].id])).rows[0].c).toBe(0);
+    expect((await db.query('SELECT count(*)::int AS c FROM alert_rule_fires WHERE rule_id = $1 AND target = $2', [plain.rows[0].j.id, late.rows[0].id])).rows[0].c).toBe(0);
+    await db.query(`SELECT alert_rules_run('2031-03-22'::date)`);
+    expect(await targetFires(r.rows[0].j.id, 'due:2031-03-17', late.rows[0].id)).toBe(1);
     await db.query('ROLLBACK');
   });
 });

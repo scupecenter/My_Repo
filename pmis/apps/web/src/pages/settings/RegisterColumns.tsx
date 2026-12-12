@@ -20,6 +20,7 @@ import { RegisterLinksPanel } from './RegisterLinksPanel';
 import { RegisterRulesPanel } from './RegisterRulesPanel';
 import { TaskSourceRules } from './TaskSourceRules';
 import { isStreamKey, STREAM_MENUS, STREAM_PREFIX, StreamColumns, type StreamMenu } from './StreamColumns';
+import { LoadingSkeleton } from '@/components/States';
 
 type Dlg =
   | { k: 'add'; place?: Place } | { k: 'edit'; c: RegisterColumn } | { k: 'delete'; c: RegisterColumn } | { k: 'react'; c: RegisterColumn }
@@ -185,7 +186,7 @@ function RegisterColumnsOf() {
           <button type="button" className="btn" data-testid="regcols-section-new" onClick={() => { setSec({ en: '', ar: '' }); setDlg({ k: 'section' }); }}><Plus size={14} />{t('regcols.add_section')}</button>
           <button type="button" className="btn btn-accent ms-auto" data-testid="regcols-add" onClick={() => setDlg({ k: 'add' })}><Plus size={14} />{t('regcols.add')}</button>
         </div>
-        {scr.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+        {scr.isLoading && <LoadingSkeleton rows={3} />}
         {scr.isError && <p role="alert" className="text-lateInk">{t('errors.generic')}</p>}
 
         {sections.length > 0 && <ul className="flex flex-wrap gap-2" data-testid="regcols-sections">
@@ -280,7 +281,7 @@ function RegisterColumnsOf() {
       <FormDialog inline open={dlg?.k === 'delete'} onClose={close} testid="column-delete" title={dlg?.k === 'delete' ? t('regcols.delete_title', { code: dlg.c.code }) : ''} error={err} busy={del.isPending}
         submitLabel={impact.data?.delete_mode === 'hard' ? t('regcols.delete') : t('regcols.deactivate')}
         onSubmit={(reason) => dlg?.k === 'delete' && void run(async () => { const r = await del.mutateAsync({ code: dlg.c.code, reason }); toast(r.mode === 'deleted' ? t('regcols.deleted') : t('regcols.deactivated')); }, '')}>
-        {impact.isLoading && <p className="text-mute">{t('common.loading')}</p>}
+        {impact.isLoading && <LoadingSkeleton rows={3} />}
         {impact.data && <p data-testid="column-delete-mode">{impact.data.delete_mode === 'hard' ? t('regcols.delete_hard') : t('regcols.delete_deactivate', { count: impact.data.usage.records_with_value ?? 0 })}</p>}
         {(() => { const d = impact.data?.dependencies; return d && ((d.computed_columns?.length ?? 0) > 0 || (d.derive_rules?.length ?? 0) > 0 || (d.link_triggers?.length ?? 0) > 0 || d.in_template) ? (
           <div className="space-y-1" data-testid="column-delete-deps">

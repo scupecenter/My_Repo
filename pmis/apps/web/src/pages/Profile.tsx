@@ -1,3 +1,4 @@
+import { useLibraryForms } from '@/api/library';
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react';
@@ -25,7 +26,7 @@ import { ruleKey } from '@/lib/passwordRules';
 import { fmtDateTime } from '@/lib/time';
 import { BRANDS, type Brand } from '@/lib/brands';
 import { APPEARANCE_DEFAULTS, APPEARANCE_OPTIONS, APPEARANCE_PRESETS, sanitizeAppearance, type Appearance, type AppearanceKey, paint } from '@/lib/appearance';
-import { applySidebarOverlay, BADGE_STYLES, isHideable, PALETTE_HIDDEN_KEY, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
+import { ADMIN_HEADING, applySidebarOverlay, BADGE_STYLES, isHideable, isMovable, PALETTE_HIDDEN_KEY, sanitizeUiNav, type UiNav } from '@/lib/sidebarPrefs';
 import { resolveLayout, type Layout } from '@/lib/navLayout';
 import { visibleNavItems } from '@/lib/visibleNav';
 import { useNavLayout } from '@/api/settings';
@@ -300,6 +301,8 @@ function SidebarSection({ p }: { p: MyProfile }) {
     if (n.hidden?.length) o.hidden = n.hidden;
     if (n.order?.length) o.order = n.order;
     if (n.pins?.length) o.pins = n.pins;
+    if (n.moves && Object.keys(n.moves).length) o.moves = n.moves;
+    if (n.heading_order?.length) o.heading_order = n.heading_order;
     return o;
   };
   const saved = sanitizeUiNav(p.ui_prefs.sidebar ?? {});
@@ -318,10 +321,11 @@ function SidebarSection({ p }: { p: MyProfile }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const items = useMemo(() => visibleNavItems(me.data), [me.data]);
+  const libTemplates = useLibraryForms().data?.can_configure === true;
+  const items = useMemo(() => visibleNavItems(me.data).filter((n) => n.key !== 'library.templates' || libTemplates), [me.data, libTemplates]);
   const byKey = useMemo(() => new Map(items.map((i) => [i.key, i])), [items]);
   const base = useMemo(() => resolveLayout(navQ.data?.layout ?? null), [navQ.data?.layout]);
-  const grouped = useMemo(() => applySidebarOverlay(base, { order: draft.order }), [base, draft.order]);
+  const grouped = useMemo(() => applySidebarOverlay(base, { order: draft.order, moves: draft.moves, heading_order: draft.heading_order }), [base, draft.order, draft.moves, draft.heading_order]);
   const flatKeys = (l: Layout): string[] => l.headings.flatMap((h) => h.children.flatMap((c) => (typeof c === 'string' ? [c] : c.children)));
   const visibleOrder = useMemo(() => flatKeys(grouped).filter((k) => byKey.has(k)), [grouped, byKey]);
   const hiddenSet = new Set(draft.hidden ?? []);
@@ -336,6 +340,21 @@ function SidebarSection({ p }: { p: MyProfile }) {
     const inGroup = new Set(groupKeys);
     const it = gk[Symbol.iterator]();
     setDraft({ ...draft, order: visibleOrder.map((x) => (inGroup.has(x) ? it.next().value! : x)) });
+  };
+  // N6 part 2: a screen under another heading, and the order of the main headings (never the Admin heading, never an admin-only screen)
+  const headChoices = useMemo(() => grouped.headings.filter((h) => h.id !== ADMIN_HEADING && h.id !== 'home'), [grouped]);
+  const moveTo = (k: string, to: string) => {
+    const m = { ...(draft.moves ?? {}) };
+    const orig = base.headings.find((h) => h.children.some((c) => (typeof c === 'string' ? c === k : c.children.includes(k))))?.id;
+    if (!to || to === orig) delete m[k]; else m[k] = to;
+    setDraft({ ...draft, moves: m });
+  };
+  const moveHead = (id: string, d: -1 | 1) => {
+    const ids = headChoices.map((h) => h.id);
+    const i = ids.indexOf(id), j = i + d;
+    if (i < 0 || j < 0 || j >= ids.length) return;
+    [ids[i], ids[j]] = [ids[j]!, ids[i]!];
+    setDraft({ ...draft, heading_order: ids });
   };
   const toggleHide = (k: string) => {
     const h = new Set(draft.hidden ?? []);
@@ -373,13 +392,25 @@ function SidebarSection({ p }: { p: MyProfile }) {
             if (!keys.length) return null;
             return (
               <div key={h.id} data-testid={`pf-sb-group-${h.id}`}>
-                <div className="px-1 text-xs font-semibold text-mute">{groupName(h.id, h.name_en, h.name_ar)}</div>
+                <div className="flex items-center gap-1 px-1 text-xs font-semibold text-mute">
+                  <span className="flex-1">{groupName(h.id, h.name_en, h.name_ar)}</span>
+                  {headChoices.some((x) => x.id === h.id) && (<>
+                    <button type="button" data-testid={`pf-sb-hup-${h.id}`} disabled={headChoices[0]?.id === h.id} aria-label={`${t('nav_side.heading_up')}: ${groupName(h.id, h.name_en, h.name_ar)}`} onClick={() => moveHead(h.id, -1)} className="rounded-md p-1 hover:bg-surface-2 disabled:opacity-30"><ChevronUp size={14} aria-hidden /></button>
+                    <button type="button" data-testid={`pf-sb-hdown-${h.id}`} disabled={headChoices[headChoices.length - 1]?.id === h.id} aria-label={`${t('nav_side.heading_down')}: ${groupName(h.id, h.name_en, h.name_ar)}`} onClick={() => moveHead(h.id, 1)} className="rounded-md p-1 hover:bg-surface-2 disabled:opacity-30"><ChevronDown size={14} aria-hidden /></button>
+                  </>)}
+                </div>
                 <ul className="mt-1 divide-y divide-line rounded-md border border-line">
                   {keys.map((k, i) => {
                     const off = hiddenSet.has(k);
                     return (
                       <li key={k} className={`flex items-center gap-1 px-2 py-1.5 text-sm ${off ? 'text-faint' : ''}`} data-testid={`pf-sb-item-${k}`}>
                         <span className={`flex-1 truncate ${off ? 'line-through' : ''}`}>{label(k)}</span>
+                        {isMovable(k) && (
+                          <select className="input h-7 w-32 py-0 text-xs" data-testid={`pf-sb-move-${k}`} aria-label={`${t('nav_side.move_to')}: ${label(k)}`} value={h.id} onChange={(e) => moveTo(k, e.target.value)}>
+                            {headChoices.map((x) => <option key={x.id} value={x.id}>{groupName(x.id, x.name_en, x.name_ar)}</option>)}
+                            {!headChoices.some((x) => x.id === h.id) && <option value={h.id}>{groupName(h.id, h.name_en, h.name_ar)}</option>}
+                          </select>
+                        )}
                         <button type="button" data-testid={`pf-sb-up-${k}`} disabled={i === 0} aria-label={`${t('nav.move_up')}: ${label(k)}`} onClick={() => move(keys, k, -1)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink disabled:opacity-30"><ChevronUp size={14} aria-hidden /></button>
                         <button type="button" data-testid={`pf-sb-down-${k}`} disabled={i === keys.length - 1} aria-label={`${t('nav.move_down')}: ${label(k)}`} onClick={() => move(keys, k, 1)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink disabled:opacity-30"><ChevronDown size={14} aria-hidden /></button>
                         <button type="button" data-testid={`pf-sb-hide-${k}`} aria-pressed={off} aria-label={`${t(off ? 'nav_side.show' : 'nav_side.hide')}: ${label(k)}`} title={t(off ? 'nav_side.show' : 'nav_side.hide')} disabled={!isHideable(k)} onClick={() => toggleHide(k)} className="rounded-md p-1 text-faint hover:bg-hover hover:text-ink">

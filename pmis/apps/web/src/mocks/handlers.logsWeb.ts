@@ -118,12 +118,12 @@ export const logsWebHandlers = [
     if (!Array.isArray(b.jobs) || typeof b.reason !== 'string' || b.reason.trim().length < 3) return fields('/reason', 'required');
     const s = S(); s.registryVersion += 1;
     const map = new Map(jobRegistry().map((r) => [r.code, r]));
-    for (const j of b.jobs) { const r = map.get(j.code); if (!r) return fields('/jobs', 'unknown'); r.is_active = j.is_active; r.updated_at = '2026-11-30T08:00:00Z'; r.updated_by_name = 'Ahmed Omran'; }
+    for (const j of b.jobs) { const r = map.get(j.code); if (!r) return fields('/jobs', 'unknown'); r.is_active = j.is_active; r.updated_at = '2026-11-30T08:00:00Z'; r.updated_by_name = 'Demo Admin'; }
     return HttpResponse.json({ version: s.registryVersion, can_edit: true, items: jobRegistry().map((r) => ({ ...r })) });
   }),
   http.get(`${B}/settings/registry`, () => {
     const g = needAdmin(); if (g) return g;
-    return HttpResponse.json({ items: [{ key: 'calc.timezone', value: '"Africa/Tripoli"', description: 'The site timezone of the calculations.', updated_at: '2026-11-04T08:00:00Z', updated_by_name: 'Ahmed Omran' }] });
+    return HttpResponse.json({ items: [{ key: 'calc.timezone', value: '"Africa/Tripoli"', description: 'The site timezone of the calculations.', updated_at: '2026-11-04T08:00:00Z', updated_by_name: 'Demo Admin' }] });
   }),
   http.get(`${B}/admin/deployments`, ({ request }) => { const g = needAdmin(); if (g) return g; return paged(S().deps, new URL(request.url).searchParams); }),
 

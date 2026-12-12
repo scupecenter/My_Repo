@@ -1,8 +1,14 @@
 # Barcode and serial scan for the Warehouse
 
-Status: built (draft PR). Ops page: docs/ops/warehouse-scan.md. Contract: no change. Migration: none.
+Status (checked against main 2026-12-09): 3 of 3 points executed, 0 open.
 
 Component `ScanButton` (browser BarcodeDetector, camera, on device), used on the Warehouse items search, the stock search and the serial list of the quarantine exit. EN and AR, hover hint, aria-label. No library and no upload.
 
 ## Connections
 Registers: Warehouse (items, stock, quarantine exits). Settings, hub D55, gear and quick access, templates, automation, rights: none. Data reset: no table. Not done on purpose: warehouse documents (DN, RN) have no web line editor yet, so there is no serial field there to scan into; the scan button can be put on it when it exists.
+
+## Done (verified 2026-12-09)
+
+- ScanButton component with the on-device detector, EN and AR, hint and label: apps/web/src/components/ScanButton.tsx.
+- Used on the warehouse items search, the stock search and the quarantine-exit serial list: apps/web/src/pages/Warehouse.tsx.
+- Ops page: docs/ops/warehouse-scan.md.

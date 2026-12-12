@@ -21,7 +21,7 @@ export function IntegrityRuns() {
   const go = (log: 'audit' | 'security') => start.mutate(log, { onSuccess: () => toast(t('integ.started')) });
   return (
     <div data-testid="page-integrity" className="space-y-3">
-      <PageHeader title={t('nav.logs.integrity')} subtitle={t('integ.subtitle')} />
+      <PageHeader title={t('nav.logs.integrity')} subtitle={t('integ.subtitle')} settings="integrity_runs" />
       <div className="flex flex-wrap gap-2">
         <button className="btn btn-accent" data-testid="integ-start-audit" disabled={start.isPending} onClick={() => go('audit')}><ShieldCheck size={14} />{t('integ.check_audit')}</button>
         <button className="btn" data-testid="integ-start-security" disabled={start.isPending} onClick={() => go('security')}><ShieldCheck size={14} />{t('integ.check_security')}</button>
