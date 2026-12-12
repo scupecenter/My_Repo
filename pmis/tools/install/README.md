@@ -64,6 +64,13 @@ not `ok`. Mail, jobs, integrity and the PDF engine are shown, not required. The 
 - Repository 2 in another building is an answer to the installer (`sftp:` or `s3:`). The owner's names, destinations and key custody are a
   checklist in `infra/RUNBOOK.md` section 8.8, not decided by the installer.
 - Each run writes job_runs rows (`db_basebackup`, `db_dump`). Restore: `infra/backup/db-restore.sh` (point in time, scratch cluster only).
+- Monthly restore test: answer the restore-test questions (scratch directory and port) and the `sham-db-restore-test.timer`
+  restores the latest backup into a scratch cluster on the 2nd of each month at 04:00 and verifies the row count of every user
+  table and the audit and security hash chains. A failed run appears as a failed unit (`systemctl status sham-db-restore-test`).
+  Record the first run in `infra/restore-drill.md`; the monthly run complements, and does not replace, the quarterly manual drill.
+- Offsite and immutable: repository 2 should be in another building. When it is `s3:`, enable object lock (retention) on the bucket
+  so a backup cannot be changed or deleted before its retention ends; pgBackRest writes new files per backup, which object lock
+  allows. Set the lock on the bucket itself (the installer does not manage it, Q133).
 
     sudo bash pmis/tools/install/install-db-backup.sh
 

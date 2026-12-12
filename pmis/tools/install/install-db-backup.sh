@@ -48,7 +48,7 @@ SRC="$SHAM_DIR/infra/backup"
 PSQL_OPTS=(-X -v ON_ERROR_STOP=1 -qAt)
 
 [[ -r $CONF ]] || { echo "No installation found ($CONF missing). Run install-ubuntu.sh first." >&2; exit 1; }
-for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh; do
+for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh restore-test.sh; do
   [[ -r $SRC/$f ]] || { echo "Missing $SRC/$f" >&2; exit 1; }
 done
 [[ -d /etc/postgresql/$PG_VER/$PG_CLUSTER ]] || { echo "PostgreSQL $PG_VER cluster '$PG_CLUSTER' not found." >&2; exit 1; }
@@ -84,6 +84,10 @@ ask DB_BACKUP_REPO2 "Copy in another building (sftp:user@host:/path, s3:https://
 ask DB_BACKUP_WEEKLY_REPO "Weekly copy, 8 kept (same formats, or empty for none)" "$(prev DB_BACKUP_WEEKLY_REPO)"
 ask DB_BACKUP_MONTHLY_REPO "Monthly copy, 12 kept (same formats, or empty for none)" "$(prev DB_BACKUP_MONTHLY_REPO)"
 ask DB_DUMP_RESTIC_REPOSITORY "Nightly pg_dump copy: restic repository (path, sftp: or s3:, or empty for none)" "$(prev DB_DUMP_RESTIC_REPOSITORY)"
+ask RESTORE_TEST_PGDATA "Monthly restore test: scratch data directory (empty for none)" "$(prev RESTORE_TEST_PGDATA)"
+if [[ -n $RESTORE_TEST_PGDATA ]]; then
+  ask RESTORE_TEST_PORT "Monthly restore test: scratch port (not 5432, not $PMIS_DB_PORT)" "$(prev RESTORE_TEST_PORT)"
+fi
 
 # A spec is an absolute path (posix), sftp:user@host:/path, or s3:https://endpoint[:port]/bucket.
 SFTP_RE='^sftp:([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(/[A-Za-z0-9._/-]+)$'
@@ -240,6 +244,8 @@ echo "==> Settings in $ENV_FILE (no secret)"
   echo "DB_BACKUP_REPO2=${DB_BACKUP_REPO2:-}"
   echo "DB_DUMP_RESTIC_REPOSITORY=${DB_DUMP_RESTIC_REPOSITORY:-}"
   echo "DB_DUMP_RESTIC_PASSWORD_FILE=$DUMP_PASS"
+  echo "RESTORE_TEST_PGDATA=${RESTORE_TEST_PGDATA:-}"
+  echo "RESTORE_TEST_PORT=${RESTORE_TEST_PORT:-}"
 } >"$ENV_FILE.new"
 chown root:postgres "$ENV_FILE.new"
 chmod 640 "$ENV_FILE.new"
@@ -250,6 +256,11 @@ install -d -m 755 "$LIB"
 for f in db-common.sh db-backup.sh db-backup-check.sh db-dump.sh db-restore.sh; do
   install -m 755 "$SRC/$f" "$LIB/$f"   # copies, so the timers do not depend on the checkout
 done
+if [[ -n $RESTORE_TEST_PGDATA ]]; then
+  [[ $RESTORE_TEST_PORT =~ ^[0-9]+$ && $RESTORE_TEST_PORT != 5432 && $RESTORE_TEST_PORT != "$PMIS_DB_PORT" ]] || { echo "RESTORE_TEST_PORT must be a port number that is neither 5432 nor $PMIS_DB_PORT" >&2; exit 1; }
+  [[ $RESTORE_TEST_PGDATA == /* && $RESTORE_TEST_PGDATA != /var/lib/postgresql/* ]] || { echo "RESTORE_TEST_PGDATA must be an absolute path outside /var/lib/postgresql" >&2; exit 1; }
+  install -d -m 700 -o postgres -g postgres "$RESTORE_TEST_PGDATA"
+fi
 
 echo "==> PostgreSQL: WAL archiving (archive_mode, wal_level, archive_timeout, archive_command)"
 psql_su() { sudo -u postgres psql -p "$SHAM_DB_PORT" "${PSQL_OPTS[@]}" -d postgres "$@"; }
@@ -326,8 +337,13 @@ if [[ -n $DB_DUMP_RESTIC_REPOSITORY ]]; then
 else
   rm -f /etc/systemd/system/sham-db-dump.{service,timer}
 fi
+if [[ -n $RESTORE_TEST_PGDATA && -n $RESTORE_TEST_PORT ]]; then
+  unit_timer sham-db-restore-test '*-*-02 04:00:00' "monthly restore test into a scratch cluster (row counts, audit and security chains)" "restore-test.sh"
+else
+  rm -f /etc/systemd/system/sham-db-restore-test.{service,timer}
+fi
 systemctl daemon-reload
-for t in sham-db-basebackup sham-db-check sham-db-basebackup-weekly sham-db-basebackup-monthly sham-db-dump; do
+for t in sham-db-basebackup sham-db-check sham-db-basebackup-weekly sham-db-basebackup-monthly sham-db-dump sham-db-restore-test; do
   if [[ -f /etc/systemd/system/$t.timer ]]; then
     systemctl enable -q --now "$t.timer"
   else

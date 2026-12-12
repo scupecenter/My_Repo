@@ -279,6 +279,9 @@ To prove the mail path after install, run `sudo -u postgres psql -d <db> -c "SEL
    (`restic restore latest --tag db-dump --target <dir>`, then `pg_restore`).
 5. Record the drill in `infra/restore-drill.md` (section "Database"). A pass needs matching rows at the target and a time within the RTO.
 6. A quick check that the dump route round-trips, on a scratch database and with no repository needed: `infra/backup/drill-logical.sh <database>` (set `PG_BIN` to the PostgreSQL client directory of the server version). It is a supplement, not the drill above.
+7. Between drills, the monthly automated restore test (`sham-db-restore-test.timer`, installed when the restore-test questions of
+   `install-db-backup.sh` are answered) restores the latest backup into a scratch cluster and verifies the row count of every user table
+   and the audit and security hash chains. It fails loudly (failed unit) and complements the quarterly drill; it does not replace it.
 
 Before the first production run, the test harness runs on a throw-away cluster, never the live one. It needs root and PostgreSQL 16, uses
 cluster `pmisbk` on port 55440 and the scratch restore on port 55441:
@@ -320,15 +323,17 @@ Placeholders only. The owner fills them in before production; the repository doe
 - [ ] Database and operations owner in IT: `<OWNER NAME>`, `<OWNER CONTACT>`.
 - [ ] Alternate: `<ALTERNATE NAME>`, `<ALTERNATE CONTACT>`.
 - [ ] Repository 1 (another disk on this server): `<REPO 1 PATH>`.
-- [ ] Repository 2 in another building: `<REPO 2 DESTINATION>`, and who sets up its keys (network team).
+- [ ] Repository 2 in another building: `<REPO 2 DESTINATION>`, and who sets up its keys (network team). For an `s3:` destination, object
+  lock (retention) on the bucket keeps a backup unchangeable until its retention ends; the lock is set on the bucket, not by the installer.
+- [ ] Monthly automated restore test: scratch directory and port, or the default of none.
 - [ ] Weekly copy (8) and monthly copy (12): `<REPO 3 DESTINATION>`, `<REPO 4 DESTINATION>`, or drop them (Q370).
 - [ ] pg_dump copy (restic): `<RESTIC DESTINATION>`.
 - [ ] Key custodian and alternate for the pgBackRest and restic keys: `<CUSTODIAN>`, `<ALTERNATE>`; custody medium; vault or KMS for production (Q198).
 - [ ] RTO 4 hours in working hours and RPO 15 minutes confirmed (the 5-minute archive timeout is the working value).
 - [ ] Date of the first full restore drill: `<DATE>`.
 
-Known limits: weekly and monthly copies are not enforced until repositories 3 and 4 exist; the alert is a System Log row only; the drill is
-manual, not scheduled.
+Known limits: weekly and monthly copies are not enforced until repositories 3 and 4 exist; the alert is a System Log row only; the
+quarterly drill stays manual (the monthly automated restore test covers the restore path between drills).
 
 ### 8.9 Other open items (files, from before)
 
