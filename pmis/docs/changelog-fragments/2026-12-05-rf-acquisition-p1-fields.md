@@ -1,0 +1,1 @@
+- RF design and acquisition P1 fields (migration 4142): rf antenna/frequency/TSSR/link-budget files; acquisition rent, lease term, plot area, access/power, contract file.
