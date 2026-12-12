@@ -9,6 +9,7 @@ export type PmoType = S["PmoType"];
 export type PmoGovernance = S["PmoGovernance"];
 export type PmoTypeSetting = S["PmoTypeSetting"];
 export type PmoTypeSaveResult = S["PmoTypeSaveResult"];
+export type PmoGovernanceLimits = S["PmoGovernanceLimits"];
 
 export const PMO_TYPES: PmoType[] = ["supportive", "controlling", "directive", "strategic"];
 

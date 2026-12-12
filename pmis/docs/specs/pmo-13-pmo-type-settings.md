@@ -43,3 +43,7 @@ Every governance record carries `gates_features: false` and `gates_settings: fal
 ## Not changed
 
 No permission key, role or existing grant: the `admin.settings` screen already exists in the permission catalogue and both routes use it. No table, no trigger, no existing setting moves. No feature is gated by type, in any type.
+
+## Governance limits (architecture P5, 2026-12-12)
+
+Financial delegation bands (project/programme manager, PMO, portfolio board; currency; second-approver threshold), management-by-exception tolerances (cost %, schedule days, scope %, benefit %; escalate-to) and risk appetite/reserve (appetite, max single exposure, required reserve %, reserve-release authority) are complete settings in this carrier (`pmo.governance_limits`), edited on the same screen ar/en, reason + audit, If-Match version. Every enforcement switch is OFF by default; while OFF the check doors `pmo_delegation_check` / `pmo_tolerance_check` / `pmo_risk_check` answer `enforced=false` and nothing changes behaviour. Consumers call the check doors, never re-derive a limit (stage gates #3871 first).

@@ -41000,7 +41000,7 @@ components:
     PmoTypeSetting:
       description: 'PMO-13 (decision PMO-D01). The effective PMO type with its governance, its source and the governance of all four types.'
       type: object
-      required: [type, governance, source, types, can_edit]
+      required: [type, governance, source, types, can_edit, governance_limits]
       properties:
         type: {$ref: '#/components/schemas/PmoType'}
         governance: {$ref: '#/components/schemas/PmoGovernance'}
@@ -41009,6 +41009,48 @@ components:
           type: array
           items: {$ref: '#/components/schemas/PmoGovernance'}
         can_edit: {type: boolean}
+        governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
+    PmoGovernanceLimits:
+      description: 'Architecture P5. Financial delegation bands, management-by-exception tolerances and risk appetite/reserve. Every enforcement switch is OFF by default; while OFF the check doors (pmo_delegation_check, pmo_tolerance_check, pmo_risk_check) answer enforced=false.'
+      type: object
+      required: [version, enabled, financial_delegation, tolerances, risk]
+      properties:
+        version: {type: integer, minimum: 0}
+        enabled: {type: boolean, description: 'Master enforcement switch. OFF by default.'}
+        financial_delegation:
+          type: object
+          required: [enabled, currency, bands, require_second_approver_above]
+          properties:
+            enabled: {type: boolean}
+            currency: {type: string, pattern: '^[A-Z]{3}$'}
+            bands:
+              type: object
+              required: [project_manager, programme_manager, pmo, portfolio_board]
+              properties:
+                project_manager: {type: number, minimum: 0}
+                programme_manager: {type: number, minimum: 0}
+                pmo: {type: number, minimum: 0}
+                portfolio_board: {type: number, minimum: 0}
+            require_second_approver_above: {type: [number, 'null'], minimum: 0}
+        tolerances:
+          type: object
+          required: [enabled, cost_pct, schedule_days, scope_pct, benefit_pct, escalate_to]
+          properties:
+            enabled: {type: boolean}
+            cost_pct: {type: number, minimum: 0, maximum: 1000}
+            schedule_days: {type: number, minimum: 0, maximum: 3650}
+            scope_pct: {type: number, minimum: 0, maximum: 1000}
+            benefit_pct: {type: number, minimum: 0, maximum: 1000}
+            escalate_to: {type: string, enum: [programme_manager, pmo, portfolio_board]}
+        risk:
+          type: object
+          required: [enabled, appetite, max_single_exposure, reserve_pct, reserve_release_requires]
+          properties:
+            enabled: {type: boolean}
+            appetite: {type: string, enum: [low, moderate, high]}
+            max_single_exposure: {type: number, minimum: 0}
+            reserve_pct: {type: number, minimum: 0, maximum: 100}
+            reserve_release_requires: {type: string, enum: [programme_manager, pmo, portfolio_board]}
     PmoTypeSaveInput:
       type: object
       required: [reason, type]
@@ -41016,6 +41058,7 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         type: {$ref: '#/components/schemas/PmoType'}
+        governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
     PmoTypeSaveResult:
       type: object
       required: [type, governance, previous_type, source]
@@ -41024,6 +41067,7 @@ components:
         governance: {$ref: '#/components/schemas/PmoGovernance'}
         previous_type: {$ref: '#/components/schemas/PmoType'}
         source: {type: string, enum: [global]}
+        governance_limits: {$ref: '#/components/schemas/PmoGovernanceLimits'}
     SystemValuesInput:
       type: object
       required: [values]

@@ -100,3 +100,27 @@ WHERE p.pronamespace = 'public'::regnamespace
   AND NOT has_function_privilege('public', p.oid, 'EXECUTE')
   AND has_function_privilege('pmis_app', p.oid, 'EXECUTE');
 -- @end
+
+-- @case PMO-09
+-- @title Governance limits (P5): a person with no settings right cannot read them
+-- @category pmo-type
+-- @actor ALICE
+-- @region 1
+-- @expect error 42501 System Admin or a delegation covering admin.settings required
+SELECT pmo_governance_limits_json();
+-- @end
+
+-- @case PMO-10
+-- @title Governance limits (P5): all enforcement OFF by default; check doors answer enforced=false
+-- @category pmo-type
+-- @actor ADMIN
+-- @region *
+-- @expect output ok
+SELECT CASE WHEN (pmo_governance_limits_json() ->> 'enabled') = 'false'
+  AND (pmo_governance_limits_json() -> 'financial_delegation' ->> 'enabled') = 'false'
+  AND (pmo_governance_limits_json() -> 'tolerances' ->> 'enabled') = 'false'
+  AND (pmo_governance_limits_json() -> 'risk' ->> 'enabled') = 'false'
+  AND (pmo_delegation_check('project_manager', 999999, 'LYD') ->> 'enforced') = 'false'
+  AND (pmo_tolerance_check('cost_pct', 99) ->> 'enforced') = 'false'
+  AND (pmo_risk_check(999999, 0) ->> 'enforced') = 'false' THEN 'ok' ELSE 'no' END;
+-- @end

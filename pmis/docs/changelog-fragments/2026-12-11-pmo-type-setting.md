@@ -1,3 +1,4 @@
 ## 2026-12-11: إعداد نوع مكتب إدارة المشاريع (PMO-13)
 
 **إضافة:** إعداد `pmo.type` — نوع مكتب إدارة المشاريع: داعم أو ضابط أو موجِّه أو استراتيجي، بدءاً من الضابط. النوع يغيّر سلوك الحوكمة فقط — من يعتمد، وهل الالتزام إلزامي، وهل يدير المكتب مباشرة — ولا يغيّر مجموعة المزايا أبداً: كل المزايا وكل الإعدادات متاحة في كل نوع، وتبديل النوع لا يُفقد شيئاً. شاشة جديدة في الإعدادات > البيانات > نوع مكتب إدارة المشاريع (لمسؤولي النظام فقط) تقارن الأنواع الأربعة وتبدّل النوع بسبب مع سجل تدقيق. نقاط جديدة `GET`/`PUT /settings/pmo-type` (صلاحية `admin.settings`)، ودوال قاعدة البيانات `pmo_governance` و`pmo_type_get` و`pmo_type_set`. لا مفتاح صلاحية جديد ولا جدول جديد.
+- Architecture P5: governance limits in the PMO type carrier (9629) — financial delegation bands, exception tolerances, risk appetite/reserve; complete ar/en settings, all enforcement OFF by default, check doors for consumers.

@@ -15,6 +15,12 @@ describe('PMO type (Settings > Data)', () => {
     const u = userEvent.setup();
     open();
     await screen.findByTestId('pmo-row-controlling');
+    // Governance limits (P5): present, enforcement OFF by default.
+    expect(screen.getByTestId('pmo-limits')).toBeInTheDocument();
+    expect(screen.getByTestId('pmo-limits-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('pmo-delegation-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('pmo-tolerances-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('pmo-risk-enabled')).not.toBeChecked();
     expect(screen.getByTestId('pmo-current').closest('tr')).toHaveAttribute('data-testid', 'pmo-row-controlling');
     await u.click(screen.getByTestId('pmo-pick-supportive'));
     await u.click(screen.getByTestId('pmo-save'));

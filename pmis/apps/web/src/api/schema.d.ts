@@ -30733,10 +30733,33 @@ export interface components {
             source: "global" | "default";
             types: components["schemas"]["PmoGovernance"][];
             can_edit: boolean;
+            governance_limits: components["schemas"]["PmoGovernanceLimits"];
+        };
+        PmoGovernanceLimits: {
+            version: number;
+            /** @description Master enforcement switch. OFF by default. */
+            enabled: boolean;
+            financial_delegation: {
+                enabled: boolean;
+                currency: string;
+                bands: { project_manager: number; programme_manager: number; pmo: number; portfolio_board: number };
+                require_second_approver_above: number | null;
+            };
+            tolerances: {
+                enabled: boolean; cost_pct: number; schedule_days: number; scope_pct: number; benefit_pct: number;
+                /** @enum {string} */ escalate_to: "programme_manager" | "pmo" | "portfolio_board";
+            };
+            risk: {
+                enabled: boolean;
+                /** @enum {string} */ appetite: "low" | "moderate" | "high";
+                max_single_exposure: number; reserve_pct: number;
+                /** @enum {string} */ reserve_release_requires: "programme_manager" | "pmo" | "portfolio_board";
+            };
         };
         PmoTypeSaveInput: {
             reason: string;
             type: components["schemas"]["PmoType"];
+            governance_limits?: components["schemas"]["PmoGovernanceLimits"];
         };
         PmoTypeSaveResult: {
             type: components["schemas"]["PmoType"];
@@ -30744,6 +30767,7 @@ export interface components {
             previous_type: components["schemas"]["PmoType"];
             /** @enum {string} */
             source: "global";
+            governance_limits?: components["schemas"]["PmoGovernanceLimits"];
         };
         SystemValuesInput: {
             values: {

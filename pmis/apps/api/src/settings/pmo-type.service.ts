@@ -29,7 +29,10 @@ export class PmoTypeService {
     const r = await this.db.tx.$queryRaw<{ j: { type: PmoType; governance: PmoGovernance; source: "global" | "default"; types: PmoGovernance[] } }[]>(
       Prisma.sql`SELECT pmo_type_get() AS j`,
     );
-    return { ...r[0]!.j, can_edit: await this.access.isAdmin("admin.settings", "edit") };
+    const limits = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+      Prisma.sql`SELECT pmo_governance_limits_json() AS j`,
+    );
+    return { ...r[0]!.j, governance_limits: limits[0]!.j, can_edit: await this.access.isAdmin("admin.settings", "edit") };
   }
 
   /** PUT /settings/pmo-type: switch the type. Returns the new type, its governance and the previous type. */
@@ -39,6 +42,14 @@ export class PmoTypeService {
     const r = await this.db.tx.$queryRaw<{ j: { type: PmoType; governance: PmoGovernance; previous_type: PmoType; source: "global" } }[]>(
       Prisma.sql`SELECT pmo_type_set(${b.type}::text, ${b.reason}::text) AS j`,
     );
-    return r[0]!.j;
+    let governance_limits: Record<string, unknown> | undefined;
+    if (b.governance_limits) {
+      const { version, ...cfg } = b.governance_limits;
+      const saved = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(
+        Prisma.sql`SELECT admin_save_pmo_governance_limits(${JSON.stringify(cfg)}::jsonb, ${b.reason}::text, ${version ?? null}::integer) AS j`,
+      );
+      governance_limits = saved[0]!.j;
+    }
+    return { ...r[0]!.j, ...(governance_limits ? { governance_limits } : {}) };
   }
 }

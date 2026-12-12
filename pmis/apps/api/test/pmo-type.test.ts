@@ -124,6 +124,51 @@ describe('PMO type setting (PMO-13)', () => {
     expect((await admin.api.call('put', '/settings/pmo-type', { reason: 'x', type: 'supportive' })).status).toBe(422);
   });
 
+  it('governance limits (P5): OFF by default, bands/tolerances/risk enforce only when activated', async () => {
+    const r = await admin.api.call('get', '/settings/pmo-type');
+    expect(r.body.governance_limits).toMatchObject({
+      enabled: false,
+      financial_delegation: { enabled: false, currency: 'LYD' },
+      tolerances: { enabled: false, cost_pct: 10, schedule_days: 30 },
+      risk: { enabled: false, appetite: 'low' },
+    });
+    // OFF: checks answer enforced=false.
+    expect((await db.query(`SELECT pmo_delegation_check('project_manager', 999999, 'LYD') AS j`)).rows[0].j)
+      .toMatchObject({ enforced: false, allowed: true });
+    const limits = {
+      version: r.body.governance_limits.version, enabled: true,
+      financial_delegation: { enabled: true, currency: 'LYD',
+        bands: { project_manager: 1000, programme_manager: 5000, pmo: 20000, portfolio_board: 100000 },
+        require_second_approver_above: 4000 },
+      tolerances: { enabled: true, cost_pct: 10, schedule_days: 30, scope_pct: 5, benefit_pct: 10, escalate_to: 'pmo' },
+      risk: { enabled: true, appetite: 'moderate', max_single_exposure: 50000, reserve_pct: 10, reserve_release_requires: 'portfolio_board' },
+    };
+    const saved = await admin.api.call('put', '/settings/pmo-type',
+      { reason: 'P5 test: activate governance limits', type: 'controlling', governance_limits: limits });
+    expect(saved.status, JSON.stringify(saved.body)).toBe(200);
+    expect(saved.body.governance_limits.enabled).toBe(true);
+    const check = async (sql: string) => (await db.query(sql)).rows[0].j;
+    expect(await check(`SELECT pmo_delegation_check('project_manager', 500, 'LYD') AS j`))
+      .toMatchObject({ enforced: true, allowed: true, reason_code: 'within_band' });
+    expect(await check(`SELECT pmo_delegation_check('project_manager', 3000, 'LYD') AS j`))
+      .toMatchObject({ enforced: true, allowed: false, required_role: 'programme_manager' });
+    expect(await check(`SELECT pmo_delegation_check('pmo', 5000, 'USD') AS j`))
+      .toMatchObject({ allowed: false, reason_code: 'currency_mismatch' });
+    expect(await check(`SELECT pmo_tolerance_check('cost_pct', 12) AS j`))
+      .toMatchObject({ enforced: true, within: false, escalate_to: 'pmo', reason_code: 'exception' });
+    expect(await check(`SELECT pmo_tolerance_check('schedule_days', 10) AS j`)).toMatchObject({ within: true });
+    expect(await check(`SELECT pmo_risk_check(60000, 10) AS j`)).toMatchObject({ allowed: false, reason_code: 'above_appetite' });
+    expect(await check(`SELECT pmo_risk_check(10000, 5) AS j`)).toMatchObject({ allowed: false });
+    expect(await check(`SELECT pmo_risk_check(10000, 10) AS j`)).toMatchObject({ allowed: true });
+    // Restore OFF so other suites see the default.
+    const off = await admin.api.call('put', '/settings/pmo-type', {
+      reason: 'P5 test: restore governance limits OFF', type: 'controlling',
+      governance_limits: { ...limits, version: saved.body.governance_limits.version, enabled: false },
+    });
+    expect(off.status).toBe(200);
+    expect((await db.query(`SELECT pmo_delegation_check('project_manager', 999999, 'LYD') AS j`)).rows[0].j.enforced).toBe(false);
+  });
+
   it('refuses a caller without admin.settings on both routes', async () => {
     expect((await plain.api.call('get', '/settings/pmo-type')).status).toBe(403);
     expect((await plain.api.call('put', '/settings/pmo-type', { reason: 'PMO-13 test: no rights', type: 'supportive' })).status).toBe(403);
