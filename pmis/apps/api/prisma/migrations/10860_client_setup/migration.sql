@@ -155,7 +155,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_client_branding(p_value jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE before jsonb; clean jsonb; name text; short text; prim text; acc text; foot text; sup text; web text;
+DECLARE before jsonb; clean jsonb; pname_before text; name text; short text; prim text; acc text; foot text; sup text; web text;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('settings', true);
@@ -190,6 +190,7 @@ BEGIN
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'client.branding' FOR UPDATE;
   IF p_version IS NOT NULL AND p_version <> public.settings_etag('client.branding') THEN PERFORM public.wf_err('precondition_failed'); END IF;
+  pname_before := coalesce(public.ui_product_name_public() ->> 'name', '');
   before := public.client_branding_value() - 'client_name';
   IF before = clean AND NOT ((p_value ->> 'enabled')::boolean AND name <> coalesce(public.ui_product_name_public() ->> 'name', '')) THEN
     PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'These are already the client branding settings.'));
@@ -202,7 +203,7 @@ BEGIN
     PERFORM public.admin_set_ui_product_name(name, btrim(p_reason), NULL);
   END IF;
   PERFORM public.log_audit_write('client_branding_update', 'setting', 'client.branding',
-    before || jsonb_build_object('client_name', coalesce(public.ui_product_name_public() ->> 'name', '')),
+    before || jsonb_build_object('client_name', pname_before),
     clean || jsonb_build_object('client_name', coalesce(public.ui_product_name_public() ->> 'name', '')), btrim(p_reason));
   RETURN public.client_setup_state();
 END $$;
