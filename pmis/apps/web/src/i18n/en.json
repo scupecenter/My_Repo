@@ -1620,6 +1620,8 @@
     "roles.edit": "Edit roles",
     "profiles.edit": "Edit profiles",
     "settings.edit": "Edit settings",
+    "integrations.view": "View integrations",
+    "settings.view": "View settings",
     "documents.edit": "Edit documents",
     "templates.edit": "Edit templates",
     "fields.edit": "Edit fields",

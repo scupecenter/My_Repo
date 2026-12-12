@@ -1620,6 +1620,8 @@
     "roles.edit": "تعديل الأدوار",
     "profiles.edit": "تعديل الملفات",
     "settings.edit": "تعديل الإعدادات",
+    "integrations.view": "عرض التكاملات",
+    "settings.view": "عرض الإعدادات",
     "documents.edit": "تعديل المستندات",
     "templates.edit": "تعديل القوالب",
     "fields.edit": "تعديل الحقول",

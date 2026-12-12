@@ -500,6 +500,18 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      'GET /settings/integration/global', 'PUT /settings/integration/global', 'GET /settings/integration/connectors', 'POST /settings/integration/connectors', 'GET /settings/integration/links', 'POST /settings/integration/links',
+      'PUT /settings/integration/links/:id', 'POST /settings/integration/links/:id/archive', 'GET /settings/integration/identities', 'POST /settings/integration/identities',
+      'POST /settings/integration/identities/:id/revoke', 'PUT /settings/integration/links/:id/value-maps', 'GET /settings/integration/subscriptions', 'POST /settings/integration/subscriptions',
+      'PUT /settings/integration/subscriptions/:id', 'POST /settings/integration/subscriptions/:id/archive', 'GET /settings/integration/templates', 'POST /settings/integration/templates',
+      'PUT /settings/integration/templates/:id', 'POST /settings/integration/templates/:id/archive', 'PUT /settings/integration/inbound-sources/:id/link', 'GET /integration/links',
+      'GET /integration/runs', 'POST /integration/links/:id/run-now', 'GET /integration/journal', 'GET /integration/dead-letter',
+      'POST /integration/deliveries/:id/requeue', 'POST /integration/deliveries/:id/discard', 'POST /integration/links/:id/pause', 'POST /integration/links/:id/silence',
+      'GET /integration/links/:id/policies', 'PUT /integration/links/:id/policies', 'GET /integration/reconciliation', 'GET /integration/graph',
+      'GET /integration/ownership', 'PUT /integration/ownership', 'GET /integration/conflicts', 'POST /integration/conflicts/:id/resolve',
+      'GET /integration/health', 'GET /integration/links/:id/health', 'GET /integration/runs/:id/rollback-preview', 'POST /integration/runs/:id/rollback',
+      'GET /integration/record-refs', 'GET /integration/records/:id/provenance', 'GET /integration/attachments', 'POST /integration/links/:id/reconcile',
+      'GET /integration/feeds/delta', 'GET /integration/feeds/tombstones',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);

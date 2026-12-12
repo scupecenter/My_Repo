@@ -77,6 +77,7 @@ export const MODULES: ModuleDef[] = [
       { key: 'admin.matrix', name_en: 'Responsibility Matrix' },
       { key: 'admin.workflow', name_en: 'Workflow' },
       { key: 'admin.settings', name_en: 'Settings' },
+      { key: 'admin.integrations', name_en: 'Integration' },
       { key: 'admin.security_log', name_en: 'Sign-in and security log' },
       { key: 'admin.online', name_en: 'Online now' },
       { key: 'admin.announcements', name_en: 'Announcements results' },
@@ -137,6 +138,12 @@ export const RIGHT_GRANTS: Record<string, Grant[]> = {
   'roles.edit': edit('roles'),
   'profiles.edit': edit('permission_profiles'),
   'settings.edit': ['settings', 'sla_rules', 'weights', 'calendars', 'baseline'].flatMap(edit),
+  // 0.15.9929 (9781): view-only delegates of the Integration screen and of Settings. The ERP spec ships
+  // admin.integrations as a delegable screen so ERP operation can be delegated without full settings admin;
+  // the two view rights are the exact audiences the 9781 checks need. Each is one view grant, so a holder
+  // reads only its own screen through the existing view doors and writes nothing.
+  'integrations.view': [['admin.integrations', 'view']],
+  'settings.view': [['admin.settings', 'view']],
   'documents.edit': edit('document_types'),
   'templates.edit': edit('templates'),
   'fields.edit': ['fields', 'lists'].flatMap(edit),

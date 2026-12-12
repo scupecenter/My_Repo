@@ -52,6 +52,39 @@ describe('POST /delegations', () => {
     ]));
   });
 
+  it('delegates the two view-only rights (9781); each delegate reads only its own screen', async () => {
+    const { api } = await adminApi(app, db);
+
+    // integrations.view: the delegate reads the Integration doors, may not write, may not open Settings.
+    const { user: integ, api: integApi } = await person();
+    const r1 = await api.call('post', '/delegations', {
+      to_user_id: integ.id, scope: 'partial', rights: ['integrations.view'], region_codes: [1], valid_from: ago(), valid_to: inDays(30), reason: 'Integration read-only',
+    });
+    expect(r1.status).toBe(201);
+    expect(r1.body.rights).toEqual(['integrations.view']);
+    const meInteg = await integApi.call('get', '/me');
+    expect(meInteg.body.effective.grants).toEqual(expect.arrayContaining([
+      { module_key: 'admin.integrations', action: 'view', region_ids: [1] },
+    ]));
+    expect((await integApi.call('get', '/integration/links')).status).toBe(200);
+    expect((await integApi.call('post', '/settings/integration/links', { code: 'test-erp', label: 'Test ERP', channel: 'rest', registers: [], reason: 'test write attempt' })).status).toBe(403);
+    expect((await integApi.call('get', '/settings/change-log?scope=dashboard')).status).toBe(403);
+
+    // settings.view: the delegate reads the Settings doors but may not open Integration.
+    const { user: sett, api: settApi } = await person();
+    const r2 = await api.call('post', '/delegations', {
+      to_user_id: sett.id, scope: 'partial', rights: ['settings.view'], region_codes: [1], valid_from: ago(), valid_to: inDays(30), reason: 'Settings read-only',
+    });
+    expect(r2.status).toBe(201);
+    expect(r2.body.rights).toEqual(['settings.view']);
+    const meSett = await settApi.call('get', '/me');
+    expect(meSett.body.effective.grants).toEqual(expect.arrayContaining([
+      { module_key: 'admin.settings', action: 'view', region_ids: [1] },
+    ]));
+    expect((await settApi.call('get', '/settings/change-log?scope=dashboard')).status).toBe(200);
+    expect((await settApi.call('get', '/integration/links')).status).toBe(403);
+  });
+
   it('delegates to a role and to a group; every holder of the role or member of the group gets the rights', async () => {
     const { api } = await adminApi(app, db);
     const role = await makeRole(db);
