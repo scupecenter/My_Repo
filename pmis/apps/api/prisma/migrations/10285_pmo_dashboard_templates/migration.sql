@@ -1,25 +1,28 @@
 -- 10285: additional PMO dashboard templates — program, contracts, finance (C1-8). Additive: one settings key, one table, six functions.
 -- The three templates live in the settings key pmo.dashboard_templates (JSON + version): each names its base board (portfolio, intelligence
 -- or project — the three base boards of R1-6/R1-7), its tiles reusing the base boards' tiles, whether it is enabled, and for which scopes.
+-- One widget/KPI registry: a dashboard is a layout only. Each tile references a widget_code of the
+-- registry (#1942) and, for a KPI tile, the metric_key of the one metrics dictionary; no KPI is
+-- defined here and no value is computed here.
 -- A dashboard created from a template is one row of pmo_dashboards; creating one is audited.
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pmo.dashboard_templates', '{"version": 1, "templates": [
   {"key": "program", "title_en": "Program", "title_ar": "البرنامج", "base_board": "portfolio", "enabled": true, "scopes": ["*"], "tiles": [
-    {"key": "program-projects", "board": "portfolio", "kind": "list"},
-    {"key": "project-health", "board": "portfolio", "kind": "health"},
-    {"key": "upcoming-milestones", "board": "intelligence", "kind": "milestones"},
-    {"key": "program-risks", "board": "intelligence", "kind": "risks"}]},
+    {"key": "program-projects", "board": "portfolio", "kind": "list", "widget_code": "program-projects", "metric_key": null},
+    {"key": "project-health", "board": "portfolio", "kind": "health", "widget_code": "project-health", "metric_key": "portfolio_health"},
+    {"key": "upcoming-milestones", "board": "intelligence", "kind": "milestones", "widget_code": "upcoming-milestones", "metric_key": null},
+    {"key": "program-risks", "board": "intelligence", "kind": "risks", "widget_code": "program-risks", "metric_key": "risk_exposure"}]},
   {"key": "contracts", "title_en": "Contracts", "title_ar": "العقود", "base_board": "portfolio", "enabled": true, "scopes": ["*"], "tiles": [
-    {"key": "contracts-table", "board": "portfolio", "kind": "table"},
-    {"key": "contracts-value", "board": "portfolio", "kind": "value"},
-    {"key": "contracts-due", "board": "intelligence", "kind": "due-dates"},
-    {"key": "contracts-at-risk", "board": "intelligence", "kind": "risks"}]},
+    {"key": "contracts-table", "board": "portfolio", "kind": "table", "widget_code": "contracts-table", "metric_key": null},
+    {"key": "contracts-value", "board": "portfolio", "kind": "value", "widget_code": "contracts-value", "metric_key": "contracts_value"},
+    {"key": "contracts-due", "board": "intelligence", "kind": "due-dates", "widget_code": "contracts-due", "metric_key": null},
+    {"key": "contracts-at-risk", "board": "intelligence", "kind": "risks", "widget_code": "contracts-at-risk", "metric_key": "contracts_at_risk"}]},
   {"key": "finance", "title_en": "Finance", "title_ar": "المالية", "base_board": "portfolio", "enabled": true, "scopes": ["*"], "tiles": [
-    {"key": "portfolio-budget", "board": "portfolio", "kind": "budget"},
-    {"key": "cpi-deviation", "board": "intelligence", "kind": "evm"},
-    {"key": "financial-s-curve", "board": "intelligence", "kind": "chart"},
-    {"key": "eac-forecast", "board": "project", "kind": "forecast"}]}
+    {"key": "portfolio-budget", "board": "portfolio", "kind": "budget", "widget_code": "portfolio-budget", "metric_key": "portfolio_budget"},
+    {"key": "cpi-deviation", "board": "intelligence", "kind": "evm", "widget_code": "cpi-deviation", "metric_key": "cpi"},
+    {"key": "financial-s-curve", "board": "intelligence", "kind": "chart", "widget_code": "financial-s-curve", "metric_key": "earned_value"},
+    {"key": "eac-forecast", "board": "project", "kind": "forecast", "widget_code": "eac-forecast", "metric_key": "eac"}]}
 ]}'::jsonb,
         'PMO dashboard templates (10285): program, contracts and finance templates with their tiles, enablement and scopes; changed only through admin_set_pmo_dashboard_templates.', now())
 ON CONFLICT (key) DO NOTHING;
@@ -87,8 +90,11 @@ BEGIN
     FOR tile IN SELECT * FROM jsonb_array_elements(t -> 'tiles') LOOP
       IF jsonb_typeof(tile) <> 'object' OR (tile ->> 'key') !~ '^[a-z0-9][a-z0-9_-]{0,59}$'
         OR (tile ->> 'board') NOT IN ('portfolio', 'intelligence', 'project')
-        OR char_length(coalesce(tile ->> 'kind', '')) < 1 OR char_length(coalesce(tile ->> 'kind', '')) > 40 THEN
-        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/templates', 'invalid', 'Each tile needs a key, a base board and a kind.')));
+        OR char_length(coalesce(tile ->> 'kind', '')) < 1 OR char_length(coalesce(tile ->> 'kind', '')) > 40
+        OR coalesce(tile ->> 'widget_code', tile ->> 'key') !~ '^[a-z0-9][a-z0-9_-]{0,59}$'
+        OR (tile -> 'metric_key' IS NOT NULL AND tile -> 'metric_key' <> 'null'::jsonb
+            AND coalesce(tile ->> 'metric_key', '') !~ '^[a-z][a-z0-9_]{1,59}$') THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/templates', 'invalid', 'Each tile needs a key, a base board, a kind, a widget_code of the one widget registry and a metric_key of the metrics dictionary (or null).')));
       END IF;
     END LOOP;
   END LOOP;

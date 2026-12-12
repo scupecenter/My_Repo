@@ -17,7 +17,7 @@ const keySchema = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,59}$/);
 const roleSchema = z.enum(['executive', 'pmo', 'delivery']);
 const boardSchema = z.string().regex(/^[a-z0-9][a-z0-9_-]{0,59}$/);
 
-const tileSchema = z.object({ key: keySchema, board: z.enum(['portfolio', 'intelligence', 'project']), kind: z.string().trim().min(1).max(40) }).strict();
+const tileSchema = z.object({ key: keySchema, board: z.enum(['portfolio', 'intelligence', 'project']), kind: z.string().trim().min(1).max(40), widget_code: keySchema.optional(), metric_key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/).nullable().optional() }).strict();
 const templateSchema = z.object({
   key: keySchema,
   title_en: z.string().trim().min(1).max(80),

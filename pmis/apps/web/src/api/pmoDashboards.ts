@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-export interface PmoTile { key: string; board: 'portfolio' | 'intelligence' | 'project'; kind: string }
+export interface PmoTile { key: string; board: 'portfolio' | 'intelligence' | 'project'; kind: string; widget_code?: string; metric_key?: string | null }
 export interface PmoTemplate { key: string; title_en: string; title_ar?: string; base_board: 'portfolio' | 'intelligence' | 'project'; enabled: boolean; scopes: string[]; tiles: PmoTile[] }
 export interface PmoTemplates { version: number; templates: PmoTemplate[]; updated_at: string | null; updated_by: string | null; can_edit: boolean }
 export interface PmoDashboard { id: string; key: string; template_key: string; scope: string; definition: Record<string, unknown>; owner_id: string; created_at: string; updated_at: string }
