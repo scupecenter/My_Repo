@@ -12,7 +12,7 @@ const parseDays = (text: string): number[] | null => {
   return parts.map(Number);
 };
 
-/** Settings > Alerts > Policy: the due-date overdue escalation policy (migration 8106, setting due_dates.escalation). Off by default; in-app only, email/push stay off; checked every hour. */
+/** Settings > Alerts > Policy: the due-date overdue escalation policy (migration 9886, setting due_dates.escalation). Off by default; in-app only, email/push stay off; checked every hour. */
 export function DueDateEscalationPanel() {
   const { t } = useTranslation();
   const toast = useToast();

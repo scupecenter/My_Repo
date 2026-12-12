@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Migration 8106: the due-date overdue escalation policy (Settings > Alerts > Policy). Off by default; email/push stay off. */
+/** Migration 9886: the due-date overdue escalation policy (Settings > Alerts > Policy). Off by default; email/push stay off. */
 export interface DueDateEscalation {
   enabled: boolean;
   overdue_days: number[];

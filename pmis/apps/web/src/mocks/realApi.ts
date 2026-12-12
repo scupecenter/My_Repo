@@ -819,6 +819,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],
   ['put', '/settings/derive-rules'],
+  ['get', '/settings/ready-notify'],
+  ['put', '/settings/ready-notify'],
   ['get', '/settings/structural-freeze'],
   ['put', '/settings/structural-freeze'],
   ['post', '/settings/structural-freeze/lift'],
@@ -912,6 +914,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/integrations/outbound/destinations/:id'],
   ['post', '/settings/integrations/outbound/destinations/:id/archive'],
   ['get', '/settings/integrations/outbound/deliveries'],
+  ['get', '/settings/integrations/github/repos'],
+  ['post', '/settings/integrations/github/repos'],
+  ['delete', '/settings/integrations/github/repos/:id'],
+  ['get', '/integrations/github/links'],
+  ['post', '/integrations/github/webhook'],
   ['get', '/settings/integrations/inbound'],
   ['put', '/settings/integrations/inbound/sources/:id'],
   ['post', '/settings/integrations/inbound/sources'],
@@ -1221,10 +1228,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:x'],
-  ['get', '/settings/due-date-escalation'],
-  ['put', '/settings/due-date-escalation'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  ['get', '/settings/due-date-escalation'],
+  ['put', '/settings/due-date-escalation'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

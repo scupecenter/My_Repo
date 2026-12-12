@@ -4,7 +4,7 @@ import { DUE_DATES_SEED } from '@/api/dueDates';
 import { renderApp, signIn } from '@/test/utils';
 import { DueDatesTab, parseLeadDays } from './settings/DueDatesTab';
 
-/** R3 Due dates (migration 1570): off by default, the days are checked before saving. */
+/** R3 Due dates (migration 9885): off by default, the days are checked before saving. */
 describe('Due dates tab', () => {
   it('is off by default', () => {
     expect(DUE_DATES_SEED.enabled).toBe(false);

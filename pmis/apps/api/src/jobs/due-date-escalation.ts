@@ -1,4 +1,4 @@
-/** Due-date overdue reminders and escalation (8106). Pure helpers; the database scan is due_date_escalation_scan(). */
+/** Due-date overdue reminders and escalation (9886). Pure helpers; the database scan is due_date_escalation_scan(). */
 export interface DueDateEscalationPolicy {
   enabled: boolean; overdue_days: number[]; escalate_after_days: number;
   quiet_start: number; quiet_end: number;

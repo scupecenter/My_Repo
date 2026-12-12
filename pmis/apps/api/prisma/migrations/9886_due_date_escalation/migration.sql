@@ -1,6 +1,6 @@
--- 8106_due_date_escalation: completes R3 due-date reminders (1570) with overdue escalation.
--- Mirror: db/sql/8106_due_date_escalation.sql (byte-identical).
--- 1570 already sends due-soon notices to the holder. This adds overdue notices to the holder and an
+-- 9886_due_date_escalation: completes R3 due-date reminders (9885) with overdue escalation.
+-- Mirror: db/sql/9886_due_date_escalation.sql (byte-identical).
+-- 9885 already sends due-soon notices to the holder. This adds overdue notices to the holder and an
 -- escalation ladder to the region escalation targets, with quiet hours and channel settings.
 -- Settings: due_dates.escalation {enabled:false, overdue_days[], escalate_after_days, quiet_start, quiet_end,
 -- channels{in_app,email,push}}. External channels stay off; in-app only is written here and the existing
@@ -10,7 +10,7 @@ SELECT set_config('app.region_ids', '*', true);
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('due_dates.escalation',
   '{"enabled": false, "overdue_days": [1, 3, 7], "escalate_after_days": 3, "quiet_start": 22, "quiet_end": 7, "channels": {"in_app": true, "email": false, "push": false}, "version": 0}'::jsonb,
-  'Due-date overdue reminders and escalation (8106): ladder, quiet hours and channels. Off by default; external channels off.', now())
+  'Due-date overdue reminders and escalation (9886): ladder, quiet hours and channels. Off by default; external channels off.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE OR REPLACE FUNCTION due_date_escalation_policy() RETURNS jsonb
@@ -46,16 +46,51 @@ BEGIN
   INSERT INTO _overdue_src SELECT 'snag', s.id, s.region_id, coalesce(s.ball_in_court_user_id, s.raised_by),
     coalesce(s.title, left(s.description, 60)), s.target_date, '/sites/' || s.site_id::text, 'sites'
     FROM public.snags s WHERE s.target_date IS NOT NULL AND s.target_date < today AND s.status::text IN ('open', 'fix_uploaded', 'in_review');
-  INSERT INTO _overdue_src SELECT 'issue', i.id, i.region_id, i.owner_id, i.title, i.due_date, '/sites/' || i.site_id::text, 'sites'
-    FROM public.issues i WHERE i.due_date IS NOT NULL AND i.due_date < today AND i.owner_id IS NOT NULL AND i.status::text IN ('open', 'in_progress');
-  INSERT INTO _overdue_src SELECT 'meeting_action', a.id, NULL::integer, a.owner_id, left(a.description, 60), a.due_date,
-    '/meetings/' || a.meeting_id::text, NULL::text
-    FROM public.meeting_actions a WHERE a.due_date IS NOT NULL AND a.due_date < today AND a.owner_id IS NOT NULL AND a.status::text IN ('open', 'in_progress');
-  INSERT INTO _overdue_src SELECT 'task', t.id, t.region_id, t.ball_in_court_user_id,
-    coalesce(td.name_en, 'Task'), t.due_date, '/sites/' || t.site_id::text, 'sites'
-    FROM public.task_instances t LEFT JOIN public.task_definitions td ON td.id = t.task_def_id
-    WHERE t.due_date IS NOT NULL AND t.due_date < today AND t.ball_in_court_user_id IS NOT NULL
-      AND t.state::text IN ('open', 'entry', 'in_review', 'in_approval');
+  -- Register sources read register_records directly (the typed projections are retired, 3991/4924). Task due/overdue
+  -- notices are the separate task reminder's job; this scan never writes a second task notice.
+  INSERT INTO _overdue_src SELECT 'issue', r.entity_id, r.region_id,
+    CASE WHEN r.data ->> 'owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.data ->> 'owner_user')::uuid END,
+    coalesce(r.data ->> 'pending_issue', '?'), public.p4a_date(r.data ->> 'due_date'), '/sites/' || r.site_id::text, 'sites'
+    FROM (SELECT DISTINCT ON (x.entity_id) x.* FROM public.register_records x
+          WHERE x.register_key = 'issues' AND x.state = 'approved' AND x.is_current AND x.voided_at IS NULL AND x.site_id IS NOT NULL
+          ORDER BY x.entity_id, x.version_no DESC) r
+    WHERE public.p4a_date(r.data ->> 'due_date') < today AND r.data ->> 'owner_user' ~* '^[0-9a-f-]{36}$'
+      AND public.p4a_status(r.data ->> 'issue_status')::text IN ('open', 'in_progress');
+  INSERT INTO _overdue_src SELECT 'risk_review', r.entity_id, r.region_id,
+    coalesce(CASE WHEN r.data ->> 'risk_owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.data ->> 'risk_owner_user')::uuid END,
+             CASE WHEN r.custom ->> 'risk_owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.custom ->> 'risk_owner_user')::uuid END),
+    left(coalesce(r.data ->> 'risk_statement', '?'), 60), public.p4a_date(r.data ->> 'next_review_date'), '/risks', NULL::text
+    FROM (SELECT DISTINCT ON (x.entity_id) x.* FROM public.register_records x
+          WHERE x.register_key = 'risks' AND x.state = 'approved' AND x.is_current AND x.voided_at IS NULL
+          ORDER BY x.entity_id, x.version_no DESC) r
+    WHERE public.p4a_date(r.data ->> 'next_review_date') < today
+      AND public.p4a_num(r.data -> 'probability') IS NOT NULL AND public.p4a_num(r.data -> 'impact') IS NOT NULL
+      AND public.p4a_status(r.data ->> 'status')::text IN ('open', 'in_progress')
+      AND coalesce(r.data ->> 'risk_owner_user', r.custom ->> 'risk_owner_user', '') ~* '^[0-9a-f-]{36}$';
+  INSERT INTO _overdue_src SELECT 'risk_target', r.entity_id, r.region_id,
+    coalesce(CASE WHEN r.data ->> 'risk_owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.data ->> 'risk_owner_user')::uuid END,
+             CASE WHEN r.custom ->> 'risk_owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.custom ->> 'risk_owner_user')::uuid END),
+    left(coalesce(r.data ->> 'risk_statement', '?'), 60), public.p4a_date(r.data ->> 'target_date'), '/risks', NULL::text
+    FROM (SELECT DISTINCT ON (x.entity_id) x.* FROM public.register_records x
+          WHERE x.register_key = 'risks' AND x.state = 'approved' AND x.is_current AND x.voided_at IS NULL
+          ORDER BY x.entity_id, x.version_no DESC) r
+    WHERE public.p4a_date(r.data ->> 'target_date') < today
+      AND public.p4a_num(r.data -> 'probability') IS NOT NULL AND public.p4a_num(r.data -> 'impact') IS NOT NULL
+      AND public.p4a_status(r.data ->> 'status')::text IN ('open', 'in_progress')
+      AND coalesce(r.data ->> 'risk_owner_user', r.custom ->> 'risk_owner_user', '') ~* '^[0-9a-f-]{36}$';
+  INSERT INTO _overdue_src SELECT 'meeting_action', r.entity_id, r.region_id,
+    CASE WHEN a.x ->> 'owner' ~* '^[0-9a-f-]{36}$' THEN (a.x ->> 'owner')::uuid END,
+    left(coalesce(a.x ->> 'description', '?'), 60), public.p4a_date(a.x ->> 'due_date'), '/meetings/' || r.entity_id::text, NULL::text
+    FROM (SELECT DISTINCT ON (x.entity_id) x.* FROM public.register_records x
+          WHERE x.register_key = 'meetings' AND x.state = 'approved' AND x.is_current AND x.voided_at IS NULL
+          ORDER BY x.entity_id, x.version_no DESC) r
+    CROSS JOIN LATERAL jsonb_array_elements(coalesce(r.data -> 'action_items_list', '[]'::jsonb)) AS a(x)
+    WHERE public.p4a_date(a.x ->> 'due_date') < today AND a.x ->> 'owner' ~* '^[0-9a-f-]{36}$'
+      AND coalesce(a.x ->> 'status', 'Open') NOT IN (SELECT v.code FROM public.list_values v WHERE v.catalogue_code = 'ActionStatus' AND 'closed' = ANY (v.groups));
+  INSERT INTO _overdue_src SELECT 'document', d.id, d.region_id, t.ball_in_court_user_id,
+    coalesce(d.candidate_label, 'document'), d.valid_to, '/sites/' || d.site_id::text, 'sites'
+    FROM public.document_slots d JOIN public.task_instances t ON t.id = d.task_id
+    WHERE d.valid_to IS NOT NULL AND d.valid_to < today AND d.status::text = 'approved' AND t.ball_in_court_user_id IS NOT NULL;
 
   -- holder notices at the configured overdue buckets
   INSERT INTO public.notifications (user_id, channel, kind, title, body, link, region_id, module_key)
@@ -88,8 +123,8 @@ BEGIN
   RETURN n;
 END $$;
 
-GRANT SELECT ON public.settings, public.users, public.snags, public.issues, public.meeting_actions,
-  public.task_instances, public.task_definitions TO pmis_definer;
+GRANT SELECT ON public.settings, public.users, public.snags, public.register_records, public.list_values,
+  public.document_slots, public.task_instances TO pmis_definer;
 GRANT INSERT ON public.notifications TO pmis_definer;
 DO $$
 DECLARE f text;
@@ -110,7 +145,7 @@ END $$;
 -- Settings UI exposure + hourly tick wiring (completeness): the escalation policy above is edited
 -- through GET/PUT /settings/due-date-escalation (doors below, admin.settings, reason, If-Match,
 -- audit), and due_date_escalation_scan() is called by the hourly notif_policy_tick (patched in
--- place, the 1570 pattern). The scan stays off unless due_dates.escalation.enabled is true;
+-- place, the 9885 pattern). The scan stays off unless due_dates.escalation.enabled is true;
 -- email/push channels cannot be switched on here (external activation stays off), in-app only.
 CREATE OR REPLACE FUNCTION due_date_escalation_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -188,7 +223,7 @@ BEGIN
          'email', false, 'push', false),
          'version', (cur ->> 'version')::integer + 1);
   INSERT INTO public.settings (key, value, description, updated_by, updated_at)
-  VALUES ('due_dates.escalation', after, 'Due-date overdue reminders and escalation (8106): ladder, quiet hours and channels. Off by default; external channels off.', public.app_actor(), clock_timestamp())
+  VALUES ('due_dates.escalation', after, 'Due-date overdue reminders and escalation (9886): ladder, quiet hours and channels. Off by default; external channels off.', public.app_actor(), clock_timestamp())
   ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = EXCLUDED.updated_at;
   PERFORM public.log_audit_write('due_date_escalation_update', 'setting', 'due_dates.escalation', before, after, btrim(p_reason));
   RETURN public.due_date_escalation_json();

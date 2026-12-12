@@ -1,15 +1,16 @@
--- 1570_due_date_alerts: R3 Due dates (design = Instinct as tech lead). Off by default. Notify only.
+-- 9885_due_date_alerts: R3 Due dates (design = Instinct as tech lead). Off by default. Notify only.
 --   ui.features gains the section `due_dates`: {enabled, lead_days[] (0..90, up to 6 values), snag, issue, risk, meeting_action, document} (the five source switches).
 --   due_date_alerts(timestamptz): a new function (not the expiry radar), definer only, no grant, no table, no trigger. The hourly notif_policy_tick (patched in place) calls it; it does
 --   nothing before 07:00 local time, so the notices land in the morning, and it is safe to repeat: one notice per (person, record, due date, lead day).
 --   Sources and who is told (only active, not break-glass, in scope of the region, the visibility check wf_user_in_scope):
 --     snag.target_date (open, fix uploaded, in review): the person holding the snag, else who raised it.
---     issues.due_date (open or in progress): the issue owner.
---     risks.next_review and risks.target_date (open or in progress): the person in the risk's risk_owner_user field.
---     meeting_actions.due_date (open or in progress): the action owner.
+--     issues register due_date (open or in progress): the issue owner (owner_user). The register record is the store; the typed projection is retired (3991/4924).
+--     risks register next_review_date and target_date (open or in progress, assessed only): the person in the risk's risk_owner_user field.
+--     meetings register action_items_list due_date (not closed): the action owner.
 --     document_slots.valid_to (approved): the holder of the task the slot belongs to; a slot without a task tells the Team Leads of its region.
 --   Kind 'due_date' joins notif_catalogue() (ord 70). The old date_approaching alert rules for register date fields (0700) stay as they are.
--- Mirror: apps/api/prisma/migrations/1570_due_date_alerts/migration.sql (byte-identical).
+-- Mirror: apps/api/prisma/migrations/9885_due_date_alerts/migration.sql (byte-identical).
+-- The late number is deliberate: this migration patches notif_policy_tick / notif_catalogue / ui_features in place, so it must run after their latest full definitions (3150 / 0145 / the section patches), never before them.
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -76,18 +77,49 @@ BEGIN
     FROM public.snags s WHERE s.target_date IS NOT NULL AND s.status::text IN ('open', 'fix_uploaded', 'in_review');
   END IF;
   IF coalesce((cfg ->> 'issue')::boolean, true) THEN
-    INSERT INTO _due_src SELECT 'issue', i.id, i.region_id, i.owner_id, i.title, i.due_date, '/sites/' || i.site_id::text, 'sites', false
-    FROM public.issues i WHERE i.due_date IS NOT NULL AND i.owner_id IS NOT NULL AND i.status::text IN ('open', 'in_progress');
+    INSERT INTO _due_src SELECT 'issue', r.entity_id, r.region_id,
+      CASE WHEN r.data ->> 'owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.data ->> 'owner_user')::uuid END,
+      coalesce(r.data ->> 'pending_issue', '?'), public.p4a_date(r.data ->> 'due_date'), '/sites/' || r.site_id::text, 'sites', false
+    FROM (SELECT DISTINCT ON (x.entity_id) x.* FROM public.register_records x
+          WHERE x.register_key = 'issues' AND x.state = 'approved' AND x.is_current AND x.voided_at IS NULL AND x.site_id IS NOT NULL
+          ORDER BY x.entity_id, x.version_no DESC) r
+    WHERE public.p4a_date(r.data ->> 'due_date') IS NOT NULL AND r.data ->> 'owner_user' ~* '^[0-9a-f-]{36}$'
+      AND public.p4a_status(r.data ->> 'issue_status')::text IN ('open', 'in_progress');
   END IF;
   IF coalesce((cfg ->> 'risk')::boolean, true) THEN
-    INSERT INTO _due_src SELECT 'risk_review', r.id, r.region_id, (r.custom ->> 'risk_owner_user')::uuid, left(r.statement, 60), r.next_review, '/risks', NULL::text, false
-    FROM public.risks r WHERE r.next_review IS NOT NULL AND r.status::text IN ('open', 'in_progress') AND coalesce(r.custom ->> 'risk_owner_user', '') ~ '^[0-9a-f-]{36}$';
-    INSERT INTO _due_src SELECT 'risk_target', r.id, r.region_id, (r.custom ->> 'risk_owner_user')::uuid, left(r.statement, 60), r.target_date, '/risks', NULL::text, false
-    FROM public.risks r WHERE r.target_date IS NOT NULL AND r.status::text IN ('open', 'in_progress') AND coalesce(r.custom ->> 'risk_owner_user', '') ~ '^[0-9a-f-]{36}$';
+    INSERT INTO _due_src SELECT 'risk_review', r.entity_id, r.region_id,
+      coalesce(CASE WHEN r.data ->> 'risk_owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.data ->> 'risk_owner_user')::uuid END,
+               CASE WHEN r.custom ->> 'risk_owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.custom ->> 'risk_owner_user')::uuid END),
+      left(coalesce(r.data ->> 'risk_statement', '?'), 60), public.p4a_date(r.data ->> 'next_review_date'), '/risks', NULL::text, false
+    FROM (SELECT DISTINCT ON (x.entity_id) x.* FROM public.register_records x
+          WHERE x.register_key = 'risks' AND x.state = 'approved' AND x.is_current AND x.voided_at IS NULL
+          ORDER BY x.entity_id, x.version_no DESC) r
+    WHERE public.p4a_date(r.data ->> 'next_review_date') IS NOT NULL
+      AND public.p4a_num(r.data -> 'probability') IS NOT NULL AND public.p4a_num(r.data -> 'impact') IS NOT NULL
+      AND public.p4a_status(r.data ->> 'status')::text IN ('open', 'in_progress')
+      AND coalesce(r.data ->> 'risk_owner_user', r.custom ->> 'risk_owner_user', '') ~* '^[0-9a-f-]{36}$';
+    INSERT INTO _due_src SELECT 'risk_target', r.entity_id, r.region_id,
+      coalesce(CASE WHEN r.data ->> 'risk_owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.data ->> 'risk_owner_user')::uuid END,
+               CASE WHEN r.custom ->> 'risk_owner_user' ~* '^[0-9a-f-]{36}$' THEN (r.custom ->> 'risk_owner_user')::uuid END),
+      left(coalesce(r.data ->> 'risk_statement', '?'), 60), public.p4a_date(r.data ->> 'target_date'), '/risks', NULL::text, false
+    FROM (SELECT DISTINCT ON (x.entity_id) x.* FROM public.register_records x
+          WHERE x.register_key = 'risks' AND x.state = 'approved' AND x.is_current AND x.voided_at IS NULL
+          ORDER BY x.entity_id, x.version_no DESC) r
+    WHERE public.p4a_date(r.data ->> 'target_date') IS NOT NULL
+      AND public.p4a_num(r.data -> 'probability') IS NOT NULL AND public.p4a_num(r.data -> 'impact') IS NOT NULL
+      AND public.p4a_status(r.data ->> 'status')::text IN ('open', 'in_progress')
+      AND coalesce(r.data ->> 'risk_owner_user', r.custom ->> 'risk_owner_user', '') ~* '^[0-9a-f-]{36}$';
   END IF;
   IF coalesce((cfg ->> 'meeting_action')::boolean, true) THEN
-    INSERT INTO _due_src SELECT 'meeting_action', a.id, NULL::integer, a.owner_id, left(a.description, 60), a.due_date, '/meetings/' || a.meeting_id::text, NULL::text, false
-    FROM public.meeting_actions a WHERE a.due_date IS NOT NULL AND a.owner_id IS NOT NULL AND a.status::text IN ('open', 'in_progress');
+    INSERT INTO _due_src SELECT 'meeting_action', r.entity_id, r.region_id,
+      CASE WHEN a.x ->> 'owner' ~* '^[0-9a-f-]{36}$' THEN (a.x ->> 'owner')::uuid END,
+      left(coalesce(a.x ->> 'description', '?'), 60), public.p4a_date(a.x ->> 'due_date'), '/meetings/' || r.entity_id::text, NULL::text, false
+    FROM (SELECT DISTINCT ON (x.entity_id) x.* FROM public.register_records x
+          WHERE x.register_key = 'meetings' AND x.state = 'approved' AND x.is_current AND x.voided_at IS NULL
+          ORDER BY x.entity_id, x.version_no DESC) r
+    CROSS JOIN LATERAL jsonb_array_elements(coalesce(r.data -> 'action_items_list', '[]'::jsonb)) AS a(x)
+    WHERE public.p4a_date(a.x ->> 'due_date') IS NOT NULL AND a.x ->> 'owner' ~* '^[0-9a-f-]{36}$'
+      AND coalesce(a.x ->> 'status', 'Open') NOT IN (SELECT v.code FROM public.list_values v WHERE v.catalogue_code = 'ActionStatus' AND 'closed' = ANY (v.groups));
   END IF;
   IF coalesce((cfg ->> 'document')::boolean, true) THEN
     INSERT INTO _due_src SELECT 'document', d.id, d.region_id, t.ball_in_court_user_id, coalesce(d.candidate_label, 'document'), d.valid_to, '/sites/' || d.site_id::text, 'sites', t.ball_in_court_user_id IS NULL
@@ -140,6 +172,18 @@ BEGIN
   END IF;
 END $$;
 
+-- The kind joins mail_kind_catalogue() (the 1070 in-place pattern), so Settings can offer it for mail; not recommended, nothing is mailed until an admin lists it.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''due_date''' IN def) = 0 THEN
+    IF def !~ E'\\n\\s*\\]\\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ''due_date''\\1]) WITH ORDINALITY');
+    EXECUTE def;
+  END IF;
+END $$;
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('due_date_alerts_applied', 'workflow', NULL, jsonb_build_object('function', 'due_date_alerts(timestamptz), definer only', 'kind', 'due_date'),
-        'R3 Due dates (migration 1570): reminders for snag, issue, risk, meeting action and document due dates at 07:00; off by default, notify only.');
+        'R3 Due dates (migration 9885): reminders for snag, issue, risk, meeting action and document due dates at 07:00; off by default, notify only.');

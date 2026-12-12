@@ -10,7 +10,7 @@ No separate spec document covers this slice; this note is its spec.
 - Base branch: `main`
 - Size: 15 files changed, 510 insertions(+), 5 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 1570_due_date_alerts.sql
+- Migration: 9885_due_date_alerts.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -35,7 +35,7 @@ No separate spec document covers this slice; this note is its spec.
 - ar (13): t_due_date, title, note, enabled, enabled_hint, lead, lead_bad, sources, snag, issue, risk, meeting_action, document
 
 ## Tests added
-- the due_dates section (1570): seeded off, checked, closed, saved on its own and put back; the function does nothing while it is off (`apps/api/test/ui-features.test.ts`)
+- the due_dates section (9885): seeded off, checked, closed, saved on its own and put back; the function does nothing while it is off (`apps/api/test/ui-features.test.ts`)
 - Due dates tab (`apps/web/src/pages/dueDates.test.tsx`)
 - is off by default (`apps/web/src/pages/dueDates.test.tsx`)
 - reads the lead days and rejects bad ones (`apps/web/src/pages/dueDates.test.tsx`)
@@ -44,7 +44,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/1570_due_date_alerts/migration.sql`
+- `apps/api/prisma/migrations/9885_due_date_alerts/migration.sql`
 - `apps/web/src/api/dueDates.ts`
 - `apps/web/src/api/schema.d.ts`
 - `apps/web/src/api/uiFeatures.ts`
@@ -54,7 +54,7 @@ Code:
 - `apps/web/src/mocks/handlers.settings.ts`
 - `apps/web/src/pages/settings/DueDatesTab.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/1570_due_date_alerts.sql`
+- `db/sql/9885_due_date_alerts.sql`
 Tests:
 - `apps/api/test/ui-features.test.ts`
 - `apps/web/src/pages/dueDates.test.tsx`

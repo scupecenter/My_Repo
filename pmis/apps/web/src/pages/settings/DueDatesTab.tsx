@@ -17,7 +17,7 @@ export function parseLeadDays(text: string): number[] | null {
 }
 
 /**
- * The Due dates tab of the notifications and alerts screen (R3, migration 1570). One switch, the days before, and one switch per source. Off by default.
+ * The Due dates tab of the notifications and alerts screen (R3, migration 9885). One switch, the days before, and one switch per source. Off by default.
  * Saved with a reason, If-Match and an audit row like the other interface features (ui.features, section due_dates).
  * The tab is wired into the screen by the owner of that screen; this file only holds the content.
  */

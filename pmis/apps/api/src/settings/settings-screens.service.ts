@@ -117,7 +117,7 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_ui_features(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
-  // ------------------------------------------------------------------ due date escalation (migration 8106)
+  // ------------------------------------------------------------------ due date escalation (migration 9886)
   /** GET /settings/due-date-escalation (view on admin.settings) */
   dueDateEscalation(): Promise<{ version: number }> {
     return this.one(Prisma.sql`SELECT due_date_escalation_json() AS j`);

@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { Actor, plainAdmin } from './wf-helpers';
 
-/** Migration 8106: the due-date escalation policy door and its hourly tick wiring. Off by default; email/push stay off. */
+/** Migration 9886: the due-date escalation policy door and its hourly tick wiring. Off by default; email/push stay off. */
 let app: NestExpressApplication;
 let db: PgClient;
 let admin: Actor;
@@ -24,7 +24,7 @@ const get = () => admin.api.call('get', '/settings/due-date-escalation');
 const put = (body: Record<string, unknown>, version: number) =>
   admin.api.call('put', '/settings/due-date-escalation', { reason: 'Due date escalation test', ...body }, { 'If-Match': `"${version}"` });
 
-describe('due date escalation door (8106)', () => {
+describe('due date escalation door (9886)', () => {
   it('reads the off-by-default policy, saves it with If-Match, and the scan is wired into the hourly tick', async () => {
     const cur = await get();
     expect(cur.status).toBe(200);
