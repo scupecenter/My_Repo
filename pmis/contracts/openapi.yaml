@@ -19,6 +19,7 @@ info:
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
+    - 0.15.9907 (2026-12-12, R1-3): scheduled reports and report/PMO alerts (migrations 0896 and 0900, mirrors `db/sql/0896_report_scheduling.sql` and `db/sql/0900_report_alerts.sql`). Additive. The scheduled exports gain a send hour per schedule (`send_time` 0..23 Libya time, default 08:00), recipients (1 to 20 active users holding read grants on the report, checked at save and at every run; whoever loses the grant is dropped and the drop is logged), a kind (`report`, or a scheduled PMO pack: `pmo_portfolio_pack`, `pmo_gate_pack`, `pmo_benefits_pack` — a pack starts only when its backing content has landed, otherwise the schedule stays due and is retried), soft delete (`deleted`, listed for restore, never runs) and an alert slot on the schedule (`alert` {metric, op, value, pending_minutes 0..1440, cooldown_hours 1..720, channels in_app|mail|both}). Pause/resume is the existing `enabled` switch. A first failure keeps the schedule due for one retry; the second failure records the error and notifies the owner (`report_schedule_failed`). Ownership transfer (`export_schedule_transfer`, owner or System Admin, the new owner active with read grants, audited) and auto-pause of the schedules of owners who are no longer active. New paths `POST /exports/schedules/test-send` (start a draft now, without saving or marking it) and `POST /exports/schedules/{id}/transfer`. The alert-rules engine (0342) gains the kinds `report_threshold` (a register count crossing a threshold; a filtered view or an unknown source never fires), `pmo_evm_variance`, `pmo_risk_threshold`, `pmo_budget_overrun` and `pmo_capacity_crisis` (one metric from the PMO dictionary for today; no dictionary or no value today means skip silently), `pmo_gate_due` and `pmo_benefits_review_due` (a count of gates / benefit reviews due inside `window_days`, default 7). Every new kind takes `op`, `value`, `pending_minutes` (default 0) and `cooldown_hours` (default 24) and `channels` (in_app|mail|both, default in_app); a hit is recorded in `report_alert_hits` and the pending clock in `report_alert_pending`. New tables `report_alert_hits` and `report_alert_pending`; no permission key, role or grant change beyond the new functions.
     - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
@@ -9053,6 +9054,49 @@ paths:
               schema: {$ref: '#/components/schemas/ExportScheduleList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
+
+  /exports/schedules/test-send:
+    post:
+      tags: [exports]
+      operationId: testSendExportSchedule
+      summary: Test-send a schedule draft before saving it (0.15.9907)
+      description: 0.15.9907. Starts the export of the draft schedule now, in the caller's own session, without saving the schedule or marking it. The body is an ExportScheduleInput (without `id`); recipients, when given, are checked the same way as on save. The mailed copy goes to the owner, as for a scheduled run.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ExportScheduleInput'}
+      responses:
+        '202':
+          description: The test export started.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/TestSendResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /exports/schedules/{id}/transfer:
+    post:
+      tags: [exports]
+      operationId: transferExportSchedule
+      summary: Transfer a schedule to a new owner (0.15.9907)
+      description: 0.15.9907. The owner or a System Admin; the new owner must be active and hold read grants on the report. Audited as `export_schedule_transfer`.
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScheduleTransferInput'}
+      responses:
+        '200':
+          description: The caller's schedules after the change.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ExportScheduleList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /exports/master:
     post:
       tags: [exports]
@@ -30392,6 +30436,11 @@ components:
         enabled: { type: boolean }
         mail: { type: boolean, description: '0.15.584. Mail the owner when the export is done or failed.' }
         unattended: { type: boolean, description: '0.15.584. Start it when due without the owner signed in (only while the system switch is ON).' }
+        send_time: { type: integer, minimum: 0, maximum: 23, description: '0.15.9907. The send hour, Libya time (default 08:00). Without it the schedule is due at midnight, as before.' }
+        recipients: { type: array, maxItems: 20, items: { type: string, format: uuid }, description: '0.15.9907. At most 20 active users holding read grants on the report; empty means the owner only.' }
+        kind: { type: string, enum: [report, pmo_portfolio_pack, pmo_gate_pack, pmo_benefits_pack], description: '0.15.9907. A register view or Master export, or one of the scheduled PMO packs.' }
+        deleted: { type: boolean, description: '0.15.9907. Soft delete: listed with deleted true for restore, never runs.' }
+        alert: { $ref: '#/components/schemas/ExportScheduleAlert' }
     ExportSchedule:
       type: object
       required: [id, name, cadence, spec, enabled, created_at, next_due_at, due]
@@ -30412,12 +30461,42 @@ components:
         enabled: { type: boolean }
         mail: { type: boolean, description: '0.15.584.' }
         unattended: { type: boolean, description: '0.15.584.' }
+        send_time: { type: integer, description: '0.15.9907. The send hour, Libya time.' }
+        recipients: { type: array, items: { type: string, format: uuid }, description: '0.15.9907.' }
+        kind: { type: string, enum: [report, pmo_portfolio_pack, pmo_gate_pack, pmo_benefits_pack], description: '0.15.9907.' }
+        deleted: { type: boolean, description: '0.15.9907. Soft-deleted; listed for restore, never runs.' }
+        retries: { type: integer, description: '0.15.9907. 1 while a failed schedule waits for its one retry.' }
+        alert: { $ref: '#/components/schemas/ExportScheduleAlert' }
         created_at: { type: string }
         last_started_at: { type: [string, 'null'] }
         last_job_id: { type: [string, 'null'], format: uuid }
         last_error: { type: [string, 'null'] }
         next_due_at: { type: string, format: date-time }
         due: { type: boolean }
+    ExportScheduleAlert:
+      type: object
+      description: '0.15.9907. The alert slot of a schedule (0896); the general-engine alternative is the report_threshold alert rule (0900).'
+      additionalProperties: false
+      required: [metric, op, value]
+      properties:
+        metric: { type: string, description: 'count, or a numeric column code (only count is evaluated by the run path).' }
+        op: { type: string, enum: [gt, gte, lt, lte] }
+        value: { type: number }
+        pending_minutes: { type: integer, minimum: 0, maximum: 1440, description: 'Fire only when the condition has held this long (default 0).' }
+        cooldown_hours: { type: integer, minimum: 1, maximum: 720, description: 'Do not fire again within this long after a hit (default 24).' }
+        channels: { type: string, enum: [in_app, mail, both], description: 'Default in_app.' }
+    ScheduleTransferInput:
+      type: object
+      additionalProperties: false
+      required: [new_owner_id, reason]
+      properties:
+        new_owner_id: { type: string, format: uuid }
+        reason: { type: string, minLength: 3, maxLength: 1000 }
+    TestSendResult:
+      type: object
+      required: [job_id]
+      properties:
+        job_id: { type: [string, 'null'], format: uuid, description: 'The started export job.' }
     ExportUnattended:
       type: object
       description: '0.15.584. The system switch `export.unattended`.'
@@ -36794,8 +36873,8 @@ components:
       properties:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
-        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855).' }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry, report_threshold, pmo_evm_variance, pmo_risk_threshold, pmo_gate_due, pmo_benefits_review_due, pmo_budget_overrun, pmo_capacity_crisis] }
+        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855). 0.15.9907: report_threshold {source? (a bare register key), metric (count or a column code), op, value} and the PMO kinds {metric (a dictionary key), scope?, op, value} for pmo_evm_variance, pmo_risk_threshold, pmo_budget_overrun, pmo_capacity_crisis, and {value (the count that fires), window_days? 1..365 default 7, op} for pmo_gate_due and pmo_benefits_review_due. Every 0.15.9907 kind takes pending_minutes? 0..1440 (default 0), cooldown_hours? 1..720 (default 24) and channels? in_app|mail|both (default in_app).' }
         audience: { type: object, additionalProperties: true, description: '{"type":"system_admin"} or {"type":"module","module":"<module key>"}.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -36812,7 +36891,7 @@ components:
       required: [code, kind, params, audience, title_en, title_ar, body_en, body_ar]
       properties:
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
-        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
+        kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry, report_threshold, pmo_evm_variance, pmo_risk_threshold, pmo_gate_due, pmo_benefits_review_due, pmo_budget_overrun, pmo_capacity_crisis] }
         params: { type: object, additionalProperties: true }
         audience: { type: object, additionalProperties: true }
         title_en: { type: string, maxLength: 200 }

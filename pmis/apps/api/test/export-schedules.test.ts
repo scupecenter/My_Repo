@@ -19,7 +19,7 @@ afterAll(async () => {
   await app.close();
 });
 
-type Item = { id: string; name: string; due: boolean; next_due_at: string; last_job_id: string | null; last_error: string | null };
+type Item = { id: string; name: string; due: boolean; next_due_at: string; last_job_id: string | null; last_error: string | null; retries?: number };
 
 describe('scheduled Master export', () => {
   it('saves, lists only the owner\'s own, refuses bad input and another person cannot change it', async () => {
@@ -67,16 +67,26 @@ describe('scheduled Master export', () => {
     expect(after.due).toBe(false);
     expect(after.last_error ?? null).toBeNull();
     expect(after.last_job_id).not.toBeNull();
+    expect(after.retries ?? 0).toBe(0);
     const list = await a.api.call('get', '/exports/master');
     expect((list.body.items as { id: string }[]).filter((j) => j.id === after.last_job_id).length).toBe(1);
-    // a part that does not exist: the start is refused, the error is kept and the schedule moves on
+    // a part that does not exist: the start is refused; the first failure keeps the schedule due for one retry (0.15.9907),
+    // the second failure records the error, moves the schedule on and notifies the owner
     const bad = await a.api.call('put', '/exports/schedules', { name: 'Bad part', cadence: 'daily', spec: { parts: ['no_such_part'] } });
     const bid = (bad.body.items as Item[]).find((i) => i.name === 'Bad part')?.id as string;
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{items}', (SELECT jsonb_agg(CASE WHEN x ->> 'id' = $1 THEN x || jsonb_build_object('created_at', (now() - interval '3 days')::text) ELSE x END) FROM jsonb_array_elements(value -> 'items') x)) WHERE key = 'master_export.schedules'`, [bid]);
     expect((await a.api.call('get', '/exports/master')).status).toBe(200);
+    const first = ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === bid) as Item;
+    expect(first.last_error).toBeTruthy();
+    expect(first.due).toBe(true);
+    expect(first.retries).toBe(1);
+    expect((await a.api.call('get', '/exports/master')).status).toBe(200);
     const failed = ((await a.api.call('get', '/exports/schedules')).body.items as Item[]).find((i) => i.id === bid) as Item;
     expect(failed.last_error).toBeTruthy();
     expect(failed.due).toBe(false);
+    expect(failed.retries ?? 0).toBe(0);
+    const note = await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'report_schedule_failed'`, [a.user.id]);
+    expect(note.rows[0].n).toBeGreaterThanOrEqual(1);
   });
   it('the unattended switch is OFF by default, is changed only by a System Admin with a reason, and gates the hourly run', async () => {
     const a = await plainAdmin(app, db);

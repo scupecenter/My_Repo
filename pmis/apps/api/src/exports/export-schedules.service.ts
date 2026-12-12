@@ -31,11 +31,26 @@ const itemSchema = z.object({
   enabled: z.boolean().optional(),
   mail: z.boolean().optional(),
   unattended: z.boolean().optional(),
+  // R1-3 (0896): the send hour (00:00-23:00 Libya time, default 08:00), the recipients (active users holding read
+  // grants on the report, at most 20), the schedule kind (a register view or one of the scheduled PMO packs), the
+  // soft-delete flag, and the alert slot (evaluated after a run; the general engine alternative is 0900).
+  send_time: z.number().int().min(0).max(23).optional(),
+  recipients: z.array(z.string().uuid()).max(20).optional(),
+  kind: z.enum(['report', 'pmo_portfolio_pack', 'pmo_gate_pack', 'pmo_benefits_pack']).optional(),
+  deleted: z.boolean().optional(),
+  alert: z.object({
+    metric: z.string().max(40),
+    op: z.enum(['gt', 'gte', 'lt', 'lte']),
+    value: z.number(),
+    pending_minutes: z.number().int().min(0).max(1440).optional(),
+    cooldown_hours: z.number().int().min(1).max(720).optional(),
+    channels: z.enum(['in_app', 'mail', 'both']).optional(),
+  }).strict().optional(),
 }).strict();
 
 interface ScheduleSpec { parts?: string[]; regions?: number[]; view?: unknown; pack?: 'weekly'; format?: 'xlsx' | 'pdf' }
-interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean }
-interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string }
+interface ScheduleRow { id: string; name: string; spec: ScheduleSpec; due: boolean; next_due_at: string; enabled: boolean; mail?: boolean; kind?: string; recipients?: string[]; deleted?: boolean; send_time?: number; retries?: number; last_error?: string | null }
+interface UnattendedRow { id: string; owner_id: string; name: string; spec: ScheduleSpec; mail: boolean; next_due_at: string; kind?: string; recipients?: string[]; retries?: number }
 const UNATTENDED_EVERY_MS = 60 * 60 * 1000;
 const bodyOf = (spec: ScheduleSpec): Record<string, unknown> => ({ ...(spec.parts?.length ? { parts: spec.parts } : {}), ...(spec.regions ? { regions: spec.regions } : {}), ...(spec.pack ? { pack: spec.pack, ...(spec.format ? { format: spec.format } : {}) } : {}), ...(spec.view ? { view: spec.view } : {}) });
 
@@ -101,6 +116,46 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
     return this.one(Prisma.sql`SELECT export_schedule_delete(${u}::uuid) AS r`);
   }
 
+  /** POST /exports/schedules/test-send (m-18): start the draft schedule's export now, without saving or marking it. */
+  async testSend(auth: AuthContext, raw: unknown): Promise<{ job_id: string | null }> {
+    const b = parse(itemSchema.omit({ id: true }), raw);
+    if (b.recipients?.length) await this.checkRecipients(b.recipients);
+    const r = await this.exports.start(auth, bodyOf(b.spec), `test-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`, () => undefined, b.mail ? { name: `Test: ${b.name}` } : undefined);
+    return { job_id: r?.id ? String(r.id) : null };
+  }
+
+  /** POST /exports/schedules/:id/transfer (m-24): move a schedule to a new owner. */
+  async transfer(id: string, raw: unknown): Promise<{ items: unknown[] }> {
+    const u = parse(z.string().uuid(), id);
+    const b = parse(z.object({ new_owner_id: z.string().uuid(), reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.one(Prisma.sql`SELECT export_schedule_transfer(${u}::uuid, ${b.new_owner_id}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  /** The recipients of a draft (test send): every one active and holding read grants on the report. */
+  private async checkRecipients(recipients: string[]): Promise<void> {
+    const rows = await this.db.tx.$queryRaw<{ n: number }[]>(Prisma.sql`
+      SELECT count(*)::int AS n FROM unnest(${recipients}::uuid[]) r(id)
+      JOIN public.users u ON u.id = r.id AND u.status = 'active' AND u.deleted_at IS NULL
+      WHERE public.app_has_permission(r.id, 'reports', 'view'::"PermissionAction")`);
+    if ((rows[0]?.n ?? 0) !== recipients.length) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/recipients', code: 'invalid', message: 'Recipients are active users holding read grants on the report.' }] });
+    }
+  }
+
+  /** A PMO pack runs only when its backing content has landed; otherwise the schedule stays due and is retried. */
+  private async packReady(kind: string | undefined): Promise<boolean> {
+    if (!kind || kind === 'report') return true;
+    try {
+      const r = await this.db.tx.$queryRaw<{ r: { ready: boolean } }[]>(Prisma.sql`SELECT report_pmo_pack_ready(${kind}::text) AS r`);
+      return r[0]?.r?.ready === true;
+    } catch { return false; }
+  }
+
+  /** Drop the recipients who lost their read grants (m-15, at every run). Never throws. */
+  private async pruneRecipients(id: string): Promise<void> {
+    try { await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_prune_recipients(${id}::uuid)`); } catch { /* the schedule stays due; the next run tries again */ }
+  }
+
   /** Starts the due schedules of the caller. Never throws: a failure is recorded on the schedule. */
   async runDue(auth: AuthContext, onStarted: (go: () => void) => void): Promise<void> {
     let items: ScheduleRow[];
@@ -112,18 +167,39 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       if (lock[0]?.on) return;
     } catch { return; }
     for (const s of items) {
+      // A PMO pack whose backing content has not landed stays due and is retried; nothing half-built starts.
+      if (!(await this.packReady(s.kind))) continue;
+      // m-15: the recipients are re-checked at every run; whoever lost the grant is dropped and the drop is logged.
+      await this.pruneRecipients(s.id);
       const body = bodyOf(s.spec);
+      // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
+      const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
       await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
       try {
-        const r = await this.exports.start(auth, body, `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, onStarted, s.mail ? { name: s.name } : undefined);
+        const r = await this.exports.start(auth, body, key, onStarted, s.mail ? { name: s.name } : undefined);
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
-        await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
+        await this.markAttempt(s.id, String(r.id), null, false);
       } catch (e) {
         await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_sched`;
         const msg = e instanceof ProblemException ? ((e.getResponse() as { detail?: string; code?: string }).detail ?? e.message) : (e instanceof Error ? e.message : 'failed');
-        await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, NULL, ${String(msg).slice(0, 300)}::text)`);
+        // m-16: a first failure keeps the schedule due for one retry; the second failure advances it and notifies the owner.
+        await this.markAttempt(s.id, null, String(msg).slice(0, 300), true);
       }
     }
+  }
+
+  /** Record an attempt without ever throwing (runDue never throws). */
+  private async markAttempt(id: string, job: string | null, error: string | null, retry: boolean): Promise<void> {
+    try {
+      const sql = job === null
+        ? (error === null
+          ? Prisma.sql`SELECT export_schedule_mark_attempt(${id}::uuid, NULL, NULL, ${retry}::boolean)`
+          : Prisma.sql`SELECT export_schedule_mark_attempt(${id}::uuid, NULL, ${error}::text, ${retry}::boolean)`)
+        : (error === null
+          ? Prisma.sql`SELECT export_schedule_mark_attempt(${id}::uuid, ${job}::uuid, NULL, ${retry}::boolean)`
+          : Prisma.sql`SELECT export_schedule_mark_attempt(${id}::uuid, ${job}::uuid, ${error}::text, ${retry}::boolean)`);
+      await this.db.tx.$executeRaw(sql);
+    } catch { /* the schedule stays as it was; the next run tries again */ }
   }
 
   /**
@@ -173,13 +249,19 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
             const auth = { user: { id: s.owner_id } } as unknown as AuthContext;
             await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
             try {
-              const r = await this.exports.start(auth, bodyOf(s.spec), `sched-${s.id}-${new Date(s.next_due_at).toISOString()}`, (go) => { gos.push(go); }, s.mail ? { name: s.name } : undefined);
+              // A PMO pack whose backing content has not landed stays due and is retried; nothing half-built starts.
+              if (!(await this.packReady(s.kind))) { await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`; return true; }
+              await this.pruneRecipients(s.id);
+              // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
+              const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
+              const r = await this.exports.start(auth, bodyOf(s.spec), key, (go) => { gos.push(go); }, s.mail ? { name: s.name } : undefined);
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
-              await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, ${String(r.id)}::uuid, NULL)`);
+              await this.markAttempt(s.id, String(r.id), null, false);
             } catch (e) {
               await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_sched`;
               const msg = e instanceof ProblemException ? ((e.getResponse() as { detail?: string }).detail ?? e.message) : (e instanceof Error ? e.message : 'failed');
-              await this.db.tx.$executeRaw(Prisma.sql`SELECT export_schedule_mark(${s.id}::uuid, NULL, ${String(msg).slice(0, 300)}::text)`);
+              // m-16: a first failure keeps the schedule due for one retry; the second failure advances it and notifies the owner.
+              await this.markAttempt(s.id, null, String(msg).slice(0, 300), true);
               gos.length = 0;
             }
             return true;

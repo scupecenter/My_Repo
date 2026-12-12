@@ -60,6 +60,20 @@ export class ExportsController {
     return r;
   }
 
+  /** R1-3: test-send a schedule draft before saving it (m-18) — starts the export now, saves and marks nothing. */
+  @ExportAction()
+  @Post('schedules/test-send')
+  @HttpCode(202)
+  testSend(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.schedules.testSend(auth, body);
+  }
+
+  /** R1-3: transfer a schedule to a new owner (m-24). */
+  @Post('schedules/:id/transfer')
+  transferSchedule(@Param('id') id: string, @Body() body: unknown) {
+    return this.schedules.transfer(id, body);
+  }
+
   @Delete('schedules/:id')
   removeSchedule(@Param('id') id: string) {
     return this.schedules.remove(id);
