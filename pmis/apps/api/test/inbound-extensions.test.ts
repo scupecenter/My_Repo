@@ -78,6 +78,16 @@ describe('inbound integrations, extensions (migration 4085)', () => {
     await db.query('ROLLBACK');
   });
 
+  it('switching back to create_draft with a null match field succeeds', async () => {
+    const { key, sid } = await setup();
+    const proposed = (await db.query(`SELECT admin_inbound_set_mode($1::uuid, 'propose_change', $2, 'Switch the test source') AS j`, [sid, key])).rows[0].j as J;
+    expect((proposed.sources as J[]).find((x) => x.id === sid)).toMatchObject({ mode: 'propose_change', match_field: key });
+    const back = (await db.query(`SELECT admin_inbound_set_mode($1::uuid, 'create_draft', NULL, 'Switch the test source back') AS j`, [sid])).rows[0].j as J;
+    expect((back.sources as J[]).find((x) => x.id === sid)).toMatchObject({ mode: 'create_draft', match_field: null });
+    expect((await db.query(`SELECT mode, match_field FROM inbound_sources WHERE id = $1`, [sid])).rows[0]).toEqual({ mode: 'create_draft', match_field: null });
+    await db.query('ROLLBACK');
+  });
+
   it('applying a staged change edits the open entry record under the administrator\'s own rights', async () => {
     const { key, note, sid, recv, recordOf } = await setup();
     const made = await recv('nonce-app-0001', { po: { number: 'PO-APPLY', note: 'first' } });
