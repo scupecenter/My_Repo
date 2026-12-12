@@ -83,8 +83,10 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
       absenceRequestsEnabled: true, dailyPlanEnabled: true, issuesEnabled: true, fieldFormsEnabled: true,
       sitesEnabled: true, registersEnabled: true, knowledgeEnabled: true, weatherEnabled: true,
     },
+    server: { productionUrl: '', apiPath: '/api/v1', runtimeOverrideEnabled: false },
     notifications: {
-      pushEnabled: true, pushPayloadIdsOnly: true, centralUnitTopics: true,
+      pushEnabled: true, fcmEnabled: false, fcmProjectId: '', apnsEnabled: false, apnsSandbox: false,
+      apnsTeamId: '', apnsKeyId: '', pushPayloadIdsOnly: true, centralUnitTopics: true,
       quietHoursEnabled: true, dndEscalationBypass: true,
     },
     capture: { gpsStampRequired: false, inAppCameraRequiredForProof: false, photoMaxMb: 25, signatureRequired: false },
@@ -101,6 +103,27 @@ function fullContract(over: Record<string, unknown>): Record<string, unknown> {
       notificationsEnabled: true, notifyApproverOnOffSite: true, notifyEmployeeOnDecision: true,
       centralUnitTopics: true, auditTrailEnabled: true, readPermissionKey: 'attendance.read',
       managePermissionKey: 'admin.settings', historyEnabled: true,
+    },
+    release: {
+      android: {
+        signingEnabled: false, keystoreAlias: 'connect-mobile', signingCertSha256: '',
+        playTrack: 'internal', playListingEnabled: false,
+      },
+      ios: {
+        signingEnabled: false, teamId: '', distributionCertificateName: '', provisioningProfileName: '',
+        testFlightEnabled: false, appStoreListingEnabled: false,
+      },
+      version: {
+        versionName: '1.0.0', versionCode: 1, autoIncrementBuildNumber: false, updateCheckEnabled: true,
+        updatePromptMode: 'optional', releaseNotesAr: '', releaseNotesEn: '',
+      },
+      marketplace: { androidState: 'test', iosState: 'built' },
+      store: {
+        nameAr: 'كونكت موبايل', nameEn: 'Connect Mobile', shortDescriptionAr: '', shortDescriptionEn: '',
+        fullDescriptionAr: '', fullDescriptionEn: '', category: 'business', keywordsAr: '', keywordsEn: '',
+        privacyUrl: '', supportUrl: '', marketingUrl: '', screenshotsAndroidPhone: 0, screenshotsAndroidTablet: 0,
+        screenshotsIosPhone: 0, screenshotsIosTablet: 0,
+      },
     },
     ...over,
   };
