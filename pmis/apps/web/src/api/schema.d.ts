@@ -25635,6 +25635,8 @@ export interface components {
             eac: number | null;
             /** @description 0.15.594. Variance at completion = planned minus EAC. */
             vac: number | null;
+            /** @description 0.15.9613. CapEx or OpEx from pmo_budget_cost_class; null when the line has no class. */
+            cost_class: "capex" | "opex" | null;
             /** @enum {string} */
             scope: "site" | "party";
             /** Format: uuid */
@@ -25663,6 +25665,240 @@ export interface components {
                 site: components["schemas"]["FinanceBudgetTotals"];
                 party: components["schemas"]["FinanceBudgetTotals"];
             } | null;
+            cost_class_totals: components["schemas"]["PmoCostClassTotals"] | null;
+        };
+        PmoFinanceSetting: {
+            base_currency: string;
+            match_tolerance_pct: number;
+            require_invoice_match: boolean;
+            /** @enum {string} */
+            pmo_type: "supportive" | "controlling" | "directive" | "strategic";
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        PmoFinanceSettingInput: {
+            reason: string;
+            base_currency: string;
+            match_tolerance_pct: number;
+            require_invoice_match: boolean;
+        };
+        PmoFundingSource: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** Format: uuid */
+            funder_party_id: string | null;
+            funder_name: string | null;
+            /** Format: uuid */
+            site_id: string | null;
+            site_code: string | null;
+            site_name: string | null;
+            contract_ref: string | null;
+            currency: string;
+            committed_amount: number;
+            committed_base: number | null;
+            disbursed: number | null;
+            disbursed_base: number | null;
+            remaining: number | null;
+            remaining_base: number | null;
+            rates_missing: boolean;
+            disbursements: number;
+            /** @enum {string} */
+            status: "active" | "closed";
+            notes: string | null;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        PmoFundingList: {
+            base_currency: string;
+            can_edit: boolean;
+            sources: components["schemas"]["PmoFundingSource"][];
+        };
+        PmoFundingInput: {
+            reason: string;
+            name: string;
+            /** Format: uuid */
+            funder_party_id?: string;
+            /** Format: uuid */
+            site_id?: string;
+            contract_ref?: string;
+            currency: string;
+            committed_amount: number;
+            notes?: string;
+        };
+        PmoFundingUpdateInput: {
+            reason: string;
+            /** @enum {string} */
+            status: "active" | "closed";
+            notes?: string | null;
+        };
+        PmoDisbursementInput: {
+            reason: string;
+            amount: number;
+            currency: string;
+            /** Format: date */
+            received_date: string;
+            note?: string;
+        };
+        PmoFxRate: {
+            /** Format: uuid */
+            id: string;
+            from_currency: string;
+            to_currency: string;
+            rate: number;
+            /** Format: date */
+            effective_date: string;
+            source: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PmoFxRateList: {
+            rates: components["schemas"]["PmoFxRate"][];
+            can_edit: boolean;
+        };
+        PmoFxRateInput: {
+            reason: string;
+            from_currency: string;
+            to_currency: string;
+            rate: number;
+            /** Format: date */
+            effective_date: string;
+            source?: string;
+        };
+        PmoCostClass: {
+            /** @enum {string} */
+            scope: "site" | "party";
+            /** Format: uuid */
+            ref: string;
+            /** @enum {string} */
+            cost_class: "capex" | "opex";
+            /** Format: date-time */
+            updated_at?: string;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        PmoCostClassList: {
+            classes: components["schemas"]["PmoCostClass"][];
+            can_edit: boolean;
+        };
+        PmoCostClassInput: {
+            reason: string;
+            /** @enum {string} */
+            scope: "site" | "party";
+            /** Format: uuid */
+            ref: string;
+            /** @enum {string} */
+            cost_class: "capex" | "opex";
+        };
+        PmoCostClassTotals: {
+            capex: number;
+            opex: number;
+            unclassified: number;
+        };
+        PmoLedgerMatch: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            invoice_entity_id: string;
+            matched_amount: number;
+            currency: string;
+            note: string | null;
+            /** Format: date-time */
+            created_at: string;
+        };
+        PmoLedgerEntry: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            source: "invoice" | "advance" | "manual";
+            entry_ref: string;
+            /** Format: date */
+            entry_date: string;
+            amount: number;
+            currency: string;
+            description: string | null;
+            matched_total: number;
+            matched_count: number;
+            /** @enum {string} */
+            status: "matched" | "partial" | "unmatched";
+            matches: components["schemas"]["PmoLedgerMatch"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        PmoLedgerList: {
+            available: boolean;
+            base_currency: string;
+            match_tolerance_pct: number;
+            require_invoice_match: boolean;
+            can_edit: boolean;
+            count: number;
+            entries: components["schemas"]["PmoLedgerEntry"][];
+        };
+        PmoLedgerEntryInput: {
+            reason: string;
+            /** @enum {string} */
+            source: "invoice" | "advance" | "manual";
+            entry_ref: string;
+            /** Format: date */
+            entry_date: string;
+            amount: number;
+            currency: string;
+            description?: string;
+        };
+        PmoLedgerMatchInput: {
+            reason: string;
+            /** Format: uuid */
+            invoice_entity_id: string;
+            amount: number;
+            note?: string;
+        };
+        PmoLedgerUnmatchInput: {
+            reason: string;
+        };
+        PmoLedgerUnmatchResult: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            entry_id: string;
+            removed: boolean;
+        };
+        PmoReconciliationCurrency: {
+            currency: string;
+            entries: number;
+            matched: number;
+            partial: number;
+            unmatched: number;
+            total_amount: number;
+            matched_amount: number;
+            unmatched_amount: number;
+        };
+        PmoReconciliation: {
+            available: boolean;
+            /** Format: date */
+            as_of: string | null;
+            base_currency: string;
+            match_tolerance_pct: number;
+            require_invoice_match: boolean;
+            by_currency: components["schemas"]["PmoReconciliationCurrency"][];
+            totals: {
+                entries: number;
+                matched: number;
+                partial: number;
+                unmatched: number;
+            };
+            unmatched_entries: {
+                /** Format: uuid */
+                id: string;
+                entry_ref: string;
+                /** Format: date */
+                entry_date: string;
+                amount: number;
+                currency: string;
+            }[];
         };
         ContractorPerformanceThresholds: {
             thresholds: components["schemas"]["ContractorPerformanceSettings"];

@@ -54,6 +54,27 @@ const ALERT_RULES: AlertRuleRow[] = [
     link: '/project-status', enabled: true, locked: false, version: 1, created_at: '2026-11-27T00:00:00.000Z', updated_at: '2026-11-27T00:00:00.000Z',
   },
 ];
+
+/** PMO-07 (0.15.9613, migration 9613): PMO finance — funding, FX rates, cost classes, ledger (in-memory; disbursement sums are same-currency only; the mock entry status ignores the tolerance). */
+let pmfSettings: { base_currency: string; match_tolerance_pct: number; require_invoice_match: boolean; version: number } = { base_currency: 'LYD', match_tolerance_pct: 5, require_invoice_match: true, version: 1 };
+const pmfSettingsView = () => ({ base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, pmo_type: 'controlling', updated_at: null, updated_by: null, version: pmfSettings.version, can_edit: isAdmin() });
+type PmfSource = { id: string; name: string; funder_party_id: string | null; funder_name: string | null; site_id: string | null; site_code: string | null; site_name: string | null; contract_ref: string | null; currency: string; committed_amount: number; committed_base: number | null; disbursed: number | null; disbursed_base: number | null; remaining: number | null; remaining_base: number | null; rates_missing: boolean; disbursements: number; status: 'active' | 'closed'; notes: string | null; created_at: string; updated_at: string };
+let pmfSources: PmfSource[] = [];
+let pmfRates: { id: string; from_currency: string; to_currency: string; rate: number; effective_date: string; source: string | null; created_at: string }[] = [];
+let pmfClasses: { scope: 'site' | 'party'; ref: string; cost_class: 'capex' | 'opex'; updated_at: string; updated_by: null }[] = [];
+type PmfMatch = { id: string; invoice_entity_id: string; matched_amount: number; currency: string; note: string | null; created_at: string };
+type PmfEntry = { id: string; source: 'invoice' | 'advance' | 'manual'; entry_ref: string; entry_date: string; amount: number; currency: string; description: string | null; matched_total: number; matched_count: number; status: 'matched' | 'partial' | 'unmatched'; matches: PmfMatch[]; created_at: string };
+let pmfEntries: PmfEntry[] = [];
+const pmfEntryStatus = (e: PmfEntry): PmfEntry['status'] => (e.matched_total === 0 ? 'unmatched' : Math.abs(e.matched_total) >= Math.abs(e.amount) ? 'matched' : 'partial');
+const pmfRecon = () => {
+  const by: Record<string, { currency: string; entries: number; matched: number; partial: number; unmatched: number; total_amount: number; matched_amount: number; unmatched_amount: number }> = {};
+  for (const e of pmfEntries) {
+    const r = (by[e.currency] ??= { currency: e.currency, entries: 0, matched: 0, partial: 0, unmatched: 0, total_amount: 0, matched_amount: 0, unmatched_amount: 0 });
+    r.entries += 1; r[e.status] += 1; r.total_amount += e.amount; r.matched_amount += e.matched_total; r.unmatched_amount += e.amount - e.matched_total;
+  }
+  const totals = { entries: pmfEntries.length, matched: pmfEntries.filter((e) => e.status === 'matched').length, partial: pmfEntries.filter((e) => e.status === 'partial').length, unmatched: pmfEntries.filter((e) => e.status === 'unmatched').length };
+  return { available: true, as_of: null, base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, by_currency: Object.values(by), totals, unmatched_entries: pmfEntries.filter((e) => e.status === 'unmatched').slice(0, 50).map((e) => ({ id: e.id, entry_ref: e.entry_ref, entry_date: e.entry_date, amount: e.amount, currency: e.currency })) };
+};
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
@@ -3238,6 +3259,120 @@ export const settingsHandlers = [
     fbud = { budgets: b.budgets, version: fbud.version + 1 };
     return HttpResponse.json({ budgets: fbud.budgets, version: fbud.version, can_edit: true, updated_at: new Date().toISOString(), updated_by: null }, tag(fbud.version));
   }),
+  // ------------------------------------------------------------------ PMO finance (0.15.9613, migration 9613)
+  http.get(`${B}/settings/pmo-finance`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmfSettingsView(), tag(pmfSettings.version)); }),
+  http.put(`${B}/settings/pmo-finance`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const p = ver(request, pmfSettings.version); if (p) return p;
+    const b = await body<{ reason?: string; base_currency?: string; match_tolerance_pct?: number; require_invoice_match?: boolean }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!/^[A-Z]{3}$/.test(b.base_currency ?? '') || typeof b.match_tolerance_pct !== 'number' || b.match_tolerance_pct < 0 || b.match_tolerance_pct > 100 || typeof b.require_invoice_match !== 'boolean') return fields({ path: '/base_currency', code: 'invalid' });
+    pmfSettings = { base_currency: b.base_currency!, match_tolerance_pct: b.match_tolerance_pct, require_invoice_match: b.require_invoice_match, version: pmfSettings.version + 1 };
+    return HttpResponse.json(pmfSettingsView(), tag(pmfSettings.version));
+  }),
+  http.get(`${B}/pmo-finance/funding`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ base_currency: pmfSettings.base_currency, can_edit: isAdmin(), sources: pmfSources }); }),
+  http.post(`${B}/pmo-finance/funding`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; name?: string; funder_party_id?: string; site_id?: string; contract_ref?: string; currency?: string; committed_amount?: number; notes?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!b.name?.trim() || !/^[A-Z]{3}$/.test(b.currency ?? '') || typeof b.committed_amount !== 'number' || b.committed_amount < 0) return fields({ path: '/name', code: 'invalid' });
+    const now = new Date().toISOString();
+    const src: PmfSource = { id: crypto.randomUUID(), name: b.name.trim(), funder_party_id: b.funder_party_id ?? null, funder_name: null, site_id: b.site_id ?? null, site_code: null, site_name: null, contract_ref: b.contract_ref ?? null, currency: b.currency!, committed_amount: b.committed_amount, committed_base: b.currency === pmfSettings.base_currency ? b.committed_amount : null, disbursed: 0, disbursed_base: b.currency === pmfSettings.base_currency ? 0 : null, remaining: b.committed_amount, remaining_base: b.currency === pmfSettings.base_currency ? b.committed_amount : null, rates_missing: b.currency !== pmfSettings.base_currency, disbursements: 0, status: 'active', notes: b.notes ?? null, created_at: now, updated_at: now };
+    pmfSources = [src, ...pmfSources];
+    return HttpResponse.json(src);
+  }),
+  http.put(`${B}/pmo-finance/funding/:id`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; status?: string; notes?: string | null }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const src = pmfSources.find((x) => x.id === params.id);
+    if (!src) return problem(404, 'not_found', 'This funding source does not exist.');
+    if (b.status !== 'active' && b.status !== 'closed') return fields({ path: '/status', code: 'invalid' });
+    src.status = b.status; if (b.notes !== undefined) src.notes = b.notes; src.updated_at = new Date().toISOString();
+    return HttpResponse.json(src);
+  }),
+  http.post(`${B}/pmo-finance/funding/:id/disbursements`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; amount?: number; currency?: string; received_date?: string; note?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const src = pmfSources.find((x) => x.id === params.id);
+    if (!src) return problem(404, 'not_found', 'This funding source does not exist.');
+    if (src.status !== 'active') return fields({ path: '/source_id', code: 'closed' });
+    if (typeof b.amount !== 'number' || b.amount <= 0 || !/^[A-Z]{3}$/.test(b.currency ?? '')) return fields({ path: '/amount', code: 'invalid' });
+    src.disbursements += 1;
+    if (b.currency === src.currency) {
+      src.disbursed = (src.disbursed ?? 0) + b.amount;
+      src.remaining = src.committed_amount - src.disbursed;
+      if (src.currency === pmfSettings.base_currency) { src.disbursed_base = src.disbursed; src.remaining_base = src.remaining; }
+    } else { src.rates_missing = true; }
+    src.updated_at = new Date().toISOString();
+    return HttpResponse.json(src);
+  }),
+  http.get(`${B}/pmo-finance/fx-rates`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ rates: pmfRates, can_edit: isAdmin() }); }),
+  http.post(`${B}/pmo-finance/fx-rates`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; from_currency?: string; to_currency?: string; rate?: number; effective_date?: string; source?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if (!/^[A-Z]{3}$/.test(b.from_currency ?? '') || !/^[A-Z]{3}$/.test(b.to_currency ?? '') || b.from_currency === b.to_currency || typeof b.rate !== 'number' || b.rate <= 0) return fields({ path: '/rate', code: 'invalid' });
+    const now = new Date().toISOString();
+    const row = { id: crypto.randomUUID(), from_currency: b.from_currency!, to_currency: b.to_currency!, rate: b.rate, effective_date: b.effective_date ?? '', source: b.source ?? null, created_at: now };
+    const i = pmfRates.findIndex((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date);
+    if (i >= 0) pmfRates[i] = { ...row, id: pmfRates[i]!.id }; else pmfRates = [row, ...pmfRates];
+    return HttpResponse.json(pmfRates.find((x) => x.from_currency === row.from_currency && x.to_currency === row.to_currency && x.effective_date === row.effective_date)!);
+  }),
+  http.get(`${B}/pmo-finance/cost-classes`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ classes: pmfClasses, can_edit: isAdmin() }); }),
+  http.post(`${B}/pmo-finance/cost-classes`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; scope?: string; ref?: string; cost_class?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if ((b.scope !== 'site' && b.scope !== 'party') || !b.ref || (b.cost_class !== 'capex' && b.cost_class !== 'opex')) return fields({ path: '/cost_class', code: 'invalid' });
+    const row = { scope: b.scope as 'site' | 'party', ref: b.ref, cost_class: b.cost_class as 'capex' | 'opex', updated_at: new Date().toISOString(), updated_by: null };
+    const i = pmfClasses.findIndex((x) => x.scope === row.scope && x.ref === row.ref);
+    if (i >= 0) pmfClasses[i] = row; else pmfClasses = [...pmfClasses, row];
+    return HttpResponse.json(row);
+  }),
+  http.get(`${B}/pmo-finance/ledger`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const status = new URL(request.url).searchParams.get('status');
+    const entries = status ? pmfEntries.filter((e) => e.status === status) : pmfEntries;
+    return HttpResponse.json({ available: true, base_currency: pmfSettings.base_currency, match_tolerance_pct: pmfSettings.match_tolerance_pct, require_invoice_match: pmfSettings.require_invoice_match, can_edit: isAdmin(), count: entries.length, entries });
+  }),
+  http.post(`${B}/pmo-finance/ledger/entries`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; source?: string; entry_ref?: string; entry_date?: string; amount?: number; currency?: string; description?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    if ((b.source !== 'invoice' && b.source !== 'advance' && b.source !== 'manual') || !b.entry_ref?.trim() || typeof b.amount !== 'number' || b.amount === 0 || !/^[A-Z]{3}$/.test(b.currency ?? '')) return fields({ path: '/amount', code: 'invalid' });
+    if (pmfEntries.some((e) => e.source === b.source && e.entry_ref === b.entry_ref)) return fields({ path: '/entry_ref', code: 'duplicate' });
+    const e: PmfEntry = { id: crypto.randomUUID(), source: b.source, entry_ref: b.entry_ref.trim(), entry_date: b.entry_date ?? '', amount: b.amount, currency: b.currency!, description: b.description ?? null, matched_total: 0, matched_count: 0, status: 'unmatched', matches: [], created_at: new Date().toISOString() };
+    pmfEntries = [e, ...pmfEntries];
+    return HttpResponse.json(e);
+  }),
+  http.post(`${B}/pmo-finance/ledger/entries/:entryId/matches`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string; invoice_entity_id?: string; amount?: number; note?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const e = pmfEntries.find((x) => x.id === params.entryId);
+    if (!e) return problem(404, 'not_found', 'This ledger entry does not exist.');
+    if (typeof b.amount !== 'number' || b.amount === 0 || (b.amount > 0) !== (e.amount > 0)) return fields({ path: '/amount', code: 'invalid' });
+    if (Math.abs(e.matched_total + b.amount) > Math.abs(e.amount)) return fields({ path: '/amount', code: 'exceeds_entry' });
+    if (e.matches.some((m) => m.invoice_entity_id === b.invoice_entity_id)) return fields({ path: '/invoice_entity_id', code: 'duplicate' });
+    e.matches = [...e.matches, { id: crypto.randomUUID(), invoice_entity_id: b.invoice_entity_id ?? '', matched_amount: b.amount, currency: e.currency, note: b.note ?? null, created_at: new Date().toISOString() }];
+    e.matched_total += b.amount; e.matched_count = e.matches.length; e.status = pmfEntryStatus(e);
+    return HttpResponse.json(e);
+  }),
+  http.post(`${B}/pmo-finance/ledger/matches/:matchId/unmatch`, async ({ params, request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<{ reason?: string }>(request);
+    const r = reasonErr(b.reason); if (r) return r;
+    const e = pmfEntries.find((x) => x.matches.some((m) => m.id === params.matchId));
+    if (!e) return problem(404, 'not_found', 'This match does not exist.');
+    const m = e.matches.find((x) => x.id === params.matchId)!;
+    e.matches = e.matches.filter((x) => x.id !== params.matchId);
+    e.matched_total -= m.matched_amount; e.matched_count = e.matches.length; e.status = pmfEntryStatus(e);
+    return HttpResponse.json({ id: m.id, entry_id: e.id, removed: true });
+  }),
+  http.get(`${B}/pmo-finance/ledger/reconciliation`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmfRecon()); }),
   http.get(`${B}/settings/start-checklist`, () => {
     const g = needAdmin(); if (g) return g;
     const items = [['calendar', true, 1, 'sla/calendar'], ['holidays', true, 9, 'sla/calendar'], ['sla_rules', false, 0, 'sla/rules'], ['weights', false, 0, 'sla/weights'], ['mail_kinds', false, 0, 'alerts/mail'], ['alert_rules', false, 0, 'alerts/rules'], ['register_links', false, 0, 'registers/columns'], ['budgets', false, 0, 'screens/finance-hub'], ['staff', false, 1, 'security/staff']] as const;

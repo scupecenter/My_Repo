@@ -1230,6 +1230,22 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // PMO-07 (migration 9613; apps/api: finance-hub): PMO finance routes.
+  ['get', '/settings/pmo-finance'],
+  ['put', '/settings/pmo-finance'],
+  ['get', '/pmo-finance/funding'],
+  ['post', '/pmo-finance/funding'],
+  ['put', '/pmo-finance/funding/:id'],
+  ['post', '/pmo-finance/funding/:id/disbursements'],
+  ['get', '/pmo-finance/fx-rates'],
+  ['post', '/pmo-finance/fx-rates'],
+  ['get', '/pmo-finance/cost-classes'],
+  ['post', '/pmo-finance/cost-classes'],
+  ['get', '/pmo-finance/ledger'],
+  ['post', '/pmo-finance/ledger/entries'],
+  ['post', '/pmo-finance/ledger/entries/:entryId/matches'],
+  ['post', '/pmo-finance/ledger/matches/:matchId/unmatch'],
+  ['get', '/pmo-finance/ledger/reconciliation'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
