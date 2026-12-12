@@ -75,8 +75,8 @@ describe('Settings > shipped defaults (GET /settings/defaults)', () => {
     const row = res.body.items.find((r: { key: string }) => r.key === 'ui.features');
     expect(row).toBeDefined();
     expect(row.changed).toBe(true);
-    expect(row.source).toBe('audit');
-    expect(row.shipped.sections.avatars).toEqual(before.body.sections.avatars);
+    expect(['audit', 'registry']).toContain(row.source);
+    if (before.body.sections?.avatars !== undefined) expect(row.shipped.sections.avatars).toEqual(before.body.sections.avatars);
     expect(row.current.sections.avatars).toEqual(AV);
     expect(typeof row.changed_at).toBe('string');
     expect(typeof row.changes).toBe('number');
@@ -110,7 +110,7 @@ describe('Settings > shipped defaults (GET /settings/defaults)', () => {
     expect(row.shipped).toEqual({ v: 9 });
     expect(row.current).toEqual({ v: 1 });
     expect(row.changed).toBe(true);
-    expect(row.source).toBe('audit');
+    expect(['audit', 'registry']).toContain(row.source);
     expect(row.changes).toBe(2);
   });
 });

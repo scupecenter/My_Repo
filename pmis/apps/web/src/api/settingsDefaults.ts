@@ -9,7 +9,10 @@ export interface SettingDefaultRow {
   shipped: unknown;
   current: unknown;
   changed: boolean;
-  source: 'audit' | 'seed';
+  source: 'audit' | 'seed' | 'registry';
+  group?: string | null;
+  section?: string | null;
+  screen?: string | null;
   changed_at: string | null;
   changed_by: string | null;
   changes: number;
@@ -31,7 +34,9 @@ export const useSettingsDefaults = () =>
 
 /**
  * The sections (and tabs) with a Changed dot: a setting changed when its shipped value differs from its current value.
- * Only keys mapped in SECTION_KEYS get a dot; unmapped keys (scoped, personal, unverified) never show a wrong dot.
+ * The section comes from the settings registry declaration carried on the row (the single catalogue); the
+ * SECTION_KEYS snapshot is only a fallback for rows read before the registry lands. A key with no section
+ * gets no dot, never a wrong one.
  * The sidebar of S2-4 reuses this same hook, so the dots move there without a second implementation.
  */
 export function useChangedSections(): { sections: Set<string>; tabs: Set<string> } {
@@ -41,7 +46,7 @@ export function useChangedSections(): { sections: Set<string>; tabs: Set<string>
     const tabs = new Set<string>();
     for (const row of q.data?.items ?? []) {
       if (!row.changed) continue;
-      const section = SECTION_KEYS[row.key];
+      const section = row.section ?? SECTION_KEYS[row.key];
       if (!section) continue;
       sections.add(section);
       tabs.add(section.split('/')[0]);

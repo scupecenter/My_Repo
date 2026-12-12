@@ -34,3 +34,31 @@ BEGIN
     EXECUTE def;
   END IF;
 END $$;
+
+-- Registry declaration (settings engine, migrations 9639/9640): the two confirmation preferences are declared
+-- once in settings_registry (user scope, editor section, declared choices and defaults, consumers) when the
+-- registry exists. This change contributes the registry rows and the screen only; it declares no second
+-- catalogue. Guarded so the migration also runs before the registry lands.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'settings_registry' AND column_name = 'scopes') THEN
+    INSERT INTO public.settings_registry
+      (key, group_name, kind, default_value, owner_door, screen, description, source, scopes, validation, editor, audit_policy, consumers)
+    VALUES
+      ('ui.show_confirmations', 'ui', 'text', '"on"'::jsonb, NULL, '/settings/interface',
+       'Whether confirmation dialogs are shown; off skips the bulk-action confirmation, destructive confirmations still show.',
+       'confirmation preferences (10180)', ARRAY['user'], '{"enum":["on","off"]}'::jsonb,
+       '{"control":"switch","section":"screens/interface","label_en":"Show confirmations","label_ar":"إظهار التأكيدات","order":0}'::jsonb,
+       '{"reason_required":false,"step_up":false,"confirm":false}'::jsonb,
+       '[{"surface":"web","route":"/settings/interface","en":"Confirmation dialogs on the web","ar":"حوارات التأكيد في الويب"},{"surface":"mobile","route":null,"en":"Confirmation dialogs on mobile","ar":"حوارات التأكيد في الموبايل"},{"surface":"connect","route":null,"en":"Confirmation dialogs in Connect","ar":"حوارات التأكيد في Connect"}]'::jsonb),
+      ('ui.confirm_countdown', 'ui', 'text', '"5"'::jsonb, NULL, '/settings/interface',
+       'Seconds a destructive confirmation waits before its submit button enables; 0 is no delay.',
+       'confirmation preferences (10180)', ARRAY['user'], '{"enum":["0","3","5","8","10","15","30"]}'::jsonb,
+       '{"control":"select","section":"screens/interface","label_en":"Confirmation countdown","label_ar":"العد التنازلي للتأكيد","order":1}'::jsonb,
+       '{"reason_required":false,"step_up":false,"confirm":false}'::jsonb,
+       '[{"surface":"web","route":"/settings/interface","en":"Destructive confirmation countdown on the web","ar":"العد التنازلي لتأكيد الحذف في الويب"},{"surface":"mobile","route":null,"en":"Destructive confirmation countdown on mobile","ar":"العد التنازلي لتأكيد الحذف في الموبايل"}]'::jsonb)
+    ON CONFLICT (key) DO NOTHING;
+  END IF;
+END $$;

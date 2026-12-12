@@ -9,7 +9,10 @@ export interface SettingDefaultRow {
   shipped: unknown;
   current: unknown;
   changed: boolean;
-  source: 'audit' | 'seed';
+  source: 'audit' | 'seed' | 'registry';
+  group?: string | null;
+  section?: string | null;
+  screen?: string | null;
   changed_at: string | null;
   changed_by: string | null;
   changes: number;
@@ -28,8 +31,9 @@ export interface SettingsDefaults {
 /**
  * Migration 10181 (contract 0.15.10181): the shipped defaults of every setting that has an audit row, read from the audit log
  * (settings_defaults()). The database owns the rule (who may read: view on admin.settings; the shipped basis and its limits);
- * the service only shapes the call. The web maps the keys to Settings sections for the Changed dots; a key with no section
- * mapping gets no dot, never a wrong one.
+ * the service only shapes the call. The section, screen and declared default come from the settings registry
+ * (the single catalogue, migrations 9639/9640) when it has landed; a key with no declared section gets no
+ * Changed dot, never a wrong one.
  */
 @Injectable()
 export class SettingsDefaultsService {

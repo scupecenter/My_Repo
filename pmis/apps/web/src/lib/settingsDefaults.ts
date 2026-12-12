@@ -1,5 +1,10 @@
 /**
- * The central registry of settings keys (migration 10181, contract 0.15.10181; must-have م-5).
+ * Fallback snapshot of key-to-section mapping (migration 10181, contract 0.15.10181; must-have م-5).
+ *
+ * The single catalogue is the settings registry (migrations 9639/9640): each key declares its editor section,
+ * default, scopes, validation and consumers there, and GET /settings/defaults carries the declared section on
+ * every row. This snapshot is only the fallback for rows read before the registry lands; a new key is declared
+ * in the registry with its screen, never added here.
  *
  * SECTION_KEYS maps each audit key (entity_id of an audit_log row with entity_type 'setting', verified against the
  * door functions in db/sql — see the key list in the PR body) to the Settings section it lives in ('tab/section', or

@@ -7,7 +7,7 @@ import { useMyProfile } from '@/api/profile';
  */
 export function useConfirmPrefs(): { showConfirmations: boolean; countdownSeconds: number } {
   const q = useMyProfile();
-  const appearance = (q.data?.appearance ?? {}) as { show_confirmations?: string; confirm_countdown?: string };
+  const appearance = (q.data?.appearance ?? {}) as unknown as { show_confirmations?: string; confirm_countdown?: string };
   const seconds = Number(appearance.confirm_countdown ?? '5');
   return {
     showConfirmations: appearance.show_confirmations !== 'off',
