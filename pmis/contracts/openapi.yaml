@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9630 (2026-12-11): PMO-10 export, site PDF package and bulk export (migration 9630, mirror `db/sql/9630_pmo_export_settings.sql`; spec `docs/plans/specs/pmo-10-export.md`). Additive: one setting, no table, no permission widening. `GET`/`PUT /settings/pmo-exports` (setting `pmo_exports`: default format, PDF orientation, per-part row cap, bulk max sites, cover, mail on bulk completion; PUT is System Admin, reason, If-Match, audited `pmo_export_settings_update`). `POST /pmo/exports/site-package` and `POST /pmo/exports/bulk` (202 jobs on `document_export_jobs`, scope kind `pmo_export`): one package per site in pdf, xlsx, docx or png on the same scoped, permission-filtered data the reports show the caller; bulk zips one package per site with a README and records skipped sites with reasons. `GET /pmo/exports` (the caller's own jobs) and `GET /pmo/exports/{id}/download` (owner only, 7-day expiry, audited). Export lock, rate limit and Idempotency-Key as the Master export; audit `pmo_export.start`/`done`/`download`. Report scheduling and recipients stay with the Report Center; no parallel metrics engine.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -29072,6 +29073,142 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo-exports:
+    get:
+      tags: [settings]
+      operationId: getPmoExportSettings
+      summary: The PMO export formats and rules (0.15.9630)
+      description: |
+        0.15.9630. The setting `pmo_exports`: `default_format` (pdf), `pdf_orientation` (portrait), `site_row_cap` (1500, 100 to 5000), `bulk_max_sites` (50, 1 to 200), `include_cover` (true) and `notify_on_done` (false). Read by every signed-in user; `version` is the ETag. The PMO type gates nothing here.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoExportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setPmoExportSettings
+      summary: Change the PMO export formats and rules (reason, If-Match, audited)
+      description: |
+        0.15.9630. System Admin, or a delegation of `settings` edit for all regions. One audit row `pmo_export_settings_update` with before and after values and the reason.
+      x-db-path: admin_save_pmo_export_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoExportSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoExportSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo/exports/site-package:
+    post:
+      tags: [exports]
+      operationId: startPmoSitePackage
+      summary: Start one site package (pdf, xlsx, docx or png) as a job (0.15.9630)
+      description: |
+        0.15.9630. One file for one site: its own row, its tasks and its registers, read through the same list paths the screens use, with the export grant per part in the site's region, in-export column switches, hidden custom fields left out and personal columns left empty. Project-wide figures, milestones and the dismantle part stay in the Master export. A part the caller may not export is 403 with `errors[]`; an invisible or unknown site is 404. Export lock, rate limit and Idempotency-Key as the Master export; audited `pmo_export.start`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoSitePackageRequest'}
+      responses:
+        '202':
+          description: Job started (`kind` = `pmo_export`, `export_kind` = `site_package`).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoExportJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /pmo/exports/bulk:
+    post:
+      tags: [exports]
+      operationId: startPmoBulkExport
+      summary: Start a bulk export, one package per site in a zip, as a job (0.15.9630)
+      description: |
+        0.15.9630. At most the settings limit of sites (default 50). A site the caller may not export, or that does not exist or is not visible, is skipped and recorded with its reason in the job and the zip README; the job never fails for one site, and fails when every site is skipped. A finished bulk export mails its owner when `notify_on_done` is on. Export lock, rate limit and Idempotency-Key as the Master export; audited `pmo_export.start`.
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoBulkExportRequest'}
+      responses:
+        '202':
+          description: Job started (`kind` = `pmo_export`, `export_kind` = `bulk`); `skipped` lists sites left out at the start, with reasons.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoExportJob'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
+  /pmo/exports:
+    get:
+      tags: [exports]
+      operationId: listPmoExports
+      summary: The caller's own PMO exports, newest first (0.15.9630)
+      description: Only the requester's own jobs; an expired file shows `status` = `expired` for one day after it expires.
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Cursor'
+      responses:
+        '200':
+          description: Exports, newest first.
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/PageEnvelope'
+                  - type: object
+                    properties:
+                      items: {type: array, items: {$ref: '#/components/schemas/PmoExportJob'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo/exports/{id}/download:
+    get:
+      tags: [exports]
+      operationId: downloadPmoExport
+      summary: Download the requester's own finished PMO export file (0.15.9630)
+      description: Owner only (anyone else 404), 7-day expiry (410 `export_expired` after it), export lock applies, audited `pmo_export.download` before the first byte.
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The file (pdf, xlsx, Word document, png, or the bulk zip).
+          content:
+            application/octet-stream:
+              schema: {type: string, format: binary}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '410': {$ref: '#/components/responses/Gone'}
+
 components:
   securitySchemes:
     cookieAuth:
@@ -45313,3 +45450,80 @@ components:
               data_in: {type: object, additionalProperties: {type: array, items: {type: string}}}
               sort_order: {type: integer}
               is_active: {type: boolean}
+
+    PmoExportFormat:
+      type: string
+      enum: [pdf, xlsx, docx, png]
+    PmoExportSettings:
+      type: object
+      required: [default_format, pdf_orientation, site_row_cap, bulk_max_sites, include_cover, notify_on_done, updated_at, updated_by, version, can_edit]
+      properties:
+        default_format: {$ref: '#/components/schemas/PmoExportFormat'}
+        pdf_orientation: {type: string, enum: [portrait, landscape]}
+        site_row_cap: {type: integer, minimum: 100, maximum: 5000}
+        bulk_max_sites: {type: integer, minimum: 1, maximum: 200}
+        include_cover: {type: boolean}
+        notify_on_done: {type: boolean}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+        version: {type: integer, minimum: 0}
+        can_edit: {type: boolean}
+    PmoExportSettingsInput:
+      type: object
+      required: [reason, default_format, pdf_orientation, site_row_cap, bulk_max_sites, include_cover, notify_on_done]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        default_format: {$ref: '#/components/schemas/PmoExportFormat'}
+        pdf_orientation: {type: string, enum: [portrait, landscape]}
+        site_row_cap: {type: integer, minimum: 100, maximum: 5000}
+        bulk_max_sites: {type: integer, minimum: 1, maximum: 200}
+        include_cover: {type: boolean}
+        notify_on_done: {type: boolean}
+    PmoSitePackageRequest:
+      type: object
+      required: [site_id]
+      additionalProperties: false
+      properties:
+        site_id: {type: string, format: uuid}
+        format: {$ref: '#/components/schemas/PmoExportFormat'}
+        parts: {type: array, minItems: 1, uniqueItems: true, items: {type: string}}
+    PmoBulkExportRequest:
+      type: object
+      required: [site_ids]
+      additionalProperties: false
+      properties:
+        site_ids: {type: array, minItems: 1, maxItems: 200, uniqueItems: true, items: {type: string, format: uuid}}
+        format: {$ref: '#/components/schemas/PmoExportFormat'}
+        parts: {type: array, minItems: 1, uniqueItems: true, items: {type: string}}
+    PmoExportJob:
+      type: object
+      required: [id, kind, export_kind, format, status, created_at]
+      properties:
+        id: {type: string, format: uuid}
+        kind: {type: string, enum: [pmo_export]}
+        export_kind: {type: string, enum: [site_package, bulk]}
+        format: {$ref: '#/components/schemas/PmoExportFormat'}
+        parts: {type: array, items: {type: string}}
+        site_id: {type: string, format: uuid}
+        site_code: {type: [string, 'null']}
+        site_ids: {type: array, items: {type: string, format: uuid}}
+        skipped:
+          type: array
+          items:
+            type: object
+            required: [site_id, site_code, reason]
+            properties:
+              site_id: {type: string, format: uuid}
+              site_code: {type: [string, 'null']}
+              reason: {type: string}
+        job_id: {type: string, format: uuid}
+        created_at: {type: string, format: date-time}
+        finished_at: {type: [string, 'null'], format: date-time}
+        expires_at: {type: [string, 'null'], format: date-time}
+        status: {type: string, enum: [queued, running, done, failed, expired]}
+        progress: {type: number}
+        as_of: {type: string, format: date}
+        row_count: {type: [integer, 'null']}
+        result_file_id: {type: ['null']}
+        error: {type: string}

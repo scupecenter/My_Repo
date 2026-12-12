@@ -447,11 +447,12 @@ export class PmoExportsService {
 
   /** One site package in the requested format: the PDF engine renders the HTML (pdf, png), a workbook holds the rows (xlsx), a Word document holds the HTML (docx). */
   private async renderPackage(data: PmoSitePackageData, format: PmoExportFormat, settings: PmoExportSettingsDto | null): Promise<Buffer> {
-    const html = sitePackageHtml(data);
+    const includeCover = settings?.include_cover ?? true;
+    const html = sitePackageHtml(data, includeCover);
     if (format === 'pdf') return this.pdf.renderHtml(html, { orientation: settings?.pdf_orientation ?? 'portrait', title: `Site package — ${data.site_code}` });
     if (format === 'png') return this.pdf.renderPng(html, { title: `Site package — ${data.site_code}`, height: sitePackagePngHeight(data) });
-    if (format === 'xlsx') return sitePackageXlsx(data);
-    return Buffer.from(sitePackageDocxHtml(data), 'utf8');
+    if (format === 'xlsx') return sitePackageXlsx(data, includeCover);
+    return Buffer.from(sitePackageDocxHtml(data, includeCover), 'utf8');
   }
 
   /** The bulk export: one package per site, zipped with a README that lists what each package holds and which sites were left out and why. */

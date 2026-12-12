@@ -1,8 +1,8 @@
 import * as Dialog from '@radix-ui/react-dialog';
 import { Download } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { downloadPmoExport, usePmoExports, useStartBulkExport, useStartSitePackage, type PmoExportFormat, type PmoExportJob } from '@/api/pmoExports';
+import { downloadPmoExport, usePmoExports, useStartBulkExport, usePmoExportSettings, useStartSitePackage, type PmoExportFormat, type PmoExportJob } from '@/api/pmoExports';
 import { ApiError } from '@/api/client';
 import { errText } from './FormDialog';
 import { useToast } from './Toast';
@@ -18,6 +18,12 @@ export function PmoExportDialog({ open, sites, onClose }: { open: boolean; sites
   const { t } = useTranslation();
   const toast = useToast();
   const [format, setFormat] = useState<PmoExportFormat>('pdf');
+  const touched = useRef(false);
+  const settings = usePmoExportSettings();
+  // The dialog opens on the Settings > PMO exports default format, until the caller picks another one.
+  useEffect(() => {
+    if (open && !touched.current && settings.data?.default_format) setFormat(settings.data.default_format);
+  }, [open, settings.data?.default_format]);
   const [started, setStarted] = useState<PmoExportJob | null>(null);
   const list = usePmoExports(open);
   const startOne = useStartSitePackage();
@@ -47,7 +53,7 @@ export function PmoExportDialog({ open, sites, onClose }: { open: boolean; sites
           <div role="radiogroup" aria-label={t('pmoExports.format')} className="flex flex-wrap gap-3 text-sm">
             {FORMATS.map((f) => (
               <label key={f} className="flex items-center gap-2">
-                <input type="radio" name="pmo-export-format" data-testid={`pmo-export-format-${f}`} checked={format === f} onChange={() => setFormat(f)} />
+                <input type="radio" name="pmo-export-format" data-testid={`pmo-export-format-${f}`} checked={format === f} onChange={() => { touched.current = true; setFormat(f); }} />
                 {t(`pmoExports.format_${f}`)}
               </label>
             ))}

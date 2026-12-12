@@ -16,6 +16,25 @@ export function packageCoverLines(data: PmoSitePackageData): [string, string][] 
   ];
 }
 
+/**
+ * A worksheet name Excel accepts: at most 31 characters, none of * ? : \ / [ ], never blank, and unique in the workbook
+ * (case-insensitive, and never the reserved Cover). Section labels are register names such as
+ * "Procurement (PR / PO / WO)" — the slashes would make ExcelJS throw and fail the whole package, so they become dashes.
+ */
+export function sitePackageSheetName(label: string, key: string, used: Set<string>): string {
+  const clean = (s: string): string => s.replace(/[*?:\\/\[\]]/g, '-').replace(/\s+/g, ' ').trim().slice(0, 31).trim();
+  let name = clean(label) || clean(key) || 'Section';
+  if (used.has(name.toLowerCase())) {
+    for (let n = 2; ; n++) {
+      const suffix = ` (${n})`;
+      const candidate = `${name.slice(0, 31 - suffix.length).trim()}${suffix}`;
+      if (!used.has(candidate.toLowerCase())) { name = candidate; break; }
+    }
+  }
+  used.add(name.toLowerCase());
+  return name;
+}
+
 function sectionTable(s: PmoSitePackageData['sections'][number]): string {
   const head = s.columns.map((c) => `<th>${escapeHtml(c.label_en)} / ${escapeHtml(c.label_ar)}</th>`).join('');
   const body = s.rows.map((r) => `<tr>${s.columns.map((c) => `<td>${escapeHtml(r[c.code])}</td>`).join('')}</tr>`).join('');
@@ -24,26 +43,29 @@ function sectionTable(s: PmoSitePackageData['sections'][number]): string {
 }
 
 /** The site package as one HTML page: cover, contents, one table per section. The PDF and the Word document render this same page. */
-export function sitePackageHtml(data: PmoSitePackageData): string {
+export function sitePackageHtml(data: PmoSitePackageData, includeCover = true): string {
   const cover = packageCoverLines(data).map(([k, v]) => `<tr><th>${escapeHtml(k)}</th><td>${escapeHtml(v)}</td></tr>`).join('');
   const contents = data.sections.map((s) => `<li>${escapeHtml(s.label_en)} / ${escapeHtml(s.label_ar)} — ${s.rows.length} rows${s.capped ? ` (of ${s.total})` : ''}</li>`).join('');
-  return `<h1>Site package — ${escapeHtml(data.site_code)}</h1><table><tbody>${cover}</tbody></table>`
-    + `<h2>Contents</h2><ul>${contents}</ul>`
+  return `<h1>Site package — ${escapeHtml(data.site_code)}</h1>`
+    + (includeCover ? `<table><tbody>${cover}</tbody></table><h2>Contents</h2><ul>${contents}</ul>` : '')
     + data.sections.map(sectionTable).join('');
 }
 
 /** The site package as a Word document: the same HTML as the PDF, with a Word header, saved as a .doc file. */
-export function sitePackageDocxHtml(data: PmoSitePackageData): string {
-  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Site package — ${escapeHtml(data.site_code)}</title></head><body>${sitePackageHtml(data)}</body></html>`;
+export function sitePackageDocxHtml(data: PmoSitePackageData, includeCover = true): string {
+  return `<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word"><head><meta charset="utf-8"><title>Site package — ${escapeHtml(data.site_code)}</title></head><body>${sitePackageHtml(data, includeCover)}</body></html>`;
 }
 
 /** The site package as a workbook: a Cover sheet and one sheet per section, the same rows as the PDF. */
-export async function sitePackageXlsx(data: PmoSitePackageData): Promise<Buffer> {
+export async function sitePackageXlsx(data: PmoSitePackageData, includeCover = true): Promise<Buffer> {
   const wb = new ExcelJS.Workbook();
-  const cover = wb.addWorksheet('Cover');
-  for (const [k, v] of packageCoverLines(data)) cover.addRow([k, v]);
+  const used = new Set<string>();
+  if (includeCover) {
+    const cover = wb.addWorksheet(sitePackageSheetName('Cover', 'cover', used));
+    for (const [k, v] of packageCoverLines(data)) cover.addRow([k, v]);
+  }
   for (const s of data.sections) {
-    const sheet = wb.addWorksheet(s.label_en.slice(0, 31) || s.key);
+    const sheet = wb.addWorksheet(sitePackageSheetName(s.label_en, s.key, used));
     sheet.addRow(s.columns.map((c) => `${c.label_en} / ${c.label_ar}`)).font = { bold: true };
     for (const r of s.rows) sheet.addRow(s.columns.map((c) => safeCell(r[c.code])));
     if (s.capped) sheet.addRow([`Showing ${s.rows.length} of ${s.total} rows (cut at the per-part cap).`]).font = { bold: true };
@@ -54,5 +76,5 @@ export async function sitePackageXlsx(data: PmoSitePackageData): Promise<Buffer>
 /** The picture height of a site package, in pixels: the cover plus one line per row, within the engine limits (600 to 8000). */
 export function sitePackagePngHeight(data: PmoSitePackageData): number {
   const rows = data.sections.reduce((n, s) => n + s.rows.length, 0);
-  return 600 + rows * 22;
+  return Math.min(8000, Math.max(600, 600 + rows * 22));
 }
