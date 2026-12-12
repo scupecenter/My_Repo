@@ -616,6 +616,16 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/ops-limits'],
   ['get', '/settings/file-limits'],
   ['put', '/settings/file-limits'],
+  // Connect Mobile (migration 9732; apps/api: connect-mobile): the full settings contract, the sealed push provider keys, the device registry, the app releases and the offline sync ledger.
+  ['get', '/settings/connect-mobile-features'],
+  ['put', '/settings/connect-mobile-features'],
+  ['get', '/settings/connect-mobile-push-keys'],
+  ['put', '/settings/connect-mobile-push-keys'],
+  ['get', '/connect-mobile/app-releases'],
+  ['get', '/connect-mobile/devices'],
+  ['post', '/connect-mobile/push/register'],
+  ['post', '/connect-mobile/push/unregister'],
+  ['post', '/connect-mobile/sync/actions'],
   // Contract 0.15.6021 (migration 6021; apps/api: meeting-carry): the carry-over switch and the Carry open actions button of a meeting.
   ['get', '/settings/meeting-carry-over'],
   ['put', '/settings/meeting-carry-over'],

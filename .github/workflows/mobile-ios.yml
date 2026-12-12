@@ -16,7 +16,7 @@ name: Connect Mobile iOS
 on:
   workflow_dispatch:
   push:
-    branches: [build/siteconnect-foundation]
+    branches: [main, build/siteconnect-foundation]
     paths:
       - '.github/workflows/mobile-ios.yml'
       - 'pmis/apps/web/**'
