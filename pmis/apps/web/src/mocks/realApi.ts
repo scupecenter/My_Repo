@@ -988,6 +988,7 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/extras'],
   // Contract 0.15.106 (apps/api: dashboard-ops): the operations sections after F13, first the procurement and materials card.
   ['get', '/dashboard/issues-trend'],
+  ['get', '/dashboard/milestone-flow'],
   ['get', '/dashboard/on-air-board'],
   ['get', '/dashboard/ops'],
   // Contract 0.15.594 (migration 0886): custom metric widgets of the dashboard.

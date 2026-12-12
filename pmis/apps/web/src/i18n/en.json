@@ -5048,6 +5048,22 @@
       "chart_label": "Progress curve: {{list}}",
       "basis": "{{n}} saved weekly snapshots, values frozen at their dates."
     },
+    "burn": {
+      "title": "Milestones over time",
+      "hint": "Counts from the frozen weekly snapshots: done against the sites the milestone applies to, what remains, and how the rest is split. Read only.",
+      "mode_burnup": "Burnup",
+      "mode_burndown": "Burndown",
+      "mode_flow": "Cumulative flow",
+      "milestone": "Milestone",
+      "all": "All milestones",
+      "applicable": "Applicable",
+      "done": "Done",
+      "remaining": "Remaining",
+      "ready": "Open, gate open",
+      "waiting": "Open, gate closed",
+      "empty": "No saved snapshots in this period yet.",
+      "chart_label": "{{mode}}: {{list}}"
+    },
     "pins": {
       "title": "Pinned views",
       "hint": "Your pinned views; the counter is what you may see there.",

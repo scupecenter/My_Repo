@@ -225,6 +225,17 @@ export const useIssuesTrend = (weeks = 12, enabled = true) =>
     queryFn: () => api.get<IssuesTrend>('/dashboard/issues-trend', { query: { weeks } }),
   });
 
+// ---------------------------------------------------------------- 0.15.9521: burnup, burndown and cumulative flow per milestone of the weekly snapshots
+export type MilestoneFlow = S['MilestoneFlow'];
+/** Read only; the caller's sites regions apply on the server. */
+export const useMilestoneFlow = (weeks = 12, enabled = true) =>
+  useQuery({
+    queryKey: ['dashboard-milestone-flow', weeks],
+    staleTime: 60_000,
+    enabled,
+    queryFn: () => api.get<MilestoneFlow>('/dashboard/milestone-flow', { query: { weeks } }),
+  });
+
 // ---------------------------------------------------------------- 0.15.896: the On-Air board of the regions (N-115), read only
 export type OnAirBoard = S['OnAirBoard'];
 /** The caller's sites regions apply on the server. */

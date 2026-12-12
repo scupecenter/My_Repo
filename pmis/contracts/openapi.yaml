@@ -281,6 +281,7 @@ info:
     - 0.15.456 (2026-11-28): five extra register links declared in `register_links` (L10; migration 0596, mirror `db/sql/595_extra_register_links.sql`). Additive, no endpoint change. Optional fields `lessons_learned.incident_id`, `lessons_learned.issue_id` and `incidents.permit_id` (same site, declared with the check off); the generic picker, the Related records panel on both sides, the orphan report and the filters pick them up through the declaration.
     - 0.15.435 (2026-11-28): the health index bands are editable (Settings review gap 8; migration 0574, mirror `db/sql/573_health_bands.sql`). Additive. (1) `GET /settings/dashboard/health-bands` (`getHealthBands`, needs `dashboard.view`) and `PUT /settings/dashboard/health-bands` (`setHealthBands`, `admin.settings` edit for all regions, reason, If-Match, audited as `health_bands_update` with before and after): the existing setting `dashboard.health_bands` (green from this score, amber from this score, red below; default 85 and 70). Whole numbers: green 1 to 100, amber 0 to 99, green above amber (422 `invalid`, `invalid_order`). The bands colour the live health index from the save on; the stored weekly and month-end snapshots are not rewritten. No new table.
     - 0.15.593 (2026-11-28): the warehouse stock card of the dashboard (migration 0885, mirror `db/sql/885_dash_stock_card.sql`). Additive. `GET /dashboard/warehouse-stock` (`getDashboardWarehouseStock`, `dashboard.view` and `warehouse.view`): per item group the quantities received, issued and returned in a period (`from`, `to`, default the last 30 days) and the stock on hand, reserved and available today, with issued and returned split by region. The card code `warehouse_stock` joins the dashboard settings catalogue. No table or setting.
+    - 0.15.9521 (2026-12-09): burnup, burndown and cumulative flow per milestone from the saved weekly snapshots (migration 9521, mirror `db/sql/9521_dash_milestone_flow.sql`). Additive. `GET /dashboard/milestone-flow` (`getMilestoneFlow`, `dashboard.view`, the caller's sites regions): per snapshot date and milestone the applicable, done, ready and waiting site counts, 4 to 52 weeks (default 12). A read of frozen values; no table, setting or grant. The info.version is not changed.
     - 0.15.869 (2026-11-28): the Issues card gains a Pareto view and a weekly trend (migration 0869, mirror `db/sql/868_issues_trend.sql`). Additive. `GET /dashboard/issues-trend` (`getIssuesTrend`, `dashboard.view`, the caller's issues regions): per ISO week opened, closed and open at week end, 4 to 52 weeks (default 12). The Pareto line (cumulative share with an 80 % marker) is computed in the web app from the existing `by_category` and `by_reason` lists. No table, setting or grant.
     - 0.15.899 (2026-11-29): access transparency, the read-only part of N-092 (part of the security section; migration 0899, mirror `db/sql/899_access_transparency.sql`). `GET /settings/access-explanation` (`getAccessExplanation`, self or System Admin): the sources that grant (module, action) to a user. `GET /settings/access-review` (`getAccessReview`, System Admin only): the active users with at least one action in a module. `GET /settings/view-log-settings` + `PUT /settings/view-log-settings` (`getViewLogSettings` / `setViewLogSettings`, System Admin only, reason, step-up, If-Match, audited `security_view_log_update`): which sensitive reads the who-viewed log records (staff, site, audit; empty by default). `GET /settings/view-log` (`getViewLog`, System Admin only): the recent `record_view` rows. View-as is a separate change with its own switch. No new table.
     - 0.15.871 (2026-11-29): performance of the 0593 site-complexity weighting (review item after the 0593 merge; migration 0871, mirror `db/sql/871_dscf_once.sql`). The per-site complexity coefficient map `_dscf` is built once per transaction and key instead of once per dash_core call (the weekly snapshot build rebuilt it per region), the `dashboard.site_complexity_weighting` setting is read once per call instead of per site row, and the applicability scan is one pass over task_instances. No endpoint, shape, permission or figure changes.
@@ -26356,6 +26357,28 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/milestone-flow:
+    get:
+      tags: [dashboard]
+      operationId: getMilestoneFlow
+      summary: Milestone counts of the weekly snapshots (0.15.9521)
+      description: |
+        0.15.9521 (migration 9521, mirror `db/sql/9521_dash_milestone_flow.sql`). Read only: counts the frozen milestone states of the saved weekly site snapshots, per snapshot date and milestone code,
+        for a burnup (`done` against `applicable`), a burndown (`applicable` minus `done`) and a cumulative flow (`done`, `ready`, `waiting`). `applicable` is the sites whose milestone is not `na`; `ready` is open with
+        the gate open, `waiting` is open with the gate closed. Snapshot dates of the last `weeks` ISO weeks up to today (Africa/Tripoli date), oldest first; sites that are cancelled are left out. Needs `dashboard.view`
+        (403 `module_forbidden`); the sites are those of the caller's sites regions. `available` is false (and `items` empty) when the caller has no sites region. 422 when `weeks` is outside 4 to 52.
+      x-db-path: dash_milestone_flow
+      parameters:
+      - {name: weeks, in: query, schema: {type: integer, minimum: 4, maximum: 52, default: 12}}
+      responses:
+        '200':
+          description: The counts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MilestoneFlow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /dashboard/on-air-board:
     get:
       tags: [dashboard]
@@ -41090,6 +41113,26 @@ components:
               opened: { type: integer, minimum: 0 }
               closed: { type: integer, minimum: 0 }
               open_end: { type: integer, minimum: 0 }
+    MilestoneFlow:
+      type: object
+      required: [available, weeks, items]
+      properties:
+        available: { type: boolean }
+        weeks: { type: integer }
+        as_of: { type: [string, 'null'], format: date }
+        items:
+          type: array
+          items:
+            type: object
+            required: [snapshot_date, code, applicable, done, ready, waiting]
+            properties:
+              snapshot_date: { type: string, format: date }
+              code: { type: string }
+              seq: { type: [integer, 'null'] }
+              applicable: { type: integer, minimum: 0 }
+              done: { type: integer, minimum: 0 }
+              ready: { type: integer, minimum: 0 }
+              waiting: { type: integer, minimum: 0 }
     SnapshotScheduleInput:
       type: object
       required: [weekday]

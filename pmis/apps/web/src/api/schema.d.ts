@@ -17143,6 +17143,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/dashboard/milestone-flow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Milestone counts of the weekly snapshots (0.15.9521)
+         * @description 0.15.9521 (migration 9521, mirror `db/sql/9521_dash_milestone_flow.sql`). Read only: counts the frozen milestone states of the saved weekly site snapshots, per snapshot date and milestone code,
+         *     for a burnup (`done` against `applicable`), a burndown (`applicable` minus `done`) and a cumulative flow (`done`, `ready`, `waiting`). `applicable` is the sites whose milestone is not `na`; `ready` is open with
+         *     the gate open, `waiting` is open with the gate closed. Snapshot dates of the last `weeks` ISO weeks up to today (Africa/Tripoli date), oldest first; sites that are cancelled are left out. Needs `dashboard.view`
+         *     (403 `module_forbidden`); the sites are those of the caller's sites regions. `available` is false (and `items` empty) when the caller has no sites region. 422 when `weeks` is outside 4 to 52.
+         */
+        get: operations["getMilestoneFlow"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/on-air-board": {
         parameters: {
             query?: never;
@@ -30686,6 +30709,22 @@ export interface components {
                 last_month: number;
                 streak_months: number;
                 best_streak_months: number;
+            }[];
+        };
+        MilestoneFlow: {
+            available: boolean;
+            weeks: number;
+            /** Format: date */
+            as_of?: string | null;
+            items: {
+                /** Format: date */
+                snapshot_date: string;
+                code: string;
+                seq?: number | null;
+                applicable: number;
+                done: number;
+                ready: number;
+                waiting: number;
             }[];
         };
         IssuesTrend: {
@@ -66368,6 +66407,31 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssuesTrend"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMilestoneFlow: {
+        parameters: {
+            query?: {
+                weeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The counts. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneFlow"];
                 };
             };
             401: components["responses"]["Unauthorized"];
