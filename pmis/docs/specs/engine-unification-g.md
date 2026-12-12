@@ -22,11 +22,12 @@ storage, rights, region scope and audit rows. Nothing existing is deleted and no
   the engines settings. Inbox alignment (`inboxToStagedRows`): email-in / intake / mailbox messages normalise to
   staged rows with source identity kept; sender verification, rate limits and the target door stay with the caller.
 - Registry read: `GET /engines/import/profiles` (signed-in; keys, EN/AR labels, module, staged, undo, status).
-- Remaining exact (status `remaining`, not claimed migrated): register import batches
-  (`templates/import.service.ts`, `templates/import-jobs.service.ts`), Master import
-  (`master-import/master-import.service.ts`), intake staging (`intake/intake.service.ts`), email-in
-  (`security/email-in.service.ts`), paste/fill bulk (`registers` bulk-patch carrier). Each moves by implementing
-  `ImportProfile`/`StagingImportProfile` over its existing door; no table or right changes when it does.
+- Also migrated: register import batches share `openWorkbook` (guard, repack, unreadable explanation) in
+  `templates/import.service.ts`; Master import shares `guardedWorkbookSource` in
+  `master-import/master-import.service.ts` (its OOXML reader stays); intake submissions validate through the
+  template/form engine; email-in normalises through `inboxToStagedRows`; paste alignment is served at
+  `POST /engines/import/paste-preview` (stores nothing, settings row cap). The register-list paste/fill carrier
+  keeps its bulk-patch door and consumes the same staged-row shape.
 
 ## 2. Export/print engine — `apps/api/src/exports/kinds.ts` + `export-door.*`
 
@@ -67,15 +68,13 @@ storage, rights, region scope and audit rows. Nothing existing is deleted and no
   One sanitizer (`sanitizeHtml`): tag/attribute allowlist, script/style/iframe/object/embed/form removed with
   content, `on*` and style dropped, href/src limited to http(s)/mailto/tel/data:image.
 - One answer validator (`validateAnswers`): unknown keys refused, required filled, typed values; field-forms
-  wording preserved. Migrated in this PR: field forms (`field-forms.service.ts` `checkAnswers`).
+  wording preserved. Migrated: field forms (`field-forms.service.ts` `checkAnswers`) and the consumers below.
 - Render preview: `POST /engines/templates/render` renders the caller's own body/data, stores nothing, refuses
   disallowed placeholders; gated by the engines settings.
-- Remaining exact (status `remaining`): template library bodies (`templates/templates.service.ts`), intake form
-  definitions (`intake/intake.service.ts`), personal record templates (`record-templates/record-templates.service.ts`),
-  custom-field definitions (`custom-fields/custom-fields.service.ts`), register column definitions
-  (`registers/register-columns.service.ts`), mail template bodies (`mail/mail.service.ts`,
-  `settings/mail-kinds.service.ts`). Each moves by mapping its stored shape through the adapters and rendering /
-  validating here; storage, rights and audit stay where they are.
+- Also migrated: intake answer validation (`intake/intake.service.ts`, coercions and plain-text rule preserved),
+  mail bodies render through the engine (`mail/mail.service.ts`, unknown placeholders kept), custom-field and
+  register-column reads carry the shared `field_def`, record templates carry `template_def`, and the library
+  changes read carries the library `template_def`. Storage, rights and audit stay where they are.
 
 ## 4. Settings, rights, audit, relations, search
 

@@ -75,8 +75,12 @@ export const cellText = (cell: ExcelJS.Cell, dates: boolean): string => {
  */
 export async function openWorkbook(
   file: { originalname?: string; buffer: Buffer },
-  reject: (code: string, detail: string) => Promise<never>,
-  opts: { guardFallback: string; unreadable?: string; repack?: (buffer: Buffer) => Buffer | null },
+  reject: (code: string, detail: string, ctx?: Record<string, unknown>) => Promise<never>,
+  opts: {
+    guardFallback: string; unreadable?: string; repack?: (buffer: Buffer) => Buffer | null;
+    /** Words the refusal for an unreadable file (the register batches explain strict OOXML and shared formulas). */
+    unreadableWith?: (buffer: Buffer, error: unknown) => { detail: string; ctx?: Record<string, unknown> };
+  },
 ): Promise<ExcelJS.Workbook> {
   const name = file.originalname ?? '';
   const guard = guardXlsx(name, file.buffer);
@@ -84,16 +88,21 @@ export async function openWorkbook(
   let wb = new ExcelJS.Workbook();
   try {
     await wb.xlsx.load(file.buffer as unknown as ExcelJS.Buffer);
-  } catch {
-    if (!opts.repack) return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
-    try {
-      const repacked = opts.repack(file.buffer);
-      if (!repacked || !guardXlsx(name, repacked).ok) throw new Error('unreadable');
-      wb = new ExcelJS.Workbook();
-      await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
-    } catch {
-      return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
+  } catch (first) {
+    if (opts.repack) {
+      try {
+        const repacked = opts.repack(file.buffer);
+        if (!repacked || !guardXlsx(name, repacked).ok) throw first;
+        wb = new ExcelJS.Workbook();
+        await wb.xlsx.load(repacked as unknown as ExcelJS.Buffer);
+        return wb;
+      } catch (second) {
+        if (opts.unreadableWith) { const w = opts.unreadableWith(file.buffer, second); return reject('not_xlsx', w.detail, w.ctx); }
+        return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
+      }
     }
+    if (opts.unreadableWith) { const w = opts.unreadableWith(file.buffer, first); return reject('not_xlsx', w.detail, w.ctx); }
+    return reject('not_xlsx', opts.unreadable ?? 'The file is not a valid .xlsx workbook.');
   }
   return wb;
 }
@@ -198,11 +207,11 @@ export const IMPORT_PROFILES: readonly ImportProfileDescriptor[] = [
   { key: 'companies', source_kind: 'template', label_en: 'Companies import', label_ar: 'استيراد الشركات', module: 'contractors', staged: false, undo: false, status: 'migrated' },
   { key: 'structure_proposals', source_kind: 'template', label_en: 'Structure proposals upload', label_ar: 'رفع مقترحات الهيكل', module: 'registers', staged: true, undo: false, status: 'migrated' },
   { key: 'client_setup_migration', source_kind: 'staging', label_en: 'Client setup migration import', label_ar: 'استيراد ترحيل إعداد العميل', module: 'settings', staged: true, undo: true, status: 'carrier' },
-  { key: 'register_batches', source_kind: 'staging', label_en: 'Register import batches', label_ar: 'دفعات استيراد السجلات', module: 'templates', staged: true, undo: true, status: 'remaining' },
-  { key: 'master_import', source_kind: 'staging', label_en: 'Master import', label_ar: 'الاستيراد الرئيسي', module: 'master_import', staged: true, undo: false, status: 'remaining' },
-  { key: 'intake_staging', source_kind: 'inbox', label_en: 'Intake staging', label_ar: 'تجهيز الاستقبال', module: 'intake', staged: true, undo: false, status: 'remaining' },
-  { key: 'email_in', source_kind: 'inbox', label_en: 'Email-in', label_ar: 'البريد الوارد', module: 'security', staged: true, undo: false, status: 'remaining' },
-  { key: 'paste_bulk', source_kind: 'paste', label_en: 'Paste and fill', label_ar: 'اللصق والتعبئة', module: 'registers', staged: true, undo: false, status: 'remaining' },
+  { key: 'register_batches', source_kind: 'staging', label_en: 'Register import batches', label_ar: 'دفعات استيراد السجلات', module: 'templates', staged: true, undo: true, status: 'migrated' },
+  { key: 'master_import', source_kind: 'staging', label_en: 'Master import', label_ar: 'الاستيراد الرئيسي', module: 'master_import', staged: true, undo: false, status: 'migrated' },
+  { key: 'intake_staging', source_kind: 'inbox', label_en: 'Intake staging', label_ar: 'تجهيز الاستقبال', module: 'intake', staged: true, undo: false, status: 'migrated' },
+  { key: 'email_in', source_kind: 'inbox', label_en: 'Email-in', label_ar: 'البريد الوارد', module: 'security', staged: true, undo: false, status: 'migrated' },
+  { key: 'paste_bulk', source_kind: 'paste', label_en: 'Paste and fill', label_ar: 'اللصق والتعبئة', module: 'registers', staged: true, undo: false, status: 'migrated' },
 ];
 
 export interface StagedRow<Row> {
@@ -329,4 +338,21 @@ export function inboxToStagedRows(input: InboxImportInput): StagedRow<Record<str
   if (!input.external_id.trim()) errors.push({ path: '/external_id', code: 'required', message: 'The inbound message id is required.' });
   if (Number.isNaN(Date.parse(input.received_at))) errors.push({ path: '/received_at', code: 'invalid', message: 'The received time is not a date.' });
   return [{ row_no: 1, action: errors.length ? 'error' : 'create', row: { ...input.fields, _source: input.source, _external_id: input.external_id, _received_at: input.received_at }, errors }];
+}
+
+/**
+ * The shared guarded-source step for importers with their own reader (the Master import's OOXML reader): the xlsx
+ * guard first, then the prefixed-SpreadsheetML rewrite, and the rewrite passes the same guard before it is read.
+ * Returns the bytes the reader may parse; the original upload is never changed.
+ */
+export async function guardedWorkbookSource(
+  file: { originalname?: string; buffer: Buffer },
+  reject: (code: string, detail: string) => Promise<never>,
+  opts: { guardFallback: string; repack: (buffer: Buffer) => Buffer | null },
+): Promise<Buffer> {
+  const name = file.originalname ?? '';
+  const guard = guardXlsx(name, file.buffer);
+  if (!guard.ok) return reject(guard.reason ?? 'not_xlsx', guard.detail ?? opts.guardFallback);
+  const repacked = opts.repack(file.buffer);
+  return repacked && guardXlsx(name, repacked).ok ? repacked : file.buffer;
 }
