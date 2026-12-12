@@ -158,6 +158,8 @@ import { ForecastMethodController } from './dashboard/forecast-method.controller
 import { ForecastMethodService } from './dashboard/forecast-method.service';
 import { ForecastWindowController } from './dashboard/forecast-window.controller';
 import { ForecastWindowService } from './dashboard/forecast-window.service';
+import { GuestAlertsStripController } from './dashboard/guest-alerts-strip.controller';
+import { GuestAlertsStripService } from './dashboard/guest-alerts-strip.service';
 import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
@@ -441,6 +443,7 @@ GuestAccessController,
       DashboardFlowController, DashboardFlowSettingsController,
       ProgressCurveController, // 0.15.1190 (own line)
       ForecastWindowController, // 0.15.431 (own line)
+      GuestAlertsStripController, // 0.15.1377 (own line)
       WarrantyDefaultMonthsController, // 0.15.1366 (own line)
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
@@ -528,6 +531,7 @@ GuestAccessService,
       DashboardFlowService,
       ProgressCurveService, // 0.15.1190 (own line)
       ForecastWindowService, // 0.15.431 (own line)
+      GuestAlertsStripService, // 0.15.1377 (own line)
       WarrantyDefaultMonthsService, // 0.15.1366 (own line)
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)

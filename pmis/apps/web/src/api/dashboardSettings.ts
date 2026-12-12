@@ -243,3 +243,26 @@ export const useProgressCurve = (enabled: boolean) =>
     enabled,
     queryFn: () => api.get<ProgressCurve>("/dashboard/progress-curve"),
   });
+
+/** 0.15.1377 (FINAL-D3, client view): show the expiry chips of the alerts strip on the client portal. Kept in the setting security.guest_alerts_strip. */
+export type GuestAlertsStrip = S["GuestAlertsStrip"];
+export const useGuestAlertsStrip = () =>
+  useQuery({
+    queryKey: ["guestAlertsStrip"],
+    queryFn: () => api.get<GuestAlertsStrip>("/settings/guest-access/alerts-strip"),
+  });
+export function useSetGuestAlertsStrip() {
+  const qc = useQueryClient();
+  return useMutation<
+    GuestAlertsStrip,
+    ApiError,
+    { version: number; body: { enabled: boolean; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/guest-access/alerts-strip", { version, body }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["guestAlertsStrip"] });
+      void qc.invalidateQueries({ queryKey: ["client-alerts-strip"] });
+    },
+  });
+}

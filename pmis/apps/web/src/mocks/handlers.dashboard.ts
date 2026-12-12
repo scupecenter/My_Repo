@@ -3,7 +3,7 @@ import { API_BASE } from '@/api/client';
 import type { DelayParty, DelayPeriod, ManualItem, ManualPlanPoint, PipelineVariant } from '@/api/dashboard';
 import { tripoliToday } from '@/lib/today';
 import { guard, problem } from './handlers';
-import { flowConfig, customWidgetItems } from './handlers.settings';
+import { flowConfig, customWidgetItems, guestAlertsStripOn } from './handlers.settings';
 import { buildDashboard, CENTRAL_ITEMS } from './dashboardData';
 import { db, viewer, type Db } from './db';
 import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './sites';
@@ -427,6 +427,11 @@ export const dashboardHandlers = [
       link_health: { links: 0, orphan_rows: 0 },
       team_certs: { expired: 0, soon: 2, lead_days: 30 },
     });
+  }),
+  http.get(`${B}/dashboard/client-alerts-strip`, () => {
+    const g = guard(); if (g) return g;
+    if (!guestAlertsStripOn()) return HttpResponse.json({ enabled: false, expiries: [] });
+    return HttpResponse.json({ enabled: true, expiries: [{ register_key: 'permits_hse', name_en: 'Permits and HSE', name_ar: null, field: 'valid_to', expired: 1, soon: 3, lead_days: 30 }] });
   }),
   http.get(`${B}/dashboard/sparklines`, () => {
     const g = guard(); if (g) return g;

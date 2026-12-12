@@ -5,6 +5,9 @@ import { useNavigate } from 'react-router-dom';
 import { api } from '@/api/client';
 import { useLogout } from '@/api/hooks';
 import type { CountedPage, Me, Region, SiteListItem } from '@/api/types';
+import type { components } from '@/api/schema';
+
+type ClientStrip = components['schemas']['ClientAlertsStrip'];
 
 /** The one assignment of a guest account (migration 0872): the role GUEST at level view with an end date. Staff never hold it (database guards), so its presence marks a guest. */
 export function guestAssignment(me: Me | undefined) {
@@ -33,6 +36,8 @@ export function Portal({ me }: { me: Me }) {
     queryFn: () => api.get<CountedPage<SiteListItem>>('/sites', { query: { limit: 6, ...(regionIds.length ? { region_id: regionIds } : {}) } }),
   });
   const registers = useQuery({ queryKey: ['portal-registers'], queryFn: () => api.get<{ items: RegisterListItem[] }>('/registers') });
+  // FINAL-D3 client view: the expiry chips, drawn only while the Settings option is on (the endpoint answers nothing otherwise)
+  const strip = useQuery({ queryKey: ['client-alerts-strip'], queryFn: () => api.get<ClientStrip>('/dashboard/client-alerts-strip') });
   const regionName = (id: number) => {
     const r = regions.data?.items.find((x) => Number(x.id) === id);
     return r ? (i18n.language === 'ar' ? (r.name_ar ?? r.name_en) : r.name_en) : String(id);
@@ -50,6 +55,19 @@ export function Portal({ me }: { me: Me }) {
       <p className="mb-2 text-sm text-mute">{t('portal.intro')}</p>
       {until && <p className="mb-2 text-sm" data-testid="portal-until">{t('portal.until', { date: dateFmt.format(until) })}</p>}
       <p className="mb-6 text-xs text-mute" data-testid="portal-readonly">{t('portal.readonly')}</p>
+
+      {strip.data?.enabled && strip.data.expiries.length > 0 && (
+        <section className="mb-4" data-testid="portal-alerts">
+          <h2 className="mb-1 text-sm font-semibold">{t('portal.alerts')}</h2>
+          <ul className="flex flex-wrap gap-2">
+            {strip.data.expiries.map((e) => (
+              <li key={e.register_key} className="rounded border border-line px-2 py-1 text-sm" data-testid={`portal-alert-${e.register_key}`}>
+                {t('portal.alerts_chip', { name: i18n.language === 'ar' ? (e.name_ar ?? e.name_en) : e.name_en, expired: e.expired, soon: e.soon, days: e.lead_days })}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="mb-4">
         <h2 className="mb-1 text-sm font-semibold">{t('portal.regions')}</h2>

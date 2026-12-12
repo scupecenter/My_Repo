@@ -304,6 +304,7 @@ info:
     - 0.15.1074 (2026-11-30): dashboard hub tiles (FINAL-D1; migration 1235, mirror `db/sql/1235_dash_hub_cards.sql`). Additive. The card `hub_cards` joins the card catalogue of Settings, Screens, Dashboard. No endpoint or schema change: the card reads the numbers of `GET /dashboard/ops`.
     - 0.15.1073 (2026-11-30): the dashboard shows a loading skeleton while the first answer arrives (FINAL-D5, part). Browser only; no path, schema or rule changes, the contract is unchanged.
     - 0.15.1291 (2026-11-30): the site map shows a message when no site can be drawn (SUP-15). Browser only; no path, schema or rule changes, the contract is unchanged.
+    - 0.15.1377 (2026-12-01): the client view may show the expiry chips of the alerts strip (FINAL-D3, owner decision 2026-12-01; migration 1377, mirror `db/sql/1377_guest_alerts_strip.sql`). Additive. Setting `security.guest_alerts_strip`, off by default. `GET` and `PUT /settings/guest-access/alerts-strip` (`getGuestAlertsStrip`, `setGuestAlertsStrip`, schema `GuestAlertsStrip`; System Admin or an `admin.settings` delegate, reason, If-Match, one audit row `guest_alerts_strip_update`). `GET /dashboard/client-alerts-strip` (`getClientAlertsStrip`, schema `ClientAlertsStrip`): `enabled` and the expiry chips only, by the caller's own regions; nothing while off. No change to roles, grants or the guest route list.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1371 (2026-12-01): the alerts strip (FINAL-D3) also shows on the Project Status manual items page. Web only: no path, no schema, no migration, read only.
     - 0.15.1366 (2026-12-01): the Settings table of default warranty months by contractor and scope (GR-4 follow-up, decision 4; migration 1366, mirror `db/sql/1366_warranty_default_months.sql`). New `GET/PUT /settings/warranty-default-months` and `GET /warranty-dlp/default-months`. Additive: empty by default, nothing is prefilled until an admin adds a row.
@@ -26754,6 +26755,67 @@ paths:
               schema: {$ref: '#/components/schemas/AlertsStrip'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/guest-access/alerts-strip:
+    get:
+      tags: [settings]
+      operationId: getGuestAlertsStrip
+      summary: Show the expiry chips on the client view, on or off (0.15.1377)
+      description: |
+        0.15.1377. The setting `security.guest_alerts_strip` (default off). When on, the client read-only portal draws the expiry chips of the alerts strip. System Admin or an `admin.settings` view delegate (403 `action_forbidden` otherwise). `version` is 0 until the first save (the ETag).
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GuestAlertsStrip'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setGuestAlertsStrip
+      summary: Save the client view alerts strip option (reason, If-Match, audited)
+      description: |
+        0.15.1377. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row `guest_alerts_strip_update` with before and after values and the reason. Nothing stored is rewritten.
+      x-db-path: admin_save_guest_alerts_strip
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/GuestAlertsStripInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GuestAlertsStrip'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /dashboard/client-alerts-strip:
+    get:
+      tags: [dashboard]
+      operationId: getClientAlertsStrip
+      summary: The expiry chips for the client view (0.15.1377)
+      description: |
+        0.15.1377. Derived and read only. While the setting `security.guest_alerts_strip` is off, `enabled` is false and `expiries` is empty. When on, `expiries` are the same chips as the dashboard alerts strip (setting `expiry.radar`), counted only in the registers and regions the caller may view. Never failed jobs, link health or team certificates. Needs a signed-in user; reachable by a guest account through the existing `/dashboard` read prefix. Not audited (a read).
+      responses:
+        '200':
+          description: The chips.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientAlertsStrip'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /dashboard/extras:
     get:
       tags: [dashboard]
@@ -41433,6 +41495,41 @@ components:
       additionalProperties: false
       properties:
         weeks: { type: integer, minimum: 2, maximum: 12, description: 'How many of the last real weeks the forecast averages the weekly gain over.' }
+    GuestAlertsStrip:
+      description: '0.15.1377. The setting security.guest_alerts_strip (default off).'
+      allOf:
+      - $ref: '#/components/schemas/GuestAlertsStripInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    GuestAlertsStripInput:
+      type: object
+      required: [enabled]
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean, description: 'Show the expiry chips on the client read-only portal.' }
+    ClientAlertsStrip:
+      type: object
+      description: '0.15.1377: the expiry chips for the client view; empty while the option is off.'
+      required: [enabled, expiries]
+      properties:
+        enabled: {type: boolean}
+        expiries:
+          type: array
+          items:
+            type: object
+            required: [register_key, name_en, name_ar, field, expired, soon, lead_days]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              field: {type: string}
+              expired: {type: integer}
+              soon: {type: integer}
+              lead_days: {type: integer}
     CurveSource:
       description: '0.15.1190. The setting dashboard.curve_source (default snapshots).'
       allOf:

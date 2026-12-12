@@ -17477,6 +17477,50 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/guest-access/alerts-strip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Show the expiry chips on the client view, on or off (0.15.1377)
+         * @description 0.15.1377. The setting `security.guest_alerts_strip` (default off). When on, the client read-only portal draws the expiry chips of the alerts strip. System Admin or an `admin.settings` view delegate (403 `action_forbidden` otherwise). `version` is 0 until the first save (the ETag).
+         */
+        get: operations["getGuestAlertsStrip"];
+        /**
+         * Save the client view alerts strip option (reason, If-Match, audited)
+         * @description 0.15.1377. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row `guest_alerts_strip_update` with before and after values and the reason. Nothing stored is rewritten.
+         */
+        put: operations["setGuestAlertsStrip"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/dashboard/client-alerts-strip": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The expiry chips for the client view (0.15.1377)
+         * @description 0.15.1377. Derived and read only. While the setting `security.guest_alerts_strip` is off, `enabled` is false and `expiries` is empty. When on, `expiries` are the same chips as the dashboard alerts strip (setting `expiry.radar`), counted only in the registers and regions the caller may view. Never failed jobs, link health or team certificates. Needs a signed-in user; reachable by a guest account through the existing `/dashboard` read prefix. Not audited (a read).
+         */
+        get: operations["getClientAlertsStrip"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/dashboard/extras": {
         parameters: {
             query?: never;
@@ -30993,6 +31037,30 @@ export interface components {
         ForecastWindowInput: {
             /** @description How many of the last real weeks the forecast averages the weekly gain over. */
             weeks: number;
+        };
+        /** @description 0.15.1377. The setting security.guest_alerts_strip (default off). */
+        GuestAlertsStrip: components["schemas"]["GuestAlertsStripInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        GuestAlertsStripInput: {
+            /** @description Show the expiry chips on the client read-only portal. */
+            enabled: boolean;
+        };
+        /** @description 0.15.1377: the expiry chips for the client view; empty while the option is off. */
+        ClientAlertsStrip: {
+            enabled: boolean;
+            expiries: {
+                register_key: string;
+                name_en: string;
+                name_ar: string | null;
+                field: string;
+                expired: number;
+                soon: number;
+                lead_days: number;
+            }[];
         };
         /** @description 0.15.1190. The setting dashboard.curve_source (default snapshots). */
         CurveSource: components["schemas"]["CurveSourceInput"] & {
@@ -66821,6 +66889,83 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertsStrip"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getGuestAlertsStrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestAlertsStrip"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setGuestAlertsStrip: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["GuestAlertsStripInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GuestAlertsStrip"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getClientAlertsStrip: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The chips. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ClientAlertsStrip"];
                 };
             };
             401: components["responses"]["Unauthorized"];
