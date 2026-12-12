@@ -1,0 +1,541 @@
+import { useState } from "react";
+import { RefreshCw } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { QueryFallback } from "@/components/States";
+import { fmtDateTime } from "@/lib/time";
+import {
+  useApprovePmoBaselineVersion,
+  useClosePmoFinancialPeriod,
+  useCreatePmoBaselineDraft,
+  useCreatePmoScenario,
+  useLinkPmoScenario,
+  useMatchPmoBaselineCosts,
+  useMatchPmoFinancialPeriod,
+  usePmoActualsSummary,
+  usePmoBaselineRollup,
+  usePmoBaselineStatus,
+  usePmoBaselineVersions,
+  usePmoEvmAvailability,
+  usePmoEvmStatus,
+  usePmoFinancialPeriods,
+  usePmoScenarios,
+  usePmoTaskProgress,
+  useSavePmoBaselineCost,
+  useSavePmoBaselineEntry,
+  useSavePmoFinancialPeriod,
+  useSavePmoPersonRate,
+  useSetPmoScenarioStatus,
+} from "@/api/pmoBaseline";
+
+const TONE: Record<string, string> = {
+  valid: "bg-okSoft text-okText",
+  approved: "bg-okSoft text-okText",
+  active: "bg-okSoft text-okText",
+  done: "bg-okSoft text-okText",
+  closed: "bg-card2 text-mute",
+  superseded: "bg-card2 text-mute",
+  archived: "bg-card2 text-mute",
+  unavailable: "bg-warnSoft text-warnText",
+  draft: "bg-warnSoft text-warnText",
+  open: "bg-warnSoft text-warnText",
+  unknown: "bg-card2 text-mute",
+};
+
+const inputCls = "w-full rounded-md border border-line bg-card px-2 py-1 text-sm";
+const labelCls = "block text-sm font-semibold";
+
+/** Read a form into an object of strings (unchecked boxes are absent). */
+function formValues(e: React.FormEvent<HTMLFormElement>) {
+  e.preventDefault();
+  const fd = new FormData(e.currentTarget);
+  const out: Record<string, string> = {};
+  for (const [k, v] of fd.entries()) out[k] = String(v);
+  return { values: out, form: e.currentTarget };
+}
+
+/**
+ * Settings > Data > Baseline and measurement (PMO bundle J-3, migrations 9680-9686). A System Admin
+ * page for one on-prem installation: the chosen baseline writer with a cut-off date (draft seeded
+ * from the latest approved version or from the proposal, approved with a cut-off, superseding the
+ * previous approved version), planned-cost saving and cost matching, earned value that is only
+ * declared valid with an approved baseline and a matching (otherwise 'unavailable' with reasons,
+ * never a misleading zero), financial periods separate from ERP, the timesheet actuals feed, and
+ * one shared scenario identity between funding scenarios and capacity/schedule simulation. Writes
+ * need a reason and are audited; approve, match-costs and period-close additionally need a fresh
+ * step-up (the API answers 401 step_up_required). Nothing here caps projects: the rollup takes any
+ * number of project ids.
+ */
+export function PmoBaselineSettings() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === "ar" ? "ar" : "en";
+  const q = usePmoBaselineStatus();
+  const versionsQ = usePmoBaselineVersions();
+  const periodsQ = usePmoFinancialPeriods();
+  const scenariosQ = usePmoScenarios();
+  const [siteId, setSiteId] = useState("");
+  const [matchDate, setMatchDate] = useState("");
+  const [matchCurrency, setMatchCurrency] = useState("LYD");
+  const [versionId, setVersionId] = useState("");
+  const [scenarioId, setScenarioId] = useState("");
+  const [periodId, setPeriodId] = useState("");
+  const evmQ = usePmoEvmStatus(siteId);
+  const availQ = usePmoEvmAvailability(siteId);
+  const progressQ = usePmoTaskProgress(siteId);
+  const actualsQ = usePmoActualsSummary(siteId);
+  const periodMatchQ = useMatchPmoFinancialPeriod(matchDate, matchCurrency);
+  const createDraft = useCreatePmoBaselineDraft();
+  const saveEntry = useSavePmoBaselineEntry(versionId);
+  const approve = useApprovePmoBaselineVersion(versionId);
+  const saveCost = useSavePmoBaselineCost(versionId);
+  const matchCosts = useMatchPmoBaselineCosts(versionId);
+  const savePeriod = useSavePmoFinancialPeriod();
+  const closePeriod = useClosePmoFinancialPeriod(periodId);
+  const saveRate = useSavePmoPersonRate();
+  const createScenario = useCreatePmoScenario();
+  const linkScenario = useLinkPmoScenario(scenarioId);
+  const setScenarioStatus = useSetPmoScenarioStatus(scenarioId);
+  const rollup = usePmoBaselineRollup();
+
+  if (!q.data) return <QueryFallback queries={[q]} testid="pmo-baseline-loading" />;
+  const s = q.data;
+  const refresh = () => {
+    void q.refetch();
+    void versionsQ.refetch();
+    void periodsQ.refetch();
+    void scenariosQ.refetch();
+    if (siteId) {
+      void evmQ.refetch();
+      void availQ.refetch();
+      void progressQ.refetch();
+      void actualsQ.refetch();
+    }
+  };
+  const chip = (value: string) => (
+    <span className={`chip ${TONE[value] ?? "bg-card2 text-mute"}`}>{t(`pmoBaseline.st_${value}`, value)}</span>
+  );
+  const reasonField = (name = "reason") => (
+    <label className={labelCls}>
+      {t("pmoBaseline.reason")}
+      <input name={name} required minLength={3} maxLength={500} className={inputCls} placeholder={t("pmoBaseline.reason_ph")} />
+    </label>
+  );
+  const money = (v: number | null) => (v === null ? "—" : v.toLocaleString(lang === "ar" ? "ar" : "en"));
+
+  return (
+    <section className="card space-y-4 p-4" data-testid="page-pmo-baseline">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-bold">{t("pmoBaseline.title")}</h2>
+          <p className="text-sm text-mute">{t("pmoBaseline.note")}</p>
+        </div>
+        <button type="button" className="btn gap-1" data-testid="pmo-refresh" aria-label={t("pmoBaseline.refresh")} onClick={refresh}>
+          <RefreshCw size={15} aria-hidden />
+          {t("pmoBaseline.refresh")}
+        </button>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-counters">
+        <h3 className="font-semibold">{t("pmoBaseline.counters_title")}</h3>
+        <p className="text-sm">
+          {t("pmoBaseline.versions")}: {s.counters.versions.total} · {t("pmoBaseline.sites_with_baseline")}: {s.counters.sites_with_approved_baseline} ·{" "}
+          {t("pmoBaseline.cost_matches")}: {s.counters.cost_matches} · {t("pmoBaseline.periods_open")}: {s.counters.periods.open} ·{" "}
+          {t("pmoBaseline.scenarios_total")}: {s.counters.scenarios.total} · {t("pmoBaseline.person_rates")}: {s.counters.person_rates}
+        </p>
+        <p className="text-sm text-mute">{s.can_write ? t("pmoBaseline.can_write") : t("pmoBaseline.read_only")}</p>
+        <p className="text-sm text-mute">{t("pmoBaseline.settings_note")}</p>
+        <ul className="space-y-1 text-sm">
+          {s.pmo_baseline_settings.items.map((it) => (
+            <li key={it.key} data-testid={`pmo-setting-${it.key}`}>
+              <span className="font-mono text-xs" dir="ltr">{it.key}</span> = {String(it.value)}
+              {it.description && <span className="text-mute"> · {it.description}</span>}
+            </li>
+          ))}
+        </ul>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-versions">
+        <h3 className="font-semibold">{t("pmoBaseline.versions_title")}</h3>
+        {versionsQ.data && versionsQ.data.versions.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {versionsQ.data.versions.map((v) => (
+              <li key={v.id} className="flex flex-wrap items-center gap-2" data-testid={`pmo-version-${v.id}`}>
+                <span className="font-mono text-xs" dir="ltr">v{v.version}</span>
+                <span className="font-semibold">{v.label}</span>
+                {chip(v.status)}
+                {v.cut_off_date && <span>{t("pmoBaseline.cut_off")}: {v.cut_off_date}</span>}
+                {v.approved_at && <span>{fmtDateTime(v.approved_at, lang)}</span>}
+                <button type="button" className="btn px-2 py-1 text-xs" onClick={() => setVersionId(v.id)}>{t("pmoBaseline.select")}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            createDraft.mutate(
+              {
+                label: values.label,
+                reason: values.reason,
+                cut_off_date: values.cut_off_date || null,
+                project_id: values.project_id || null,
+                seed: values.seed === "proposal" ? "proposal" : "latest_approved",
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.label")}<input name="label" required maxLength={200} className={inputCls} placeholder={t("pmoBaseline.label_ph")} /></label>
+          <label className={labelCls}>{t("pmoBaseline.cut_off")}<input name="cut_off_date" type="date" className={inputCls} /></label>
+          <label className={labelCls}>{t("pmoBaseline.project_id")}<input name="project_id" className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("pmoBaseline.seed")}
+            <select name="seed" className={inputCls} defaultValue="latest_approved">
+              <option value="latest_approved">{t("pmoBaseline.seed_latest")}</option>
+              <option value="proposal">{t("pmoBaseline.seed_proposal")}</option>
+            </select>
+          </label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-create-draft">{t("pmoBaseline.create_draft")}</button>
+        </form>
+        <label className={labelCls}>{t("pmoBaseline.version_id")}
+          <input value={versionId} onChange={(e) => setVersionId(e.target.value)} className={inputCls} dir="ltr" />
+        </label>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            saveEntry.mutate(
+              {
+                site_id: values.site_id,
+                milestone_code: values.milestone_code as "MS1" | "MS2" | "MS3" | "MS4" | "MS5" | "MS6" | "MS7" | "MS8" | "MS9" | "MS10",
+                baseline_date: values.baseline_date || null,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.site_id")}<input name="site_id" required className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("pmoBaseline.milestone")}
+            <select name="milestone_code" className={inputCls} defaultValue="MS1">
+              {["MS1", "MS2", "MS3", "MS4", "MS5", "MS6", "MS7", "MS8", "MS9", "MS10"].map((m) => (
+                <option key={m} value={m}>{m}</option>
+              ))}
+            </select>
+          </label>
+          <label className={labelCls}>{t("pmoBaseline.baseline_date")}<input name="baseline_date" type="date" className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-save-entry">{t("pmoBaseline.save_entry")}</button>
+        </form>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            approve.mutate(
+              { reason: values.reason, cut_off_date: values.cut_off_date || null },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.cut_off")}<input name="cut_off_date" type="date" className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-approve">{t("pmoBaseline.approve")}</button>
+        </form>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            saveCost.mutate(
+              {
+                site_id: values.site_id,
+                currency: values.currency,
+                planned_cost: Number(values.planned_cost),
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.site_id")}<input name="site_id" required className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("pmoBaseline.currency")}<input name="currency" required maxLength={3} defaultValue="LYD" className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("pmoBaseline.planned_cost")}<input name="planned_cost" type="number" min={0} step="0.01" required className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-save-cost">{t("pmoBaseline.save_cost")}</button>
+        </form>
+        <form
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            matchCosts.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
+          }}
+        >
+          <div className="grid gap-2 sm:grid-cols-2">
+            {reasonField()}
+            <button type="submit" className="btn self-end" data-testid="pmo-match">{t("pmoBaseline.match_costs")}</button>
+          </div>
+        </form>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-evm">
+        <h3 className="font-semibold">{t("pmoBaseline.evm_title")}</h3>
+        <label className={labelCls}>{t("pmoBaseline.site_id")}
+          <input value={siteId} onChange={(e) => setSiteId(e.target.value)} className={inputCls} dir="ltr" placeholder={t("pmoBaseline.site_id_ph")} />
+        </label>
+        {evmQ.data && (
+          <div className="space-y-1 text-sm" data-testid="pmo-evm-status">
+            <p>{t("pmoBaseline.evm_status")}: {chip(evmQ.data.status)}</p>
+            {evmQ.data.reasons.length > 0 && <p>{t("pmoBaseline.reasons")}: {evmQ.data.reasons.join(", ")}</p>}
+            <p>
+              {t("pmoBaseline.planned")}: {money(evmQ.data.planned)} · {t("pmoBaseline.earned")}: {money(evmQ.data.earned)} ·{" "}
+              {t("pmoBaseline.actual")}: {money(evmQ.data.actual)} · {t("pmoBaseline.progress")}: {evmQ.data.progress_pct ?? "—"}%
+            </p>
+            <p>
+              CPI: {evmQ.data.cpi ?? "—"} · SPI: {evmQ.data.spi ?? "—"} · EAC: {money(evmQ.data.eac)} · VAC: {money(evmQ.data.vac)} ·{" "}
+              {t("pmoBaseline.as_of")}: {evmQ.data.as_of}
+            </p>
+          </div>
+        )}
+        {availQ.data && (
+          <p className="text-sm" data-testid="pmo-evm-availability">
+            {t("pmoBaseline.availability_title")}: {availQ.data.available ? t("pmoBaseline.st_valid") : t("pmoBaseline.st_unavailable")}
+            {availQ.data.reasons.length > 0 && <> · {availQ.data.reasons.join(", ")}</>}
+          </p>
+        )}
+        {progressQ.data && (
+          <p className="text-sm" data-testid="pmo-progress">
+            {t("pmoBaseline.progress_title")}: {progressQ.data.progress_pct ?? "—"}% · {t("pmoBaseline.tasks_total")}: {progressQ.data.total} ·{" "}
+            {t("pmoBaseline.tasks_done")}: {progressQ.data.done}
+          </p>
+        )}
+        {actualsQ.data && (
+          <div className="space-y-1 text-sm" data-testid="pmo-actuals">
+            <p>
+              {t("pmoBaseline.actuals_title")}: {t("pmoBaseline.hours_total")}: {actualsQ.data.hours_total} ·{" "}
+              {t("pmoBaseline.hours_without_rate")}: {actualsQ.data.hours_without_rate} ·{" "}
+              {t("pmoBaseline.cost_available")}: {actualsQ.data.cost_available ? t("pmoBaseline.yes") : t("pmoBaseline.no")}
+            </p>
+            <p>
+              {actualsQ.data.labour_by_currency.map((l) => `${l.currency}: ${l.hours}h / ${money(l.cost)}`).join(" · ")}
+            </p>
+          </div>
+        )}
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-periods">
+        <h3 className="font-semibold">{t("pmoBaseline.periods_title")}</h3>
+        {periodsQ.data && periodsQ.data.periods.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {periodsQ.data.periods.map((p) => (
+              <li key={p.id} className="flex flex-wrap items-center gap-2" data-testid={`pmo-period-${p.id}`}>
+                <span className="font-mono text-xs" dir="ltr">{p.code}</span>
+                <span className="font-semibold">{p.label}</span>
+                {chip(p.status)}
+                <span>{p.start_date} → {p.end_date} · {p.currency}</span>
+                <button type="button" className="btn px-2 py-1 text-xs" onClick={() => setPeriodId(p.id)}>{t("pmoBaseline.select")}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            savePeriod.mutate(
+              {
+                code: values.code,
+                label: values.label,
+                start_date: values.start_date,
+                end_date: values.end_date,
+                currency: values.currency,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.code")}<input name="code" required maxLength={40} className={inputCls} dir="ltr" placeholder={t("pmoBaseline.code_ph")} /></label>
+          <label className={labelCls}>{t("pmoBaseline.label")}<input name="label" required maxLength={200} className={inputCls} /></label>
+          <label className={labelCls}>{t("pmoBaseline.start_date")}<input name="start_date" type="date" required className={inputCls} /></label>
+          <label className={labelCls}>{t("pmoBaseline.end_date")}<input name="end_date" type="date" required className={inputCls} /></label>
+          <label className={labelCls}>{t("pmoBaseline.currency")}<input name="currency" required maxLength={3} defaultValue="LYD" className={inputCls} dir="ltr" /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-create-period">{t("pmoBaseline.create_period")}</button>
+        </form>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            closePeriod.mutate({ reason: values.reason }, { onSuccess: () => form.reset() });
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.period_id")}
+            <input value={periodId} onChange={(e) => setPeriodId(e.target.value)} className={inputCls} dir="ltr" />
+          </label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-close-period">{t("pmoBaseline.close_period")}</button>
+        </form>
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className={labelCls}>{t("pmoBaseline.match_date")}<input type="date" value={matchDate} onChange={(e) => setMatchDate(e.target.value)} className={inputCls} /></label>
+          <label className={labelCls}>{t("pmoBaseline.currency")}<input value={matchCurrency} onChange={(e) => setMatchCurrency(e.target.value)} maxLength={3} className={inputCls} dir="ltr" /></label>
+        </div>
+        {periodMatchQ.data && (
+          <p className="text-sm" data-testid="pmo-period-match">
+            {periodMatchQ.data.period ? `${t("pmoBaseline.matched_period")}: ${periodMatchQ.data.period.code}` : t("pmoBaseline.no_period")}
+          </p>
+        )}
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-rates">
+        <h3 className="font-semibold">{t("pmoBaseline.rates_title")}</h3>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            saveRate.mutate(
+              {
+                person_id: values.person_id,
+                hourly_rate: Number(values.hourly_rate),
+                currency: values.currency,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.person_id")}<input name="person_id" required className={inputCls} dir="ltr" /></label>
+          <label className={labelCls}>{t("pmoBaseline.hourly_rate")}<input name="hourly_rate" type="number" min={0} max={100000} step="0.01" required className={inputCls} /></label>
+          <label className={labelCls}>{t("pmoBaseline.currency")}<input name="currency" required maxLength={3} defaultValue="LYD" className={inputCls} dir="ltr" /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-save-rate">{t("pmoBaseline.save_rate")}</button>
+        </form>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-scenarios">
+        <h3 className="font-semibold">{t("pmoBaseline.scenarios_title")}</h3>
+        {scenariosQ.data && scenariosQ.data.scenarios.length > 0 && (
+          <ul className="space-y-1 text-sm">
+            {scenariosQ.data.scenarios.map((sc) => (
+              <li key={sc.id} className="flex flex-wrap items-center gap-2" data-testid={`pmo-scenario-${sc.id}`}>
+                <span className="font-mono text-xs" dir="ltr">{sc.code}</span>
+                <span className="font-semibold">{sc.label}</span>
+                {chip(sc.status)}
+                <span>{t(`pmoBaseline.kind_${sc.kind}`)}</span>
+                <span>{t("pmoBaseline.refs")}: {sc.refs.length}</span>
+                <button type="button" className="btn px-2 py-1 text-xs" onClick={() => setScenarioId(sc.id)}>{t("pmoBaseline.select")}</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            createScenario.mutate(
+              {
+                code: values.code,
+                kind: values.kind as "funding" | "capacity" | "schedule" | "combined" | "monte_carlo",
+                label: values.label,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.code")}<input name="code" required maxLength={40} className={inputCls} dir="ltr" placeholder={t("pmoBaseline.code_ph")} /></label>
+          <label className={labelCls}>{t("pmoBaseline.kind")}
+            <select name="kind" className={inputCls} defaultValue="combined">
+              {(["funding", "capacity", "schedule", "combined", "monte_carlo"] as const).map((k) => (
+                <option key={k} value={k}>{t(`pmoBaseline.kind_${k}`)}</option>
+              ))}
+            </select>
+          </label>
+          <label className={labelCls}>{t("pmoBaseline.label")}<input name="label" required maxLength={200} className={inputCls} /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-create-scenario">{t("pmoBaseline.create_scenario")}</button>
+        </form>
+        <label className={labelCls}>{t("pmoBaseline.scenario_id")}
+          <input value={scenarioId} onChange={(e) => setScenarioId(e.target.value)} className={inputCls} dir="ltr" />
+        </label>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            linkScenario.mutate(
+              {
+                source_kind: values.source_kind as "funding" | "capacity" | "schedule" | "simulation" | "monte_carlo" | "portfolio" | "roadmap",
+                source_id: values.source_id,
+                reason: values.reason,
+              },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.source_kind")}
+            <select name="source_kind" className={inputCls} defaultValue="funding">
+              {(["funding", "capacity", "schedule", "simulation", "monte_carlo", "portfolio", "roadmap"] as const).map((k) => (
+                <option key={k} value={k}>{t(`pmoBaseline.source_${k}`)}</option>
+              ))}
+            </select>
+          </label>
+          <label className={labelCls}>{t("pmoBaseline.source_id")}<input name="source_id" required maxLength={200} className={inputCls} dir="ltr" /></label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-link-scenario">{t("pmoBaseline.link")}</button>
+        </form>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            setScenarioStatus.mutate(
+              { status: values.status as "draft" | "active" | "archived", reason: values.reason },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.status")}
+            <select name="status" className={inputCls} defaultValue="active">
+              <option value="active">{t("pmoBaseline.st_active")}</option>
+              <option value="archived">{t("pmoBaseline.st_archived")}</option>
+            </select>
+          </label>
+          {reasonField()}
+          <button type="submit" className="btn self-end" data-testid="pmo-set-scenario-status">{t("pmoBaseline.set_status")}</button>
+        </form>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="pmo-rollup">
+        <h3 className="font-semibold">{t("pmoBaseline.rollup_title")}</h3>
+        <p className="text-sm text-mute">{t("pmoBaseline.rollup_note")}</p>
+        <form
+          className="grid gap-2 sm:grid-cols-2"
+          onSubmit={(e) => {
+            const { values, form } = formValues(e);
+            const ids = values.project_ids.split(",").map((x) => x.trim()).filter(Boolean);
+            rollup.mutate(
+              { project_ids: ids.length > 0 ? ids : null },
+              { onSuccess: () => form.reset() },
+            );
+          }}
+        >
+          <label className={labelCls}>{t("pmoBaseline.project_ids")}<input name="project_ids" className={inputCls} dir="ltr" placeholder={t("pmoBaseline.project_ids_ph")} /></label>
+          <button type="submit" className="btn self-end" data-testid="pmo-rollup">{t("pmoBaseline.rollup")}</button>
+        </form>
+        {rollup.data && (
+          <div className="space-y-1 text-sm" data-testid="pmo-rollup-result">
+            <p>{rollup.data.j1_pending ? t("pmoBaseline.j1_pending") : t("pmoBaseline.j1_ready")}</p>
+            <ul className="space-y-1">
+              {rollup.data.projects.map((p) => (
+                <li key={p.project_id ?? "null"}>
+                  {p.project_id ?? "—"} · {t("pmoBaseline.versions")}: {p.versions} · {t("pmoBaseline.sites")}: {p.sites} ·{" "}
+                  {t("pmoBaseline.evm_valid")}: {p.evm_valid} · {t("pmoBaseline.evm_unavailable")}: {p.evm_unavailable}
+                </li>
+              ))}
+            </ul>
+            <p>
+              {t("pmoBaseline.totals")}: {t("pmoBaseline.sites")}: {rollup.data.totals.sites} ·{" "}
+              {t("pmoBaseline.evm_valid")}: {rollup.data.totals.evm_valid} · {t("pmoBaseline.evm_unavailable")}: {rollup.data.totals.evm_unavailable}
+            </p>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

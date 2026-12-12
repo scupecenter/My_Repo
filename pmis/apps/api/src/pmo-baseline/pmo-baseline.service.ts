@@ -1,0 +1,345 @@
+import { Injectable } from "@nestjs/common";
+import { z } from "zod";
+import { Prisma } from "../generated/prisma/client";
+import { AccessService } from "../access/access.service";
+import { StepUpService } from "../auth/step-up.service";
+import type { AuthContext } from "../auth/auth.types";
+import { mapDbError } from "../common/db-errors";
+import { parse } from "../common/zod";
+import { problems } from "../common/problem";
+import { DbService } from "../db/db.service";
+import {
+  actualsSummarySchema,
+  approveSchema,
+  baselineVersionSchema,
+  baselineVersionsResponseSchema,
+  closeSchema,
+  costSaveSchema,
+  countersSchema,
+  createDraftSchema,
+  entrySaveSchema,
+  evmAvailabilitySchema,
+  evmStatusSchema,
+  financialPeriodMatchSchema,
+  financialPeriodsResponseSchema,
+  financialPeriodSchema,
+  matchSchema,
+  periodMatchQuerySchema,
+  periodSaveSchema,
+  personRateSchema,
+  pmoBaselineStatusSchema,
+  rateSaveSchema,
+  rollupResponseSchema,
+  rollupSchema,
+  scenarioCreateSchema,
+  scenarioLinkSchema,
+  scenariosResponseSchema,
+  scenarioSchema,
+  scenarioStatusSchema,
+  taskProgressSchema,
+} from "./pmo-baseline.schema";
+
+const uuidSchema = z.string().uuid();
+
+/**
+ * PMO bundle J-3 (migrations 9680-9686): the baseline and measurement API. One thin service over
+ * the guarded database writers: the chosen baseline writer with a cut-off date, planned costs and
+ * cost matching, earned value behind its validity gate, financial periods, the "unavailable"
+ * state, the timesheet actuals feed, the shared scenario identity, settings and counters. Reads of
+ * the Settings page need admin.settings view; the per-site reads (earned value, progress, actuals)
+ * need sites view in the site's region, and the database re-checks the region. Writes are gated
+ * inside the database functions (System Admin, reason, audited); approve, cost matching and period
+ * close additionally require a fresh step-up. Earned value is never a misleading zero: when its
+ * inputs are missing the status is 'unavailable' with reasons. Nothing here activates JOBS, SMTP
+ * or VAPID, and nothing here caps projects: the rollup takes any number of project ids.
+ */
+@Injectable()
+export class PmoBaselineService {
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+    private readonly stepUp: StepUpService,
+  ) {}
+
+  private async call(sql: Prisma.Sql): Promise<unknown> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
+      return rows[0]?.j ?? null;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  private async adminRead() {
+    await this.access.requireAdmin("admin.settings", "view");
+  }
+
+  private async siteRead(siteId: string) {
+    const regs = await this.access.regions("sites", "view");
+    if (regs !== null && regs.length === 0) {
+      throw problems.notFound("The site does not exist or is not visible to you.");
+    }
+    return regs;
+  }
+
+  /** GET /pmo-baseline/status */
+  async status() {
+    await this.adminRead();
+    const counters = parse(
+      countersSchema,
+      await this.call(Prisma.sql`SELECT pmo_baseline_counters() AS j`),
+    );
+    const settings = (await this.call(
+      Prisma.sql`SELECT system_values_json('pmo_baseline') AS j`,
+    )) as { version: number; items: { key: string; value: unknown }[] };
+    const versions = parse(
+      baselineVersionsResponseSchema,
+      await this.call(Prisma.sql`SELECT baseline_versions_json() AS j`),
+    );
+    return parse(pmoBaselineStatusSchema, {
+      counters,
+      pmo_baseline_settings: { version: settings.version, items: settings.items },
+      can_write: versions.can_write,
+    });
+  }
+
+  /** GET /pmo-baseline/versions */
+  async versions() {
+    await this.adminRead();
+    return parse(
+      baselineVersionsResponseSchema,
+      await this.call(Prisma.sql`SELECT baseline_versions_json() AS j`),
+    );
+  }
+
+  /** GET /pmo-baseline/versions/:id */
+  async version(rawId: string) {
+    await this.adminRead();
+    const id = parse(uuidSchema, rawId);
+    return parse(
+      baselineVersionSchema,
+      await this.call(Prisma.sql`SELECT baseline_version_json(${id}::uuid) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/versions/draft */
+  async createDraft(raw: unknown) {
+    const b = parse(createDraftSchema, raw);
+    return parse(
+      baselineVersionSchema,
+      await this.call(Prisma.sql`SELECT baseline_create_draft(${b.label}::text, ${b.reason}::text,
+        ${b.cut_off_date ?? null}::date, ${b.project_id ?? null}::uuid, ${b.seed ?? "latest_approved"}::text) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/versions/:id/entries */
+  async saveEntry(rawId: string, raw: unknown) {
+    const id = parse(uuidSchema, rawId);
+    const b = parse(entrySaveSchema, raw);
+    return parse(
+      baselineVersionSchema,
+      await this.call(Prisma.sql`SELECT baseline_entry_save(${id}::uuid, ${b.site_id}::uuid,
+        ${b.milestone_code}::text, ${b.baseline_date ?? null}::date, ${b.reason}::text) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/versions/:id/approve (step-up) */
+  async approve(auth: AuthContext, rawId: string, raw: unknown) {
+    await this.stepUp.require(auth);
+    const id = parse(uuidSchema, rawId);
+    const b = parse(approveSchema, raw);
+    return parse(
+      baselineVersionSchema,
+      await this.call(Prisma.sql`SELECT baseline_version_approve(${id}::uuid, ${b.reason}::text,
+        ${b.cut_off_date ?? null}::date) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/versions/:id/costs */
+  async saveCost(rawId: string, raw: unknown) {
+    const id = parse(uuidSchema, rawId);
+    const b = parse(costSaveSchema, raw);
+    return parse(
+      baselineVersionSchema,
+      await this.call(Prisma.sql`SELECT baseline_cost_save(${id}::uuid, ${b.site_id}::uuid,
+        ${b.currency}::text, ${b.planned_cost}::numeric, ${b.reason}::text) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/versions/:id/match-costs (step-up) */
+  async matchCosts(auth: AuthContext, rawId: string, raw: unknown) {
+    await this.stepUp.require(auth);
+    const id = parse(uuidSchema, rawId);
+    const b = parse(matchSchema, raw);
+    return (await this.call(
+      Prisma.sql`SELECT pmo_baseline_cost_match(${id}::uuid, ${b.reason}::text) AS j`,
+    )) as { version_id: string; cut_off_date: string | null; matched: number };
+  }
+
+  /** GET /pmo-baseline/evm/:site_id */
+  async evm(rawId: string) {
+    await this.siteRead(rawId);
+    const id = parse(uuidSchema, rawId);
+    return parse(
+      evmStatusSchema,
+      await this.call(Prisma.sql`SELECT pmo_evm_status(${id}::uuid) AS j`),
+    );
+  }
+
+  /** GET /pmo-baseline/evm/:site_id/availability */
+  async evmAvailability(rawId: string) {
+    await this.siteRead(rawId);
+    const id = parse(uuidSchema, rawId);
+    return parse(
+      evmAvailabilitySchema,
+      await this.call(Prisma.sql`SELECT pmo_evm_availability(${id}::uuid) AS j`),
+    );
+  }
+
+  /** GET /pmo-baseline/progress/:site_id */
+  async taskProgress(rawId: string) {
+    await this.siteRead(rawId);
+    const id = parse(uuidSchema, rawId);
+    return parse(
+      taskProgressSchema,
+      await this.call(Prisma.sql`SELECT pmo_task_progress(${id}::uuid) AS j`),
+    );
+  }
+
+  /** GET /pmo-baseline/actuals/:site_id */
+  async actuals(rawId: string) {
+    await this.siteRead(rawId);
+    const id = parse(uuidSchema, rawId);
+    return parse(
+      actualsSummarySchema,
+      await this.call(Prisma.sql`SELECT pmo_actuals_summary(${id}::uuid) AS j`),
+    );
+  }
+
+  /** GET /pmo-baseline/periods */
+  async periods() {
+    await this.adminRead();
+    return parse(
+      financialPeriodsResponseSchema,
+      await this.call(Prisma.sql`SELECT pmo_financial_periods_json() AS j`),
+    );
+  }
+
+  /** GET /pmo-baseline/periods/match?date=&currency= */
+  async matchPeriod(query: Record<string, unknown>) {
+    await this.adminRead();
+    const q = parse(periodMatchQuerySchema, query);
+    const id = (await this.call(
+      Prisma.sql`SELECT pmo_financial_period_match(${q.date}::date, ${q.currency}::text) AS j`,
+    )) as string | null;
+    if (!id) return parse(financialPeriodMatchSchema, { period: null });
+    return parse(
+      financialPeriodMatchSchema,
+      await this.call(Prisma.sql`SELECT pmo_financial_period_json(${id}::uuid) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/periods */
+  async savePeriod(raw: unknown) {
+    const b = parse(periodSaveSchema, raw);
+    return parse(
+      financialPeriodSchema,
+      await this.call(Prisma.sql`SELECT pmo_financial_period_save(${b.code}::text,
+      ${b.label}::text, ${b.start_date}::date, ${b.end_date}::date, ${b.currency}::text, ${b.reason}::text) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/periods/:id/close (step-up) */
+  async closePeriod(auth: AuthContext, rawId: string, raw: unknown) {
+    await this.stepUp.require(auth);
+    const id = parse(uuidSchema, rawId);
+    const b = parse(closeSchema, raw);
+    return (await this.call(
+      Prisma.sql`SELECT pmo_financial_period_close(${id}::uuid, ${b.reason}::text) AS j`,
+    )) as { id: string; code: string; status: string };
+  }
+
+  /** POST /pmo-baseline/person-rates */
+  async savePersonRate(raw: unknown) {
+    const b = parse(rateSaveSchema, raw);
+    return parse(
+      personRateSchema,
+      await this.call(Prisma.sql`SELECT pmo_person_rate_save(${b.person_id}::uuid,
+        ${b.hourly_rate}::numeric, ${b.currency}::text, ${b.reason}::text) AS j`),
+    );
+  }
+
+  /** GET /pmo-baseline/scenarios */
+  async scenarios() {
+    await this.adminRead();
+    return parse(
+      scenariosResponseSchema,
+      await this.call(Prisma.sql`SELECT pmo_scenarios_json() AS j`),
+    );
+  }
+
+  /** GET /pmo-baseline/scenarios/:id */
+  async scenario(rawId: string) {
+    await this.adminRead();
+    const id = parse(uuidSchema, rawId);
+    return parse(
+      scenarioSchema,
+      await this.call(Prisma.sql`SELECT pmo_scenario_json(${id}::uuid) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/scenarios */
+  async createScenario(raw: unknown) {
+    const b = parse(scenarioCreateSchema, raw);
+    return parse(
+      scenarioSchema,
+      await this.call(Prisma.sql`SELECT pmo_scenario_create(${b.code}::text, ${b.kind}::text,
+        ${b.label}::text, ${b.reason}::text) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/scenarios/:id/links */
+  async linkScenario(rawId: string, raw: unknown) {
+    const id = parse(uuidSchema, rawId);
+    const b = parse(scenarioLinkSchema, raw);
+    return parse(
+      scenarioSchema,
+      await this.call(Prisma.sql`SELECT pmo_scenario_link(${id}::uuid, ${b.source_kind}::text,
+        ${b.source_id}::text, ${b.reason}::text) AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/scenarios/:id/status */
+  async setScenarioStatus(rawId: string, raw: unknown) {
+    const id = parse(uuidSchema, rawId);
+    const b = parse(scenarioStatusSchema, raw);
+    return parse(
+      scenarioSchema,
+      await this.call(Prisma.sql`SELECT pmo_scenario_set_status(${id}::uuid, ${b.status}::text, ${b.reason}::text) AS j`),
+    );
+  }
+
+  /** GET /pmo-baseline/counters */
+  async counters() {
+    await this.adminRead();
+    return parse(
+      countersSchema,
+      await this.call(Prisma.sql`SELECT pmo_baseline_counters() AS j`),
+    );
+  }
+
+  /** POST /pmo-baseline/rollup */
+  async rollup(raw: unknown) {
+    await this.adminRead();
+    const b = parse(rollupSchema, raw);
+    return parse(
+      rollupResponseSchema,
+      await this.call(
+        Prisma.sql`SELECT pmo_baseline_rollup(${b.project_ids}::uuid[]) AS j`,
+      ),
+    );
+  }
+}
+

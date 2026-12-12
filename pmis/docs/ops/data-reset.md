@@ -463,6 +463,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
 | inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| pmo_financial_periods | KEEP | The financial periods (close freezes, never deletes). |
+| pmo_person_rates | KEEP | One hourly rate per person. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -569,6 +571,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_baseline_costs | Planned costs per baseline version, site and currency; deleted with the sites part. |
+| pmo_baseline_cost_matches | Matched actual costs per baseline version, site and currency; deleted with the sites part. |
+| pmo_scenarios | The shared scenario identities; deleted with the sites part. |
+| pmo_scenario_refs | The linked sources of the scenarios; deleted with the sites part. |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |

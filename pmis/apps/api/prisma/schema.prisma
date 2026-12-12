@@ -729,6 +729,8 @@ model Site {
   Snag                 Snag[]
   DocumentSlot         DocumentSlot[]
   BaselineEntry        BaselineEntry[]
+  PmoBaselineCost PmoBaselineCost[]
+  PmoBaselineCostMatch PmoBaselineCostMatch[]
   ChangeRequest        ChangeRequest[]
   WarehouseSerial      WarehouseSerial[]
   WarehouseSiteQty     WarehouseSiteQty[]
@@ -1975,9 +1977,13 @@ model BaselineVersion {
   status      String    @default("draft") // draft, approved, superseded
   approved_by String?   @db.Uuid
   approved_at DateTime? @db.Timestamptz(6)
+  cut_off_date DateTime? @db.Date
+  project_id String? @db.Uuid
   created_at  DateTime  @default(now()) @db.Timestamptz(6)
 
   entries BaselineEntry[]
+  costs PmoBaselineCost[]
+  matches PmoBaselineCostMatch[]
 
   @@map("baseline_versions")
 }
@@ -3025,4 +3031,98 @@ model IntakeStaged {
   @@index([status, kind, created_at])
   @@index([batch])
   @@map("intake_staged")
+}
+
+model PmoBaselineCost {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version_id   String   @db.Uuid
+  site_id      String   @db.Uuid
+  region_id    Int
+  currency     String   @db.Char(3)
+  planned_cost Decimal  @db.Numeric(18, 2)
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  version BaselineVersion @relation(fields: [version_id], references: [id], onUpdate: Cascade)
+  site    Site            @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
+
+  @@unique([version_id, site_id, currency])
+  @@map("pmo_baseline_costs")
+}
+
+model PmoBaselineCostMatch {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  version_id          String    @db.Uuid
+  site_id             String    @db.Uuid
+  region_id           Int
+  currency            String    @db.Char(3)
+  planned_cost        Decimal   @db.Numeric(18, 2)
+  actual_invoices     Decimal   @db.Numeric(18, 2)
+  actual_labour       Decimal?  @db.Numeric(18, 2)
+  labour_hours        Decimal   @db.Numeric(18, 4)
+  labour_cost_complete Boolean  @default(true)
+  actual_cost         Decimal?  @db.Numeric(18, 2)
+  variance            Decimal?  @db.Numeric(18, 2)
+  period_id           String?   @db.Uuid
+  computed_at         DateTime  @default(now()) @db.Timestamptz(6)
+
+  version BaselineVersion    @relation(fields: [version_id], references: [id], onUpdate: Cascade)
+  site    Site               @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
+  period  PmoFinancialPeriod? @relation(fields: [period_id], references: [id], onUpdate: Cascade)
+
+  @@unique([version_id, site_id, currency])
+  @@map("pmo_baseline_cost_matches")
+}
+
+model PmoFinancialPeriod {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code       String   @unique
+  label      String
+  start_date DateTime @db.Date
+  end_date   DateTime @db.Date
+  currency   String   @db.Char(3)
+  status     String   @default("open") // open, closed
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  matches PmoBaselineCostMatch[]
+
+  @@map("pmo_financial_periods")
+}
+
+model PmoPersonRate {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  person_id   String   @unique @db.Uuid
+  hourly_rate Decimal  @db.Numeric(18, 2)
+  currency    String   @db.Char(3)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@map("pmo_person_rates")
+}
+
+model PmoScenario {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code       String   @unique
+  kind       String // funding, capacity, schedule, combined
+  label      String
+  status     String   @default("draft") // draft, active, archived
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @default(now()) @db.Timestamptz(6)
+
+  refs PmoScenarioRef[]
+
+  @@map("pmo_scenarios")
+}
+
+model PmoScenarioRef {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  scenario_id String   @db.Uuid
+  source_kind String // funding, capacity, schedule, simulation
+  source_id   String
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  scenario PmoScenario @relation(fields: [scenario_id], references: [id], onUpdate: Cascade)
+
+  @@unique([scenario_id, source_kind, source_id])
+  @@map("pmo_scenario_refs")
 }

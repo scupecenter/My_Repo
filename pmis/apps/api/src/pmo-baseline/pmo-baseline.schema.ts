@@ -1,0 +1,378 @@
+import { z } from "zod";
+
+/**
+ * PMO bundle J-3 (migrations 9680-9686): the baseline and measurement API (chosen writer with
+ * cut-off date, cost matching and the earned-value gate, financial periods, the "unavailable"
+ * state, the timesheet actuals feed, the shared scenario identity, settings and counters).
+ * Every write carries a reason (3 to 500 characters) and goes through a guarded database writer
+ * (System Admin, audited); approve, cost matching and period close additionally require a fresh
+ * step-up (401 step_up_required otherwise). Earned value is never a misleading zero: when its
+ * inputs are missing the status is 'unavailable' with reasons, and the operational progress keeps
+ * running beside it. No fixed limit anywhere: versions, entries, periods and scenarios are
+ * unbounded, and the rollup takes any number of project ids.
+ */
+
+export const reasonSchema = z.string().trim().min(3).max(500);
+const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const uuidSchema = z.string().uuid();
+const currencySchema = z.string().regex(/^[A-Z]{3}$/);
+
+export const createDraftSchema = z
+  .object({
+    reason: reasonSchema,
+    label: z.string().trim().min(1).max(120),
+    cut_off_date: dateSchema.nullable().optional(),
+    project_id: uuidSchema.nullable().optional(),
+    seed: z.enum(["latest_approved", "proposal"]).optional(),
+  })
+  .strict();
+
+export const entrySaveSchema = z
+  .object({
+    reason: reasonSchema,
+    site_id: uuidSchema,
+    milestone_code: z.string().regex(/^MS(10|[1-9])$/),
+    baseline_date: dateSchema.nullable(),
+  })
+  .strict();
+
+export const approveSchema = z
+  .object({ reason: reasonSchema, cut_off_date: dateSchema.nullable().optional() })
+  .strict();
+
+export const costSaveSchema = z
+  .object({
+    reason: reasonSchema,
+    site_id: uuidSchema,
+    currency: currencySchema,
+    planned_cost: z.number().min(0).max(1_000_000_000_000),
+  })
+  .strict();
+
+export const matchSchema = z.object({ reason: reasonSchema }).strict();
+
+export const periodSaveSchema = z
+  .object({
+    reason: reasonSchema,
+    code: z.string().regex(/^[A-Z0-9][A-Z0-9_-]{0,39}$/),
+    label: z.string().trim().min(1).max(120),
+    start_date: dateSchema,
+    end_date: dateSchema,
+    currency: currencySchema,
+  })
+  .strict();
+
+export const closeSchema = z.object({ reason: reasonSchema }).strict();
+
+export const rateSaveSchema = z
+  .object({
+    reason: reasonSchema,
+    person_id: uuidSchema,
+    hourly_rate: z.number().min(0).max(100000),
+    currency: currencySchema,
+  })
+  .strict();
+
+export const scenarioCreateSchema = z
+  .object({
+    reason: reasonSchema,
+    code: z.string().regex(/^[a-z0-9][a-z0-9_-]{0,39}$/),
+    kind: z.enum(["funding", "capacity", "schedule", "combined", "monte_carlo"]),
+    label: z.string().trim().min(1).max(120),
+  })
+  .strict();
+
+export const scenarioLinkSchema = z
+  .object({
+    reason: reasonSchema,
+    source_kind: z.enum(["funding", "capacity", "schedule", "simulation", "monte_carlo", "portfolio", "roadmap"]),
+    source_id: z.string().trim().min(1).max(200),
+  })
+  .strict();
+
+export const scenarioStatusSchema = z
+  .object({ reason: reasonSchema, status: z.enum(["active", "archived"]) })
+  .strict();
+
+export const rollupSchema = z
+  .object({ project_ids: z.array(uuidSchema).nullable() })
+  .strict();
+
+export const periodMatchQuerySchema = z
+  .object({ date: dateSchema, currency: currencySchema })
+  .strict();
+
+// --------------------------------------------------------------------------- responses
+const nullableNumber = z.number().nullable();
+const nullableString = z.string().nullable();
+
+const baselineEntrySchema = z
+  .object({
+    site_id: z.string(),
+    region_id: z.number().int(),
+    milestone_code: z.string(),
+    baseline_date: nullableString,
+    planned_start: nullableString,
+  })
+  .strict();
+
+const baselineCostSchema = z
+  .object({ site_id: z.string(), currency: z.string(), planned_cost: z.number() })
+  .strict();
+
+const baselineMatchSchema = z
+  .object({
+    site_id: z.string(),
+    currency: z.string(),
+    period_id: nullableString,
+    planned_cost: z.number(),
+    actual_cost: nullableNumber,
+    variance: nullableNumber,
+    labour_cost_complete: z.boolean(),
+    matched_at: z.string(),
+  })
+  .strict();
+
+export const baselineVersionSchema = z
+  .object({
+    id: z.string(),
+    version: z.number().int(),
+    label: nullableString,
+    status: z.enum(["draft", "approved", "superseded"]),
+    cut_off_date: nullableString,
+    project_id: nullableString,
+    approved_by: nullableString,
+    approved_at: nullableString,
+    created_at: z.string(),
+    entries: z.array(baselineEntrySchema),
+    costs: z.array(baselineCostSchema),
+    matches: z.array(baselineMatchSchema),
+    can_write: z.boolean(),
+  })
+  .strict();
+
+const baselineVersionSummarySchema = z
+  .object({
+    id: z.string(),
+    version: z.number().int(),
+    label: nullableString,
+    status: z.enum(["draft", "approved", "superseded"]),
+    cut_off_date: nullableString,
+    project_id: nullableString,
+    approved_by: nullableString,
+    approved_at: nullableString,
+    created_at: z.string(),
+    entries: z.number().int(),
+    sites: z.number().int(),
+  })
+  .strict();
+
+export const baselineVersionsResponseSchema = z
+  .object({ items: z.array(baselineVersionSummarySchema), can_write: z.boolean() })
+  .strict();
+
+const evmCurrencySchema = z
+  .object({
+    currency: z.string(),
+    status: z.enum(["valid", "unavailable"]),
+    planned: z.number(),
+    earned: nullableNumber,
+    actual: nullableNumber,
+    cpi: nullableNumber,
+    spi: nullableNumber,
+    eac: nullableNumber,
+    vac: nullableNumber,
+    period_id: nullableString,
+    match: z.enum(["stored", "live", "missing"]),
+  })
+  .strict();
+
+export const evmStatusSchema = z
+  .object({
+    site_id: z.string(),
+    status: z.enum(["valid", "unavailable"]),
+    reasons: z.array(z.string()),
+    warnings: z.array(z.string()),
+    baseline_version_id: nullableString,
+    cut_off_date: nullableString,
+    period_id: nullableString,
+    currency: nullableString,
+    planned: nullableNumber,
+    earned: nullableNumber,
+    actual: nullableNumber,
+    cpi: nullableNumber,
+    spi: nullableNumber,
+    eac: nullableNumber,
+    vac: nullableNumber,
+    progress_pct: nullableNumber,
+    as_of: z.string(),
+    currencies: z.array(evmCurrencySchema),
+  })
+  .strict();
+
+export const evmAvailabilitySchema = z
+  .object({
+    site_id: z.string(),
+    status: z.enum(["valid", "unavailable"]),
+    reasons: z.array(z.string()),
+    warnings: z.array(z.string()),
+    baseline_version_id: nullableString,
+    cut_off_date: nullableString,
+    as_of: z.string(),
+  })
+  .strict();
+
+export const taskProgressSchema = z
+  .object({
+    site_id: z.string(),
+    total: z.number().int(),
+    done: z.number().int(),
+    progress_pct: nullableNumber,
+    reason: nullableString,
+    as_of: z.string(),
+  })
+  .strict();
+
+const actualsTaskSchema = z
+  .object({
+    task_id: z.string(),
+    task_code: z.string(),
+    state: z.string(),
+    minutes: z.number().int(),
+    hours: z.number(),
+    billable_minutes: z.number().int(),
+    labour_cost: nullableNumber,
+    cost_available: z.boolean(),
+  })
+  .strict();
+
+export const actualsSummarySchema = z
+  .object({
+    site_id: z.string(),
+    completion_pct: nullableNumber,
+    tasks_total: z.number().int(),
+    tasks_done: z.number().int(),
+    hours_total: z.number(),
+    hours_without_rate: z.number(),
+    labour_by_currency: z.array(
+      z.object({ currency: z.string(), hours: z.number(), cost: z.number() }).strict(),
+    ),
+    default_rate_hours: z.number(),
+    default_rate_cost: nullableNumber,
+    cost_available: z.boolean(),
+    weeks_approved: z.number().int(),
+    weeks_submitted_not_approved: z.number().int(),
+    tasks: z.array(actualsTaskSchema),
+    as_of: z.string(),
+  })
+  .strict();
+
+export const financialPeriodSchema = z
+  .object({
+    id: z.string(),
+    code: z.string(),
+    label: z.string(),
+    start_date: z.string(),
+    end_date: z.string(),
+    currency: z.string(),
+    status: z.enum(["open", "closed"]),
+    created_at: z.string(),
+    closed_at: nullableString,
+  })
+  .strict();
+
+export const financialPeriodsResponseSchema = z
+  .object({ items: z.array(financialPeriodSchema), can_write: z.boolean() })
+  .strict();
+
+export const financialPeriodMatchSchema = z
+  .object({ period: financialPeriodSchema.nullable() })
+  .strict();
+
+export const personRateSchema = z
+  .object({ person_id: z.string(), currency: z.string(), hourly_rate: z.number() })
+  .strict();
+
+const scenarioRefSchema = z
+  .object({ source_kind: z.string(), source_id: z.string() })
+  .strict();
+
+export const scenarioSchema = z
+  .object({
+    id: z.string(),
+    code: z.string(),
+    kind: z.enum(["funding", "capacity", "schedule", "combined", "monte_carlo"]),
+    label: z.string(),
+    status: z.enum(["draft", "active", "archived"]),
+    created_at: z.string(),
+    archived_at: nullableString,
+    refs: z.array(scenarioRefSchema),
+  })
+  .strict();
+
+export const scenariosResponseSchema = z
+  .object({ items: z.array(scenarioSchema), can_write: z.boolean() })
+  .strict();
+
+export const countersSchema = z
+  .object({
+    versions: z.object({
+      total: z.number().int(),
+      draft: z.number().int(),
+      approved: z.number().int(),
+      superseded: z.number().int(),
+    }),
+    sites_with_approved_baseline: z.number().int(),
+    cost_matches: z.number().int(),
+    periods: z.object({
+      total: z.number().int(),
+      open: z.number().int(),
+      closed: z.number().int(),
+    }),
+    scenarios: z.object({
+      total: z.number().int(),
+      draft: z.number().int(),
+      active: z.number().int(),
+      archived: z.number().int(),
+    }),
+    scenario_refs: z.number().int(),
+    person_rates: z.number().int(),
+  })
+  .strict();
+
+const rollupProjectSchema = z
+  .object({
+    project_id: nullableString,
+    versions: z.number().int(),
+    sites: z.number().int(),
+    sites_with_approved_baseline: z.number().int(),
+    evm_valid: z.number().int(),
+    evm_unavailable: z.number().int(),
+    planned_cost: z.number(),
+    actual_cost: z.number(),
+  })
+  .strict();
+
+export const rollupResponseSchema = z
+  .object({
+    projects: z.array(rollupProjectSchema),
+    j1_pending: z.boolean(),
+    totals: z.object({
+      projects: z.number().int(),
+      sites: z.number().int(),
+      evm_valid: z.number().int(),
+      evm_unavailable: z.number().int(),
+    }),
+  })
+  .strict();
+
+export const pmoBaselineStatusSchema = z
+  .object({
+    counters: countersSchema,
+    pmo_baseline_settings: z.object({
+      version: z.number().int(),
+      items: z.array(z.object({ key: z.string(), value: z.unknown() }).passthrough()),
+    }),
+    can_write: z.boolean(),
+  })
+  .strict();
