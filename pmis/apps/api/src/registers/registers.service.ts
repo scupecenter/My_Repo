@@ -667,6 +667,16 @@ export class RegistersService {
         }
       }
     }
+    // RG-PRC (0891): PR to PO in working days of an approved order (derived, read only, never stored); the working days follow the default calendar (Settings > Calendars).
+    const prPo = new Map<string, number>();
+    const approvedOrders = orderRows.filter((r) => r.state === 'approved' && r.data.pr_date && r.data.po_wo_date);
+    if (approvedOrders.length) {
+      const ids = approvedOrders.map((r) => r.id);
+      const wd = await this.db.tx.$queryRaw<{ id: string; wd: number }[]>(Prisma.sql`
+        SELECT r.id::text AS id, public.cal_workdays_between((r.data ->> 'pr_date')::date, (r.data ->> 'po_wo_date')::date)::int AS wd
+        FROM register_records r WHERE r.id = ANY(${ids}::uuid[]) AND r.data ->> 'pr_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' AND r.data ->> 'po_wo_date' ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}$'`);
+      for (const w of wd) prPo.set(w.id, w.wd);
+    }
     const out: Record<string, unknown>[] = [];
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
@@ -687,7 +697,7 @@ export class RegistersService {
         state: r.state,
         current_level: r.current_level,
         levels_required: r.n_levels,
-        data: r.register_key === 'risks' ? withRiskScore(r.data) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
+        data: withPrPoWd(r.register_key === 'risks' ? withRiskScore(r.data) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data, prPo.get(r.id)),
         custom: r.custom,
         return_count: r.return_count,
         last_return_note: r.last_return_note,
@@ -1208,6 +1218,11 @@ export class RegistersService {
     const [dto] = await this.workflow.commentDtos(rows, auth.user.id);
     return dto;
   }
+}
+
+/** RG-PRC (0891): adds the derived PR to PO working days to the data of an approved order; unchanged when there is none. */
+export function withPrPoWd(data: Record<string, unknown>, wd: number | undefined): Record<string, unknown> {
+  return wd === undefined ? data : { ...data, pr_to_po_wd: wd };
 }
 
 /** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. */
