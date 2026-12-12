@@ -509,6 +509,7 @@ Planned for the end of the build, after the open work above is merged: multi-pro
 
 - 2026-12-04 (a11y, stacked on #598): the IntakeForms site-search input had only a div caption and a placeholder; added aria-label. intakeForms.test.tsx 7/7, eslint clean.
 
+> **Records review 1.3 (c) (2026-12-05, migration 8047):** warranty_dlp.end_date is filled on save from start_date + months when empty (folded into reg_computed_apply, no new trigger); a typed date is never changed.
 > **AH-32 (2026-12-05):** no third-party platform or product names in UI text, EN and AR (and the server messages the UI shows); guard test `genericNames.test.ts`. Spec `docs/specs/generic-names.md`.
 
 - 2026-12-04 (DAY1-16b, migration 9371, contract 0.15.9371): the lowest and highest a derived site-complexity coefficient can be (0.25 and 4 since 0593, written inside dash_build_items and dash_build_items_snap) are now the setting dashboard.site_complexity_clamp, editable beside the switch in Settings > Dashboard (own save, reason, If-Match, audit row dash_site_complexity_weighting_update). Defaults unchanged, so nothing moves until a save. The two build functions are patched to read dash_complexity_min() and dash_complexity_max(). Rules 0.05 to 1 and 1 to 20. The derivation (applicable weight over the project average) is untouched. Stacked on #2128 (4682).
