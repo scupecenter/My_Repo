@@ -45,8 +45,6 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'templates', to: '/templates', icon: 'document', group: 'data' },
   { key: 'master_import', to: '/templates/master-import', icon: 'compare', group: 'data' },
   { key: 'column_mapping', to: '/templates/mapping', icon: 'columnMap', group: 'data' },
-  { key: 'data_reset', to: '/admin/settings/data/reset', icon: 'dataReset', group: 'data' },
-  { key: 'recycle_bin', to: '/admin/settings/registers/recycle', icon: 'recycleBin', group: 'data' },
   // W5 (owner decision 2026-11-23): the main menu Library, between Data entry and Administration
   { key: 'library.forms', to: '/library/forms', icon: 'forms', group: 'library' },
   { key: 'library.archive', to: '/library/archive', icon: 'archive', group: 'library' },
@@ -67,6 +65,9 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'field', to: '/field', icon: 'camera', group: 'work' },
   { key: 'admin.matrix', to: '/admin/matrix', icon: 'matrix', group: 'admin' },
   { key: 'admin.settings', to: '/admin/settings', icon: 'settings', group: 'admin' },
+  // decision 5 (2026-11-29): Data reset and Recycle bin moved from the Data hub heading to Administration (System Admin only, as before)
+  { key: 'data_reset', to: '/admin/settings/data/reset', icon: 'dataReset', group: 'admin' },
+  { key: 'recycle_bin', to: '/admin/settings/registers/recycle', icon: 'recycleBin', group: 'admin' },
   { key: 'admin.online', to: '/admin/online', icon: 'online', group: 'admin' },
   { key: 'announcements', to: '/admin/announcements', icon: 'announcement', group: 'admin' },
   { key: 'audit', to: '/audit', icon: 'audit', group: 'logs' },

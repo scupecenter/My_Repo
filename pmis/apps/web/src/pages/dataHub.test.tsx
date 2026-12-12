@@ -25,8 +25,9 @@ describe('Data hub landing', () => {
     expect(screen.getByTestId('hub-change-TPL-GECOL')).toHaveTextContent('v2');
     expect(screen.getByTestId('hub-my-downloads')).toHaveTextContent('2026-11-26');
     expect(screen.getByTestId('hub-widget-health')).toBeInTheDocument();
-    expect(screen.getByTestId('hub-link-data-reset')).toHaveAttribute('href', '/admin/settings/data/reset');
-    expect(screen.getByTestId('hub-link-recycle-bin')).toHaveAttribute('href', '/admin/settings/registers/recycle');
+    // decision 5: Data reset and Recycle bin live in Administration now, not in the Data hub
+    expect(screen.queryByTestId('hub-link-data-reset')).toBeNull();
+    expect(screen.queryByTestId('hub-link-recycle-bin')).toBeNull();
     await waitFor(() => expect(screen.getByTestId('hub-link-structure')).toHaveTextContent('(2)'));
     expect(screen.getByTestId('hub-link-structure')).toHaveAttribute('href', '/admin/settings/data/structure');
     expect(screen.getByTestId('screen-settings-link')).toHaveAttribute('href', '/admin/settings/screens/data-hub');
