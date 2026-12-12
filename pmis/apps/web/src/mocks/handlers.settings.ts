@@ -153,6 +153,38 @@ const svOut = (group: string) => {
   return { group, version: svState.version, items: items.map((c) => ({ ...c, group: undefined, value: svState.values[c.key] ?? c.default, is_set: c.key in svState.values })), updated_at: null, updated_by: null };
 };
 const ver = (req: Request, v: number) => { const h = req.headers.get('If-Match'); return h && Number(h.replace(/"/g, '')) !== v ? problem(412, 'precondition_failed', 'Changed by someone else; reload') : null; };
+/** Settings > Data > Backup (audit P14 gap 12): read-only status; the Drive copy is off by default and has never run in the mock. */
+const backupView = () => ({
+  version: 0,
+  drive: { enabled: false, keep_copies: 7, updated_at: null, updated_by: null },
+  base: {
+    schedule: [
+      { name: 'sham-db-basebackup', when: 'Daily 02:00', run: 'db-backup.sh full', optional: false, source: 'infra' },
+      { name: 'sham-db-basebackup-weekly', when: 'Sunday 02:10', run: 'db-backup.sh weekly', optional: true, source: 'infra' },
+      { name: 'sham-db-basebackup-monthly', when: 'Day 1 of the month 02:20', run: 'db-backup.sh monthly', optional: true, source: 'infra' },
+      { name: 'sham-db-dump', when: 'Daily 03:00', run: 'db-dump.sh (restic)', optional: true, source: 'infra' },
+      { name: 'sham-db-check', when: 'Every 15 minutes', run: 'db-backup-check.sh', optional: false, source: 'infra' },
+    ],
+    retention_full: { daily: 14, weekly: 8, monthly: 12, source: 'infra' },
+    objectives: { rpo_minutes: 15, rto_hours: 4, wal_archive_minutes: 5, source: 'infra' },
+    last_success: { at: '2026-10-25T00:05:00.000Z', mode: 'full', type: 'full', repos: '1' },
+    last_job: { name: 'db_basebackup', started_at: '2026-10-25T00:00:00.000Z', finished_at: '2026-10-25T00:05:00.000Z', outcome: 'ok', error: null },
+    within_24h: true,
+  },
+  drive_copy: {
+    last_job: null,
+    last_log_at: null,
+    ever_succeeded: false,
+    provisioning: 'never_run',
+    required: [
+      { code: 'folder', env: 'DB_DRIVE_FOLDER_ID' },
+      { code: 'sa_key', env: 'DB_DRIVE_SA_KEY_FILE' },
+      { code: 'enc_key', env: 'DB_DRIVE_ENC_KEY_FILE' },
+      { code: 'tmp', env: 'DB_DRIVE_TMP' },
+    ],
+  },
+  alerts: { missing_window_hours: 24, missing_rule: 'backup_missing', late_rule: 'backup_late', check_every_hours: 6 },
+});
 const SC_SCOPES = ['system', 'global', 'project', 'user', 'device'];
 const scRows: { key: string; scope: string; owner: string | null; value: unknown; updated_at: string }[] = [];
 const scOwner = (scope: string, project?: string | null, user?: string | null, device?: string | null) => (scope === 'project' ? project || null : scope === 'user' ? user || null : scope === 'device' ? device || null : null);
@@ -2387,6 +2419,8 @@ export const settingsHandlers = [
   }),
   http.get(`${B}/registers/meetings/records/:id/carry-state`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ enabled: mcState.enabled, can_carry: false, previous: null, open_count: 0, carried_count: 0, carried_to: [] }); }),
   http.post(`${B}/registers/meetings/records/:id/carry-actions`, () => { const g = guard(); if (g) return g; if (!mcState.enabled) return problem(409, 'invalid_transition', 'Carrying open actions is switched off.'); return HttpResponse.json({ carried: 0, skipped: 0, previous_entity_id: null }); }),
+  // ------------------------------------------------------------------ backup settings (audit P14 gap 12)
+  http.get(`${B}/settings/backup`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(backupView(), tag(0)); }),
   // ------------------------------------------------------------------ system values (contract 0.15.2785)
   http.get(`${B}/settings/system-values/:group`, ({ params }) => { const g = needAdmin(); if (g) return g; const j = svOut(String(params.group)); return j ? HttpResponse.json(j, tag(svState.version)) : problem(404, 'not_found', 'Unknown group'); }),
   http.put(`${B}/settings/system-values/:group`, async ({ request, params }) => {

@@ -1,0 +1,152 @@
+import { RefreshCw } from 'lucide-react';
+import { useTranslation } from 'react-i18next';
+import { Link } from 'react-router-dom';
+import { useBackupSettings, type BackupRun } from '@/api/backupSettings';
+import { QueryFallback } from '@/components/States';
+import { fmtDateTime } from '@/lib/time';
+
+const OUTCOME_TONE: Record<string, string> = { ok: 'bg-okSoft text-okText', failed: 'bg-dangerSoft text-dangerText', running: 'bg-warnSoft text-warnText', skipped: 'bg-card2 text-mute' };
+
+/**
+ * Settings > Data > Backup (settings-completeness audit P14, gap 12). A read-only status page for a System Admin:
+ * the base backup (pgBackRest) schedule, retention and last run, the optional Drive copy and its server
+ * provisioning, and the backup alerts. Nothing runs from here and nothing is changed here: the two Drive settings
+ * are edited in Settings > Data > System values, the schedule and the retention live on the server, and the folder
+ * id and the two key files live on the server only — the page names them, it never shows them.
+ */
+export function BackupSettings() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language === 'ar' ? 'ar' : 'en';
+  const q = useBackupSettings();
+  if (!q.data) return <QueryFallback queries={[q]} testid="backup-settings-loading" />;
+  const s = q.data;
+  const refresh = () => { void q.refetch(); };
+  const job = (j: BackupRun | null, noneTestid: string) => j ? (
+    <div className="rounded-md bg-card2 p-3 text-sm" data-testid={noneTestid.replace('-none', '')}>
+      <p className="flex flex-wrap items-center gap-2">
+        <span className="font-mono text-xs">{j.name}</span>
+        <span className={`chip ${OUTCOME_TONE[j.outcome] ?? 'bg-card2 text-mute'}`}>{t(`health.o_${j.outcome}`)}</span>
+      </p>
+      <p className="mt-1 text-xs text-mute">{t('backupSettings.job_started', { when: fmtDateTime(j.started_at, lang) })}{j.finished_at ? ` — ${fmtDateTime(j.finished_at, lang)}` : ''}</p>
+      {j.error && <p className="mt-1 text-xs text-lateInk" data-testid={`${noneTestid.replace('-none', '')}-error`}>{j.error}</p>}
+    </div>
+  ) : (
+    <p className="text-sm text-mute" data-testid={noneTestid}>{t('backupSettings.job_none')}</p>
+  );
+  const provTone = s.drive_copy.provisioning === 'configured' ? 'bg-okSoft text-okText' : s.drive_copy.provisioning === 'last_run_failed' ? 'bg-dangerSoft text-dangerText' : 'bg-card2 text-mute';
+  return (
+    <section className="card space-y-4 p-4" data-testid="page-backup-settings">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h2 className="font-bold">{t('backupSettings.title')}</h2>
+          <p className="text-sm text-mute">{t('backupSettings.note')}</p>
+        </div>
+        <button type="button" className="btn gap-1" data-testid="backup-refresh" aria-label={t('backupSettings.refresh')} onClick={refresh}><RefreshCw size={15} aria-hidden />{t('backupSettings.refresh')}</button>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="backup-base">
+        <div>
+          <h3 className="font-semibold">{t('backupSettings.base_title')} <span className="chip bg-card2 text-mute">{t('backupSettings.infra_only')}</span></h3>
+          <p className="text-sm text-mute">{t('backupSettings.base_note')}</p>
+        </div>
+        <div>
+          <p className="mb-1 text-sm font-semibold">{t('backupSettings.schedule')}</p>
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm" data-testid="backup-schedule">
+              <thead><tr className="text-start text-xs text-mute"><th className="p-1 text-start">{t('backupSettings.schedule_name')}</th><th className="p-1 text-start">{t('backupSettings.schedule_when')}</th><th className="p-1 text-start">{t('backupSettings.schedule_run')}</th></tr></thead>
+              <tbody>
+                {s.base.schedule.map((r) => (
+                  <tr key={r.name} className="border-t border-line" data-testid={`backup-schedule-${r.name}`}>
+                    <td className="p-1 font-mono text-xs">{r.name}{r.optional && <span className="chip ml-2 bg-card2 text-mute">{t('backupSettings.optional')}</span>}</td>
+                    <td className="p-1">{r.when}</td>
+                    <td className="p-1 font-mono text-xs">{r.run}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+        <div data-testid="backup-retention">
+          <p className="mb-1 text-sm font-semibold">{t('backupSettings.retention')}</p>
+          <ul className="list-disc space-y-1 ps-5 text-sm">
+            <li>{t('backupSettings.retention_daily', { count: s.base.retention_full.daily })}</li>
+            <li>{t('backupSettings.retention_weekly', { count: s.base.retention_full.weekly })}</li>
+            <li>{t('backupSettings.retention_monthly', { count: s.base.retention_full.monthly })}</li>
+          </ul>
+          <p className="mt-1 text-xs text-mute">{t('backupSettings.retention_note')}</p>
+        </div>
+        <div data-testid="backup-objectives">
+          <p className="mb-1 text-sm font-semibold">{t('backupSettings.objectives')}</p>
+          <p className="text-sm">{t('backupSettings.rpo', { minutes: s.base.objectives.rpo_minutes })} · {t('backupSettings.rto', { hours: s.base.objectives.rto_hours })} · {t('backupSettings.wal', { minutes: s.base.objectives.wal_archive_minutes })}</p>
+        </div>
+        <div data-testid="backup-last">
+          <p className="mb-1 text-sm font-semibold">{t('backupSettings.last_success')}</p>
+          {s.base.last_success ? (
+            <p className="text-sm">
+              {fmtDateTime(s.base.last_success.at, lang)} — {t('backupSettings.last_success_line', { mode: s.base.last_success.mode, type: s.base.last_success.type, repos: s.base.last_success.repos })}
+              {' '}<span className={`chip ${s.base.within_24h ? 'bg-okSoft text-okText' : 'bg-dangerSoft text-dangerText'}`}>{t(s.base.within_24h ? 'backupSettings.within_24h_yes' : 'backupSettings.within_24h_no')}</span>
+            </p>
+          ) : (
+            <p className="text-sm text-mute" data-testid="backup-last-none">{t('backupSettings.last_success_never')}</p>
+          )}
+          <p className="mb-1 mt-3 text-sm font-semibold">{t('backupSettings.last_job')}</p>
+          {job(s.base.last_job, 'backup-last-job-none')}
+        </div>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="backup-drive">
+        <div>
+          <h3 className="font-semibold">{t('backupSettings.drive_title')}</h3>
+          <p className="text-sm text-mute">{t('backupSettings.drive_note')}</p>
+        </div>
+        <p className="flex flex-wrap items-center gap-2 text-sm">
+          {t('backupSettings.drive_enabled')}
+          <span className={`chip ${s.drive.enabled ? 'bg-okSoft text-okText' : 'bg-card2 text-mute'}`} data-testid="backup-drive-enabled">{t(s.drive.enabled ? 'backupSettings.on' : 'backupSettings.off')}</span>
+          <span>{t('backupSettings.drive_keep', { count: s.drive.keep_copies })}</span>
+          <Link to="/admin/settings/data/values" className="btn px-2 py-1 text-xs" data-testid="backup-link-values">{t('backupSettings.drive_edit')}</Link>
+        </p>
+        {s.drive.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: s.drive.updated_by.display_name, at: s.drive.updated_at ?? '' })}</p>}
+        <div>
+          <p className="mb-1 text-sm font-semibold">{t('backupSettings.drive_last')}</p>
+          {job(s.drive_copy.last_job, 'backup-drive-last-none')}
+          {s.drive_copy.last_log_at && <p className="mt-1 text-xs text-mute">{t('backupSettings.drive_last_log', { when: fmtDateTime(s.drive_copy.last_log_at, lang) })}</p>}
+        </div>
+        <div data-testid="backup-provisioning">
+          <p className="mb-1 text-sm font-semibold">{t('backupSettings.prov_title')} <span className={`chip ${provTone}`} data-testid="backup-prov-status">{t(`backupSettings.prov_${s.drive_copy.provisioning}`)}</span></p>
+          <p className="text-sm text-mute">{t('backupSettings.prov_note')}</p>
+          <ul className="mt-2 space-y-2 text-sm">
+            {s.drive_copy.required.map((r) => (
+              <li key={r.code} className="rounded-md bg-card2 p-2" data-testid={`backup-prov-item-${r.code}`}>
+                <p className="font-mono text-xs" dir="ltr">{r.env}</p>
+                <p className="mt-1 text-xs text-mute">{t(`backupSettings.prov_${r.code}`)}</p>
+              </li>
+            ))}
+          </ul>
+          <p className="mt-1 text-xs text-mute">{t('backupSettings.prov_no_row_note')}</p>
+        </div>
+      </div>
+
+      <div className="space-y-3 rounded-md border border-line p-3" data-testid="backup-alerts">
+        <div>
+          <h3 className="font-semibold">{t('backupSettings.alerts_title')}</h3>
+          <p className="text-sm text-mute">{t('backupSettings.alerts_note')}</p>
+        </div>
+        <ul className="list-disc space-y-1 ps-5 text-sm">
+          <li>{t('backupSettings.missing_window', { hours: s.alerts.missing_window_hours, rule: s.alerts.missing_rule })}</li>
+          <li>{t('backupSettings.late_rule', { rule: s.alerts.late_rule })}</li>
+          <li>{t('backupSettings.check_every', { hours: s.alerts.check_every_hours })}</li>
+        </ul>
+        <div>
+          <p className="mb-1 text-sm font-semibold">{t('backupSettings.links_title')}</p>
+          <ul className="flex flex-wrap gap-2 text-sm">
+            <li><Link to="/admin/logs/job-runs" className="btn px-2 py-1 text-xs" data-testid="backup-link-jobs">{t('backupSettings.link_jobs')}</Link></li>
+            <li><Link to="/admin/logs/system" className="btn px-2 py-1 text-xs" data-testid="backup-link-syslog">{t('backupSettings.link_syslog')}</Link></li>
+            <li><Link to="/admin/settings/data/reset" className="btn px-2 py-1 text-xs" data-testid="backup-link-reset">{t('backupSettings.link_reset')}</Link></li>
+            <li><Link to="/admin/settings/security/alerts" className="btn px-2 py-1 text-xs" data-testid="backup-link-alerts">{t('backupSettings.link_alerts')}</Link></li>
+          </ul>
+        </div>
+        <p className="font-mono text-xs text-mute" dir="ltr">{t('backupSettings.runbook')}</p>
+      </div>
+    </section>
+  );
+}

@@ -626,6 +626,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/meeting-carry-over'],
   ['get', '/settings/system-values/:group'],
   ['put', '/settings/system-values/:group'],
+  // Audit P14 gap 12 (apps/api: backup settings): read-only backup status; no write.
+  ['get', '/settings/backup'],
   ['get', '/settings/schedules'],
   ['put', '/settings/schedules'],
   ['post', '/settings/schedules/run-now'],
