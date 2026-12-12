@@ -39500,6 +39500,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
@@ -39528,6 +39537,15 @@ export interface operations {
         responses: {
             /** @description Per-row result. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -39572,6 +39590,15 @@ export interface operations {
                     "application/json": components["schemas"]["BulkResult"];
                 };
             };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             409: components["responses"]["Conflict"];
@@ -39603,6 +39630,15 @@ export interface operations {
         responses: {
             /** @description Per-row result. */
             200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkResult"];
+                };
+            };
+            /** @description Per-row result with skipped or failed rows (partial is true; counts say how many of each). */
+            207: {
                 headers: {
                     [name: string]: unknown;
                 };
