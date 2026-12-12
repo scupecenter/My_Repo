@@ -432,7 +432,7 @@ function Bubble({ m, testid, label, decrypted, meId, threadId, features, targets
           </div>
         </div>
       ) : (
-        {body === null ? <span className="flex items-center gap-1 text-mute" data-testid={`${testid}-body`}><Lock size={14} aria-hidden />{t('e2e.locked')}</span> : <MentionBody body={body} targets={targets} testid={`${testid}-body`} />}
+        body === null ? <span className="flex items-center gap-1 text-mute" data-testid={`${testid}-body`}><Lock size={14} aria-hidden />{t('e2e.locked')}</span> : <MentionBody body={body} targets={targets} testid={`${testid}-body`} />
       )}
       {(err || pin.isError) && <p role="alert" className="mt-1 text-sm text-lateInk" data-testid={`${testid}-error`}>{errText((err ?? pin.error)!, t)}</p>}
       {!m.deleted && <AttachmentChips atts={m.attachments ?? []} testid={testid} />}
@@ -932,7 +932,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
   const cc = contacts.data;
   const targets = dedupeTargets([...(cc?.manager ? [cc.manager] : []), ...(cc?.reports ?? []), ...th.participants]);
   const open = features?.enabled === true;
-  const send = async async () => {
+  const send = async () => {
     const text = body.trim();
     if (!text) return; // a message still needs its text; files alone do not send
     if (th.e2e) {

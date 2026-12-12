@@ -88,6 +88,7 @@ export class E2eEncryptionService {
    * still requires a signed-in actor, and only the write is admin-gated. Same shape as messaging.reactions (8067).
    */
   async settingsGet(_auth: AuthContext): Promise<E2eSettingsState> {
+    void _auth;
     const r = await this.db.tx.$queryRaw<{ j: E2eSettingsState }[]>`SELECT e2e_settings_state() AS j`;
     return r[0]!.j;
   }
