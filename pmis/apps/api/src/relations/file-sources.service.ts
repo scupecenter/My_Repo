@@ -35,7 +35,7 @@ export class FileSourcesService {
     private readonly access: AccessService,
   ) {}
 
-  async list(_auth: AuthContext): Promise<{ items: TypeJson[] }> {
+  async list(): Promise<{ items: TypeJson[] }> {
     const r = await this.db.tx.$queryRaw<{ j: TypeJson[] }[]>`SELECT file_sources_json() AS j`;
     return { items: r[0]?.j ?? [] };
   }
@@ -72,6 +72,7 @@ export class FileSourcesService {
       if (!have.has(m)) have.set(m, await this.access.regions(m, "view"));
       if (regionAllows(have.get(m) ?? [], e[0].region_id, true)) {
         const { module_key: _m, ...pub } = x;
+        void _m;
         items.push(pub);
       } else hidden += 1;
     }

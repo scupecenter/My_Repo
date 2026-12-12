@@ -81,6 +81,3 @@ api_tokens # personal API token hashes; REVOKE ALL from PUBLIC, definer and rese
 inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 inbound_keys # inbound integration keys; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
 inbound_requests # inbound request log; REVOKE ALL from PUBLIC and from pmis_app (app_grants, C3), definer functions only (4084_inbound_integrations)
-inbound_sources # inbound integrations config; REVOKE ALL from PUBLIC, definer functions only (4084_inbound_integrations)
-inbound_keys # inbound integration keys; definer functions only (4084_inbound_integrations)
-inbound_requests # inbound request log; definer functions only (4084_inbound_integrations)
