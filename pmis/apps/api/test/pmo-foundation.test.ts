@@ -90,6 +90,18 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(rollup.status).toBe(200);
     expect(rollup.body).toMatchObject({ portfolio_id: portfolioId, partial: false });
     expect(rollup.body.totals).toMatchObject({ projects: 3, sites: 3 });
+    // Programme layer (P5): resolved counts when J-4 tables exist, else an honest unavailable basis.
+    const hasProgrammes = (await db.query(
+      `SELECT to_regclass('public.pmo_programmes') IS NOT NULL AS ok`)).rows[0].ok;
+    if (hasProgrammes) {
+      expect(rollup.body.programme_basis).toBe("resolved");
+      expect(rollup.body.totals.direct_projects).toBe(3);
+      expect(rollup.body.totals.programmes).toBe(0);
+    } else {
+      expect(rollup.body.programme_basis).toBe("unavailable_until_j4");
+      expect(rollup.body.totals.programmes).toBe(null);
+      expect(rollup.body.totals.direct_projects).toBe(null);
+    }
     expect(rollup.body.excluded).toMatchObject({ sites: 0, regions: [] });
     expect(rollup.body.ref_date).toBe("2026-12-11");
     const rollupMember = await a.entry.api.call("get", `/pmo/portfolios/${portfolioId}/rollup`);

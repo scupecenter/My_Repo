@@ -23,6 +23,13 @@
 --      stored here (keys are entered by the customer admin at install through Settings; the isolated-env trial uses a test double).
 -- DEPENDENCIES. #2488 (rollup carrier), #3488 (portfolio service adopts pmo_member_project_ids from here), #3870 (dashboard
 -- reads the rollup). #3620 (partial flag) is recorded, not merged here. No behaviour change to old migrations.
+-- PROGRAMME LAYER (architecture P5, 2026-12-12). Portfolio > programmes + direct projects: the rollup
+-- also reports programmes (count + list) and direct_projects (in the portfolio, in no programme) when
+-- the J-4 programme tables (#3915) exist, else programme_basis='unavailable_until_j4' with nulls --
+-- no invented numbers. A project in a programme may not be moved to another portfolio (or unassigned)
+-- from here; remove it from the programme first (consistency enforced, never silently repaired).
+-- Project/portfolio saves emit pmo/project_changed / pmo/portfolio_changed to the #3471 orchestration
+-- intake when present (canonical occurrence_key, intake OFF = no-op).
 -- RESET. pmo_portfolios and pmo_portfolio_members are configuration (KEEP); projects and pmo_portfolio_projects are project
 -- data (DELETE, part 'sites').
 
@@ -514,6 +521,24 @@ BEGIN
   ELSE
     r := r || jsonb_build_object('portfolio_rollup', NULL, 'portfolio_rollup_source', 'pending_2488');
   END IF;
+  -- Programme layer (P5, guarded): programmes of this portfolio + direct projects.
+  IF to_regclass('public.pmo_programmes') IS NOT NULL AND to_regclass('public.pmo_programme_projects') IS NOT NULL THEN
+    DECLARE progs jsonb; prog_n int; direct_n int;
+    BEGIN
+      EXECUTE 'SELECT coalesce(jsonb_agg(jsonb_build_object(''id'', pr.id, ''code'', pr.code, ''name_en'', pr.name_en, '
+        || '''status'', pr.status, ''project_count'', (SELECT count(*)::int FROM public.pmo_programme_projects pp WHERE pp.programme_id = pr.id)) ORDER BY pr.code), ''[]''::jsonb), '
+        || 'count(*)::int FROM public.pmo_programmes pr WHERE pr.portfolio_id = $1'
+        INTO progs, prog_n USING p_portfolio;
+      EXECUTE 'SELECT count(*)::int FROM public.pmo_portfolio_projects pf WHERE pf.portfolio_id = $1 '
+        || 'AND NOT EXISTS (SELECT 1 FROM public.pmo_programme_projects pp WHERE pp.project_id = pf.project_id)'
+        INTO direct_n USING p_portfolio;
+      r := r || jsonb_build_object('programmes', progs, 'programme_basis', 'resolved');
+      r := jsonb_set(r, '{totals}', (r -> 'totals') || jsonb_build_object('programmes', prog_n, 'direct_projects', direct_n));
+    END;
+  ELSE
+    r := r || jsonb_build_object('programmes', '[]'::jsonb, 'programme_basis', 'unavailable_until_j4');
+    r := jsonb_set(r, '{totals}', (r -> 'totals') || jsonb_build_object('programmes', NULL, 'direct_projects', NULL));
+  END IF;
   RETURN r;
 END $$;
 
@@ -552,12 +577,27 @@ BEGIN
       status = p_status, updated_at = now(), row_version = row_version + 1 WHERE id = p_id;
     nid := p_id;
   END IF;
+  -- Programme consistency (P5): a project in a programme stays in that programme's portfolio.
+  IF p_id IS NOT NULL AND to_regclass('public.pmo_programme_projects') IS NOT NULL
+     AND to_regclass('public.pmo_programmes') IS NOT NULL AND EXISTS (
+       SELECT 1 FROM public.pmo_programme_projects pp
+       JOIN public.pmo_programmes pr ON pr.id = pp.programme_id
+       WHERE pp.project_id = nid AND pr.portfolio_id IS DISTINCT FROM p_portfolio_id) THEN
+    PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'The project is in a programme of another portfolio; remove it from the programme first.'));
+  END IF;
   DELETE FROM public.pmo_portfolio_projects WHERE project_id = nid;
   IF p_portfolio_id IS NOT NULL THEN
     INSERT INTO public.pmo_portfolio_projects (portfolio_id, project_id, created_by) VALUES (p_portfolio_id, nid, public.app_actor());
   END IF;
   after := public.pmo_project_json(nid, public.app_actor());
   PERFORM public.log_audit_write(CASE WHEN p_id IS NULL THEN 'pmo_project_create' ELSE 'pmo_project_update' END, 'project', nid::text, before, after, btrim(p_reason));
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.automation_emit_event($1, $2, $3, $4)'
+      USING 'pmo', 'project_changed',
+        jsonb_build_object('occurrence_key', 'project:' || nid::text || ':v' || (after ->> 'row_version'),
+          'project_id', nid::text, 'portfolio_id', p_portfolio_id::text, 'status', p_status, 'label', btrim(p_code)),
+        'project:' || nid::text || ':v' || (after ->> 'row_version');
+  END IF;
   RETURN after;
 END $$;
 
@@ -591,6 +631,13 @@ BEGIN
   IF coalesce(p_is_default, false) THEN UPDATE public.pmo_portfolios SET is_default = false WHERE id <> id; END IF;
   after := public.pmo_portfolio_json(nid, public.app_actor());
   PERFORM public.log_audit_write(CASE WHEN p_id IS NULL THEN 'pmo_portfolio_create' ELSE 'pmo_portfolio_update' END, 'portfolio', nid::text, before, after, btrim(p_reason));
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.automation_emit_event($1, $2, $3, $4)'
+      USING 'pmo', 'portfolio_changed',
+        jsonb_build_object('occurrence_key', 'portfolio:' || nid::text || ':v' || (after ->> 'row_version'),
+          'portfolio_id', nid::text, 'label', btrim(p_code)),
+        'portfolio:' || nid::text || ':v' || (after ->> 'row_version');
+  END IF;
   RETURN after;
 END $$;
 

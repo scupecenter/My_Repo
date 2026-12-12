@@ -297,3 +297,7 @@ no computed row answers 404, like the real API).
 - **Reconciliation:** `pmo_reconciliation_check` compares the portfolio-rollup
   path with the direct site path per scope/ref_date against the recorded
   rounding bound; stored values carry coverage so partial coverage is visible.
+
+## Programme layer in the portfolio rollup (P5)
+
+Portfolio > programmes + direct projects: `pmo_portfolio_rollup` reports `programmes` (list), `totals.programmes` and `totals.direct_projects` when the J-4 programme tables exist, else `programme_basis='unavailable_until_j4'` with nulls. A project in a programme cannot be moved to another portfolio from `pmo_project_save`. Project/portfolio saves emit to the #3471 orchestration intake when present.
