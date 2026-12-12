@@ -57,8 +57,9 @@ export class ConnectMobileSettingsController {
 
   /**
    * Re-download the persisted keystore exactly as entered, for export to the build secrets. Never cached;
-   * fingerprint, serial, alias and the keystore password ride in headers so the build secrets can be sealed
-   * from this one export.
+   * fingerprint, serial and alias ride in headers. The keystore password is never returned — not in a
+   * header, not in the body: the admin seals the build secrets with the password entered when the key
+   * was generated or imported.
    */
   @Post('settings/connect-mobile-signing-key/export')
   async exportSigningKey(@Auth() auth: AuthContext, @Body() body: unknown, @Res() res: Response) {
@@ -69,7 +70,6 @@ export class ConnectMobileSettingsController {
     res.setHeader('X-Signing-Cert-Sha256', r.fingerprint);
     res.setHeader('X-Signing-Cert-Serial', r.serialNumber);
     res.setHeader('X-Signing-Key-Alias', r.alias);
-    res.setHeader('X-Signing-Key-Password', r.password);
     res.setHeader('Cache-Control', 'no-store');
     res.status(200).send(r.buffer);
   }

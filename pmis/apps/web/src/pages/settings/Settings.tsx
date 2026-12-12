@@ -38,10 +38,12 @@ import { CompanyDocumentTypes } from './CompanyDocumentTypes';
 import { PartyTypeMap } from './PartyTypeMap';
 import { CompanyOnboardingItems } from './CompanyOnboardingItems';
 import { ContractorPerfThresholds } from './ContractorPerfThresholds';
+import { RagThresholds } from './RagThresholds';
 import { CompanyScoreSettings } from './CompanyScoreSettings';
 import { RecycleBinScreen } from './RecycleBin';
 import { ExportSchedulesScreen } from './ExportSchedules';
 import { MatrixCoverageScreen } from './MatrixCoverage';
+import { ApprovalLimits } from './ApprovalLimits';
 import { MatrixSimulateScreen } from './MatrixSimulate';
 import { ApprovalLevelsScreen } from './ApprovalLevels';
 import { AdvancedOpsScreen } from './AdvancedOps';
@@ -64,6 +66,7 @@ import { Imports, TemplateNoticeCard } from './Imports';
 import { DuplicateRowsCard } from './DuplicateRows';
 import { HeaderAliases } from './HeaderAliases';
 import { SiteMerge } from './SiteMerge';
+import { ContractorMerge } from './ContractorMerge';
 import { KanbanWip } from './KanbanWip';
 import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
@@ -142,7 +145,7 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
-  { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }] },
+  { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }, { key: 'approval-limits', adminOnly: true }] },
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
   { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
@@ -158,7 +161,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   // Connect Mobile (9732): the one settings screen of the Connect Mobile module (full contract). The other Connect sections (messaging, channels, meetings, calls) join with their modules.
   { key: 'connect', sections: [{ key: 'mobile' }] },
-  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }] },
+  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
@@ -356,6 +359,7 @@ export function SettingsRoutes() {
           <Route path="map" element={<MapSettings />} />
           <Route path="weather" element={<WeatherSettings />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
+          <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
         </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
@@ -390,6 +394,7 @@ export function SettingsRoutes() {
           <Route path="coverage" element={<MatrixCoverageScreen />} />
           <Route path="simulate" element={<MatrixSimulateScreen />} />
           <Route path="levels" element={<ApprovalLevelsScreen />} />
+          <Route path="approval-limits" element={<ApprovalLimits />} />
           <Route path="advanced-ops" element={<AdvancedOpsScreen />} />
         </Route>
         <Route path="sla" element={<TabFrame tab="sla" />}>
@@ -429,7 +434,7 @@ export function SettingsRoutes() {
           </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
-          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><HeaderAliases /></>} />
+          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />

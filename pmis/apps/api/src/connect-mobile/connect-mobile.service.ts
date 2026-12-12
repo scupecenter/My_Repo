@@ -521,11 +521,12 @@ export class ConnectMobileService {
 
   /**
    * Re-download the persisted keystore exactly as entered, for export to the build secrets. Step-up plus a
-   * reason; the password rides back with the file so the build secrets can be sealed from this one export.
+   * reason. The keystore password is never returned with the file (no header, no body field): the admin
+   * seals the build secrets with the password entered when the key was generated or imported.
    */
   async exportSigningKey(auth: AuthContext, raw: unknown): Promise<{
     fileName: string; contentType: string; buffer: Buffer; fingerprint: string; serialNumber: string;
-    alias: string; password: string;
+    alias: string;
   }> {
     // The reason is required by the contract; the sealed door itself is admin-only and step-up gated.
     parse(signingKeyExportBody, raw);
@@ -545,7 +546,6 @@ export class ConnectMobileService {
       fingerprint: typeof r.fingerprint === 'string' ? r.fingerprint : '',
       serialNumber: typeof r.serial === 'string' ? r.serial : '',
       alias: env.alias,
-      password: env.password,
     };
   }
 }

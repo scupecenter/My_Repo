@@ -131,6 +131,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/matrix/levels'],
   // Contract 0.4.5: the register framework and its first four registers (apps/api: registers; migration 0019), every action the API implements.
   ['get', '/recycle-bin'],
+  ['get', '/recycle-bin/documents'],
+  ['get', '/recycle-bin/sites'],
+  ['post', '/recycle-bin/documents/:id/restore'],
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
@@ -550,6 +553,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  ['get', '/settings/approvals/limits'],
+  ['put', '/settings/approvals/limits'],
   // Contract 0.15.660: project start checklist
   ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
@@ -832,6 +837,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
+  // Contract 0.15.3151 (migration 8460): the merge of a duplicate contractor.
+  ['get', '/settings/contractor-merge/preview'],
+  ['post', '/settings/contractor-merge'],
+  ['get', '/settings/contractor-merge/log'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],
@@ -923,6 +932,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard/tab-activities'],
   ['get', '/settings/dashboard/progress-rag'],
   ['put', '/settings/dashboard/progress-rag'],
+  ['get', '/settings/rag-thresholds'],
+  ['put', '/settings/rag-thresholds'],
   ['get', '/settings/dashboard/site-complexity-weighting'],
   ['put', '/settings/dashboard/site-complexity-weighting'],
   ['get', '/settings/integrations/outbound'],
@@ -945,6 +956,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/integrations/inbound/sources/:id/requests'],
   ['post', '/settings/integrations/inbound/requests/:id/retry'],
   ['post', '/settings/integrations/inbound/keys/:keyId/revoke'],
+  ['post', '/settings/integrations/inbound/sources/:id/mode'],
+  ['get', '/settings/integrations/inbound/sources/:id/proposals'],
+  ['post', '/settings/integrations/inbound/proposals/:id/decide'],
   ['post', '/inbound/:code'],
   // FT-27/FT-39/FT-34/FT-42/FT-43 (migration 4296; apps/api: integrations): external integration settings, SCIM provisioning, e-signature, sync webhooks and releases.
   ['get', '/settings/integrations/external'],
