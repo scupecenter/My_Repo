@@ -2,6 +2,7 @@ import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } f
 import { SyslogService } from '../auth/syslog.service';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
+import { applyContext, jobContext } from '../logs/context';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
@@ -32,6 +33,8 @@ export interface DailyJobResult {
   dailyDigests?: number;
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
+  /** 4234 (G-C10): entry drafts the daily job created for the due PM schedules that opted into automatic creation */
+  pmSchedules?: number;
   linkProposals?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
@@ -161,6 +164,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
+        const created = await this.pmSchedules();
+        if (created > 0) result.pmSchedules = created;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
@@ -380,6 +385,40 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('link triggers failed');
       await this.syslog.write('error', 'link triggers failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 4234 (G-C10): the due PM schedules that opted into automatic creation: one entry draft each, as the named user, through the register's own create path. A failure is logged and leaves the other steps alone. */
+  private async pmSchedules(): Promise<number> {
+    if (!(await this.jobEnabled('pm_schedules'))) return 0;
+    // 4234: the job lists the due schedules; each one then runs in its own transaction whose signed job context names the schedule's creator.
+    const n = await this.runs.run('pm_schedules', async (tx) => {
+      const due = (await tx.$queryRaw<{ r: { id: string; by: string }[] | null }[]>`SELECT pm_schedules_auto_due() AS r`)[0]?.r ?? [];
+      let created = 0;
+      for (const s of due) {
+        const ctx = { ...jobContext('pm_schedules'), userId: s.by };
+        try {
+          await this.db.client.$transaction(async (t) => {
+            await applyContext(t, ctx);
+            created += Number((await t.$queryRaw<{ n: number }[]>`SELECT pm_schedule_auto_create_one(${s.id}::text) AS n`)[0]?.n ?? 0);
+          });
+        } catch (e) {
+          const msg = e instanceof Error ? (e.message.split('\n')[0] ?? 'failed') : 'failed';
+          await this.db.client
+            .$transaction(async (t) => {
+              await applyContext(t, ctx);
+              await t.$queryRaw`SELECT pm_schedule_auto_failed(${s.id}::text, ${msg}::text)`;
+            })
+            .catch(() => undefined);
+        }
+      }
+      return created;
+    });
+    if (n === null) {
+      this.log.warn('pm schedules failed');
+      await this.syslog.write('error', 'pm schedules failed', {});
       return 0;
     }
     return n;
