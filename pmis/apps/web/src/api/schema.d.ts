@@ -20965,6 +20965,11 @@ export interface components {
             /** @description The + shortcuts in the middle of the bar. */
             one_hand?: boolean;
         };
+        /** @description G3-1 (migration 10010), typed in G3-2 (0.15.10183): the grid menus section of the interface features — the single home for grid keys (decision 13). */
+        UiGridMenus: {
+            totals: boolean;
+            paste_max_cells: number;
+        };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
             enabled?: boolean;
@@ -21045,6 +21050,21 @@ export interface components {
             limit: number;
             next_cursor: string | null;
             total?: number;
+        };
+        /** @description G3-2 (0.15.10183). The totals of the numeric columns of a register over the permitted, filtered, latest-version records. `filtered` is the count of those records; `columns` holds one entry per totalled column, in the requested (or field) order. */
+        RegisterTotals: {
+            key: string;
+            filtered: number;
+            columns: components["schemas"]["RegisterTotalsColumn"][];
+        };
+        /** @description G3-2 (0.15.10183). The five functions over one numeric column. `count` counts filled numeric values only; `sum` of no values is 0; `avg`, `min` and `max` of no values are null. */
+        RegisterTotalsColumn: {
+            code: string;
+            count: number;
+            sum: number;
+            avg: number | null;
+            min: number | null;
+            max: number | null;
         };
         VersionedRef: {
             /** Format: uuid */
@@ -26295,6 +26315,7 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            grid_menus: components["schemas"]["UiGridMenus"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -26325,6 +26346,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            grid_menus?: components["schemas"]["UiGridMenus"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
