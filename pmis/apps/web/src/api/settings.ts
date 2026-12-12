@@ -884,56 +884,6 @@ export const useSaveExternalIntegration = () => {
   });
 };
 
-/** Team chat (migration 9619): message log + post a notification now. */
-export const useTeamsMessages = () => useQuery({ queryKey: ['teams-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/teams/messages') });
-export const useTeamsNotify = () => {
-  const qc = useQueryClient();
-  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
-    mutationFn: (body) => api.post('/settings/integrations/external/teams/notify', { body }),
-    onSettled: () => refresh(qc, 'teams-messages'),
-  });
-};
-
-/** Channel chat (migration 9620): message log + post a notification now. */
-export const useSlackMessages = () => useQuery({ queryKey: ['slack-messages'], queryFn: () => api.get<{ items: ExtIntegrationMessage[] }>('/settings/integrations/external/slack/messages') });
-export const useSlackNotify = () => {
-  const qc = useQueryClient();
-  return useMutation<ExtIntegrationMessage, ApiError, { event_type: string; entity_type?: string; local_id?: string; title: string; text?: string; reason: string }>({
-    mutationFn: (body) => api.post('/settings/integrations/external/slack/notify', { body }),
-    onSettled: () => refresh(qc, 'slack-messages'),
-  });
-};
-
-/** Calendar sync (migration 9621): links, push, pull, busy times. */
-export type CalendarLink = { id: string; provider: string; calendar_id: string; entity_type: string; local_id: string; external_event_id: string | null; title: string; start_date: string | null; end_date: string | null; direction: string; status: string; last_error: string | null; last_synced_at: string | null };
-export type CalendarEventRow = { id: string; provider: string; direction: string; event_type: string; external_event_id: string | null; status: string; note: string | null; received_at: string };
-export const useCalendarLinks = () => useQuery({ queryKey: ['calendar-links'], queryFn: () => api.get<{ items: CalendarLink[]; events: CalendarEventRow[] }>('/settings/integrations/external/calendar/links') });
-export const useSaveCalendarLink = () => {
-  const qc = useQueryClient();
-  return useMutation<CalendarLink, ApiError, { entity_type: string; local_id: string; external_event_id?: string; title?: string; start?: string; end?: string; direction?: string; reason: string }>({
-    mutationFn: (body) => api.post('/settings/integrations/external/calendar/links', { body }),
-    onSettled: () => refresh(qc, 'calendar-links'),
-  });
-};
-export const usePushCalendarLink = () => {
-  const qc = useQueryClient();
-  return useMutation<{ event_id: string; status: string; note: string }, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`/settings/integrations/external/calendar/links/${id}/push`, { body: { reason } }),
-    onSettled: () => refresh(qc, 'calendar-links'),
-  });
-};
-export const usePullCalendar = () => {
-  const qc = useQueryClient();
-  return useMutation<{ received: number; applied: number; duplicates: number; conflicts: number; unlinked: number }, ApiError, { time_min?: string; time_max?: string; reason: string }>({
-    mutationFn: (body) => api.post('/settings/integrations/external/calendar/pull', { body }),
-    onSettled: () => refresh(qc, 'calendar-links'),
-  });
-};
-export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuery({
-  queryKey: ['calendar-freebusy', timeMin, timeMax],
-  queryFn: () => api.get<{ busy: unknown[] }>('/settings/integrations/external/calendar/freebusy', { query: { time_min: timeMin, time_max: timeMax } }),
-  enabled: timeMin !== '' && timeMax !== '',
-});
 
 /** Project schedule sync (migration 9622): links, import, export, runs. */
 export type ScheduleLink = { id: string; provider: string; project_key: string; entity_type: string; local_id: string; external_id: string; wbs: string | null; direction: string; status: string; planned_start: string | null; planned_finish: string | null; last_error: string | null };

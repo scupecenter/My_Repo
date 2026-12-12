@@ -143,10 +143,7 @@ import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
 import { EsignController, ExternalSettingsController, ReleasesController, ScimController, SyncWebhookController } from './integrations/external-integrations.controller';
 import { ScheduleSettingsController } from './integrations/external-integrations.controller';
-import { CalendarSettingsController } from './integrations/external-integrations.controller';
 import { JiraSettingsController } from './integrations/external-integrations.controller';
-import { SlackSettingsController, SlackEventsController } from './integrations/external-integrations.controller';
-import { TeamsSettingsController, TeamsWebhookController } from './integrations/external-integrations.controller';
 import { ExternalIntegrationsService } from './integrations/external-integrations.service';
 import { GithubAdminController, GithubController } from './integrations/github.controller'; // FT-14 (4263: GitHub inbound)
 import { OutboundService } from './integrations/outbound.service';
@@ -439,10 +436,7 @@ GuestAccessController,
       MarketplaceRequestsController, // 0.15.5073 (own line)
       ExternalSettingsController, ScimController, EsignController, SyncWebhookController, ReleasesController, // 4296 (own line)
       ScheduleSettingsController, // schedule (own line)
-      CalendarSettingsController, // calendar (own line)
       JiraSettingsController, // jira sync (own line)
-      SlackSettingsController, SlackEventsController, // slack (own line)
-      TeamsSettingsController, TeamsWebhookController, // teams (own line)
       ForecastMethodController, // 0.15.474 (own line)
       CurveSourceController, // 0.15.1190 (own line)
       DashboardFlowController, DashboardFlowSettingsController,

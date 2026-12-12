@@ -943,20 +943,8 @@ export const REAL_API_AUTH_USERS = [
   // Jira tracker sync (migration 9625): manual run-now and the run history.
   ['post', '/settings/integrations/external/jira/sync'],
   ['get', '/settings/integrations/external/jira/sync/runs'],
-  // Calendar sync (migration 9621).
-  ['post', '/settings/integrations/external/calendar/links'],
-  ['get', '/settings/integrations/external/calendar/links'],
-  ['post', '/settings/integrations/external/calendar/links/:id/push'],
-  ['post', '/settings/integrations/external/calendar/pull'],
-  ['get', '/settings/integrations/external/calendar/freebusy'],
   // Channel chat (migration 9620).
-  ['post', '/settings/integrations/external/slack/notify'],
-  ['get', '/settings/integrations/external/slack/messages'],
-  ['post', '/integrations/slack/events'],
   // Team chat (migration 9619).
-  ['post', '/settings/integrations/external/teams/notify'],
-  ['get', '/settings/integrations/external/teams/messages'],
-  ['post', '/integrations/teams/webhook'],
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
   ['patch', '/scim/v2/Users/:id'],
