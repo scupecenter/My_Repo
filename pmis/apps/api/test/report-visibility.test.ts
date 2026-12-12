@@ -45,7 +45,7 @@ beforeAll(async () => {
 afterAll(async () => {
   await setPmoType(null).catch(() => undefined);
   await db.query(`DELETE FROM report_engine_reconciliation`).catch(() => undefined);
-  await db.query(`DELETE FROM report_portfolio_members`).catch(() => undefined);
+  await db.query(`DELETE FROM pmo_portfolio_members`).catch(() => undefined);
   await db.query(`DELETE FROM saved_views WHERE screen_key = 'register-issues' AND name LIKE 'Visibility test%'`).catch(() => undefined);
   await db.end();
   await app.close();

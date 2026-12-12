@@ -19,9 +19,9 @@
 --   1. report_role_depth: the depth of each PMO role level (executive / pmo / delivery) — which intelligence
 --      domains it sees, how deep it may drill, whether variances and audit columns show, whether record drill
 --      is allowed. Seeded from the spec; changed only through admin_set_report_role_depth (reason + audit).
---   2. report_portfolio_members: portfolio membership (portfolio_key, project_key, user, role level). Written
---      by the portfolio board (#3870) and by the admin door below; the Center reads it live — membership
---      filters the projects a caller sees. Until the board lands, an admin seeds it through the door.
+--   2. membership: the ONE portfolio model of #3913 (pmo_portfolio_members). No report-local
+--      membership table is created; the admin door below writes the canonical tables and the Center
+--      reads them live — membership filters the projects a caller sees.
 --   3. report_engine_reconciliation: the registry mapping each Center report (saved view) to exactly one
 --      PMO-09 dictionary metric key, with its source and last check. report_engine_reconcile() compares the
 --      registry with pmo_metrics_json(): a registry row whose metric is gone is `missing_metric`; a live
@@ -54,18 +54,8 @@ INSERT INTO report_role_depth (role_level, domains, max_drill_depth, show_varian
   ('delivery', '["project_health", "earned_value", "risk", "gates", "resources"]'::jsonb, 5, true, false, true)
 ON CONFLICT (role_level) DO NOTHING;
 
-CREATE TABLE report_portfolio_members (
-  id            uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  portfolio_key text NOT NULL CHECK (length(btrim(portfolio_key)) BETWEEN 1 AND 120),
-  project_key   text NOT NULL CHECK (length(btrim(project_key)) BETWEEN 1 AND 120),
-  user_id       uuid NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-  role_level    text NOT NULL CHECK (role_level IN ('executive', 'pmo', 'delivery')),
-  created_at    timestamptz NOT NULL DEFAULT now(),
-  created_by    uuid REFERENCES users(id) ON DELETE SET NULL,
-  CONSTRAINT report_portfolio_members_unique UNIQUE (portfolio_key, project_key, user_id)
-);
-CREATE INDEX report_portfolio_members_user ON report_portfolio_members (user_id, portfolio_key);
-CREATE INDEX report_portfolio_members_project ON report_portfolio_members (portfolio_key, project_key);
+-- report_portfolio_members is NOT created: membership lives only in the one portfolio model of #3913
+-- (pmo_portfolio_members). See report_visibility_for / report_portfolio_member_set below.
 
 CREATE TABLE report_engine_reconciliation (
   report_view_id uuid PRIMARY KEY REFERENCES saved_views(id) ON DELETE CASCADE,
@@ -80,7 +70,6 @@ CREATE TABLE report_engine_reconciliation (
 CREATE INDEX report_engine_reconciliation_metric ON report_engine_reconciliation (metric_key);
 
 ALTER TABLE report_role_depth ENABLE ROW LEVEL SECURITY;
-ALTER TABLE report_portfolio_members ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_engine_reconciliation ENABLE ROW LEVEL SECURITY;
 
 DO $$
@@ -88,8 +77,6 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     DROP POLICY IF EXISTS rls_definer ON report_role_depth;
     CREATE POLICY rls_definer ON report_role_depth FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
-    DROP POLICY IF EXISTS rls_definer_members ON report_portfolio_members;
-    CREATE POLICY rls_definer_members ON report_portfolio_members FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
     DROP POLICY IF EXISTS rls_definer_recon ON report_engine_reconciliation;
     CREATE POLICY rls_definer_recon ON report_engine_reconciliation FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
   END IF;
@@ -123,19 +110,40 @@ $$;
 REVOKE ALL ON FUNCTION report_depth_for_type() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_depth_for_type() TO pmis_app;
 
--- The caller's visibility (P1-13): portfolio memberships with per-portfolio depth, the live type profile, and
--- the role-depth rows. A caller with no membership sees nothing: the Center shows no projects, not an error.
+-- The caller's visibility (P1-13): memberships from the ONE portfolio model
+-- of #3913 (pmo_portfolios + pmo_portfolio_projects + pmo_portfolio_members);
+-- there is no report-local membership table. Without #3913 the caller sees
+-- no memberships (deferred), never an error.
 CREATE OR REPLACE FUNCTION report_visibility_for() RETURNS jsonb
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT jsonb_build_object(
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE memberships jsonb := '[]'::jsonb;
+BEGIN
+  IF to_regclass('public.pmo_portfolio_members') IS NOT NULL THEN
+    EXECUTE $q$
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+          'portfolio_key', pf.code, 'project_key', p.code, 'role_level', m.level,
+          'portfolio_id', pf.id, 'project_id', p.id,
+          'depth', jsonb_build_object('domains', d.domains, 'max_drill_depth', d.max_drill_depth,
+            'show_variances', d.show_variances, 'show_audit', d.show_audit,
+            'allow_record_drill', d.allow_record_drill))
+          ORDER BY pf.code, p.code), '[]'::jsonb)
+        FROM public.pmo_portfolio_members m
+        JOIN public.pmo_portfolios pf ON pf.id = m.portfolio_id
+        JOIN public.pmo_portfolio_projects pp ON pp.portfolio_id = pf.id
+        JOIN public.projects p ON p.id = pp.project_id
+        JOIN public.report_role_depth d ON d.role_level = m.level
+       WHERE m.user_id = public.app_actor() $q$ INTO memberships;
+  END IF;
+  RETURN jsonb_build_object(
     'pmo_type', public.report_depth_for_type(),
-    'memberships', coalesce((SELECT jsonb_agg(jsonb_build_object('portfolio_key', m.portfolio_key, 'project_key', m.project_key, 'role_level', m.role_level,
-        'depth', jsonb_build_object('domains', d.domains, 'max_drill_depth', d.max_drill_depth, 'show_variances', d.show_variances, 'show_audit', d.show_audit, 'allow_record_drill', d.allow_record_drill))
-        ORDER BY m.portfolio_key, m.project_key)
-      FROM public.report_portfolio_members m JOIN public.report_role_depth d ON d.role_level = m.role_level
-     WHERE m.user_id = public.app_actor()), '[]'::jsonb),
-    'role_depth', (SELECT coalesce(jsonb_object_agg(role_level, jsonb_build_object('domains', domains, 'max_drill_depth', max_drill_depth, 'show_variances', show_variances, 'show_audit', show_audit, 'allow_record_drill', allow_record_drill)), '{}'::jsonb) FROM public.report_role_depth))
-$$;
+    'membership_source', CASE WHEN to_regclass('public.pmo_portfolio_members') IS NULL
+                              THEN 'deferred' ELSE 'pmo_portfolio_members' END,
+    'memberships', memberships,
+    'role_depth', (SELECT coalesce(jsonb_object_agg(role_level, jsonb_build_object(
+        'domains', domains, 'max_drill_depth', max_drill_depth, 'show_variances', show_variances,
+        'show_audit', show_audit, 'allow_record_drill', allow_record_drill)), '{}'::jsonb)
+      FROM public.report_role_depth));
+END $$;
 REVOKE ALL ON FUNCTION report_visibility_for() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_visibility_for() TO pmis_app;
 
@@ -257,10 +265,13 @@ END $$;
 REVOKE ALL ON FUNCTION admin_set_report_role_depth(text, jsonb, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION admin_set_report_role_depth(text, jsonb, text) TO pmis_app;
 
--- Seeds or replaces one portfolio membership (System Admin; the portfolio board #3870 writes these when it lands).
+-- Seeds or replaces one portfolio membership in the ONE model of #3913:
+-- the portfolio and project are resolved (created by code when absent) and
+-- linked in pmo_portfolio_projects; the member row lives only in
+-- pmo_portfolio_members. No report-local membership table exists.
 CREATE OR REPLACE FUNCTION report_portfolio_member_set(p_portfolio_key text, p_project_key text, p_user_id uuid, p_role_level text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE a uuid := public.app_actor();
+DECLARE a uuid := public.app_actor(); pf uuid; pr uuid;
 BEGIN
   IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   PERFORM public.calc_require_admin('admin.settings', true);
@@ -268,19 +279,39 @@ BEGIN
   IF p_role_level NOT IN ('executive', 'pmo', 'delivery') THEN
     PERFORM public.wfe_err1('/role_level', 'invalid', 'A role level is executive, pmo or delivery.');
   END IF;
-  IF p_portfolio_key IS NULL OR length(btrim(p_portfolio_key)) NOT BETWEEN 1 AND 120
-     OR p_project_key IS NULL OR length(btrim(p_project_key)) NOT BETWEEN 1 AND 120 THEN
-    PERFORM public.wfe_err1('/', 'invalid', 'A portfolio key and a project key are 1..120 characters.');
+  IF p_portfolio_key IS NULL OR length(btrim(p_portfolio_key)) NOT BETWEEN 1 AND 40
+     OR p_project_key IS NULL OR length(btrim(p_project_key)) NOT BETWEEN 3 AND 30 THEN
+    PERFORM public.wfe_err1('/', 'invalid', 'A portfolio code is 1..40 and a project code is 3..30 characters.');
   END IF;
   IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_user_id) THEN
     PERFORM public.wfe_err1('/user_id', 'invalid', 'No such user.');
   END IF;
-  INSERT INTO public.report_portfolio_members (portfolio_key, project_key, user_id, role_level, created_by)
-  VALUES (btrim(p_portfolio_key), btrim(p_project_key), p_user_id, p_role_level, a)
-  ON CONFLICT (portfolio_key, project_key, user_id) DO UPDATE SET role_level = EXCLUDED.role_level;
-  PERFORM public.log_audit_write('report_portfolio_member_set', 'report_portfolio_members', NULL, NULL,
-    jsonb_build_object('portfolio_key', btrim(p_portfolio_key), 'project_key', btrim(p_project_key), 'user_id', p_user_id, 'role_level', p_role_level), btrim(p_reason));
-  RETURN jsonb_build_object('portfolio_key', btrim(p_portfolio_key), 'project_key', btrim(p_project_key), 'user_id', p_user_id, 'role_level', p_role_level);
+  IF to_regclass('public.pmo_portfolio_members') IS NULL THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object(
+      'detail', 'The portfolio model (#3913) has not landed yet; membership is recorded there, not here.'));
+  END IF;
+  EXECUTE 'INSERT INTO public.pmo_portfolios (code, name_en, created_by) VALUES ($1, $1, $2)
+           ON CONFLICT (code) DO UPDATE SET code = EXCLUDED.code RETURNING id'
+    INTO pf USING btrim(p_portfolio_key), a;
+  EXECUTE 'INSERT INTO public.projects (code, name_en, created_by) VALUES ($1, $1, $2)
+           ON CONFLICT (code) DO UPDATE SET code = EXCLUDED.code RETURNING id'
+    INTO pr USING btrim(p_project_key), a;
+  EXECUTE 'INSERT INTO public.pmo_portfolio_projects (portfolio_id, project_id, created_by)
+           VALUES ($1, $2, $3) ON CONFLICT (project_id) DO NOTHING' USING pf, pr, a;
+  IF NOT EXISTS (SELECT 1 FROM public.pmo_portfolio_projects pp
+                  WHERE pp.portfolio_id = pf AND pp.project_id = pr) THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object(
+      'detail', 'The project already belongs to another portfolio.'));
+  END IF;
+  EXECUTE 'INSERT INTO public.pmo_portfolio_members (portfolio_id, user_id, level, created_by)
+           VALUES ($1, $2, $3, $4)
+           ON CONFLICT (portfolio_id, user_id) DO UPDATE SET level = EXCLUDED.level'
+    USING pf, p_user_id, p_role_level, a;
+  PERFORM public.log_audit_write('report_portfolio_member_set', 'pmo_portfolio_members', pf::text, NULL,
+    jsonb_build_object('portfolio_key', btrim(p_portfolio_key), 'project_key', btrim(p_project_key),
+      'portfolio_id', pf, 'project_id', pr, 'user_id', p_user_id, 'role_level', p_role_level), btrim(p_reason));
+  RETURN jsonb_build_object('portfolio_key', btrim(p_portfolio_key), 'project_key', btrim(p_project_key),
+    'portfolio_id', pf, 'project_id', pr, 'user_id', p_user_id, 'role_level', p_role_level);
 END $$;
 REVOKE ALL ON FUNCTION report_portfolio_member_set(text, text, uuid, text, text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION report_portfolio_member_set(text, text, uuid, text, text) TO pmis_app;
