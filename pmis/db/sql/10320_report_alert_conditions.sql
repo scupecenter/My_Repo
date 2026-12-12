@@ -168,36 +168,50 @@ CREATE TABLE IF NOT EXISTS report_alert_conditions (
 CREATE INDEX IF NOT EXISTS report_alert_conditions_owner ON report_alert_conditions (owner_id);
 CREATE INDEX IF NOT EXISTS report_alert_conditions_view ON report_alert_conditions (saved_view_id) WHERE saved_view_id IS NOT NULL;
 
--- Every hit, with both values and the percentage, and exactly which
--- conditions fired — the hit log the spec requires. Append-only in practice:
--- rows are never updated, only inserted and read.
+-- The one report_alert_hits definition, identical in every alert mode (instant, scheduled, condition):
+-- whichever mode lands first creates it, the others find the same table. Mode-specific columns stay
+-- nullable; value is jsonb in every mode; delivery is through notify_emit, never a raw insert.
 CREATE TABLE IF NOT EXISTS report_alert_hits (
-  id              uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  condition_id    uuid NOT NULL REFERENCES report_alert_conditions(id) ON DELETE CASCADE,
-  value           numeric NOT NULL,
-  previous_value  numeric,
-  pct_change      numeric,
-  matched         jsonb NOT NULL CHECK (jsonb_typeof(matched) = 'array'),
-  channel         text NOT NULL DEFAULT 'in_app' CHECK (channel IN ('in_app', 'email', 'both')),
-  created_at      timestamptz NOT NULL DEFAULT now()
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  mode text NOT NULL DEFAULT 'instant' CHECK (mode IN ('instant', 'scheduled', 'condition')),
+  alert_key text NULL,
+  report_key text NULL,
+  rule uuid NULL,
+  target text NULL,
+  condition_id uuid NULL,
+  value jsonb NOT NULL DEFAULT '{}'::jsonb,
+  previous_value numeric NULL,
+  pct_change numeric NULL,
+  matched jsonb NOT NULL DEFAULT '[]'::jsonb,
+  status text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'pending', 'muted', 'throttled', 'rate_limited', 'fired')),
+  channels text NULL,
+  channel text NULL,
+  recipients jsonb NOT NULL DEFAULT '[]'::jsonb,
+  evaluated_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  fired_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  created_at timestamptz NOT NULL DEFAULT clock_timestamp(),
+  muted_until timestamptz NULL,
+  note text NULL
 );
+CREATE INDEX IF NOT EXISTS report_alert_hits_key_idx ON report_alert_hits (alert_key, evaluated_at DESC);
+CREATE INDEX IF NOT EXISTS report_alert_hits_report_idx ON report_alert_hits (report_key, evaluated_at DESC);
+CREATE INDEX IF NOT EXISTS report_alert_hits_rule_idx ON report_alert_hits (rule, target, fired_at DESC);
 CREATE INDEX IF NOT EXISTS report_alert_hits_condition ON report_alert_hits (condition_id, created_at DESC);
-
-ALTER TABLE report_alert_conditions ENABLE ROW LEVEL SECURITY;
-ALTER TABLE report_alert_conditions FORCE ROW LEVEL SECURITY;
 ALTER TABLE report_alert_hits ENABLE ROW LEVEL SECURITY;
 ALTER TABLE report_alert_hits FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS rls_select ON report_alert_conditions;
-CREATE POLICY rls_select ON report_alert_conditions FOR SELECT USING (app_is_seeding() OR owner_id = app_actor());
+ALTER TABLE report_alert_hits OWNER TO pmis_definer;
+REVOKE ALL ON report_alert_hits FROM PUBLIC;
+GRANT ALL ON report_alert_hits TO pmis_definer;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'report_alert_hits' AND policyname = 'report_alert_hits_door') THEN
+    CREATE POLICY report_alert_hits_door ON report_alert_hits FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
 DROP POLICY IF EXISTS rls_select ON report_alert_hits;
 CREATE POLICY rls_select ON report_alert_hits FOR SELECT USING (app_is_seeding() OR EXISTS (SELECT 1 FROM report_alert_conditions c WHERE c.id = condition_id AND c.owner_id = app_actor()));
-DROP POLICY IF EXISTS rls_seed_write ON report_alert_conditions;
-CREATE POLICY rls_seed_write ON report_alert_conditions FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
 DROP POLICY IF EXISTS rls_seed_write ON report_alert_hits;
 CREATE POLICY rls_seed_write ON report_alert_hits FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-
-COMMENT ON TABLE report_alert_conditions IS 'C1-13 (10320): advanced alert conditions per report schedule (relative change, and/or groups, alert on a saved view). Owner-only; evaluated by the R1-3 hourly worker.';
-COMMENT ON TABLE report_alert_hits IS 'C1-13 (10320): fired report alert conditions, with the current and previous values, the percentage change and the conditions that fired.';
+COMMENT ON TABLE report_alert_hits IS 'The one report alert hit log for every mode (instant, scheduled, condition); condition rows carry condition_id, both values, the percentage change and the conditions that fired.';
 
 -- The condition tree shape, checked here so a bad tree is a 422, not a
 -- silent never-fire: {kind:'group', op:'and'|'or', children:[...]} with at
@@ -342,24 +356,22 @@ BEGIN
   UPDATE report_alert_conditions SET last_value = p_value, last_checked_at = now(),
     last_hit = (p_hit AND NOT first_run AND NOT paused), updated_at = now() WHERE id = c.id;
   IF p_hit AND NOT first_run AND NOT paused THEN
-    INSERT INTO report_alert_hits (condition_id, value, previous_value, pct_change, matched, channel)
-    VALUES (c.id, p_value, prev, pct, coalesce(p_matched, '[]'::jsonb), p_channel) RETURNING id INTO hid;
-    INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-    SELECT c.owner_id, 'in_app', 'report_alert_hit',
-      CASE WHEN coalesce(u.locale, 'en') = 'ar' THEN 'تنبيه تقرير: ' || c.report_key ELSE 'Report alert: ' || c.report_key END,
-      CASE WHEN coalesce(u.locale, 'en') = 'ar'
+    INSERT INTO report_alert_hits (mode, report_key, condition_id, value, previous_value, pct_change, matched, channel, status, recipients)
+    VALUES ('condition', c.report_key, c.id, to_jsonb(p_value), prev, pct, coalesce(p_matched, '[]'::jsonb), p_channel, 'fired', jsonb_build_array(c.owner_id)) RETURNING id INTO hid;
+    PERFORM public.notify_emit(ARRAY[c.owner_id], 'report_alert_hit',
+      CASE WHEN coalesce((SELECT u.locale FROM users u WHERE u.id = c.owner_id), 'en') = 'ar' THEN 'تنبيه تقرير: ' || c.report_key ELSE 'Report alert: ' || c.report_key END,
+      CASE WHEN coalesce((SELECT u.locale FROM users u WHERE u.id = c.owner_id), 'en') = 'ar'
         THEN format('القيمة %s بعد أن كانت %s (%s%%).', p_value::text, prev::text, coalesce(pct::text, '—'))
         ELSE format('Value %s, was %s (%s%%).', p_value::text, prev::text, coalesce(pct::text, '—')) END,
-      '/reports?schedule=' || c.schedule_id, 'reports' FROM users u WHERE u.id = c.owner_id;
+      '/reports?schedule=' || c.schedule_id, NULL, NULL, 'reports');
   END IF;
   IF paused AND (c.paused_notified_at IS NULL OR c.paused_notified_at < now() - interval '7 days') THEN
     UPDATE report_alert_conditions SET paused_notified_at = now() WHERE id = c.id;
-    INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-    SELECT c.owner_id, 'in_app', 'report_alert_hit',
-      CASE WHEN coalesce(u.locale, 'en') = 'ar' THEN 'تنبيه تقرير متوقف مؤقتًا' ELSE 'Report alert paused' END,
-      CASE WHEN coalesce(u.locale, 'en') = 'ar' THEN 'العرض المحفوظ المرتبط بالتنبيه حُذف أو أُلغي؛ التنبيه متوقف حتى يُربط عرض آخر.'
+    PERFORM public.notify_emit(ARRAY[c.owner_id], 'report_alert_hit',
+      CASE WHEN coalesce((SELECT u.locale FROM users u WHERE u.id = c.owner_id), 'en') = 'ar' THEN 'تنبيه تقرير متوقف مؤقتًا' ELSE 'Report alert paused' END,
+      CASE WHEN coalesce((SELECT u.locale FROM users u WHERE u.id = c.owner_id), 'en') = 'ar' THEN 'العرض المحفوظ المرتبط بالتنبيه حُذف أو أُلغي؛ التنبيه متوقف حتى يُربط عرض آخر.'
         ELSE 'The saved view linked to the alert was deleted or deactivated; the alert is paused until another view is linked.' END,
-      '/reports?schedule=' || c.schedule_id, 'reports' FROM users u WHERE u.id = c.owner_id;
+      '/reports?schedule=' || c.schedule_id, NULL, NULL, 'reports');
   END IF;
   RETURN jsonb_build_object('schedule_id', c.schedule_id, 'value', p_value, 'previous_value', prev,
     'pct_change', pct, 'hit', (p_hit AND NOT first_run AND NOT paused), 'first_run', first_run, 'paused', paused, 'hit_id', hid);
