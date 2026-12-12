@@ -4,9 +4,10 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, makeUser, superDb } from './helpers';
 
 /**
- * Migration 10121 (R1-6, #837, #828): intelligence core — computed health,
- * EVM and forecasting. Health is COMPUTED (schedule + finance + scope +
- * resources + risks + benefits); there is no hand-entered health anywhere.
+ * Migration 10121 (R1-6, #837, #828): intelligence core — health inputs,
+ * EVM and forecasting. The health score is the one dashboard-rollup
+ * computation (#3921, thresholds store #1944), read never recomputed;
+ * schedule + finance + scope + resources + risks + benefits are inputs.
  * The PMO adapters (J-1/J-3/J-4) are dormant here — this database is
  * main-shaped — so the suite covers the key gate, the main-table fallback
  * (scope subscore + weight renormalization), the stored snapshot, the
@@ -66,7 +67,8 @@ describe('report intelligence core (10121)', () => {
     const r = await db.query(`SELECT value FROM settings WHERE key = 'reports.intelligence'`);
     expect(r.rows).toHaveLength(1);
     expect(r.rows[0].value.enabled).toBe(false);
-    expect(r.rows[0].value.health_weights).toMatchObject({ schedule: 0.25, finance: 0.25, scope: 0.15 });
+    expect(r.rows[0].value).not.toHaveProperty('health_weights');
+    expect(r.rows[0].value).not.toHaveProperty('health_bands');
   });
 
   it('refuses to compute while the key is off', async () => {
@@ -78,7 +80,7 @@ describe('report intelligence core (10121)', () => {
     }
   });
 
-  it('computes a completed site as 100 on_track from the scope subscore alone', async () => {
+  it('contributes a completed site scope input of 100 and reads the canonical health (unknown until the history lands)', async () => {
     if (doneSiteId === null) {
       // No workflow/region seed in this database: the empty-estate path instead.
       await begin();
@@ -97,9 +99,12 @@ describe('report intelligence core (10121)', () => {
     try {
       await setKeyEnabled(true);
       const r = await db.query(`SELECT report_intelligence_compute($1::text, CURRENT_DATE) AS j`, [`site:${doneSiteId}`]);
-      const j = r.rows[0].j as { health_score: number; health_band: string; subscores: Record<string, { value: number | null; source: string }> };
-      expect(j.health_score).toBe(100);
-      expect(j.health_band).toBe('on_track');
+      const j = r.rows[0].j as { health_score: number | null; health_band: string; health_source: string; subscores: Record<string, { value: number | null; source: string }> };
+      // no site_health_history on this branch: the one computation has no
+      // site score to read yet, and none is invented from the inputs
+      expect(j.health_score).toBeNull();
+      expect(j.health_band).toBe('unknown');
+      expect(j.health_source).toBe('canonical_unavailable');
       expect(j.subscores.scope).toMatchObject({ value: 100, source: 'main_sites' });
       expect(j.subscores.schedule.value).toBeNull();
       expect(j.subscores.finance.value).toBeNull();
@@ -110,17 +115,18 @@ describe('report intelligence core (10121)', () => {
     }
   });
 
-  it('computes an in-progress site as 0 off_track and stores the snapshot', async () => {
+  it('contributes an in-progress site scope input of 0 and stores the snapshot', async () => {
     if (openSiteId === null) return;
     await begin();
     try {
       await setKeyEnabled(true);
       const r = await db.query(`SELECT report_intelligence_compute($1::text, CURRENT_DATE) AS j`, [`site:${openSiteId}`]);
-      const j = r.rows[0].j as { health_score: number; health_band: string };
-      expect(j.health_score).toBe(0);
-      expect(j.health_band).toBe('off_track');
+      const j = r.rows[0].j as { health_score: number | null; health_band: string; subscores: Record<string, { value: number | null }> };
+      expect(j.health_score).toBeNull();
+      expect(j.health_band).toBe('unknown');
+      expect(j.subscores.scope.value).toBe(0);
       const got = await db.query(`SELECT report_intelligence_get($1::text, CURRENT_DATE) AS j`, [`site:${openSiteId}`]);
-      expect((got.rows[0].j as { health_score: number }).health_score).toBe(0);
+      expect((got.rows[0].j as { health_score: number | null }).health_score).toBeNull();
       const audit = await db.query(
         `SELECT action FROM audit_log WHERE entity_id = $1 AND action = 'report_intelligence_compute'`, [`site:${openSiteId}`]);
       expect(audit.rows).toHaveLength(1);

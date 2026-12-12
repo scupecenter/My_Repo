@@ -10,11 +10,14 @@ import { DbService } from '../db/db.service';
 
 /**
  * Report Center intelligence core (10121, R1-6, #837, #828): computed
- * portfolio/project health, EVM and forecasting. The database owns the
- * computation (report_intelligence_compute) and the settings validation
+ * portfolio/project health inputs, EVM and forecasting. The database owns
+ * the computation (report_intelligence_compute) and the settings validation
  * (admin_set_reports_intelligence); this service only shapes the call.
- * Health is COMPUTED — schedule + finance + scope + resources + risks +
- * benefits subscores, weighted — there is no hand-entered health anywhere.
+ * The health score has one computation (the dashboard rollup, #3921,
+ * banded by the one thresholds store #1944); this engine contributes the
+ * schedule + finance + scope + resources + risks + benefits subscore
+ * inputs and reads that score — it never recomputes it. There are no
+ * health bands or weights in these settings.
  * The PMO adapters (J-1 metric dictionary, J-3 EVM, J-4 Monte Carlo)
  * activate in the database the moment those PRs land; until then the
  * engine computes from the main tables and says what is missing.
@@ -35,18 +38,6 @@ const settingsSchema = z.object({
     spi_crit: z.number().min(0.5).max(1).optional(),
     cpi_warn: z.number().min(0.5).max(1).optional(),
     cpi_crit: z.number().min(0.5).max(1).optional(),
-  }).strict().optional(),
-  health_bands: z.object({
-    on_track_min: z.number().int().min(1).max(100).optional(),
-    at_risk_min: z.number().int().min(1).max(100).optional(),
-  }).strict().optional(),
-  health_weights: z.object({
-    schedule: z.number().min(0).max(1).optional(),
-    finance: z.number().min(0).max(1).optional(),
-    scope: z.number().min(0).max(1).optional(),
-    resources: z.number().min(0).max(1).optional(),
-    risks: z.number().min(0).max(1).optional(),
-    benefits: z.number().min(0).max(1).optional(),
   }).strict().optional(),
   s_curve_points: z.number().int().min(2).max(52).optional(),
   snapshot_retention_days: z.number().int().min(30).max(3650).optional(),

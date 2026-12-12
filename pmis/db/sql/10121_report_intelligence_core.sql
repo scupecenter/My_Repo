@@ -6,10 +6,13 @@
 --   P1-1 portfolio intelligence: rollups, portfolio health, strategic fit,
 --     investment ranking — from J-1 (metric dictionary + portfolio rollup)
 --     and #3870 (portfolio board).
---   P1-2 project intelligence: COMPUTED health per project — schedule +
---     finance + scope + resources + risks + benefits subscores, weighted
---     into one 0..100 score with bands. No manual RAG anywhere: there is
---     no column, setting or endpoint that stores a hand-entered health.
+--   P1-2 project intelligence: health INPUTS per project — schedule +
+--     finance + scope + resources + risks + benefits subscores, contributed
+--     to the one dictionary. The health score itself has ONE computation
+--     (the dashboard rollup, GET /dashboard/health #3921, banded by the
+--     health_score context of the one thresholds store #1944); this engine
+--     reads it (report_intel_canonical_health) and never recomputes it.
+--     No manual RAG anywhere.
 --   P1-3 earned value & forecasting: SPI/CPI tiles + S-curve (PV/EV/AC) +
 --     conical EAC range + Monte Carlo dates 50/85/95%.
 --
@@ -33,9 +36,8 @@
 --   * resources: J-1 metric allocation_load_pct (#3868 feed); score 100
 --     while load <= 100%, then 100 - (load - 100), floored at 0.
 --   * risks / benefits: NULL in R1-6; their adapters land in R1-7
---     (#3869 / #3864). The health weights renormalize over the
---     subscores that are present, so a missing domain never drags the
---     score to zero and never inflates it.
+--     (#3869 / #3864). A missing domain is recorded unavailable, never
+--     zero, and never drags the one health score anywhere.
 --   * Monte Carlo: the latest J-4 run for the portfolio
 --     (pmo_monte_carlo_runs + pmo_monte_carlo_results). NOTE — J-4 stores
 --     p50 / p80 / p95, not the spec's P85: the result carries the stored
@@ -45,9 +47,9 @@
 --     strategic-fit key), so it is null with source 'pending_j1'.
 --
 -- Formulas (documented, no hidden constants)
---   health = sum(subscore * weight) / sum(weights of present subscores).
---   band: score >= on_track_min -> on_track; >= at_risk_min -> at_risk;
---     else off_track; no subscore at all -> unknown.
+--   health_score / health_band: read from the one health computation
+--     (report_intel_canonical_health); unknown when that computation has
+--     no score for the scope. Subscores are inputs, not a second score.
 --   finance score = least(CPI, 1) * 100 (on budget or better = 100).
 --   EAC cone: eac_mid = BAC / CPI; eac_low  = AC + (BAC - EV) / CPI_hi;
 --     eac_high = AC + (BAC - EV) / CPI_lo; CPI_hi = least(CPI * 1.10,
@@ -87,7 +89,7 @@ CREATE TABLE IF NOT EXISTS public.report_intelligence_snapshots (
 CREATE INDEX IF NOT EXISTS report_intelligence_snapshots_scope ON public.report_intelligence_snapshots (scope_key, ref_date DESC);
 CREATE INDEX IF NOT EXISTS report_intelligence_snapshots_date ON public.report_intelligence_snapshots (ref_date DESC);
 COMMENT ON TABLE public.report_intelligence_snapshots IS
-  'Computed intelligence snapshots (10121, R1-6): portfolio + project health (computed, never hand-entered), EVM and Monte Carlo per scope per ref_date.';
+  'Computed intelligence snapshots (10121, R1-6): health subscore inputs + the one canonical health score read, EVM and Monte Carlo per scope per ref_date.';
 
 ALTER TABLE public.report_intelligence_snapshots ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.report_intelligence_snapshots FORCE ROW LEVEL SECURITY;
@@ -99,10 +101,11 @@ CREATE POLICY rls_seed_write ON public.report_intelligence_snapshots FOR ALL USI
 -- 2. Settings key (guarded, OFF by default) ----------------------------------
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('reports.intelligence',
-        '{"version": 0, "enabled": false, "evm": {"spi_warn": 0.9, "spi_crit": 0.8, "cpi_warn": 0.9, "cpi_crit": 0.8}, "health_bands": {"on_track_min": 80, "at_risk_min": 60}, "health_weights": {"schedule": 0.25, "finance": 0.25, "scope": 0.15, "resources": 0.10, "risks": 0.15, "benefits": 0.10}, "s_curve_points": 12, "snapshot_retention_days": 365}'::jsonb,
-        'Report Center intelligence (10121, R1-6, #837/#828): EVM thresholds, computed-health bands and subscore weights, S-curve sampling, snapshot retention. OFF by default; the engine computes only while enabled. Changed only through admin_set_reports_intelligence; surfaced by the R1-2 settings page (P1-15).',
+        '{"version": 0, "enabled": false, "evm": {"spi_warn": 0.9, "spi_crit": 0.8, "cpi_warn": 0.9, "cpi_crit": 0.8}, "s_curve_points": 12, "snapshot_retention_days": 365}'::jsonb,
+        'Report Center intelligence (10121, R1-6, #837/#828): EVM thresholds, S-curve sampling, snapshot retention. Health bands and weights are not here: the one health computation (#3921) is banded by the health_score context of the one thresholds store (#1944). OFF by default; the engine computes only while enabled. Changed only through admin_set_reports_intelligence; surfaced by the R1-2 settings page (P1-15).',
         now())
 ON CONFLICT (key) DO NOTHING;
+UPDATE public.settings SET value = value - 'health_bands' - 'health_weights' WHERE key = 'reports.intelligence';
 
 DROP TRIGGER IF EXISTS b_settings_reports_intelligence ON public.settings;
 DROP TRIGGER IF EXISTS b_settings_reports_intelligence_update ON public.settings;
@@ -123,12 +126,12 @@ BEGIN
     RAISE EXCEPTION 'reports settings: System Admin or a delegation covering admin.settings required' USING ERRCODE = 'insufficient_privilege';
   END IF;
   SELECT * INTO s FROM public.settings WHERE settings.key = 'reports.intelligence';
-  RETURN s.value || jsonb_build_object('updated_at', s.updated_at, 'updated_by', s.updated_by);
+  RETURN (s.value - 'health_bands' - 'health_weights') || jsonb_build_object('updated_at', s.updated_at, 'updated_by', s.updated_by);
 END $$;
 
 CREATE OR REPLACE FUNCTION public.admin_set_reports_intelligence(p_body jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v int; cur jsonb; nxt jsonb; errs jsonb := '[]'::jsonb; k text; w numeric; o int; a int;
+DECLARE v int; cur jsonb; nxt jsonb; errs jsonb := '[]'::jsonb; k text;
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -141,7 +144,7 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('', 'required', 'A settings object.'))));
   END IF;
   FOR k IN SELECT * FROM jsonb_object_keys(p_body) LOOP
-    IF k NOT IN ('enabled', 'evm', 'health_bands', 'health_weights', 's_curve_points', 'snapshot_retention_days') THEN
+    IF k NOT IN ('enabled', 'evm', 's_curve_points', 'snapshot_retention_days') THEN
       errs := errs || public.reg_err_item('/' || k, 'invalid', 'Not an intelligence setting.');
     END IF;
   END LOOP;
@@ -169,44 +172,6 @@ BEGIN
       END IF;
     END IF;
   END IF;
-  IF p_body ? 'health_bands' THEN
-    IF jsonb_typeof(p_body -> 'health_bands') <> 'object' THEN
-      errs := errs || public.reg_err_item('/health_bands', 'invalid', 'An object of health bands.');
-    ELSE
-      FOR k IN SELECT * FROM jsonb_object_keys(p_body -> 'health_bands') LOOP
-        IF k NOT IN ('on_track_min', 'at_risk_min') THEN
-          errs := errs || public.reg_err_item('/health_bands/' || k, 'invalid', 'Not a health band.');
-        ELSIF jsonb_typeof(p_body -> 'health_bands' -> k) <> 'number'
-           OR (p_body -> 'health_bands' ->> k)::numeric <> trunc((p_body -> 'health_bands' ->> k)::numeric)
-           OR (p_body -> 'health_bands' ->> k)::numeric NOT BETWEEN 1 AND 100 THEN
-          errs := errs || public.reg_err_item('/health_bands/' || k, 'out_of_range', 'From 1 to 100.');
-        END IF;
-      END LOOP;
-      o := coalesce((p_body -> 'health_bands' ->> 'on_track_min')::int, (cur -> 'health_bands' ->> 'on_track_min')::int);
-      a := coalesce((p_body -> 'health_bands' ->> 'at_risk_min')::int, (cur -> 'health_bands' ->> 'at_risk_min')::int);
-      IF o IS NOT NULL AND a IS NOT NULL AND a >= o THEN
-        errs := errs || public.reg_err_item('/health_bands/at_risk_min', 'invalid', 'at_risk_min must be below on_track_min.');
-      END IF;
-    END IF;
-  END IF;
-  IF p_body ? 'health_weights' THEN
-    IF jsonb_typeof(p_body -> 'health_weights') <> 'object' THEN
-      errs := errs || public.reg_err_item('/health_weights', 'invalid', 'An object of subscore weights.');
-    ELSE
-      FOR k IN SELECT * FROM jsonb_object_keys(p_body -> 'health_weights') LOOP
-        IF k NOT IN ('schedule', 'finance', 'scope', 'resources', 'risks', 'benefits') THEN
-          errs := errs || public.reg_err_item('/health_weights/' || k, 'invalid', 'Not a health subscore.');
-        ELSIF jsonb_typeof(p_body -> 'health_weights' -> k) <> 'number' OR (p_body -> 'health_weights' ->> k)::numeric NOT BETWEEN 0 AND 1 THEN
-          errs := errs || public.reg_err_item('/health_weights/' || k, 'out_of_range', 'From 0 to 1.');
-        END IF;
-      END LOOP;
-      SELECT sum((coalesce(p_body -> 'health_weights' ->> t.k, cur -> 'health_weights' ->> t.k))::numeric)
-        INTO w FROM (VALUES ('schedule'), ('finance'), ('scope'), ('resources'), ('risks'), ('benefits')) AS t(k);
-      IF w IS NOT NULL AND abs(w - 1) > 0.001 THEN
-        errs := errs || public.reg_err_item('/health_weights', 'invalid', 'The six weights must add up to 1.');
-      END IF;
-    END IF;
-  END IF;
   IF p_body ? 's_curve_points' THEN
     IF jsonb_typeof(p_body -> 's_curve_points') <> 'number' OR (p_body ->> 's_curve_points')::numeric <> trunc((p_body ->> 's_curve_points')::numeric)
        OR (p_body ->> 's_curve_points')::numeric NOT BETWEEN 2 AND 52 THEN
@@ -220,7 +185,7 @@ BEGIN
     END IF;
   END IF;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
-  nxt := jsonb_set(cur || p_body, '{version}', to_jsonb(v + 1));
+  nxt := jsonb_set((cur - 'health_bands' - 'health_weights') || p_body, '{version}', to_jsonb(v + 1));
   UPDATE public.settings SET value = nxt, updated_by = public.app_actor(), updated_at = now() WHERE key = 'reports.intelligence';
   PERFORM public.log_audit_write('reports_intelligence_update', 'setting', 'reports.intelligence', cur, nxt, btrim(p_reason));
   RETURN public.reports_intelligence_json();
@@ -445,18 +410,57 @@ BEGIN
   RETURN r;
 END $$;
 
--- 5. The compute engine (internal): one snapshot row per scope per date. ---
-CREATE OR REPLACE FUNCTION public.report_intel_compute_row(p_scope_key text, p_ref_date date, p_cfg jsonb, p_actor uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE kind text; ref date; site_ids uuid[]; n int := 0;
-  sched numeric; sched_src text := 'none'; fin numeric; scope_s numeric; res numeric; load numeric;
-  w jsonb; wsum numeric := 0; hsum numeric := 0; health numeric; band text;
-  evm jsonb; mc jsonb := jsonb_build_object('available', false, 'reasons', jsonb_build_array('no_portfolio'));
-  pf jsonb := '{}'::jsonb; sources jsonb; pid uuid; w_applied jsonb := '{}'::jsonb;
+
+-- The one health computation, read — never recomputed here. 'all' is the
+-- dashboard rollup's own health (dash_overview, the computation behind
+-- GET /dashboard/health #3921, banded by the health_score context of the
+-- one thresholds store #1944); a site's score is its region score as
+-- snapshotted by the health history (#3978) when that has landed. A
+-- project/portfolio has no canonical score of its own yet: the snapshot
+-- says unknown with source 'canonical_unavailable' and this engine only
+-- contributes the subscore inputs (schedule/finance/scope/resources/
+-- risks/benefits) to the one dictionary. Band vocabulary maps
+-- green/amber/red to on_track/at_risk/off_track; no band edge lives here.
+CREATE OR REPLACE FUNCTION public.report_intel_canonical_health(p_scope_key text, p_ref_date date) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE kind text; ref date; ov jsonb; h jsonb; score numeric; band text; src text := 'canonical_unavailable';
 BEGIN
   kind := CASE WHEN p_scope_key = 'all' THEN 'all' ELSE split_part(p_scope_key, ':', 1) END;
   ref := coalesce(p_ref_date, CURRENT_DATE);
-  w := p_cfg -> 'health_weights';
+  IF kind = 'all' THEN
+    BEGIN
+      ov := public.dash_overview(ref, NULL::integer, NULL::text, NULL::text, NULL::text, true, NULL::text);
+    EXCEPTION WHEN OTHERS THEN
+      ov := NULL;
+    END;
+    h := ov -> 'health';
+    score := (h ->> 'score')::numeric;
+    band := CASE h ->> 'band' WHEN 'green' THEN 'on_track' WHEN 'amber' THEN 'at_risk' WHEN 'red' THEN 'off_track' END;
+    IF score IS NOT NULL AND band IS NOT NULL THEN src := 'dashboard_rollup'; ELSE score := NULL; band := NULL; END IF;
+  ELSIF kind = 'site' AND to_regclass('public.site_health_history') IS NOT NULL THEN
+    BEGIN
+      EXECUTE 'SELECT score::numeric, band FROM public.site_health_history WHERE site_id = $1 AND computed_date <= $2 ORDER BY computed_date DESC LIMIT 1'
+        INTO score, band USING (split_part(p_scope_key, ':', 2))::uuid, ref;
+    EXCEPTION WHEN OTHERS THEN
+      score := NULL; band := NULL;
+    END;
+    band := CASE band WHEN 'green' THEN 'on_track' WHEN 'amber' THEN 'at_risk' WHEN 'red' THEN 'off_track' END;
+    IF score IS NOT NULL AND band IS NOT NULL THEN src := 'site_health_history'; ELSE score := NULL; band := NULL; END IF;
+  END IF;
+  RETURN jsonb_build_object('score', score, 'band', coalesce(band, 'unknown'), 'source', src);
+END $$;
+
+-- 5. The compute engine (internal): one snapshot row per scope per date. ---
+CREATE OR REPLACE FUNCTION public.report_intel_compute_row(p_scope_key text, p_ref_date date, p_cfg jsonb, p_actor uuid) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE kind text; ref date; site_ids uuid[]; n int := 0;
+  sched numeric; sched_src text := 'none'; fin numeric; scope_s numeric; res numeric; load numeric;
+  health numeric; band text; canon jsonb;
+  evm jsonb; mc jsonb := jsonb_build_object('available', false, 'reasons', jsonb_build_array('no_portfolio'));
+  pf jsonb := '{}'::jsonb; sources jsonb; pid uuid;
+BEGIN
+  kind := CASE WHEN p_scope_key = 'all' THEN 'all' ELSE split_part(p_scope_key, ':', 1) END;
+  ref := coalesce(p_ref_date, CURRENT_DATE);
   site_ids := public.report_intel_site_ids(p_scope_key, p_actor);
   n := coalesce(array_length(site_ids, 1), 0);
   -- Schedule: the J-1 metric wins; otherwise the main task tables.
@@ -487,19 +491,11 @@ BEGIN
   -- load is at or under capacity, then down one point per point over.
   load := public.report_intel_metric(p_scope_key, 'allocation_load_pct', ref);
   IF load IS NOT NULL THEN res := greatest(0, least(100, 100 - greatest(load - 100, 0))); END IF;
-  -- Health: weighted mean over the subscores that are present.
-  IF sched IS NOT NULL THEN hsum := hsum + sched * (w ->> 'schedule')::numeric; wsum := wsum + (w ->> 'schedule')::numeric; w_applied := w_applied || jsonb_build_object('schedule', (w ->> 'schedule')::numeric); END IF;
-  IF fin IS NOT NULL THEN hsum := hsum + fin * (w ->> 'finance')::numeric; wsum := wsum + (w ->> 'finance')::numeric; w_applied := w_applied || jsonb_build_object('finance', (w ->> 'finance')::numeric); END IF;
-  IF scope_s IS NOT NULL THEN hsum := hsum + scope_s * (w ->> 'scope')::numeric; wsum := wsum + (w ->> 'scope')::numeric; w_applied := w_applied || jsonb_build_object('scope', (w ->> 'scope')::numeric); END IF;
-  IF res IS NOT NULL THEN hsum := hsum + res * (w ->> 'resources')::numeric; wsum := wsum + (w ->> 'resources')::numeric; w_applied := w_applied || jsonb_build_object('resources', (w ->> 'resources')::numeric); END IF;
-  IF wsum > 0 THEN
-    health := round(hsum / wsum, 2);
-    w_applied := (SELECT jsonb_object_agg(k, round((v::numeric / wsum), 4)) FROM jsonb_each_text(w_applied) AS t(k, v));
-    band := CASE WHEN health >= (p_cfg -> 'health_bands' ->> 'on_track_min')::numeric THEN 'on_track'
-                 WHEN health >= (p_cfg -> 'health_bands' ->> 'at_risk_min')::numeric THEN 'at_risk' ELSE 'off_track' END;
-  ELSE
-    health := NULL; band := 'unknown';
-  END IF;
+  -- Health: the one computation, read. The subscores above are inputs
+  -- contributed to the one dictionary; they are never averaged here.
+  canon := public.report_intel_canonical_health(p_scope_key, ref);
+  health := (canon ->> 'score')::numeric;
+  band := canon ->> 'band';
   -- Portfolio block + Monte Carlo (portfolio scope only).
   IF kind = 'portfolio' THEN
     pid := (split_part(p_scope_key, ':', 2))::uuid;
@@ -519,11 +515,11 @@ BEGIN
     'evm', CASE WHEN EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'pmo_evm_status' AND pg_function_is_visible(oid)) THEN 'present' ELSE 'absent' END,
     'monte_carlo', CASE WHEN to_regclass('public.pmo_monte_carlo_runs') IS NULL THEN 'absent' ELSE 'present' END,
     'portfolio', CASE WHEN to_regclass('public.pmo_portfolios') IS NULL THEN 'absent' ELSE 'present' END,
-    'schedule', sched_src,
+    'schedule', sched_src, 'health', canon ->> 'source',
     'risks', 'pending_r1_7', 'benefits', 'pending_r1_7');
   RETURN jsonb_build_object(
     'scope_key', p_scope_key, 'scope_kind', kind, 'ref_date', ref, 'computed_at', now(), 'computed_by', p_actor,
-    'health_score', health, 'health_band', band,
+    'health_score', health, 'health_band', band, 'health_source', canon ->> 'source',
     'subscores', jsonb_build_object(
       'schedule', jsonb_build_object('value', sched, 'source', sched_src),
       'finance', jsonb_build_object('value', fin, 'source', CASE WHEN fin IS NULL THEN 'none' ELSE 'pmo_evm' END),
@@ -531,16 +527,15 @@ BEGIN
       'resources', jsonb_build_object('value', res, 'source', CASE WHEN res IS NULL THEN 'none' ELSE 'pmo_metric' END),
       'risks', jsonb_build_object('value', NULL, 'source', 'pending_r1_7'),
       'benefits', jsonb_build_object('value', NULL, 'source', 'pending_r1_7')),
-    'weights_applied', w_applied,
     'evm', evm, 'monte_carlo', mc, 'portfolio', pf, 'sources', sources);
 END $$;
 
 -- Portfolio block (P1-1): J-1 rollup + portfolio health + investment
 -- ranking. Strategic fit has no J-1 metric key yet, so it stays null.
 CREATE OR REPLACE FUNCTION public.report_intel_portfolio_block(p_portfolio uuid, p_ref_date date, p_cfg jsonb, p_actor uuid) RETURNS jsonb
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE rollup jsonb; members jsonb := '[]'::jsonb; m jsonb; h jsonb; rank jsonb := '[]'::jsonb;
-  r int := 0; truncated boolean := false; hs numeric; ws numeric := 0; hh numeric := 0; ph numeric; band text;
+  r int := 0; truncated boolean := false; hs numeric; ph numeric; band text; canon jsonb;
   fit numeric; total_sites int := 0;
 BEGIN
   IF to_regclass('public.pmo_portfolios') IS NULL THEN
@@ -563,10 +558,6 @@ BEGIN
     IF r > 100 THEN truncated := true; CONTINUE; END IF;
     h := public.report_intel_compute_row('project:' || (m ->> 'id'), p_ref_date, p_cfg, p_actor);
     hs := (h ->> 'health_score')::numeric;
-    IF hs IS NOT NULL THEN
-      hh := hh + hs * coalesce((m ->> 'sites')::numeric, 1);
-      ws := ws + coalesce((m ->> 'sites')::numeric, 1);
-    END IF;
     total_sites := total_sites + coalesce((m ->> 'sites')::int, 0);
     rank := rank || jsonb_build_object('project_id', m ->> 'id', 'code', m ->> 'code', 'name_en', m ->> 'name_en',
       'status', m ->> 'status', 'sites', (m ->> 'sites')::int, 'health_score', hs, 'health_band', h ->> 'health_band');
@@ -574,17 +565,15 @@ BEGIN
   rank := (SELECT coalesce(jsonb_agg(elem || jsonb_build_object('rank', rn)), '[]'::jsonb)
              FROM (SELECT value AS elem, row_number() OVER (ORDER BY (value ->> 'health_score')::numeric DESC NULLS LAST) AS rn
                      FROM jsonb_array_elements(rank)) s);
-  IF ws > 0 THEN
-    ph := round(hh / ws, 2);
-    band := CASE WHEN ph >= (p_cfg -> 'health_bands' ->> 'on_track_min')::numeric THEN 'on_track'
-                 WHEN ph >= (p_cfg -> 'health_bands' ->> 'at_risk_min')::numeric THEN 'at_risk' ELSE 'off_track' END;
-  ELSE
-    ph := NULL; band := 'unknown';
-  END IF;
+  -- Portfolio health is the one computation's, read — never a mean of
+  -- member scores computed here.
+  canon := public.report_intel_canonical_health('portfolio:' || p_portfolio::text, p_ref_date);
+  ph := (canon ->> 'score')::numeric;
+  band := canon ->> 'band';
   fit := public.report_intel_metric('portfolio:' || p_portfolio::text, 'strategic_fit', p_ref_date);
   RETURN jsonb_build_object('available', true, 'portfolio_id', p_portfolio, 'ref_date', p_ref_date,
     'totals', coalesce(rollup -> 'totals', '{}'::jsonb), 'projects_count', jsonb_array_length(members),
-    'sites_count', total_sites, 'health_score', ph, 'health_band', band,
+    'sites_count', total_sites, 'health_score', ph, 'health_band', band, 'health_source', canon ->> 'source',
     'strategic_fit', jsonb_build_object('value', fit, 'source', CASE WHEN fit IS NULL THEN 'pending_j1' ELSE 'pmo_metric' END),
     'ranking', rank, 'ranking_truncated', truncated,
     'partial', coalesce(rollup -> 'partial', 'false'::jsonb), 'excluded', coalesce(rollup -> 'excluded', '{}'::jsonb));
@@ -730,7 +719,7 @@ BEGIN
   GRANT SELECT, UPDATE ON public.report_intelligence_snapshots TO pmis_reset_owner;
   FOREACH f IN ARRAY ARRAY['reports_intelligence_json()', 'admin_set_reports_intelligence(jsonb,text,integer)',
     'report_intel_metric(text,text,date)', 'report_intel_site_ids(text,uuid)', 'report_intel_can_view(text,uuid)',
-    'report_intel_evm_for_sites(uuid[],date,integer)', 'report_intel_monte_carlo(uuid)',
+    'report_intel_evm_for_sites(uuid[],date,integer)', 'report_intel_monte_carlo(uuid)', 'report_intel_canonical_health(text,date)',
     'report_intel_compute_row(text,date,jsonb,uuid)', 'report_intel_portfolio_block(uuid,date,jsonb,uuid)',
     'report_intel_snapshot_json(report_intelligence_snapshots)',
     'report_intelligence_compute(text,date)', 'report_intelligence_get(text,date)',
