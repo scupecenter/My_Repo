@@ -584,7 +584,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_portfolio_scenarios | Deleted with the sites part | The portfolio scenarios. |
 | pmo_scenario_projects | Deleted with the sites part | The funded projects of the portfolio scenarios. |
 | pmo_optimization_runs | Deleted with the sites part | The optimization runs and their chosen funding. |
-| pmo_capacity_allocations | Deleted with the sites part | The weekly capacity allocations. |
 | pmo_capacity_heatmaps | Deleted with the sites part | The four-week capacity heatmaps. |
 | pmo_resource_forecasts | Deleted with the sites part | The future resource forecasts. |
 | pmo_ai_forecasts | Deleted with the sites part | The AI delay and cost forecasts. |
@@ -596,14 +595,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_audit_packages | KEEP | The scheduled audit/compliance report packages (evidence). |
 | pmo_audit_package_items | KEEP | The evidence items of the audit packages. |
 | pmo_gate_evidence | Deleted with the sites part | The evidence linked to gates. |
-| pmo_controlled_documents | Deleted with the sites part | The controlled documents. |
 | pmo_roadmap_items | Deleted with the sites part | The portfolio roadmap items. |
 | pmo_roadmap_scenarios | Deleted with the sites part | The roadmap scenarios (draft date moves). |
 | pmo_roadmap_moves | Deleted with the sites part | The date moves inside roadmap scenarios. |
 | pmo_lessons | Deleted with the sites part | The lessons learned. |
 | pmo_lesson_suggestions | Deleted with the sites part | The auto-suggested lessons. |
-| pmo_benefit_rollups | Deleted with the sites part | The computed portfolio-level benefits rollups. |
-| pmo_comment_links | Deleted with the sites part | The comments linked to PMO records. |
 | pmo_portal_grants | Deleted with the sites part | The executive/funder portal grants. |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
