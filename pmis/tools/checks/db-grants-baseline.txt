@@ -108,7 +108,6 @@ function:p4a_apply_site_change
 function:p4a_feed_acquisition
 function:p4a_feed_as_built
 function:p4a_feed_change
-function:p4a_feed_issue_risk
 function:p4a_feed_readiness
 function:p4a_feed_rf
 function:plan_freeze_hide

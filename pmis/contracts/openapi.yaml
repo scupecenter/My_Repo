@@ -4,9 +4,18 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
+    - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
+    - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
+    - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
+    - 0.15.9886 (2026-12-12): R3, the due-date escalation settings screen contract sync (migration 9886, mirror `db/sql/9886_due_date_escalation.sql`). Additive; documents what the server already answers: `GET`/`PUT /settings/due-date-escalation` (System Admin or a delegate of admin.settings; reason and If-Match on the write; ETag carries the version) edit the setting `due_dates.escalation` {enabled (default false), overdue_days, escalate_after_days, quiet_start, quiet_end, channels {in_app, email, push}}; external channels stay off, in-app only is written and the notification preferences decide further delivery. No table, grant or permission change.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
+    - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
+
+    - 0.15.1420 (2026-12-01): approval limits per register, role, level and amount (FINAL-S5 part 3; migration 1420, mirror `db/sql/1420_approval_limits.sql`). Additive. New `GET/PUT /settings/approvals/limits` (setting `approvals.limits`, empty by default). Approving a record above the limit of the actor's role answers 409 `invalid_transition` with `reason: approval_limit_exceeded`, `limit` and `next_level`. A System Admin is not refused; the override is audited.
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
+    - 0.15.1251 (2026-12-03): the failed-jobs lookback joins the operational limits and the Online-now sessions listing reads the session idle setting (Settings deep review item 12A remainder; migration 1251, mirror `db/sql/1251_alert_lookback_hours.sql`; depends on 0.15.312). Additive. `OpsLimitItem.key` gains `jobs.alert_lookback_hours` (24, how far back the admin alerts strip looks for failed job runs) in the new group `system`, and `OpsLimitItem.group` gains `system`. The Online-now sessions listing now reads `session.idle_hours` (0402) instead of its own hardcoded 8 hours, the same number the session validity check already reads. Both services read through the 30-second limits cache, so a change applies within 30 seconds.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9371 (2026-12-04): the bounds of the derived site-complexity coefficient as Settings fields (DAY1-16b; migration 9371, mirror `db/sql/9371_dash_site_complexity_clamp.sql`). Additive. 0.15.593 clamps every coefficient to [0.25, 4] with the numbers written in the build functions. The new setting `dashboard.site_complexity_clamp` (default the same two numbers, so nothing changes until a save) holds them; `GET`/`PUT /settings/dashboard/site-complexity-weighting` gain optional `min_coefficient` (0.05 to 1) and `max_coefficient` (1 to 20), left out keeps the current bound. Same guards and audit row as 4682. The derivation of the coefficient is unchanged.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
@@ -22,11 +31,14 @@ info:
     - 0.15.4824 (2026-12-03): U-09 re-pointing step 1 (migration 4824, mirror `db/sql/4824_register_lock_check_repoint.sql`). No route or key change: the register record lock check and the list `locked` flag read `entity_locks` (same answers).
     - 0.15.4819 (2026-12-03): U-09 first slice and fold step 1 (migrations 4814 and 4819, mirrors `db/sql/4814_locks_one_view.sql`, `db/sql/4819_register_locks_mirror.sql`). Additive, database only: view `locks_open`, functions `lock_set`, `lock_parity`, kind `register_record` in `entity_locks`. No route or key.
     - 0.15.6204 (2026-12-05, AT-01): the weekly status draft carries the ids its links need (no migration). Additive. `SiteWeeklyDraftIssue.register_entity_id` and `SiteWeeklyDraftStopped.task_id`; the Site page draft shows the milestone, progress, open issues and the stopped-at task as links above the editable text. Still read only; nothing is stored or sent. No grant, role or permission change.
+    - 0.15.4216 (2026-12-05, G10): generic ready notices (migration 4216, mirror `db/sql/4216_ready_notify_generic.sql`). Additive. New `GET`/`PUT /settings/ready-notify` (the setting `registers.ready_notify`: source register, optional field condition, target register; If-Match, reason, audited). The hard-coded Procurement-HLC notice is the seeded first rule (on); proposals for warehouse, quality, dismantle and issues are seeded off. The notices go to the Matrix entry holders of the target register with the kind `register_assigned`; no new trigger, table, grant, role or permission. Five derive rules for invoices, meetings and contract_boq are proposed and seeded off.
     - 0.15.2785 (2026-12-03, SETTINGS-GAP A): the System values screen (migration 2785, mirror `db/sql/2785_system_values_timing.sql`). Additive. `GET`/`PUT /settings/system-values/{group}` edit keys of the settings table that the database already read and no screen edited. Group `timing`: `invitations.expiry_hours` (1 to 720), `drafts.retention_days` (1 to 365), `dashboard.snapshot_catchup_days` (1 to 31), `mail.retry_minutes` (1 to 10 steps of 1 to 1440 minutes). Same limits the readers clamp to. `admin.settings` (read: view; write: edit for all regions), reason, If-Match, audit `system_values_update`. Functions `system_values_catalogue`, `system_values_json`, `admin_save_system_values`. No table, permission key or role.
     - 0.15.1379 (2026-12-01): DB-M Flow metrics and Settings configuration; recorded facts, working-day durations, no default-style change.
+    - 0.15.1852 (2026-12-02, SUP-40): installer unlock of the password sign-in lock (migration 1852, mirror `db/sql/1852_installer_unlock.sql`). Additive, no route or key. New function `idm_installer_unlock(p_email)` (SECURITY DEFINER, only a member of `pmis_migrator` may call it, the application role cannot): clears `local_credentials.locked_until` of the user and writes the audit row `sign_in_unlocked` (before and after of the lock, reason `installer`); it does nothing when the user is not locked. `tools/install/reset-two-factor.sh` calls it in both modes. No table, grant, role or permission change.
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.2000 (2026-12-02): overdue notifications for the date alert (m048, migration 2000, mirror `db/sql/2000_alert_date_overdue.sql`). Additive. `date_approaching` takes one more optional param `overdue_days` 0..365 (default 0, saved rules unchanged): the rule also fires for current approved records whose date passed up to that many days ago, once per record and date, and `{{days}}` is negative for them (422 `invalid` at `/params/overdue_days`). No new kind, table, grant or role.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
     - 0.15.3030 (2026-12-02): ENG-24, the unified notifications module (migration 3030, mirror `db/sql/3030_unified_notifications.sql`). Additive and off by default. `GET /settings/notifications-module` and `PUT /settings/notifications-module` read and change the `notifications.module` switch (System Admin only, a reason, a step-up and If-Match; audited, `notifications_module_update`). While OFF every notification path behaves exactly as before; while ON every in-app write goes through the shared engine (`notify_emit` / `notify_one`: kind check, loud log and delivery for an unknown kind, the unchanged per-user gate, quiet hours and digests). No endpoint is removed or narrowed.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New tag `mailbox` with the per-employee company mailbox (`/mailbox/*`: module switch, own account, on-demand sync, messages, send, sync log, shared inboxes), gated by the `mail.module` setting (off by default) and the `mail.self` key; the send honours the mail policy of 0364. See the Versions list.
@@ -40,6 +52,7 @@ info:
     - 0.15.4635 (2026-12-03): DAY1-3, the On-Air sites pulse softly on the site map (web only; no path, schema or migration change). Additive.
     - 0.15.2785 (2026-12-03): N-094, a Slack or Microsoft Teams incoming-webhook destination (migration 5066, mirror `db/sql/5066_chat_webhook.sql`). Additive. The outbound destination kind `chat` (`OutboundDestinationInput.kind`, `OutboundDestination.kind`) and the notification kinds `approval_due` and `sla_escalation` in `event_kinds`. A chat destination listens to those two kinds only (422 `validation_failed` on `/events` otherwise; no other kind may list them). Its URL is stored encrypted (the URL is the secret) and the list shows the host with a masked path. The message is `{text: <notice title>}`; no link, id or body. Same switch, `disable_export` lock, queue, retries, log and audit as 0.15.475. SMS and calendar sync are not built. No table, permission key, role or grant change; the worker door `outbound_claim` also returns the kind.
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
+    - 0.15.9885 (2026-12-12): R3 Due dates (migration 9885, mirror `db/sql/9885_due_date_alerts.sql`). Additive, off by default. The interface features setting gains the section `due_dates` (`enabled`, `lead_days`, five source switches, schema `UiDueDates`). The hourly notification step sends the in-app notice `due_date` from 07:00 for snag target dates, issue due dates, risk review and target dates, meeting action due dates and document expiry dates. Notify only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
     - 0.15.5087 (2026-12-03): DAY1-6 code part, the web sends the screen keys `site-master-<menu>` for the saved views and the filter builder of the Site Master menus (the server stores them so since 0.15.75 and still reads the old `site360-<menu>` key as the new one for one release). UI and code only: no database rename, no path, schema or rule change.
     ## Conventions
@@ -66,6 +79,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.4933 (2026-11-28): a draft purchase request from a low-stock item (automation item 3; web only, no migration, no new path). The Warehouse Reorder tab offers a Draft purchase request link on every item at or under its level; it opens the new Procurement form with the item, the available stock, the level and the reorder quantity in the remark. Nothing is saved until the person submits.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -119,6 +133,7 @@ info:
     - 0.15.712 (2026-11-28): the CW warehouse forms (DN, RN, PAC, FAC and the snag list) are served through the Library (spec `docs/plans/spec-cw-warehouse-forms.md`; migration 0712, mirror `db/sql/711_cw_warehouse_forms.sql`). Additive. (1) `lib_form_context` gains the CW sections of `design/forms/bindings.md` when the template's document type is a generated form: contractor, warehouse, movement lines (DN/RN), return fields (RN), snags and the net BoQ (PAC), the PAC reference and the acceptance fields (FAC), the signatories of the trigger task's matrix and the blank rows. (2) Guards in `lib_check_generate` (the preview and the generation alike): DN/RN need a delivery/return movement of the site with at least one printable line, PAC is refused 422 `open_snags` while a CW snag of the site is open, FAC needs an issued PAC of the site and is refused before its DLP expiry (a System Admin may override; the override is in the audit row of the generation). (3) `{REGION}` in a form's numbering pattern is the code of the document's site region (`doc_next_number_region`); a DN/RN copy is linked to its warehouse movement (`wh_movements.form_id`). (4) Seeds: the document type E3_CWRN_GEN (the generated RN of task E3, a draft for the product owner), the settings `forms.blank_rows.DN/RN/PAC` and `warehouse.central_name`, and the five DRAFT form templates of `design/forms/templates` (an admin reviews and approves each in Settings > Documents > Form templates; a fresh installation seeds no templates and the layouts are uploaded there). The `/generated-forms` paths are superseded by the Library forms and are not served. No permission, role or grant change.
     - 0.15.833 (2026-11-29): N-062, comment threads (migration 0833, mirror `db/sql/833_comment_threads.sql`). Additive. A comment gains `parent_id` (the first comment of the thread it answers, one level only) and `cell_key` (the field it is about); `POST /tasks/{task_id}/comments` and `POST /registers/{register_key}/records/{record_id}/comments` accept both as optional. A refused reply (reply to a reply, another record, unknown comment, switch off) writes no comment. `GET`/`PUT /settings/comment-threads` (on by default; System Admin, reason, step-up, If-Match, audit `comment_threads_update`) holds the switch and whether the author of the answered comment is notified. No permission change: the bar to reply is the bar to comment.
     - 0.15.870 (2026-11-29): read-only access views (N-040, N-045; no migration). Additive. New `GET /users/{user_id}/effective-access` (`getUserEffectiveAccess`; View on `admin.users`, 403 otherwise): the final access of a person today from their active assignments and delegations, the same union as their own `GET /me` (`effective`), plus the active `assignments` it came from. New `GET /permissions/unopenable-modules` (`getUnopenableModules`; View on `admin.roles` or `admin.users`): the watched modules (car_dispatcher, daily_plan, deliverables, financial_advances, incidents, invoices, lessons_learned, tools_equipment) that no active profile gives View to, each with an optional `suggested_profile`. Neither stores or grants anything. No permission, role or default changes.
+    - 0.15.995 (2026-11-29): the personal menu layout (migration 0995, mirror `db/sql/0995_sidebar_layout.sql`). Additive. `ui_prefs.sidebar` (PATCH /me/profile) gains `moves` (menu key to heading id, at most 200) and `heading_order` (heading ids, at most 100). Presentation only: the permission list still filters first.
     - 0.15.594 (2026-11-28): custom metric widgets of the dashboard (migration 0886, mirror `db/sql/886_dash_custom_widgets.sql`). Additive. `GET`/`PUT /settings/dashboard/custom-widgets` (`getCustomWidgets`, `setCustomWidgets`; `admin.settings` edit, reason, If-Match, audited `custom_widgets_update`) keep up to 30 widgets in the new setting `dashboard.custom_widgets`; each is a register, a saved-views filter, a measure (count, share, average days between two date fields) and an optional chart (bar or donut by state). `GET /dashboard/custom-widgets/{code}` (`getCustomWidget`, `dashboard.view`) returns its value read with the register list engine and the caller's regions. Each widget is a card of the dashboard catalogue (code `custom_<n>`), so it is placed, hidden and ordered per tab in Settings > Dashboard. No new table.
     - 0.15.832 (2026-11-29): N-054, range copy, paste and fill-down on the Site Master grid. Additive. `TableDisplay` (GET/PUT `/settings/table-display`, the `display` of a saved view) gains the optional boolean `rangeedit` (default true), on the same framework as `groupbar`: the organization default is Settings > Screens > Tables, the personal choice is per screen in the Layout panel. Every pasted or filled cell is saved through the existing one-cell edit, so its validation, version check and audit apply. Migration 0832 (mirror `db/sql/832_range_edit_display.sql`) changes `table_display_seed()` and `admin_set_table_display` in place; no table, no new route, no permission change.
     - 0.15.945 (2026-11-29): Inbox triage (UX-2; migration 0945, mirror `db/sql/945_inbox_triage_options.sql`). Additive. `ui.features` gains the section `triage` {keys, later, group} (defaults true, tomorrow, none): the Inbox keys, what Later snoozes to and the default grouping. No endpoint change; Done is the existing mark-read and Later the existing snooze.
@@ -299,12 +314,16 @@ info:
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1371 (2026-12-01): the alerts strip (FINAL-D3) also shows on the Project Status manual items page. Web only: no path, no schema, no migration, read only.
     - 0.15.1366 (2026-12-01): the Settings table of default warranty months by contractor and scope (GR-4 follow-up, decision 4; migration 1366, mirror `db/sql/1366_warranty_default_months.sql`). New `GET/PUT /settings/warranty-default-months` and `GET /warranty-dlp/default-months`. Additive: empty by default, nothing is prefilled until an admin adds a row.
+    - 0.15.1454 (2026-12-01): ENG-2 step 2, restore a withdrawn document file and the merged-away sites in the recycle bin (migration 1454, mirror `db/sql/1454_recycle_bin_restore.sql`). Additive. `POST /recycle-bin/documents/{id}/restore` (`restoreDocumentFile`, db function `admin_restore_document_file`; System Admin, step-up, reason, audit `document_file_restore`) and `GET /recycle-bin/sites` (`listRecycleBinSites`, `recycle_bin_sites_json`, read only). No table, role or row level security change; the only grants are EXECUTE on the two functions.
+    - 0.15.1451 (2026-12-01): ENG-2 step 1, withdrawn document files in the recycle bin, read only (migration 1451, mirror `db/sql/1451_recycle_bin_documents.sql`). Additive. `GET /recycle-bin/documents` (`listRecycleBinDocuments`, db function `recycle_bin_documents_json`, System Admin only). Lists the files withdrawn inside the retention window of the existing recycle bin setting; a withdrawn file is never deleted. No restore operation yet, no change to roles, grants or row level security.
     - 0.15.1365 (2026-12-01): the default card width and section headings of each dashboard tab in Settings > Dashboard (DB-R; migration 1365, mirror `db/sql/1365_dash_default_widths.sql`). `DashboardTabLayout` gains optional `half` and `sections`. Additive: a tab without them behaves as before.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.9655 (2026-12-05): AU-09, a deactivated user's open claimed tasks return to the group or cell, with an audit entry (migration 5087, mirror `db/sql/5087_return_claims_on_deactivation.sql`). Additive. The system setting key `users.return_claims_on_deactivation` is added to the settings key enum and the unit `switch` to the settings unit enum. No path change, no permission change.
+    - 0.15.9650 (2026-12-04): contract sync for the imports background threshold. Additive; documents what the server already answers: `GET /settings/imports` and `PUT /settings/imports` for the setting `imports.async_rows`; above that many rows a send or a decision of a batch runs in the background. Every signed-in user may read it. No permission change.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
+    - 0.15.4266 (2026-12-05): image/PDF proofing (FT-13, migration 4266). Additive. `GET /media/annotations?media_kind=&media_id=` (pins of one stored item), `GET /media/annotations/{id}` (pin + approval rounds), `POST /media/annotations` (pin feedback; with `task_id` it also becomes a checklist item on that task), `POST /media/annotations/{id}/decide` (approve / request changes / reject; approve closes the pin, the other two open the next round), `POST /media/annotations/{id}/resolve`, `POST /media/annotations/{id}/link-task` (attach a task later). Video answers 422 (FT-44, not built). No grant change: the Library view gates the API, the media's region must be in the caller's Sites read scope.
     - 0.15.802 (2026-11-28): two dashboard cards, `sites_treemap` (sites by region and status) and `pipeline_funnel` (sites per milestone), added to the card catalogue of Settings, Screens, Dashboard (migration 0802, mirror `db/sql/801_dash_treemap_funnel.sql`). Additive; no endpoint or schema change, they read the numbers of `GET /dashboard`.
     - 0.15.804 (2026-11-28): dashboard item 10, sparklines next to the key numbers. Additive, no migration. `GET /dashboard/sparklines` (`getDashboardSparklines`, schema `Sparklines`): the last 12 weekly points of overall progress from `progress_snapshots`, whole project (callers with every region) and per region (the caller's `dashboard.view` regions).
     - 0.15.803 (2026-11-28): dashboard item 9, the activity heat calendar. Additive. `GET /dashboard/activity-calendar` (`getDashboardActivityCalendar`, schema `ActivityCalendar`): deliveries (posted warehouse receipts), approvals (tasks approved) and issues (issues raised) per day of the last 12 months, region and permission scoped, every count from a real record. No migration of tables (migration 0803 adds the card `activity_calendar` to the card catalogue, mirror `db/sql/802_dash_activity_calendar.sql`).
@@ -547,12 +566,16 @@ info:
     - 0.15.1367 (2026-12-01): the warehouse item has an optional expiry date, and the expiry radar reads it (FINAL-T4, decision 4 item 4; migration 1367, mirror `db/sql/1367_warehouse_item_expiry.sql`; spec `docs/plans/specs/final-t4-expiry-and-auto-snag.md`). Additive. `WarehouseItemFields` and the item answer gain `expiry_date` (date or null; `POST` and `PATCH /warehouse/items`). The setting `expiry.radar` gains the entry `warehouse` (field `expiry_date`, 30, 14 and 7 days). No path, permission or table change.
     - 0.15.1414 (2026-12-01): FINAL-H4, the materials flow per item. Additive, no migration. `GET /warehouse/materials-flow` (BOQ, ordered, received, issued, returned, installed and the differences; derived, read only, null without the Warehouse register). Shown as the Flow tab of the Warehouse screen.
     - 0.15.1450 (2026-12-01): the expiry radar entries carry three optional per-source options, `enabled`, `recipients` (matrix, responsible or both) and `repeat_days` (0 = off), on `GET` and `PUT /settings/expiry-radar` (REN-1 step 1; migration 1450, mirror `db/sql/1450_expiry_radar_sources.sql`). A reminder goes only to people who already have access to the record, else the Matrix holders, else the System Admins. Five new sources are added off. A register may have more than one date field (the same register key in several rows, each field once) and `overdue_days` adds an optional notice after the date. Additive.
+    - 0.15.4285 (2026-12-03): the mail queue carries a typed record context (links and relations gap 27; migration 8110, mirror `db/sql/8110_mail_record_context.sql`; spec `docs/plans/specs/mail-record-context.md`). Additive. `mail_outbox` gains `register_key` + `record_id` (a pair, both or neither) and `task_id`, filled by the one door from the caller's `source`; `to_user_id` and `created_by` gain a FOREIGN KEY to users(id) (0182 pattern: NOT VALID, VALIDATE only with no orphans). `GET /admin/mail/outbox` gains the filters `register_key`, `record_id` and `task_id`, and `MailOutboxItem` the three fields. No grant, role or permission change.
     - 0.15.1380 (2026-11-30): the rate limiter keeps its windows in PostgreSQL instead of the API process (S-4, migration 1380, mirror `db/sql/1380_rate_limit_store.sql`). No route, schema or response shape changes. The table `rate_limit_events` (key, kind, at_ms) holds the counted attempts and failed sign-ins; limit values stay in Settings > Security > Limits. If the database cannot be read, the limited routes answer a server error instead of running without a limit.
 
+    - 0.15.1772 (2026-12-02): a deliverable points to its acceptance test (LS-1 item 8, migration 1772, mirror `db/sql/1772_deliverables_acceptance_link.sql`). Additive: the declared link deliverables.acceptance_record_id -> acceptance_tests, which 1087 could only write once the acceptance register exists. No route, no schema change, no grant or permission.
+    - 0.15.3010 (2026-12-01): the delay card of the dashboard looks its suspension and delay-period rows up once per call (migration 3010, mirror `db/sql/3010_dash_delay_perf.sql`). Additive and internal: no path, no schema change, same figures.
     - 0.15.5080 (2026-12-05): the end-to-end CW bounds E2E-B1 / B2 / B3 as data (decision D40; migration 5080, mirror `db/sql/5080_sla_e2e_bounds.sql`). Additive. `GET /settings/sla-e2e-bounds` (`SlaE2eBounds`, ETag) lists the three bounds, fixed for every site, seeded 11-23 (adaption only), 22-38 (tower, rooftop), 38-62 (tower, greenfield) in working days; `PUT /settings/sla-e2e-bounds` (step-up, reason, If-Match; System Admin or a delegate of `task_definitions` edit for all regions, the gate of `PUT /settings/scenario-rules`; audited `sla_e2e_bounds_update`) saves the three together (422 `unknown_code`, `duplicate`, `invalid`, `min_exceeds_max`, `too_large`, `incomplete`). `GET /sites/{site_id}/sla-e2e` (`SlaE2eSite`) evaluates one site: the variant by scope (adaption only, or a tower by the Master O value RT / GF), the start (the PR date when the CW is outsourced, else the PO / WO date), the end (the CW PAC), the elapsed working days (to today until the PAC), the bound and the colour. No B-5 bound is added when the site has an analysis: the E2E bound is the same with or without one (`b5_bound_added` is always false).
     - 0.15.4967 (2026-12-01): test-only diagnostic of the dashboard export time (no migration, no path, no schema change). Additive and informational; the label is a history entry only.
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
     - 0.15.3706 (2026-12-09): docs only, no migration, no behaviour or data shape change. The descriptions of the site map route and of the `official_calendar_pending` field now say "the bundled outline of the country" and "the official national calendar"; `schema.d.ts` is regenerated from them.
+    - 0.15.9787 (2026-12-10): LS-1 item 8, the acceptance document slot on Deliverables (migration 9787, mirror `db/sql/9787_deliverables_acceptance_document.sql`). Additive: one seeded, published Document Library type `DLV_ACCEPTANCE` with a register placement on `deliverables`; the Documents tab offers the slot to a new record at its first entry; a record with an older snapshot stays pinned to its set when edited, reopened or re-versioned; a record without a snapshot may receive the slot on its first eligible sync; permitted editors can add it manually. No backfill. Optional: never mandatory at submit, which still requires only `deliverable_file`; `acceptance_ref` stays required text. No new path, schema, grant or role change.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -2239,6 +2262,56 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/approvals/limits:
+    get:
+      tags: [settings]
+      operationId: getApprovalLimits
+      summary: The approval limits (0.15.1420)
+      description: 0.15.1420. Read by every signed-in user. `rows` is empty until a limit is saved. `can_edit` is true for a System Admin.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setApprovalLimits
+      summary: Save the approval limits (System Admin, step-up, reason, If-Match, audited)
+      description: |
+        0.15.1420. Replaces the list. A record approved at `level` of `register_key` by a holder of `role` (code or English name) is refused when the number in
+        `amount_field` of its data is above `max_amount`. Field errors (422 `validation_failed`): `/rows/i/register_key`, `role`, `level`, `max_amount`, `amount_field`, `unknown_key`.
+      x-step-up: true
+      x-db-path: admin_save_approval_limits
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - type: object
+                required: [rows]
+                properties:
+                  rows: {type: array, maxItems: 200, items: {$ref: '#/components/schemas/ApprovalLimitRow'}}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ApprovalLimits'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /users/{user_id}/org:
     parameters:
       - $ref: '#/components/parameters/UserId'
@@ -5995,6 +6068,128 @@ paths:
                       items: { type: array, items: { $ref: '#/components/schemas/WorkflowStep' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /settings/integrations/github/repos:
+    get:
+      tags: [settings]
+      operationId: getGithubRepos
+      summary: The GitHub repositories that may post webhooks, with link counts
+      description: |
+        0.15.4263. FT-14. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The repositories.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: saveGithubRepo
+      summary: Create or update a GitHub repository (rotates the webhook secret; reason, audited)
+      description: |
+        0.15.4263. FT-14. System Admin (403 `action_forbidden` otherwise). Creates or updates a repository (`full_name` as owner/name); saving again
+        rotates the webhook secret (16 to 200 characters). Optional `region_id`. `reason` 3 to 500 characters.
+      x-db-path: github_repo_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, webhook_secret, reason]
+              properties:
+                full_name: {type: string, minLength: 3, maxLength: 200}
+                webhook_secret: {type: string, minLength: 16, maxLength: 200}
+                active: {type: boolean}
+                region_id: {type: [integer, 'null'], minimum: 1}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/github/repos/{repo_id}:
+    delete:
+      tags: [settings]
+      operationId: deleteGithubRepo
+      summary: Delete a GitHub repository (reason, audited; refused while PR links exist)
+      description: |
+        0.15.4263. FT-14. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown id. Refused 409 `conflict` while PR links
+        exist. `reason` 3 to 500 characters.
+      x-db-path: github_repo_delete
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/github/webhook:
+    post:
+      tags: [integrations]
+      operationId: githubWebhook
+      summary: The GitHub webhook (public, signed deliveries only)
+      description: |
+        0.15.4263. FT-14. Public, no session. GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive
+        repository answers 200 `ignored`, a known repository with a bad signature answers 401. PR and CI events are linked to tasks and register records
+        by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body).
+      parameters:
+      - {name: X-GitHub-Event, in: header, required: false, schema: {type: string}}
+      - {name: X-GitHub-Delivery, in: header, required: false, schema: {type: string}}
+      - {name: X-Hub-Signature-256, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed or ignored.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/github/links:
+    get:
+      tags: [integrations]
+      operationId: getGithubLinks
+      summary: The PRs linked to a task or a register record
+      description: |
+        0.15.4263. FT-14. `Cache-Control: no-store`. Use `?task_id=` or `?register=&record_id=`; 422 `validation_failed` `invalid` otherwise.
+      parameters:
+      - {name: task_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: register, in: query, required: false, schema: {type: string}}
+      - {name: record_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/comment-threads:
     get:
       tags: [tasks]
@@ -8526,6 +8721,9 @@ paths:
       parameters:
         - { name: status, in: query, schema: { type: string, enum: [queued, retrying, sending, sent, dead, logged, suppressed] } }
         - { name: kind, in: query, schema: { type: string } }
+        - { name: register_key, in: query, schema: { type: string }, description: '0.15.4285: only mails about a record of this register.' }
+        - { name: record_id, in: query, schema: { type: string, format: uuid }, description: '0.15.4285: only mails about this record.' }
+        - { name: task_id, in: query, schema: { type: string, format: uuid }, description: '0.15.4285: only mails about this task.' }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Cursor'
       responses:
@@ -12634,6 +12832,84 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/due-date-escalation:
+    get:
+      tags: [settings]
+      operationId: getDueDateEscalation
+      summary: The due-date overdue reminders and escalation ladder (R3, migration 9886)
+      description: '0.15.9886. System Admin or a delegate of admin.settings. The setting `due_dates.escalation`: `enabled` (default false), `overdue_days`, `escalate_after_days`, `quiet_start` and `quiet_end` (hours), `channels` {in_app, email, push}. ETag carries the version.'
+      responses:
+        '200':
+          description: The escalation settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [enabled, overdue_days, escalate_after_days, quiet_start, quiet_end, channels, version]
+                properties:
+                  enabled: {type: boolean}
+                  overdue_days: {type: array, items: {type: integer}}
+                  escalate_after_days: {type: integer}
+                  quiet_start: {type: integer}
+                  quiet_end: {type: integer}
+                  channels:
+                    type: object
+                    required: [in_app, email, push]
+                    properties:
+                      in_app: {type: boolean}
+                      email: {type: boolean}
+                      push: {type: boolean}
+                  version: {type: integer}
+                  updated_at: {type: string, format: date-time}
+                  updated_by: { oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}] }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setDueDateEscalation
+      summary: Save the due-date escalation settings (R3, migration 9886)
+      description: '0.15.9886. System Admin or a delegate of admin.settings. A reason and `If-Match` (the version) are required; the change is audited.'
+      parameters:
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                enabled: {type: boolean}
+                overdue_days: {type: array, items: {type: integer}}
+                escalate_after_days: {type: integer}
+                quiet_start: {type: integer}
+                quiet_end: {type: integer}
+                channels:
+                  type: object
+                  properties:
+                    in_app: {type: boolean}
+                    email: {type: boolean}
+                    push: {type: boolean}
+                reason: {type: string, minLength: 3, maxLength: 2000}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [version]
+                properties:
+                  version: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/notification-policy:
     get:
       tags: [settings]
@@ -12695,7 +12971,7 @@ paths:
         Small bounded catalogue, so no cursor. Security and system types go to System Admins only (`system_admins_only`).
         Seed: **approvals** `task_submitted_review`, `task_submitted_approval`, `approval_overdue_reminder`, `approval_overdue_escalation`, `no_holder` (B10, immediate, mandatory);
         **tasks** `task_rejected` (with note), `task_idle` (N days from `/settings/idle-task-alert`), `assignee_absent`, `holder_deactivated` (B14, immediate, to the Team Lead);
-        **sla** `sla_near_max`, `sla_exceeded`;
+        **sla** `sla_near_max`, `sla_exceeded`, `due_date`, `due_date_overdue`, `due_date_escalation` (0.15.9885/9886);
         **registers** `batch_upload_pending`, `batch_upload_result`, `snag_opened`, `snag_closed`, `pac_blocked_by_snags`;
         **system** `holiday_tentative_reminder` (14 days ahead), `structural_freeze_lifted`;
         **security** (all mandatory for the System Admins, in-app and email) `repeated_failed_sign_in`, `callback_account_mismatch`, `audit_integrity_failure`, `retention_reduced`, `mfa_exemption_granted`, `mfa_exemption_revoked`, `admin_override_used`.
@@ -13796,6 +14072,48 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/imports:
+    get:
+      tags: [settings]
+      operationId: getImportsSettings
+      summary: The background threshold of the imports (imports.async_rows)
+      description: '0.14.6. Above `async_rows` rows a send or a decision of a batch runs in the background. Every signed-in user may read it.'
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setImportsSettings
+      summary: Change the background threshold (reason, If-Match, audited)
+      description: '0.14.6. A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise). `async_rows` is 10 to 500 (422 `validation_failed`, path `/async_rows`; an unknown key 422 `unknown_field`), with a reason and If-Match. Saving the value in force is 409 `invalid_transition`. Audited as `imports_async_rows_update` with before and after.'
+      x-db-path: admin_set_imports_async_rows
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ImportsSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ImportsSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/imports/upload-policy:
     get:
       tags: [settings]
@@ -14133,6 +14451,151 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /media/annotations:
+    get:
+      tags: [media-annotations]
+      operationId: listMediaAnnotations
+      summary: The pins of one stored media item (0.15.4266)
+      parameters:
+        - {name: media_kind, in: query, required: true, schema: {type: string, enum: [document_file, snag_photo]}}
+        - {name: media_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: Pins, oldest first.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items: {type: array, items: {$ref: '#/components/schemas/MediaAnnotation'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [media-annotations]
+      operationId: addMediaAnnotation
+      summary: Pin feedback on a stored image or PDF (0.15.4266)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/MediaAnnotationInput'}
+      responses:
+        '201':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /media/annotations/{id}:
+    get:
+      tags: [media-annotations]
+      operationId: getMediaAnnotation
+      summary: One pin with its approval rounds (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The pin and its rounds.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [annotation, rounds]
+                properties:
+                  annotation: {$ref: '#/components/schemas/MediaAnnotation'}
+                  rounds: {type: array, items: {$ref: '#/components/schemas/AnnotationRound'}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /media/annotations/{id}/decide:
+    post:
+      tags: [media-annotations]
+      operationId: decideMediaAnnotation
+      summary: An approval-round decision on a pin (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [decision]
+              additionalProperties: false
+              properties:
+                decision: {type: string, enum: [approve, request_changes, reject]}
+                note: {type: [string, 'null'], maxLength: 1000}
+      responses:
+        '200':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /media/annotations/{id}/resolve:
+    post:
+      tags: [media-annotations]
+      operationId: resolveMediaAnnotation
+      summary: Close or reopen a pin without an approval decision (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [resolved]
+              additionalProperties: false
+              properties:
+                resolved: {type: boolean}
+      responses:
+        '200':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /media/annotations/{id}/link-task:
+    post:
+      tags: [media-annotations]
+      operationId: linkTaskMediaAnnotation
+      summary: Attach a task to a pin (0.15.4266)
+      parameters:
+        - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [task_id]
+              additionalProperties: false
+              properties:
+                task_id: {type: string, format: uuid}
+      responses:
+        '200':
+          description: The pin.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/MediaAnnotation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /media/settings:
     get:
       tags: [media]
@@ -17883,6 +18346,56 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/ready-notify:
+    get:
+      tags: [settings]
+      operationId: getReadyNotify
+      summary: Who is told when an approved record lets the next register start (0.15.4997)
+      description: |
+        0.15.4997. The setting `registers.ready_notify`: each rule names a source register, an optional condition on one field of the source record, and the target register whose
+        entry holders (from the Matrix) get a notice when a source record is approved. Seeded: Procurement of scope HLC to HLC (on, as before) and proposals for warehouse, quality,
+        dismantle and issues (off). Reading needs the Settings screen. `registers` lists the registers and fields a rule may name.
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadyNotify'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setReadyNotify
+      summary: Save the ready-notice rules (reason, If-Match, audited)
+      description: |
+        0.15.4997. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors: `unknown_key`, `unknown_register`, `same_register`, `unknown_field`,
+        `duplicate`, `invalid`, `too_long`, `too_many`, `required`.
+      x-db-path: admin_save_ready_notify
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/ReadyNotifyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ReadyNotify'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/dashboard:
     get:
       tags: [settings]
@@ -19583,6 +20096,70 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /recycle-bin/documents/{id}/restore:
+    post:
+      tags: [registers]
+      operationId: restoreDocumentFile
+      summary: Restore a withdrawn document file (System Admin) (0.15.1454)
+      description: |
+        0.15.1454. Only a file withdrawn inside the retention window of the recycle bin setting. It returns as the current version of its slot and the slot status is recomputed like a withdraw does. 409 `invalid_transition` while the slot is under review or approved, while a newer version of the file is current, or when the slot already holds its maximum number of files. Needs a reason (422), a step-up, System Admin (403). Audited `document_file_restore`.
+      x-step-up: true
+      x-db-path: admin_restore_document_file
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Restored.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [slot_status, file_id]
+                properties:
+                  slot_status: { type: string }
+                  file_id: { type: string, format: uuid }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /recycle-bin/sites:
+    get:
+      tags: [registers]
+      operationId: listRecycleBinSites
+      summary: The sites hidden by a merge inside the retention window, read only (0.15.1454)
+      description: |
+        0.15.1454. System Admin only (403 otherwise). Each item names the site that was kept. A merge re-points the data of the duplicate, so there is no restore here. Newest first, at most 500.
+      x-db-path: recycle_bin_sites_json
+      responses:
+        '200':
+          description: The merged sites.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecycleBinSites'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /recycle-bin/documents:
+    get:
+      tags: [registers]
+      operationId: listRecycleBinDocuments
+      summary: The withdrawn document files inside the retention window (0.15.1451)
+      description: |
+        0.15.1451. System Admin only (403 otherwise). Read only: the files withdrawn from a document slot in the last `retention_days` days (the existing recycle bin setting), newest first, at most 500. A withdrawn file is never deleted.
+      x-db-path: recycle_bin_documents_json
+      responses:
+        '200':
+          description: The files.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RecycleBinDocuments'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /recycle-bin/{id}/restore:
     post:
       tags: [registers]
@@ -22693,20 +23270,7 @@ paths:
         required: true
         content:
           multipart/form-data:
-            schema:
-              type: object
-              required: [file, reason, code, name_en, doc_code, trigger_task_code, numbering_pattern]
-              properties:
-                file: {type: string, format: binary, description: 'The HTML template (.html, UTF-8, 3 MB at most).'}
-                reason: {type: string}
-                code: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
-                name_en: {type: string, maxLength: 200}
-                name_ar: {type: string, maxLength: 200}
-                doc_code: {type: string, description: 'The Document Library type the form produces.'}
-                trigger_task_code: {type: string, description: 'The task that triggers the document: it is due when this task opens.'}
-                numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
-                numbering_reset: {type: string, enum: [never, yearly], default: yearly}
-                bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
+            schema: {$ref: '#/components/schemas/LibraryFormTemplateInput'}
       responses:
         '201':
           description: The draft version.
@@ -29389,6 +29953,25 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    ApprovalLimitRow:
+      type: object
+      required: [register_key, role, level, max_amount, amount_field]
+      additionalProperties: false
+      properties:
+        register_key: {type: string}
+        role: {type: string, description: Role code or English name.}
+        level: {type: integer, minimum: 1, maximum: 3}
+        max_amount: {type: number, minimum: 0}
+        amount_field: {type: string, description: Key of the amount in the record data.}
+    ApprovalLimits:
+      type: object
+      required: [rows, version, can_edit]
+      properties:
+        rows: {type: array, items: {$ref: '#/components/schemas/ApprovalLimitRow'}}
+        version: {type: integer}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [object, 'null'], properties: {id: {type: string, format: uuid}, display_name: {type: string}}}
+        can_edit: {type: boolean}
     MailModule:
       type: object
       required: [enabled, version, updated_at, updated_by]
@@ -30160,6 +30743,55 @@ components:
           type: [object, 'null']
           required: [id, display_name]
           properties: { id: {type: string}, display_name: {type: string} }
+    RecycleBinSites:
+      type: object
+      description: '0.15.1454. The sites hidden by a merge (read only).'
+      required: [retention_days, items]
+      properties:
+        retention_days: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, site_code, name, kept_site_id, kept_site_code, kept_name, merged_at]
+            properties:
+              id: { type: string, format: uuid }
+              site_code: { type: string }
+              name: { type: string }
+              name_ar: { type: [string, 'null'] }
+              kept_site_id: { type: string, format: uuid }
+              kept_site_code: { type: string }
+              kept_name: { type: string }
+              kept_name_ar: { type: [string, 'null'] }
+              merged_at: { type: string, format: date-time }
+              merged_by: { type: [string, 'null'], format: uuid }
+              merged_by_name: { type: [string, 'null'] }
+    RecycleBinDocuments:
+      type: object
+      description: '0.15.1451. The withdrawn document files in the recycle bin (read only).'
+      required: [retention_days, items]
+      properties:
+        retention_days: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [id, slot_id, original_name, version, size_bytes, doc_type_code, doc_type_name_en, withdrawn_at, restorable_until]
+            properties:
+              id: { type: string, format: uuid }
+              slot_id: { type: string, format: uuid }
+              original_name: { type: string }
+              version: { type: integer }
+              size_bytes: { type: integer }
+              site_id: { type: [string, 'null'], format: uuid }
+              site_code: { type: [string, 'null'] }
+              doc_type_code: { type: string }
+              doc_type_name_en: { type: string }
+              doc_type_name_ar: { type: [string, 'null'] }
+              withdrawn_at: { type: string, format: date-time }
+              withdrawn_by: { type: [string, 'null'], format: uuid }
+              withdrawn_by_name: { type: [string, 'null'] }
+              restorable_until: { type: string, format: date-time }
     RecycleBin:
       type: object
       required: [retention_days, version, items]
@@ -30274,19 +30906,20 @@ components:
         updated_at: {type: [string, 'null'], format: date-time}
     LibraryFormTemplateInput:
       type: object
-      description: 'The fields of a form template (the multipart upload of `POST /library/form-templates` sends them as text, with the HTML as the file).'
+      description: 'The multipart fields of `POST /library/form-templates`: the HTML as the `file` part, the other fields as text (`bindings` as JSON text).'
       additionalProperties: false
-      required: [code, name_en, doc_code, trigger_task_code, numbering_pattern, html]
+      required: [file, reason, code, name_en, doc_code, trigger_task_code, numbering_pattern]
       properties:
+        file: {type: string, format: binary, description: 'The HTML template (.html, UTF-8, 3 MB at most).'}
+        reason: {type: string}
         code: {type: string, pattern: '^[A-Z0-9][A-Z0-9-]{1,40}$'}
         name_en: {type: string, maxLength: 200}
-        name_ar: {type: [string, 'null'], maxLength: 200}
+        name_ar: {type: string, maxLength: 200}
         doc_code: {type: string, description: 'The Document Library type the form produces.'}
         trigger_task_code: {type: string, description: 'The task that triggers the document: it is due when this task opens.'}
         numbering_pattern: {type: string, minLength: 6, maxLength: 80, examples: ['SSR-{YYYY}-{SEQ:4}']}
         numbering_reset: {type: string, enum: [never, yearly], default: yearly}
-        html: {type: string, maxLength: 3000000}
-        bindings: {type: object, additionalProperties: {type: string}, description: 'Extra placeholders `fields.<name>`: name to a data path such as `site.tower_owner`.'}
+        bindings: {type: string, description: 'JSON object: extra placeholders `fields.<name>`, name to a data path such as `site.tower_owner`.'}
     LibraryFormTemplate:
       type: object
       required: [id, code, version, name_en, doc_code, trigger_task_code, numbering_pattern, status]
@@ -36252,6 +36885,18 @@ components:
         field_trip: { type: boolean }
         vehicle_due: { type: boolean }
         pm_due: { type: boolean }
+    UiDueDates:
+      type: object
+      description: '0.15.9885: due date reminders, off by default (Settings > Notifications > Due dates). `lead_days` (up to 6 values, 0 to 90) are the days before the due date; each source switch turns one source on or off.'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        lead_days: { type: array, maxItems: 6, items: { type: integer, minimum: 0, maximum: 90 } }
+        snag: { type: boolean }
+        issue: { type: boolean }
+        risk: { type: boolean }
+        meeting_action: { type: boolean }
+        document: { type: boolean }
     UiDashPrint:
       type: object
       description: '0.15.1076: DB-P15: the filter written on printed dashboards and cards and a one-card CSV export (Settings > Screens > Dashboard).'
@@ -36324,6 +36969,7 @@ components:
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        due_dates: { $ref: '#/components/schemas/UiDueDates' }
         field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -36356,6 +37002,7 @@ components:
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
+        due_dates: { $ref: '#/components/schemas/UiDueDates' }
         field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }
         map: { $ref: '#/components/schemas/UiMap' }
         finance_hub: { $ref: '#/components/schemas/UiFinanceHub' }
@@ -36384,7 +37031,7 @@ components:
         id: { type: string, format: uuid }
         code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
         kind: { type: string, enum: [weekly_status_missing, record_idle, kpi_threshold, advance_unsettled, invoice_due_soon, link_orphans, sla_breach, link_empty, dlp_ending, result_failed, date_approaching, stock_below_reorder, region_progress_drop, stuck_site, contractor_rejection_spike, link_conflict, company_doc_expiry] }
-        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855).' }
+        params: { type: object, additionalProperties: true, description: 'Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365, overdue_days? 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855).' }
         audience: { type: object, additionalProperties: true, description: '{"type":"system_admin"} or {"type":"module","module":"<module key>"}.' }
         title_en: { type: string, maxLength: 200 }
         title_ar: { type: string, maxLength: 200 }
@@ -38395,6 +39042,8 @@ components:
         badge_style: { type: string, enum: [full, dot, none] }
         pins: { type: array, maxItems: 20, items: { type: string, pattern: '^[a-z0-9_.]{1,60}$' } }
         mode: { type: string, enum: [pinned, autohide], description: '0.15.370 (0527): pinned (the menu stays open, the default) or autohide (a rail that opens on hover, focus or Ctrl+B).' }
+        moves: { type: object, maxProperties: 200, additionalProperties: { type: string, pattern: '^[a-z0-9_.-]{1,60}$' }, description: '0.15.995 (0995): a screen shown under another heading for this person (menu key to heading id). The web ignores a move of an admin-only screen and a move into an admin heading.' }
+        heading_order: { type: array, maxItems: 100, items: { type: string, pattern: '^[a-z0-9_.-]{1,60}$' }, description: '0.15.995 (0995): this person order of the main headings.' }
     UiPrefsSelf:
       allOf:
         - $ref: '#/components/schemas/UiPrefs'
@@ -38663,6 +39312,50 @@ components:
         error: { $ref: '#/components/schemas/Problem' }
         created_at: { type: string, format: date-time }
         finished_at: { type: [string, 'null'], format: date-time }
+    MediaAnnotation:
+      type: object
+      required: [id, media_kind, media_id, page_no, x, y, body, author_id, status, task_id, checklist_item_id, round, region_id, created_at, resolved_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        media_kind: {type: string, enum: [document_file, snag_photo]}
+        media_id: {type: string, format: uuid}
+        page_no: {type: integer, minimum: 1}
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+        body: {type: string, minLength: 1, maxLength: 2000}
+        author_id: {type: [string, 'null'], format: uuid}
+        status: {type: string, enum: [open, resolved, approved]}
+        task_id: {type: [string, 'null'], format: uuid}
+        checklist_item_id: {type: [string, 'null'], format: uuid}
+        round: {type: integer, minimum: 1}
+        region_id: {type: integer}
+        created_at: {type: string, format: date-time}
+        resolved_at: {type: [string, 'null'], format: date-time}
+    MediaAnnotationInput:
+      type: object
+      required: [media_kind, media_id, x, y, body]
+      additionalProperties: false
+      properties:
+        media_kind: {type: string, enum: [document_file, snag_photo]}
+        media_id: {type: string, format: uuid}
+        page_no: {type: integer, minimum: 1}
+        x: {type: number, minimum: 0, maximum: 1}
+        y: {type: number, minimum: 0, maximum: 1}
+        body: {type: string, minLength: 1, maxLength: 2000}
+        task_id: {type: [string, 'null'], format: uuid}
+    AnnotationRound:
+      type: object
+      required: [id, annotation_id, round, decision, decided_by, note, decided_at]
+      additionalProperties: false
+      properties:
+        id: {type: string, format: uuid}
+        annotation_id: {type: string, format: uuid}
+        round: {type: integer, minimum: 1}
+        decision: {type: string, enum: [approve, request_changes, reject]}
+        decided_by: {type: [string, 'null'], format: uuid}
+        note: {type: [string, 'null']}
+        decided_at: {type: string, format: date-time}
     MediaItem:
       type: object
       required: [kind, id, uploaded_at, state, mime_type, size_bytes, type, link, has_thumbnail, download_url]
@@ -39543,8 +40236,8 @@ components:
       description: '0.15.312. One operational limit.'
       required: [key, group, unit, default, min, max, value, is_default]
       properties:
-        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute] }
-        group: { type: string, enum: [sessions, rows, exports, media] }
+        key: { type: string, enum: [users.return_claims_on_deactivation, session.idle_hours, session.absolute_hours, stepup.seconds, assignments.max_rows, import.max_rows, master_import.max_rows, register_import.max_rows, prefill.max_rows, prefill.max_sites, export.max_rows, idempotency.max_entries, idempotency.retention_hours, login.ip_attempts, login.ip_window_seconds, login.ip_base_seconds, login.ip_max_seconds, login.identifier_attempts, media.thumbnails_per_minute, jobs.alert_lookback_hours] }
+        group: { type: string, enum: [sessions, rows, exports, media, system] }
         unit: { type: string, enum: [hours, seconds, rows, sites, entries, attempts, per_minute, switch] }
         default: { type: integer }
         min: { type: integer }
@@ -41167,6 +41860,57 @@ components:
         source: { type: string, description: '`external_party` (the company of the source record) or a field code of the source register.' }
         link_field: { type: [string, 'null'], description: 'A field of the target register that holds the record id or entity id of the source record; null = match by site only.' }
         site_fallback: { type: boolean, description: 'With a link field: when the link is empty, fall back to the latest approved source record of the same site (default false; HLC keeps it).' }
+    ReadyNotifyRule:
+      type: object
+      required: [key, enabled, source_register, when, target_register, message_key]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9_]{0,59}$' }
+        enabled: { type: boolean }
+        source_register: { type: string, description: 'The register whose approved record sends the notice.' }
+        when:
+          description: 'Optional condition: the source record is only matched when this field equals this text. null = every approved record of the source register.'
+          anyOf:
+          - type: object
+            required: [field, equals]
+            properties:
+              field: { type: string }
+              equals: { type: string, maxLength: 100 }
+          - type: 'null'
+        target_register: { type: string, description: 'Another register; its entry holders (Matrix) are told.' }
+        message_key: { type: string, enum: [hlc_ready, generic] }
+    ReadyNotifyInput:
+      type: object
+      required: [rules]
+      properties:
+        rules: { type: array, maxItems: 40, items: { $ref: '#/components/schemas/ReadyNotifyRule' } }
+    ReadyNotify:
+      description: '0.15.4997. Seed: Procurement scope HLC to HLC (on); warehouse, quality, dismantle and issues proposed (off).'
+      allOf:
+      - {$ref: '#/components/schemas/ReadyNotifyInput'}
+      - type: object
+        required: [version, registers]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+          registers:
+            type: array
+            items:
+              type: object
+              required: [register_key, name_en, fields]
+              properties:
+                register_key: { type: string }
+                name_en: { type: string }
+                name_ar: { type: [string, 'null'] }
+                fields:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, label_en]
+                    properties:
+                      code: { type: string }
+                      label_en: { type: string }
+                      label_ar: { type: [string, 'null'] }
     DeriveRulesInput:
       type: object
       required: [rules]
@@ -42400,7 +43144,7 @@ components:
     # ---------------------------------------------------------- 0.2.5: notification policy, security log, sessions, retention
     NotificationTypeCode:
       type: string
-      enum: [task_submitted_review, task_submitted_approval, task_rejected, approval_overdue_reminder, approval_overdue_escalation, task_idle, assignee_absent, holder_deactivated, sla_near_max, sla_exceeded, no_holder, batch_upload_pending, batch_upload_result, snag_opened, snag_closed, pac_blocked_by_snags, holiday_tentative_reminder, structural_freeze_lifted, mfa_exemption_granted, mfa_exemption_revoked, admin_override_used, repeated_failed_sign_in, callback_account_mismatch, audit_integrity_failure, retention_reduced]
+      enum: [task_submitted_review, task_submitted_approval, task_rejected, approval_overdue_reminder, approval_overdue_escalation, task_idle, assignee_absent, holder_deactivated, sla_near_max, sla_exceeded, no_holder, batch_upload_pending, batch_upload_result, snag_opened, snag_closed, pac_blocked_by_snags, holiday_tentative_reminder, structural_freeze_lifted, mfa_exemption_granted, mfa_exemption_revoked, admin_override_used, repeated_failed_sign_in, callback_account_mismatch, audit_integrity_failure, retention_reduced, due_date, due_date_overdue, due_date_escalation]
     NotificationCategory:
       type: string
       enum: [approvals, tasks, sla, registers, security, system]
@@ -42655,6 +43399,9 @@ components:
         next_attempt_at: { type: [string, 'null'], format: date-time }
         last_error: { type: [string, 'null'] }
         sent_at: { type: [string, 'null'], format: date-time }
+        register_key: { type: [string, 'null'], description: '0.15.4285. The register of the record the mail is about, when the caller named one.' }
+        record_id: { type: [string, 'null'], format: uuid, description: '0.15.4285. The register_records.id row the mail is about (the id the record links use); never without register_key.' }
+        task_id: { type: [string, 'null'], format: uuid, description: '0.15.4285. The workflow task the mail is about, when the caller named one.' }
     MailTestResult:
       type: object
       required: [mail_id, outcome, error, to]

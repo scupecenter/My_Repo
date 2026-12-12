@@ -23,6 +23,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'workflow/levels': { en: 'How each kind of record is approved: the two fixed levels and the matrix rules in use. Read only, it changes nothing.', ar: 'كيف يُعتمد كل نوع من السجلات: المستويان الثابتان وقواعد المصفوفة المستخدمة. للقراءة فقط ولا يغير شيئاً.' },
   'workflow/advanced-ops': { en: 'Approval quorum, vendor SLA penalties and scorecards, document version review, and incident investigation. Off by default.', ar: 'نصاب الاعتماد وغرامات وبطاقات أداء المقاولين ومراجعة إصدارات المستندات والتحقيق في الحوادث. معطّل افتراضيًا.' },
   'workflow/simulate': { en: 'A what-if view of who approves a step. Read only, it changes nothing.', ar: 'عرض افتراضي لمن يعتمد خطوة ما. للقراءة فقط ولا يغير شيئًا.' },
+  'workflow/approval-limits': { en: 'The most a role may approve at each level, per register. A record above the maximum needs a higher level; an empty list refuses nothing.', ar: 'أقصى مبلغ يمكن للدور اعتماده في كل مستوى ولكل سجل؛ السجل الذي يتجاوز الحد يحتاج مستوى أعلى، والقائمة الفارغة لا ترفض شيئاً.' },
   'registers/columns': { en: 'The columns and forms of every register, the import templates and the exports.', ar: 'أعمدة ونماذج كل سجل وقوالب الاستيراد والتصدير.' },
   'registers/custom': { en: 'Registers the administrator adds. Each one appears in the menu and in the dashboard custom metrics.', ar: 'السجلات التي يضيفها المسؤول. يظهر كل منها في القائمة وفي المؤشرات المخصصة للوحة المعلومات.' },
   'registers/intake': { en: 'Public intake forms: a shareable link per site of a register with a triage queue; outsiders fill the form without an account and the records wait in triage. The link is shown once; replacing it ends the old one.', ar: 'نماذج الاستقبال العامة: رابط قابل للمشاركة لكل موقع من سجل له قائمة فرز؛ يعبئه الخارجيون دون حساب وتنتظر السجلات في الفرز. يظهر الرابط مرة واحدة؛ واستبداله يلغي القديم.' },
@@ -31,6 +32,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'registers/contractors': { en: 'Which order statuses close an order, used by the contractor performance report and the dashboard procurement card.', ar: 'حالات الطلب التي تُغلقه، وتستخدمها تقارير أداء المقاولين وبطاقة المشتريات.' },
   'registers/gecol': { en: 'The warnings shown on GECOL orders when a record is saved.', ar: 'التحذيرات الظاهرة على طلبات GECOL عند حفظ السجل.' },
   'registers/derive': { en: 'Values copied or calculated from one register into another when a record is saved.', ar: 'قيم تُنسخ أو تُحسب من سجل إلى آخر عند حفظ السجل.' },
+  'registers/ready': { en: 'Who is told when an approved record lets the next register start (for example Procurement to HLC).', ar: 'من يُبلَّغ عندما يتيح سجل معتمد بدء السجل التالي (مثل المشتريات إلى HLC).' },
   'registers/team-scope': { en: 'Whether a Procurement order that names a team is accepted: the team specializations and contract against the order scope.', ar: 'قبول طلب مشتريات يسمّي فريقًا: تخصصات الفريق وعقده مقابل نطاق الطلب.' },
   'registers/issue-map': { en: 'The issue category suggested when an issue is raised from a task.', ar: 'فئة المشكلة المقترحة عند رفع مشكلة من مهمة.' },
   'registers/meeting-carry': { en: 'Carry open actions: shows a Carry open actions button on a meeting in entry that copies the open actions of the previous meeting of the same title and region into it. Off by default.', ar: 'ترحيل الإجراءات المفتوحة: يظهر زر ترحيل الإجراءات المفتوحة في اجتماع قيد الإدخال ينسخ إليه الإجراءات المفتوحة من الاجتماع السابق بالعنوان والمنطقة نفسيهما. متوقف افتراضيا.' },
@@ -114,3 +116,4 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
 };
+

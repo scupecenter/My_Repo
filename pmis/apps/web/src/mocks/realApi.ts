@@ -131,6 +131,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/matrix/levels'],
   // Contract 0.4.5: the register framework and its first four registers (apps/api: registers; migration 0019), every action the API implements.
   ['get', '/recycle-bin'],
+  ['get', '/recycle-bin/documents'],
+  ['get', '/recycle-bin/sites'],
+  ['post', '/recycle-bin/documents/:id/restore'],
   ['put', '/recycle-bin/retention'],
   ['post', '/recycle-bin/:id/restore'],
   ['get', '/registers'],
@@ -550,6 +553,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/calendar/engine'],
   ['get', '/settings/mail-policy'],
   ['put', '/settings/mail-policy'],
+  ['get', '/settings/approvals/limits'],
+  ['put', '/settings/approvals/limits'],
   // Contract 0.15.660: project start checklist
   ['get', '/settings/start-checklist'],
   ['get', '/settings/mail-notification-kinds'],
@@ -662,6 +667,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],
   ['get', '/media/exports/:id/download'],
+  // Contract 0.15.4266: image/PDF proofing pins (FT-13; apps/api: media; migration 4266).
+  ['get', '/media/annotations'],
+  ['get', '/media/annotations/:id'],
+  ['post', '/media/annotations'],
+  ['post', '/media/annotations/:id/decide'],
+  ['post', '/media/annotations/:id/resolve'],
+  ['post', '/media/annotations/:id/link-task'],
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
@@ -819,6 +831,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],
   ['put', '/settings/derive-rules'],
+  ['get', '/settings/ready-notify'],
+  ['put', '/settings/ready-notify'],
   ['get', '/settings/structural-freeze'],
   ['put', '/settings/structural-freeze'],
   ['post', '/settings/structural-freeze/lift'],
@@ -912,6 +926,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/integrations/outbound/destinations/:id'],
   ['post', '/settings/integrations/outbound/destinations/:id/archive'],
   ['get', '/settings/integrations/outbound/deliveries'],
+  ['get', '/settings/integrations/github/repos'],
+  ['post', '/settings/integrations/github/repos'],
+  ['delete', '/settings/integrations/github/repos/:id'],
+  ['get', '/integrations/github/links'],
+  ['post', '/integrations/github/webhook'],
   ['get', '/settings/integrations/inbound'],
   ['put', '/settings/integrations/inbound/sources/:id'],
   ['post', '/settings/integrations/inbound/sources'],
@@ -1223,6 +1242,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  ['get', '/settings/due-date-escalation'],
+  ['put', '/settings/due-date-escalation'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
