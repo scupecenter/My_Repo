@@ -103,6 +103,14 @@ registry/tree mismatches all fail).
 | 9886 | due_date_escalation | main (notif ord 71/72) |
 | 9920 | engine_f_state_time_locks | #4026 |
 | 9921 | pmo_wbs_structures | #3873 |
+| 9922 | pmo_governance | #3915 |
+| 9923 | pmo_evm_control_accounts | #3914 |
+| 9924 | pmo_risk_appetite_reserve | #3869 |
+| 9925 | negative_benefits | #3864 |
+| 9926 | hybrid_delivery | #3326 |
+| 9927 | construction_pack | #3867 |
+| 9928 | pmo_content_library | #4011 |
+| 9929 | benefit_owner_after_closure | #3864 |
 | 9930 | search_engine | #4029 |
 | 9931 | scoring_engine | #4029 |
 | 9932 | contract_engine | #4029 |
