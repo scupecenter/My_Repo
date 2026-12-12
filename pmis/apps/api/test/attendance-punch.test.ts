@@ -13,7 +13,7 @@ describe('attendance punch body', () => {
   });
 
   it('accepts a clock-in from another place: no site_id, with a reason', () => {
-    const { site_id: _site, ...elsewhere } = base;
+    const elsewhere = { latitude: base.latitude, longitude: base.longitude, accuracy_m: base.accuracy_m };
     const b = attendancePunchSchema.parse({ ...elsewhere, reason: 'client office', captured_at: '2026-12-12T10:00:00+02:00', client_action_id: 'act-elsewhere-1' });
     expect(b.site_id).toBeUndefined();
     expect(b.reason).toBe('client office');
