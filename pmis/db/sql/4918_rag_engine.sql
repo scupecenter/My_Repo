@@ -190,12 +190,22 @@ BEGIN
   END LOOP;
   IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
   before := public.rag_thresholds_store();
+  -- The version is the update time in whole seconds, so a save in the same second as the one before must still move it:
+  -- the stamp steps at least one second past the previous one, and a stale If-Match can never pass twice.
   UPDATE public.settings
-  SET value = value || p_items, updated_by = public.app_actor(), updated_at = now()
+  SET value = value || p_items, updated_by = public.app_actor(),
+      updated_at = greatest(clock_timestamp(), updated_at + interval '1 second')
   WHERE key = 'rag.thresholds';
   after := public.rag_thresholds_store();
   IF p_audit IS NOT NULL THEN
-    PERFORM public.log_audit_write(p_audit, 'setting', 'rag.thresholds', before, after, btrim(p_reason));
+    -- Each door keeps its own audit entity: the adapter doors audit under the setting their screen has always named,
+    -- the unified screen under the store itself.
+    PERFORM public.log_audit_write(p_audit, 'setting',
+      CASE p_audit
+        WHEN 'progress_rag_update' THEN 'dashboard.progress_rag'
+        WHEN 'health_bands_update' THEN 'dashboard.health_bands'
+        ELSE 'rag.thresholds'
+      END, before, after, btrim(p_reason));
   END IF;
   RETURN public.rag_thresholds_json();
 END

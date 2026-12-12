@@ -240,21 +240,28 @@ describe('health index (Q35 bands; approved, Q121)', () => {
     expect(used.reduce((a: number, x: J) => a + x.contribution, 0)).toBeCloseTo(h.score, 0);
   });
 
-  it('maps the score to the bands of the setting dashboard.health_bands: green from 85, amber from 70, red below', async () => {
+  it('maps the score to the health bands (Settings > Dashboard health bands): green from 85, amber from 70, red below', async () => {
     const score = (await get(admin)).health.score as number;
-    const set = (b: object) => db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'dashboard.health_bands'`, [JSON.stringify(b)]);
+    // the bands live in the one thresholds store; the health-bands door is how an admin sets them
+    const set = async (green: number, amber: number) => {
+      const cur = await admin.api.call('get', '/settings/dashboard/health-bands');
+      expect(cur.status, JSON.stringify(cur.body)).toBe(200);
+      const r = await admin.api.call('put', '/settings/dashboard/health-bands',
+        { green, amber, reason: 'dashboard health band test' }, { 'If-Match': cur.headers.etag as string });
+      expect(r.status, JSON.stringify(r.body)).toBe(200);
+    };
     try {
       expect((await get(admin)).health.bands).toEqual({ green: 85, amber: 70 }); // the default
-      await set({ green: Math.floor(score) - 1, amber: 0 });
+      await set(Math.floor(score) - 1, 0);
       expect((await get(admin)).health.band).toBe('green');
-      await set({ green: Math.floor(score) + 10, amber: Math.floor(score) - 1 });
+      await set(Math.floor(score) + 10, Math.floor(score) - 1);
       expect((await get(admin)).health.band).toBe('amber');
-      await set({ green: 100, amber: Math.floor(score) + 1 });
+      await set(100, Math.floor(score) + 1);
       expect((await get(admin)).health.band).toBe('red');
-      await set({ green: score, amber: 0 });
-      expect((await get(admin)).health.band).toBe('green'); // the boundary belongs to the higher band
+      await set(Math.floor(score), 0);
+      expect((await get(admin)).health.band).toBe('green'); // a score at or above the green edge is green
     } finally {
-      await set({ green: 85, amber: 70 });
+      await set(85, 70);
     }
   });
 

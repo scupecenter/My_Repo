@@ -3,8 +3,7 @@ import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { q } from "./calc-helpers";
 import { startApp, superDb } from "./helpers";
-import { team, type Team } from "./reg-helpers";
-import { plainAdmin } from "./wf-helpers";
+import { actor, plainAdmin } from "./wf-helpers";
 
 /**
  * ENG-19 (contract 0.15.4918, migration 4918): the one home of every red/amber/green threshold. Any signed-in user reads the
@@ -30,7 +29,8 @@ const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[]
 describe("RAG thresholds (contract 0.15.4918)", () => {
   it("reads the catalogue (all off, agreed defaults), writes admin-only with If-Match, validates, versions and audits", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "rag-team", "RAG team", 7);
+    // a signed-in reader without admin.settings: the catalogue is readable, the write is not
+    const reader = await actor(app, db, { level: "entry", grants: [["sites", "view"]], regions: [7], modules: null });
 
     const cur = await admin.api.call("get", "/settings/rag-thresholds");
     expect(cur.status).toBe(200);
@@ -53,7 +53,7 @@ describe("RAG thresholds (contract 0.15.4918)", () => {
     expect(byCode.get("health_score")).toMatchObject({ green: 85, amber: 70, direction: "higher", enabled: true });
     expect(byCode.get("contractor_ranking")).toMatchObject({ green: 80, amber: 60, direction: "higher", enabled: false });
     // any signed-in user reads the numbers (they only colour what the reader already sees)
-    const read = await g.entry.api.call("get", "/settings/rag-thresholds");
+    const read = await reader.api.call("get", "/settings/rag-thresholds");
     expect(read.status).toBe(200);
     const etag = cur.headers.etag as string;
 
@@ -61,7 +61,7 @@ describe("RAG thresholds (contract 0.15.4918)", () => {
 
     // only admin.settings edit (for all regions) may write
     expect(
-      (await g.entry.api.call("put", "/settings/rag-thresholds", body({}), { "If-Match": etag })).status,
+      (await reader.api.call("put", "/settings/rag-thresholds", body({}), { "If-Match": etag })).status,
     ).toBe(403);
     // If-Match is required; a stale version is refused
     expect((await admin.api.call("put", "/settings/rag-thresholds", body({}))).status).toBe(428);
