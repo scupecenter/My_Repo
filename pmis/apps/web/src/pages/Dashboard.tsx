@@ -1168,7 +1168,7 @@ export function Dashboard() {
   ]);
 
   return (
-    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
+    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density} data-dash-numsize={dashPrefs.number_size}>
       {dashPrint.filter_header && (
         <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
       )}
