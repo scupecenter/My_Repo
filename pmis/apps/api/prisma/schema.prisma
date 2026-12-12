@@ -3026,3 +3026,204 @@ model IntakeStaged {
   @@index([batch])
   @@map("intake_staged")
 }
+
+// Engine package H (migrations 10710-10714): search corpora/index, score profiles/factors/history,
+// contract schemas/versions, label catalogue, attachment profiles/records/downloads. Written only
+// through the guarded database doors (search_*, score_*, contract_*, label_*, attachment_*).
+model SearchCorpus {
+  key            String   @id
+  label_en       String
+  label_ar       String
+  module         String
+  scope_kind     String
+  owner_package  String   @default("search-engine")
+  consumer_state String   @default("registered")
+  weight         Int      @default(100)
+  enabled        Boolean  @default(true)
+  created_by     String?  @db.Uuid
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @default(now()) @db.Timestamptz(6)
+  entries        SearchIndexEntry[]
+
+  @@map("search_corpora")
+}
+
+model SearchIndexEntry {
+  id         String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  corpus_key String
+  corpus     SearchCorpus @relation(fields: [corpus_key], references: [key])
+  entity_id  String
+  title      String
+  subtitle   String?
+  href       String
+  region_id  Int?
+  body       String       @default("")
+  norm_text  String       @default("")
+  tsv        Unsupported("tsvector")?
+  updated_by String?      @db.Uuid
+  created_at DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@unique([corpus_key, entity_id])
+  @@index([region_id], map: "search_index_entries_region_idx")
+  @@map("search_index_entries")
+}
+
+model ScoreProfile {
+  key        String        @id
+  label_en   String
+  label_ar   String
+  module     String
+  bands      Json          @default("[{\"min\":85,\"band\":\"excellent\",\"rag\":\"green\"},{\"min\":70,\"band\":\"good\",\"rag\":\"green\"},{\"min\":50,\"band\":\"fair\",\"rag\":\"amber\"},{\"min\":0,\"band\":\"poor\",\"rag\":\"red\"}]")
+  enabled    Boolean       @default(true)
+  created_by String?       @db.Uuid
+  created_at DateTime      @default(now()) @db.Timestamptz(6)
+  updated_at DateTime      @default(now()) @db.Timestamptz(6)
+  factors    ScoreFactor[]
+  history    ScoreHistory[]
+
+  @@map("score_profiles")
+}
+
+model ScoreFactor {
+  profile_key String
+  profile     ScoreProfile @relation(fields: [profile_key], references: [key])
+  code        String
+  label_en    String
+  label_ar    String
+  measure_key String
+  weight      Decimal      @db.Decimal
+  good        Decimal      @db.Decimal
+  bad         Decimal      @db.Decimal
+  min_sample  Int          @default(0)
+  enabled     Boolean      @default(true)
+
+  @@id([profile_key, code])
+  @@map("score_factors")
+}
+
+model ScoreHistory {
+  id           String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_key  String
+  profile      ScoreProfile @relation(fields: [profile_key], references: [key])
+  subject_type String
+  subject_id   String
+  region_id    Int?
+  total        Decimal?     @db.Decimal
+  band         String?
+  rag          String?
+  coverage_pct Decimal      @default(0) @db.Decimal
+  factors      Json         @default("[]")
+  evaluated_by String?      @db.Uuid
+  created_at   DateTime     @default(now()) @db.Timestamptz(6)
+
+  @@index([profile_key, subject_type, subject_id, created_at(sort: Desc)], map: "score_history_subject_idx")
+  @@map("score_history")
+}
+
+model ContractSchema {
+  key              String                  @id
+  title            String
+  version          Int                     @default(1)
+  definition       Json
+  openapi_fragment String                  @default("")
+  db_check_sql     String                  @default("")
+  enabled          Boolean                 @default(true)
+  updated_by       String?                 @db.Uuid
+  created_at       DateTime                @default(now()) @db.Timestamptz(6)
+  updated_at       DateTime                @default(now()) @db.Timestamptz(6)
+  versions         ContractSchemaVersion[]
+
+  @@map("contract_schemas")
+}
+
+model ContractSchemaVersion {
+  key        String
+  schema     ContractSchema @relation(fields: [key], references: [key])
+  version    Int
+  definition Json
+  reason     String
+  created_by String?        @db.Uuid
+  created_at DateTime       @default(now()) @db.Timestamptz(6)
+
+  @@id([key, version])
+  @@map("contract_schema_versions")
+}
+
+model LabelCatalogue {
+  key         String   @id
+  namespace   String
+  en          String
+  ar          String   @default("")
+  source      String   @default("ui")
+  description String?
+  version     Int      @default(1)
+  enabled     Boolean  @default(true)
+  updated_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  @@index([namespace], map: "label_catalogue_namespace_idx")
+  @@map("label_catalogue")
+}
+
+model AttachmentProfile {
+  key                String       @id
+  label_en           String
+  label_ar           String
+  module             String
+  owner_types        String[]     @default([])
+  mime_types         String[]     @default([])
+  extensions         String[]     @default([])
+  max_bytes          BigInt       @default(26214400)
+  require_virus_scan Boolean      @default(false)
+  strip_exif         Boolean      @default(true)
+  retention_days     Int          @default(0)
+  download_audit     Boolean      @default(true)
+  enabled            Boolean      @default(true)
+  created_by         String?      @db.Uuid
+  created_at         DateTime     @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime     @default(now()) @db.Timestamptz(6)
+  attachments        Attachment[]
+
+  @@map("attachment_profiles")
+}
+
+model Attachment {
+  id                 String              @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  profile_key        String
+  profile            AttachmentProfile   @relation(fields: [profile_key], references: [key])
+  owner_type         String
+  owner_id           String
+  region_id          Int?
+  storage_key        String              @unique
+  original_name      String
+  mime_type          String
+  size_bytes         BigInt
+  sha256             String?
+  status             String              @default("ready")
+  scan_status        String              @default("skipped")
+  exif_stripped      Boolean             @default(false)
+  retention_until    DateTime?           @db.Timestamptz(6)
+  download_count     Int                 @default(0)
+  last_downloaded_at DateTime?           @db.Timestamptz(6)
+  last_downloaded_by String?             @db.Uuid
+  created_by         String?             @db.Uuid
+  created_at         DateTime            @default(now()) @db.Timestamptz(6)
+  updated_at         DateTime            @default(now()) @db.Timestamptz(6)
+  downloads          AttachmentDownload[]
+
+  @@index([owner_type, owner_id, created_at(sort: Desc)], map: "attachments_owner_idx")
+  @@map("attachments")
+}
+
+model AttachmentDownload {
+  id            String     @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  attachment_id String     @db.Uuid
+  attachment    Attachment @relation(fields: [attachment_id], references: [id])
+  downloaded_by String?    @db.Uuid
+  purpose       String?
+  created_at    DateTime   @default(now()) @db.Timestamptz(6)
+
+  @@map("attachment_downloads")
+}

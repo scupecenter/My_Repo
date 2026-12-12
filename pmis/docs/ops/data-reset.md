@@ -463,6 +463,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
 | inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
+| score_profiles | KEEP | Score profiles and bands (engine package H): configuration. |
+| score_factors | KEEP | Score factors (engine package H): configuration. |
+| contract_schemas | KEEP | Contract schema registry (engine package H): configuration. |
+| contract_schema_versions | KEEP | Contract schema versions (engine package H): configuration history. |
+| label_catalogue | KEEP | Label catalogue (engine package H): configuration. |
+| attachment_profiles | KEEP | Attachment profiles (engine package H): configuration. |
 
 ### Master data of companies, between users, preferences (KEEP)
 
@@ -569,6 +576,10 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| search_index_entries | Search index entries; deleted with the sites part. |
+| score_history | Score evaluations; deleted with the sites part. |
+| attachments | Attachment records; deleted with the sites part. |
+| attachment_downloads | Attachment download register; deleted with the sites part. |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |

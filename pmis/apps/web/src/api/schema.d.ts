@@ -3035,6 +3035,63 @@ export interface paths {
         patch: operations["scimPatchUser"];
         trace?: never;
     };
+    "/engines/status": {
+        get: operations["getEngineStatus"];
+    };
+    "/engines/search/corpora": {
+        get: operations["listSearchCorpora"];
+        post: operations["registerSearchCorpus"];
+    };
+    "/engines/search": {
+        get: operations["engineSearch"];
+    };
+    "/engines/search/index": {
+        post: operations["indexSearchEntry"];
+    };
+    "/engines/search/index/remove": {
+        post: operations["removeSearchEntry"];
+    };
+    "/engines/scoring/profiles": {
+        get: operations["listScoreProfiles"];
+        post: operations["saveScoreProfile"];
+    };
+    "/engines/scoring/evaluate": {
+        post: operations["evaluateScore"];
+    };
+    "/engines/scoring/history": {
+        get: operations["listScoreHistory"];
+    };
+    "/engines/contracts/schemas": {
+        get: operations["listContractSchemas"];
+        post: operations["saveContractSchema"];
+    };
+    "/engines/contracts/validate": {
+        post: operations["validateContract"];
+    };
+    "/engines/labels": {
+        get: operations["listLabels"];
+        post: operations["upsertLabel"];
+    };
+    "/engines/labels/resolve": {
+        get: operations["resolveLabel"];
+    };
+    "/engines/labels/resolve-batch": {
+        post: operations["resolveLabelsBatch"];
+    };
+    "/engines/attachments/profiles": {
+        get: operations["listAttachmentProfiles"];
+        post: operations["saveAttachmentProfile"];
+    };
+    "/engines/attachments": {
+        post: operations["registerAttachment"];
+        get: operations["listAttachments"];
+    };
+    "/engines/attachments/{id}/download-audit": {
+        post: operations["auditAttachmentDownload"];
+    };
+    "/engines/attachments/{id}/status": {
+        post: operations["setAttachmentStatus"];
+    };
     "/search": {
         parameters: {
             query?: never;
@@ -19339,6 +19396,108 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        EngineStatus: {
+            [key: string]: unknown;
+        };
+        SearchCorpus: {
+            [key: string]: unknown;
+        };
+        SearchCorpora: {
+            [key: string]: unknown;
+        };
+        SearchCorpusInput: {
+            [key: string]: unknown;
+        };
+        SearchEngineResult: {
+            [key: string]: unknown;
+        };
+        SearchIndexInput: {
+            [key: string]: unknown;
+        };
+        SearchIndexEntry: {
+            [key: string]: unknown;
+        };
+        SearchIndexRemoveInput: {
+            [key: string]: unknown;
+        };
+        EngineRemoved: {
+            [key: string]: unknown;
+        };
+        ScoreProfile: {
+            [key: string]: unknown;
+        };
+        ScoreProfiles: {
+            [key: string]: unknown;
+        };
+        ScoreProfileInput: {
+            [key: string]: unknown;
+        };
+        ScoreEvaluateInput: {
+            [key: string]: unknown;
+        };
+        ScoreEvaluation: {
+            [key: string]: unknown;
+        };
+        ScoreHistory: {
+            [key: string]: unknown;
+        };
+        ContractSchema: {
+            [key: string]: unknown;
+        };
+        ContractSchemas: {
+            [key: string]: unknown;
+        };
+        ContractSchemaInput: {
+            [key: string]: unknown;
+        };
+        ContractValidateInput: {
+            [key: string]: unknown;
+        };
+        ContractValidation: {
+            [key: string]: unknown;
+        };
+        LabelEntry: {
+            [key: string]: unknown;
+        };
+        LabelCatalogue: {
+            [key: string]: unknown;
+        };
+        LabelInput: {
+            [key: string]: unknown;
+        };
+        LabelResolution: {
+            [key: string]: unknown;
+        };
+        LabelResolveBatchInput: {
+            [key: string]: unknown;
+        };
+        LabelResolutions: {
+            [key: string]: unknown;
+        };
+        AttachmentProfile: {
+            [key: string]: unknown;
+        };
+        AttachmentProfiles: {
+            [key: string]: unknown;
+        };
+        AttachmentProfileInput: {
+            [key: string]: unknown;
+        };
+        AttachmentInput: {
+            [key: string]: unknown;
+        };
+        AttachmentRecord: {
+            [key: string]: unknown;
+        };
+        AttachmentList: {
+            [key: string]: unknown;
+        };
+        AttachmentDownloadInput: {
+            [key: string]: unknown;
+        };
+        AttachmentStatusInput: {
+            [key: string]: unknown;
+        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -56592,6 +56751,439 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getEngineStatus: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["EngineStatus"];
+                };
+            };
+        };
+    };
+    listSearchCorpora: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["SearchCorpora"];
+                };
+            };
+        };
+    };
+    registerSearchCorpus: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchCorpusInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["SearchCorpus"];
+                };
+            };
+        };
+    };
+    engineSearch: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["SearchEngineResult"];
+                };
+            };
+        };
+    };
+    indexSearchEntry: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchIndexInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["SearchIndexEntry"];
+                };
+            };
+        };
+    };
+    removeSearchEntry: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchIndexRemoveInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["EngineRemoved"];
+                };
+            };
+        };
+    };
+    listScoreProfiles: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["ScoreProfiles"];
+                };
+            };
+        };
+    };
+    saveScoreProfile: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreProfileInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["ScoreProfile"];
+                };
+            };
+        };
+    };
+    evaluateScore: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreEvaluateInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["ScoreEvaluation"];
+                };
+            };
+        };
+    };
+    listScoreHistory: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["ScoreHistory"];
+                };
+            };
+        };
+    };
+    listContractSchemas: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["ContractSchemas"];
+                };
+            };
+        };
+    };
+    saveContractSchema: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractSchemaInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["ContractSchema"];
+                };
+            };
+        };
+    };
+    validateContract: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractValidateInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["ContractValidation"];
+                };
+            };
+        };
+    };
+    listLabels: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["LabelCatalogue"];
+                };
+            };
+        };
+    };
+    upsertLabel: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["LabelEntry"];
+                };
+            };
+        };
+    };
+    resolveLabel: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["LabelResolution"];
+                };
+            };
+        };
+    };
+    resolveLabelsBatch: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelResolveBatchInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["LabelResolutions"];
+                };
+            };
+        };
+    };
+    listAttachmentProfiles: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["AttachmentProfiles"];
+                };
+            };
+        };
+    };
+    saveAttachmentProfile: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentProfileInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["AttachmentProfile"];
+                };
+            };
+        };
+    };
+    registerAttachment: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["AttachmentRecord"];
+                };
+            };
+        };
+    };
+    listAttachments: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["AttachmentList"];
+                };
+            };
+        };
+    };
+    auditAttachmentDownload: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentDownloadInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["AttachmentRecord"];
+                };
+            };
+        };
+    };
+    setAttachmentStatus: {
+        parameters: {
+            query?: { [key: string]: string | number | undefined };
+            header?: never;
+            path?: { [key: string]: string };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentStatusInput"];
+            };
+        };
+        responses: {
+            200: {
+                headers: { [name: string]: unknown };
+                content: {
+                    "application/json": components["schemas"]["AttachmentRecord"];
+                };
+            };
         };
     };
     getWeatherConfig: {
