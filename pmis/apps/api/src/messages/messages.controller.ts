@@ -8,8 +8,8 @@ export class MessagesController {
   constructor(private readonly messages: MessagesService) {}
 
   @Get('contacts')
-  contacts(@Auth() auth: AuthContext): Promise<MessageContactsDto> {
-    return this.messages.contacts(auth);
+  contacts(@Auth() auth: AuthContext, @Query('q') q?: string): Promise<MessageContactsDto> {
+    return this.messages.contacts(auth, typeof q === 'string' ? q : undefined);
   }
 
   @Get('threads')
