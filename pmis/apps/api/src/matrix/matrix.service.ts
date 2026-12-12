@@ -57,7 +57,8 @@ export interface MatrixCoverageRow {
 }
 export interface MatrixCoverageDto {
   workflow_version: number; as_of: string; regions: { id: number; code: string; name_en: string; name_ar: string | null }[];
-  summary: { cells: number; ok: number; empty: number; no_active_holder: number }; rows: MatrixCoverageRow[];
+  summary: { cells: number; ok: number; empty: number; no_active_holder: number; coverage_percent: number };
+  gate: { enabled: boolean; min_percent: number; block_publish: boolean; passing: boolean }; rows: MatrixCoverageRow[];
   /** 0702 (L8): modules with registers and no permission grant in any profile, so nobody can open them until an admin grants them. */
   modules_without_grants: { module_key: string; name_en: string; registers: { register_key: string; name_en: string; name_ar: string | null }[] }[];
 }
@@ -349,7 +350,7 @@ export class MatrixService {
       FROM g LEFT JOIN matrix_cells c ON c.id = g.cell_id
       ORDER BY g.ord, g.code COLLATE "C", g.region_id, g.level`);
     const byRow = new Map<string, MatrixCoverageRow>();
-    const summary = { cells: 0, ok: 0, empty: 0, no_active_holder: 0 };
+    const summary = { cells: 0, ok: 0, empty: 0, no_active_holder: 0, coverage_percent: 0 };
     for (const r of rows) {
       const key = `${r.kind}:${r.code}`;
       const row = byRow.get(key) ?? { kind: r.kind, code: r.code, name_en: r.name_en, name_ar: r.name_ar, module: r.module, gaps: 0, cells: [] };
@@ -360,9 +361,19 @@ export class MatrixService {
       summary[status] += 1;
       byRow.set(key, row);
     }
+    summary.coverage_percent = summary.cells === 0 ? 100 : Math.round((summary.ok / summary.cells) * 1000) / 10;
+    const gateRow = await tx.$queryRaw<{ value: { enabled?: boolean; min_percent?: number; block_publish?: boolean } }[]>(
+      Prisma.sql`SELECT value FROM settings WHERE key = 'matrix.coverage_gate'`);
+    const gv = gateRow[0]?.value ?? {};
+    const gate = {
+      enabled: gv.enabled === true,
+      min_percent: typeof gv.min_percent === 'number' ? gv.min_percent : 100,
+      block_publish: gv.block_publish === true,
+      passing: summary.empty === 0 && summary.coverage_percent >= (typeof gv.min_percent === 'number' ? gv.min_percent : 100),
+    };
     const bare = (await tx.$queryRaw<{ j: { module_key: string; registers: { register_key: string; name_en: string; name_ar: string | null }[] }[] }[]>(Prisma.sql`SELECT modules_without_grants_json() AS j`))[0]!.j;
     const modules_without_grants = bare.map((m) => ({ module_key: m.module_key, name_en: MODULES.find((x) => x.key === m.module_key)?.name_en ?? m.module_key, registers: m.registers }));
-    return { workflow_version: wf.version, as_of: new Date().toISOString(), regions, summary, rows: [...byRow.values()], modules_without_grants };
+    return { workflow_version: wf.version, as_of: new Date().toISOString(), regions, summary, gate, rows: [...byRow.values()], modules_without_grants };
   }
 
   /** GET /matrix/levels (FR-7 phase 1, migration 1167): the one read model of the approval levels; the function checks the admin gate itself. */

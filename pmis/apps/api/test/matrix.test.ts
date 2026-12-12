@@ -47,7 +47,7 @@ const REGISTER_CODES = ['site_creation', 'procurement', 'procurement_hlc', 'cont
  *  procurement_hlc: the Matrix row of the Procurement scope HLC (migration 0042, owner decision 2026-11-02), seeded on two levels from the start. */
 const BUILT = ['procurement', 'procurement_hlc', 'gecol', 'hlc', 'permits_hse', 'permits_hse_te', 'permits_hse_acq', 'permits_hse_om'];
 /** acceptance_tests (migration 1131) and tenders (migration 8260) were added after the 2026-12-05 review: built, with empty holders in the seed (the admin names them; B10 sends a holderless level to the System Admins). The other eight registers of this list had the same state until migration 4159 (R-G16) seeded their default holders. */
-const EMPTY_SEED = ['acceptance_tests', 'tenders'];
+const EMPTY_SEED: string[] = []; // 9177 seeds acceptance_tests/tenders/permits_hse_om and every remaining row
 const NOT_BUILT = [...REGISTER_CODES.filter((c) => !BUILT.includes(c) && !EMPTY_SEED.includes(c)), 'dismantle'];
 
 const getMatrix = (api: Api, qs = '') => api.call('get', `/matrix${qs}`);
