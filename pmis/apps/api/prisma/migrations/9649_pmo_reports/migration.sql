@@ -251,6 +251,7 @@ BEGIN
       coalesce((SELECT jsonb_agg(x) FROM jsonb_array_elements(items) x WHERE x ->> 'key' <> p_key), '[]'::jsonb) || jsonb_build_array(nxt)),
     updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
   PERFORM public.log_audit_write('pmo_metric_save', 'pmo_metric', p_key, old, nxt, btrim(p_reason));
+  PERFORM public.pmo_dictionary_sync_from_setting();
   RETURN public.pmo_metrics_json();
 END $$;
 
@@ -278,6 +279,7 @@ BEGIN
       coalesce((SELECT jsonb_agg(x) FROM jsonb_array_elements(items) x WHERE x ->> 'key' <> p_key), '[]'::jsonb)),
     updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
   PERFORM public.log_audit_write('pmo_metric_delete', 'pmo_metric', p_key, old, NULL, btrim(p_reason));
+  PERFORM public.pmo_dictionary_sync_from_setting();
   RETURN public.pmo_metrics_json();
 END $$;
 
@@ -720,8 +722,8 @@ DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_entry jsonb; v_kind t
   regs int[]; ds text; v_active int := 0; v_cancelled int := 0; v_with_phase int := 0; v_without int := 0; v_all int := 0;
   v_num numeric; v_den numeric; v_cov numeric; v_val numeric; v_drill int;
 BEGIN
-  SELECT x INTO v_entry FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
-   WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = p_key AND coalesce((x ->> 'active')::boolean, false);
+  SELECT x INTO v_entry FROM jsonb_array_elements(public.pmo_dictionary_items()) x
+   WHERE x ->> 'key' = p_key AND coalesce((x ->> 'active')::boolean, false);
   IF v_entry IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   v_kind := v_entry ->> 'kind';
   IF v_kind = 'direct' AND p_key NOT IN ('sites_active', 'sites_cancelled', 'sites_with_phase', 'sites_without_progress') THEN
@@ -784,8 +786,8 @@ DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_entry jsonb; v_kind t
   v_lim int := least(greatest(coalesce(p_limit, 100), 1), 500);
   regs int[]; ds text; v_count int; v_rows jsonb;
 BEGIN
-  SELECT x INTO v_entry FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
-   WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = p_key AND coalesce((x ->> 'active')::boolean, false);
+  SELECT x INTO v_entry FROM jsonb_array_elements(public.pmo_dictionary_items()) x
+   WHERE x ->> 'key' = p_key AND coalesce((x ->> 'active')::boolean, false);
   IF v_entry IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   v_kind := v_entry ->> 'kind';
   IF p_key NOT IN ('sites_active', 'sites_cancelled', 'sites_with_phase', 'sites_without_progress',
@@ -890,3 +892,135 @@ VALUES ('pmo_reports_applied', 'workflow', NULL,
           'write', jsonb_build_array('admin_set_pmo_reports', 'admin_set_pmo_metric', 'admin_delete_pmo_metric', 'pmo_report_schedule_save', 'pmo_report_schedule_delete', 'pmo_report_schedule_mark', 'pmo_report_run_record', 'pmo_report_run_finish'),
           'audit', jsonb_build_array('pmo_reports_update', 'pmo_metric_save', 'pmo_metric_delete', 'pmo_report_schedule_save', 'pmo_report_schedule_delete')),
         'PMO-09 reports (migration 9649): metrics dictionary, OData v4 datasets and scheduled reports; outputs only.');
+
+-- Engine unification (package C): the pmo.metrics_dictionary setting is a
+-- MIGRATED ADAPTER/CONSUMER. The dictionary tables of #3913
+-- (pmo_metric_definitions + pmo_metric_inputs, migration 9645) are the
+-- single source; when they are present this migration (9649, later) copies
+-- any setting-only definition into the tables once, reads items from the
+-- tables, and writes through to the tables (the setting stays as a mirror
+-- for older readers). Drill, OData and scheduling consume the same items.
+-- Without #3913 the setting remains the fallback so this PR stands alone.
+DO $$
+BEGIN
+  IF to_regclass('public.pmo_metric_definitions') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'pmo_metric_definitions'
+                    AND column_name = 'definition_en') THEN
+    INSERT INTO public.pmo_metric_definitions
+      (key, name_en, name_ar, definition_en, definition_ar, formula, unit, scope, recomputable, kind, source, drill, active)
+    SELECT x ->> 'key', x ->> 'title_en', x ->> 'title_ar', x ->> 'definition_en', x ->> 'definition_ar',
+           x ->> 'formula', x ->> 'unit', 'all', true, x ->> 'kind', x ->> 'source', x ->> 'drill',
+           coalesce((x ->> 'active')::boolean, true)
+      FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
+     WHERE s.key = 'pmo.metrics_dictionary'
+    ON CONFLICT (key) DO NOTHING;
+    INSERT INTO public.pmo_metric_inputs (metric_key, name, source)
+    SELECT x ->> 'key', i ->> 'name', i ->> 'source'
+      FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x,
+           jsonb_array_elements(coalesce(x -> 'inputs', '[]'::jsonb)) i
+     WHERE s.key = 'pmo.metrics_dictionary'
+       AND EXISTS (SELECT 1 FROM public.pmo_metric_definitions d WHERE d.key = x ->> 'key')
+    ON CONFLICT (metric_key, name) DO NOTHING;
+  END IF;
+END $$;
+-- Items in the adapter shape, from the dictionary tables when present.
+CREATE OR REPLACE FUNCTION public.pmo_dictionary_items() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE items jsonb;
+BEGIN
+  IF to_regclass('public.pmo_metric_definitions') IS NOT NULL
+     AND EXISTS (SELECT 1 FROM information_schema.columns
+                  WHERE table_schema = 'public' AND table_name = 'pmo_metric_definitions'
+                    AND column_name = 'definition_en') THEN
+    EXECUTE $q$
+      SELECT coalesce(jsonb_agg(jsonb_build_object(
+        'key', d.key, 'title_en', d.name_en, 'title_ar', d.name_ar,
+        'definition_en', d.definition_en, 'definition_ar', d.definition_ar,
+        'kind', d.kind, 'formula', d.formula, 'source', d.source, 'drill', d.drill,
+        'unit', d.unit, 'active', d.active, 'row_version', d.row_version,
+        'inputs', coalesce((SELECT jsonb_agg(jsonb_build_object('name', i.name, 'source', i.source) ORDER BY i.name)
+                              FROM public.pmo_metric_inputs i WHERE i.metric_key = d.key), '[]'::jsonb))
+        ORDER BY d.key), '[]'::jsonb)
+      FROM public.pmo_metric_definitions d WHERE d.definition_en IS NOT NULL $q$ INTO items;
+    IF items IS NOT NULL AND jsonb_array_length(items) > 0 THEN RETURN items; END IF;
+  END IF;
+  SELECT coalesce(s.value -> 'items', '[]'::jsonb) INTO items
+    FROM public.settings s WHERE s.key = 'pmo.metrics_dictionary';
+  RETURN coalesce(items, '[]'::jsonb);
+END $$;
+-- The read door now serves the dictionary tables through the adapter shape.
+CREATE OR REPLACE FUNCTION public.pmo_metrics_json() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE s public.settings%ROWTYPE;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO s FROM public.settings WHERE key = 'pmo.metrics_dictionary';
+  RETURN jsonb_build_object('items', public.pmo_dictionary_items(),
+    'source', CASE WHEN to_regclass('public.pmo_metric_definitions') IS NULL THEN 'setting' ELSE 'dictionary_tables' END,
+    'updated_at', CASE WHEN s.key IS NULL THEN 'null'::jsonb ELSE to_jsonb(s.updated_at) END,
+    'updated_by', coalesce(public.wfe_user_ref(s.updated_by), 'null'::jsonb),
+    'version', public.settings_etag('pmo.metrics_dictionary'),
+    'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
+END $$;
+-- Write-through: after the setting mirror changes, the tables (single
+-- source) are brought to the same definition in the same transaction.
+CREATE OR REPLACE FUNCTION public.pmo_dictionary_sync_from_setting() RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF to_regclass('public.pmo_metric_definitions') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM information_schema.columns
+                     WHERE table_schema = 'public' AND table_name = 'pmo_metric_definitions'
+                       AND column_name = 'definition_en') THEN RETURN; END IF;
+  EXECUTE $q$
+    INSERT INTO public.pmo_metric_definitions
+      (key, name_en, name_ar, definition_en, definition_ar, formula, unit, scope, recomputable,
+       kind, source, drill, active, updated_at, updated_by)
+    SELECT x ->> 'key', x ->> 'title_en', x ->> 'title_ar', x ->> 'definition_en', x ->> 'definition_ar',
+           x ->> 'formula', x ->> 'unit', 'all', true, x ->> 'kind', x ->> 'source', x ->> 'drill',
+           coalesce((x ->> 'active')::boolean, true), now(), public.app_actor()
+      FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
+     WHERE s.key = 'pmo.metrics_dictionary'
+    ON CONFLICT (key) DO UPDATE SET
+      name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar,
+      definition_en = EXCLUDED.definition_en, definition_ar = EXCLUDED.definition_ar,
+      formula = EXCLUDED.formula, unit = EXCLUDED.unit, kind = EXCLUDED.kind,
+      source = EXCLUDED.source, drill = EXCLUDED.drill, active = EXCLUDED.active,
+      row_version = public.pmo_metric_definitions.row_version + 1,
+      updated_at = now(), updated_by = public.app_actor() $q$;
+  EXECUTE $q$
+    UPDATE public.pmo_metric_definitions d SET active = false, updated_at = now(), updated_by = public.app_actor()
+     WHERE d.definition_en IS NOT NULL AND d.active
+       AND NOT EXISTS (SELECT 1 FROM public.settings s,
+                              jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
+                        WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = d.key) $q$;
+  EXECUTE $q$
+    DELETE FROM public.pmo_metric_inputs i
+     WHERE EXISTS (SELECT 1 FROM public.settings s,
+                          jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
+                    WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = i.metric_key) $q$;
+  EXECUTE $q$
+    INSERT INTO public.pmo_metric_inputs (metric_key, name, source)
+    SELECT x ->> 'key', i ->> 'name', i ->> 'source'
+      FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x,
+           jsonb_array_elements(coalesce(x -> 'inputs', '[]'::jsonb)) i
+     WHERE s.key = 'pmo.metrics_dictionary'
+    ON CONFLICT (metric_key, name) DO UPDATE SET source = EXCLUDED.source $q$;
+END $$;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['pmo_dictionary_items()', 'pmo_dictionary_sync_from_setting()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION pmo_dictionary_items() TO pmis_app';
+  END IF;
+END $$;
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('pmo_metrics_adapter_applied', 'workflow', NULL,
+  jsonb_build_object('single_source', 'pmo_metric_definitions+pmo_metric_inputs',
+    'adapter', 'pmo.metrics_dictionary setting', 'consumers', jsonb_build_array('drill','odata','scheduling','bi')),
+  'Engine unification package C: setting becomes migrated adapter of the dictionary tables (migration 9649).');

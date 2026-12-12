@@ -55,3 +55,15 @@ The PMO reports are one removable stack: the folder `apps/api/src/pmo-reports`, 
 - The generated API types (`schema.d.ts`) are regenerated after this PR lands (`npm run gen:api`); the web client uses local types until then.
 - The Report Center send hookup (mail, file) waits for #3474 and #1994; the `odata.datasets` allowlist waits for #3849.
 - A schedule names only the `portfolio` report; other reports are added by seeding their metrics and their computation.
+
+## Engine unification package C — dictionary adapter
+
+The dictionary tables of #3913 (`pmo_metric_definitions` +
+`pmo_metric_inputs`) are the single source. `pmo.metrics_dictionary` is a
+migrated adapter: migration 9649 copies setting-only definitions into the
+tables once, `pmo_metrics_json()` / drill / OData / scheduling read through
+`pmo_dictionary_items()` (tables first, setting fallback only when #3913 is
+absent), and `admin_set_pmo_metric` / `admin_delete_pmo_metric` write through
+to the tables in the same transaction (`pmo_dictionary_sync_from_setting()`),
+keeping the setting as a mirror for older readers. `source` in the read
+response names which source served the items.
