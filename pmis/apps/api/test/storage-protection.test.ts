@@ -1,9 +1,9 @@
 import { randomBytes } from 'node:crypto';
-import { mkdtempSync, promises as fs, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, promises as fs, readdirSync, rmSync, statfsSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { ProblemException } from '../src/common/problem';
 import { parseMasterKeys, sha256Hex } from '../src/documents/file-crypto';
 import { ClamdScanner, parseReply } from '../src/documents/clamav';
@@ -18,6 +18,30 @@ import { EICAR, startFakeClamd, type FakeClamd } from './fake-clamd';
 
 const KEY_A = 'aa'.repeat(32);
 const KEY_B = 'bb'.repeat(32);
+
+/**
+ * The 200 MB test needs ~600 MB of temp space at its peak (the 200 MB source + the 200 MB encrypted copy in the store dir, plus the 200 MB
+ * decrypt spool the service writes under os.tmpdir()). The default tmpdir() is a 512 MB tmpfs on small machines, and the store dir of every
+ * test used to leak into it (see the afterEach below), so the file filled the disk and the test failed with ENOSPC even though the streaming
+ * code was fine. The temp root below is the smallest change that makes the test honest: tmpdir() when it has room, otherwise a disk-backed
+ * directory (PMIS_TEST_TMPDIR when set, else under the working directory), so the test measures streaming, not the size of /tmp.
+ */
+const NEED_MB = 1024;
+function freeMb(dir: string): number {
+  try {
+    const s = statfsSync(dir);
+    return Math.floor((s.bfree * s.bsize) / (1024 * 1024));
+  } catch {
+    return 0;
+  }
+}
+let testTmpRoot: string | null = null;
+let savedTmpdir: string | undefined;
+let redirectedTmpdir = false;
+function testTempDir(prefix: string): string {
+  const root = testTmpRoot ?? tmpdir();
+  return mkdtempSync(join(root, prefix));
+}
 
 class MemoryMeta implements MetaStore {
   rows = new Map<string, Envelope>();
@@ -90,20 +114,47 @@ describe('storage protection', () => {
   const keys = (active = 'k1', old = '') => parseMasterKeys({ FILE_ENC_KEY: active === 'k1' ? KEY_A : KEY_B, FILE_ENC_KEY_ID: active, FILE_ENC_OLD_KEYS: old });
 
   beforeAll(async () => {
-    sockDir = mkdtempSync(join(tmpdir(), 'sham-clamd-'));
+    // Pick the temp root once: tmpdir() when it has room for the 200 MB test, otherwise a disk-backed directory. The service spools
+    // large reads under os.tmpdir(), which follows TMPDIR at call time, so pointing TMPDIR at the disk root moves the spool too.
+    // The clamd socket stays under the system tmpdir: a unix socket path is capped at ~108 chars and the disk root under the repo is too long.
+    const sysTmp = tmpdir();
+    const envRoot = process.env.PMIS_TEST_TMPDIR;
+    if (envRoot) {
+      testTmpRoot = envRoot;
+    } else if (freeMb(sysTmp) < NEED_MB) {
+      testTmpRoot = mkdtempSync(join(process.cwd(), '.tmp-sham-store-'));
+      savedTmpdir = process.env.TMPDIR;
+      process.env.TMPDIR = testTmpRoot;
+      redirectedTmpdir = true;
+    }
+    sockDir = mkdtempSync(join(sysTmp, 'sham-clamd-'));
     clamd = await startFakeClamd(join(sockDir, 'clamd.sock'));
   });
 
   afterAll(async () => {
-    await clamd.close();
-    rmSync(sockDir, { recursive: true, force: true });
+    // Guarded so a beforeAll failure still cleans up the temp root instead of throwing on the undefined clamd.
+    if (clamd) await clamd.close();
+    if (sockDir) rmSync(sockDir, { recursive: true, force: true });
+    if (redirectedTmpdir && testTmpRoot) {
+      if (savedTmpdir === undefined) delete process.env.TMPDIR;
+      else process.env.TMPDIR = savedTmpdir;
+      rmSync(testTmpRoot, { recursive: true, force: true });
+    }
+    testTmpRoot = null;
+    redirectedTmpdir = false;
   });
 
   beforeEach(() => {
-    dir = mkdtempSync(join(tmpdir(), 'sham-store-'));
+    dir = testTempDir('sham-store-');
     meta = new MemoryMeta();
     ev = events();
     clamd.mode = 'normal';
+  });
+
+  afterEach(() => {
+    // The store dir used to leak (every test left its pmis-store-* behind); the 200 MB test alone left ~400 MB in /tmp, which is
+    // what filled the 512 MB tmpfs and made the next run fail with ENOSPC.
+    if (dir) rmSync(dir, { recursive: true, force: true });
   });
 
   function store(opts: { scanner?: boolean; failure?: 'fail_closed' | 'fail_open'; socket?: string; active?: string; old?: string } = {}): ProtectedStorage {
