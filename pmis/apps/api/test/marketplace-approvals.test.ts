@@ -91,6 +91,21 @@ describe('marketplace releases', () => {
     expect((await one.api.call('put', `${B}/requests/${rb.body.id}/decision`, { approve: true, reason: 'my own rollback' }, { 'If-Match': '"1"' })).status).toBeGreaterThanOrEqual(400);
     expect((await two.api.call('put', `${B}/requests/${rb.body.id}/decision`, { approve: true, reason: 'rollback is safe' }, { 'If-Match': '"1"' })).status).toBe(200);
   });
+
+  it('a release whose scan is still pending lists with its incompatibility reasons, and enabling it is refused', async () => {
+    const one = await admin();
+    const card = key();
+    const pending = await one.api.call('post', `${B}/releases`, { card_key: card, version: '2.0.0', scan_status: 'scan_pending', reason: 'record the release' });
+    expect(pending.status).toBe(201);
+    const list = await one.api.call('get', `${B}/releases`);
+    expect(list.status).toBe(200);
+    const row = find(list.body, pending.body.id);
+    expect(row?.compatible).toBe(false);
+    expect(Array.isArray(row?.compat_reasons)).toBe(true);
+    expect((row?.compat_reasons as string[]).length).toBeGreaterThan(0);
+    const enable = await one.api.call('put', `${B}/releases/${pending.body.id}/enabled`, { enabled: true, reason: 'try to enable' }, { 'If-Match': '"1"' });
+    expect(enable.status).toBe(422);
+  });
 });
 
 describe('marketplace approval settings', () => {
