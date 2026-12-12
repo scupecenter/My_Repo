@@ -107,6 +107,9 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
   const name = (i18n.language === 'ar' && task.name_ar) || task.name_en;
   const final = (a?: { final?: boolean }) => !!a?.final;
   const review = act('review'), approve = act('approve'), start = act('start'), claim = act('claim'), release = act('release');
+  /* CP-05: a task started without a date takes the latest actual date of its approved predecessors (the engine's default);
+     the start field shows that date as the prefilled value until a date is typed. Nothing is saved until the person acts. */
+  const suggestStart = !!start && edit && task.actual_start === null && !draft.actual_start && !!task.suggested_start;
   const claimedBy = task.ball_in_court?.claimed_by;
 
   return (
@@ -151,8 +154,9 @@ function Body({ task, regFields, intent }: { task: TaskDetail; regFields: TaskRe
           {([['planned_date', 'plan', 'grid.plan'], ['actual_start', 'start', 'drawer.actual_start'], ['actual_date', 'actual', 'grid.actual']] as const).map(([f, id, label]) => (
             <div key={f}>
               <label className="block"><span className="text-mute">{t(label)}</span>
-                <DateInput className="input mono" data-testid={`drawer-${id}-date`} disabled={!edit || (f === 'actual_date' && msAuto)} value={f === 'actual_date' && msAuto ? (task.actual_date ?? '') : f === 'actual_date' && suggestActual ? todayIso : draft[f]} onChange={(e) => setDraft((d) => ({ ...d, [f]: e.target.value }))} />
+                <DateInput className="input mono" data-testid={`drawer-${id}-date`} disabled={!edit || (f === 'actual_date' && msAuto)} value={f === 'actual_date' && msAuto ? (task.actual_date ?? '') : f === 'actual_date' && suggestActual ? todayIso : f === 'actual_start' && suggestStart ? (task.suggested_start ?? '') : draft[f]} onChange={(e) => setDraft((d) => ({ ...d, [f]: e.target.value }))} />
                 {f === 'actual_date' && suggestActual && <span className="mt-1 block rounded-md bg-openBg px-2 py-1 text-xs font-semibold text-openInk" data-testid="drawer-actual-default">{t('drawer.actual_default')}</span>}
+                {f === 'actual_start' && suggestStart && <span className="mt-1 block rounded-md bg-openBg px-2 py-1 text-xs font-semibold text-openInk" data-testid="drawer-start-default">{t('drawer.start_default')}</span>}
                 {f === 'actual_date' && msAuto && <span className="block text-xs text-mute" data-testid="drawer-ms-auto-date">{t('drawer.ms_auto_date')}</span>}
               </label>
               <FieldHistory entityType="task" entityId={task.id} field={f} label={t(label)} />

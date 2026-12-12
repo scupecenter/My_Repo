@@ -32845,6 +32845,7 @@ components:
         ball_in_court: { $ref: '#/components/schemas/BallInCourt' }
         planned_date: { type: [string, 'null'], format: date }
         actual_date: { type: [string, 'null'], format: date }
+        suggested_start: { type: [string, 'null'], format: date, description: 'CP-05 (8007): the start date the engine defaults to when a task is started without a date: the latest actual date of its approved (or N/A, skipped) predecessors on the site; null = today. The web start screen prefills it.' }
         sla: { $ref: '#/components/schemas/SlaInfo' }
         slots_filled: { type: integer }
         slots_required: { type: integer }

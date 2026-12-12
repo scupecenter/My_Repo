@@ -61,6 +61,8 @@ export interface TaskSummaryDto {
   ball_in_court?: BallInCourtDto;
   planned_date: string | null;
   actual_date: string | null;
+  /** CP-05 (8007): the start date the engine defaults to on start when none is typed: the latest actual date of the approved predecessors, else null (today). */
+  suggested_start: string | null;
   sla: {
     code: string | null;
     min_wd: number | null;
@@ -140,6 +142,8 @@ export interface TaskRow {
   planned_start: string | null;
   actual_start: string | null;
   submitted_date: string | null;
+  /** CP-05 (8007): the start date wf_start uses when none is given: the latest actual date of the approved predecessors, else null (= today). */
+  suggested_start: string | null;
   approved_date: string | null;
   baseline_date: string | null;
   values: unknown;
@@ -250,6 +254,7 @@ export function taskSelect(extraWhere: Prisma.Sql, tail: Prisma.Sql = Prisma.emp
       t.state::text AS state, t.current_level, lv.n AS n_levels, (t.path_frozen_at IS NOT NULL) AS frozen,
       t.planned_date::text AS planned_date, t.actual_date::text AS actual_date, t.due_date::text AS due_date,
       t.planned_start::text AS planned_start, t.actual_start::text AS actual_start, t.submitted_date::text AS submitted_date,
+      public.wf_predecessor_start(t.id)::text AS suggested_start,
       t.approved_date::text AS approved_date, t.baseline_date::text AS baseline_date, t.values AS "values",
       t.sla_rule_id::text AS sla_rule_id, r.min_working_days AS sla_min, r.max_working_days AS sla_max, coalesce(r.start_ref, r.start_event) AS sla_start,
       r.code AS sla_code, rs.version AS sla_rule_set_version, t.sla_start_date::text AS sla_start_date, sl.elapsed AS sla_elapsed, sl.colour AS sla_colour,
@@ -385,6 +390,7 @@ export class TaskViewService {
         current_level: r.current_level,
         levels_required: r.n_levels,
         planned_date: r.planned_date,
+        suggested_start: r.suggested_start,
         actual_date: r.actual_date,
         sla: {
           code: r.sla_code,
