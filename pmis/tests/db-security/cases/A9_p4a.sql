@@ -49,21 +49,21 @@ SELECT p4a_apply_site_change(gen_random_uuid());
 -- @end
 
 -- @case P4A-06
--- @title Alice writes the readiness projection (O&M acceptance closes HOTO)
+-- @title Alice writes a readiness register record directly (O&M acceptance closes HOTO)
 -- @category p4a_feeds
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-INSERT INTO readiness_handover (site_id, region_id, om_acceptance_date, closure_ready) VALUES ('{{SITE_TRI}}', 1, current_date, true);
+INSERT INTO register_records (entity_id, register_key, site_id, region_id, state, data) VALUES (gen_random_uuid(), 'readiness_handover', '{{SITE_TRI}}', 1, 'approved', jsonb_build_object('om_acceptance_date', current_date::text));
 -- @end
 
 -- @case P4A-07
--- @title Alice writes the As-Built projection (BU / EF of the site)
+-- @title Alice writes an As-Built register record directly (BU / EF of the site)
 -- @category p4a_feeds
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied
-INSERT INTO as_built_records (site_id, region_id, quantities, cw_as_built_submitted, te_submitted_date) VALUES ('{{SITE_TRI}}', 1, '{}'::jsonb, 'Yes', current_date);
+INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, state, data) VALUES (gen_random_uuid(), 'as_built', 'te_part', '{{SITE_TRI}}', 1, 'approved', jsonb_build_object('te_submitted_date', current_date::text));
 -- @end
 
 -- @case P4A-08
