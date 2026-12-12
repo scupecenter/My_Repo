@@ -39,15 +39,20 @@ describe('migration 1844: audit_log retention', () => {
     expect(j.audit_log_days).toBe(365);
 
     const adm = await plainAdmin(app, db);
+    // beginAs signs for one transaction: the context and every door call it covers share that transaction.
+    await db.query('BEGIN');
     await beginAs(db, adm.user.id, { stepupUntil: new Date(Date.now() + 600_000) });
     const cur = (await db.query('SELECT log_retention_json() AS j')).rows[0].j;
+    await db.query('SAVEPOINT below_floor');
     await expect(
       db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int)', [cur.system_log_days, cur.security_log_days, 300, 'below the floor', cur.version]),
     ).rejects.toThrow();
+    await db.query('ROLLBACK TO SAVEPOINT below_floor');
     const up = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 400, 'keep the audit a little longer', cur.version])).rows[0].j;
     expect(up.audit_log_days).toBe(400);
     const back = (await db.query('SELECT log_set_retention($1::int, $2::int, $3::int, $4, $5::int) AS j', [cur.system_log_days, cur.security_log_days, 365, 'back to the default', cur.version + 1])).rows[0].j;
     expect(back.audit_log_days).toBe(365);
+    await db.query('COMMIT');
     expect((await db.query(`SELECT 1 FROM audit_log WHERE action IN ('log_retention_set', 'log_retention_reduced') AND entity_id = 'logs.retention'`)).rowCount).toBeGreaterThanOrEqual(2);
   });
 
@@ -71,6 +76,7 @@ describe('migration 1844: audit_log retention', () => {
 
     // the chain verifies past the purge (System Admin)
     const adm = await plainAdmin(app, db, false);
+    await db.query('BEGIN');
     await beginAs(db, adm.user.id);
     const v = (await db.query(`SELECT log_verify_chain('audit', NULL, NULL) AS v`)).rows[0].v;
     expect(v.status).toBe('ok');
@@ -79,8 +85,11 @@ describe('migration 1844: audit_log retention', () => {
     // the reader serves the System Admin and refuses anyone without a context
     const rows = await db.query(`SELECT * FROM audit_archive_read('{"no_audit": true}'::jsonb, 100)`);
     expect(rows.rows.some((r) => Number(r.id) === oldId)).toBe(true);
+    await db.query('COMMIT');
+    await db.query('BEGIN');
     await beginAs(db, null);
     await expect(db.query(`SELECT * FROM audit_archive_read('{}'::jsonb, 10)`)).rejects.toThrow(/System Admin/);
+    await db.query('ROLLBACK');
   });
 
   it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 1845)', async () => {

@@ -124,7 +124,7 @@ END $$;
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int, 365), 365); upto bigint; n bigint := 0; h bigint;
+DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'audit_log_days')::int, 365), 365); upto bigint; n bigint := 0; h bigint; purged0 bigint;
 BEGIN
   -- Door rule: the purge runs only as the signed log_purge job (job-runs.service.ts purge()); there is no person on this path.
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
@@ -133,18 +133,19 @@ BEGIN
   END IF;
 
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
-  SELECT seq, purged_through INTO h, upto FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
+  SELECT seq, purged_through INTO h, purged0 FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
+  upto := purged0;
   SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.audit_log_chain c JOIN public.audit_log a ON a.id = c.audit_id
-  WHERE c.seq > (SELECT purged_through FROM public.log_chain_heads WHERE log = 'audit') AND a."at" >= now() - make_interval(days => days);
-  IF upto <= (SELECT purged_through FROM public.log_chain_heads WHERE log = 'audit') THEN RETURN 0; END IF;
+  WHERE c.seq > purged0 AND a."at" >= now() - make_interval(days => days);
+  IF upto <= purged0 THEN RETURN 0; END IF;
   -- export before purge: the prefix lands in the archive in the same transaction
   INSERT INTO public.audit_log_archive (id, "at", actor_id, on_behalf_of, action, entity_type, entity_id, site_id, region_id, "before", "after", reason,
     is_admin_override, ip, user_agent, request_id, module_key, session_id, auth_method, mfa, stepup_verified, via, batch_id, batch_row, device, job_name)
   SELECT a.id, a."at", a.actor_id, a.on_behalf_of, a.action, a.entity_type, a.entity_id, a.site_id, a.region_id, a."before", a."after", a.reason,
     a.is_admin_override, a.ip, a.user_agent, a.request_id, a.module_key, a.session_id, a.auth_method, a.mfa, a.stepup_verified, a.via, a.batch_id, a.batch_row, a.device, a.job_name
-  FROM public.audit_log a JOIN public.audit_log_chain c ON c.audit_id = a.id WHERE c.seq <= upto;
+  FROM public.audit_log a JOIN public.audit_log_chain c ON c.audit_id = a.id WHERE c.seq > purged0 AND c.seq <= upto;
   PERFORM set_config('pmis.log_purge', 'audit_log', true);
-  DELETE FROM public.audit_log a USING public.audit_log_chain c WHERE c.audit_id = a.id AND c.seq <= upto;
+  DELETE FROM public.audit_log a USING public.audit_log_chain c WHERE c.audit_id = a.id AND c.seq > purged0 AND c.seq <= upto;
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM set_config('pmis.log_purge', '', true);
   UPDATE public.log_chain_heads SET purged_through = upto, updated_at = clock_timestamp() WHERE log = 'audit';
