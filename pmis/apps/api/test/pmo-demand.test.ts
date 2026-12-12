@@ -176,5 +176,13 @@ describe('pmo funding scenarios', () => {
     expect(smallLines.find((l) => l.id === hi.body.id)?.included).toBe(false);
     expect(smallLines.find((l) => l.id === lo.body.id)?.included).toBe(false);
     expect((await requester.api.call('get', '/pmo-funding-scenarios')).status).toBe(403);
+    // updating a scenario needs If-Match and keeps the unique name
+    const listed = await ad.api.call('get', '/pmo-funding-scenarios');
+    const tinyRow = find(listed.body.items, tiny.body.id);
+    expect(tinyRow).toBeTruthy();
+    expect((await ad.api.call('post', '/pmo-funding-scenarios', { id: tiny.body.id, name: `${name} tiny`, funding_level: 2, reason: REASON })).status).toBe(428);
+    const updated = await ad.api.call('post', '/pmo-funding-scenarios', { id: tiny.body.id, name: `${name} tiny`, funding_level: 2, reason: REASON }, { 'If-Match': `"${tinyRow!.row_version}"` });
+    expect(updated.status).toBe(200);
+    expect(Number(updated.body.funding_level)).toBe(2);
   });
 });
