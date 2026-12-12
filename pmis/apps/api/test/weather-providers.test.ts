@@ -23,14 +23,14 @@ describe("weather providers", () => {
     expect(parseOpenMeteo({ daily: { time: ["bad"] } })).toEqual([]);
     expect(parseOpenMeteo(null)).toEqual([]);
   });
-  it("folds MET Norway steps into days (Tripoli time, m/s to km/h, rain counted once)", () => {
+  it("folds MET Norway steps into days (City A time, m/s to km/h, rain counted once)", () => {
     const step = (time: string, t: number, w: number, r1?: number, r6?: number, sym?: string) => ({
       time,
       data: { instant: { details: { air_temperature: t, wind_speed: w } }, ...(r1 !== undefined ? { next_1_hours: { details: { precipitation_amount: r1 }, summary: { symbol_code: sym } } } : {}),
         ...(r6 !== undefined ? { next_6_hours: { details: { precipitation_amount: r6 }, summary: { symbol_code: sym } } } : {}) },
     });
     const d = parseMetNo({ properties: { timeseries: [
-      step("2026-12-03T09:00:00Z", 15, 5, 1, 3, "lightrain"), step("2026-12-03T10:00:00Z", 19, 10, 2, 2, "rain"), // 11:00 and 12:00 Tripoli
+      step("2026-12-03T09:00:00Z", 15, 5, 1, 3, "lightrain"), step("2026-12-03T10:00:00Z", 19, 10, 2, 2, "rain"), // 11:00 and 12:00 City A
       step("2026-12-04T06:00:00Z", 12, 2, undefined, 4, "cloudy"),
     ] } }, 2);
     expect(d.map((x) => x.date)).toEqual(["2026-12-03", "2026-12-04"]);

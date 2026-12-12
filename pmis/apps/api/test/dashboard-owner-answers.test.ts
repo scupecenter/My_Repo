@@ -21,10 +21,10 @@ let fx: Fix;
 let admin: Actor;
 let pm: Actor;            // holds the seeded role PM on an all-regions assignment
 let psEditor: Actor;      // holds dashboard.project_status edit for all regions
-let psEditorTripoli: Actor; // the same grant for Tripoli only: not enough for a project-wide value
-let tripoli: Actor;       // views the dashboard in Tripoli
-let reviewer: Actor;      // L2 holder of B8 in Tripoli
-let delayDelegate: Actor; // holds dashboard.delay edit in Tripoli
+let psEditorTripoli: Actor; // the same grant for City A only: not enough for a project-wide value
+let tripoli: Actor;       // views the dashboard in City A
+let reviewer: Actor;      // L2 holder of B8 in City A
+let delayDelegate: Actor; // holds dashboard.delay edit in City A
 let exporter: Actor;
 let t1b8: string;
 let b1b8: string;
@@ -138,7 +138,7 @@ describe('Q118: manual percentage of the central Project Status items', () => {
 
   it('since 0059 (Q175) a regional figure leaves the manual values out again and shows them on a separate central line', async () => {
     const d = await get(tripoli);
-    // 0039 Tripoli: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87 = 45.695 (8.2 at Tripoli = 2 of 5 sites), unchanged by the manual values
+    // 0039 City A: (12 + 17.5 + 0 + 3.0545 + 5.2 + 2) / 87 = 45.695 (8.2 at City A = 2 of 5 sites), unchanged by the manual values
     expect(d.headline.project_status.progress_pct).toBeCloseTo(45.695, 2);
     expect(d.meta.central_items_hidden).toBe(14);
     expect(item(d, '1.3')).toMatchObject({ measured: false, reason: 'central_hidden' });

@@ -40,7 +40,7 @@ DELETE FROM ps_manual_values;
 -- @end
 
 -- @case DA-05
--- @title The Tripoli-only delegate enters a project-wide manual value
+-- @title The City A-only delegate enters a project-wide manual value
 -- @category dashboard
 -- @actor DEL_TRI
 -- @region 1

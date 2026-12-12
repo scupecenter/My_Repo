@@ -37,11 +37,11 @@ afterAll(async () => {
 describe('compile and results', () => {
   it('AND / OR groups on GET /sites, numbers, relative dates and empty', async () => {
     const a = await actor(app, db, { grants: SITES });
-    // site_code contains TAG AND (region is Tripoli OR scenario is expansion) -> tri1, tri2, zaw
+    // site_code contains TAG AND (region is City A OR scenario is expansion) -> tri1, tri2, zaw
     let r = await a.api.call('get', `/sites?limit=50&${q(mine({ op: 'or', items: [{ field: 'region_id', operator: 'is', value: '1' }, { field: 'delivery_scenario', operator: 'is', value: 'expansion' }] }))}`);
     expect(r.status).toBe(200);
     expect(codes(r.body)).toEqual([tri1.code, tri2.code, zaw.code].sort());
-    // AND inside: region Tripoli AND scenario expansion -> tri2 only
+    // AND inside: region City A AND scenario expansion -> tri2 only
     r = await a.api.call('get', `/sites?${q(mine({ op: 'and', items: [{ field: 'region_id', operator: 'in', value: ['1'] }, { field: 'delivery_scenario', operator: 'is', value: 'expansion' }] }))}`);
     expect(codes(r.body)).toEqual([tri2.code]);
     // root OR: tower height between 40 and 50, or scenario hot swap (and the tag in a group)
@@ -210,7 +210,7 @@ describe('hidden fields and sharing', () => {
       expect((await who.api.call('get', `/saved-views/${id}`)).status).toBe(404);
       expect((await who.api.call('get', '/saved-views?screen_key=sites')).body.items.map((x: { id: string }) => x.id)).not.toContain(id);
     }
-    // recipients see the rows their own rights allow: the same tree gives Tripoli rows to one reader, all rows to another
+    // recipients see the rows their own rights allow: the same tree gives City A rows to one reader, all rows to another
     expect(codes((await inTri.api.call('get', `/sites?${q(tree)}`)).body)).toEqual([tri2.code]);
     expect(codes((await allRegions.api.call('get', `/sites?${q(tree)}`)).body)).toEqual([tri2.code, zaw.code].sort());
     expect(codes((await inZaw.api.call('get', `/sites?${q(tree)}`)).body)).toEqual([zaw.code]);

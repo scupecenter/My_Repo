@@ -4,7 +4,7 @@
 -- sham_definer, PUBLIC revoked, nothing granted to sham_app); the flags task_instances.historical_manual_ms / _at / _inferred are written only under the
 -- definer AND its marker in hgd_marks (guard hmm_guard_task; a GUC alone never passes); the quiet markers of wf_notify (hda_quiet, hist_quiet) are rows of
 -- hgd_marks, which sham_app can neither read nor write; the overrides are admin_overrides rows (no right for sham_app), taken back only through the existing
--- door admin_override_revert. Alice: CW Team Lead in Tripoli, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
+-- door admin_override_revert. Alice: CW Team Lead in City A, not a System Admin. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case HMM-01
 -- @title The System Admin with a step-up runs the one-time catch-up through the internal function

@@ -248,7 +248,7 @@ describe('the background job and the workbook', () => {
     const ws = (await fetchBook(a.api, start.body.id)).book!.getWorksheet('GECOL')!;
     expect(rowValues(ws, 1, 4)).toEqual(['Site ID', 'GECOL PR No.', 'GECOL Contractor', 'State']);
     expect(rowValues(ws, 3, 3)).toEqual([t.site.code, 'GP-1', `Synthetic Power ${TAG}`]);
-    // a Tripoli-only exporter of GECOL sees nothing of Sebha
+    // a City A-only exporter of GECOL sees nothing of Sebha
     const tri = await actor(app, db, { regions: [1], grants: [...G('gecol', 'view', 'export')] });
     const s2 = await tri.api.call('post', '/exports/master', { parts: ['gecol'] });
     expect(s2.status).toBe(202);

@@ -136,7 +136,7 @@ describe('GET /site-master/{menu}/rows: the page and its values', () => {
     expect(set).toEqual([...set].sort());
   });
 
-  it('is limited to the regions of the caller (B3): a Benghazi site is not in the rows of a Tripoli user', async () => {
+  it('is limited to the regions of the caller (B3): a City B site is not in the rows of a City A user', async () => {
     const benghazi = await site(5);
     const user = await makeUser(db, { status: 'active' });
     await addAssignment(db, user.id, { level: 'entry', regions: [1], modules: null, grants: [['sites', 'view']] });

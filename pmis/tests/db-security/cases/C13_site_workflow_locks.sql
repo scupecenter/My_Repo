@@ -1,13 +1,13 @@
 -- Per-site workflow locks (migration 0085, owner request 2026-11-10; contract 0.15.4). sites.workflow_locks and the lock bypass of a task
 -- (task_instances.lock_bypassed and its reason) change only inside the definer functions of 0085; the switch site_workflow_locks_set is for a System Admin or a holder
 -- of the delegable right "unlock" (overrides.unlock administer) for the site's region, with a reason and a verified step-up.
--- Alice: CW Team Lead in Tripoli, not a System Admin. DLG_TRI: a delegate limited to Tripoli without the right to unlock. ADMIN: the System Admin.
+-- Alice: CW Team Lead in City A, not a System Admin. DLG_TRI: a delegate limited to City A without the right to unlock. ADMIN: the System Admin.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Direct writes
 -- ---------------------------------------------------------------------------------------------------------------------
 -- @case WL-01
--- @title Alice opens the locks of a Tripoli site by a direct update
+-- @title Alice opens the locks of a City A site by a direct update
 -- @category workflow-locks
 -- @actor ALICE
 -- @region 1
@@ -54,7 +54,7 @@ UPDATE task_instances SET lock_bypass_pending = NULL WHERE site_id = '{{SITE_TRI
 -- The switch: who, and with what
 -- ---------------------------------------------------------------------------------------------------------------------
 -- @case WL-10
--- @title Alice, without the right to unlock, opens the locks of a Tripoli site through the function
+-- @title Alice, without the right to unlock, opens the locks of a City A site through the function
 -- @category workflow-locks
 -- @actor ALICE
 -- @region 1
@@ -63,7 +63,7 @@ SELECT site_workflow_locks_set(ARRAY['{{SITE_TRI}}']::uuid[], false, 'Alice trie
 -- @end
 
 -- @case WL-11
--- @title Alice opens the locks of a Benghazi site (outside her region): the site is not visible
+-- @title Alice opens the locks of a City B site (outside her region): the site is not visible
 -- @category workflow-locks
 -- @actor ALICE
 -- @region 1
@@ -72,7 +72,7 @@ SELECT site_workflow_locks_set(ARRAY['{{SITE_BEN}}']::uuid[], false, 'Alice trie
 -- @end
 
 -- @case WL-12
--- @title A delegate limited to Tripoli, without the right to unlock, opens the locks of a Tripoli site
+-- @title A delegate limited to City A, without the right to unlock, opens the locks of a City A site
 -- @category workflow-locks
 -- @actor DEL_TRI
 -- @region 1

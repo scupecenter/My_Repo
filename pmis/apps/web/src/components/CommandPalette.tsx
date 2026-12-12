@@ -10,7 +10,7 @@ const SITE_ID_TOKEN = /^(?=.*\d)[A-Za-z0-9][A-Za-z0-9._/-]{1,39}$/;
 
 /**
  * A paste of several Site IDs (new lines, commas or spaces): at least two tokens, every one shaped like an ID. Null for ordinary text,
- * so "Tripoli site" still searches. Duplicates (any case) are sent once; at most 500 are checked.
+ * so "City A site" still searches. Duplicates (any case) are sent once; at most 500 are checked.
  */
 export function siteIdTokens(text: string): string[] | null {
   const tokens = text.split(/[\s,;]+/).filter(Boolean);

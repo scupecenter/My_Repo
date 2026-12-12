@@ -309,7 +309,7 @@ describe('GET /matrix', () => {
     expect(rowOf(withRegion, 'issues').cells.findIndex((c) => c.level === 1 && c.region_id === null)).toBeLessThan(rowOf(withRegion, 'issues').cells.findIndex((c) => c.region_id === 5));
     const other = (await getMatrix(api, '?region_id=1')).body as MatrixBody;
     expect(rowOf(other, 'issues').cells.some((c) => c.region_id === 5)).toBe(false);
-    // the row of Benghazi's holder is hidden from someone who sees Tripoli only
+    // the row of City B's holder is hidden from someone who sees City A only
     const tripoli = await actor(app, db, { grants: [['admin.matrix', 'view']], regions: [1] });
     const seen = (await getMatrix(tripoli.api, '?region_id=5')).body as MatrixBody;
     expect(rowOf(seen, 'issues').cells.some((c) => c.region_id === 5)).toBe(false);
@@ -609,7 +609,7 @@ describe('DELETE /matrix/cells/{cell_id} (Q86)', () => {
       expect(res.body.code).toBe('action_forbidden');
     }
     const tripoli = await delegateOf([1]);
-    const other = await del(tripoli, tag, r2.id); // a Tripoli-only delegate cannot reach Middle's override
+    const other = await del(tripoli, tag, r2.id); // a City A-only delegate cannot reach Middle's override
     expect(other.status).toBe(403);
     expect(await db.query('SELECT 1 FROM matrix_cells WHERE id = $1', [r2.id]).then((r) => r.rowCount)).toBe(1);
     const noStep = await delegateOf([1], false);

@@ -145,7 +145,7 @@ SELECT idm_decide_email_change((SELECT id FROM sp15), true, 'For the admin');
 -- @end
 
 -- @case SP-16
--- @title A delegate limited to Tripoli decides Bob's email change (the change is global)
+-- @title A delegate limited to City A decides Bob's email change (the change is global)
 -- @category self-service
 -- @actor BOB
 -- @region 1

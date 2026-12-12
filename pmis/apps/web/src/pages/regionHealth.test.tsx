@@ -10,7 +10,7 @@ vi.mock('@/components/EChart', () => ({ EChart: ({ label, testid }: { label: str
 
 /**
  * Item 12 (contract 0.15.110): the region health board of the Weekly status page, the region_health dashboard card (registered in the
- * Dashboard Settings catalogue) and the missing-update flag. The mock seeds a current-week update for Tripoli (on track) and Benghazi (at risk).
+ * Dashboard Settings catalogue) and the missing-update flag. The mock seeds a current-week update for City A (on track) and City B (at risk).
  */
 describe('Region health (item 12)', () => {
   it('the Weekly status page opens with the health of every region and flags the missing updates', async () => {

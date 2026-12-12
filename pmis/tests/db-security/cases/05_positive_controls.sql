@@ -54,7 +54,7 @@ SELECT msg_reply('{{T_ALICE_BOB}}', 'Synthetic follow-up') IS NOT NULL;
 -- @end
 
 -- @case OK-07
--- @title A session in Benghazi sees the Benghazi cluster (the region filter works for a real region)
+-- @title A session in City B sees the City B cluster (the region filter works for a real region)
 -- @category positive-controls
 -- @actor ALICE
 -- @region 5

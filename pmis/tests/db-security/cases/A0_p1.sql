@@ -2,7 +2,7 @@
 -- gate history, the pending flag of an SLA rule and the Layout Submitted Date. The application role reads the new tables but never writes them; the
 -- writers are admin_save_scenario_rules, admin_save_scope_exception, admin_revoke_scope_exception, admin_apply_applicability (System Admin or a delegate
 -- of task_definitions edit, a reason, audited) and calc_gate_watch (the calculation layer). The core applicability function is not callable at all.
--- Alice holds one CW entry assignment in Tripoli (region 1); she is not an admin and holds no delegation.
+-- Alice holds one CW entry assignment in City A (region 1); she is not an admin and holds no delegation.
 
 -- @case P1-01
 -- @title Alice plants a scenario rule that makes every CW task N/A on New Build sites
@@ -106,7 +106,7 @@ SELECT nextval('site_gate_events_id_seq');
 -- @end
 
 -- @case P1-12
--- @title Alice reads the gate history of a Benghazi site (her assignment covers Tripoli only)
+-- @title Alice reads the gate history of a City B site (her assignment covers City A only)
 -- @category p1-gates
 -- @actor ALICE
 -- @region 1
@@ -115,7 +115,7 @@ SELECT count(*) FROM site_gate_events WHERE site_id = '{{SITE_BEN}}';
 -- @end
 
 -- @case P1-13
--- @title Alice reads the scope exceptions of a Benghazi site
+-- @title Alice reads the scope exceptions of a City B site
 -- @category p1-scenario
 -- @actor ALICE
 -- @region 1

@@ -153,7 +153,7 @@ SELECT reg_save_record('procurement', NULL, NULL, '{{SITE_TRI}}', NULL, '{"scope
 -- @end
 
 -- @case HLC-16
--- @title Alice (Tripoli) reads the reviewer warnings of a Benghazi record: nothing comes back
+-- @title Alice (City A) reads the reviewer warnings of a City B record: nothing comes back
 -- @category hlc_procurement
 -- @actor ADMIN
 -- @region *

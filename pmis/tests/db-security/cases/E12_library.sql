@@ -2,7 +2,7 @@
 -- lib_form_template_save / _approve / _retire with the Document Library right for all regions), the documents generated for sites
 -- (library_generated_docs, written only by lib_generate, lib_generated_attach and lib_generated_void; the file read only through lib_generated_read,
 -- which audits every read) and the guarded setting library.archive (admin_set_library_archive). Who generates: the L1 holder of the task, or
--- "Documents: generate" (library.forms create) for the region; a System Admin always may. Alice: CW Team Lead in Tripoli, no Document Library or
+-- "Documents: generate" (library.forms create) for the region; a System Admin always may. Alice: CW Team Lead in City A, no Document Library or
 -- generate right and not the L1 holder of A1. DEL_ALL: a delegate for users, assignments and groups. ADMIN: the System Admin. Each case is rolled back.
 
 -- @case LIB-01
@@ -67,7 +67,7 @@ SELECT lib_form_template_save('{"code": "SEC-F1", "name_en": "Sec form", "doc_co
 -- @end
 
 -- @case LIB-08
--- @title Alice generates the document of a Tripoli task she does not hold at L1 and has no "Documents: generate" right for
+-- @title Alice generates the document of a City A task she does not hold at L1 and has no "Documents: generate" right for
 -- @category library
 -- @expect error P0001 not_eligible_holder
 \ctx ADMIN stepup=300
@@ -78,7 +78,7 @@ SELECT lib_generate((SELECT id FROM library_form_templates WHERE code = 'SEC-F1'
 -- @end
 
 -- @case LIB-09
--- @title Alice (Tripoli) generates for the Benghazi site with a forged all-regions setting: the site stays invisible
+-- @title Alice (City A) generates for the City B site with a forged all-regions setting: the site stays invisible
 -- @category library
 -- @expect error P0001 not_found
 \ctx ADMIN stepup=300
@@ -114,7 +114,7 @@ SELECT lib_generated_attach((SELECT id FROM library_generated_docs WHERE site_id
 -- @end
 
 -- @case LIB-12
--- @title Alice (Tripoli) downloads a document generated for the Benghazi site
+-- @title Alice (City A) downloads a document generated for the City B site
 -- @category library
 -- @expect error P0001 not_found
 \ctx ADMIN stepup=300
@@ -127,7 +127,7 @@ SELECT lib_generated_read((SELECT id FROM library_generated_docs WHERE site_id =
 -- @end
 
 -- @case LIB-13
--- @title Alice voids a document the System Admin generated for a Tripoli task she does not hold
+-- @title Alice voids a document the System Admin generated for a City A task she does not hold
 -- @category library
 -- @expect error P0001 not_eligible_holder
 \ctx ADMIN stepup=300
@@ -167,7 +167,7 @@ SELECT lib_form_context(gen_random_uuid(), '{{SITE_TRI}}'::uuid, NULL, 'X', NULL
 -- @end
 
 -- @case LIB-17
--- @title Positive control: the System Admin generates a numbered document for the open Tripoli task
+-- @title Positive control: the System Admin generates a numbered document for the open City A task
 -- @category library
 -- @expect output t
 \ctx ADMIN stepup=300

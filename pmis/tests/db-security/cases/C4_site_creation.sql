@@ -2,13 +2,13 @@
 -- imp_*_site_batch functions (owner sham_definer). The application role cannot insert sites or tasks, cannot write the drafts, and cannot call the
 -- internal writers; the functions it may call refuse without the grid right, the Matrix holder and the step-up, and none of them reads a plain session setting.
 -- The Matrix row `site_creation` is seeded to the System Admins group (the fixtures create the group with idm_bootstrap_admin, so the trigger of 0070 seeds it).
--- Alice: CW Team Lead in Tripoli, no `sites` create right. The System Admin holds L1 and L2 of the row (the group), so his own submission is a self-approval (B5).
+-- Alice: CW Team Lead in City A, no `sites` create right. The System Admin holds L1 and L2 of the row (the group), so his own submission is a self-approval (B5).
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- Positive controls (they commit; the later cases use the drafts)
 -- ---------------------------------------------------------------------------------------------------------------------
 -- @case SC-01
--- @title The System Admin proposes a site in Tripoli: a draft in entry, not a site
+-- @title The System Admin proposes a site in City A: a draft in entry, not a site
 -- @category site-creation
 -- @actor ADMIN
 -- @region *
@@ -18,7 +18,7 @@ SELECT 1 / (CASE WHEN site_draft_create('{"site_code":"SECSC001","region_id":1,"
 -- @end
 
 -- @case SC-02
--- @title The System Admin proposes a second site, in Benghazi
+-- @title The System Admin proposes a second site, in City B
 -- @category site-creation
 -- @actor ADMIN
 -- @region *
@@ -37,7 +37,7 @@ WHERE c.register_key = 'site_creation' AND c.region_id IS NULL AND c.level IN (1
 -- @end
 
 -- @case SC-04
--- @title Alice reads the draft of her own region and not the one of Benghazi (row-level security)
+-- @title Alice reads the draft of her own region and not the one of City B (row-level security)
 -- @category site-creation
 -- @actor ALICE
 -- @region 1
@@ -202,7 +202,7 @@ SELECT site_draft_decide(id, NULL, 'approve', NULL) FROM site_drafts WHERE site_
 -- @end
 
 -- @case SC-33
--- @title Alice cannot see a draft of Benghazi: it does not exist for her (not_found)
+-- @title Alice cannot see a draft of City B: it does not exist for her (not_found)
 -- @category site-creation
 -- @actor ALICE
 -- @region 1
@@ -253,7 +253,7 @@ SELECT site_draft_submit(id, NULL) FROM site_drafts WHERE site_code = 'SECSC001'
 -- @end
 
 -- @case SC-43
--- @title Sending the Benghazi draft is also a self-approval of the System Admin and needs a step-up
+-- @title Sending the City B draft is also a self-approval of the System Admin and needs a step-up
 -- @category site-creation
 -- @actor ADMIN
 -- @region *
