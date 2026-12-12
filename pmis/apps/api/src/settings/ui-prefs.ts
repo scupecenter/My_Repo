@@ -59,6 +59,14 @@ export const uiNavSchema = z.object({
 }).strict();
 export type UiNav = z.infer<typeof uiNavSchema>;
 
-/** PATCH /me/profile ui_prefs: the appearance dimensions plus the personal sidebar (never an organization default). */
-export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional() }).strict();
+/** 8072: the personal connect preferences (the presence visibility override), never an organization default. Mirrors ui_connect_check().
+ * 8074: preview_images (the reader's image switch) and dismissed_previews (the reader's per-card dismissals) join it. */
+const connectUiPrefsSchema = z.object({
+  presence_visibility: z.enum(['everyone', 'organization', 'nobody']).optional(),
+  preview_images: z.boolean().optional(),
+  dismissed_previews: z.array(z.string().regex(/^[0-9a-f]{64}$/)).max(200).optional(),
+}).strict();
+
+/** PATCH /me/profile ui_prefs: the appearance dimensions plus the personal sidebar and connect preferences (never organization defaults). */
+export const profileUiPrefsSchema = uiPrefsSchema.extend({ sidebar: uiNavSchema.optional(), connect: connectUiPrefsSchema.optional() }).strict();
 export type ProfileUiPrefs = z.infer<typeof profileUiPrefsSchema>;
