@@ -186,3 +186,28 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('data_quality_dq8_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'data_quality.report', 'checks_added', jsonb_build_array('register_required_empty', 'intake_waiting', 'pmo_data_freshness'), 'read', 'pmo_data_freshness_rows', 'audit', jsonb_build_array('data_quality_update')),
         'DI-8: the Data quality report gains three checks, all off by default, and the PMO-data freshness rows (migration 10210).');
+
+-- One DQ engine: the check catalogue is defined once here. The report (this PR), the trends board
+-- (#3976) and anomaly detection (#3987) are surfaces over these checks; snapshots are written once
+-- by the trends surface and alerts go through notify_emit. A check key is never redefined per surface.
+CREATE OR REPLACE FUNCTION data_quality_check_catalogue() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_array(
+    jsonb_build_object('key','site_required_empty','surfaces',jsonb_build_array('report','trends','anomaly')),
+    jsonb_build_object('key','dates_out_of_order','surfaces',jsonb_build_array('report','trends','anomaly')),
+    jsonb_build_object('key','site_without_contractor','surfaces',jsonb_build_array('report','trends','anomaly')),
+    jsonb_build_object('key','orphan_ids','surfaces',jsonb_build_array('report','trends','anomaly')),
+    jsonb_build_object('key','missing_photos','surfaces',jsonb_build_array('report','trends','anomaly')),
+    jsonb_build_object('key','register_stale','surfaces',jsonb_build_array('trends','anomaly')),
+    jsonb_build_object('key','register_required_empty','surfaces',jsonb_build_array('report')),
+    jsonb_build_object('key','intake_waiting','surfaces',jsonb_build_array('report')),
+    jsonb_build_object('key','pmo_data_freshness','surfaces',jsonb_build_array('report')))
+$$;
+ALTER FUNCTION data_quality_check_catalogue() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION data_quality_check_catalogue() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION data_quality_check_catalogue() TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION data_quality_check_catalogue() TO pmis_app;
+  END IF;
+END $$;
