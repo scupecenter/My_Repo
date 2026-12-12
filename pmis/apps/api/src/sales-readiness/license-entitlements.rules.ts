@@ -1,4 +1,4 @@
-// License entitlements (migration 9927): pure seat/module/grace rules.
+// License entitlements (migration 9935): pure seat/module/grace rules.
 export function seatState(seatLimit: number | null, seatsUsed: number, enforce: boolean) {
   return {
     seats_remaining: seatLimit === null ? null : Math.max(seatLimit - seatsUsed, 0),

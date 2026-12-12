@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { inGrace, moduleAllowed, seatState } from '../src/sales-readiness/license-entitlements.rules';
 
-describe('license entitlements (9927)', () => {
+describe('license entitlements (9935)', () => {
   it('reports seats and only refuses when enforcement is on', () => {
     expect(seatState(10, 12, false)).toEqual({ seats_remaining: 0, exceeded: true, allowed: true });
     expect(seatState(10, 12, true).allowed).toBe(false);

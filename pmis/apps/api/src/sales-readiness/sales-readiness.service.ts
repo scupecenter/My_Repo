@@ -314,7 +314,7 @@ export class SalesReadinessService {
     return parse(supportCaseSchema, j);
   }
 
-  // --- License entitlements, vendor support, offline packages (9927) ---
+  // --- License entitlements, vendor support, offline packages (9935) ---
   async entitlementsSettings() {
     await this.access.requireAdmin("admin.settings", "view");
     return this.call(Prisma.sql`SELECT sales_entitlements_settings_state() AS j`);

@@ -1,6 +1,6 @@
--- 9927_license_entitlements_support: seat/module/expiry/offline-activation licensing, vendor support
+-- 9935_license_entitlements_support: seat/module/expiry/offline-activation licensing, vendor support
 -- contract and diagnostics, and signed offline install/upgrade packages with a compatibility matrix.
--- Mirror: db/sql/9927_license_entitlements_support.sql (byte-identical). Additive only, stacked on 9661-9666.
+-- Mirror: db/sql/9935_license_entitlements_support.sql (byte-identical). Additive only, stacked on 9661-9666.
 -- The 9662 license stays proof of purchase, not a kill-switch: entitlements are reported and, only when the
 -- admin switches enforcement on in the settings (default off), seat/module limits refuse new use. The key and
 -- any signing private key never reach the database: only SHA-256 fingerprints are stored.
@@ -362,19 +362,19 @@ END $$;
 
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('license_entitlements_support_applied', 'workflow', NULL, jsonb_build_object('migration', 9927, 'note', 'Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.'),
-        'Global-comparison gaps (migration 9927): Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.');
+VALUES ('license_entitlements_support_applied', 'workflow', NULL, jsonb_build_object('migration', 9935, 'note', 'Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.'),
+        'Global-comparison gaps (migration 9935): Seat/module/expiry/offline licensing, vendor support contract and diagnostics, signed offline packages, off by default.');
 
 -- Register the kinds in the notification catalogue (governed types), wrapping the catalogue that exists.
 DO $$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_9927' AND pronamespace = 'public'::regnamespace) THEN
-    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_base_9927;
+  IF NOT EXISTS (SELECT 1 FROM pg_proc WHERE proname = 'notif_catalogue_base_9935' AND pronamespace = 'public'::regnamespace) THEN
+    ALTER FUNCTION public.notif_catalogue() RENAME TO notif_catalogue_base_9935;
   END IF;
 END $$;
 CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-  SELECT public.notif_catalogue_base_9927() || jsonb_build_array(
+  SELECT public.notif_catalogue_base_9935() || jsonb_build_array(
     jsonb_build_object('code', 'sales_license_expiry', 'category', 'system', 'label_en', 'License expiry approaching',
       'label_ar', 'اقتراب انتهاء الترخيص', 'kind', 'sales_license_expiry', 'default_recipients', '["system_admins"]'::jsonb,
       'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,

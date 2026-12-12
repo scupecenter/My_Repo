@@ -139,7 +139,7 @@ export class SalesReadinessController {
     return this.svc.setCaseStatus(id, body);
   }
 
-  // --- License entitlements, vendor support, offline packages (9927) ---
+  // --- License entitlements, vendor support, offline packages (9935) ---
   @Get("entitlements/settings")
   entitlementsSettings() { return this.svc.entitlementsSettings(); }
 

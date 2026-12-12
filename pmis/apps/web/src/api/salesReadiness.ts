@@ -143,7 +143,7 @@ export function useSetSalesCaseStatus(caseId: string) {
   );
 }
 
-/** License entitlements, vendor support and offline packages (migration 9927, settings sales.entitlements, off by default). */
+/** License entitlements, vendor support and offline packages (migration 9935, settings sales.entitlements, off by default). */
 export interface SalesEntitlementsSettings {
   enabled: boolean; enforce_seats: boolean; enforce_modules: boolean; grace_days: number;
   offline_activation: boolean; diagnostics_include: string[]; vendor_name: string;

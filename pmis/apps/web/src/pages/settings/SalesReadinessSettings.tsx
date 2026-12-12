@@ -88,7 +88,7 @@ function toCsv(rows: SalesReadinessAuditExport["rows"]) {
  * step_up_required). Nothing here activates JOBS, SMTP or VAPID, and nothing here caps projects.
  */
 
-/** License entitlements, vendor support, diagnostics and signed offline packages (9927). Off by default:
+/** License entitlements, vendor support, diagnostics and signed offline packages (9935). Off by default:
  * the admin only switches, chooses and adds data; enforcement stays opt-in and the license is never a
  * kill-switch. Only fingerprints of keys, requests, responses and signatures are entered or shown. */
 function EntitlementsSection() {
