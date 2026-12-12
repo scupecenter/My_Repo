@@ -42,6 +42,7 @@ import { RegisterBatch } from '@/pages/RegisterBatch';
 import { DataHubPage } from '@/pages/DataHub';
 import { ReportBuilderPage } from '@/pages/ReportBuilder';
 import { FinanceHubPage } from '@/pages/FinanceHub';
+import { ContractLifecycle } from '@/pages/ContractLifecycle';
 import { CustomRegistersHub } from './pages/CustomRegistersHub';
 import { TemplatesPage } from '@/pages/Templates';
 import { LibraryForms } from '@/pages/library/Forms';
@@ -185,6 +186,7 @@ function staffRoutes() {
         <Route path="data-hub" element={<DataHubPage />} />
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
+        <Route path="contract-lifecycle" element={<ContractLifecycle />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
         <Route path="templates" element={<TemplatesPage />} />
         {/* W5: Library (Forms and Archive) */}

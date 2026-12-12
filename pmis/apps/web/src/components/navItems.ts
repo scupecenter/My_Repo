@@ -23,6 +23,7 @@ export const NAV: { key: string; to: string; icon: Concept; group: 'home' | 'wor
   { key: 'deliverables', to: '/registers/deliverables', icon: 'handover', group: 'registers' },
   { key: 'tools_equipment', to: '/registers/tools_equipment', icon: 'handover', group: 'registers' },
   { key: 'contract_boq', to: '/registers/contract_boq', icon: 'handover', group: 'registers' },
+  { key: 'contract_lifecycle', to: '/contract-lifecycle', icon: 'handover', group: 'registers' }, // PMO-12 (9636): contract lifecycle
   { key: 'acceptance_tests', to: '/registers/acceptance_tests', icon: 'handover', group: 'registers' },
   { key: 'warranty_dlp', to: '/registers/warranty_dlp', icon: 'handover', group: 'registers' },
   { key: 'tenders', to: '/registers/tenders', icon: 'handover', group: 'registers' },

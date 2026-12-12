@@ -1,0 +1,111 @@
+import { useState } from 'react';
+import { QueryFallback } from '@/components/States';
+import { useTranslation } from 'react-i18next';
+import { useMe } from '@/api/hooks';
+import {
+  CONTRACT_LIFECYCLE_SEED, PMO_SEED, PMO_TYPES, type ContractLifecycleSettings, type PmoSettings,
+} from '@/api/contractLifecycle';
+import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures, type UiFeaturesPatch } from '@/api/uiFeatures';
+import { errText, FormDialog } from '@/components/FormDialog';
+import { canEditDisplayDefaults } from '@/components/TableStandard';
+import { useToast } from '@/components/Toast';
+import { fieldErrors } from '@/lib/fields';
+import { FieldErr } from './Calendar';
+
+/**
+ * Administration > Settings > Screens > Contract lifecycle: every contract lifecycle setting in one place, plus the
+ * PMO type. Which day counts warn about expiry and renewal, when an expiry is critical, the default currency, how
+ * many approval levels an amendment needs, and whether a lifecycle move needs a reason. The PMO type
+ * (Supportive / Controlling / Directive / Strategic) is a setting only: it never hides a feature or a setting.
+ * Saved with a reason, If-Match and an audit row, like the other interface features (ui.features, sections
+ * contract_lifecycle and pmo, migration 9636).
+ */
+export function ContractLifecycleSettings() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const me = useMe(true).data;
+  const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
+  const [f, setF] = useState<{ lifecycle: ContractLifecycleSettings; pmo: PmoSettings } | null>(null);
+  const [open, setOpen] = useState(false);
+  const can = canEditDisplayDefaults(me);
+  const errs = fieldErrors(save.error);
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="cl-settings-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
+  const saved = q.data.sections as Partial<UiFeatures>;
+  const base: { lifecycle: ContractLifecycleSettings; pmo: PmoSettings } = {
+    lifecycle: { ...CONTRACT_LIFECYCLE_SEED, ...saved.contract_lifecycle },
+    pmo: { ...PMO_SEED, ...saved.pmo, type: PMO_TYPES.includes(saved.pmo?.type as PmoSettings['type']) ? saved.pmo!.type as PmoSettings['type'] : PMO_SEED.type },
+  };
+  const v = f ?? base;
+  const setNum = (key: 'expiry_warn_days' | 'renewal_warn_days' | 'critical_days', raw: string) =>
+    setF({ ...v, lifecycle: { ...v.lifecycle, [key]: Number(raw) } });
+  const bad = (key: 'expiry_warn_days' | 'renewal_warn_days', n: number) => !Number.isInteger(n) || n < 1 || n > 365;
+  const badCritical = !Number.isInteger(v.lifecycle.critical_days) || v.lifecycle.critical_days < 0 || v.lifecycle.critical_days > 90;
+  const badCurrency = !/^[A-Z]{3}$/.test(v.lifecycle.default_currency);
+  const sections: UiFeaturesPatch = { ...UI_FEATURES_SEED, ...saved, contract_lifecycle: v.lifecycle, pmo: v.pmo };
+  return (
+    <div className="space-y-4" data-testid="page-cl-settings">
+      <section className="card space-y-3 p-4">
+        <div><h2 className="font-bold">{t('cls.pmo_type_title')}</h2><p className="text-sm text-mute">{t('cls.pmo_type_note')}</p></div>
+        <label className="block max-w-72 text-sm font-semibold">{t('cls.pmo_type')}
+          <select className="input mt-1 font-normal" disabled={!can} data-testid="cls-pmo-type" value={v.pmo.type}
+            onChange={(e) => setF({ ...v, pmo: { type: e.target.value as PmoSettings['type'] } })}>
+            {PMO_TYPES.map((p) => <option key={p} value={p}>{t(`cls.pmo_type_${p.toLowerCase()}`)}</option>)}
+          </select></label>
+      </section>
+      <section className="card space-y-3 p-4">
+        <div><h2 className="font-bold">{t('cls.thresholds_title')}</h2><p className="text-sm text-mute">{t('cls.thresholds_note')}</p></div>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="cls-enabled" checked={v.lifecycle.enabled}
+            onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, enabled: e.target.checked } })} />{t('cls.enabled')}</label>
+        <label className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t('cls.expiry_warn_days')}</span>
+          <input type="number" min={1} max={365} disabled={!can} data-testid="cls-expiry-warn" className="input w-24" value={v.lifecycle.expiry_warn_days}
+            onChange={(e) => setNum('expiry_warn_days', e.target.value)} />
+        </label>
+        <FieldErr errs={errs} path="/sections/contract_lifecycle/expiry_warn_days" />
+        <label className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t('cls.renewal_warn_days')}</span>
+          <input type="number" min={1} max={365} disabled={!can} data-testid="cls-renewal-warn" className="input w-24" value={v.lifecycle.renewal_warn_days}
+            onChange={(e) => setNum('renewal_warn_days', e.target.value)} />
+        </label>
+        <FieldErr errs={errs} path="/sections/contract_lifecycle/renewal_warn_days" />
+        <label className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t('cls.critical_days')}</span>
+          <input type="number" min={0} max={90} disabled={!can} data-testid="cls-critical" className="input w-24" value={v.lifecycle.critical_days}
+            onChange={(e) => setNum('critical_days', e.target.value)} />
+        </label>
+        <FieldErr errs={errs} path="/sections/contract_lifecycle/critical_days" />
+        <label className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t('cls.default_currency')}</span>
+          <input disabled={!can} data-testid="cls-currency" className="input w-24" value={v.lifecycle.default_currency}
+            onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, default_currency: e.target.value.toUpperCase() } })} />
+        </label>
+        <FieldErr errs={errs} path="/sections/contract_lifecycle/default_currency" />
+        <label className="flex items-center gap-2 text-sm">
+          <span className="min-w-52">{t('cls.amendment_approval_levels')}</span>
+          <input type="number" min={1} max={3} disabled={!can} data-testid="cls-levels" className="input w-24" value={v.lifecycle.amendment_approval_levels}
+            onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, amendment_approval_levels: Number(e.target.value) } })} />
+        </label>
+        <p className="text-xs text-mute">{t('cls.levels_note')}</p>
+        <FieldErr errs={errs} path="/sections/contract_lifecycle/amendment_approval_levels" />
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="cls-require-reason" checked={v.lifecycle.require_reason}
+            onChange={(e) => setF({ ...v, lifecycle: { ...v.lifecycle, require_reason: e.target.checked } })} />{t('cls.require_reason')}</label>
+      </section>
+      {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
+      {can ? (
+        <div className="flex gap-2">
+          <button type="button" className="btn btn-accent" data-testid="cls-save"
+            disabled={!f || bad('expiry_warn_days', v.lifecycle.expiry_warn_days) || bad('renewal_warn_days', v.lifecycle.renewal_warn_days) || badCritical || badCurrency}
+            onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="cls-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+        </div>
+      ) : <p className="text-sm text-mute" data-testid="cls-read-only">{t('tstd.settings_read_only')}</p>}
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="cls-dialog" title={t('cls.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ sections, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+      )}
+    </div>
+  );
+}

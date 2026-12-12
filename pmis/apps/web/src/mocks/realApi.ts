@@ -1229,6 +1229,21 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets'],
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
+  // PMO-12 (migration 9636): the contract lifecycle, its amendments, renewal and expiry.
+  ['get', '/contract-lifecycle/summary'],
+  ['get', '/contract-lifecycle/expiry'],
+  ['get', '/contract-lifecycle'],
+  ['get', '/contract-lifecycle/:id'],
+  ['post', '/contract-lifecycle'],
+  ['put', '/contract-lifecycle/:id'],
+  ['post', '/contract-lifecycle/:id/transition'],
+  ['post', '/contract-lifecycle/:id/amendments'],
+  ['put', '/contract-lifecycle/:id/amendments/:amendmentId'],
+  ['post', '/contract-lifecycle/:id/amendments/:amendmentId/approve'],
+  ['post', '/contract-lifecycle/:id/amendments/:amendmentId/reject'],
+  ['post', '/contract-lifecycle/:id/amendments/:amendmentId/apply'],
+  ['post', '/contract-lifecycle/:id/renewal/start'],
+  ['post', '/contract-lifecycle/:id/renewal/complete'],
   ['put', '/settings/bi-feed'],
 ] as const;
 

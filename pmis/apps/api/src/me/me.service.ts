@@ -15,7 +15,7 @@ export const NAV_KEYS = [
   'inbox', 'workload', 'status_updates',
   // Registers & Logs and the Dismantle sub-menu of Site Master: a System Admin (or a full delegate) sees every register.
   'procurement', 'gecol', 'hlc', 'permits_hse', 'warehouse', 'quality', 'issues', 'risks', 'change_control', 'readiness',
-  'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'financial_advances', 'dismantle',
+  'as_built', 'meetings', 'rf_design', 'acquisition', 'contractors', 'car_dispatcher', 'financial_advances', 'contract_lifecycle', 'dismantle',
   // 0149 (W7): My Work > Daily Plan
   'daily_plan',
   // 0592: the hub of the custom registers (the menu entry opens the list of the enabled custom registers the caller may view)
