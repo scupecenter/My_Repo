@@ -1,8 +1,10 @@
 /**
  * Appearance profiles (owner approval 2026-11-27, the improvement proposal items 1-3; migration 0241, contract 0.15.230).
- * Eight dimensions, each changeable alone, applied at once on <html> as data-ui-* attributes; the token blocks live in styles/appearance.css.
+ * Thirteen dimensions, each changeable alone, applied at once on <html> as data-ui-* attributes; the token blocks live in styles/appearance.css.
  * The effective set comes from the server (GET /me user.appearance: own choices, else the organization defaults); the last seen set is cached
  * so a reload does not flash. Independent of the UI design (brand) and of the light/dark theme.
+ * `record_open` (10580, K-1) is not a look: it carries no token and paints no attribute; it rides the same profile because it is the same
+ * personal choice with the same organization default (Settings > Identity), for where a register record opens.
  */
 import { currentMotion } from './motion';
 
@@ -19,6 +21,7 @@ export const APPEARANCE_OPTIONS = {
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
+  record_open: ['drawer', 'page'], // 10580 (K-1): where a register record opens — the side drawer (default) or its own full page
 } as const;
 
 export type AppearanceKey = keyof typeof APPEARANCE_OPTIONS;
@@ -26,7 +29,7 @@ export type Appearance = Partial<{ [K in AppearanceKey]: (typeof APPEARANCE_OPTI
 
 /** The built-in standard of every dimension (ui_pref_defaults() in the database). */
 export const APPEARANCE_DEFAULTS: Required<Appearance> = {
-  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced',
+  density: 'standard', font_scale: 'standard', radius: 'standard', motion: 'full', icon_style: 'regular', menu_style: 'default', accent: 'default', contrast: 'standard', inbox_panel: 'overlay', inbox_anchor: 'end-top', more_menu: 'list', settings_mode: 'advanced', record_open: 'drawer',
 };
 
 /** The ready-made profiles of proposal item 1; the theme flips for `night` are saved through the profile like the theme button. */
@@ -65,6 +68,8 @@ export function paint(prefs: Appearance): void {
   const el = document.documentElement;
   for (const k of Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]) {
     const v = prefs[k];
+    // `record_open` is not a look: it paints no attribute.
+    if (k === 'record_open') continue;
     // `motion` reuses the unified motion system (#274: data-motion + styles/motion.css): the profile's
     // `reduced` forces reduced; `full` (the standard) leaves the browser choice (Settings > Screens > Motion).
     if (k === 'motion') {

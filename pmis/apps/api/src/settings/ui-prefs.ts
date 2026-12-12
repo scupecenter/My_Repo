@@ -17,6 +17,7 @@ export const UI_PREF_OPTIONS = {
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings shows every tab (advanced, today) or hides the rarely used ones (basic)
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel
+  record_open: ['drawer', 'page'], // 10580 (K-1): where a register record opens — the side drawer (default) or its own full page
 } as const;
 
 export type UiPrefKey = keyof typeof UI_PREF_OPTIONS;
@@ -36,6 +37,7 @@ export const uiPrefsSchema = z.object({
   inbox_anchor: z.enum(UI_PREF_OPTIONS.inbox_anchor).optional(),
   more_menu: z.enum(UI_PREF_OPTIONS.more_menu).optional(),
   settings_mode: z.enum(UI_PREF_OPTIONS.settings_mode).optional(),
+  record_open: z.enum(UI_PREF_OPTIONS.record_open).optional(),
 }).strict();
 
 /**

@@ -5392,7 +5392,8 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "record_open": "Record opening"
     },
     "opt": {
       "density": {
@@ -5456,6 +5457,11 @@
       "settings_mode": {
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
+      },
+      "record_open": {
+        "drawer": "Side drawer",
+        "page": "Full page",
+        "standard": "Side drawer"
       }
     }
   },
@@ -9523,7 +9529,9 @@
     "note": "Where a register record opens when you click its row: in the side drawer (the default) or on its own full page. A personal choice; it applies on every device you sign in from.",
     "drawer": "Side drawer (default)",
     "page": "Full page",
-    "back": "Back to {{name}}"
+    "back": "Back to {{name}}",
+    "open_page": "Open as full page",
+    "open_drawer": "Open in side panel"
   },
   "gsum": {
     "label": "Status of the {{total}} tasks in {{group}}",
@@ -9689,7 +9697,10 @@
     "since": "Since",
     "export_view": "Export current view",
     "noun_documents": "documents",
-    "display_pin": "Freeze the first columns"
+    "display_pin": "Freeze the first columns",
+    "total": "Total",
+    "group_collapse": "Collapse {{label}}",
+    "group_expand": "Expand {{label}}"
   },
   "riskmx": {
     "title": "Risk matrix",
