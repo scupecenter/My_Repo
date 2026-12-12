@@ -16,6 +16,9 @@ import { checkWebhookUrl } from './outbound.service';
 type Json = Record<string, unknown>;
 export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
+/** One integration engine: SCIM registers in the connector registry (#3862, kind scim); the test
+ *  endpoint reuses the same setting door and bearer check as the public SCIM endpoint. */
+export const SCIM_CONNECTOR_REGISTRATION = { kind: 'scim', category: 'identity', owner_engine: 'identity', capabilities: ['provisioning', 'test'] } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
