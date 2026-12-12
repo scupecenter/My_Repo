@@ -2,10 +2,9 @@
 
 React 18, TypeScript, Vite, Tailwind (tokens from `design/tokens.css`), TanStack Query, react-router, react-i18next (EN + AR, RTL by `dir` + logical CSS only). Auth is the backend-for-frontend session cookie (ADR 0002): no MSAL and no tokens in the browser. Sign-in is a local Workspace account now (ADR 0012); Microsoft 365 stays in the code behind `VITE_M365_ENABLED`.
 
+The first screens (phase 1; the current list of screens is the menu in `src/components/navItems.ts`): app shell (sidebar by `effective.nav`, Ctrl+K palette, language, theme, notifications), one-box login (identifier + password), change password (forced after a temporary one, voluntary from the user menu), step-up by password, New user and Reset password with a show-once temporary password (Users & Roles), first-sign-in employee ID, pending assignment, My Work, Approvals (drawer pane, approve/pass/return with note, bulk with one step-up), employee hover card (`PersonTag`).
 ## Screens and routes
-
 The route table is `src/App.tsx` (the source of truth; this list is a map). Each screen lives in `src/pages/` and shows only what `effective.nav` and the caller's grants allow.
-
 | Area | Routes |
 |---|---|
 | Sign-in and account | `/login`, `/forgot-password`, `/reset-password`, `/invite/:token`, `/change-password`, `/profile`, `/step-up-done`, first-sign-in employee ID and pending-assignment screens |
@@ -21,9 +20,7 @@ The route table is `src/App.tsx` (the source of truth; this list is a map). Each
 | Users and access | `/admin/users`, `/admin/users/:userId`, `/admin/online`, `/admin/assignments`, `/admin/roles`, `/admin/profiles`, `/admin/groups`, `/admin/delegation`, `/admin/matrix` |
 | Settings | `/admin/settings/*` and `/settings/*` (one Settings home, tabs in `src/pages/settings/`) |
 | Logs and audit | `/admin/security-log`, `/audit`, `/admin/logs/*` (field changes, online, alerts, job runs, deployments, activity report, mail, system, integrity) |
-
 Shared building blocks: `src/components/` (shell, sidebar, Ctrl+K palette, drawers, tables, map, announcement pop-up), `src/lib/` (helpers), `src/api/` (typed calls per area), `src/content/` (what's new text).
-
 
 ## Run
 
