@@ -26,7 +26,7 @@ SELECT set_config('app.region_ids', '*', true);
 GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('pmo.reports', '{"unattended": false, "default_window_days": 30, "max_rows": 100}'::jsonb,
+VALUES ('pmo.reports', '{"enabled": true, "odata_enabled": true, "scheduled_enabled": true, "unattended": false, "default_window_days": 30, "max_rows": 100, "drill_limit": 100, "max_schedules_per_owner": 20, "run_retention_days": 365, "notify_on_run": false, "notify_on_failure": true}'::jsonb,
         'PMO reports (9649): the scheduled-report switch and defaults. Changed only through admin_set_pmo_reports.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -84,7 +84,8 @@ CREATE TRIGGER b_settings_pmo_schedules_delete BEFORE DELETE ON settings FOR EAC
 CREATE OR REPLACE FUNCTION pmo_reports_normalize(p jsonb, p_strict boolean) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
-  d jsonb := '{"unattended": false, "default_window_days": 30, "max_rows": 100}'::jsonb;
+  d jsonb := '{"enabled": true, "odata_enabled": true, "scheduled_enabled": true, "unattended": false, "default_window_days": 30, "max_rows": 100, "drill_limit": 100, "max_schedules_per_owner": 20, "run_retention_days": 365, "notify_on_run": false, "notify_on_failure": true}'::jsonb;
+  k text; lo int; hi int;
   bad text; out jsonb := '{}'::jsonb;
 BEGIN
   IF p IS NULL OR jsonb_typeof(p) <> 'object' THEN
@@ -93,20 +94,22 @@ BEGIN
   END IF;
   IF p_strict THEN
     SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p) key
-     WHERE key NOT IN ('unattended', 'default_window_days', 'max_rows');
+     WHERE key NOT IN ('enabled','odata_enabled','scheduled_enabled','unattended','default_window_days','max_rows','drill_limit','max_schedules_per_owner','run_retention_days','notify_on_run','notify_on_failure');
     IF bad IS NOT NULL THEN PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad)); END IF;
   END IF;
-  IF jsonb_typeof(p -> 'unattended') = 'boolean' THEN out := out || jsonb_build_object('unattended', p -> 'unattended');
-  ELSIF p_strict THEN PERFORM public.wfe_err1('/unattended', 'invalid', 'unattended is true or false.');
-  ELSE out := out || jsonb_build_object('unattended', d -> 'unattended'); END IF;
-  IF jsonb_typeof(p -> 'default_window_days') = 'number' AND (p ->> 'default_window_days') ~ '^[0-9]+$' AND (p ->> 'default_window_days')::int BETWEEN 1 AND 90 THEN
-    out := out || jsonb_build_object('default_window_days', (p ->> 'default_window_days')::int);
-  ELSIF p_strict THEN PERFORM public.wfe_err1('/default_window_days', 'invalid', 'default_window_days is a whole number from 1 to 90.');
-  ELSE out := out || jsonb_build_object('default_window_days', 30); END IF;
-  IF jsonb_typeof(p -> 'max_rows') = 'number' AND (p ->> 'max_rows') ~ '^[0-9]+$' AND (p ->> 'max_rows')::int BETWEEN 10 AND 500 THEN
-    out := out || jsonb_build_object('max_rows', (p ->> 'max_rows')::int);
-  ELSIF p_strict THEN PERFORM public.wfe_err1('/max_rows', 'invalid', 'max_rows is a whole number from 10 to 500.');
-  ELSE out := out || jsonb_build_object('max_rows', 100); END IF;
+  FOREACH k IN ARRAY ARRAY['enabled','odata_enabled','scheduled_enabled','unattended','notify_on_run','notify_on_failure'] LOOP
+    IF jsonb_typeof(p -> k) = 'boolean' THEN out := out || jsonb_build_object(k, p -> k);
+    ELSIF p_strict THEN PERFORM public.wfe_err1('/' || k, 'invalid', k || ' is true or false.');
+    ELSE out := out || jsonb_build_object(k, d -> k); END IF;
+  END LOOP;
+  FOREACH k IN ARRAY ARRAY['default_window_days','max_rows','drill_limit','max_schedules_per_owner','run_retention_days'] LOOP
+    lo := CASE k WHEN 'default_window_days' THEN 1 WHEN 'max_rows' THEN 10 WHEN 'drill_limit' THEN 1 WHEN 'max_schedules_per_owner' THEN 1 ELSE 30 END;
+    hi := CASE k WHEN 'default_window_days' THEN 90 WHEN 'max_rows' THEN 500 WHEN 'drill_limit' THEN 500 WHEN 'max_schedules_per_owner' THEN 100 ELSE 3650 END;
+    IF jsonb_typeof(p -> k) = 'number' AND (p ->> k) ~ '^[0-9]+$' AND (p ->> k)::int BETWEEN lo AND hi THEN
+      out := out || jsonb_build_object(k, (p ->> k)::int);
+    ELSIF p_strict THEN PERFORM public.wfe_err1('/' || k, 'invalid', format('%s is a whole number from %s to %s.', k, lo, hi));
+    ELSE out := out || jsonb_build_object(k, d -> k); END IF;
+  END LOOP;
   RETURN out;
 END $$;
 
@@ -228,12 +231,26 @@ BEGIN
     PERFORM public.wfe_err1('/drill', 'invalid', 'drill is sites, values or none.');
   END IF;
   validated := validated || jsonb_build_object('drill', p_body ->> 'drill');
-  IF jsonb_typeof(p_body -> 'unit') <> 'string' OR char_length(btrim(p_body ->> 'unit')) < 1 OR char_length(btrim(p_body ->> 'unit')) > 20 THEN
-    PERFORM public.wfe_err1('/unit', 'invalid', 'A unit of 1 to 20 characters.');
+  IF (p_body ->> 'unit') IS NULL OR (p_body ->> 'unit') NOT IN ('count','percent','ratio','days','sites','currency','score') THEN
+    PERFORM public.wfe_err1('/unit', 'invalid', 'unit is count, percent, ratio, days, sites, currency or score.');
   END IF;
   validated := validated || jsonb_build_object('unit', btrim(p_body ->> 'unit'));
   IF jsonb_typeof(p_body -> 'active') <> 'boolean' THEN PERFORM public.wfe_err1('/active', 'invalid', 'active is true or false.'); END IF;
   validated := validated || jsonb_build_object('active', p_body -> 'active');
+  -- Formula/input integrity: inputs are unique, an active metric names at
+  -- least one input, and only a metric with a computation may be active
+  -- (an active metric without one would break every consumer that iterates
+  -- the dictionary: BI feed, Report Center, scheduled runs).
+  IF (SELECT count(*) FROM jsonb_array_elements(p_body -> 'inputs')) <>
+     (SELECT count(DISTINCT el2 ->> 'name') FROM jsonb_array_elements(p_body -> 'inputs') el2) THEN
+    PERFORM public.wfe_err1('/inputs', 'invalid', 'Input names are unique within a metric.');
+  END IF;
+  IF (p_body ->> 'active')::boolean AND jsonb_array_length(p_body -> 'inputs') = 0 THEN
+    PERFORM public.wfe_err1('/inputs', 'invalid', 'An active metric names at least one input.');
+  END IF;
+  IF (p_body ->> 'active')::boolean AND p_key NOT IN ('sites_active','sites_cancelled','sites_with_phase','sites_without_progress','portfolio_progress','portfolio_planned','portfolio_ahead','metrics_coverage') THEN
+    PERFORM public.wfe_err1('/active', 'invalid', 'This metric has no computation yet; save it inactive until its computation lands.');
+  END IF;
   
   nxt := jsonb_build_object('key', p_key) || validated;
   INSERT INTO public.settings (key, value, description, updated_at)
@@ -251,7 +268,7 @@ BEGIN
       coalesce((SELECT jsonb_agg(x) FROM jsonb_array_elements(items) x WHERE x ->> 'key' <> p_key), '[]'::jsonb) || jsonb_build_array(nxt)),
     updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
   PERFORM public.log_audit_write('pmo_metric_save', 'pmo_metric', p_key, old, nxt, btrim(p_reason));
-  PERFORM public.pmo_dictionary_sync_from_setting();
+  PERFORM public.pmo_dictionary_sync_from_setting(p_key);
   RETURN public.pmo_metrics_json();
 END $$;
 
@@ -279,7 +296,7 @@ BEGIN
       coalesce((SELECT jsonb_agg(x) FROM jsonb_array_elements(items) x WHERE x ->> 'key' <> p_key), '[]'::jsonb)),
     updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'pmo.metrics_dictionary';
   PERFORM public.log_audit_write('pmo_metric_delete', 'pmo_metric', p_key, old, NULL, btrim(p_reason));
-  PERFORM public.pmo_dictionary_sync_from_setting();
+  PERFORM public.pmo_dictionary_sync_from_setting(p_key);
   RETURN public.pmo_metrics_json();
 END $$;
 
@@ -413,7 +430,8 @@ BEGIN
     IF old IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
   ELSE
     SELECT count(*) INTO n FROM jsonb_array_elements(items) x WHERE x ->> 'owner_id' = me::text;
-    IF n >= 20 THEN PERFORM public.wfe_err1('/', 'limit', 'At most 20 scheduled reports each.'); END IF;
+    IF n >= coalesce((public.pmo_reports_cfg() ->> 'max_schedules_per_owner')::int, 20) THEN
+      PERFORM public.wfe_err1('/', 'limit', 'The scheduled-report limit in Settings is reached.'); END IF;
     id := gen_random_uuid();
   END IF;
   nw := jsonb_build_object('id', id, 'owner_id', me, 'name', nm, 'cadence', cad,
@@ -465,7 +483,8 @@ CREATE OR REPLACE FUNCTION pmo_report_schedules_due_unattended() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE unattended_on boolean := coalesce((public.pmo_reports_cfg() ->> 'unattended')::boolean, false);
 BEGIN
-  IF NOT unattended_on THEN RETURN '[]'::jsonb; END IF;
+  IF NOT unattended_on OR NOT coalesce((public.pmo_reports_cfg() ->> 'enabled')::boolean, true)
+     OR NOT coalesce((public.pmo_reports_cfg() ->> 'scheduled_enabled')::boolean, true) THEN RETURN '[]'::jsonb; END IF;
   RETURN coalesce((
     SELECT jsonb_agg(jsonb_build_object('id', x ->> 'id', 'owner_id', x ->> 'owner_id', 'name', x ->> 'name', 'spec', x -> 'spec',
       'next_due_at', public.pmo_report_schedule_next(x, coalesce((x ->> 'last_started_at')::timestamptz, (x ->> 'created_at')::timestamptz))) ORDER BY x ->> 'created_at')
@@ -722,6 +741,7 @@ DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_entry jsonb; v_kind t
   regs int[]; ds text; v_active int := 0; v_cancelled int := 0; v_with_phase int := 0; v_without int := 0; v_all int := 0;
   v_num numeric; v_den numeric; v_cov numeric; v_val numeric; v_drill int;
 BEGIN
+  PERFORM public.pmo_reports_require('enabled');
   SELECT x INTO v_entry FROM jsonb_array_elements(public.pmo_dictionary_items()) x
    WHERE x ->> 'key' = p_key AND coalesce((x ->> 'active')::boolean, false);
   IF v_entry IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
@@ -775,6 +795,7 @@ BEGIN
       v_cov := CASE WHEN (v_pf ->> 'measured_count')::int > 0 THEN round((v_pf ->> 'planned_count')::numeric / (v_pf ->> 'measured_count')::numeric, 6) ELSE 0 END;
     END IF;
   END IF;
+  IF coalesce(v_den, 0) = 0 THEN v_val := NULL; v_cov := NULL; END IF;
   RETURN jsonb_build_object('key', p_key, 'kind', v_kind, 'value', v_val, 'numerator', v_num, 'denominator', v_den,
     'coverage_ratio', v_cov, 'formula', v_entry ->> 'formula', 'inputs', v_entry -> 'inputs', 'unit', v_entry ->> 'unit',
     'as_of', v_as_of, 'drill_count', v_drill);
@@ -783,7 +804,7 @@ END $$;
 CREATE OR REPLACE FUNCTION pmo_metric_drill(p_key text, p_region integer, p_as_of date, p_limit integer) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v_as_of date := coalesce(p_as_of, CURRENT_DATE); v_entry jsonb; v_kind text;
-  v_lim int := least(greatest(coalesce(p_limit, 100), 1), 500);
+  v_lim int := least(greatest(coalesce(p_limit, coalesce((public.pmo_reports_cfg() ->> 'drill_limit')::int, 100)), 1), 500);
   regs int[]; ds text; v_count int; v_rows jsonb;
 BEGIN
   SELECT x INTO v_entry FROM jsonb_array_elements(public.pmo_dictionary_items()) x
@@ -965,13 +986,14 @@ BEGIN
 END $$;
 -- Write-through: after the setting mirror changes, the tables (single
 -- source) are brought to the same definition in the same transaction.
-CREATE OR REPLACE FUNCTION public.pmo_dictionary_sync_from_setting() RETURNS void
+CREATE OR REPLACE FUNCTION public.pmo_dictionary_sync_from_setting(p_key text DEFAULT NULL) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   IF to_regclass('public.pmo_metric_definitions') IS NULL
      OR NOT EXISTS (SELECT 1 FROM information_schema.columns
                      WHERE table_schema = 'public' AND table_name = 'pmo_metric_definitions'
                        AND column_name = 'definition_en') THEN RETURN; END IF;
+  PERFORM set_config('pmis.pmo_sync_key', coalesce(p_key, ''), true);
   EXECUTE $q$
     INSERT INTO public.pmo_metric_definitions
       (key, name_en, name_ar, definition_en, definition_ar, formula, unit, scope, recomputable,
@@ -980,7 +1002,7 @@ BEGIN
            x ->> 'formula', x ->> 'unit', 'all', true, x ->> 'kind', x ->> 'source', x ->> 'drill',
            coalesce((x ->> 'active')::boolean, true), now(), public.app_actor()
       FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
-     WHERE s.key = 'pmo.metrics_dictionary'
+     WHERE s.key = 'pmo.metrics_dictionary' AND (current_setting('pmis.pmo_sync_key', true) = '' OR x ->> 'key' = current_setting('pmis.pmo_sync_key', true))
     ON CONFLICT (key) DO UPDATE SET
       name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar,
       definition_en = EXCLUDED.definition_en, definition_ar = EXCLUDED.definition_ar,
@@ -991,12 +1013,13 @@ BEGIN
   EXECUTE $q$
     UPDATE public.pmo_metric_definitions d SET active = false, updated_at = now(), updated_by = public.app_actor()
      WHERE d.definition_en IS NOT NULL AND d.kind IN ('direct','weighted') AND d.active
+       AND (current_setting('pmis.pmo_sync_key', true) = '' OR d.key = current_setting('pmis.pmo_sync_key', true))
        AND NOT EXISTS (SELECT 1 FROM public.settings s,
                               jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
                         WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = d.key) $q$;
   EXECUTE $q$
     DELETE FROM public.pmo_metric_inputs i
-     WHERE EXISTS (SELECT 1 FROM public.settings s,
+     WHERE (current_setting('pmis.pmo_sync_key', true) = '' OR i.metric_key = current_setting('pmis.pmo_sync_key', true)) AND EXISTS (SELECT 1 FROM public.settings s,
                           jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x
                     WHERE s.key = 'pmo.metrics_dictionary' AND x ->> 'key' = i.metric_key) $q$;
   EXECUTE $q$
@@ -1005,12 +1028,13 @@ BEGIN
       FROM public.settings s, jsonb_array_elements(coalesce(s.value -> 'items', '[]'::jsonb)) x,
            jsonb_array_elements(coalesce(x -> 'inputs', '[]'::jsonb)) i
      WHERE s.key = 'pmo.metrics_dictionary'
+       AND (current_setting('pmis.pmo_sync_key', true) = '' OR x ->> 'key' = current_setting('pmis.pmo_sync_key', true))
     ON CONFLICT (metric_key, name) DO UPDATE SET source = EXCLUDED.source $q$;
 END $$;
 DO $$
 DECLARE f text;
 BEGIN
-  FOREACH f IN ARRAY ARRAY['pmo_dictionary_items()', 'pmo_dictionary_sync_from_setting()'] LOOP
+  FOREACH f IN ARRAY ARRAY['pmo_dictionary_items()', 'pmo_dictionary_sync_from_setting(text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -1024,3 +1048,48 @@ VALUES ('pmo_metrics_adapter_applied', 'workflow', NULL,
   jsonb_build_object('single_source', 'pmo_metric_definitions+pmo_metric_inputs',
     'adapter', 'pmo.metrics_dictionary setting', 'consumers', jsonb_build_array('drill','odata','scheduling','bi')),
   'Engine unification package C: setting becomes migrated adapter of the dictionary tables (migration 9649).');
+
+-- Full-settings enforcement (engine completeness): the pmo.reports switches
+-- and limits govern every consumer; coverage/value are NULL (never a fake 0)
+-- when the denominator is 0; run retention is a job-only purge door.
+CREATE OR REPLACE FUNCTION public.pmo_reports_require(p_switch text) RETURNS void
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT coalesce((public.pmo_reports_cfg() ->> 'enabled')::boolean, true)
+     OR NOT coalesce((public.pmo_reports_cfg() ->> p_switch)::boolean, true) THEN
+    PERFORM public.wf_err('invalid_transition', jsonb_build_object('detail', 'PMO reports are switched off in Settings.'));
+  END IF;
+END $$;
+CREATE OR REPLACE FUNCTION public.pmo_odata_allowed(p_key text) RETURNS boolean
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NOT coalesce((public.pmo_reports_cfg() ->> 'enabled')::boolean, true)
+     OR NOT coalesce((public.pmo_reports_cfg() ->> 'odata_enabled')::boolean, true) THEN RETURN false; END IF;
+  IF to_regprocedure('public.bi_odata_cfg()') IS NULL THEN RETURN true; END IF;
+  BEGIN
+    RETURN coalesce((public.bi_odata_cfg() -> 'datasets') ? p_key, true);
+  EXCEPTION WHEN OTHERS THEN RETURN true; END;
+END $$;
+CREATE OR REPLACE FUNCTION public.pmo_report_runs_purge() RETURNS bigint
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE days int := coalesce((public.pmo_reports_cfg() ->> 'run_retention_days')::int, 365); n bigint;
+BEGIN
+  IF public.app_ctx() ->> 'via' IS DISTINCT FROM 'job' THEN
+    RAISE EXCEPTION 'insufficient_privilege' USING ERRCODE = '42501', DETAIL = 'The PMO report run purge runs only as a background job.';
+  END IF;
+  DELETE FROM public.pmo_report_runs WHERE started_at < now() - make_interval(days => days);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  RETURN n;
+END $$;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['pmo_reports_require(text)','pmo_report_runs_purge()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION pmo_reports_require(text), pmo_report_runs_purge() TO pmis_app';
+  END IF;
+END $$;

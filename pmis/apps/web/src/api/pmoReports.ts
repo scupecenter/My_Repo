@@ -21,9 +21,9 @@ export interface PmoDrill { key: string; count: number; rows: PmoDrillRow[] }
 export interface PmoPortfolioSite { site_id: string; site_code: string; site_name: string; site_name_ar: string | null; region_id: number; project_phase: string | null; progress_pct: number | null; planned_pct: number | null; measured: boolean }
 export interface PmoPortfolio {
   as_of: string; region_id: number | null; site_count: number; measured_count: number; coverage_ratio: number;
-  progress_pct: number; planned_pct: number; ahead_pct: number; sites: PmoPortfolioSite[];
+  progress_pct: number | null; planned_pct: number | null; ahead_pct: number | null; sites: PmoPortfolioSite[];
 }
-export interface PmoReportSettings { unattended: boolean; default_window_days: number; max_rows: number; version: number }
+export interface PmoReportSettings { enabled: boolean; odata_enabled: boolean; scheduled_enabled: boolean; unattended: boolean; default_window_days: number; max_rows: number; drill_limit: number; max_schedules_per_owner: number; run_retention_days: number; notify_on_run: boolean; notify_on_failure: boolean; version: number }
 export type PmoReportSettingsInput = Omit<PmoReportSettings, 'version'> & { reason: string };
 export interface PmoReportSchedule {
   id: string; name: string; cadence: 'daily' | 'weekly' | 'monthly'; weekday?: number; day_of_month?: number;

@@ -36147,6 +36147,14 @@ components:
       type: object
       required: [unattended, default_window_days, max_rows, version]
       properties:
+        enabled: {type: boolean}
+        odata_enabled: {type: boolean}
+        scheduled_enabled: {type: boolean}
+        notify_on_run: {type: boolean}
+        notify_on_failure: {type: boolean}
+        drill_limit: {type: integer, minimum: 1, maximum: 500}
+        max_schedules_per_owner: {type: integer, minimum: 1, maximum: 100}
+        run_retention_days: {type: integer, minimum: 30, maximum: 3650}
         unattended: {type: boolean}
         default_window_days: {type: integer}
         max_rows: {type: integer}
@@ -36155,6 +36163,14 @@ components:
       type: object
       required: [unattended, default_window_days, max_rows, reason]
       properties:
+        enabled: {type: boolean}
+        odata_enabled: {type: boolean}
+        scheduled_enabled: {type: boolean}
+        notify_on_run: {type: boolean}
+        notify_on_failure: {type: boolean}
+        drill_limit: {type: integer, minimum: 1, maximum: 500}
+        max_schedules_per_owner: {type: integer, minimum: 1, maximum: 100}
+        run_retention_days: {type: integer, minimum: 30, maximum: 3650}
         unattended: {type: boolean}
         default_window_days: {type: integer, minimum: 1, maximum: 365}
         max_rows: {type: integer, minimum: 1, maximum: 1000}

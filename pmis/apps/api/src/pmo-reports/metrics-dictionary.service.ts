@@ -23,15 +23,23 @@ const metricBody = z.object({
   inputs: z.array(z.object({ name: z.string().max(60), source: z.string().max(60) }).strict()).max(20),
   source: z.enum(['sites', 'dash_project_status', 'dictionary']),
   drill: z.enum(['sites', 'values', 'none']),
-  unit: z.string().trim().min(1).max(20),
+  unit: z.enum(['count', 'percent', 'ratio', 'days', 'sites', 'currency', 'score']),
   active: z.boolean(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
 const settingsBody = z.object({
+  enabled: z.boolean().optional(),
+  odata_enabled: z.boolean().optional(),
+  scheduled_enabled: z.boolean().optional(),
   unattended: z.boolean(),
   default_window_days: z.number().int().min(1).max(90),
   max_rows: z.number().int().min(10).max(500),
+  drill_limit: z.number().int().min(1).max(500).optional(),
+  max_schedules_per_owner: z.number().int().min(1).max(100).optional(),
+  run_retention_days: z.number().int().min(30).max(3650).optional(),
+  notify_on_run: z.boolean().optional(),
+  notify_on_failure: z.boolean().optional(),
   reason: z.string().trim().min(3).max(1000),
 }).strict();
 
@@ -132,8 +140,20 @@ export class MetricsDictionaryService {
     const version = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
     const { reason, ...body } = b;
+    const cur = await this.settings();
+    const merged = {
+      enabled: body.enabled ?? cur.enabled ?? true,
+      odata_enabled: body.odata_enabled ?? cur.odata_enabled ?? true,
+      scheduled_enabled: body.scheduled_enabled ?? cur.scheduled_enabled ?? true,
+      drill_limit: body.drill_limit ?? cur.drill_limit ?? 100,
+      max_schedules_per_owner: body.max_schedules_per_owner ?? cur.max_schedules_per_owner ?? 20,
+      run_retention_days: body.run_retention_days ?? cur.run_retention_days ?? 365,
+      notify_on_run: body.notify_on_run ?? cur.notify_on_run ?? false,
+      notify_on_failure: body.notify_on_failure ?? cur.notify_on_failure ?? true,
+      ...body,
+    };
     return this.one<Record<string, unknown>>(
-      Prisma.sql`SELECT admin_set_pmo_reports(${JSON.stringify(body)}::jsonb, ${reason}::text, ${version}::int) AS r`,
+      Prisma.sql`SELECT admin_set_pmo_reports(${JSON.stringify(merged)}::jsonb, ${reason}::text, ${version}::int) AS r`,
     );
   }
 

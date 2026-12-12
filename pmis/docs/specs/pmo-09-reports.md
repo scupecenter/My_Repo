@@ -67,3 +67,8 @@ absent), and `admin_set_pmo_metric` / `admin_delete_pmo_metric` write through
 to the tables in the same transaction (`pmo_dictionary_sync_from_setting()`),
 keeping the setting as a mirror for older readers. `source` in the read
 response names which source served the items.
+
+## Full settings + integrity (engine completeness)
+
+`pmo.reports` complete settings (admin chooses/activates only, reason + If-Match + audit): `enabled` (true), `odata_enabled` (true), `scheduled_enabled` (true), `unattended` (false), `default_window_days` (30, 1-90), `max_rows` (100, 10-500), `drill_limit` (100, 1-500), `max_schedules_per_owner` (20, 1-100), `run_retention_days` (365, 30-3650, job-only purge `pmo_report_runs_purge()` hourly), `notify_on_run` (false), `notify_on_failure` (true; central `notify()` pipeline governs channels/policy, recipients = owner + schedule recipients). Switches are enforced in `pmo_metric_value`/`pmo_odata_allowed`/due-unattended; a partial settings save merges omitted fields from current values, never resets them.
+Metric integrity: unit is an enum matching the dictionary tables; input names are unique; an active metric needs at least one input and a computation (only the 8 seeded keys may be active until a new computation lands — an active metric without one would break BI/Report Center/scheduled consumers). Value and coverage are `null`, never a fake 0, when the denominator is 0. Write-through sync touches only the edited key, so table-side edits to other metrics are never overwritten by a setting save. No admin page yet: API + web hooks only (known gap, page is a separate step).

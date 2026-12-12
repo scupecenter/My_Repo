@@ -228,3 +228,19 @@ describe('PMO OData datasets', () => {
     await db.query(`UPDATE settings SET value = '{"enabled": false, "row_cap": 1000, "owner_ids": []}'::jsonb WHERE key = 'integrations.bi_feed'`);
   });
 });
+
+describe('full settings + metric integrity', () => {
+  it('refuses an active metric without a computation and duplicate inputs; settings carry every switch', async () => {
+    const a = await plainAdmin(app, db);
+    const v = await dictVersion(a.api);
+    const bad = { ...activeBody('New metric'), inputs: [{ name: 'sites', source: 'sites' }, { name: 'sites', source: 'sites' }] };
+    expect((await a.api.call('put', '/pmo-reports/metrics/sites_active', bad, { 'If-Match': `"${v}"` })).status).toBe(422);
+    const v2 = await dictVersion(a.api);
+    expect((await a.api.call('put', '/pmo-reports/metrics/brand_new_metric', activeBody('New metric'), { 'If-Match': `"${v2}"` })).status).toBe(422);
+    const got = await a.api.call('get', '/pmo-reports/settings');
+    expect(got.body.enabled).toBe(true);
+    expect(got.body.drill_limit).toBe(100);
+    expect(got.body.run_retention_days).toBe(365);
+    expect(got.body.notify_on_failure).toBe(true);
+  });
+});

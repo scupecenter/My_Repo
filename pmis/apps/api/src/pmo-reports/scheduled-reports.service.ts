@@ -53,7 +53,7 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
-    this.timer = setInterval(() => void gated(this.db, 'pmo_report_schedules', () => this.runUnattended()), UNATTENDED_EVERY_MS);
+    this.timer = setInterval(() => void gated(this.db, 'pmo_report_schedules', async () => { await this.runUnattended(); await this.purgeRuns(); }), UNATTENDED_EVERY_MS);
     this.timer.unref();
   }
 
@@ -91,6 +91,7 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
     if (!item) throw problems.notFound('Schedule');
     // a manual run is its own instant: keying it by the next due instant would replay the same run on every press
     const run = await this.runOne(auth.user.id, item, new Date());
+    await this.notifyRun(auth.user.id, item, run);
     await this.markQuiet(item.id, run.id, run.status === 'failed' ? (run.error ?? 'failed') : null);
     return run;
   }
@@ -196,6 +197,27 @@ export class ScheduledReportsService implements OnApplicationBootstrap, OnModule
       metrics.push(await this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_metric_value(${k}::text, ${region}::int, ${asOf}::date) AS r`));
     }
     return { portfolio, metrics };
+  }
+
+  /** Retention: delete runs older than run_retention_days (job-only door). Never throws. */
+  async purgeRuns(): Promise<void> {
+    try {
+      await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('pmo_report_schedules'));
+        await tx.$queryRaw`SELECT pmo_report_runs_purge() AS n`;
+      });
+    } catch (e) { this.log.warn(`report run purge: ${e instanceof Error ? e.message : String(e)}`); }
+  }
+
+  /** Central notification (notify pipeline governs channels/policy): owner + recipients on run/failure per Settings. Never throws. */
+  private async notifyRun(ownerId: string, item: ScheduleRow, run: RunRow): Promise<void> {
+    try {
+      const cfg = (await this.one<Record<string, unknown>>(Prisma.sql`SELECT pmo_reports_cfg() AS r`)) as { notify_on_run?: boolean; notify_on_failure?: boolean };
+      const failed = run.status === 'failed';
+      if (failed ? cfg.notify_on_failure === false : cfg.notify_on_run !== true) return;
+      const recipients = [...new Set([ownerId, ...(item.spec?.recipients ?? [])])];
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT notify('pmo_report_run', 'pmo_report_run', ${run.id}::uuid, ${recipients}::uuid[], ${failed ? 'Scheduled PMO report failed' : 'Scheduled PMO report ready'}::text, ${item.name}::text, NULL) AS n`);
+    } catch (e) { this.log.warn(`report notify: ${e instanceof Error ? e.message : String(e)}`); }
   }
 
   private async markQuiet(id: string, runId: string | null, error: string | null): Promise<void> {
