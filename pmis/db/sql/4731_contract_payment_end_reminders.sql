@@ -1,10 +1,10 @@
--- 1532_contract_payment_end_reminders (LOCAL PLACEHOLDER NUMBER: renumber to the next free number at push time): REN-R13 and REN-R14.
+-- 4731_contract_payment_end_reminders: REN-R13 and REN-R14. Numbered above 4730 so it applies after 3032 and 3822 (the last whole replacements of expiry_radar_notify, patched in place below to call contract_and_end_reminders) and after 4730 (admin_set_expiry_radar, whose whole-value save the reminders door below merges the two keys back over).
 --   R13: contract payment schedule. Three optional columns on external_party_contracts, written only by the approval of a Contractors contract record:
 --        payment_every_months smallint (6 or 12) NULL, next_payment_date date NULL, payment_note text NULL. The reminder shows the next due date (the stored date advanced by whole
 --        periods until it is today or later, for the notice only) and never writes the date, never creates an invoice, never changes a contract.
 --   R14: reminders for the end dates of delegations (delegations.valid_to) and role assignments (user_role_assignments.valid_to). Notice only: nothing is extended, ended or changed.
 --   Both are OFF by default: the entries `contract_payments` and `delegation_ends` of the setting expiry.radar (lead_days [14, 7]). Sibling function
---   contract_and_end_reminders(p_day) runs after expiry_radar_notify; expiry_radar_notify itself is NOT changed here.
+--   contract_and_end_reminders(p_day) is called from expiry_radar_notify, patched in place below (final return only).
 --   Recipients (approved visibility check, applied before a notice is written; no right is created):
 --     R13: the creator of the source Contractors record if active, not deleted, not break-glass and in scope of the Contractors module; otherwise the Matrix holders of the
 --          `contractors` register who are in scope; otherwise the System Admins.
@@ -16,7 +16,7 @@
 --   same transaction through admin_set_expiry_radar_reminders() below (admin.settings edit, reason, audited when changed; absent keys are preserved).
 -- No new table, no RLS or data-reset change (columns of an existing table) and no new permission. The reminder functions are definer-only; the daily job
 -- reaches the entry function through expiry_radar_notify(), patched in place to call it.
--- Mirror: db/sql/1532_contract_payment_end_reminders.sql (kept byte-identical).
+-- Mirror: db/sql/4731_contract_payment_end_reminders.sql (kept byte-identical).
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -31,7 +31,7 @@ BEGIN
     ALTER TABLE external_party_contracts ADD CONSTRAINT external_party_contracts_payment_every_months_chk CHECK (payment_every_months IS NULL OR payment_every_months IN (6, 12));
   END IF;
 END $$;
-COMMENT ON COLUMN external_party_contracts.payment_every_months IS '1532: optional payment period in months (6 or 12). Reminder only; no invoice is created.';
+COMMENT ON COLUMN external_party_contracts.payment_every_months IS '4731: optional payment period in months (6 or 12). Reminder only; no invoice is created.';
 
 -- The payment period is a code of a list (Settings > Registers > Lists), like every other list field of a register.
 INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES
@@ -95,7 +95,7 @@ UPDATE settings SET value = jsonb_set(value, '{delegation_ends}', '{"enabled": f
 CREATE OR REPLACE FUNCTION ren_user_ok(p_user uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  -- door rule (1532): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  -- door rule (4731): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
   IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
     RAISE EXCEPTION 'ren_user_ok: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -106,7 +106,7 @@ END $$;
 CREATE OR REPLACE FUNCTION ren_manager_covers(p_manager uuid, p_person uuid) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  -- door rule (1532): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  -- door rule (4731): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
   IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
     RAISE EXCEPTION 'ren_manager_covers: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -128,7 +128,7 @@ DECLARE
   rec record; u uuid; targets uuid[]; v_title text; v_body text; mgr uuid; module text := public.reg_module('contractors');
   lvl text; cell uuid; holder record; mark text;
 BEGIN
-  -- door rule (1532): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  -- door rule (4731): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
   IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
     RAISE EXCEPTION 'contract_and_end_reminders: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
   END IF;
@@ -275,7 +275,7 @@ END $$;
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('contract_end_reminders_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'expiry.radar', 'entries', jsonb_build_array('contract_payments', 'delegation_ends'), 'enabled', false),
-        'Contract payment schedule and delegation/role end reminders, notices only, off by default (migration 1532, REN-R13 and REN-R14).');
+        'Contract payment schedule and delegation/role end reminders, notices only, off by default (migration 4731, REN-R13 and REN-R14).');
 
 -- Settings door for the two reminder keys (see the header): merges contract_payments and delegation_ends back into expiry.radar after
 -- admin_set_expiry_radar() has saved the registers (that door replaces the whole value and would drop the keys). Same rights and reason as
@@ -284,7 +284,7 @@ CREATE OR REPLACE FUNCTION admin_set_expiry_radar_reminders(p_contract jsonb, p_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE before jsonb;
 BEGIN
-  -- door rule (1532): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
+  -- door rule (4731): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
   IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
     RAISE EXCEPTION 'admin_set_expiry_radar_reminders: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
   END IF;

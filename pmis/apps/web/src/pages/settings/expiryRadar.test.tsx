@@ -102,7 +102,7 @@ describe('expiry radar screen', () => {
     expect(screen.queryByTestId('radar-dup')).toBeNull();
   });
 
-  it('edits the contract-payment and end reminders (1532): off by default, switch, lead times and end toggles save', async () => {
+  it('edits the contract-payment and end reminders (4731): off by default, switch, lead times and end toggles save', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();

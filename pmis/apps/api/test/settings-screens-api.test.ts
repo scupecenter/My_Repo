@@ -243,7 +243,7 @@ describe('expiry radar setting', () => {
     const back = await put(admin, { enabled: true, reason: 'Put the seed back', registers: keep }, etag(again));
     expect(back.status).toBe(200);
   });
-  it('exposes the contract-payment and end reminders (1532): off by default, editable, validated, preserved when omitted', async () => {
+  it('exposes the contract-payment and end reminders (4731): off by default, editable, validated, preserved when omitted', async () => {
     const cur = await admin.api.call('get', '/settings/expiry-radar');
     expect(cur.body.contract_payments).toEqual({ enabled: false, lead_days: [7, 14] });
     expect(cur.body.delegation_ends).toEqual({ enabled: false, lead_days: [7, 14], roles: true, delegations: true, groups: true });

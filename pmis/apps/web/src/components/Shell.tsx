@@ -44,7 +44,7 @@ import { NavGadgets } from './NavGadgets';
 import { useFocusMode } from '@/lib/navGadgets';
 import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
-import { NAV } from './navItems';
+import { isDataHubPath, NAV } from './navItems';
 import { BottomTabBar } from './BottomTabBar';
 import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
@@ -182,7 +182,7 @@ function ShellFrame() {
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
   const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn));
   const pending = notes.data?.unread_count ?? 0;
-  const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
+  const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : isDataHubPath(loc.pathname) ? NAV.find((n) => n.key === 'data_hub') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
   const savePref = (p: { locale?: 'en' | 'ar'; theme?: 'light' | 'dark' }) => {
     qc.setQueryData<typeof me.data>(['me'], (d) => (d ? { ...d, user: { ...d.user, ...p } } : d));

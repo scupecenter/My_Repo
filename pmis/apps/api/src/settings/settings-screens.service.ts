@@ -21,7 +21,7 @@ function split(raw: unknown): { reason: string | null; rest: Record<string, unkn
 }
 
 
-/** One reminder source of the expiry radar setting (migration 1532): a switch and its lead times. */
+/** One reminder source of the expiry radar setting (migration 4731): a switch and its lead times. */
 export interface ReminderSource { enabled: boolean; lead_days: number[] }
 /** The delegation/role/group end reminders: the source plus which end dates are watched. */
 export interface DelegationEnds extends ReminderSource { roles: boolean; delegations: boolean; groups: boolean }
@@ -130,7 +130,7 @@ export class SettingsScreensService {
     return this.one(Prisma.sql`SELECT admin_set_idle_task_alert(${JSON.stringify(rest)}::jsonb, ${reason}::text, ${version}::int) AS j`);
   }
 
-  // ------------------------------------------------------------------ expiry radar (migration 0760; reminder sources 1532)
+  // ------------------------------------------------------------------ expiry radar (migration 0760; reminder sources 4731)
   /** The two reminder keys of expiry.radar as stored (the register door does not carry them). */
   private async reminderKeys(): Promise<{ contract_payments: ReminderSource; delegation_ends: DelegationEnds }> {
     const rows = await this.db.tx.$queryRaw<{ v: Record<string, unknown> | null }[]>(

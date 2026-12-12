@@ -16,7 +16,7 @@ import { OtherReminders } from './OtherReminders';
 type Row = ExpiryRadarInput['registers'][number];
 const MAX_LEADS = 6;
 
-/** One reminder source (1532): its switch and lead times, edited like a register row. */
+/** One reminder source (4731): its switch and lead times, edited like a register row. */
 function ReminderSource({ id, title, hint, value, onChange, errs }: {
   id: string; title: string; hint: string; value: ExpiryRadarContractPayments;
   onChange: (v: ExpiryRadarContractPayments) => void; errs: ReturnType<typeof fieldErrors>;

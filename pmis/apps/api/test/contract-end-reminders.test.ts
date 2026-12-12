@@ -2,13 +2,13 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeUser, superDb } from './helpers';
 
-/** Migration 1532: contract_and_end_reminders(). Off by default; the two keys sit inside expiry.radar and are edited on the Expiry radar
+/** Migration 4731: contract_and_end_reminders(). Off by default; the two keys sit inside expiry.radar and are edited on the Expiry radar
  *  settings screen. The enabled paths notice the right person once per lead step (dedupe in contractor_alerts_sent). Needs a database.
  *  Everything runs in one transaction that is rolled back, so the shared database keeps the seeded off state. */
 let db: PgClient;
 beforeAll(async () => {
   db = await superDb();
-  // Migration 1532 doors contract_and_end_reminders behind a signed context: this suite calls it as the expiry_radar job.
+  // Migration 4731 doors contract_and_end_reminders behind a signed context: this suite calls it as the expiry_radar job.
   await db.query('BEGIN');
   await beginAs(db, null, { via: 'job', jobName: 'expiry_radar' });
 });
@@ -56,7 +56,7 @@ describe('contract_and_end_reminders', () => {
     )).rows[0].id as string;
     const contract = (await db.query(
       `INSERT INTO external_party_contracts (id, party_id, contract_ref, status, origin, source_record_id, payment_every_months, next_payment_date, payment_note)
-       VALUES (gen_random_uuid(), $1, 'PAY-1532', 'active', 'contract', $2, 6, cal_today() + 10, 'Second installment') RETURNING id`,
+       VALUES (gen_random_uuid(), $1, 'PAY-4731', 'active', 'contract', $2, 6, cal_today() + 10, 'Second installment') RETURNING id`,
       [party, record],
     )).rows[0].id as string;
     await setKey('contract_payments', { enabled: true, lead_days: [7, 14] });
@@ -67,7 +67,7 @@ describe('contract_and_end_reminders', () => {
     const mine = await notices(creator.id);
     expect(mine).toHaveLength(1);
     expect(mine[0]).toMatchObject({ channel: 'in_app', link: `/registers/contractors/records/${record}` });
-    expect(mine[0]!.title).toContain('Payment due in 14 days or less: contract PAY-1532');
+    expect(mine[0]!.title).toContain('Payment due in 14 days or less: contract PAY-4731');
     expect(mine[0]!.body).toMatch(/^10 day\(s\) left to the payment date /);
     expect(mine[0]!.body).toContain('Second installment');
     expect(await notices(outsider.id)).toEqual([]);
