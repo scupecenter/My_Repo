@@ -88,6 +88,7 @@ info:
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.8056 (2026-12-02): M1 of the communication program, open internal messaging "Connect" (migration 8056, mirror `db/sql/8056_msg_open.sql`; spec `docs/plans/2026-12-02-msg1-internal-messaging-widen.md`, plan `docs/plans/2026-12-02-m1-connect-chat.md`). Additive and OFF by default: the guarded setting `messaging.features` (Settings > Connect) turns it on. (1) Owner decision D1: with the switch on, any registered user can start a thread with any other registered user (`msg_can_start` widened; with the switch off the direct-manager rule of 0.4.0 is unchanged). `POST /messages/threads` and `POST /messages/threads/{thread_id}/replies` take optional `attachment_ids` and `links` (`MessageLink`: a site, a register or one record, validated and labelled at send). (2) New: `POST /messages/uploads` (one file for a later message; the encrypted store and the virus-scan quarantine of 0.12.4, so a download answers 409 `file_pending_scan` while the rescan runs), `GET /messages/attachments/{attachment_id}/download` (participant only, audited), `PATCH /messages/{message_id}` (the author edits inside `edit_window_minutes`; the replaced text is kept in `message_versions`), `DELETE /messages/{message_id}` (the author, inside `delete_window_minutes`; a tombstone stays), `POST /messages/actions/{message_id}/forward` (copies to the direct thread with another user), `POST /messages/actions/{message_id}/read` and per-message read state (`MessageItem.read_by`, only when `show_read_state`), `GET /messages/search` (comms search over the caller's threads; RLS), `GET /messages/features` (the switch and the windows for the composer) and `GET`/`PUT /settings/messaging-features` (`getMessagingFeatures`/`setMessagingFeatures`: a System Admin or an all-regions delegate of `admin.settings`, a reason, If-Match, step-up, audited `messaging_features_update`; the PUT merges the sent keys). `MessageItem` gains `edited_at`, `deleted`, `forwarded_from`, `attachments`, `links` and `read_by`; `MessageThreadSummary` gains `last_deleted`; `MessageContacts` gains `open`; `NotificationKind` gains `message_received` (in-app only; internal messaging sends no e-mail or SMS). The append-only wall of 0.4.0 becomes a guarded wall: message rows change only through the msg_* doors. No new permission key, role or grant; edit and delete are enforced by ownership and the windows in the database.
+    - 0.15.9414 (2026-12-08): M7, quiet hours and auto-Away on the availability status (migration 9414, mirror `db/sql/9414_presence_dnd_quiet.sql`). Additive, per user, default OFF, no new table, permission key, role or grant. Status dnd (until empty or in the future) acts as quiet hours: no push and no e-mail while it lasts, mandatory kinds (no_holder, security alerts, MFA exemptions, anything the catalogue does not govern) still pass; the notices wait in the in-app list. New `GET /me/presence` (`getMyPresence`, `presence_mine`: status, message, until, auto_away, auto_away_minutes), `PUT /me/presence/settings` (`setMyPresenceSettings`, `presence_prefs_set`: auto-Away on or off, 1 to 240 idle minutes, default 10) and `POST /me/presence/touch` (`touchMyPresence`, `presence_touch`: the activity heartbeat). `PUT /me/presence` now refuses an `until` in the past (422). `PresenceEntry` gains `until` and `auto` (true when Away was set by idle, not chosen). The status shows beside names in the participant picker and in chat.
     - 0.15.2120 (2026-12-02): M3 of the communication program, meetings in Connect (migration 2120, mirror `db/sql/2120_meetings.sql`; plan `docs/plans/2026-12-02-m3-connect-meetings.md`). Additive and OFF by default: the guarded setting `meetings.features` (Settings > Connect > Meetings) turns it on; while off, no meeting can be created or changed. A meeting has a title, a body, an optional site, a start and an end, a join link (`provider` none, zoom, google_meet, teams or other; `join_url` https only) and participants with roles (organizer, required, optional) and an RSVP (pending, yes, no, maybe; `maybe` while `allow_maybe`). New: `GET /meetings` (`listMeetings`: my meetings, upcoming or past, cursor), `POST /meetings` (`createMeeting`, x-db-path `meeting_create`: me plus at least one other active invitee; every invitee is notified `meeting_invite`), `GET /meetings/{meeting_id}` (`getMeeting`), `PATCH /meetings/{meeting_id}` (`updateMeeting`, `meeting_update`: the organizer, If-Match; invitees are re-notified), `POST /meetings/{meeting_id}/cancel` (`cancelMeeting`, `meeting_cancel`), `POST /meetings/{meeting_id}/respond` (`respondMeeting`, `meeting_respond`; the organizer is notified `meeting_rsvp`), `PUT /meetings/{meeting_id}/minutes` (`setMeetingMinutes`, `meeting_minutes_set`: the organizer, or every participant while `minutes_edit` = participants; If-Match), `POST /meetings/{meeting_id}/decisions` (`addMeetingDecision`, `meeting_decision_add`) and `POST /meetings/decisions/{decision_id}/task` (`linkMeetingDecisionTask`, `meeting_decision_link_task`: a decision is linked to an existing task the caller can see, on the same site when the meeting has one; the system has no ad-hoc task creation). Meetings join the personal calendar feed under the existing `meeting` feed switch, gated on the module; `meeting_invite` and `meeting_rsvp` join the mail kind catalogue (nothing is mailed until an admin lists them in `mail.notification_kinds`). The availability status (the M7 picker, shipped here): `user_presence`, `PUT /me/presence` (`setMyPresence`, `presence_set`: available, busy, away or dnd, an optional message and an optional until) and `GET /meetings/presence` (`getPresenceOf`, `presence_of`: any signed-in user reads any user's status for pickers; an expired until reads as available). `GET /meetings/features` (the switches) and `GET`/`PUT /settings/meetings-features` (same door shape as channels: reason, If-Match, step-up, audited `meetings_features_update`; the PUT merges the sent keys). `NotificationKind` gains `meeting_invite` and `meeting_rsvp`. No new permission key, role or grant: any signed-in user creates a meeting while the module is on and the organizer administers their own.
     - 0.15.2121 (2026-12-03): site-level reading of meeting minutes (migration 2121, mirror `db/sql/2121_meeting_site_minutes.sql`; owner decision 2026-12-03). Additive and behind the same `meetings.features` switch. Any caller whose session regions cover a site's region (the same rule the Site page itself uses) reads the meetings of that site and their minutes: `GET /meetings/site/{site_id}/minutes` (`listSiteMinutes`, x-db-path `meeting_site_minutes_list`: the headers of every meeting of the site, `mine` flags the caller's own) and `GET /meetings/{meeting_id}/site-view` (`getSiteMeetingView`, x-db-path `meeting_site_minutes_read`: the header and the minutes of one meeting; no participants or decisions, those stay participant-only). Every site-level read writes one `audit_log` row (`meeting_minutes_site_list` / `meeting_minutes_site_read`) through the doors; the RLS of 0.15.2120 is unchanged (participants and the organizer only for the ordinary reads) and the caller-scoped `GET /meetings` keeps its shape. No new table, permission key or role; EXECUTE on the three new doors goes to the application role, same shape as 0.15.2120.
     - 0.15.2110 (2026-12-02): M2 of the communication program, channels in Connect (migration 2110, mirror `db/sql/2110_msg_channels.sql`; plan `docs/plans/2026-12-02-m2-connect-channels.md`). Additive and OFF by default: the guarded setting `channels.features` (Settings > Connect > Channels) turns it on; while off, no channel can be created or changed and existing channels stay replyable until archived. A channel is a `message_thread` with `kind` = channel (3 to `max_members` members; the same messages, attachments, links, edit/delete, read state and search as a direct thread). New: `POST /messages/channels` (`startMessageChannel`: me plus at least 2 other active users; every member is notified), `POST`/`DELETE /messages/threads/{thread_id}/members[/{user_id}]` (`addChannelMember`/`removeChannelMember`: the creator or a holder of `channels.admin`; with `member_add` = any_member every member may add; a removed or left member loses access at once and the creator cannot be removed), `POST /messages/threads/{thread_id}/leave` (`leaveChannel`), `PATCH /messages/threads/{thread_id}` (`renameChannel`, while `allow_rename`), `POST /messages/threads/{thread_id}/archive` (`archiveChannel`, while `allow_archive`; an archived channel is read only), `PUT /messages/threads/{thread_id}/prefs` (`setThreadPrefs`: mute a thread for me, `message_thread_prefs`, skipped by reply notifications), `GET /messages/channels/features` (the switches) and `GET`/`PUT /settings/channels-features` (same door shape as messaging: reason, If-Match, step-up, audited `channels_features_update`; the PUT merges the sent keys). `MessageThread` gains `kind`, `archived` and `muted`; `MessageThreadSummary` gains `kind`, `archived` and `member_count`; the thread list shows channels once each with the creator as `other`. Membership changes are audited. One new permission key, seeded to System Admin only: `channels.admin` (owner decision 2026-12-02); no role and no other grant.
@@ -4200,6 +4201,19 @@ paths:
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/Unprocessable' }
   /me/presence:
+    get:
+      tags: [meetings]
+      operationId: getMyPresence
+      summary: My availability status and auto-Away setting
+      description: '0.15.9414 (M7). The effective own status (an expired until reads as available) with the auto-Away setting.'
+      x-db-path: presence_mine
+      responses:
+        '200':
+          description: My status.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyPresence' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
     put:
       tags: [meetings]
       operationId: setMyPresence
@@ -4230,6 +4244,39 @@ paths:
       x-db-path: presence_touch
       responses:
         '204': { description: Touched. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+
+  /me/presence/settings:
+    put:
+      tags: [meetings]
+      operationId: setMyPresenceSettings
+      summary: Auto-Away on idle, on or off
+      description: '0.15.9414 (M7). Default off. With it on, a person with no activity heartbeat for `auto_away_minutes` reads as Away (`auto` true) until the next activity.'
+      x-db-path: presence_prefs_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [auto_away]
+              properties:
+                auto_away: { type: boolean }
+                auto_away_minutes: { type: integer, minimum: 1, maximum: 240 }
+      responses:
+        '204': { description: Saved. }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /me/presence/touch:
+    post:
+      tags: [meetings]
+      operationId: touchMyPresence
+      summary: Activity heartbeat
+      description: '0.15.9414 (M7). Restarts the auto-Away clock; the web sends it at most once a minute and only while auto-Away is on.'
+      x-db-path: presence_touch
+      responses:
+        '204': { description: Noted. }
         '401': { $ref: '#/components/responses/Unauthorized' }
 
 # ------------------------------------------------------------------ announcements (0.4.0)
@@ -36463,6 +36510,18 @@ components:
       properties:
         status: { type: string, enum: [available, busy, away, dnd] }
         message: { type: [string, 'null'], maxLength: 140 }
+        until: { type: [string, 'null'], format: date-time }
+        auto: { type: boolean, description: 'True when Away comes from idle (auto-Away), not from the person.' }
+    MyPresence:
+      type: object
+      required: [status, message, until, auto_away, auto_away_minutes]
+      description: '0.15.9414 (M7). My own status and auto-Away setting.'
+      properties:
+        status: { type: string, enum: [available, busy, away, dnd] }
+        message: { type: [string, 'null'], maxLength: 140 }
+        until: { type: [string, 'null'], format: date-time }
+        auto_away: { type: boolean }
+        auto_away_minutes: { type: integer, minimum: 1, maximum: 240 }
     MessageSearchHit:
       type: object
       required: [message_id, thread_id, thread_subject, author, created_at, body, ranges, fuzzy, has_attachment, has_link, has_voice]

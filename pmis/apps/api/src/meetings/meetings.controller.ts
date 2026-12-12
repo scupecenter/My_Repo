@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
-import { MeetingDto, MeetingsService, MeetingSummaryDto, PresenceMap, SiteMeetingSummary, SiteMeetingView } from './meetings.service';
+import { MeetingDto, MeetingsService, MeetingSummaryDto, MyPresenceDto, PresenceMap, SiteMeetingSummary, SiteMeetingView } from './meetings.service';
 
 // M3 (2120): meetings in Connect.
 @Controller()
@@ -98,4 +98,20 @@ export class MeetingsController {
     await this.meetings.touchPresence(auth);
   }
 
+  @Get('me/presence')
+  myPresence(@Auth() auth: AuthContext): Promise<MyPresenceDto> {
+    return this.meetings.myPresence(auth);
+  }
+
+  @Put('me/presence/settings')
+  @HttpCode(204)
+  async setPresencePrefs(@Auth() auth: AuthContext, @Body() body: unknown): Promise<void> {
+    await this.meetings.setPresencePrefs(auth, body);
+  }
+
+  @Post('me/presence/touch')
+  @HttpCode(204)
+  async touchPresence(@Auth() auth: AuthContext): Promise<void> {
+    await this.meetings.touchPresence(auth);
+  }
 }

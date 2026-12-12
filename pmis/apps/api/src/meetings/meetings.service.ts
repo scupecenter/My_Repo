@@ -37,6 +37,10 @@ const presenceSchema = z.object({
   message: z.string().trim().max(140).nullable().optional(),
   until: z.iso.datetime().nullable().optional(),
 }).strict();
+const presencePrefsSchema = z.object({
+  auto_away: z.boolean(),
+  auto_away_minutes: z.number().int().min(1).max(240).optional(),
+}).strict();
 const featuresBody = z.object({
   reason: z.string().trim().min(3).max(500),
   value: z.record(z.string(), z.unknown()),
@@ -56,7 +60,8 @@ export interface MeetingSummaryDto {
   provider: string; has_join: boolean; organizer: UserRef; mine_role: string; mine_rsvp: string;
   counts: { yes: number; no: number; maybe: number; pending: number }; has_minutes: boolean; version: number;
 }
-export type PresenceMap = Record<string, { status: string; message: string | null; last_active_at?: string | null }>;
+export type PresenceMap = Record<string, { status: string; message: string | null; until?: string | null; auto?: boolean; last_active_at?: string | null }>;
+export interface MyPresenceDto { status: string; message: string | null; until: string | null; auto_away: boolean; auto_away_minutes: number }
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
 
@@ -297,5 +302,26 @@ export class MeetingsService {
     if (!ids.length) return {};
     const rows = await this.db.tx.$queryRaw<{ r: PresenceMap }[]>(Prisma.sql`SELECT presence_of(${ids}::uuid[]) AS r`);
     return rows[0]?.r ?? {};
+  }
+
+  /** My own status and the auto-Away setting (M7). */
+  async myPresence(auth: AuthContext): Promise<MyPresenceDto> {
+    const rows = await this.db.tx.$queryRaw<{ r: MyPresenceDto }[]>(Prisma.sql`SELECT presence_mine() AS r`);
+    return rows[0]?.r ?? { status: 'available', message: null, until: null, auto_away: false, auto_away_minutes: 10 };
+  }
+
+  /** Auto-Away on idle: on or off, and after how many minutes (default 10). */
+  async setPresencePrefs(auth: AuthContext, raw: unknown): Promise<void> {
+    const b = parse(presencePrefsSchema, raw);
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT presence_prefs_set(${b.auto_away}::boolean, ${b.auto_away_minutes ?? null}::integer)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** Activity heartbeat: the person is here, so the auto-Away clock restarts. */
+  async touchPresence(auth: AuthContext): Promise<void> {
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT presence_touch()`);
   }
 }

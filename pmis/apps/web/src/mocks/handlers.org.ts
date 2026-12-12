@@ -113,7 +113,9 @@ const presenceOfUser = (id: string) => {
   const expired = p?.until && new Date(p.until).getTime() <= Date.now();
   const held = p && !expired && (p.status === 'busy' || p.status === 'dnd');
   const lastActive = p?.last_active ?? null;
-  const away = !lastActive || Date.now() - new Date(lastActive).getTime() > Math.max(presenceFeaturesState().away_after_minutes * 60_000, presenceFeaturesState().offline_grace_seconds * 1000);
+  const pref = O().presencePrefs[id];
+  const idleAway = pref?.auto_away === true && Date.now() - pref.last_active > pref.auto_away_minutes * 60000;
+  const away = idleAway || !lastActive || Date.now() - new Date(lastActive).getTime() > Math.max(presenceFeaturesState().away_after_minutes * 60_000, presenceFeaturesState().offline_grace_seconds * 1000);
   return {
     status: held ? p.status : away ? 'away' : 'available',
     message: held ? p.message : null,

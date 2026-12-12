@@ -112,6 +112,6 @@ export function initOrg() {
     askMessages: [] as { id: string; thread_id: string; role: 'question' | 'answer'; body: string; citations: { href: string; label: string }[]; created_at: string }[], // 8080
     externalGuests: {} as Record<string, { user_id: string; email: string; display_name: string; left: boolean }[]>, // 8078: channel_id -> guests
     presenceFeaturesUpdated: undefined as { by: string; at: string } | undefined,
-    presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'> };
+    presenceVisibility: {} as Record<string, 'everyone' | 'organization' | 'nobody'>, presencePrefs: {} as Record<string, { auto_away: boolean; auto_away_minutes: number; last_active: number }> };
 }
 export type OrgDb = ReturnType<typeof initOrg>;
