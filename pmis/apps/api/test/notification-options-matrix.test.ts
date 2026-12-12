@@ -71,7 +71,7 @@ describe('the options matrix (migration 9623)', () => {
   it('a stored row with a new channel on does not break the in-app gate or the e-mail decision', async () => {
     const u = await makeUser(db, { status: 'active' });
     await setPolicy({ matrix: [{ type_code: 'task_rejected', channels: { in_app: true, email: true, sms: true, whatsapp: false, telegram: false, web_push: false, webhook: false, chat: false }, cells: [] }] });
-    await db.query(`INSERT INTO notifications (user_id, channel, kind, title) VALUES ($1, 'in_app', 'task_rejected', 'loud')`, [u.id]);
+    await db.query(`SELECT public.notify_one($1, 'task_rejected', 'loud')`, [u.id]);
     const n = (await db.query(`SELECT count(*)::int AS n FROM notifications WHERE user_id = $1 AND kind = 'task_rejected'`, [u.id])).rows[0].n as number;
     expect(n).toBe(1);
     expect((await db.query(`SELECT notif_policy_email('task_rejected') AS e`)).rows[0]).toEqual({ e: true });
