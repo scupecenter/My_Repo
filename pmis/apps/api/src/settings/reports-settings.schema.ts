@@ -30,6 +30,15 @@ export const reportsSettingsPutSchema = z
     mail_language: z.enum(["ar", "en", "recipient"]).optional(),
     scope: scopeSchema.optional(),
     certified_sources: z.array(z.string().min(1).max(80)).max(100).optional(),
+    // ISO-DEEP-E-PROB-01: admin-addable ready-report catalogue entries over the same report_key;
+    // disabled by default until an admin enables each entry.
+    catalogue_entries: z.array(z.object({
+      report_key: z.string().regex(/^[a-z][a-z0-9_]{1,60}$/),
+      label_en: z.string().trim().min(1).max(120),
+      label_ar: z.string().trim().min(1).max(120),
+      source: z.string().regex(/^src_[a-z0-9_]{1,60}$/),
+      enabled: z.boolean().default(false),
+    }).strict()).max(100).optional(),
   })
   .strict();
 
