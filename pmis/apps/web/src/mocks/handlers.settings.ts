@@ -144,6 +144,8 @@ const SV_CATALOGUE: SvItem[] = [
   { group: 'backup', key: 'backup.drive_keep_copies', kind: 'int', min: 1, max: 60, default: 7 },
   { group: 'pmo', key: 'pmo.benefit_review_cadence_months', kind: 'int', min: 1, max: 36, default: 3 },
   { group: 'pmo', key: 'pmo.benefit_plan_required', kind: 'bool', default: false },
+  { group: 'pmo', key: 'pmo.negative_benefits_enabled', kind: 'bool', default: false },
+  { group: 'pmo', key: 'pmo.negative_benefit_mitigation_required', kind: 'bool', default: false },
 ];
 const svState = { version: 0, values: {} as Record<string, unknown> };
 const svOut = (group: string) => {
