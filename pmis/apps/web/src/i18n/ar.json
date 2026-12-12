@@ -4192,6 +4192,7 @@
     "t_test_notification": "إشعار تجريبي",
     "t_level_has_no_holder": "مستوى بلا مسؤول",
     "p_escalation_notice": "تصعيد: {{x}}",
+    "p_quiet_summary": "أثناء غيابك: {{x}} محجوز",
     "p_marketplace": "المتجر: {{x}}",
     "p_sla_escalation": "تصعيد اتفاقية مستوى الخدمة: {{x}}",
     "p_reminder": "تذكير: {{x}}",
