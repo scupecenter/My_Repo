@@ -10,6 +10,7 @@ import { recId, REGISTER_DEFS } from '@/mocks/registersData';
 import { siteIdOf } from '@/mocks/sites';
 import { db, save } from '@/mocks/db';
 import { renderApp, signIn } from '@/test/utils';
+import { ORDER_PICKER_FIELD } from '@/components/RegisterDrawer';
 import { RegisterPage } from './Register';
 import { SettingsRoutes } from './settings/Settings';
 
@@ -170,5 +171,24 @@ describe('Derived values between registers (Settings, 0.15.260)', () => {
     await waitFor(async () => expect((await api.get<{ rules: unknown[] }>('/settings/derive-rules')).rules).toHaveLength(3));
     expect(await errCode(api.put('/settings/derive-rules', { version: 1, body: { reason: 'stale', rules: [] } }))).toBe('412:precondition_failed');
     expect(await errCode(api.put('/settings/derive-rules', { version: 2, body: { reason: 'bad', rules: [{ key: 'x', enabled: true, target_register: 'gecol', output: 'o', source_register: 'gecol', source: 'external_party', link_field: null }] } }))).toBe('422:validation_failed');
+  });
+});
+
+describe('C3-02: the order picker and the advance picker are in the record form of every register that names them', () => {
+  it('the Invoices form shows the order with its contractor, not the plain link list', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, at('invoices'));
+    const u = userEvent.setup();
+    await u.click(await screen.findByTestId('register-new'));
+    await u.type(await screen.findByTestId('reg-site-search'), 'TR101');
+    await u.click(await screen.findByTestId('reg-site-opt-TR101'));
+    expect(await screen.findByTestId('reg-warehouse-order')).toBeInTheDocument();
+    const sel = screen.getByTestId('reg-field-procurement_record_id');
+    await waitFor(() => expect(within(sel).getAllByRole('option').length).toBeGreaterThan(1));
+    expect(screen.queryByTestId('reg-link-select-procurement_record_id')).not.toBeInTheDocument();
+  });
+  it('names the field of each of the seven registers', () => {
+    expect(Object.keys(ORDER_PICKER_FIELD).sort()).toEqual(['car_dispatcher', 'change_control', 'financial_advances', 'invoices', 'issues', 'quality', 'warehouse']);
+    expect(ORDER_PICKER_FIELD.invoices).toBe('procurement_record_id');
   });
 });
