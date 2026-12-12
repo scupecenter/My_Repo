@@ -16,6 +16,7 @@ import { DbService } from '../db/db.service';
 import { applyContext, jobContext, UA_MAX } from '../logs/context';
 import { checkDiscovery, fetchDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
+import { ldapBindTest } from './ldap';
 
 type Json = Record<string, unknown>;
 
@@ -24,7 +25,7 @@ export const SSO_STATE_COOKIE = 'sham_sso_state';
 /** One integration engine: SSO registers in the connector registry (#3862, kind sso, identity-owned);
  *  SCIM provisioning stays the ext-integrations kind scim (ext_enabled/ext_require_enabled), and this
  *  carrier only adds the group side over the same doors — no second SCIM config or token store. */
-export const SSO_CONNECTOR_REGISTRATION = { kind: 'sso', category: 'identity', owner_engine: 'identity', capabilities: ['oidc', 'saml'] } as const;
+export const SSO_CONNECTOR_REGISTRATION = { kind: 'sso', category: 'identity', owner_engine: 'identity', capabilities: ['oidc', 'saml', 'ldap'] } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const tenantId = z.string().trim().max(253);
@@ -54,10 +55,26 @@ const putBody = z.object({
   saml_nameid_format: nameidFormat,
   saml_idp_cert: z.string().min(100).max(8000).optional(),
   clear_saml_cert: z.boolean().optional(),
+  // LDAP (off by default; optional here so older clients keep saving, the stored values are kept when absent)
+  ldap_enabled: z.boolean().optional(),
+  ldap_url: z.string().trim().max(500).optional(),
+  ldap_start_tls: z.boolean().optional(),
+  ldap_bind_dn: z.string().trim().max(500).optional(),
+  ldap_bind_password: z.string().min(1).max(500).optional(),
+  clear_ldap_bind_password: z.boolean().optional(),
+  ldap_base_dn: z.string().trim().max(500).optional(),
+  ldap_user_filter: z.string().trim().max(500).optional(),
+  ldap_username_attribute: z.string().trim().max(100).optional(),
+  ldap_email_attribute: z.string().trim().max(100).optional(),
+  ldap_display_name_attribute: z.string().trim().max(100).optional(),
+  ldap_group_base_dn: z.string().trim().max(500).optional(),
+  ldap_group_filter: z.string().trim().max(500).optional(),
+  ldap_timeout_ms: z.number().int().min(500).max(30000).optional(),
+  ldap_tls_reject_unauthorized: z.boolean().optional(),
   reason,
 }).strict();
 
-const testBody = z.object({ provider: z.enum(['oidc', 'saml', 'scim']) }).strict();
+const testBody = z.object({ provider: z.enum(['oidc', 'saml', 'scim', 'ldap']) }).strict();
 
 export interface SsoStored {
   enabled: boolean;
@@ -75,6 +92,20 @@ export interface SsoStored {
   saml_idp_entity_id: string;
   saml_idp_cert_enc: string | null;
   saml_nameid_format: string;
+  ldap_enabled: boolean;
+  ldap_url: string;
+  ldap_start_tls: boolean;
+  ldap_bind_dn: string;
+  ldap_bind_password_enc: string | null;
+  ldap_base_dn: string;
+  ldap_user_filter: string;
+  ldap_username_attribute: string;
+  ldap_email_attribute: string;
+  ldap_display_name_attribute: string;
+  ldap_group_base_dn: string;
+  ldap_group_filter: string;
+  ldap_timeout_ms: number;
+  ldap_tls_reject_unauthorized: boolean;
 }
 
 export interface SsoSettingsDto extends Record<string, unknown> {
@@ -180,12 +211,14 @@ export class SsoService {
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    const { reason, client_secret, saml_idp_cert, clear_client_secret, clear_saml_cert, ...rest } = b;
+    const { reason, client_secret, saml_idp_cert, clear_client_secret, clear_saml_cert, ldap_bind_password, clear_ldap_bind_password, ...rest } = b;
     const body: Json = { ...rest };
     if (client_secret !== undefined) body.oidc_client_secret_enc = encryptSecret(this.encKey(), 'sso:oidc', Buffer.from(client_secret, 'utf8'));
     if (saml_idp_cert !== undefined) body.saml_idp_cert_enc = encryptSecret(this.encKey(), 'sso:saml', Buffer.from(saml_idp_cert, 'utf8'));
     if (clear_client_secret !== undefined) body.clear_client_secret = clear_client_secret;
     if (clear_saml_cert !== undefined) body.clear_saml_cert = clear_saml_cert;
+    if (ldap_bind_password !== undefined) body.ldap_bind_password_enc = encryptSecret(this.encKey(), 'sso:ldap', Buffer.from(ldap_bind_password, 'utf8'));
+    if (clear_ldap_bind_password !== undefined) body.clear_ldap_bind_password = clear_ldap_bind_password;
     const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT admin_set_sso_settings(${JSON.stringify(body)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
     return { ...(rows[0]?.r ?? {}), redirect_uris: this.redirectUris() };
   }
@@ -199,6 +232,7 @@ export class SsoService {
     return {
       oidc_enabled: on && cfg.oidc_enabled === true,
       saml_enabled: on && cfg.saml_enabled === true,
+      ldap_enabled: on && cfg.ldap_enabled === true,
       saml_available: false,
       oidc_login_url: on && cfg.oidc_enabled === true ? '/api/v1/auth/sso/oidc/login' : null,
     };
@@ -233,6 +267,25 @@ export class SsoService {
         detail: 'SAML sign-in is not available yet (migration 9632 boundary): the settings and the metadata are ready for the Entra app registration, but turning SAML on needs a SAML response-validation library first.'
           + (complete ? ' The IdP settings are complete.' : ' Fill in the IdP SSO URL, entity id and certificate first.'),
       };
+    }
+    if (b.provider === 'ldap') {
+      const cfg = await this.settingsForActor();
+      if (!cfg.enabled || !cfg.ldap_enabled) {
+        return { provider: 'ldap', ok: false, detail: 'LDAP is off. Turn on single sign-on and LDAP in Settings first.' };
+      }
+      if (!cfg.ldap_url || !cfg.ldap_base_dn || !(cfg.ldap_user_filter || '').includes('{username}')) {
+        return { provider: 'ldap', ok: false, detail: 'LDAP is not fully configured: a server address, a base DN and a user filter with {username} are all needed.' };
+      }
+      const password = cfg.ldap_bind_dn ? this.secret(cfg.ldap_bind_password_enc, 'sso:ldap') : null;
+      if (cfg.ldap_bind_dn && !password) {
+        return { provider: 'ldap', ok: false, detail: 'LDAP has a bind DN but no stored bind password. Enter the service account password first.' };
+      }
+      const r = await ldapBindTest({
+        url: cfg.ldap_url, start_tls: cfg.ldap_start_tls !== false, bind_dn: cfg.ldap_bind_dn || '',
+        bind_password: password, timeout_ms: cfg.ldap_timeout_ms || 5000,
+        tls_reject_unauthorized: cfg.ldap_tls_reject_unauthorized !== false,
+      });
+      return { provider: 'ldap', ...r };
     }
     const st = await this.get();
     const scim = (st.scim ?? {}) as { enabled?: boolean; has_token?: boolean };

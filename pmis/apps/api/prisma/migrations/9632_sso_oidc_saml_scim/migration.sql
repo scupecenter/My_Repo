@@ -109,7 +109,13 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'oidc_enabled', false, 'saml_enabled', false, 'jit_provision', false, 'allowed_domains', '[]'::jsonb,
     'oidc_client_id', '', 'oidc_client_secret_enc', NULL, 'oidc_scopes', 'openid profile email',
     'saml_entity_id', '', 'saml_idp_sso_url', '', 'saml_idp_entity_id', '', 'saml_idp_cert_enc', NULL,
-    'saml_nameid_format', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress')
+    'saml_nameid_format', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
+    'ldap_enabled', false, 'ldap_url', '', 'ldap_start_tls', true, 'ldap_bind_dn', '',
+    'ldap_bind_password_enc', NULL, 'ldap_base_dn', '',
+    'ldap_user_filter', '(sAMAccountName={username})', 'ldap_username_attribute', 'sAMAccountName',
+    'ldap_email_attribute', 'mail', 'ldap_display_name_attribute', 'displayName',
+    'ldap_group_base_dn', '', 'ldap_group_filter', '(member={dn})',
+    'ldap_timeout_ms', 5000, 'ldap_tls_reject_unauthorized', true)
     || COALESCE((SELECT value FROM public.settings WHERE key = 'security.m365_sso'), '{}'::jsonb)
 $$;
 
@@ -148,6 +154,20 @@ BEGIN
     'saml_nameid_format', c ->> 'saml_nameid_format',
     'saml_idp_cert_set', c ->> 'saml_idp_cert_enc' IS NOT NULL,
     'saml_available', false,
+    'ldap_enabled', coalesce((c ->> 'ldap_enabled')::boolean, false),
+    'ldap_url', coalesce(c ->> 'ldap_url', ''),
+    'ldap_start_tls', coalesce((c ->> 'ldap_start_tls')::boolean, true),
+    'ldap_bind_dn', coalesce(c ->> 'ldap_bind_dn', ''),
+    'ldap_bind_password_set', c ->> 'ldap_bind_password_enc' IS NOT NULL,
+    'ldap_base_dn', coalesce(c ->> 'ldap_base_dn', ''),
+    'ldap_user_filter', coalesce(c ->> 'ldap_user_filter', '(sAMAccountName={username})'),
+    'ldap_username_attribute', coalesce(c ->> 'ldap_username_attribute', 'sAMAccountName'),
+    'ldap_email_attribute', coalesce(c ->> 'ldap_email_attribute', 'mail'),
+    'ldap_display_name_attribute', coalesce(c ->> 'ldap_display_name_attribute', 'displayName'),
+    'ldap_group_base_dn', coalesce(c ->> 'ldap_group_base_dn', ''),
+    'ldap_group_filter', coalesce(c ->> 'ldap_group_filter', '(member={dn})'),
+    'ldap_timeout_ms', coalesce((c ->> 'ldap_timeout_ms')::int, 5000),
+    'ldap_tls_reject_unauthorized', coalesce((c ->> 'ldap_tls_reject_unauthorized')::boolean, true),
     'callback_paths', jsonb_build_object(
       'oidc', '/api/v1/auth/sso/oidc/callback',
       'saml_acs', '/api/v1/auth/sso/saml/acs',
@@ -197,13 +217,17 @@ BEGIN
    WHERE key NOT IN ('enabled', 'tenant_id', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'allowed_domains',
                      'oidc_client_id', 'oidc_scopes', 'oidc_client_secret_enc', 'clear_client_secret',
                      'saml_entity_id', 'saml_idp_sso_url', 'saml_idp_entity_id', 'saml_nameid_format',
-                     'saml_idp_cert_enc', 'clear_saml_cert');
+                     'saml_idp_cert_enc', 'clear_saml_cert',
+                     'ldap_enabled', 'ldap_url', 'ldap_start_tls', 'ldap_bind_dn', 'ldap_bind_password_enc',
+                     'clear_ldap_bind_password', 'ldap_base_dn', 'ldap_user_filter', 'ldap_username_attribute',
+                     'ldap_email_attribute', 'ldap_display_name_attribute', 'ldap_group_base_dn',
+                     'ldap_group_filter', 'ldap_timeout_ms', 'ldap_tls_reject_unauthorized');
   IF bad IS NOT NULL THEN
     PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad));
   END IF;
   nxt := cur;
   FOR d IN SELECT key FROM jsonb_object_keys(p_body) key LOOP
-    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert') THEN
+    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert', 'ldap_enabled', 'ldap_start_tls', 'clear_ldap_bind_password', 'ldap_tls_reject_unauthorized') THEN
       IF jsonb_typeof(p_body -> d) <> 'boolean' THEN PERFORM public.wfe_err1('/' || d, 'invalid', 'Say yes or no.'); END IF;
       nxt := jsonb_set(nxt, ARRAY[d], p_body -> d);
     END IF;
@@ -287,13 +311,74 @@ BEGIN
     END IF;
     nxt := jsonb_set(nxt, '{saml_idp_cert_enc}', p_body -> 'saml_idp_cert_enc');
   END IF;
+  -- LDAP (off by default): plain text fields, validated here; the bind password is only an envelope.
+  FOR d IN SELECT k FROM (VALUES ('ldap_bind_dn'), ('ldap_base_dn'), ('ldap_group_base_dn')) AS t(k) LOOP
+    IF p_body ? d THEN
+      IF jsonb_typeof(p_body -> d) <> 'string' OR char_length(btrim(p_body ->> d)) > 500 THEN
+        PERFORM public.wfe_err1('/' || d, 'invalid', 'A DN of at most 500 characters (empty clears it).');
+      END IF;
+      nxt := jsonb_set(nxt, ARRAY[d], to_jsonb(btrim(p_body ->> d)));
+    END IF;
+  END LOOP;
+  IF p_body ? 'ldap_url' THEN
+    v_url := btrim(p_body ->> 'ldap_url');
+    IF jsonb_typeof(p_body -> 'ldap_url') <> 'string' OR char_length(v_url) > 500
+       OR (v_url <> '' AND v_url !~ '^ldaps?://[^/@\s]+(:[0-9]{1,5})?/?$') THEN
+      PERFORM public.wfe_err1('/ldap_url', 'invalid', 'An ldap:// or ldaps:// address with a host and optional port, no user name or password in it (empty clears it).');
+    END IF;
+    nxt := jsonb_set(nxt, '{ldap_url}', to_jsonb(v_url));
+  END IF;
+  IF p_body ? 'ldap_user_filter' THEN
+    IF jsonb_typeof(p_body -> 'ldap_user_filter') <> 'string' OR char_length(btrim(p_body ->> 'ldap_user_filter')) > 500
+       OR position('{username}' in (p_body ->> 'ldap_user_filter')) = 0 THEN
+      PERFORM public.wfe_err1('/ldap_user_filter', 'invalid', 'The user search filter contains {username}, for example (sAMAccountName={username}).');
+    END IF;
+    nxt := jsonb_set(nxt, '{ldap_user_filter}', to_jsonb(btrim(p_body ->> 'ldap_user_filter')));
+  END IF;
+  IF p_body ? 'ldap_group_filter' THEN
+    IF jsonb_typeof(p_body -> 'ldap_group_filter') <> 'string' OR char_length(btrim(p_body ->> 'ldap_group_filter')) > 500 THEN
+      PERFORM public.wfe_err1('/ldap_group_filter', 'invalid', 'The group search filter is a text of at most 500 characters.');
+    END IF;
+    nxt := jsonb_set(nxt, '{ldap_group_filter}', to_jsonb(btrim(p_body ->> 'ldap_group_filter')));
+  END IF;
+  FOR d IN SELECT k FROM (VALUES ('ldap_username_attribute'), ('ldap_email_attribute'), ('ldap_display_name_attribute')) AS t(k) LOOP
+    IF p_body ? d THEN
+      IF jsonb_typeof(p_body -> d) <> 'string' OR btrim(p_body ->> d) !~ '^[A-Za-z][A-Za-z0-9-]{0,99}$' THEN
+        PERFORM public.wfe_err1('/' || d, 'invalid', 'An LDAP attribute name, for example mail or displayName.');
+      END IF;
+      nxt := jsonb_set(nxt, ARRAY[d], to_jsonb(btrim(p_body ->> d)));
+    END IF;
+  END LOOP;
+  IF p_body ? 'ldap_timeout_ms' THEN
+    IF jsonb_typeof(p_body -> 'ldap_timeout_ms') <> 'number'
+       OR (p_body ->> 'ldap_timeout_ms')::numeric <> trunc((p_body ->> 'ldap_timeout_ms')::numeric)
+       OR (p_body ->> 'ldap_timeout_ms')::numeric NOT BETWEEN 500 AND 30000 THEN
+      PERFORM public.wfe_err1('/ldap_timeout_ms', 'invalid', 'The LDAP timeout is a whole number of milliseconds from 500 to 30000.');
+    END IF;
+    nxt := jsonb_set(nxt, '{ldap_timeout_ms}', p_body -> 'ldap_timeout_ms');
+  END IF;
+  IF p_body ? 'ldap_bind_password_enc' THEN
+    v_cert := p_body ->> 'ldap_bind_password_enc';
+    IF v_cert IS NOT NULL AND (jsonb_typeof(p_body -> 'ldap_bind_password_enc') <> 'string'
+        OR char_length(v_cert) NOT BETWEEN 1 AND 2000) THEN
+      PERFORM public.wfe_err1('/ldap_bind_password_enc', 'invalid', 'The bind password envelope is a text of at most 2000 characters.');
+    END IF;
+    nxt := jsonb_set(nxt, '{ldap_bind_password_enc}', p_body -> 'ldap_bind_password_enc');
+  END IF;
   -- Secrets: clear removes, a new envelope replaces, an absent key keeps what is stored.
   IF (nxt ->> 'clear_client_secret')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{oidc_client_secret_enc}', 'null'::jsonb); END IF;
   IF (nxt ->> 'clear_saml_cert')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{saml_idp_cert_enc}', 'null'::jsonb); END IF;
-  nxt := nxt - 'clear_client_secret' - 'clear_saml_cert';
+  IF (nxt ->> 'clear_ldap_bind_password')::boolean IS TRUE THEN nxt := jsonb_set(nxt, '{ldap_bind_password_enc}', 'null'::jsonb); END IF;
+  nxt := nxt - 'clear_client_secret' - 'clear_saml_cert' - 'clear_ldap_bind_password';
   -- Enablement guards on the merged settings.
-  IF (nxt ->> 'enabled')::boolean AND NOT ((nxt ->> 'oidc_enabled')::boolean OR (nxt ->> 'saml_enabled')::boolean) THEN
-    PERFORM public.wfe_err1('/enabled', 'invalid', 'Turn on OIDC or SAML before the master switch.');
+  IF (nxt ->> 'enabled')::boolean AND NOT ((nxt ->> 'oidc_enabled')::boolean OR (nxt ->> 'saml_enabled')::boolean OR coalesce((nxt ->> 'ldap_enabled')::boolean, false)) THEN
+    PERFORM public.wfe_err1('/enabled', 'invalid', 'Turn on OIDC, SAML or LDAP before the master switch.');
+  END IF;
+  IF coalesce((nxt ->> 'ldap_enabled')::boolean, false)
+     AND (coalesce(nxt ->> 'ldap_url', '') = '' OR coalesce(nxt ->> 'ldap_base_dn', '') = ''
+          OR position('{username}' in coalesce(nxt ->> 'ldap_user_filter', '')) = 0
+          OR (coalesce(nxt ->> 'ldap_bind_dn', '') <> '' AND nxt ->> 'ldap_bind_password_enc' IS NULL)) THEN
+    PERFORM public.wfe_err1('/ldap_enabled', 'invalid', 'LDAP needs a server address, a base DN and a user filter with {username} first; a bind DN also needs its bind password.');
   END IF;
   IF (nxt ->> 'oidc_enabled')::boolean
      AND ((nxt ->> 'tenant_id') = '' OR (nxt ->> 'oidc_client_id') = '' OR (nxt ->> 'oidc_client_secret_enc') IS NULL) THEN
@@ -315,12 +400,12 @@ BEGIN
    WHERE key = 'security.m365_sso';
   res := public.sso_settings_state();
   PERFORM public.log_audit_write('sso_settings_update', 'setting', 'security.m365_sso',
-    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc')
+    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc')
       || jsonb_build_object('client_secret_set', cur ->> 'oidc_client_secret_enc' IS NOT NULL,
-                            'saml_idp_cert_set', cur ->> 'saml_idp_cert_enc' IS NOT NULL),
-    (nxt - 'oidc_client_secret_enc' - 'saml_idp_cert_enc')
+                            'saml_idp_cert_set', cur ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', cur ->> 'ldap_bind_password_enc' IS NOT NULL),
+    (nxt - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc')
       || jsonb_build_object('client_secret_set', nxt ->> 'oidc_client_secret_enc' IS NOT NULL,
-                            'saml_idp_cert_set', nxt ->> 'saml_idp_cert_enc' IS NOT NULL),
+                            'saml_idp_cert_set', nxt ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', nxt ->> 'ldap_bind_password_enc' IS NOT NULL),
     btrim(p_reason));
   RETURN res;
 END $$;
