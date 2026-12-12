@@ -87,7 +87,8 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'invalid_transition', {
         detail: detail ?? 'This is not possible in the current state.',
         // 0122: the Master file was already applied by another run; a System Admin may re-apply it with direct approval
-        extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id } : undefined,
+        extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id }
+          : extra.reason === 'approval_limit_exceeded' ? { reason: 'approval_limit_exceeded', limit: extra.limit, next_level: extra.next_level ?? null } : undefined,
       });
     case 'legal_hold':
       // 1370: a file or a site under a legal hold cannot be withdrawn, moved or voided until the hold is released

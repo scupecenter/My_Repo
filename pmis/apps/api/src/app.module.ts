@@ -207,6 +207,8 @@ import { DeriveRulesController } from './settings/derive-rules.controller';
 import { DeriveRulesService } from './settings/derive-rules.service';
 import { ReadyNotifyController } from './settings/ready-notify.controller';
 import { ReadyNotifyService } from './settings/ready-notify.service';
+import { ApprovalLimitsController } from './settings/approval-limits.controller';
+import { ApprovalLimitsService } from './settings/approval-limits.service';
 import { MailPolicyController } from './settings/mail-policy.controller';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
@@ -412,6 +414,7 @@ LinkTriggersController,
 GuestAccessController,
       CapacityController,
       LegalHoldController,
+      ApprovalLimitsController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -574,6 +577,7 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
       { provide: APP_FILTER, useClass: ProblemFilter },
+      ApprovalLimitsService,
     ],
   })
   class AppModule {}

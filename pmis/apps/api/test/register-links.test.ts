@@ -271,3 +271,15 @@ describe('site chain links (migration 1081)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('deliverable acceptance link (migration 1772)', () => {
+  it('declares the reverse link of 1087, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1772_deliverables_acceptance_link.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const r = await db.query(`SELECT target_register, same_site, enforce FROM register_links WHERE register_key = 'deliverables' AND field_code = 'acceptance_record_id'`);
+    expect(r.rows).toEqual([{ target_register: 'acceptance_tests', same_site: false, enforce: false }]);
+    await db.query('ROLLBACK');
+  });
+});
