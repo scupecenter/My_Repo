@@ -3,6 +3,7 @@ import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { Query } from "../common/query";
+import { riskThresholdsOf } from "../common/rag";
 import { DbService } from "../db/db.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
 import { SCENARIOS, dashboardParams } from "./dashboard.service";
@@ -164,6 +165,9 @@ export class DashboardExtrasService {
     const where = Prisma.sql`
       ${scope === null ? Prisma.empty : Prisma.sql`AND (r.is_global OR r.region_id = ANY(${scope}::int[]))`}
       ${region ? Prisma.sql`AND (r.is_global OR r.region_id = ${region})` : Prisma.empty}`;
+    // ENG-19 (0.15.4918): the band edges come from the risk_matrix context of the shared thresholds store.
+    const ctx = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
+    const riskTh = riskThresholdsOf(ctx[0]?.j);
     const rows = await this.db.tx.$queryRaw<RiskRow[]>(Prisma.sql`
       SELECT r.data ->> 'risk_id' AS risk_code, r.data ->> 'risk_statement' AS statement,
         (CASE WHEN jsonb_typeof((r.data -> 'probability')) = 'object' THEN CASE WHEN jsonb_typeof(((r.data -> 'probability') -> 'value')) = 'number' THEN (((r.data -> 'probability') -> 'value') #>> '{}')::numeric WHEN jsonb_typeof(((r.data -> 'probability') -> 'value')) = 'string' AND (((r.data -> 'probability') -> 'value') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN (((r.data -> 'probability') -> 'value') #>> '{}')::numeric END ELSE CASE WHEN jsonb_typeof((r.data -> 'probability')) = 'number' THEN ((r.data -> 'probability') #>> '{}')::numeric WHEN jsonb_typeof((r.data -> 'probability')) = 'string' AND ((r.data -> 'probability') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN ((r.data -> 'probability') #>> '{}')::numeric END END)::int AS probability, (CASE WHEN jsonb_typeof((r.data -> 'impact')) = 'object' THEN CASE WHEN jsonb_typeof(((r.data -> 'impact') -> 'value')) = 'number' THEN (((r.data -> 'impact') -> 'value') #>> '{}')::numeric WHEN jsonb_typeof(((r.data -> 'impact') -> 'value')) = 'string' AND (((r.data -> 'impact') -> 'value') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN (((r.data -> 'impact') -> 'value') #>> '{}')::numeric END ELSE CASE WHEN jsonb_typeof((r.data -> 'impact')) = 'number' THEN ((r.data -> 'impact') #>> '{}')::numeric WHEN jsonb_typeof((r.data -> 'impact')) = 'string' AND ((r.data -> 'impact') #>> '{}') ~ '^-?[0-9]+([.][0-9]+)?$' THEN ((r.data -> 'impact') #>> '{}')::numeric END END)::int AS impact,
@@ -173,6 +177,7 @@ export class DashboardExtrasService {
         AND (CASE WHEN lower(coalesce(r.data ->> 'status', '')) ~ '^(closed|resolved|done|cancel)' THEN 'closed' WHEN lower(coalesce(r.data ->> 'status', '')) ~ '^(in.?progress|ongoing|mitigat)' THEN 'in_progress' WHEN lower(coalesce(r.data ->> 'status', '')) IN ('n/a', 'na') THEN 'na' ELSE 'open' END)::text IN ('open', 'in_progress') ${where}`);
     const matrix = buildRiskMatrix(
       rows.map((r) => ({ probability: r.probability, impact: r.impact })),
+      riskTh,
     );
     const scored: {
       risk_code: string;
@@ -188,7 +193,7 @@ export class DashboardExtrasService {
     }[] = [];
     for (const r of rows) {
       const score = riskScore(r.probability, r.impact);
-      const band = score === null ? null : riskBand(score);
+      const band = score === null ? null : riskBand(score, riskTh);
       if (score === null || band === null) continue;
       scored.push({
         risk_code: r.risk_code,

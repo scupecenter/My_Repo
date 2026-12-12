@@ -6,6 +6,7 @@ import { useDashboardWarehouseStock } from "@/api/dashboard";
 import { useRegions } from "@/api/sites";
 import { ApiError } from "@/api/client";
 import { tripoliToday } from "@/lib/today";
+import { RAG_TONE, type RagTone } from "@/lib/rag";
 import { Card, num } from "./dashboardBits";
 
 const PERIODS = [7, 30, 90] as const;
@@ -58,6 +59,18 @@ export function WarehouseStockCard() {
                 {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(q.data.totals[k])}</b>
               </span>
             ))}
+            {/* ENG-19 (0.15.4918): the two warehouse contexts colour the totals while they are on (Settings > RAG thresholds) */}
+            {(["receive_rate", "shortage_pct"] as const).map((k) => {
+              const rag = (q.data.totals[`${k}_rag` as const] ?? null) as RagTone | "null" | null;
+              const v = q.data.totals[k];
+              if (v === undefined || v === null) return null;
+              const tone = rag && rag !== "null" ? RAG_TONE[rag] : "border border-line";
+              return (
+                <span key={k} className={`chip ${tone}`} title={t(`dash.stock.hint_${k}`)} data-testid={`dash-stock-total-${k}`} data-colour={rag && rag !== "null" ? rag : undefined}>
+                  {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(v)}%</b>
+                </span>
+              );
+            })}
           </div>
           <div className="overflow-x-auto" tabIndex={0} role="group" aria-label={t("dash.stock.title")}>
             <table className="w-full text-sm" data-testid="dash-stock-table">

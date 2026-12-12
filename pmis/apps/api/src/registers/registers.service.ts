@@ -8,6 +8,7 @@ import { decodeCursor, decodeTypedCursor, encodeCursor, likePattern, parseLimit 
 import { parseSiteSearch, pastedSearchResult, siteScope, type PastedSearchDto } from '../common/site-search';
 import { mapDbError } from '../common/db-errors';
 import { parseIfMatch } from '../common/etag';
+import { RISK_DEFAULT, riskThresholdsOf, type RiskThresholds } from '../common/rag';
 import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -667,6 +668,10 @@ export class RegistersService {
         }
       }
     }
+    // ENG-19 (0.15.4918): the band edges of the derived risk level come from the risk_matrix context of the shared thresholds store.
+    const riskTh = rows.some((r) => r.register_key === 'risks')
+      ? riskThresholdsOf((await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`))[0]?.j)
+      : RISK_DEFAULT;
     const out: Record<string, unknown>[] = [];
     for (const r of rows) {
       if (!defs.has(r.register_key)) defs.set(r.register_key, await this.definition(r.register_key));
@@ -687,7 +692,7 @@ export class RegistersService {
         state: r.state,
         current_level: r.current_level,
         levels_required: r.n_levels,
-        data: r.register_key === 'risks' ? withRiskScore(r.data) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
+        data: r.register_key === 'risks' ? withRiskScore(r.data, riskTh) : invoiced.has(r.id) ? { ...r.data, invoiced_total: invoiced.get(r.id) } : r.data,
         custom: r.custom,
         return_count: r.return_count,
         last_return_note: r.last_return_note,
@@ -1210,12 +1215,12 @@ export class RegistersService {
   }
 }
 
-/** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. */
-export function withRiskScore(data: Record<string, unknown>): Record<string, unknown> {
+/** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. ENG-19 (0.15.4918): the band edges come from the risk_matrix context of the shared thresholds store. */
+export function withRiskScore(data: Record<string, unknown>, th: RiskThresholds = RISK_DEFAULT): Record<string, unknown> {
   const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
   const score = riskScore(num(data.probability), num(data.impact));
   if (score === null) return data;
-  const band = riskBand(score);
+  const band = riskBand(score, th);
   return { ...data, risk_score: score, ...(band ? { risk_level: band } : {}) };
 }
 

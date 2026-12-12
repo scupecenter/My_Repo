@@ -489,6 +489,18 @@ describe('kpi_threshold alert rules (0348)', () => {
     await fails(kpiRule(`${PREFIX}-kpi-neg`, { params: { kpi: 'sla_breach', op: 'above', value: -1 } }), /\/params\/value/);
   });
 
+  it('refuses alert_rules_kpi_run to a plain user who only sets the plain app.job_name setting (the gate reads the signed context)', async () => {
+    const u = await makeUser(db, { status: 'active' });
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, u.id);
+      await db.query(`SELECT set_config('app.job_name', 'forged_job', true)`);
+      await expect(db.query(`SELECT alert_rules_kpi_run('{"sla_breach": 9}'::jsonb, '2031-03-09'::date)`)).rejects.toMatchObject({ code: '42501' });
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+
   it('fires when the live value crosses the own threshold, fills kpi, value and threshold, links the dashboard, and dedupes per day', async () => {
     await db.query('BEGIN');
     await beginAs(db, adminId);

@@ -19,10 +19,10 @@ describe('Dashboard ops: contractor and supplier scorecard card (0.15.202, item 
     const card = await screen.findByTestId('dash-ops-scorecard', {}, { timeout: 8000 });
     expect(card).toHaveTextContent('Contractor and supplier scorecard');
     expect(screen.getByTestId('dash-scorecard-parties')).toHaveTextContent('12');
-    expect(screen.getByTestId('dash-scorecard-level-ok')).toHaveTextContent('7');
+    expect(screen.getByTestId('dash-scorecard-level-green')).toHaveTextContent('7');
     expect(screen.getByTestId('dash-scorecard-level-amber')).toHaveTextContent('3');
     expect(screen.getByTestId('dash-scorecard-level-red')).toHaveTextContent('1');
-    expect(screen.getByTestId('dash-scorecard-level-insufficient')).toHaveTextContent('1');
+    expect(screen.getByTestId('dash-scorecard-level-none')).toHaveTextContent('1');
     expect(screen.getByTestId('dash-scorecard-on-time')).toHaveTextContent('81.2%');
     expect(screen.getByTestId('dash-scorecard-avg-delay')).toHaveTextContent('6.4');
     expect(screen.getByTestId('dash-scorecard-quality')).toHaveTextContent('4.8%');

@@ -1,21 +1,21 @@
 /**
  * Pure rules of GET /dashboard/extras (contract 0.15.16; F13 of the features build plan, owner decisions 2026-11-15).
  * No database access here, so the bands, the matrix, the decision tags and the gap totals are unit tested on their own.
+ *
+ * ENG-19 (contract 0.15.4918): the band edges and the KPI colour live in the shared engine (apps/api/src/common/rag.ts, the
+ * twin of the SQL rag_colour); the risk bands take the risk_matrix context of the shared thresholds store, the historic
+ * edges as the catalogue default.
  */
+import { RISK_DEFAULT, ragColour, riskBands, type RiskThresholds } from "../common/rag";
 
 export type RiskBand = "low" | "medium" | "high" | "critical";
 
-/** The bands of the 5x5 matrix (owner default of 2026-11-15, a setting for the administrator): score = probability x impact, each 1 to 5. */
+/** The bands of the 5x5 matrix with the catalogue default of the risk_matrix context: score = probability x impact, each 1 to 5. */
 export const RISK_BANDS: readonly {
   band: RiskBand;
   min: number;
   max: number;
-}[] = [
-  { band: "low", min: 1, max: 4 },
-  { band: "medium", min: 5, max: 9 },
-  { band: "high", min: 10, max: 16 },
-  { band: "critical", min: 20, max: 25 },
-];
+}[] = riskBands();
 
 /** The score of a risk, or null when probability or impact is not a whole number from 1 to 5. */
 export function riskScore(probability: number, impact: number): number | null {
@@ -23,9 +23,9 @@ export function riskScore(probability: number, impact: number): number | null {
   return ok(probability) && ok(impact) ? probability * impact : null;
 }
 
-/** The band of a score (1 to 25), or null for a score that no 5x5 cell can give. */
-export function riskBand(score: number): RiskBand | null {
-  const hit = RISK_BANDS.find((b) => score >= b.min && score <= b.max);
+/** The band of a score (1 to 25) under the risk_matrix context (the catalogue default when none is given), or null for a score that no 5x5 cell can give. */
+export function riskBand(score: number, th: RiskThresholds = RISK_DEFAULT): RiskBand | null {
+  const hit = riskBands(th).find((b) => score >= b.min && score <= b.max);
   return hit ? hit.band : null;
 }
 
@@ -40,7 +40,7 @@ export interface RiskPoint {
 }
 
 /** The 25 cells in the order of probability (rows) then impact (columns), with the count of open risks in each, the bands and the risks left out. */
-export function buildRiskMatrix(points: RiskPoint[]): {
+export function buildRiskMatrix(points: RiskPoint[], th: RiskThresholds = RISK_DEFAULT): {
   cells: {
     probability: number;
     impact: number;
@@ -76,12 +76,12 @@ export function buildRiskMatrix(points: RiskPoint[]): {
         probability,
         impact,
         score,
-        band: riskBand(score) as RiskBand,
+        band: riskBand(score, th) as RiskBand,
         count: counts.get(`${probability}:${impact}`) ?? 0,
       });
     }
   }
-  const bands = RISK_BANDS.map((b) => ({
+  const bands = riskBands(th).map((b) => ({
     ...b,
     count: cells
       .filter((c) => c.band === b.band)
@@ -144,7 +144,7 @@ export function aggregateGaps(reports: SiteGapReport[]): {
   };
 }
 
-/** F20: the colour of a KPI against its thresholds. A higher-is-better KPI is green from `green` and amber from `amber`; a lower-is-better KPI is green at or below `green` and amber at or below `amber`. No value gives `none`. */
+/** F20: the colour of a KPI against its thresholds — since ENG-19 (0.15.4918) a delegate of the shared engine (common/rag.ts), same answers. No value gives `none`. */
 export type KpiColour = "green" | "amber" | "red" | "none";
 export function kpiColour(
   value: number | null,
@@ -152,15 +152,7 @@ export function kpiColour(
   amber: number,
   direction: "higher" | "lower",
 ): KpiColour {
-  if (value === null || !Number.isFinite(value)) return "none";
-  if (direction === "higher") {
-    if (value >= green) return "green";
-    if (value >= amber) return "amber";
-    return "red";
-  }
-  if (value <= green) return "green";
-  if (value <= amber) return "amber";
-  return "red";
+  return ragColour(value, green, amber, direction);
 }
 
 /** F20: a share in percent from a count and a base, rounded to one decimal; null when the base is zero. */
