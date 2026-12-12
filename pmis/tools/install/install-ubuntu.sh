@@ -20,6 +20,11 @@ set -euo pipefail
 
 # --update: no questions; every answer comes from the previous run (used by update.sh).
 AUTO=0; [[ ${1-} == --update ]] && AUTO=1
+# --unattended (or GSDN_UNATTENDED=1): first install without questions, for a new server or a CI runner. Every answer comes from the environment
+# variable of the same name as the question's variable (SERVER_NAME, HTTPS_PORT, HTTP_PORT, TLS_MODE, DB_NAME, DB_PORT, DB_APP_PASSWORD, API_PORT,
+# STORAGE_DIR, ADMIN_NAME, ADMIN_EMAIL, ADMIN_EMP, ADMIN_PHONE, ADMIN_PASSWORD); a missing optional answer takes the default. Secrets that are not
+# given are generated (not the admin password, which is required). The firewall is left unchanged. See pmis/tools/install/README.md.
+UNATTENDED=0; { [[ ${1-} == --unattended ]] || [[ ${GSDN_UNATTENDED-} == 1 ]]; } && UNATTENDED=1
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SHAM_DIR="$(cd "$SCRIPT_DIR/../.." && pwd)"
@@ -50,7 +55,12 @@ die()  { printf '\033[1;31mxx %s\033[0m\n' "$*" >&2; exit 1; }
 # ask VAR "Question" [default]
 ask() {
   local __var=$1 __q=$2 __def=${3-} __ans
-  if (( AUTO )); then
+  if (( ${UNATTENDED:-0} )); then
+    __ans=${!__var-}; __ans=${__ans:-$__def}
+    [[ -n $__ans ]] || die "Unattended install: set $__var ($__q)."
+    echo "$__q: $__ans"; printf -v "$__var" '%s' "$__ans"; return
+  fi
+  if (( ${AUTO:-0} )); then
     [[ -n $__def ]] || die "No previous answer for \"$__q\". Run install-ubuntu.sh once without --update."
     echo "$__q: $__def"; printf -v "$__var" '%s' "$__def"; return
   fi
@@ -63,7 +73,8 @@ ask() {
 # ask_opt VAR "Question" [default]: may stay empty
 ask_opt() {
   local __var=$1 __q=$2 __def=${3-} __ans
-  (( AUTO )) && { printf -v "$__var" '%s' "$__def"; return; }
+  if (( ${UNATTENDED:-0} )); then __ans=${!__var-}; printf -v "$__var" '%s' "${__ans:-$__def}"; return; fi
+  (( ${AUTO:-0} )) && { printf -v "$__var" '%s' "$__def"; return; }
   read -rp "$__q${__def:+ [$__def]} (optional): " __ans
   printf -v "$__var" '%s' "${__ans:-$__def}"
 }
@@ -71,7 +82,18 @@ ask_opt() {
 # ask_secret VAR "Question" [allow_generate]: hidden input, asked twice; empty generates a random one when allowed.
 ask_secret() {
   local __var=$1 __q=$2 __gen=${3-1} __a __b
-  (( AUTO )) && die "\"$__q\" needs an answer. Run install-ubuntu.sh once without --update."
+  if (( ${UNATTENDED:-0} )); then
+    __a=${!__var-}
+    if [[ -z $__a ]]; then
+      (( __gen )) || die "Unattended install: set $__var ($__q)."
+      __a=$(openssl rand -base64 24 | tr -d '/+=' | cut -c1-24)
+      echo "$__q: generated and saved in $CONF_DIR/sham.env"
+    else
+      (( ${#__a} >= 12 )) || die "$__var: use at least 12 characters."
+    fi
+    printf -v "$__var" '%s' "$__a"; return
+  fi
+  (( ${AUTO:-0} )) && die "\"$__q\" needs an answer. Run install-ubuntu.sh once without --update."
   if (( __gen )); then read -rsp "$__q (leave empty to generate one): " __a; else read -rsp "$__q: " __a; fi; echo
   if [[ -z $__a ]]; then
     (( __gen )) || die "A value is required."
@@ -85,8 +107,8 @@ ask_secret() {
   printf -v "$__var" '%s' "$__a"
 }
 
-ask_yes() { local a; read -rp "$1 [y/N]: " a; [[ $a =~ ^[Yy] ]]; }
-ask_no()  { (( AUTO )) && return 0; local a; read -rp "$1 [Y/n]: " a; [[ ! $a =~ ^[Nn] ]]; }
+ask_yes() { (( ${UNATTENDED:-0} )) && return 1; local a; read -rp "$1 [y/N]: " a; [[ $a =~ ^[Yy] ]]; }
+ask_no()  { (( ${AUTO:-0} || ${UNATTENDED:-0} )) && return 0; local a; read -rp "$1 [Y/n]: " a; [[ ! $a =~ ^[Nn] ]]; }
 
 is_port() { [[ $1 =~ ^[0-9]+$ ]] && (( $1 >= 1 && $1 <= 65535 )); }
 port_busy() {
@@ -421,7 +443,7 @@ Summary
   First admin:    $( (( NEED_ADMIN )) && echo "$ADMIN_NAME <$ADMIN_EMAIL>" || echo "already exists" )
   Firewall:       $( (( USE_UFW )) && echo "ufw on, SSH port $SSH_PORT" || echo "not changed" )
 EOF
-(( AUTO )) || ask_yes "Start the installation?" || die "Cancelled. Nothing was changed."
+(( AUTO || UNATTENDED )) || ask_yes "Start the installation?" || die "Cancelled. Nothing was changed."
 
 # ---------------------------------------------------------------- packages
 say "Installing base packages"
@@ -460,6 +482,9 @@ NODE_EOF
   apt-get install -y -qq nodejs
 fi
 echo "Node $(node -v), npm $(npm -v)"
+# The service needs an absolute path: a machine (or CI runner) can have Node 22+ outside /usr/bin
+# (nvm, a tool cache, a distribution package elsewhere), and then /usr/bin/node does not exist.
+NODE_BIN=$(command -v node)
 
 if [[ ! -x /usr/lib/postgresql/16/bin/postgres ]]; then
   say "Installing PostgreSQL 16 (PGDG repository)"
@@ -794,7 +819,7 @@ User=$SERVICE_USER
 Group=$SERVICE_USER
 WorkingDirectory=$API_ROOT
 EnvironmentFile=$CONF_DIR/sham.env
-ExecStart=/usr/bin/node $API_ROOT/dist/main.js
+ExecStart=$NODE_BIN $API_ROOT/dist/main.js
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=true
