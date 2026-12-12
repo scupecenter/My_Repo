@@ -108,6 +108,7 @@ export function isBlockedAddress(addr: string): boolean {
   if (is([0x00, 0x64, 0xff, 0x9b, 0, 0, 0, 0, 0, 0, 0, 0])) return isBlockedIpv4(embedded); // NAT64 well-known
   if (is([0x00, 0x64, 0xff, 0x9b, 0x00, 0x01])) return true; // NAT64 local-use
   if ((b[0]! & 0xe0) !== 0x20) return true; // not global unicast: loopback, unique-local, link-local, multicast, reserved, ...
+  if (is([0x20, 0x01]) && b[2]! < 0x02) return true; // IETF special-purpose 2001::/23 (Teredo, PCP/TURN anycast, AMT, AS112, deprecated ORCHID)
   if (is([0x20, 0x01, 0x0d, 0xb8])) return true; // documentation 2001:db8::/32
   if (is([0x20, 0x01, 0x00, 0x00])) return true; // Teredo 2001::/32
   if (is([0x20, 0x01, 0x00, 0x02, 0x00, 0x00])) return true; // benchmarking 2001:2::/48

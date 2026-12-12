@@ -5,6 +5,8 @@ import webpush from 'web-push';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
 import { ProblemException } from '../common/problem';
+import { guardedHttpsAgent, staticHostRefused } from '../integrations/net-guard';
+import { isBlockedAddress } from '../integrations/outbound.service';
 import { parse } from '../common/zod';
 import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
@@ -18,7 +20,7 @@ export const PUSH_BATCH = 50;
 export const PUSH_PAYLOAD = JSON.stringify({ type: 'notification', url: '/inbox' });
 
 const subscribeSchema = z.object({
-  endpoint: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'must be https'),
+  endpoint: z.string().url().max(2048).refine((u) => u.startsWith('https://'), 'must be https').refine((u) => staticHostRefused(u, (a) => !isBlockedAddress(a)) === null, 'must be a public push service'),
   keys: z.object({ p256dh: z.string().min(10).max(200), auth: z.string().min(8).max(100) }).strict(),
   user_agent: z.string().max(300).optional(),
 }).strict();
@@ -47,7 +49,7 @@ export class PushService implements OnApplicationBootstrap, OnModuleDestroy {
     private readonly registers: RegistersService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {
-    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { TTL: 3600, urgency: 'normal', vapidDetails: { subject: config.webPush.subject, publicKey: config.webPush.publicKey, privateKey: config.webPush.privateKey } });
+    this.send = (sub, payload) => webpush.sendNotification(sub, payload, { agent: guardedHttpsAgent((a) => !isBlockedAddress(a)), TTL: 3600, urgency: 'normal', vapidDetails: { subject: config.webPush.subject, publicKey: config.webPush.publicKey, privateKey: config.webPush.privateKey } });
   }
 
   get enabled(): boolean { return this.config.webPush.enabled; }
