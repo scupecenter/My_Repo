@@ -1,5 +1,5 @@
 -- 0921 (FR-1, F1 entity registry): one catalogue of the kinds of record that other records point at (site, company, task, snag, document,
--- warehouse item, register record, user). Today each polymorphic table keeps its own CHECK list of kinds and every screen its own switch;
+-- warehouse item, issue, register record, user). Today each polymorphic table keeps its own CHECK list of kinds and every screen its own switch;
 -- this adds the single place that says, per kind, which table and id column it is, how it is labelled and where it opens.
 -- Additive only: no existing column, policy, grant or permission rule changes.
 --   1. entity_kinds: kind, labels EN/AR, the table and id column, label / state / site / region expressions (alias t), the permission module that
@@ -47,6 +47,7 @@ INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where
   ('snag',           'Snag',             'ملاحظة جودة',     'snags',            'id',        NULL,                'coalesce(t.title, t.id::text)',  't.status::text',    't.site_id::text', 't.region_id', 'quality',     '/sites/{site_id}?snag={id}', true, 40),
   ('document',       'Document',         'مستند',           'document_slots',   'id',        NULL,                '(SELECT dt.name_en FROM document_types dt WHERE dt.id = t.doc_type_id)', 't.status::text', 't.site_id::text', 't.region_id', 'sites', '/sites/{site_id}?doc={id}', true, 50),
   ('warehouse_item', 'Warehouse item',   'صنف مخزن',        'warehouse_items',  'id',        NULL,                't.item_code || '' '' || t.name', NULL,                'NULL::text', 'NULL::int',   'warehouse',   '/warehouse?item={id}', true, 60),
+  ('issue',          'Issue',              'مشكلة',            'register_records', 'entity_id', 't.is_current AND t.register_key = ''issues''', 'coalesce(nullif(t.data ->> ''pending_issue'', ''''), nullif(t.data ->> ''record_code'', ''''), t.entity_id::text)', 't.state', 't.site_id::text', 't.region_id', 'registers', '/registers/issues?record={id}', false, 65),
   ('register_record','Register record',  'سجل في سجل',      'register_records', 'entity_id', 't.is_current',      'coalesce(nullif(t.data ->> ''record_code'', ''''), nullif(t.data ->> ''title'', ''''), t.entity_id::text)', 't.state', 't.site_id::text', 't.region_id', 'registers', '/registers/{register_key}?record={id}', false, 70),
   ('user',           'Person',           'شخص',             'users',            'id',        NULL,                't.display_name',                 NULL,                'NULL::text', 'NULL::int',   'staff',       NULL, false, 80);
 

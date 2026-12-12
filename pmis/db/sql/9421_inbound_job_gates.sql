@@ -7,7 +7,7 @@
 -- sources, keys and request counts with no check (revoked from pmis_app, C3); it now needs the System Admin right, like admin_inbound_overview.
 -- REVOKE EXECUTE is not possible on the receiver doors: the public receiver runs as the application role and calls them.
 
--- Anchor check: the functions below must still be the 4084 definitions this gate was written against (exactly one anchor hit, gate absent).
+-- Anchor check: the receiver doors must still be the 4084 definitions and the overview the 4085 definition this gate was written against (exactly one anchor hit, gate absent).
 DO $$
 DECLARE d text;
 BEGIN
@@ -16,7 +16,7 @@ BEGIN
   d := pg_get_functiondef('public.inbound_reject(uuid,text,text,text)'::regprocedure);
   IF position('left(p_key, 40)' IN d) = 0 OR position('inbound_require_receive' IN d) > 0 THEN RAISE EXCEPTION '9421: inbound_reject is not the expected 4084 definition'; END IF;
   d := pg_get_functiondef('public.inbound_overview_json()'::regprocedure);
-  IF position('daily_cap' IN d) = 0 OR position('calc_require_admin' IN d) > 0 THEN RAISE EXCEPTION '9421: inbound_overview_json is not the expected 4084 definition'; END IF;
+  IF position('daily_cap' IN d) = 0 OR position('pending_proposals' IN d) = 0 OR position('calc_require_admin' IN d) > 0 THEN RAISE EXCEPTION '9421: inbound_overview_json is not the expected 4085 definition'; END IF;
 END $$;
 
 CREATE OR REPLACE FUNCTION inbound_require_receive() RETURNS void
@@ -87,7 +87,8 @@ BEGIN
   RETURN (SELECT jsonb_build_object('sources', coalesce(jsonb_agg(jsonb_build_object(
     'id', s.id, 'code', s.code, 'label', s.label, 'register_key', s.register_key, 'record_type', s.record_type, 'site_id', s.site_id, 'field_map', s.field_map,
     'enabled', s.enabled, 'dry_run', s.dry_run, 'daily_cap', s.daily_cap, 'rate_per_min', s.rate_per_min, 'ip_allowlist', to_jsonb(s.ip_allowlist),
-    'archived', s.archived_at IS NOT NULL, 'rev', s.rev,
+    'archived', s.archived_at IS NOT NULL, 'rev', s.rev, 'mode', s.mode, 'match_field', s.match_field,
+    'pending_proposals', (SELECT count(*) FROM public.inbound_proposals q WHERE q.source_id = s.id AND q.status = 'pending'),
     'keys', (SELECT coalesce(jsonb_agg(jsonb_build_object('key_id', k.key_id, 'status', k.status, 'created_at', k.created_at, 'expires_at', k.expires_at, 'last_used_at', k.last_used_at) ORDER BY k.created_at), '[]'::jsonb)
                FROM public.inbound_keys k WHERE k.source_id = s.id),
     'today', (SELECT jsonb_build_object('accepted', count(*) FILTER (WHERE x.status = 'accepted'), 'dry_run', count(*) FILTER (WHERE x.status = 'dry_run'),
