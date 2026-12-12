@@ -23,7 +23,6 @@ beforeAll(async () => {
 });
 afterAll(async () => {
   await db.query(`DELETE FROM pmo_wiring_checks`);
-  await db.query(`UPDATE pmo_connectors SET state = 'pending', health = 'unknown', error_code = 'unmerged_dependency', error_since = NULL WHERE key = 'erp'`);
   await db.end();
   await app.close();
 });
@@ -42,7 +41,7 @@ describe('pmo integration wiring', () => {
       expect(c.health).toBe('unknown');
       expect(c.error_code).toBe('unmerged_dependency');
     }
-    expect(connectors.find((c) => c.key === 'erp')?.source_pr).toBe(3781);
+    expect(connectors.find((c) => c.key === 'erp')?.source_pr).toBe(3862);
 
     const wiring = (await reader.api.call('get', '/pmo-integration/wiring')).body as {
       modules: { key: string; status: string }[]; links: { key: string; status: string }[]; gaps: number;
@@ -63,9 +62,9 @@ describe('pmo integration wiring', () => {
     expect(errors.errors.find((e) => e.scope === 'connector' && e.key === 'erp')?.code).toBe('unmerged_dependency');
     expect(errors.errors.find((e) => e.scope === 'module' && e.key === 'demand')?.code).toBe('unmerged_dependency');
 
-    // a reader cannot change a connector state; an admin can, with a reason, and it is journaled
-    expect((await reader.api.call('patch', '/pmo-integration/connectors/erp', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'ERP host unreachable.', reason: 'PMO-15 test' })).status).toBe(403);
-    expect((await admin.api.call('patch', '/pmo-integration/connectors/erp', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'ERP host unreachable.', reason: 'PMO-15 test' })).status).toBe(200);
+    // connector state is read-only over #3862: every PATCH is refused, nothing is stored here
+    expect((await reader.api.call('patch', '/pmo-integration/connectors/erp', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'x', reason: 'PMO-15 test' })).status).toBe(400);
+    expect((await admin.api.call('patch', '/pmo-integration/connectors/erp', { state: 'paused', health: 'degraded', error_code: 'connector_down', error_message: 'x', reason: 'PMO-15 test' })).status).toBe(400);
     const after = (await admin.api.call('get', '/pmo-integration/connectors')).body as { key: string; state: string; error_code: string | null }[];
     expect(after.find((c) => c.key === 'erp')).toMatchObject({ state: 'paused', error_code: 'connector_down' });
     expect((await admin.api.call('patch', '/pmo-integration/connectors/erp', { state: 'pending', health: 'unknown', error_code: 'unmerged_dependency', error_message: 'ERP backend PR #3781 is open and unmerged; ERP data is not live yet.', reason: 'PMO-15 test restore' })).status).toBe(200);
@@ -96,31 +95,17 @@ describe('pmo integration wiring', () => {
     }
   });
 
-  it('proves a flow end to end: with the allocation and WBS probe tables present, the link is verified with rows flowing', async () => {
-    const admin = await plainAdmin(app, db);
-    const site = await makeSite(db, 1);
-    // minimal probe tables (the siblings are unmerged): only the columns the probes and the flow query read
-    await db.query(`CREATE TABLE pmo_allocations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), site_id uuid NOT NULL, skill_code text NOT NULL, status text NOT NULL DEFAULT 'requested')`);
-    await db.query(`CREATE TABLE pmo_allocation_simulations (id uuid PRIMARY KEY DEFAULT gen_random_uuid())`);
-    await db.query(`CREATE TABLE pmo_wbs_nodes (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), site_id uuid NOT NULL, skill_code text, removed_at timestamptz)`);
-    await db.query(`CREATE TABLE pmo_wbs_dependencies (id uuid PRIMARY KEY DEFAULT gen_random_uuid())`);
-    await db.query(`CREATE TABLE pmo_schedule_runs (id uuid PRIMARY KEY DEFAULT gen_random_uuid())`);
-    await db.query(`GRANT SELECT ON pmo_allocations, pmo_allocation_simulations, pmo_wbs_nodes, pmo_wbs_dependencies, pmo_schedule_runs TO sham_app`);
-    try {
-      await db.query(`INSERT INTO pmo_allocations (site_id, skill_code, status) VALUES ($1, 'carpentry', 'committed')`, [site.id]);
-      await db.query(`INSERT INTO pmo_wbs_nodes (site_id, skill_code) VALUES ($1, 'carpentry')`, [site.id]);
-      const wiring = (await admin.api.call('get', '/pmo-integration/wiring')).body as {
-        modules: { key: string; status: string }[]; links: { key: string; status: string; flow_proven: boolean; flow_rows: number | null }[];
-      };
-      expect(wiring.modules.find((m) => m.key === 'allocation')?.status).toBe('verified');
-      expect(wiring.modules.find((m) => m.key === 'wbs')?.status).toBe('verified');
-      const link = wiring.links.find((l) => l.key === 'allocation->wbs');
-      expect(link?.status).toBe('verified');
-      expect(link?.flow_proven).toBe(true);
-      expect(link?.flow_rows).toBeGreaterThanOrEqual(1);
-    } finally {
-      await db.query(`DROP TABLE IF EXISTS pmo_allocations, pmo_allocation_simulations, pmo_wbs_nodes, pmo_wbs_dependencies, pmo_schedule_runs`);
-      await db.query(`DELETE FROM sites WHERE id = $1`, [site.id]);
+  it('never creates sibling tables: unmerged ends stay pending with no flow proven', async () => {
+    const reader = await actor(app, db, { level: 'view', grants: G('dashboard', 'view'), regions: [1], modules: null });
+    const wiring = (await reader.api.call('get', '/pmo-integration/wiring')).body as {
+      modules: { key: string; status: string }[]; links: { key: string; status: string; flow_proven: boolean }[];
+    };
+    // allocation/WBS are consumers' probes only; this branch creates no copy of their tables,
+    // so until those carriers merge the link cannot claim verification.
+    const link = wiring.links.find((l) => l.key === 'allocation->wbs');
+    if (wiring.modules.find((m) => m.key === 'allocation')?.status !== 'verified') {
+      expect(link?.status).toBe('pending');
+      expect(link?.flow_proven).toBe(false);
     }
   });
 });

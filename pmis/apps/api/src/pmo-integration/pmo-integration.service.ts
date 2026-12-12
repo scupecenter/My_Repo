@@ -46,7 +46,7 @@ export const PMO_MODULES: ModuleDef[] = [
   { key: 'benefits', title: 'Benefits realization (BRM)', pr: 3864, migration: 9628, probes: [{ fn: 'benefits_realization_rules()' }], note: 'Generic registers (benefits_realization, benefit_reviews) on the 0019 framework: no new table; the row triggers are the probe.' },
   { key: 'contracts', title: 'Contract lifecycle', pr: 3867, migration: 9636, probes: [{ table: 'pmo_contracts' }, { table: 'pmo_contract_events' }], note: 'Contracts are per site; events are the lifecycle journal (expiry, renewal).' },
   { key: 'pmo_type', title: 'PMO type + admin settings', pr: 3865, migration: 9629, probes: [{ fn: 'pmo_type_get()' }, { fn: 'pmo_types_all()' }], note: 'The type is the settings key pmo.type (default controlling); every module reads it, none hard-codes it.' },
-  { key: 'erp_silence', title: 'ERP verification fixes (alert muting)', pr: 3862, migration: 9793, probes: [{ table: 'integration_links' }], note: 'The ERP link table (9569) is the probe; the silence enforcement is migration 9793 on top of it.' },
+  { key: 'erp_silence', title: 'ERP verification fixes (alert muting)', pr: 3862, migration: 9793, probes: [{ table: 'integration_links' }, { fn: 'integration_links_json()' }], note: 'The ERP link table (9569) is the probe; the silence enforcement is migration 9793 on top of it.' },
 ];
 
 export const PMO_LINKS: LinkDef[] = [
@@ -86,10 +86,10 @@ export class PmoIntegrationService {
     return this.call(Prisma.sql`SELECT pmo_connectors_json() AS j`);
   }
 
-  async updateConnector(key: string, body: unknown): Promise<unknown> {
-    const b = parse(updateSchema, body ?? {});
-    return this.call(Prisma.sql`SELECT pmo_connector_update_state(${key}::text, ${b.state}::text, ${b.health}::text,
-      ${b.error_code ?? null}::text, ${b.error_message ?? null}::text, ${b.reason}::text) AS j`);
+  async updateConnector(_key: string, _body: unknown): Promise<unknown> {
+    // Read-only consumer over #3862 (integration_links): connector state is owned there,
+    // never written from PMO wiring. Kept as a door so clients get an explicit refusal.
+    throw problems.badRequest('Connector state is read-only here; it is owned by the ERP integration (#3862).');
   }
 
   async wiring(): Promise<unknown> {

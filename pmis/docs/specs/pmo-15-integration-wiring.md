@@ -121,3 +121,6 @@ Verified from the live file lists of all thirteen siblings (2026-12-11); the ren
 - Contract 0.15.9614: `contracts/openapi.yaml` (5 paths, 7 schemas), `api/schema.d.ts` (hand-updated,
   `gen:api` must confirm in CI), Prisma models `PmoConnector`, `PmoWiringCheck`.
 - Docs: this spec, changelog fragment, relations-map entry, data-reset entry, HANDOVER line.
+
+
+Engine unification (package D): wiring is read-only over #3862 (`integration_links`/`integration_links_json()`). No `pmo_connectors` table/seed/writer exists here; PATCH connector state is refused (400). Tests create no sibling table copies. Merge after #3862 for ERP state to populate.
