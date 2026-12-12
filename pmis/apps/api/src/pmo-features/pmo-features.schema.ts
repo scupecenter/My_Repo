@@ -134,7 +134,7 @@ const monteCarloInputSchema = z
     cost_likely: z.number().min(0),
     cost_high: z.number().min(0),
     correlation_group: z.string().trim().min(1).max(100).optional(),
-    actuals_jsonb: z.record(z.unknown()).optional(),
+    actuals_jsonb: z.record(z.string(), z.unknown()).optional(),
     source: z.enum(["manual", "schedule_risk_3393"]).optional(),
   })
   .strict();
@@ -146,7 +146,7 @@ export const monteCarloRunSchema = z
     iterations: z.number().int().min(100).max(20000).optional(),
     confidence_pct: z.number().int().min(50).max(99).optional(),
     seed: z.number().int().optional(),
-    correlation: z.record(z.unknown()).optional(),
+    correlation: z.record(z.string(), z.unknown()).optional(),
     inputs: z.array(monteCarloInputSchema).min(1),
   })
   .strict();
@@ -474,7 +474,7 @@ export const portalGrantSchema = z
     portfolio_id: uuidSchema,
     user_id: uuidSchema,
     role: z.enum(["executive", "funder"]),
-    scope_jsonb: z.record(z.unknown()).optional(),
+    scope_jsonb: z.record(z.string(), z.unknown()).optional(),
     expires_at: z.string().nullable().optional(),
   })
   .strict();

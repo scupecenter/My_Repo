@@ -3656,7 +3656,7 @@ export const settingsHandlers = [
     const s = PF();
     if (typeof b.version === 'number' && b.version !== s.settings.version) return problem(412, 'precondition_failed', 'The settings changed since you loaded them');
     for (const sec of ['programmes', 'dependencies', 'change_control', 'monte_carlo', 'optimization', 'capacity', 'ai', 'stakeholders', 'audit', 'roadmap', 'lessons', 'benefits', 'comments', 'documents', 'portal'] as const) {
-      if (b[sec]) s.settings[sec] = { ...s.settings[sec], ...(b[sec] as object) };
+      if (b[sec]) (s.settings as unknown as Record<string, object>)[sec] = { ...(s.settings as unknown as Record<string, object>)[sec], ...(b[sec] as object) };
     }
     s.settings.version += 1;
     s.settings.updated_at = new Date().toISOString();
@@ -3670,7 +3670,7 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
     if (!b.portfolio_id || !(b.code ?? '').trim() || !(b.name_en ?? '').trim()) return problem(422, 'validation_failed', 'Portfolio, code and name are required');
     const s = PF();
-    const row = { id: crypto.randomUUID(), portfolio_id: b.portfolio_id, code: b.code.trim(), name_en: b.name_en.trim(), name_ar: b.name_ar ?? null, status: 'draft', project_count: 0, created_at: new Date().toISOString() };
+    const row = { id: crypto.randomUUID(), portfolio_id: b.portfolio_id, code: (b.code ?? '').trim(), name_en: (b.name_en ?? '').trim(), name_ar: b.name_ar ?? null, status: 'draft', project_count: 0, created_at: new Date().toISOString() };
     s.programmes.push(row);
     return HttpResponse.json(row, { status: 201 });
   }),
