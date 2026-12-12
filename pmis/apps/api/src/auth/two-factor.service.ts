@@ -12,7 +12,7 @@ import { SecurityLogService } from '../logs/security-log.service';
 import { parseCookie } from './session.service';
 import {
   base32Encode, decryptSecret, encryptSecret, generateEnrolCode, generateRecoveryCodes, generateSecret, hashEnrolCode, hashRecoveryCode, matchStep,
-  normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, parseEncKey, TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_S,
+  normaliseEnrolCode, normaliseRecoveryCode, otpauthUri, parseEncKey, totpIssuer, TOTP_DIGITS, TOTP_ISSUER, TOTP_PERIOD_S,
 } from './totp';
 
 export type TwoFactorLabel = 'off' | 'pending_enrolment' | 'on';
@@ -186,13 +186,23 @@ export class TwoFactorService {
    * A new secret for the QR code, stored encrypted as the pending secret, but only after the enrolment code matched in the database.
    * The clear secret leaves only in this answer. A wrong or expired code is an outcome (counted toward the lock), not an exception.
    */
+  /** Issuer for otpauth URIs: the ui.product_name display setting (Settings > Identity), sanitized in totp.ts. */
+  async issuer(): Promise<string> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: { name?: string } }[]>`SELECT ui_product_name_public() AS r`;
+      return totpIssuer(rows[0]?.r?.name);
+    } catch {
+      return TOTP_ISSUER;
+    }
+  }
+
   async beginEnrol(userId: string, account: string, pendingToken: string, enrolCode: string): Promise<{ ok: true; secret: string; otpauth_uri: string } | { ok: false; reason: EnrolFailure }> {
     const raw = generateSecret();
     // bound to the pending sign-in that started it: another sign-in cannot replace this QR code for 10 minutes
     const r = await this.db.tx.$queryRaw<{ r: string }[]>`SELECT auth_totp_begin_enrol(${userId}::uuid, ${encryptSecret(this.key, userId, raw)}, ${sha256Hex(pendingToken)}, ${this.enrolHash(userId, enrolCode)}) AS r`;
     if (r[0]?.r !== 'ok') return { ok: false, reason: enrolFailure(r[0]?.r) };
     const secret = base32Encode(raw);
-    return { ok: true, secret, otpauth_uri: otpauthUri(secret, account) };
+    return { ok: true, secret, otpauth_uri: otpauthUri(secret, account, await this.issuer()) };
   }
 
   /**
@@ -230,7 +240,7 @@ export class TwoFactorService {
     const r = await this.db.tx.$queryRaw<{ r: string }[]>`SELECT auth_totp_self_begin_enrol(${userId}::uuid, ${sessionId}::uuid, ${encryptSecret(this.key, userId, raw)}) AS r`;
     if (r[0]?.r !== 'ok') return { ok: false, reason: 'locked' };
     const secret = base32Encode(raw);
-    return { ok: true, secret, otpauth_uri: otpauthUri(secret, account) };
+    return { ok: true, secret, otpauth_uri: otpauthUri(secret, account, await this.issuer()) };
   }
 
   /** Self enrolment, step 2: the first code against this session's pending secret. A wrong code counts toward the lock. */

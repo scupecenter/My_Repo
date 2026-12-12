@@ -80,9 +80,17 @@ export function matchStep(secret: Buffer, code: string, nowMs: number): number |
 
 export const generateSecret = (): Buffer => randomBytes(20);
 
-export function otpauthUri(secretBase32: string, account: string): string {
-  const label = `${encodeURIComponent(TOTP_ISSUER)}:${encodeURIComponent(account)}`;
-  const q = new URLSearchParams({ secret: secretBase32, issuer: TOTP_ISSUER, algorithm: 'SHA1', digits: String(TOTP_DIGITS), period: String(TOTP_PERIOD_S) });
+/** The issuer shown in authenticator apps: the ui.product_name display setting, sanitized; never a retired name. */
+export function totpIssuer(productName?: string | null): string {
+  const clean = (productName ?? '').replace(/[\u0000-\u001f\u007f:]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 60).trim();
+  if (!clean || /\b(gsdn|gecol|hlc|al[- ]?jeel)\b/i.test(clean)) return TOTP_ISSUER;
+  return clean;
+}
+
+export function otpauthUri(secretBase32: string, account: string, issuer: string = TOTP_ISSUER): string {
+  const iss = totpIssuer(issuer);
+  const label = `${encodeURIComponent(iss)}:${encodeURIComponent(account)}`;
+  const q = new URLSearchParams({ secret: secretBase32, issuer: iss, algorithm: 'SHA1', digits: String(TOTP_DIGITS), period: String(TOTP_PERIOD_S) });
   return `otpauth://totp/${label}?${q.toString().replace(/\+/g, '%20')}`;
 }
 
