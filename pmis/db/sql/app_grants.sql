@@ -138,6 +138,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON document_texts FROM sham_app, pmis_ap
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON push_subscriptions FROM sham_app, pmis_app;  -- 0256: browsers are written only through the push_* functions
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON notification_user_prefs, notification_decisions FROM sham_app, pmis_app;  -- 0583: personal notification choices and decisions only through the notif_my_* functions (owner sham_definer)
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON entity_kinds, link_types, record_links FROM sham_app, pmis_app;  -- 0921-0922: catalogues and the derived link mirror are written only by their doors (owner pmis_definer) and the reset; the app role only reads them
 REVOKE ALL ON rate_limit_events FROM sham_app, pmis_app;  -- 1380 (S-4): the rate-limit windows only through rl_hit, rl_fail_state, rl_fail_add, rl_reset and rl_sweep (owner sham_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON wh_gate_log FROM sham_app, pmis_app;  -- 0851: the gate log is written only through wh_gate_log_add (owner sham_definer, audited)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_link_fills FROM sham_app, pmis_app;  -- 0772: the link fill rules are written only through admin_save_register_link_fills (version, reason, audit; owner sham_definer)
