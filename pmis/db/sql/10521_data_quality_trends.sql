@@ -251,20 +251,22 @@ BEGIN
                       AND s.snapshot_date BETWEEN f AND t), '[]'::jsonb);
 END $$;
 
--- The reviewer notice for a threshold breach: System Admins, in-app, with a link to the board.
+-- The reviewer notice for a threshold breach: System Admins through the notifications engine
+-- (notify_emit, kind data_quality_threshold, dedupe by title) — never a raw notifications insert.
+-- One DQ engine: checks/snapshots/alerts live here; anomaly detection (#3987) reads these snapshots.
 CREATE OR REPLACE FUNCTION data_quality_notify_reviewers(p_check text, p_count int, p_threshold numeric, p_severity text, p_scope text DEFAULT 'general') RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE n integer;
+DECLARE recips uuid[]; n integer;
 BEGIN
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-  SELECT DISTINCT gm.user_id, 'in_app'::"NotifyChannel", 'system',
+  SELECT coalesce(array_agg(DISTINCT gm.user_id), '{}'::uuid[]) INTO recips
+    FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
+    JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' AND x.deleted_at IS NULL;
+  IF coalesce(array_length(recips, 1), 0) = 0 THEN RETURN 0; END IF;
+  n := public.notify_emit(recips, 'data_quality_threshold',
     left('Data quality: ' || p_check || ' reached ' || greatest(coalesce(p_count, 0), 0) || ' (threshold ' || p_threshold || ')', 200),
     left('The ' || p_check || ' check is ' || p_severity || ' at ' || greatest(coalesce(p_count, 0), 0) || ' against a threshold of ' || p_threshold
          || ' (' || p_scope || ' scope). See the Data quality board.', 500),
-    '/admin/settings/data/quality', 'admin.settings'
-  FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
-  JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' AND x.deleted_at IS NULL;
-  GET DIAGNOSTICS n = ROW_COUNT;
+    '/admin/settings/data/quality', NULL, NULL, 'admin.settings', 'title', NULL);
   RETURN coalesce(n, 0);
 END $$;
 
