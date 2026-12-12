@@ -126,7 +126,7 @@ export class ClientSetupOnboardingService {
     return { ...j, updated_by: await this.who(j.updated_by) };
   }
 
-  private async settings(key: 'client_setup.migration_import' | 'client_setup.commercial_checklist'): Promise<SettingsJson> {
+  private async settings(key: 'client.migration_import' | 'client.commercial_checklist'): Promise<SettingsJson> {
     const r = await this.db.tx.$queryRaw<{ j: SettingsJson }[]>(Prisma.sql`SELECT client_setup_settings_json(${key}::text) AS j`);
     return r[0]!.j;
   }
@@ -147,7 +147,7 @@ export class ClientSetupOnboardingService {
   /** GET /settings/client-setup/migration-import */
   async getMigration() {
     await this.access.requireAdmin('settings', 'view');
-    return this.settingsDto(await this.settings('client_setup.migration_import'));
+    return this.settingsDto(await this.settings('client.migration_import'));
   }
 
   /** PUT /settings/client-setup/migration-import */
@@ -177,7 +177,7 @@ export class ClientSetupOnboardingService {
         errors: [{ path: '/content_text', code: 'required', message: 'Send exactly one of content_text and content_base64.' }],
       });
     }
-    const cfg = await this.settings('client_setup.migration_import');
+    const cfg = await this.settings('client.migration_import');
     const maxBytes = Number(cfg['max_file_mb'] ?? 10) * 1024 * 1024;
     let buf: Buffer;
     if (b.content_base64 !== undefined) {
@@ -278,7 +278,7 @@ export class ClientSetupOnboardingService {
   /** GET /settings/client-setup/commercial-checklist */
   async getChecklist() {
     await this.access.requireAdmin('settings', 'view');
-    return this.settingsDto(await this.settings('client_setup.commercial_checklist'));
+    return this.settingsDto(await this.settings('client.commercial_checklist'));
   }
 
   /** PUT /settings/client-setup/commercial-checklist */

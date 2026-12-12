@@ -8765,7 +8765,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Client Setup migration/import settings (client_setup.migration_import)
+         * Client Setup migration/import settings (client.migration_import)
          * @description 0.15.10870 (migration 10870). Settings > Client Setup (إعداد العميل) > Migration/import, the one section for client installation topics. Off by default: nothing imports until an admin enables it. Admin settings view; `can_edit` for a System Admin or an all-regions delegate of `settings` edit.
          */
         get: operations["getClientSetupMigrationImport"];
@@ -8834,7 +8834,7 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Client Setup commercial checklist settings (client_setup.commercial_checklist)
+         * Client Setup commercial checklist settings (client.commercial_checklist)
          * @description 0.15.10870 (migration 10870). Settings > Client Setup (إعداد العميل) > Commercial checklist. Off by default.
          */
         get: operations["getClientSetupChecklistSettings"];
@@ -28298,7 +28298,7 @@ export interface components {
             reason: string;
         };
         /** @description 0.14.6. The setting `imports.async_rows`: above this number of rows a send or a decision of a batch runs in the background. */
-/** @description 0.15.10870. The setting `client_setup.migration_import` (Settings > Client Setup > Migration/import), off by default. */
+/** @description 0.15.10870. The setting `client.migration_import` (Settings > Client Setup > Migration/import), off by default. */
         ClientSetupMigrationImportSettings: {
             enabled: boolean;
             allowed_entities: ("sites" | "users" | "companies" | "document_types")[];
@@ -28418,7 +28418,7 @@ export interface components {
             items: components["schemas"]["ClientSetupImportRun"][];
             total: number;
         };
-/** @description 0.15.10870. The setting `client_setup.commercial_checklist` (Settings > Client Setup > Commercial checklist), off by default. */
+/** @description 0.15.10870. The setting `client.commercial_checklist` (Settings > Client Setup > Commercial checklist), off by default. */
         ClientSetupChecklistSettings: {
             enabled: boolean;
             require_owner: boolean;

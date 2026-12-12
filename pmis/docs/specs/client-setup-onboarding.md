@@ -9,7 +9,7 @@ same tab as their own sections, so an admin finds every client-installation topi
 one place. The internal identifier of the installation is never shown or changed here.
 
 ## Migration/import (off by default)
-Setting `client_setup.migration_import`, changed only through its settings door
+Setting `client.migration_import`, changed only through its settings door
 (reason, If-Match, audited): `enabled` (false), `allowed_entities`, `max_rows`,
 `max_file_mb`, `duplicate_policy` (`skip`/`update`/`fail`), `allow_update_existing`,
 `require_reason`, `allow_undo`, `default_region_code`, `notify_on_complete`.
@@ -35,7 +35,7 @@ workflow version. Register data keeps using the existing template import; this s
 links to it instead of duplicating it.
 
 ## Commercial checklist (off by default)
-Setting `client_setup.commercial_checklist`: `enabled` (false), `require_owner`,
+Setting `client.commercial_checklist`: `enabled` (false), `require_owner`,
 `require_evidence`, `notify_overdue`, `overdue_grace_days`, `allow_custom_steps`.
 
 Seeded steps from sale to operation: installation, branding, trial, users,

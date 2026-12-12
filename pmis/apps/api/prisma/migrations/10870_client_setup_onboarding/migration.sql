@@ -21,10 +21,10 @@
 -- at most once per person, step and due date per day. Both off by default.
 
 INSERT INTO settings (key, value, description, updated_at)
-VALUES ('client_setup.migration_import',
+VALUES ('client.migration_import',
         '{"enabled": false, "allowed_entities": ["sites", "users", "companies", "document_types"], "max_rows": 5000, "max_file_mb": 10, "duplicate_policy": "skip", "allow_update_existing": false, "require_reason": true, "allow_undo": true, "default_region_code": null, "notify_on_complete": false}'::jsonb,
         '10870: Client Setup migration/import of starting data (sites, users, companies, document types) from CSV, TSV, JSON or XLSX. Off by default.', now()),
-       ('client_setup.commercial_checklist',
+       ('client.commercial_checklist',
         '{"enabled": false, "require_owner": false, "require_evidence": false, "notify_overdue": false, "overdue_grace_days": 0, "allow_custom_steps": true}'::jsonb,
         '10870: Client Setup commercial checklist from sale to operation (status, owner, due date, evidence). Off by default.', now())
 ON CONFLICT (key) DO NOTHING;
@@ -109,7 +109,7 @@ CREATE OR REPLACE FUNCTION client_setup_mig_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
-  SELECT value INTO v FROM public.settings WHERE key = 'client_setup.migration_import';
+  SELECT value INTO v FROM public.settings WHERE key = 'client.migration_import';
   RETURN '{"enabled": false, "allowed_entities": ["sites", "users", "companies", "document_types"], "max_rows": 5000, "max_file_mb": 10, "duplicate_policy": "skip", "allow_update_existing": false, "require_reason": true, "allow_undo": true, "default_region_code": null, "notify_on_complete": false}'::jsonb
          || coalesce(v, '{}'::jsonb);
 END $$;
@@ -118,7 +118,7 @@ CREATE OR REPLACE FUNCTION client_setup_chk_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE v jsonb;
 BEGIN
-  SELECT value INTO v FROM public.settings WHERE key = 'client_setup.commercial_checklist';
+  SELECT value INTO v FROM public.settings WHERE key = 'client.commercial_checklist';
   RETURN '{"enabled": false, "require_owner": false, "require_evidence": false, "notify_overdue": false, "overdue_grace_days": 0, "allow_custom_steps": true}'::jsonb
          || coalesce(v, '{}'::jsonb);
 END $$;
@@ -129,7 +129,7 @@ DECLARE s public.settings%ROWTYPE; cfg jsonb;
 BEGIN
   PERFORM public.calc_require_admin('settings', false);
   SELECT * INTO s FROM public.settings WHERE key = p_key;
-  cfg := CASE WHEN p_key = 'client_setup.migration_import' THEN public.client_setup_mig_cfg() ELSE public.client_setup_chk_cfg() END;
+  cfg := CASE WHEN p_key = 'client.migration_import' THEN public.client_setup_mig_cfg() ELSE public.client_setup_chk_cfg() END;
   RETURN cfg || jsonb_build_object('updated_at', s.updated_at, 'updated_by', s.updated_by,
     'version', public.settings_etag(p_key),
     'can_edit', (public.app_actor_is_admin('settings', 'edit') AND public.app_actor_region_filter('settings', 'edit') IS NULL));
@@ -176,15 +176,15 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/default_region_code', 'unknown_region', 'This region does not exist.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('client_setup.migration_import', public.client_setup_mig_cfg(), '10870: Client Setup migration/import.', now())
+  VALUES ('client.migration_import', public.client_setup_mig_cfg(), '10870: Client Setup migration/import.', now())
   ON CONFLICT (key) DO NOTHING;
-  PERFORM 1 FROM public.settings WHERE key = 'client_setup.migration_import' FOR UPDATE;
-  cur := public.client_setup_settings_json('client_setup.migration_import');
+  PERFORM 1 FROM public.settings WHERE key = 'client.migration_import' FOR UPDATE;
+  cur := public.client_setup_settings_json('client.migration_import');
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
   UPDATE public.settings SET value = p_value || jsonb_build_object('default_region_code', nullif(btrim(coalesce(p_value ->> 'default_region_code', '')), '')),
-    updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'client_setup.migration_import';
-  res := public.client_setup_settings_json('client_setup.migration_import');
-  PERFORM public.log_audit_write('client_setup_migration_settings_update', 'setting', 'client_setup.migration_import', cur, res, btrim(p_reason));
+    updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'client.migration_import';
+  res := public.client_setup_settings_json('client.migration_import');
+  PERFORM public.log_audit_write('client_setup_migration_settings_update', 'setting', 'client.migration_import', cur, res, btrim(p_reason));
   RETURN res;
 END $$;
 
@@ -208,15 +208,15 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/overdue_grace_days', 'invalid', 'Between 0 and 365.')));
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('client_setup.commercial_checklist', public.client_setup_chk_cfg(), '10870: Client Setup commercial checklist.', now())
+  VALUES ('client.commercial_checklist', public.client_setup_chk_cfg(), '10870: Client Setup commercial checklist.', now())
   ON CONFLICT (key) DO NOTHING;
-  PERFORM 1 FROM public.settings WHERE key = 'client_setup.commercial_checklist' FOR UPDATE;
-  cur := public.client_setup_settings_json('client_setup.commercial_checklist');
+  PERFORM 1 FROM public.settings WHERE key = 'client.commercial_checklist' FOR UPDATE;
+  cur := public.client_setup_settings_json('client.commercial_checklist');
   IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::integer THEN PERFORM public.wf_err('precondition_failed'); END IF;
   UPDATE public.settings SET value = p_value, updated_by = public.app_actor(), updated_at = clock_timestamp()
-  WHERE key = 'client_setup.commercial_checklist';
-  res := public.client_setup_settings_json('client_setup.commercial_checklist');
-  PERFORM public.log_audit_write('client_setup_checklist_settings_update', 'setting', 'client_setup.commercial_checklist', cur, res, btrim(p_reason));
+  WHERE key = 'client.commercial_checklist';
+  res := public.client_setup_settings_json('client.commercial_checklist');
+  PERFORM public.log_audit_write('client_setup_checklist_settings_update', 'setting', 'client.commercial_checklist', cur, res, btrim(p_reason));
   RETURN res;
 END $$;
 
@@ -224,20 +224,20 @@ DROP TRIGGER IF EXISTS b_settings_client_setup_mig ON settings;
 DROP TRIGGER IF EXISTS b_settings_client_setup_mig_update ON settings;
 DROP TRIGGER IF EXISTS b_settings_client_setup_mig_delete ON settings;
 CREATE TRIGGER b_settings_client_setup_mig BEFORE INSERT ON settings FOR EACH ROW
-  WHEN (NEW.key = 'client_setup.migration_import') EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (NEW.key = 'client.migration_import') EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_client_setup_mig_update BEFORE UPDATE ON settings FOR EACH ROW
-  WHEN (OLD.key = 'client_setup.migration_import' OR NEW.key = 'client_setup.migration_import') EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (OLD.key = 'client.migration_import' OR NEW.key = 'client.migration_import') EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_client_setup_mig_delete BEFORE DELETE ON settings FOR EACH ROW
-  WHEN (OLD.key = 'client_setup.migration_import') EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (OLD.key = 'client.migration_import') EXECUTE FUNCTION settings_guarded_keys();
 DROP TRIGGER IF EXISTS b_settings_client_setup_chk ON settings;
 DROP TRIGGER IF EXISTS b_settings_client_setup_chk_update ON settings;
 DROP TRIGGER IF EXISTS b_settings_client_setup_chk_delete ON settings;
 CREATE TRIGGER b_settings_client_setup_chk BEFORE INSERT ON settings FOR EACH ROW
-  WHEN (NEW.key = 'client_setup.commercial_checklist') EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (NEW.key = 'client.commercial_checklist') EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_client_setup_chk_update BEFORE UPDATE ON settings FOR EACH ROW
-  WHEN (OLD.key = 'client_setup.commercial_checklist' OR NEW.key = 'client_setup.commercial_checklist') EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (OLD.key = 'client.commercial_checklist' OR NEW.key = 'client.commercial_checklist') EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_client_setup_chk_delete BEFORE DELETE ON settings FOR EACH ROW
-  WHEN (OLD.key = 'client_setup.commercial_checklist') EXECUTE FUNCTION settings_guarded_keys();
+  WHEN (OLD.key = 'client.commercial_checklist') EXECUTE FUNCTION settings_guarded_keys();
 
 -- ---------------------------------------------------------------- entities
 

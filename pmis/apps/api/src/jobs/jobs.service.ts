@@ -425,7 +425,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     return n;
   }
 
-  /** 10870: overdue commercial checklist steps tell their owner (or the System Admins when unowned); the setting client_setup.commercial_checklist gates it in the database, off by default. */
+  /** 10870: overdue commercial checklist steps tell their owner (or the System Admins when unowned); the setting client.commercial_checklist gates it in the database, off by default. */
   private async checklistOverdue(): Promise<number> {
     if (!(await this.jobEnabled('client_setup_overdue'))) return 0;
     const n = await this.runs.run('client_setup_overdue', async (tx) => Number((await tx.$queryRaw<{ n: number }[]>`SELECT client_setup_checklist_overdue_notify() AS n`)[0]?.n ?? 0));

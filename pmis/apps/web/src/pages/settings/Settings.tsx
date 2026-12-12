@@ -141,7 +141,7 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 
 /** The tabs of Administration > Settings (F19, and the dashboard tab of F20). Tabs with sections show a sub-navigation inside the tab. */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
-  // Client Setup comes first, so setting up a new client is easy to find; the branding and trial sections join this same tab
+  // Client Setup comes first, so setting up a new client is easy to find; one tab, four sections in order: branding, trial (Client Setup branding/trial carrier), then import and checklist here; settings keys are unified under client.* (client.branding, client.trial, client.migration_import, client.commercial_checklist)
   { key: 'client-setup', sections: [{ key: 'import', adminOnly: true }, { key: 'checklist', adminOnly: true }] },
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
