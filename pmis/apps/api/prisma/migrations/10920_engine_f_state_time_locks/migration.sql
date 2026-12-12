@@ -96,10 +96,10 @@ LANGUAGE sql IMMUTABLE SET search_path = pg_catalog, public AS $$
     jsonb_build_object('key', 'email_change',       'table', 'email_change_requests',   'state_col', 'status',          'kind', 'single', 'name_en', 'Email change requests',     'name_ar', 'طلبات تغيير البريد'),
     jsonb_build_object('key', 'phone_change',       'table', 'phone_change_requests',   'state_col', 'status',          'kind', 'single', 'name_en', 'Phone change requests',     'name_ar', 'طلبات تغيير الهاتف'),
     jsonb_build_object('key', 'pmo_stage_gate',     'table', 'pmo_stage_gate_decisions', 'state_col', 'decision',       'kind', 'level',  'name_en', 'PMO stage gates',          'name_ar', 'بوابات المراحل'),
-    jsonb_build_object('key', 'funding',            'table', 'pmo_funding_decisions',    'state_col', 'decision',       'kind', 'single', 'name_en', 'Funding decisions',        'name_ar', 'قرارات التمويل'),
+    jsonb_build_object('key', 'funding',            'table', 'pmo_demands',              'state_col', 'status',       'kind', 'single', 'name_en', 'Funding decisions',        'name_ar', 'قرارات التمويل'),
     jsonb_build_object('key', 'contract_amendment', 'table', 'pmo_contract_amendments',  'state_col', 'status',         'kind', 'level',  'name_en', 'Contract amendments',      'name_ar', 'تعديلات العقود'),
     jsonb_build_object('key', 'allocation',         'table', 'pmo_allocations',          'state_col', 'status',         'kind', 'single', 'name_en', 'Allocation commit',        'name_ar', 'اعتماد التخصيص'),
-    jsonb_build_object('key', 'storage_driver',     'table', 'storage_driver_requests',  'state_col', 'status',         'kind', 'single', 'name_en', 'Storage driver requests',  'name_ar', 'طلبات مشغّل التخزين'),
+    jsonb_build_object('key', 'storage_driver',     'table', 'storage_driver_change_requests', 'state_col', 'status',         'kind', 'single', 'name_en', 'Storage driver requests',  'name_ar', 'طلبات مشغّل التخزين'),
     jsonb_build_object('key', 'change_control',     'table', 'pmo_change_decisions',     'state_col', 'decision',       'kind', 'level',  'name_en', 'Change control (CCB)',     'name_ar', 'ضبط التغيير'),
     jsonb_build_object('key', 'admin_override',     'table', 'admin_overrides',         'state_col', 'kind',            'kind', 'bypass', 'name_en', 'Direct and historical approval', 'name_ar', 'الاعتماد المباشر والتاريخي')
   )
