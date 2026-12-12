@@ -268,13 +268,22 @@ export class PmoFoundationService {
     return { ...pmo, strip };
   }
 
+  /**
+   * The canonical pmo_settings_json() returns the union PMO document; this endpoint
+   * serves only the pmo.settings sections, with version as its ETag version.
+   */
+  private pmoSettingsView(j: Record<string, unknown>): Record<string, unknown> {
+    const { version, export: exp, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, updated_at, updated_by } = j;
+    return { version, export: exp, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, updated_at, updated_by };
+  }
+
   /** GET /settings/pmo */
   async settings(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
-    return this.one<Record<string, unknown>>(
+    return this.pmoSettingsView(await this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_settings_json() AS j`,
-    );
+    ));
   }
 
   /** PUT /settings/pmo */
@@ -283,10 +292,10 @@ export class PmoFoundationService {
     const version = parseIfMatch(ifMatch);
     const b = parse(pmoSettingsPutSchema, raw);
     const { reason, ...config } = b;
-    return this.one<Record<string, unknown>>(
+    return this.pmoSettingsView(await this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT admin_save_pmo_settings(${JSON.stringify(config)}::jsonb, ${reason}::text, ${version}::int) AS j`,
-    );
+    ));
   }
 
   /** POST /pmo/portfolios */
