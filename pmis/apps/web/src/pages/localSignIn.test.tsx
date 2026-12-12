@@ -443,7 +443,7 @@ describe('hybrid mode list', () => {
 
 'GET /boards/sites', 'GET /boards/tasks',
       'GET /settings/kanban-wip', 'PUT /settings/kanban-wip', 'GET /settings/dashboard', 'PUT /settings/dashboard', 'GET /settings/dashboard/snapshot-schedule',
-      'PUT /settings/dashboard/snapshot-schedule', 'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag',
+      'PUT /settings/dashboard/snapshot-schedule', 'GET /settings/dashboard/registers-open', 'PUT /settings/dashboard/registers-open', 'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag',
       'PUT /settings/dashboard/progress-rag', 'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
       'PUT /settings/integrations/outbound/destinations/:id', 'POST /settings/integrations/outbound/destinations/:id/archive', 'GET /settings/integrations/outbound/deliveries',
       'GET /settings/integrations/github/repos', 'POST /settings/integrations/github/repos', 'DELETE /settings/integrations/github/repos/:id', 'GET /integrations/github/links', 'POST /integrations/github/webhook',

@@ -23,12 +23,17 @@ describe('Dashboard ops: invoices, pending warehouse movements and stale open ri
     expect(screen.getByTestId('dash-stale-risks')).toHaveTextContent('5 stale of 14 open');
     expect(screen.getByTestId('dash-stale-issues')).toHaveTextContent('7 stale of 22 open');
     expect(screen.getByTestId('dash-stale-aging')).toHaveTextContent('91');
+    expect(await screen.findByTestId('dash-registers-total')).toHaveTextContent('9');
+    expect(screen.getByTestId('dash-registers-row-deliverables')).toHaveTextContent('oldest 21 d');
+    expect(screen.getByTestId('dash-registers-overdue')).toHaveTextContent('2');
+    expect(screen.getByTestId('dash-registers-idle')).toHaveTextContent('4');
+    expect(screen.getByTestId('dash-registers-row-meetings')).toHaveTextContent('no due date field');
   }, 30_000);
 
   it('is registered in Settings > Dashboard (visibility and order per tab)', async () => {
     await signIn('pm');
     renderApp(<Routes><Route path="/settings/dashboard" element={<DashboardSettings />} /></Routes>, { route: '/settings/dashboard' });
-    for (const code of ['ops_invoices', 'ops_warehouse', 'ops_stale']) {
+    for (const code of ['ops_invoices', 'ops_warehouse', 'ops_stale', 'ops_registers']) {
       expect(await screen.findByTestId(`dsettings-row-pmo-${code}`)).toBeInTheDocument();
       expect(screen.getByTestId(`dsettings-shown-pmo-${code}`)).toBeChecked();
     }

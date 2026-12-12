@@ -911,6 +911,8 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/dashboard'],
   ['get', '/settings/dashboard/snapshot-schedule'],
   ['put', '/settings/dashboard/snapshot-schedule'],
+  ['get', '/settings/dashboard/registers-open'],
+  ['put', '/settings/dashboard/registers-open'],
   ['get', '/settings/dashboard/tab-activities'],
   ['put', '/settings/dashboard/tab-activities'],
   ['get', '/settings/dashboard/progress-rag'],

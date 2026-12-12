@@ -526,6 +526,8 @@ info:
     - 0.15.852 (2026-11-29): N-059, select all matching rows on register tables (migration 0852, mirror `db/sql/852_select_all_matching.sql`). Additive. `TableDisplay` (GET/PUT `/settings/table-display`) gains the optional whole number `select_all_max` (100 to 5000, default 2000): the most rows one select-all may take on a register table. Optional in a PUT (an older client keeps working); the GET always returns it. No table, no new endpoint, no grant, role or permission change.
     - 0.15.206 (2026-11-27): the dashboard follow-up sections, restricted financial summary (dashboard proposals item 9; migration 0307). Additive. `GET /dashboard/ops` gains the section `finance` (`DashboardOpsFinance`): the advances (counts, amounts of the records whose amounts are not hidden, age of the open ones since disbursement) and the disbursed amount against the completion of the assignments the advances belong to. It is OFF by default and only a holder of a role listed by the new setting `dashboard.finance_readers` (default Project Manager and Finance Officer) who also has the financial advances view receives figures; everyone else gets `available: false` with null figures, and the card stays hidden. It is never part of a share link or an export. New `GET/PUT /settings/dashboard-finance-readers` (`getDashboardFinanceReaders`, `setDashboardFinanceReaders`) to switch it on and choose the roles (System Admin or an all-regions delegate of settings edit, reason, step-up, If-Match, audited). Invoice ages are not part of the summary: the system holds no invoice data yet.
     - 0.15.207 (2026-11-27): the dashboard follow-up sections, comparison of regions and contractors (dashboard proposals item 10; migration 0810). Additive. `GET /dashboard/ops` gains the section `compare` (`DashboardOpsCompare`): the parties of the contractor performance report side by side (level, delay days, open and overdue snags, quality failures), worst first, at most 10, no amounts; `available: false` with null figures without the contractors view right. The regions are compared by the page from the existing `regions` of `GET /dashboard`. The A4 landscape print and the filters by project phase, delivery batch, site type and tower owner already exist (F6/F13, 0.15.45); this version adds only the card code `ops_compare` and, in the page, quick dropdowns that write the same filter tree.
+    - 0.15.891 (2026-11-29): the dashboard card "Open work in every register" (L4; migration 0891, mirror `db/sql/891_dash_registers_open.sql`). Additive and read only. `GET /dashboard/ops` gains `registers_open` (`DashboardOpsRegistersOpen`): for every active, enabled register of the catalogue (`register_definitions`, no fixed list) the records still in entry, review or approval, per state, with the age of the oldest, the idle ones (no change for `idle_days` days, default 30) and the overdue ones (the date field chosen for the register is before today; a register with no such field shows no overdue figure); most waiting first, registers with nothing waiting left out. Each register needs the view right of its own module and the dashboard region scope; a register the caller may not see is not named, and `available` is false when none is visible. Counts and ages only, no amounts. Settings > Dashboard gains the card code `ops_registers` (show, hide, order per tab). `GET` and `PUT /settings/dashboard/registers-open` (`getRegistersOpenSettings`, `setRegistersOpenSettings`) hold the two rules in the setting `dashboard.registers_open`: `idle_days` and per register the date field (default `due_date` when the register has it), in Settings > Dashboard (System Admin or an all-regions `admin.settings` delegate, reason, If-Match, audited `registers_open_update`). No table, grant or permission change.
+
     - 0.15.904 (relations item 1) Related records of a Site, Company, Task, Snag, Document and Warehouse item. New GET /entities/{kind}/{id}/related reads the foreign keys that already exist. No table, no migration, no grant change.
     - 0.15.878 (2026-11-29): company score engine (K5, migration 0878, mirror `db/sql/878_company_score.sql`). New GET /reports/company-score, GET /companies/{id}/score, GET and PUT /settings/company-score, POST /companies/{id}/score/adjustment. The manual adjustment cap is chosen in Settings > Contractors: plus or minus 5, 10 or 20 points, or no limit (`adjust_bound` 5, 10, 20 or 100; default 10); a reason is always required and the adjustment is audited and shown with a Manual badge. Additive only; no permission change.
     - 0.15.1080 (2026-11-29): GECOL gets a declared link to the procurement order (LS-1 item 1, migration 1080, mirror `db/sql/1080_gecol_procurement_link.sql`). No new route and no schema change: one optional field `gecol.procurement_record_id` and one row in `register_links` (enforce off), so the generic picker, the Related records panel, the orphan report and the filters cover it. Additive.
@@ -1239,6 +1241,54 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/registers-open:
+    get:
+      tags: [settings]
+      operationId: getRegistersOpenSettings
+      summary: The rules of the card "Open work in every register" (0.15.891)
+      description: |
+        0.15.891 (L4). The setting `dashboard.registers_open`: the days after which a waiting record counts as idle (default 30) and, per register, the date field that makes a waiting
+        record overdue (default the field `due_date` when the register has one). `version` is 0 until the first save. Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+      responses:
+        '200':
+          description: The rules.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegistersOpenSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setRegistersOpenSettings
+      summary: Save the rules of the card "Open work in every register" (reason, If-Match, audited)
+      description: |
+        0.15.891. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422 `validation_failed`): `invalid` at `/idle_days`
+        (1 to 365) or `/due_fields/<register>` (not an active register, or not a date field of it). One audit row `registers_open_update` with before and after values and the reason.
+      x-db-path: admin_save_registers_open
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/RegistersOpenInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/RegistersOpenSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /me/notification-prefs/snooze:
     post:
       tags: [notifications]
@@ -38532,6 +38582,75 @@ components:
         at_l1: { type: integer, description: 'Open tasks of the column at L1.' }
         at_l2: { type: integer, description: 'Open tasks of the column at L2.' }
         late_count: { type: integer, description: 'Open tasks of the column past their SLA maximum.' }
+    DashboardOpsRegistersOpen:
+      type: object
+      description: "0.15.891 (L4): the records still in entry, review or approval in every register of the catalogue the caller may see (view right of the register's own module and the dashboard region scope), with the idle and overdue ones. Counts and ages, no amounts."
+      required: [available, total, overdue, idle, idle_days, registers]
+      properties:
+        available: {type: boolean, description: "False when the caller may see no register."}
+        total: {type: [integer, 'null']}
+        overdue: {type: [integer, 'null'], description: "Waiting records whose due date field lies before today (only registers that have such a field)."}
+        idle: {type: [integer, 'null'], description: "Waiting records with no change for idle_days days or more."}
+        idle_days: {type: integer, description: "The setting dashboard.registers_open (default 30)."}
+        registers:
+          type: [array, 'null']
+          description: "Most waiting first; a register with nothing waiting is left out."
+          items:
+            type: object
+            required: [register_key, name_en, name_ar, waiting, entry, in_review, in_approval, oldest_days, due_field, overdue, idle]
+            properties:
+              register_key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              waiting: {type: integer}
+              entry: {type: integer}
+              in_review: {type: integer}
+              in_approval: {type: integer}
+              oldest_days: {type: [integer, 'null'], description: "Days since the level opened (the last update when it has none) of the oldest waiting record."}
+              due_field: {type: [string, 'null'], description: "The date field that decides overdue for this register (Settings > Dashboard), or null."}
+              overdue: {type: [integer, 'null'], description: "Null when the register has no due date field."}
+              idle: {type: integer}
+    RegistersOpenInput:
+      type: object
+      required: [idle_days, due_fields]
+      additionalProperties: false
+      properties:
+        idle_days: {type: integer, minimum: 1, maximum: 365}
+        due_fields:
+          type: object
+          description: "Register key to the code of a date-type field of that register, or null for none. A register not named keeps its default (the field due_date when it has one)."
+          additionalProperties: {type: [string, 'null']}
+    RegistersOpenSettings:
+      description: '0.15.891. The setting dashboard.registers_open.'
+      allOf:
+      - $ref: '#/components/schemas/RegistersOpenInput'
+      - type: object
+        required: [version, registers]
+        properties:
+          version: {type: integer, minimum: 0}
+          updated_at: {type: [string, 'null'], format: date-time}
+          updated_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+          registers:
+            type: array
+            description: "Every active register with the date field in force (due_field, from the setting or the default) and the date fields to choose from."
+            items:
+              type: object
+              required: [register_key, name_en, name_ar, due_field, due_source, date_fields]
+              properties:
+                register_key: {type: string}
+                name_en: {type: string}
+                name_ar: {type: [string, 'null']}
+                due_field: {type: [string, 'null']}
+                due_source: {type: [string, 'null'], enum: [setting, default, null]}
+                date_fields:
+                  type: array
+                  items:
+                    type: object
+                    required: [code, label_en, label_ar]
+                    properties:
+                      code: {type: string}
+                      label_en: {type: string}
+                      label_ar: {type: [string, 'null']}
     SitesBoard:
       type: object
       description: '0.15.32 (F5). The sites board: columns, lanes and the cells where they meet (only cells with sites are listed).'
@@ -40346,7 +40465,7 @@ components:
     DashboardOps:
       type: object
       description: '0.15.106: the follow-up sections of the dashboard (owner approval 2026-11-26).'
-      required: [as_of, scope_regions, procurement, permits_hse, gecol_hlc, contractor_scorecard, quality, approvals, changes_meetings, invoices_due, warehouse_pending, stale_open, finance, compare, phase_scope]
+      required: [as_of, scope_regions, procurement, permits_hse, gecol_hlc, contractor_scorecard, quality, approvals, changes_meetings, invoices_due, warehouse_pending, stale_open, registers_open, finance, compare, phase_scope]
       properties:
         as_of: {type: string, format: date-time}
         scope_regions:
@@ -40363,6 +40482,7 @@ components:
         invoices_due: {$ref: '#/components/schemas/DashboardOpsInvoicesDue'}
         warehouse_pending: {$ref: '#/components/schemas/DashboardOpsWarehousePending'}
         stale_open: {$ref: '#/components/schemas/DashboardOpsStaleOpen'}
+        registers_open: {$ref: '#/components/schemas/DashboardOpsRegistersOpen'}
         finance: {$ref: '#/components/schemas/DashboardOpsFinance'}
         compare: {$ref: '#/components/schemas/DashboardOpsCompare'}
         phase_scope: {$ref: '#/components/schemas/DashboardOpsPhaseScope'}

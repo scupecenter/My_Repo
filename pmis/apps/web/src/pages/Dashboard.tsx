@@ -87,7 +87,7 @@ import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
-import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
+import { OpsInvoicesCard, OpsRegistersCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
 import { HubCardsCard } from "./dashboardHubCards";
 import { OpsFinanceCard } from "./dashboardFinance";
 import { OpsCompareCard } from "./dashboardCompare";
@@ -1737,6 +1737,7 @@ export function Dashboard() {
               ops_invoices: <OpsInvoicesCard ops={ops.data} />,
               ops_warehouse: <OpsWarehouseCard ops={ops.data} />,
               ops_stale: <OpsStaleCard ops={ops.data} />,
+              ops_registers: <OpsRegistersCard ops={ops.data} />,
 
               ops_changes: (
                 <>

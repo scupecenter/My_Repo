@@ -52,6 +52,30 @@ export function useSetSnapshotSchedule() {
   });
 }
 
+/** 0.15.891 (L4): the two rules of the card "Open work in every register" (idle days, the date field that makes a waiting record overdue). Kept in the setting dashboard.registers_open. */
+export type RegistersOpenSettings = S["RegistersOpenSettings"];
+
+export const useRegistersOpenSettings = () =>
+  useQuery({
+    queryKey: ["registersOpenSettings"],
+    queryFn: () => api.get<RegistersOpenSettings>("/settings/dashboard/registers-open"),
+  });
+
+export function useSetRegistersOpenSettings() {
+  const qc = useQueryClient();
+  return useMutation<
+    RegistersOpenSettings,
+    ApiError,
+    { version: number; body: { idle_days: number; due_fields: Record<string, string | null>; reason: string } }
+  >({
+    mutationFn: ({ version, body }) => api.put("/settings/dashboard/registers-open", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["registersOpenSettings"] });
+      void qc.invalidateQueries({ queryKey: ["dashboardOps"] });
+    },
+  });
+}
+
 /** 0.15.1220: the Project Status activities the CW and TE dashboard tabs count. Kept in the setting dashboard.tab_activities. */
 export type TabActivities = S["TabActivities"];
 

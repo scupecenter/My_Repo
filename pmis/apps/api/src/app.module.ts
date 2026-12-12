@@ -385,6 +385,8 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { RegistersOpenController } from './dashboard/registers-open.controller';
+import { RegistersOpenService } from './dashboard/registers-open.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
@@ -479,6 +481,7 @@ GuestAccessController,
       DataHubController, // 0.15.311 (0400): Data hub landing page
       FinanceHubController, // 0.15.361 (0406): Finance hub landing page
       FinanceBudgetController, // 0.15.673 (0673): budget and cost tracking
+      RegistersOpenController, // 0.15.891 (own line)
     ],
     providers: [
       ...BI_PROVIDERS,
@@ -572,6 +575,7 @@ GuestAccessService,
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction
+      RegistersOpenService, // 0.15.891 (own line)
       { provide: APP_FILTER, useClass: ProblemFilter },
       ApprovalLimitsService,
     ],

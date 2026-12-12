@@ -153,3 +153,57 @@ export function OpsStaleCard({ ops }: { ops: Ops }) {
     </Card>
   );
 }
+
+/** L4 (contract 0.15.891): the records still in entry, review or approval in every register the caller may see, from the register catalogue. Counts and ages, no amounts. */
+export function OpsRegistersCard({ ops }: { ops: Ops }) {
+  const { t, i18n } = useTranslation();
+  if (!ops) return <Loading id="dash-registers-loading" />;
+  const c = ops.registers_open;
+  const ar = i18n.language.startsWith("ar");
+  return (
+    <Card title={t("dash.ops.reg_title")} testid="dash-ops-registers" className="print:break-inside-avoid">
+      {!c.available ? (
+        <p className="text-mute" data-testid="dash-registers-unavailable">
+          {t("dash.ops.unavailable_registers")}
+        </p>
+      ) : (
+        <div>
+          <p className="mb-3 text-sm text-mute">{t("dash.ops.reg_hint")}</p>
+          <div className="mb-3 flex flex-wrap gap-2 text-sm">
+            <span className="chip border border-line" data-testid="dash-registers-total">
+              {t("dash.ops.reg_total")} <b className="ms-1 tnum">{c.total ?? 0}</b>
+            </span>
+            <span className="chip border border-line" data-testid="dash-registers-overdue">
+              {t("dash.ops.reg_overdue")} <b className={`ms-1 tnum ${(c.overdue ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.overdue ?? 0}</b>
+            </span>
+            <span className="chip border border-line" data-testid="dash-registers-idle">
+              {t("dash.ops.reg_idle", { days: c.idle_days })} <b className={`ms-1 tnum ${(c.idle ?? 0) > 0 ? "text-waitInk" : ""}`}>{c.idle ?? 0}</b>
+            </span>
+          </div>
+          {(c.registers ?? []).length === 0 ? (
+            <p className="text-mute" data-testid="dash-registers-none">
+              {t("dash.ops.reg_none")}
+            </p>
+          ) : (
+            <ul className="space-y-2 text-sm">
+              {(c.registers ?? []).map((r) => (
+                <li key={r.register_key} className="flex flex-wrap items-center gap-2" data-testid={`dash-registers-row-${r.register_key}`}>
+                  <Link to={`/registers/${r.register_key}`} className="text-accent underline">
+                    {(ar && r.name_ar) || r.name_en}
+                  </Link>
+                  <b className="tnum text-waitInk">{r.waiting}</b>
+                  <span className="text-mute">
+                    {t("dash.ops.reg_entry")} {r.entry} · {t("dash.ops.reg_review")} {r.in_review} · {t("dash.ops.reg_approval")} {r.in_approval}
+                    {r.oldest_days !== null && ` · ${t("dash.ops.reg_oldest", { days: r.oldest_days })}`}
+                    {` · ${t("dash.ops.reg_overdue")} ${r.overdue === null ? t("dash.ops.reg_no_due") : r.overdue}`}
+                    {` · ${t("dash.ops.reg_idle", { days: c.idle_days })} ${r.idle}`}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
+    </Card>
+  );
+}
