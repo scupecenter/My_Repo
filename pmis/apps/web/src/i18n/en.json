@@ -589,6 +589,7 @@
     "incidents": "Incidents & Security",
     "mail": "Mail"
   },
+  "sui": {"changed": "Changed", "reset": "Reset", "reset_hint": "Put the default value back", "default_is": "Default: {{value}}", "review": "Review changes", "review_title": "Changes to save", "to": "to", "discard": "Discard", "n_changed_one": "{{count}} change not saved", "n_changed_other": "{{count}} changes not saved", "n_saved_one": "{{count}} setting saved", "n_saved_other": "{{count}} settings saved", "enabled": "{{name}} enabled", "disabled": "{{name}} disabled", "locked": "{{name}} is locked", "ok": "OK", "ok_in_one": "OK ({{count}})", "ok_in_other": "OK ({{count}})", "ok_action": "OK, {{action}}", "countdown_announce_one": "OK becomes available in {{count}} second.", "countdown_announce_other": "OK becomes available in {{count}} seconds."},
   "toast": {
     "done": "Done",
     "close": "Close the message"
