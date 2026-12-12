@@ -13,6 +13,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { SubscribeButton } from '@/pages/reports/SubscribeButton';
 
 /** Parts that are not registers: they have their own screens and no register filter fields. */
 const NOT_REGISTERS = new Set(['sites', 'tasks', 'milestones', 'project_status']);
@@ -51,10 +52,11 @@ export function ReportBuilderPage() {
   const [cad, setCad] = useState<ExportScheduleInput['cadence']>('weekly');
   const [mail, setMail] = useState(true);
   const [err, setErr] = useState<string | null>(null);
+  const [subscribedSchedule, setSubscribedSchedule] = useState<{ id: string; name: string } | null>(null);
   const label = (c: Col) => (ar && c.label_ar ? c.label_ar : c.label_en);
   const all = part?.columns ?? [];
   const byCode = new Map(all.map((c) => [c.code, c]));
-  const reset = (cs: string[] = all.filter(() => false).map((c) => c.code)) => { setOpen(null); setName(''); setTree(EMPTY_TREE); setCols(cs); setErr(null); };
+  const reset = (cs: string[] = all.filter(() => false).map((c) => c.code)) => { setOpen(null); setName(''); setTree(EMPTY_TREE); setCols(cs); setErr(null); setSubscribedSchedule(null); };
   // a new source starts with the columns the screen shows by default (all of them are offered; none is hidden by the builder)
   const [seeded, setSeeded] = useState('');
   const seedKey = `${source}|${all.length}`;
@@ -76,7 +78,7 @@ export function ReportBuilderPage() {
   };
   const run = () => start.mutate({ view: view() }, { onSuccess: () => toast(t('reports.run_started')), onError: (e) => toast(exportError(e, t, (k) => k), 'err') });
   const schedule = () => sched.mutate({ name: name.trim() || part?.label_en || source, cadence: cad, ...(cad === 'weekly' ? { weekday: 1 } : {}), ...(cad === 'monthly' ? { day_of_month: 1 } : {}), spec: { view: view() } as never, enabled: true, mail },
-    { onSuccess: () => toast(t('reports.scheduled')), onError: (e) => toast(errText(e, t), 'err') });
+    { onSuccess: (r) => { const submitted = name.trim() || part?.label_en || source; const match = [...(r.items ?? [])].reverse().find((s) => s.name === submitted); if (match) setSubscribedSchedule({ id: match.id, name: match.name }); toast(t('reports.scheduled')); }, onError: (e) => toast(errText(e, t), 'err') });
 
   if (!parts.data) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><QueryFallback queries={[parts]} testid="reports-loading" /></div>;
   if (!registers.length) return <div data-testid="page-reports"><PageHeader title={t('reports.title')} subtitle={t('reports.subtitle')} /><EmptyState title={t('reports.none_exportable')} /></div>;
@@ -139,6 +141,7 @@ export function ReportBuilderPage() {
               </select>
               <label className="flex items-center gap-1"><input type="checkbox" checked={mail} onChange={(e) => setMail(e.target.checked)} data-testid="reports-mail" />{t('reports.mail_me')}</label>
               <button type="button" className="btn" disabled={!ready || sched.isPending} onClick={schedule} data-testid="reports-schedule"><CalendarClock size={16} aria-hidden /> {t('reports.schedule')}</button>
+              {subscribedSchedule && <SubscribeButton scheduleId={subscribedSchedule.id} scheduleName={subscribedSchedule.name} />}
             </span>
           </div>
           <p className="text-xs text-mute">{t('reports.rights_note')} <Link to="/admin/settings/data/export" className="text-link" data-testid="reports-schedules-link">{t('reports.manage_schedules')}</Link></p>
