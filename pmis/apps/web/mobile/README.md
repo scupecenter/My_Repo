@@ -109,3 +109,25 @@ HSE / clock-in, `qc.require_in_app_camera` enforcement, offline scope)
 remain open and are **not** changed by this setup: no `bearerAuth`
 enablement, no `qc.require_in_app_camera` flip, no push-event changes,
 no HSE / clock-in scope change.
+
+## One wrapper: carry proof
+
+Capacitor is the only native wrapper. Everything the retired Android TWA and
+iOS WKWebView shell held is carried here; nothing was dropped silently:
+
+| Retired wrapper item | Carried in Capacitor |
+| --- | --- |
+| Bundle/application id `app.sham.connect`, Android APK/AAB + iOS IPA, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios` | `capacitor.config.ts`, `android/app/build.gradle`, `ios/`, settings contract `distribution` |
+| Start path `/connect/chat`, standalone portrait, theme `#12545c`, icons from `connect-1024.png` | Bundled web app + `public/connect-mobile.webmanifest` (same start/scope/icons/theme); native splash/launcher generated from the same source |
+| Android App Links `https://<host>/connect` (autoVerify) + `assetlinks.json` placeholder fingerprint | `android/app/src/main/AndroidManifest.xml` intent-filter + `asset_statements` string; `public/.well-known/assetlinks.json` kept — replace host and `sha256_cert_fingerprints` placeholder with the production origin and Play signing fingerprint (`keytool -list -v -keystore connect-mobile.keystore -alias connect-mobile`, or Play Console > Setup > App integrity) |
+| Release signing from environment (`CONNECT_STORE_PASSWORD` / `CONNECT_KEY_PASSWORD`, keystore never committed, alias `connect-mobile`) | `android/app/build.gradle` signing config reads `CONNECT_KEYSTORE_PATH`, `CONNECT_STORE_PASSWORD`, `CONNECT_KEY_PASSWORD`, `CONNECT_KEY_ALIAS` (default `connect-mobile`); unsigned when unset. First keystore, made once and kept by the owner: `keytool -genkeypair -v -keystore connect-mobile.keystore -alias connect-mobile -keyalg RSA -keysize 4096 -validity 10000` |
+| `allowBackup=false` | `android/app/src/main/AndroidManifest.xml` |
+| Notifications enabled | `@capacitor/push-notifications` + `POST_NOTIFICATIONS` permission + `registerPush()` |
+| iOS: links outside the origin open in the system browser | `openExternalLink()` in `src/lib/mobile.ts` |
+| iOS: camera/location/photo usage descriptions, portrait + landscape, arm64 | `ios/App/App/Info.plist` (superset: usage strings included) |
+| iOS: `DEVELOPMENT_TEAM`, App Store review demo account | Set the team in Xcode when the Apple developer account exists; give the same demo sign-in credentials in the App Store review notes |
+| Settings gates `android_twa` / `ios_wrapper` | Renamed `android_capacitor` / `ios_capacitor` in `mobile.features` and `distribution.androidCapacitor` / `iosCapacitor` in the contract; a value stored under a retired key still reads through in `mobile_features()` |
+
+The settings contract, marketplace cards and sync/push/bearer rules stay in
+`apps/connectmobile/src/`; the full contract is editable from the one
+Settings > Connect > Mobile screen and stored under `mobile.features.settings`.

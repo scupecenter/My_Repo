@@ -16,8 +16,26 @@ android {
             ignoreAssetsPattern '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    // Release signing: the keystore is never committed. CONNECT_KEYSTORE_PATH
+    // points at it on the build machine; CONNECT_STORE_PASSWORD and
+    // CONNECT_KEY_PASSWORD come from the environment. Without them the
+    // release build stays unsigned instead of failing.
+    signingConfigs {
+        release {
+            def keystorePath = System.getenv('CONNECT_KEYSTORE_PATH')
+            if (keystorePath) {
+                storeFile file(keystorePath)
+                storePassword System.getenv('CONNECT_STORE_PASSWORD') ?: ''
+                keyAlias System.getenv('CONNECT_KEY_ALIAS') ?: 'connect-mobile'
+                keyPassword System.getenv('CONNECT_KEY_PASSWORD') ?: ''
+            }
+        }
+    }
     buildTypes {
         release {
+            if (System.getenv('CONNECT_KEYSTORE_PATH')) {
+                signingConfig signingConfigs.release
+            }
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

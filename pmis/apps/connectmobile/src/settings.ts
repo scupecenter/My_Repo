@@ -16,7 +16,15 @@ export interface ConnectMobileSettings {
   enabled: boolean;
   /** Emergency kill switch: stops new sign-in, push and sync; never deletes data or pending work. */
   killSwitch: boolean;
+  /** Browser install prompt inside Connect. Default on; inert while `enabled` is off. */
+  installPrompt: boolean;
   distribution: {
+    /** The one native wrapper for both platforms. Locked: there is no second wrapper. */
+    wrapper: 'capacitor';
+    /** Capacitor Android app (APK/AAB) enabled. Default on; inert while `enabled` is off. */
+    androidCapacitor: boolean;
+    /** Capacitor iOS app (IPA) enabled. Default on; inert while `enabled` is off. */
+    iosCapacitor: boolean;
     /** App Marketplace card keys, one release record per package file. */
     androidCardKey: string;
     iosCardKey: string;
@@ -131,7 +139,11 @@ export interface ConnectMobileSettings {
 export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
   enabled: false,
   killSwitch: false,
+  installPrompt: true,
   distribution: {
+    wrapper: 'capacitor',
+    androidCapacitor: true,
+    iosCapacitor: true,
     androidCardKey: 'mobile:connect-mobile-android',
     iosCardKey: 'mobile:connect-mobile-ios',
     androidPackageTypes: ['apk', 'aab'],
@@ -266,7 +278,11 @@ export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSett
   return {
     enabled: bool(s.enabled, d.enabled),
     killSwitch: bool(s.killSwitch, d.killSwitch),
+    installPrompt: bool(s.installPrompt, d.installPrompt),
     distribution: {
+      wrapper: 'capacitor',
+      androidCapacitor: bool(distribution.androidCapacitor, d.distribution.androidCapacitor),
+      iosCapacitor: bool(distribution.iosCapacitor, d.distribution.iosCapacitor),
       androidCardKey: text(distribution.androidCardKey, d.distribution.androidCardKey),
       iosCardKey: text(distribution.iosCardKey, d.distribution.iosCardKey),
       androidPackageTypes: androidPackages.length ? [...new Set(androidPackages)] : [...d.distribution.androidPackageTypes],

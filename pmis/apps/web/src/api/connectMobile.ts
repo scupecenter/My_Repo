@@ -1,27 +1,454 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Contract 0.15.9732 (migration 9732): the Connect Mobile store-prep switch. Off by default; Settings > Connect > Mobile. */
+/**
+ * Contract 0.15.9732 (migration 9732): Connect Mobile, governed from the one
+ * Settings > Connect > Mobile screen. The full settings contract below is the
+ * same shape as `apps/connectmobile/src/settings.ts` (the platform-neutral
+ * core the Capacitor apps read); it is stored whole under
+ * `mobile.features.settings`, while `enabled`, `install_prompt`,
+ * `android_capacitor` and `ios_capacitor` mirror the contract fields the
+ * manifest/install doors read. Off by default; external channels, location
+ * tracking and the bearer-token write scope stay off until an admin enables
+ * them. Capacitor is the one native wrapper for Android (APK/AAB) and iOS
+ * (IPA), bundle id `app.sham.connect`, marketplace cards
+ * `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`.
+ */
+export interface ConnectMobileSettings {
+  /** Marketplace install/enable switch. Default off until an admin enables it. */
+  enabled: boolean;
+  /** Emergency kill switch: stops new sign-in, push and sync; never deletes data or pending work. */
+  killSwitch: boolean;
+  /** Browser install prompt inside Connect. Default on; inert while `enabled` is off. */
+  installPrompt: boolean;
+  distribution: {
+    /** The one native wrapper for both platforms. Locked: there is no second wrapper. */
+    wrapper: 'capacitor';
+    /** Capacitor Android app (APK/AAB) enabled. Default on; inert while `enabled` is off. */
+    androidCapacitor: boolean;
+    /** Capacitor iOS app (IPA) enabled. Default on; inert while `enabled` is off. */
+    iosCapacitor: boolean;
+    /** App Marketplace card keys, one release record per package file. */
+    androidCardKey: string;
+    iosCardKey: string;
+    /** Package types published per platform: Android APK/AAB, iOS IPA. */
+    androidPackageTypes: Array<'apk' | 'aab'>;
+    iosPackageTypes: Array<'ipa'>;
+    /** Store/application identity shared by both platforms. */
+    bundleId: string;
+    directDownloadEnabled: boolean;
+    mdmEnabled: boolean;
+    updateChannel: 'stable' | 'beta';
+  };
+  auth: {
+    biometricRequired: boolean;
+    twoFactorRequired: boolean;
+    pinFallbackAllowed: boolean;
+    maxDevicesPerUser: number;
+    sessionIdleLockMinutes: number;
+    deviceAttestationRequired: boolean;
+    jailbreakResponse: 'block' | 'warn' | 'allow';
+  };
+  offline: {
+    enabled: boolean;
+    briefcaseHorizonDays: number;
+    attachmentPolicy: 'none' | 'thumbnails' | 'full';
+    maxBriefcaseMb: number;
+    wifiOnlySync: boolean;
+    approvalsOnlineOnly: true;
+  };
+  connect: {
+    chatEnabled: boolean;
+    channelsEnabled: boolean;
+    voiceNotesEnabled: boolean;
+    callsEnabled: boolean;
+    videoCallsEnabled: boolean;
+    meetingsEnabled: boolean;
+    screenShareEnabled: boolean;
+    presenceEnabled: boolean;
+    readReceiptsEnabled: boolean;
+    calendarEnabled: boolean;
+    emailInEnabled: boolean;
+    emailOutEnabled: boolean;
+    /** External channels stay off until an admin enables them with an allowlist. */
+    whatsappEnabled: boolean;
+    smsEnabled: boolean;
+    telegramEnabled: boolean;
+    callRecordingEnabled: boolean;
+    messageEditWindowMinutes: number;
+  };
+  employee: {
+    /** Open, create, assign and comment on tasks from the phone. */
+    tasksEnabled: boolean;
+    taskCreateEnabled: boolean;
+    /** Approvals inbox; deciding is online-only, never queued offline. */
+    approvalsEnabled: boolean;
+    notificationsInboxEnabled: boolean;
+    calendarEnabled: boolean;
+    announcementsEnabled: boolean;
+    documentsEnabled: boolean;
+    documentUploadEnabled: boolean;
+    searchEnabled: boolean;
+    dashboardEnabled: boolean;
+    myDayEnabled: boolean;
+    delegationsEnabled: boolean;
+    absenceRequestsEnabled: boolean;
+    dailyPlanEnabled: boolean;
+    issuesEnabled: boolean;
+    fieldFormsEnabled: boolean;
+    sitesEnabled: boolean;
+    registersEnabled: boolean;
+    knowledgeEnabled: boolean;
+    weatherEnabled: boolean;
+  };
+  notifications: {
+    pushEnabled: boolean;
+    /** Push payloads carry IDs and type only; content is fetched after auth. */
+    pushPayloadIdsOnly: true;
+    /** Topics and methods come from the central notifications unit, never a second matrix. */
+    centralUnitTopics: boolean;
+    quietHoursEnabled: boolean;
+    dndEscalationBypass: boolean;
+  };
+  capture: {
+    gpsStampRequired: boolean;
+    inAppCameraRequiredForProof: boolean;
+    photoMaxMb: number;
+    signatureRequired: boolean;
+  };
+  location: {
+    trackingMode: 'off' | 'check_in' | 'shift' | 'live';
+    geofenceEnabled: boolean;
+    retentionDays: number;
+  };
+  accessibility: {
+    arabicEnabled: boolean;
+    englishEnabled: boolean;
+    rtlEnabled: boolean;
+    darkModeEnabled: boolean;
+    fontScaleMaxPercent: number;
+  };
+  lifecycle: {
+    minAppVersion: string;
+    forcedUpgrade: boolean;
+    maintenanceMode: boolean;
+  };
+  bearer: {
+    /** The bearer-token write scope (ADR 0002 item 8): briefcase and push endpoints only. OFF by default. */
+    writeScopeEnabled: boolean;
+  };
+}
+
+export const DEFAULT_CONNECT_MOBILE_SETTINGS: ConnectMobileSettings = {
+  enabled: false,
+  killSwitch: false,
+  installPrompt: true,
+  distribution: {
+    wrapper: 'capacitor',
+    androidCapacitor: true,
+    iosCapacitor: true,
+    androidCardKey: 'mobile:connect-mobile-android',
+    iosCardKey: 'mobile:connect-mobile-ios',
+    androidPackageTypes: ['apk', 'aab'],
+    iosPackageTypes: ['ipa'],
+    bundleId: 'app.sham.connect',
+    directDownloadEnabled: false,
+    mdmEnabled: false,
+    updateChannel: 'stable',
+  },
+  auth: {
+    biometricRequired: false,
+    twoFactorRequired: false,
+    pinFallbackAllowed: true,
+    maxDevicesPerUser: 3,
+    sessionIdleLockMinutes: 15,
+    deviceAttestationRequired: true,
+    jailbreakResponse: 'block',
+  },
+  offline: {
+    enabled: true,
+    briefcaseHorizonDays: 14,
+    attachmentPolicy: 'thumbnails',
+    maxBriefcaseMb: 512,
+    wifiOnlySync: false,
+    approvalsOnlineOnly: true,
+  },
+  connect: {
+    chatEnabled: true,
+    channelsEnabled: true,
+    voiceNotesEnabled: true,
+    callsEnabled: true,
+    videoCallsEnabled: true,
+    meetingsEnabled: true,
+    screenShareEnabled: true,
+    presenceEnabled: true,
+    readReceiptsEnabled: true,
+    calendarEnabled: true,
+    emailInEnabled: false,
+    emailOutEnabled: false,
+    whatsappEnabled: false,
+    smsEnabled: false,
+    telegramEnabled: false,
+    callRecordingEnabled: false,
+    messageEditWindowMinutes: 15,
+  },
+  employee: {
+    tasksEnabled: true,
+    taskCreateEnabled: true,
+    approvalsEnabled: true,
+    notificationsInboxEnabled: true,
+    calendarEnabled: true,
+    announcementsEnabled: true,
+    documentsEnabled: true,
+    documentUploadEnabled: true,
+    searchEnabled: true,
+    dashboardEnabled: true,
+    myDayEnabled: true,
+    delegationsEnabled: true,
+    absenceRequestsEnabled: true,
+    dailyPlanEnabled: true,
+    issuesEnabled: true,
+    fieldFormsEnabled: true,
+    sitesEnabled: true,
+    registersEnabled: true,
+    knowledgeEnabled: true,
+    weatherEnabled: true,
+  },
+  notifications: {
+    pushEnabled: true,
+    pushPayloadIdsOnly: true,
+    centralUnitTopics: true,
+    quietHoursEnabled: true,
+    dndEscalationBypass: true,
+  },
+  capture: {
+    gpsStampRequired: false,
+    inAppCameraRequiredForProof: false,
+    photoMaxMb: 25,
+    signatureRequired: false,
+  },
+  location: {
+    trackingMode: 'off',
+    geofenceEnabled: false,
+    retentionDays: 90,
+  },
+  accessibility: {
+    arabicEnabled: true,
+    englishEnabled: true,
+    rtlEnabled: true,
+    darkModeEnabled: true,
+    fontScaleMaxPercent: 200,
+  },
+  lifecycle: {
+    minAppVersion: '0.1.0',
+    forcedUpgrade: false,
+    maintenanceMode: false,
+  },
+  bearer: {
+    writeScopeEnabled: false,
+  },
+};
+
+const clamp = (value: number, min: number, max: number, fallback: number): number =>
+  Number.isFinite(value) ? Math.min(max, Math.max(min, Math.trunc(value))) : fallback;
+
+/** Merge a stored partial value over the defaults, clamping every bounded number. Unknown keys are dropped. */
+export function resolveConnectMobileSettings(stored: unknown): ConnectMobileSettings {
+  const d = DEFAULT_CONNECT_MOBILE_SETTINGS;
+  if (stored === null || typeof stored !== 'object') return structuredClone(d);
+  const s = stored as Record<string, Record<string, unknown> | unknown>;
+  const section = (name: string): Record<string, unknown> => {
+    const v = s[name];
+    return v !== null && typeof v === 'object' ? (v as Record<string, unknown>) : {};
+  };
+  const bool = (v: unknown, fallback: boolean): boolean => (typeof v === 'boolean' ? v : fallback);
+  const text = (v: unknown, fallback: string): string =>
+    typeof v === 'string' && v.trim() ? v.trim() : fallback;
+  const distribution = section('distribution');
+  const auth = section('auth');
+  const offline = section('offline');
+  const connect = section('connect');
+  const employee = section('employee');
+  const notifications = section('notifications');
+  const capture = section('capture');
+  const location = section('location');
+  const accessibility = section('accessibility');
+  const lifecycle = section('lifecycle');
+  const bearer = section('bearer');
+  const androidPackages = Array.isArray(distribution.androidPackageTypes)
+    ? distribution.androidPackageTypes.filter((p): p is 'apk' | 'aab' => p === 'apk' || p === 'aab')
+    : [];
+  return {
+    enabled: bool(s.enabled, d.enabled),
+    killSwitch: bool(s.killSwitch, d.killSwitch),
+    installPrompt: bool(s.installPrompt, d.installPrompt),
+    distribution: {
+      wrapper: 'capacitor',
+      androidCapacitor: bool(distribution.androidCapacitor, d.distribution.androidCapacitor),
+      iosCapacitor: bool(distribution.iosCapacitor, d.distribution.iosCapacitor),
+      androidCardKey: text(distribution.androidCardKey, d.distribution.androidCardKey),
+      iosCardKey: text(distribution.iosCardKey, d.distribution.iosCardKey),
+      androidPackageTypes: androidPackages.length ? [...new Set(androidPackages)] : [...d.distribution.androidPackageTypes],
+      iosPackageTypes: ['ipa'],
+      bundleId: text(distribution.bundleId, d.distribution.bundleId),
+      directDownloadEnabled: bool(distribution.directDownloadEnabled, d.distribution.directDownloadEnabled),
+      mdmEnabled: bool(distribution.mdmEnabled, d.distribution.mdmEnabled),
+      updateChannel: distribution.updateChannel === 'beta' ? 'beta' : 'stable',
+    },
+    auth: {
+      biometricRequired: bool(auth.biometricRequired, d.auth.biometricRequired),
+      twoFactorRequired: bool(auth.twoFactorRequired, d.auth.twoFactorRequired),
+      pinFallbackAllowed: bool(auth.pinFallbackAllowed, d.auth.pinFallbackAllowed),
+      maxDevicesPerUser: clamp(Number(auth.maxDevicesPerUser), 1, 10, d.auth.maxDevicesPerUser),
+      sessionIdleLockMinutes: clamp(Number(auth.sessionIdleLockMinutes), 1, 240, d.auth.sessionIdleLockMinutes),
+      deviceAttestationRequired: bool(auth.deviceAttestationRequired, d.auth.deviceAttestationRequired),
+      jailbreakResponse:
+        auth.jailbreakResponse === 'warn' || auth.jailbreakResponse === 'allow' ? auth.jailbreakResponse : 'block',
+    },
+    offline: {
+      enabled: bool(offline.enabled, d.offline.enabled),
+      briefcaseHorizonDays: clamp(Number(offline.briefcaseHorizonDays), 1, 90, d.offline.briefcaseHorizonDays),
+      attachmentPolicy:
+        offline.attachmentPolicy === 'none' || offline.attachmentPolicy === 'full'
+          ? offline.attachmentPolicy
+          : 'thumbnails',
+      maxBriefcaseMb: clamp(Number(offline.maxBriefcaseMb), 16, 4096, d.offline.maxBriefcaseMb),
+      wifiOnlySync: bool(offline.wifiOnlySync, d.offline.wifiOnlySync),
+      approvalsOnlineOnly: true,
+    },
+    connect: {
+      chatEnabled: bool(connect.chatEnabled, d.connect.chatEnabled),
+      channelsEnabled: bool(connect.channelsEnabled, d.connect.channelsEnabled),
+      voiceNotesEnabled: bool(connect.voiceNotesEnabled, d.connect.voiceNotesEnabled),
+      callsEnabled: bool(connect.callsEnabled, d.connect.callsEnabled),
+      videoCallsEnabled: bool(connect.videoCallsEnabled, d.connect.videoCallsEnabled),
+      meetingsEnabled: bool(connect.meetingsEnabled, d.connect.meetingsEnabled),
+      screenShareEnabled: bool(connect.screenShareEnabled, d.connect.screenShareEnabled),
+      presenceEnabled: bool(connect.presenceEnabled, d.connect.presenceEnabled),
+      readReceiptsEnabled: bool(connect.readReceiptsEnabled, d.connect.readReceiptsEnabled),
+      calendarEnabled: bool(connect.calendarEnabled, d.connect.calendarEnabled),
+      emailInEnabled: bool(connect.emailInEnabled, d.connect.emailInEnabled),
+      emailOutEnabled: bool(connect.emailOutEnabled, d.connect.emailOutEnabled),
+      whatsappEnabled: bool(connect.whatsappEnabled, d.connect.whatsappEnabled),
+      smsEnabled: bool(connect.smsEnabled, d.connect.smsEnabled),
+      telegramEnabled: bool(connect.telegramEnabled, d.connect.telegramEnabled),
+      callRecordingEnabled: bool(connect.callRecordingEnabled, d.connect.callRecordingEnabled),
+      messageEditWindowMinutes: clamp(
+        Number(connect.messageEditWindowMinutes),
+        0,
+        1440,
+        d.connect.messageEditWindowMinutes,
+      ),
+    },
+    employee: {
+      tasksEnabled: bool(employee.tasksEnabled, d.employee.tasksEnabled),
+      taskCreateEnabled: bool(employee.taskCreateEnabled, d.employee.taskCreateEnabled),
+      approvalsEnabled: bool(employee.approvalsEnabled, d.employee.approvalsEnabled),
+      notificationsInboxEnabled: bool(employee.notificationsInboxEnabled, d.employee.notificationsInboxEnabled),
+      calendarEnabled: bool(employee.calendarEnabled, d.employee.calendarEnabled),
+      announcementsEnabled: bool(employee.announcementsEnabled, d.employee.announcementsEnabled),
+      documentsEnabled: bool(employee.documentsEnabled, d.employee.documentsEnabled),
+      documentUploadEnabled: bool(employee.documentUploadEnabled, d.employee.documentUploadEnabled),
+      searchEnabled: bool(employee.searchEnabled, d.employee.searchEnabled),
+      dashboardEnabled: bool(employee.dashboardEnabled, d.employee.dashboardEnabled),
+      myDayEnabled: bool(employee.myDayEnabled, d.employee.myDayEnabled),
+      delegationsEnabled: bool(employee.delegationsEnabled, d.employee.delegationsEnabled),
+      absenceRequestsEnabled: bool(employee.absenceRequestsEnabled, d.employee.absenceRequestsEnabled),
+      dailyPlanEnabled: bool(employee.dailyPlanEnabled, d.employee.dailyPlanEnabled),
+      issuesEnabled: bool(employee.issuesEnabled, d.employee.issuesEnabled),
+      fieldFormsEnabled: bool(employee.fieldFormsEnabled, d.employee.fieldFormsEnabled),
+      sitesEnabled: bool(employee.sitesEnabled, d.employee.sitesEnabled),
+      registersEnabled: bool(employee.registersEnabled, d.employee.registersEnabled),
+      knowledgeEnabled: bool(employee.knowledgeEnabled, d.employee.knowledgeEnabled),
+      weatherEnabled: bool(employee.weatherEnabled, d.employee.weatherEnabled),
+    },
+    notifications: {
+      pushEnabled: bool(notifications.pushEnabled, d.notifications.pushEnabled),
+      pushPayloadIdsOnly: true,
+      centralUnitTopics: true,
+      quietHoursEnabled: bool(notifications.quietHoursEnabled, d.notifications.quietHoursEnabled),
+      dndEscalationBypass: bool(notifications.dndEscalationBypass, d.notifications.dndEscalationBypass),
+    },
+    capture: {
+      gpsStampRequired: bool(capture.gpsStampRequired, d.capture.gpsStampRequired),
+      inAppCameraRequiredForProof: bool(capture.inAppCameraRequiredForProof, d.capture.inAppCameraRequiredForProof),
+      photoMaxMb: clamp(Number(capture.photoMaxMb), 1, 100, d.capture.photoMaxMb),
+      signatureRequired: bool(capture.signatureRequired, d.capture.signatureRequired),
+    },
+    location: {
+      trackingMode:
+        location.trackingMode === 'check_in' || location.trackingMode === 'shift' || location.trackingMode === 'live'
+          ? location.trackingMode
+          : 'off',
+      geofenceEnabled: bool(location.geofenceEnabled, d.location.geofenceEnabled),
+      retentionDays: clamp(Number(location.retentionDays), 1, 3650, d.location.retentionDays),
+    },
+    accessibility: {
+      arabicEnabled: bool(accessibility.arabicEnabled, d.accessibility.arabicEnabled),
+      englishEnabled: bool(accessibility.englishEnabled, d.accessibility.englishEnabled),
+      rtlEnabled: bool(accessibility.rtlEnabled, d.accessibility.rtlEnabled),
+      darkModeEnabled: bool(accessibility.darkModeEnabled, d.accessibility.darkModeEnabled),
+      fontScaleMaxPercent: clamp(
+        Number(accessibility.fontScaleMaxPercent),
+        100,
+        300,
+        d.accessibility.fontScaleMaxPercent,
+      ),
+    },
+    lifecycle: {
+      minAppVersion: text(lifecycle.minAppVersion, d.lifecycle.minAppVersion),
+      forcedUpgrade: bool(lifecycle.forcedUpgrade, d.lifecycle.forcedUpgrade),
+      maintenanceMode: bool(lifecycle.maintenanceMode, d.lifecycle.maintenanceMode),
+    },
+    bearer: {
+      writeScopeEnabled: bool(bearer.writeScopeEnabled, d.bearer.writeScopeEnabled),
+    },
+  };
+}
+
+/** A client may sign in and sync only when installed/enabled and the kill switch is off. */
+export const connectMobileAccessAllowed = (s: ConnectMobileSettings): boolean => s.enabled && !s.killSwitch;
+
+/** The stored `mobile.features` value: mirror keys plus the full contract. */
 export interface ConnectMobileFeatures {
   enabled: boolean;
   install_prompt: boolean;
-  android_twa: boolean;
-  ios_wrapper: boolean;
+  android_capacitor: boolean;
+  ios_capacitor: boolean;
+  settings: ConnectMobileSettings;
   version: number;
   updated_at: string | null;
   updated_by: { id: string; display_name: string } | null;
   can_edit?: boolean;
 }
 
-export const CONNECT_MOBILE_SEED: Pick<ConnectMobileFeatures, 'enabled' | 'install_prompt' | 'android_twa' | 'ios_wrapper'> =
-  { enabled: false, install_prompt: true, android_twa: true, ios_wrapper: true };
+export type ConnectMobileFeaturesValue = Pick<
+  ConnectMobileFeatures,
+  'enabled' | 'install_prompt' | 'android_capacitor' | 'ios_capacitor' | 'settings'
+>;
+
+/** Build the stored value from the contract, keeping the mirror keys in step. */
+export function connectMobileValue(settings: ConnectMobileSettings): ConnectMobileFeaturesValue {
+  const resolved = resolveConnectMobileSettings(settings);
+  return {
+    enabled: resolved.enabled,
+    install_prompt: resolved.installPrompt,
+    android_capacitor: resolved.distribution.androidCapacitor,
+    ios_capacitor: resolved.distribution.iosCapacitor,
+    settings: resolved,
+  };
+}
+
+export const CONNECT_MOBILE_SEED: ConnectMobileFeaturesValue = connectMobileValue(
+  structuredClone(DEFAULT_CONNECT_MOBILE_SETTINGS),
+);
 
 export const useConnectMobileFeatures = () =>
   useQuery({ queryKey: ['connect-mobile-features'], queryFn: () => api.get<ConnectMobileFeatures>('/settings/connect-mobile-features') });
 
 export const useSaveConnectMobileFeatures = () => {
   const qc = useQueryClient();
-  return useMutation<ConnectMobileFeatures, ApiError, { value: Partial<typeof CONNECT_MOBILE_SEED>; reason: string; version: number }>({
+  return useMutation<ConnectMobileFeatures, ApiError, { value: ConnectMobileFeaturesValue; reason: string; version: number }>({
     mutationFn: (v) => api.put<ConnectMobileFeatures>('/settings/connect-mobile-features', { version: v.version, body: { value: v.value, reason: v.reason } }),
     onSuccess: (r) => qc.setQueryData(['connect-mobile-features'], r),
   });

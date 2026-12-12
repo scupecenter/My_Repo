@@ -1,6 +1,6 @@
 /**
  * Connect Mobile (contract 0.15.9732): while the mobile.features switch is on and the location is inside Connect,
- * the page points its manifest link at the Connect Mobile manifest so the store wrappers and the browser install
+ * the page points its manifest link at the Connect Mobile manifest so the Capacitor apps and the browser install
  * prompt see the Connect identity (name, icons, shortcuts) instead of the field-mode one. Off, or outside Connect,
  * the original manifest link of index.html is restored untouched. Only the first manifest link of the page counts,
  * so the original one is parked (rel "alternate manifest") while the Connect one is linked, and restored after.

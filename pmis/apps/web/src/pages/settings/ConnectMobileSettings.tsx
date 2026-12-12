@@ -3,49 +3,599 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { NavLink } from 'react-router-dom';
 import { downloadUrl, useMobileAppReleases, type MobileAppFile } from '@/api/mobileApp';
-import { useConnectMobileFeatures, useSaveConnectMobileFeatures, CONNECT_MOBILE_SEED } from '@/api/connectMobile';
+import {
+  connectMobileValue,
+  resolveConnectMobileSettings,
+  useConnectMobileFeatures,
+  useSaveConnectMobileFeatures,
+  type ConnectMobileSettings,
+} from '@/api/connectMobile';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 
-type MobileShape = typeof CONNECT_MOBILE_SEED;
+type FieldKind = 'bool' | 'num' | 'text' | 'sel' | 'locked-bool' | 'locked-text' | 'packages';
+interface FieldDef { path: string; kind: FieldKind; min?: number; max?: number; options?: string[] }
+interface SectionDef { key: string; fields: FieldDef[] }
 
 /**
- * Settings > Connect > Mobile (migration 9732, contract 0.15.9732): the Connect Mobile store-prep switch. OFF by default:
- * while off, the Connect manifest is not served and the store wrappers stay inert. A change takes a reason and a step-up
- * and is audited (who, when, old and new value). Read-only without the admin.settings right.
+ * Every leaf of the Connect Mobile settings contract, in screen order. The
+ * screen renders from this table so no contract field can exist without an
+ * editable control here; locked rows are the invariants the resolver forces
+ * (one Capacitor wrapper, approvals online-only, push payloads IDs-only,
+ * central notifications unit topics, iOS package type IPA).
+ */
+const SECTIONS: SectionDef[] = [
+  {
+    "key": "general",
+    "fields": [
+      {
+        "path": "enabled",
+        "kind": "bool"
+      },
+      {
+        "path": "killSwitch",
+        "kind": "bool"
+      },
+      {
+        "path": "installPrompt",
+        "kind": "bool"
+      }
+    ]
+  },
+  {
+    "key": "distribution",
+    "fields": [
+      {
+        "path": "distribution.wrapper",
+        "kind": "locked-text"
+      },
+      {
+        "path": "distribution.androidCapacitor",
+        "kind": "bool"
+      },
+      {
+        "path": "distribution.iosCapacitor",
+        "kind": "bool"
+      },
+      {
+        "path": "distribution.androidCardKey",
+        "kind": "text"
+      },
+      {
+        "path": "distribution.iosCardKey",
+        "kind": "text"
+      },
+      {
+        "path": "distribution.androidPackageTypes",
+        "kind": "packages"
+      },
+      {
+        "path": "distribution.iosPackageTypes",
+        "kind": "locked-text"
+      },
+      {
+        "path": "distribution.bundleId",
+        "kind": "text"
+      },
+      {
+        "path": "distribution.directDownloadEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "distribution.mdmEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "distribution.updateChannel",
+        "kind": "sel",
+        "options": [
+          "stable",
+          "beta"
+        ]
+      }
+    ]
+  },
+  {
+    "key": "auth",
+    "fields": [
+      {
+        "path": "auth.biometricRequired",
+        "kind": "bool"
+      },
+      {
+        "path": "auth.twoFactorRequired",
+        "kind": "bool"
+      },
+      {
+        "path": "auth.pinFallbackAllowed",
+        "kind": "bool"
+      },
+      {
+        "path": "auth.maxDevicesPerUser",
+        "kind": "num",
+        "min": 1,
+        "max": 10
+      },
+      {
+        "path": "auth.sessionIdleLockMinutes",
+        "kind": "num",
+        "min": 1,
+        "max": 240
+      },
+      {
+        "path": "auth.deviceAttestationRequired",
+        "kind": "bool"
+      },
+      {
+        "path": "auth.jailbreakResponse",
+        "kind": "sel",
+        "options": [
+          "block",
+          "warn",
+          "allow"
+        ]
+      }
+    ]
+  },
+  {
+    "key": "offline",
+    "fields": [
+      {
+        "path": "offline.enabled",
+        "kind": "bool"
+      },
+      {
+        "path": "offline.briefcaseHorizonDays",
+        "kind": "num",
+        "min": 1,
+        "max": 90
+      },
+      {
+        "path": "offline.attachmentPolicy",
+        "kind": "sel",
+        "options": [
+          "none",
+          "thumbnails",
+          "full"
+        ]
+      },
+      {
+        "path": "offline.maxBriefcaseMb",
+        "kind": "num",
+        "min": 16,
+        "max": 4096
+      },
+      {
+        "path": "offline.wifiOnlySync",
+        "kind": "bool"
+      },
+      {
+        "path": "offline.approvalsOnlineOnly",
+        "kind": "locked-bool"
+      }
+    ]
+  },
+  {
+    "key": "connect",
+    "fields": [
+      {
+        "path": "connect.chatEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.channelsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.voiceNotesEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.callsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.videoCallsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.meetingsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.screenShareEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.presenceEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.readReceiptsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.calendarEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.emailInEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.emailOutEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.whatsappEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.smsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.telegramEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.callRecordingEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "connect.messageEditWindowMinutes",
+        "kind": "num",
+        "min": 0,
+        "max": 1440
+      }
+    ]
+  },
+  {
+    "key": "employee",
+    "fields": [
+      {
+        "path": "employee.tasksEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.taskCreateEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.approvalsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.notificationsInboxEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.calendarEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.announcementsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.documentsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.documentUploadEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.searchEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.dashboardEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.myDayEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.delegationsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.absenceRequestsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.dailyPlanEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.issuesEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.fieldFormsEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.sitesEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.registersEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.knowledgeEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "employee.weatherEnabled",
+        "kind": "bool"
+      }
+    ]
+  },
+  {
+    "key": "notifications",
+    "fields": [
+      {
+        "path": "notifications.pushEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "notifications.pushPayloadIdsOnly",
+        "kind": "locked-bool"
+      },
+      {
+        "path": "notifications.centralUnitTopics",
+        "kind": "locked-bool"
+      },
+      {
+        "path": "notifications.quietHoursEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "notifications.dndEscalationBypass",
+        "kind": "bool"
+      }
+    ]
+  },
+  {
+    "key": "capture",
+    "fields": [
+      {
+        "path": "capture.gpsStampRequired",
+        "kind": "bool"
+      },
+      {
+        "path": "capture.inAppCameraRequiredForProof",
+        "kind": "bool"
+      },
+      {
+        "path": "capture.photoMaxMb",
+        "kind": "num",
+        "min": 1,
+        "max": 100
+      },
+      {
+        "path": "capture.signatureRequired",
+        "kind": "bool"
+      }
+    ]
+  },
+  {
+    "key": "location",
+    "fields": [
+      {
+        "path": "location.trackingMode",
+        "kind": "sel",
+        "options": [
+          "off",
+          "check_in",
+          "shift",
+          "live"
+        ]
+      },
+      {
+        "path": "location.geofenceEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "location.retentionDays",
+        "kind": "num",
+        "min": 1,
+        "max": 3650
+      }
+    ]
+  },
+  {
+    "key": "accessibility",
+    "fields": [
+      {
+        "path": "accessibility.arabicEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "accessibility.englishEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "accessibility.rtlEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "accessibility.darkModeEnabled",
+        "kind": "bool"
+      },
+      {
+        "path": "accessibility.fontScaleMaxPercent",
+        "kind": "num",
+        "min": 100,
+        "max": 300
+      }
+    ]
+  },
+  {
+    "key": "lifecycle",
+    "fields": [
+      {
+        "path": "lifecycle.minAppVersion",
+        "kind": "text"
+      },
+      {
+        "path": "lifecycle.forcedUpgrade",
+        "kind": "bool"
+      },
+      {
+        "path": "lifecycle.maintenanceMode",
+        "kind": "bool"
+      }
+    ]
+  },
+  {
+    "key": "bearer",
+    "fields": [
+      {
+        "path": "bearer.writeScopeEnabled",
+        "kind": "bool"
+      }
+    ]
+  }
+];
+
+const getPath = (obj: unknown, path: string): unknown =>
+  path.split('.').reduce<unknown>((acc, k) => (acc && typeof acc === 'object' ? (acc as Record<string, unknown>)[k] : undefined), obj);
+
+function setPath(obj: ConnectMobileSettings, path: string, value: unknown): ConnectMobileSettings {
+  const next = structuredClone(obj) as unknown as Record<string, unknown>;
+  const parts = path.split('.');
+  let cur = next;
+  for (const part of parts.slice(0, -1)) cur = cur[part] as Record<string, unknown>;
+  cur[parts[parts.length - 1]!] = value;
+  return resolveConnectMobileSettings(next);
+}
+
+const testidOf = (path: string) => `cmset-f-${path.replaceAll('.', '-')}`;
+
+/**
+ * Settings > Connect > Mobile (migration 9732, contract 0.15.9732): the one
+ * Connect Mobile settings screen. The full contract is editable here —
+ * communication, employee services, auth/device, offline briefcase, capture,
+ * location, Arabic/English/RTL accessibility, the emergency kill switch,
+ * push, the bearer-token write scope and the App Marketplace release cards.
+ * Off by default; external channels (WhatsApp/SMS/Telegram), location
+ * tracking and the bearer-token write scope stay off until an admin enables
+ * them. Capacitor is the one native wrapper (Android APK/AAB, iOS IPA,
+ * bundle id app.sham.connect). A change takes a reason and a step-up and is
+ * audited (who, when, old and new value); read-only without the
+ * admin.settings right. Notification topics/methods stay in the central
+ * notifications unit and release records in Marketplace approvals — linked
+ * below, never duplicated here.
  */
 export function ConnectMobileSettings() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const q = useConnectMobileFeatures(), set = useSaveConnectMobileFeatures();
-  const [draft, setDraft] = useState<MobileShape | null>(null);
+  const [draft, setDraft] = useState<ConnectMobileSettings | null>(null);
   const [open, setOpen] = useState(false);
   if (!q.data) return <QueryFallback queries={[q]} testid="cmset-loading" />;
   const cur = q.data;
-  const base: MobileShape = { enabled: cur.enabled, install_prompt: cur.install_prompt, android_twa: cur.android_twa, ios_wrapper: cur.ios_wrapper };
+  const base = resolveConnectMobileSettings(cur.settings ?? {
+    enabled: cur.enabled,
+    installPrompt: cur.install_prompt,
+    distribution: { androidCapacitor: cur.android_capacitor, iosCapacitor: cur.ios_capacitor },
+  });
   const v = draft ?? base;
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = cur.can_edit === false;
-  const patch = (p: Partial<MobileShape>) => setDraft({ ...v, ...p });
-  const toggle = (key: keyof MobileShape, testid: string, label: string, note?: string) => (
-    <label className="flex items-start gap-2 text-sm">
-      <input type="checkbox" className="mt-1" data-testid={testid} disabled={ro || (key !== 'enabled' && !v.enabled)} checked={!!v[key]} onChange={(e) => patch({ [key]: e.target.checked })} />
-      <span><span className="font-semibold">{t(label)}</span>{note && <span className="block text-xs text-mute">{t(note)}</span>}</span>
-    </label>
-  );
+  const save = (reason: string, done: (ok: boolean) => void) =>
+    set.mutate(
+      { version: cur.version, value: connectMobileValue(v), reason },
+      { onSuccess: () => { setDraft(null); done(true); }, onError: () => done(false) },
+    );
+
+  const field = (f: FieldDef) => {
+    const label = t(`cmset.f.${f.path}`);
+    const value = getPath(v, f.path);
+    const disabled = ro || f.kind.startsWith('locked');
+    if (f.kind === 'bool' || f.kind === 'locked-bool') {
+      return (
+        <label key={f.path} className="flex items-start gap-2 text-sm">
+          <input type="checkbox" className="mt-1" data-testid={testidOf(f.path)} disabled={disabled}
+            checked={value === true} onChange={(e) => setDraft(setPath(v, f.path, e.target.checked))} />
+          <span className="font-semibold">{label}</span>
+        </label>
+      );
+    }
+    if (f.kind === 'packages') {
+      const selected = Array.isArray(value) ? (value as string[]) : [];
+      return (
+        <div key={f.path} className="text-sm">
+          <span className="font-semibold">{label}</span>
+          <span className="ms-3 inline-flex gap-3">
+            {['apk', 'aab'].map((pkg) => (
+              <label key={pkg} className="inline-flex items-center gap-1">
+                <input type="checkbox" data-testid={`${testidOf(f.path)}-${pkg}`} disabled={ro}
+                  checked={selected.includes(pkg)}
+                  onChange={(e) => setDraft(setPath(v, f.path, e.target.checked ? [...selected, pkg] : selected.filter((p) => p !== pkg)))} />
+                {pkg.toUpperCase()}
+              </label>
+            ))}
+          </span>
+        </div>
+      );
+    }
+    if (f.kind === 'sel') {
+      return (
+        <label key={f.path} className="block text-sm">
+          <span className="font-semibold">{label}</span>
+          <select className="input ms-2" data-testid={testidOf(f.path)} disabled={ro} value={String(value ?? '')}
+            onChange={(e) => setDraft(setPath(v, f.path, e.target.value))}>
+            {(f.options ?? []).map((o) => <option key={o} value={o}>{t(`cmset.opt.${o}`, o)}</option>)}
+          </select>
+        </label>
+      );
+    }
+    if (f.kind === 'num') {
+      return (
+        <label key={f.path} className="block text-sm">
+          <span className="font-semibold">{label}</span>
+          <input type="number" className="input ms-2 w-28" data-testid={testidOf(f.path)} disabled={ro}
+            min={f.min} max={f.max} value={typeof value === 'number' ? value : ''}
+            onChange={(e) => setDraft(setPath(v, f.path, Number(e.target.value)))} />
+        </label>
+      );
+    }
+    return (
+      <label key={f.path} className="block text-sm">
+        <span className="font-semibold">{label}</span>
+        <input type="text" className="input ms-2 w-72 max-w-full" data-testid={testidOf(f.path)} disabled={disabled}
+          value={Array.isArray(value) ? value.join(', ').toUpperCase() : String(value ?? '')}
+          onChange={(e) => setDraft(setPath(v, f.path, e.target.value))} />
+      </label>
+    );
+  };
+
   return (
     <section className="card space-y-4 p-4" data-testid="page-connect-mobile-settings">
       <div>
         <h2 className="flex items-center gap-2 font-bold"><Smartphone size={16} aria-hidden />{t('cmset.title')}</h2>
         <p className="text-sm text-mute">{t('cmset.note')}</p>
       </div>
-      {toggle('enabled', 'cmset-enabled', 'cmset.enabled', 'cmset.enabled_note')}
-      {toggle('install_prompt', 'cmset-prompt', 'cmset.prompt', 'cmset.prompt_note')}
-      {toggle('android_twa', 'cmset-android', 'cmset.android', 'cmset.android_note')}
-      {toggle('ios_wrapper', 'cmset-ios', 'cmset.ios', 'cmset.ios_note')}
+      {SECTIONS.map((section) => (
+        <fieldset key={section.key} className="space-y-2" data-testid={`cmset-section-${section.key}`}>
+          <legend className="font-bold">{t(`cmset.section.${section.key}`)}</legend>
+          <div className="grid gap-2 md:grid-cols-2">{section.fields.map(field)}</div>
+        </fieldset>
+      ))}
+      <p className="flex flex-wrap gap-3 text-sm">
+        <NavLink to="/admin/settings/screens/marketplace-approvals" className="hover:underline" data-testid="cmset-link-marketplace">{t('cmset.link_marketplace')}</NavLink>
+        <NavLink to="/admin/settings/alerts/policy" className="hover:underline" data-testid="cmset-link-notifications">{t('cmset.link_notifications')}</NavLink>
+        <NavLink to="/admin/settings/alerts/push" className="hover:underline" data-testid="cmset-link-push">{t('cmset.link_push')}</NavLink>
+      </p>
       <p className="text-xs text-mute" data-testid="cmset-updated">
         {cur.updated_by && cur.updated_at ? t('threads.updated', { name: cur.updated_by.display_name, when: fmtDateTime(cur.updated_at, i18n.language === 'ar' ? 'ar' : 'en') }) : t('threads.never')}
       </p>
@@ -53,12 +603,12 @@ export function ConnectMobileSettings() {
         ? <p className="text-sm text-mute" data-testid="cmset-readonly">{t('threads.readonly')}</p>
         : <button className="btn btn-accent" data-testid="cmset-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>}
 
-      <MobileReleaseCards />
+      <MobileReleaseCards settings={v} />
       <UnsavedGuard scope="settings" dirty={dirty && !ro} needsReason label={t('cmset.title')}
-        onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, value: v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
+        onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="cmset-dialog" title={t('cmset.title')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
-          onSubmit={(reason) => set.mutate({ version: cur.version, value: v, reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
+          onSubmit={(reason) => save(reason, (ok) => { if (ok) { toast(t('settings.audited')); setOpen(false); } })}>
           <p className="text-sm text-mute" data-testid="cmset-confirm">{t('cmset.confirm')}</p>
         </FormDialog>
       )}
@@ -70,44 +620,42 @@ export function ConnectMobileSettings() {
  * Marketplace releases with their download links, in the same screen as the
  * settings above. A release is recorded by a System Admin; until then the
  * file shows as not published yet. iOS installs from the App Store. */
-function MobileReleaseCards() {
+function MobileReleaseCards({ settings }: { settings: ConnectMobileSettings }) {
   const { t } = useTranslation();
   const releases = useMobileAppReleases();
   const card = (file: MobileAppFile) => {
     const release = file === 'android' ? releases.android : releases.ios;
     const url = downloadUrl(release);
+    const cardKey = file === 'android' ? settings.distribution.androidCardKey : settings.distribution.iosCardKey;
+    const packages = file === 'android' ? settings.distribution.androidPackageTypes : settings.distribution.iosPackageTypes;
     return (
       <div className="card p-4" data-testid={`mobile-app-${file}`}>
-        <h3 className="font-bold">{t(file === 'android' ? 'settings.mobile_app_android' : 'settings.mobile_app_ios')}</h3>
+        <h3 className="font-bold">{t(file === 'android' ? 'cmset.release_android' : 'cmset.release_ios')}</h3>
+        <p className="mt-1 text-sm text-mute">{cardKey} · {packages.join(' / ').toUpperCase()} · {settings.distribution.bundleId}</p>
         {release ? (
           <>
-            <p className="mt-1 text-sm">{t('settings.mobile_app_version')}: {release.version}</p>
-            <p className="mt-1 text-sm">{t('settings.mobile_app_status')}: {release.status}</p>
+            <p className="mt-1 text-sm">{t('cmset.release_version')}: {release.version}</p>
+            <p className="mt-1 text-sm">{t('cmset.release_status')}: {release.status}</p>
             {url ? (
               <a className="btn btn-accent mt-3 inline-block" href={url} target="_blank" rel="noreferrer">
-                {file === 'ios' ? t('settings.mobile_app_appstore') : t('settings.mobile_app_download')}
+                {file === 'ios' ? t('cmset.release_appstore') : t('cmset.release_download')}
               </a>
             ) : (
-              <p className="mt-3 text-sm text-mute">{t('settings.mobile_app_not_published')}</p>
+              <p className="mt-3 text-sm text-mute">{t('cmset.release_not_published')}</p>
             )}
           </>
         ) : (
-          <p className="mt-1 text-sm text-mute">{t('settings.mobile_app_not_published')}</p>
+          <p className="mt-1 text-sm text-mute">{t('cmset.release_not_published')}</p>
         )}
       </div>
     );
   };
   return (
     <div className="space-y-2">
-      <h3 className="font-bold">{t('settings.mobile_app_title')}</h3>
-      <p className="text-sm text-mute">{t('settings.mobile_app_intro')}</p>
-      <p className="text-sm text-mute">{t('settings.mobile_app_note')}</p>
+      <h3 className="font-bold">{t('cmset.release_title')}</h3>
+      <p className="text-sm text-mute">{t('cmset.release_intro')}</p>
+      <p className="text-sm text-mute">{t('cmset.release_note')}</p>
       <div className="grid gap-3 md:grid-cols-2">{card('android')}{card('ios')}</div>
-      <p className="text-sm">
-        <NavLink to="/admin/settings/screens/marketplace-approvals" className="hover:underline">
-          {t('settings.mobile_app_open_marketplace')}
-        </NavLink>
-      </p>
     </div>
   );
 }

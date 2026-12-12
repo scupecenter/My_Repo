@@ -10373,13 +10373,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The Connect Mobile store-prep switch (0.15.9732)
-         * @description 0.15.9732. The setting `mobile.features`: `enabled` (default false), `install_prompt`, `android_twa`, `ios_wrapper` (default true). `version` moves on every save (the ETag).
+         * The Connect Mobile settings and full contract (0.15.9732)
+         * @description 0.15.9732. The setting `mobile.features`: `enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true) and `settings`, the full Connect Mobile contract edited from the one Settings > Connect > Mobile screen. `version` moves on every save (the ETag).
          */
         get: operations["getConnectMobileFeatures"];
         /**
-         * Switch Connect Mobile store-prep on or off (reason, If-Match, audited)
-         * @description 0.15.9732. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `mobile_features_update` with before and after values and the reason. The PUT merges the sent keys; it does not replace the shape.
+         * Save the Connect Mobile settings contract (reason, step-up, If-Match, audited)
+         * @description 0.15.9732. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `mobile_features_update` with before and after values and the reason. The PUT merges the sent keys; `settings` (the full contract) replaces whole and the mirror keys are derived from it. Unknown keys are refused.
          */
         put: operations["setConnectMobileFeatures"];
         post?: never;
@@ -29526,11 +29526,121 @@ export interface components {
             run_now: string[];
             enabled: boolean;
         };
+        ConnectMobileSettingsContract: {
+            enabled: boolean;
+            killSwitch: boolean;
+            installPrompt: boolean;
+            distribution: {
+                wrapper: "capacitor";
+                androidCapacitor: boolean;
+                iosCapacitor: boolean;
+                androidCardKey: string;
+                iosCardKey: string;
+                androidPackageTypes: ("apk" | "aab")[];
+                iosPackageTypes: ("ipa")[];
+                bundleId: string;
+                directDownloadEnabled: boolean;
+                mdmEnabled: boolean;
+                updateChannel: "stable" | "beta";
+            };
+            auth: {
+                biometricRequired: boolean;
+                twoFactorRequired: boolean;
+                pinFallbackAllowed: boolean;
+                maxDevicesPerUser: number;
+                sessionIdleLockMinutes: number;
+                deviceAttestationRequired: boolean;
+                jailbreakResponse: "block" | "warn" | "allow";
+            };
+            offline: {
+                enabled: boolean;
+                briefcaseHorizonDays: number;
+                attachmentPolicy: "none" | "thumbnails" | "full";
+                maxBriefcaseMb: number;
+                wifiOnlySync: boolean;
+                approvalsOnlineOnly: boolean;
+            };
+            connect: {
+                chatEnabled: boolean;
+                channelsEnabled: boolean;
+                voiceNotesEnabled: boolean;
+                callsEnabled: boolean;
+                videoCallsEnabled: boolean;
+                meetingsEnabled: boolean;
+                screenShareEnabled: boolean;
+                presenceEnabled: boolean;
+                readReceiptsEnabled: boolean;
+                calendarEnabled: boolean;
+                emailInEnabled: boolean;
+                emailOutEnabled: boolean;
+                whatsappEnabled: boolean;
+                smsEnabled: boolean;
+                telegramEnabled: boolean;
+                callRecordingEnabled: boolean;
+                messageEditWindowMinutes: number;
+            };
+            employee: {
+                tasksEnabled: boolean;
+                taskCreateEnabled: boolean;
+                approvalsEnabled: boolean;
+                notificationsInboxEnabled: boolean;
+                calendarEnabled: boolean;
+                announcementsEnabled: boolean;
+                documentsEnabled: boolean;
+                documentUploadEnabled: boolean;
+                searchEnabled: boolean;
+                dashboardEnabled: boolean;
+                myDayEnabled: boolean;
+                delegationsEnabled: boolean;
+                absenceRequestsEnabled: boolean;
+                dailyPlanEnabled: boolean;
+                issuesEnabled: boolean;
+                fieldFormsEnabled: boolean;
+                sitesEnabled: boolean;
+                registersEnabled: boolean;
+                knowledgeEnabled: boolean;
+                weatherEnabled: boolean;
+            };
+            notifications: {
+                pushEnabled: boolean;
+                pushPayloadIdsOnly: boolean;
+                centralUnitTopics: boolean;
+                quietHoursEnabled: boolean;
+                dndEscalationBypass: boolean;
+            };
+            capture: {
+                gpsStampRequired: boolean;
+                inAppCameraRequiredForProof: boolean;
+                photoMaxMb: number;
+                signatureRequired: boolean;
+            };
+            location: {
+                trackingMode: "off" | "check_in" | "shift" | "live";
+                geofenceEnabled: boolean;
+                retentionDays: number;
+            };
+            accessibility: {
+                arabicEnabled: boolean;
+                englishEnabled: boolean;
+                rtlEnabled: boolean;
+                darkModeEnabled: boolean;
+                fontScaleMaxPercent: number;
+            };
+            lifecycle: {
+                minAppVersion: string;
+                forcedUpgrade: boolean;
+                maintenanceMode: boolean;
+            };
+            bearer: {
+                writeScopeEnabled: boolean;
+            };
+        };
         ConnectMobileFeatures: {
             enabled: boolean;
             install_prompt: boolean;
-            android_twa: boolean;
-            ios_wrapper: boolean;
+            android_capacitor: boolean;
+            ios_capacitor: boolean;
+            settings: components["schemas"]["ConnectMobileSettingsContract"];
             version: number;
             /** Format: date-time */
             updated_at: string | null;
@@ -53965,11 +54075,15 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["WithReason"] & {
-                    enabled?: boolean;
-                    install_prompt?: boolean;
-                    android_twa?: boolean;
-                    ios_wrapper?: boolean;
+                "application/json": {
+                    reason: string;
+                    value: {
+                        enabled?: boolean;
+                        install_prompt?: boolean;
+                        android_capacitor?: boolean;
+                        ios_capacitor?: boolean;
+                        settings?: components["schemas"]["ConnectMobileSettingsContract"];
+                    };
                 };
             };
         };

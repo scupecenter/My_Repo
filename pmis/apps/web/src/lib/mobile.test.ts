@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   getLocation,
+  openExternalLink,
   getPlatform,
   isNative,
   readValue,
@@ -36,6 +37,11 @@ describe('mobile (Capacitor wrapper)', () => {
   it('getLocation is not supported when the browser has no geolocation', async () => {
     const r = await getLocation();
     expect(r.supported).toBe(false);
+  });
+
+  it('openExternalLink refuses non-http and invalid URLs', () => {
+    expect(openExternalLink('not a url')).toBe(false);
+    expect(openExternalLink('javascript:alert(1)')).toBe(false);
   });
 
   it('storeValue/readValue round-trip on the web', async () => {

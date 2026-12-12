@@ -5,7 +5,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { etagHeader } from '../common/etag';
 import { ConnectMobileService } from './connect-mobile.service';
 
-/** Settings > Connect > Mobile (9732): the Connect Mobile store-prep switch and its options. */
+/** Settings > Connect > Mobile (9732): the one Connect Mobile settings screen — the full contract under mobile.features. */
 @Controller()
 export class ConnectMobileSettingsController {
   constructor(private readonly mobile: ConnectMobileService) {}

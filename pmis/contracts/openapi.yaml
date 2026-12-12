@@ -4,7 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.9732 (2026-12-10): Connect Mobile store-prep (migration 9732, mirror `db/sql/9732_connect_mobile.sql`). Additive, off by default. The switch `mobile.features` {`enabled` (default false), `install_prompt`, `android_twa`, `ios_wrapper` (default true)} with `GET`/`PUT /settings/connect-mobile-features` (System Admin or an all-regions delegate of `admin.settings`; reason, If-Match, audited `mobile_features_update`; the PUT merges the sent keys). While off, the Connect manifest is not served to the app and the wrappers stay inert. No table, no grant, no permission key: the doors `mobile_features`, `mobile_open`, `mobile_features_state` and `admin_set_mobile_features` ride the settings table.
+    - 0.15.9732 (2026-12-10): Connect Mobile (migration 9732, mirror `db/sql/9732_connect_mobile.sql`). Additive, off by default. `mobile.features` {`enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true), `settings` (the full Connect Mobile contract: communication, employee services, auth/device, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope, distribution)} with `GET`/`PUT /settings/connect-mobile-features` (System Admin or an all-regions delegate of `admin.settings`; reason, step-up, If-Match, audited `mobile_features_update`; the PUT merges the sent keys and the contract replaces whole). Capacitor is the one native wrapper (Android APK/AAB, iOS IPA, bundle id `app.sham.connect`, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`); external channels, location tracking and the bearer-token write scope are off by default and locked invariants cannot be weakened. While off, the Connect manifest is not served to the app. No table, no grant, no permission key: the doors `mobile_features`, `mobile_open`, `mobile_features_state` and `admin_set_mobile_features` ride the settings table.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
@@ -16298,9 +16298,9 @@ paths:
     get:
       tags: [settings]
       operationId: getConnectMobileFeatures
-      summary: The Connect Mobile store-prep switch (0.15.9732)
+      summary: The Connect Mobile settings and full contract (0.15.9732)
       description: |
-        0.15.9732. The setting `mobile.features`: `enabled` (default false), `install_prompt`, `android_twa`, `ios_wrapper` (default true). `version` moves on every save (the ETag).
+        0.15.9732. The setting `mobile.features`: `enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true) and `settings`, the full Connect Mobile contract edited from the one Settings > Connect > Mobile screen. `version` moves on every save (the ETag).
       responses:
         '200':
           description: The setting.
@@ -16314,9 +16314,9 @@ paths:
     put:
       tags: [settings]
       operationId: setConnectMobileFeatures
-      summary: Switch Connect Mobile store-prep on or off (reason, If-Match, audited)
+      summary: Save the Connect Mobile settings contract (reason, step-up, If-Match, audited)
       description: |
-        0.15.9732. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `mobile_features_update` with before and after values and the reason. The PUT merges the sent keys; it does not replace the shape.
+        0.15.9732. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `mobile_features_update` with before and after values and the reason. The PUT merges the sent keys; `settings` (the full contract) replaces whole and the mirror keys are derived from it. Unknown keys are refused.
       x-db-path: admin_set_mobile_features
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -16325,15 +16325,20 @@ paths:
         content:
           application/json:
             schema:
-              allOf:
-              - {$ref: '#/components/schemas/WithReason'}
-              - type: object
-                additionalProperties: false
-                properties:
-                  enabled: {type: boolean}
-                  install_prompt: {type: boolean}
-                  android_twa: {type: boolean}
-                  ios_wrapper: {type: boolean}
+              type: object
+              additionalProperties: false
+              required: [value, reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+                value:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    enabled: {type: boolean}
+                    install_prompt: {type: boolean}
+                    android_capacitor: {type: boolean}
+                    ios_capacitor: {type: boolean}
+                    settings: {$ref: '#/components/schemas/ConnectMobileSettingsContract'}
       responses:
         '200':
           description: Saved.
@@ -39677,14 +39682,160 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    ConnectMobileSettingsContract:
+      type: object
+      additionalProperties: false
+      required: [enabled, killSwitch, installPrompt, distribution, auth, offline, connect, employee, notifications, capture, location, accessibility, lifecycle, bearer]
+      properties:
+        enabled: {type: boolean}
+        killSwitch: {type: boolean}
+        installPrompt: {type: boolean}
+        distribution:
+          type: object
+          additionalProperties: false
+          required: [wrapper, androidCapacitor, iosCapacitor, androidCardKey, iosCardKey, androidPackageTypes, iosPackageTypes, bundleId, directDownloadEnabled, mdmEnabled, updateChannel]
+          properties:
+            wrapper: {type: string, enum: [capacitor]}
+            androidCapacitor: {type: boolean}
+            iosCapacitor: {type: boolean}
+            androidCardKey: {type: string, minLength: 1, maxLength: 200}
+            iosCardKey: {type: string, minLength: 1, maxLength: 200}
+            androidPackageTypes: {type: array, items: {type: string, enum: [apk, aab]}, minItems: 1}
+            iosPackageTypes: {type: array, items: {type: string, enum: [ipa]}, minItems: 1, maxItems: 1}
+            bundleId: {type: string, minLength: 1, maxLength: 200}
+            directDownloadEnabled: {type: boolean}
+            mdmEnabled: {type: boolean}
+            updateChannel: {type: string, enum: [stable, beta]}
+        auth:
+          type: object
+          additionalProperties: false
+          required: [biometricRequired, twoFactorRequired, pinFallbackAllowed, maxDevicesPerUser, sessionIdleLockMinutes, deviceAttestationRequired, jailbreakResponse]
+          properties:
+            biometricRequired: {type: boolean}
+            twoFactorRequired: {type: boolean}
+            pinFallbackAllowed: {type: boolean}
+            maxDevicesPerUser: {type: integer, minimum: 1, maximum: 10}
+            sessionIdleLockMinutes: {type: integer, minimum: 1, maximum: 240}
+            deviceAttestationRequired: {type: boolean}
+            jailbreakResponse: {type: string, enum: [block, warn, allow]}
+        offline:
+          type: object
+          additionalProperties: false
+          required: [enabled, briefcaseHorizonDays, attachmentPolicy, maxBriefcaseMb, wifiOnlySync, approvalsOnlineOnly]
+          properties:
+            enabled: {type: boolean}
+            briefcaseHorizonDays: {type: integer, minimum: 1, maximum: 90}
+            attachmentPolicy: {type: string, enum: [none, thumbnails, full]}
+            maxBriefcaseMb: {type: integer, minimum: 16, maximum: 4096}
+            wifiOnlySync: {type: boolean}
+            approvalsOnlineOnly: {type: boolean, enum: [true]}
+        connect:
+          type: object
+          additionalProperties: false
+          required: [chatEnabled, channelsEnabled, voiceNotesEnabled, callsEnabled, videoCallsEnabled, meetingsEnabled, screenShareEnabled, presenceEnabled, readReceiptsEnabled, calendarEnabled, emailInEnabled, emailOutEnabled, whatsappEnabled, smsEnabled, telegramEnabled, callRecordingEnabled, messageEditWindowMinutes]
+          properties:
+            chatEnabled: {type: boolean}
+            channelsEnabled: {type: boolean}
+            voiceNotesEnabled: {type: boolean}
+            callsEnabled: {type: boolean}
+            videoCallsEnabled: {type: boolean}
+            meetingsEnabled: {type: boolean}
+            screenShareEnabled: {type: boolean}
+            presenceEnabled: {type: boolean}
+            readReceiptsEnabled: {type: boolean}
+            calendarEnabled: {type: boolean}
+            emailInEnabled: {type: boolean}
+            emailOutEnabled: {type: boolean}
+            whatsappEnabled: {type: boolean}
+            smsEnabled: {type: boolean}
+            telegramEnabled: {type: boolean}
+            callRecordingEnabled: {type: boolean}
+            messageEditWindowMinutes: {type: integer, minimum: 0, maximum: 1440}
+        employee:
+          type: object
+          additionalProperties: false
+          required: [tasksEnabled, taskCreateEnabled, approvalsEnabled, notificationsInboxEnabled, calendarEnabled, announcementsEnabled, documentsEnabled, documentUploadEnabled, searchEnabled, dashboardEnabled, myDayEnabled, delegationsEnabled, absenceRequestsEnabled, dailyPlanEnabled, issuesEnabled, fieldFormsEnabled, sitesEnabled, registersEnabled, knowledgeEnabled, weatherEnabled]
+          properties:
+            tasksEnabled: {type: boolean}
+            taskCreateEnabled: {type: boolean}
+            approvalsEnabled: {type: boolean}
+            notificationsInboxEnabled: {type: boolean}
+            calendarEnabled: {type: boolean}
+            announcementsEnabled: {type: boolean}
+            documentsEnabled: {type: boolean}
+            documentUploadEnabled: {type: boolean}
+            searchEnabled: {type: boolean}
+            dashboardEnabled: {type: boolean}
+            myDayEnabled: {type: boolean}
+            delegationsEnabled: {type: boolean}
+            absenceRequestsEnabled: {type: boolean}
+            dailyPlanEnabled: {type: boolean}
+            issuesEnabled: {type: boolean}
+            fieldFormsEnabled: {type: boolean}
+            sitesEnabled: {type: boolean}
+            registersEnabled: {type: boolean}
+            knowledgeEnabled: {type: boolean}
+            weatherEnabled: {type: boolean}
+        notifications:
+          type: object
+          additionalProperties: false
+          required: [pushEnabled, pushPayloadIdsOnly, centralUnitTopics, quietHoursEnabled, dndEscalationBypass]
+          properties:
+            pushEnabled: {type: boolean}
+            pushPayloadIdsOnly: {type: boolean, enum: [true]}
+            centralUnitTopics: {type: boolean, enum: [true]}
+            quietHoursEnabled: {type: boolean}
+            dndEscalationBypass: {type: boolean}
+        capture:
+          type: object
+          additionalProperties: false
+          required: [gpsStampRequired, inAppCameraRequiredForProof, photoMaxMb, signatureRequired]
+          properties:
+            gpsStampRequired: {type: boolean}
+            inAppCameraRequiredForProof: {type: boolean}
+            photoMaxMb: {type: integer, minimum: 1, maximum: 100}
+            signatureRequired: {type: boolean}
+        location:
+          type: object
+          additionalProperties: false
+          required: [trackingMode, geofenceEnabled, retentionDays]
+          properties:
+            trackingMode: {type: string, enum: [off, check_in, shift, live]}
+            geofenceEnabled: {type: boolean}
+            retentionDays: {type: integer, minimum: 1, maximum: 3650}
+        accessibility:
+          type: object
+          additionalProperties: false
+          required: [arabicEnabled, englishEnabled, rtlEnabled, darkModeEnabled, fontScaleMaxPercent]
+          properties:
+            arabicEnabled: {type: boolean}
+            englishEnabled: {type: boolean}
+            rtlEnabled: {type: boolean}
+            darkModeEnabled: {type: boolean}
+            fontScaleMaxPercent: {type: integer, minimum: 100, maximum: 300}
+        lifecycle:
+          type: object
+          additionalProperties: false
+          required: [minAppVersion, forcedUpgrade, maintenanceMode]
+          properties:
+            minAppVersion: {type: string, minLength: 1, maxLength: 200}
+            forcedUpgrade: {type: boolean}
+            maintenanceMode: {type: boolean}
+        bearer:
+          type: object
+          additionalProperties: false
+          required: [writeScopeEnabled]
+          properties:
+            writeScopeEnabled: {type: boolean}
     ConnectMobileFeatures:
       type: object
-      required: [enabled, install_prompt, android_twa, ios_wrapper, version, updated_at, updated_by]
+      required: [enabled, install_prompt, android_capacitor, ios_capacitor, settings, version, updated_at, updated_by]
       properties:
         enabled: {type: boolean}
         install_prompt: {type: boolean}
-        android_twa: {type: boolean}
-        ios_wrapper: {type: boolean}
+        android_capacitor: {type: boolean}
+        ios_capacitor: {type: boolean}
+        settings: {$ref: '#/components/schemas/ConnectMobileSettingsContract'}
         version: {type: integer, minimum: 0}
         updated_at: {type: [string, 'null'], format: date-time}
         updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}

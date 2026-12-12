@@ -10,6 +10,13 @@ import type { CapacitorConfig } from '@capacitor/cli';
  * are registered in Google Play / App Store Connect. The two app files
  * (Android APK/AAB and iOS IPA) are produced by the build environment
  * (Android SDK / Xcode) and listed in the in-system App Marketplace.
+ *
+ * Capacitor is the one native wrapper for both platforms. The web assets are
+ * bundled (no remote origin is loaded), links outside the app open in the
+ * system browser (`openExternalLink` in `src/lib/mobile.ts`), and the
+ * Android App Links filter plus `public/.well-known/assetlinks.json` carry
+ * the https://<host>/connect deep link once the production origin and the
+ * Play signing fingerprint replace their placeholders.
  */
 const config: CapacitorConfig = {
   appId: 'app.sham.connect',

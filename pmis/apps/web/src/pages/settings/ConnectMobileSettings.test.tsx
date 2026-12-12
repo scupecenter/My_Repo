@@ -5,36 +5,70 @@ import { describe, expect, it } from 'vitest';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** Connect Mobile (9732): the store-prep switch of Settings > Connect > Mobile, off by default. */
+const render = () =>
+  renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>,
+    { route: '/admin/settings/connect/mobile' });
+
+/** Connect Mobile (9732): the one settings screen carries the full contract, off by default. */
 describe('Connect Mobile settings', () => {
-  it('shows the four switches, off or on by their defaults, and saves with a reason', async () => {
+  it('shows every contract section with safe defaults and saves edits with a reason', async () => {
     const user = userEvent.setup();
     await signIn('pm');
-    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>,
-      { route: '/admin/settings/connect/mobile' });
+    render();
     expect(await screen.findByTestId('page-connect-mobile-settings')).toBeInTheDocument();
-    expect(screen.getByTestId('cmset-enabled')).not.toBeChecked();
-    expect(screen.getByTestId('cmset-prompt')).toBeChecked();
-    expect(screen.getByTestId('cmset-android')).toBeChecked();
-    expect(screen.getByTestId('cmset-ios')).toBeChecked();
-    await user.click(screen.getByTestId('cmset-enabled'));
+    for (const section of ['general', 'distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer']) {
+      expect(screen.getByTestId(`cmset-section-${section}`)).toBeInTheDocument();
+    }
+    // Off by default: the app, external channels, location tracking, bearer scope.
+    expect(screen.getByTestId('cmset-f-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-killSwitch')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-connect-whatsappEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-connect-smsEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-connect-telegramEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-bearer-writeScopeEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-location-trackingMode')).toHaveValue('off');
+    // One Capacitor wrapper, both platforms, marketplace cards and bundle id.
+    expect(screen.getByTestId('cmset-f-distribution-wrapper')).toHaveValue('capacitor');
+    expect(screen.getByTestId('cmset-f-distribution-wrapper')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-distribution-androidCapacitor')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-distribution-iosCapacitor')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-distribution-androidCardKey')).toHaveValue('mobile:connect-mobile-android');
+    expect(screen.getByTestId('cmset-f-distribution-iosCardKey')).toHaveValue('mobile:connect-mobile-ios');
+    expect(screen.getByTestId('cmset-f-distribution-bundleId')).toHaveValue('app.sham.connect');
+    expect(screen.getByTestId('mobile-app-android')).toHaveTextContent('mobile:connect-mobile-android');
+    expect(screen.getByTestId('mobile-app-ios')).toHaveTextContent('mobile:connect-mobile-ios');
+    // Locked invariants.
+    expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-notifications-pushPayloadIdsOnly')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-notifications-centralUnitTopics')).toBeDisabled();
+    // Links to the owning units, not duplicates.
+    expect(screen.getByTestId('cmset-link-marketplace')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-link-notifications')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-link-push')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('cmset-f-enabled'));
+    await user.click(screen.getByTestId('cmset-f-connect-whatsappEnabled'));
+    await user.selectOptions(screen.getByTestId('cmset-f-location-trackingMode'), 'check_in');
     expect(screen.getByTestId('cmset-save')).toBeEnabled();
     await user.click(screen.getByTestId('cmset-save'));
-    const dialog = await screen.findByTestId('cmset-dialog');
-    expect(dialog).toBeInTheDocument();
-    await user.type(screen.getByTestId('cmset-dialog-reason'), 'Prepare the store entry');
+    expect(await screen.findByTestId('cmset-dialog')).toBeInTheDocument();
+    await user.type(screen.getByTestId('cmset-dialog-reason'), 'Enable Connect Mobile with WhatsApp');
     await user.click(screen.getByTestId('cmset-dialog-submit'));
     await waitFor(() => expect(screen.queryByTestId('cmset-dialog')).not.toBeInTheDocument());
-    expect(screen.getByTestId('cmset-enabled')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-enabled')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-connect-whatsappEnabled')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-location-trackingMode')).toHaveValue('check_in');
     expect(screen.getByTestId('cmset-updated')).not.toHaveTextContent('Never changed');
   });
 
   it('read-only for a caller without the admin.settings right', async () => {
     await signIn('engineer');
-    renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>,
-      { route: '/admin/settings/connect/mobile' });
+    render();
     expect(await screen.findByTestId('page-connect-mobile-settings')).toBeInTheDocument();
-    expect(screen.getByTestId('cmset-enabled')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-enabled')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-connect-chatEnabled')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-auth-maxDevicesPerUser')).toBeDisabled();
     expect(screen.getByTestId('cmset-readonly')).toBeInTheDocument();
   });
 });

@@ -17,16 +17,21 @@ This package is the platform-neutral core: the settings contract, the App
 Marketplace card registration (`src/marketplace.ts`) and the sync contract
 aligned with the existing field queue (`apps/web/src/lib/fieldOutbox.ts`,
 `fieldSync.ts`) — ordered groups, idempotency key = client action id,
-attention instead of silent drops. The store entry itself (manifest, icons,
-the Android TWA wrapper in `twa/` and the iOS shell in `ios/`) is prepared
-behind the `mobile.features` switch, off by default; publishing happens from
-the store accounts.
+attention instead of silent drops. The store entry itself (manifest and icons) is prepared behind the
+`mobile.features` switch, off by default; publishing happens from the store
+accounts. The full contract is stored under `mobile.features.settings` and
+every field is editable from the one Settings > Connect > Mobile screen
+(reason + step-up + If-Match, audited `mobile_features_update`, System Admin
+or all-regions `admin.settings` only).
 
-The Capacitor native wrapper lives with the web app it packages
-(`apps/web/capacitor.config.ts`, `apps/web/android/`, `apps/web/ios/`,
-capability wrapper `apps/web/src/lib/mobile.ts`: camera, geolocation,
-preferences, push registration), under the same bundle id and marketplace
-cards. The shell, offline briefcase, push and bearer-token scope contracts
+Capacitor is the one native wrapper for both platforms
+(`distribution.wrapper` is locked to `'capacitor'` in the contract). It lives
+with the web app it packages (`apps/web/capacitor.config.ts`,
+`apps/web/android/`, `apps/web/ios/`, capability wrapper
+`apps/web/src/lib/mobile.ts`: camera, geolocation, preferences, push
+registration, external links to the system browser), under the same bundle
+id and marketplace cards. There is no second wrapper; the carry proof for
+everything the retired wrappers held is in `apps/web/mobile/README.md`. The shell, offline briefcase, push and bearer-token scope contracts
 are in `src/shell.ts`, `src/offline.ts`, `src/push.ts` and `src/bearer.ts`
 (bearer write scope off by default, ADR 0002 item 8).
 

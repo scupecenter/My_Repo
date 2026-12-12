@@ -12,6 +12,12 @@ test('defaults: disabled, external channels off, approvals online-only', () => {
   assert.equal(s.offline.approvalsOnlineOnly, true);
   assert.equal(s.notifications.pushPayloadIdsOnly, true);
   assert.equal(connectMobileAccessAllowed(s), false);
+  assert.equal(s.installPrompt, true);
+  assert.equal(s.distribution.wrapper, 'capacitor');
+  assert.equal(s.distribution.androidCapacitor, true);
+  assert.equal(s.distribution.iosCapacitor, true);
+  assert.equal(s.bearer.writeScopeEnabled, false);
+  assert.equal(s.location.trackingMode, 'off');
 });
 
 test('stored values merge with clamping and unknown keys dropped', () => {
@@ -78,4 +84,30 @@ test('mobile feature areas: communication and employee services governed, extern
   const off = resolveConnectMobileSettings({ employee: { tasksEnabled: false }, notifications: { centralUnitTopics: false } });
   assert.equal(off.employee.tasksEnabled, false);
   assert.equal(off.notifications.centralUnitTopics, true);
+});
+
+test('wrapper is locked to Capacitor and every section resolves from stored values', () => {
+  const s = resolveConnectMobileSettings({
+    killSwitch: true,
+    installPrompt: false,
+    distribution: { wrapper: 'twa', androidCapacitor: false, updateChannel: 'beta' },
+    connect: { whatsappEnabled: true },
+    employee: { weatherEnabled: false },
+    capture: { gpsStampRequired: true },
+    location: { trackingMode: 'shift' },
+    accessibility: { rtlEnabled: false },
+    lifecycle: { maintenanceMode: true },
+    bearer: { writeScopeEnabled: true },
+  });
+  assert.equal(s.distribution.wrapper, 'capacitor');
+  assert.equal(s.distribution.androidCapacitor, false);
+  assert.equal(s.distribution.updateChannel, 'beta');
+  assert.equal(s.killSwitch, true);
+  assert.equal(s.connect.whatsappEnabled, true);
+  assert.equal(s.employee.weatherEnabled, false);
+  assert.equal(s.capture.gpsStampRequired, true);
+  assert.equal(s.location.trackingMode, 'shift');
+  assert.equal(s.accessibility.rtlEnabled, false);
+  assert.equal(s.lifecycle.maintenanceMode, true);
+  assert.equal(s.bearer.writeScopeEnabled, true);
 });

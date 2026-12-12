@@ -119,3 +119,21 @@ export async function registerPush(): Promise<PushResult> {
   await PushNotifications.register();
   return { supported: true };
 }
+
+/**
+ * Open a link outside the app in the system browser, so a sign-in or a
+ * document never leaves the system browser trust boundary. Same-origin app
+ * routes stay inside the app and are the router's business, not this helper's.
+ */
+export function openExternalLink(url: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:' && parsed.protocol !== 'http:') return false;
+  if (typeof window === 'undefined') return false;
+  window.open(parsed.href, '_blank', 'noopener,noreferrer');
+  return true;
+}
