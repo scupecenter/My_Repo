@@ -3459,6 +3459,27 @@ export const settingsHandlers = [
     return HttpResponse.json(C().retention, tag(C().retention.version));
   }),
 
+  // ------------------------------------------------------------------ legal hold (1844, off by default)
+  http.get(`${B}/settings/log-legal-hold`, () => { const g = needAdmin(); if (g) return g; const lh = (C().legalHold ??= { enabled: false, scope: ['audit_log'], matter: '', hold_until: null, notify_on_release: true, active: false, version: 1, updated_at: null, updated_by: null }); return HttpResponse.json(lh, tag(lh.version)); }),
+  http.put(`${B}/settings/log-legal-hold`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const cur = (C().legalHold ??= { enabled: false, scope: ['audit_log'], matter: '', hold_until: null, notify_on_release: true, active: false, version: 1, updated_at: null, updated_by: null });
+    const p = ver(request, cur.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    const errs: { path: string; code: string }[] = [];
+    for (const k of Object.keys(b)) if (!['reason', 'enabled', 'scope', 'matter', 'hold_until', 'notify_on_release'].includes(k)) errs.push({ path: `/${k}`, code: 'unknown_key' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'invalid' });
+    if (b.enabled && String(b.matter ?? '').trim().length < 3) errs.push({ path: '/matter', code: 'required' });
+    if (b.enabled && (!Array.isArray(b.scope) || b.scope.length === 0)) errs.push({ path: '/scope', code: 'invalid' });
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    const weakened = cur.enabled && (!b.enabled || (Array.isArray(b.scope) && cur.scope.some((x) => !(b.scope as string[]).includes(x))));
+    if (weakened && !stepUpValid()) return stepUp();
+    C().legalHold = { enabled: b.enabled as boolean, scope: (b.scope as never) ?? cur.scope, matter: String(b.matter ?? cur.matter), hold_until: (b.hold_until as string | null) ?? null, notify_on_release: (b.notify_on_release as boolean) ?? true, active: !!(b.enabled && ((b.scope as string[]) ?? cur.scope).includes('audit_log')), version: cur.version + 1, updated_at: new Date().toISOString(), updated_by: me() };
+    save();
+    return HttpResponse.json(C().legalHold, tag(C().legalHold.version));
+  }),
+
   // ------------------------------------------------------------------ staff field visibility (item 8)
   http.get(`${B}/staff-registry/visibility`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(C().visibility, tag(C().visibility.version)); }),
   http.put(`${B}/staff-registry/visibility`, async ({ request }) => {

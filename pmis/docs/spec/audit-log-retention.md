@@ -19,3 +19,8 @@ The nightly job (`log_purge`) calls `log_purge_audit_log()` beside the other pur
 
 ## Exporting the archive (migration 1845)
 `POST /audit-log/archive/exports` streams the archived prefix (optionally filtered by `from` / `to` / `action` / `q`) through the same job engine as the live exports and the Security Log, so it reuses the row cap, the idempotency key, the requester-only download and the 7-day file expiry. It is System Admin only — no permission key: the archive is the purge's own copy, the System Admin already sees it through the reader, and giving the export to a scoped admin would hand out rows outside their scope. Above the cap the export is refused with the exact count, never cut. Start, refusal, completion and every download ride the Audit Log (`audit_archive.export_*`). The web page carries an admin-only **Archive (CSV)** button (labels in EN/AR); no new setting — the feature exists exactly where the retention setting lives.
+
+
+## Legal hold
+
+`logs.legal_hold` (off by default: `{enabled:false, scope:[audit_log], matter:"", hold_until:null, notify_on_release:true}`) is edited in Settings > Retention (`GET`/`PUT /settings/log-legal-hold`, reason, If-Match, audited `legal_hold_set`/`legal_hold_released`). Enabling needs a matter and a non-empty scope; releasing, narrowing the scope or bringing `hold_until` earlier needs step-up, and a release raises the System Admin alert when `notify_on_release` was on. While active, `log_purge_audit_log` deletes nothing, whatever the retention days say. Scope enforcement in this carrier is the audit log; the security/system purge doors live in main and take the same guard at merge.

@@ -2176,7 +2176,20 @@
     "audit_note": "ثابت. لا يُحذف أبدًا.",
     "minimum": "الحد الأدنى {{min}} يومًا",
     "warning": "تقليل قيمة يحتاج تحققًا إضافيًا ويرفع تنبيهًا إلزاميًا لمسؤولي النظام.",
-    "saved_reduced": "تم الحفظ. أُرسل التنبيه الإلزامي."
+    "saved_reduced": "تم الحفظ. أُرسل التنبيه الإلزامي.",
+    "legal_hold": "الحجز القانوني",
+    "legal_hold_active": "مفعّل لأجل: {{matter}}. لا يحذف التطهير شيئًا في النطاق.",
+    "legal_hold_off": "مغلق. يتبع التطهير أيام الاحتفاظ أعلاه.",
+    "legal_hold_matter": "القضية / الموضوع",
+    "legal_hold_scope": "النطاق",
+    "legal_hold_scope_audit_log": "سجل التدقيق",
+    "legal_hold_scope_security_log": "سجل الأمان",
+    "legal_hold_scope_system_log": "سجل النظام",
+    "legal_hold_until": "الحجز حتى (فارغ = بلا انتهاء)",
+    "legal_hold_notify": "إشعار مسؤولي النظام عند الرفع",
+    "legal_hold_enable": "تفعيل الحجز القانوني",
+    "legal_hold_save": "حفظ الحجز القانوني",
+    "legal_hold_release": "رفع الحجز القانوني"
   },
   "sv": {
     "title": "ظهور حقول الموظفين",

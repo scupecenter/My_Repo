@@ -120,6 +120,95 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
+-- 3b. Legal hold (off by default): while active, the purge deletes nothing in scope, whatever the
+-- retention days say. Full settings in logs.legal_hold {enabled, scope, matter, hold_until,
+-- notify_on_release}: enabling needs a matter and a non-empty scope; releasing, narrowing the scope
+-- or bringing hold_until earlier needs step-up; every change is audited (legal_hold_set /
+-- legal_hold_released) with reason and If-Match version, and a release raises the System Admin
+-- alert when notify_on_release was on. Scope enforcement in this carrier: audit_log (the purge
+-- below); security_log/system_log purge doors live in main, their guard rides the merge.
+-- ---------------------------------------------------------------------------------------------------------------------
+INSERT INTO public.settings (key, value, description, updated_at)
+VALUES ('logs.legal_hold',
+        '{"enabled":false,"scope":["audit_log"],"matter":"","hold_until":null,"notify_on_release":true,"version":1}'::jsonb,
+        'Legal hold on log purge (off by default).', now())
+ON CONFLICT (key) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION public.log_legal_hold_active(p_scope text) RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT coalesce((SELECT (value ->> 'enabled')::boolean
+                     AND (value -> 'scope') @> to_jsonb(p_scope)
+                     AND ((value ->> 'hold_until') IS NULL OR (value ->> 'hold_until')::timestamptz > now())
+                   FROM public.settings WHERE key = 'logs.legal_hold'), false)
+$$;
+
+CREATE OR REPLACE FUNCTION public.log_legal_hold_json() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  SELECT jsonb_build_object(
+    'enabled', coalesce((v ->> 'enabled')::boolean, false),
+    'scope', coalesce(v -> 'scope', '["audit_log"]'::jsonb),
+    'matter', coalesce(v ->> 'matter', ''),
+    'hold_until', v -> 'hold_until',
+    'notify_on_release', coalesce((v ->> 'notify_on_release')::boolean, true),
+    'active', public.log_legal_hold_active('audit_log'),
+    'version', coalesce((v ->> 'version')::int, 1),
+    'updated_at', s.updated_at, 'updated_by', s.updated_by)
+  FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'logs.legal_hold'), '{}'::jsonb) AS v) x
+  LEFT JOIN public.settings s ON s.key = 'logs.legal_hold'
+$$;
+
+CREATE OR REPLACE FUNCTION public.log_set_legal_hold(p_cfg jsonb, p_reason text, p_version integer) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE cur jsonb; errs jsonb := '[]'::jsonb; nv int; aid bigint; releasing boolean; weakening boolean;
+  new_scope jsonb := coalesce(p_cfg -> 'scope', '["audit_log"]'::jsonb);
+BEGIN
+  IF NOT public.app_actor_is_admin('admin.settings', 'edit') THEN RAISE EXCEPTION 'legal hold: admin.settings edit required' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_reason IS NULL OR length(trim(p_reason)) < 3 THEN errs := errs || jsonb_build_object('path', '/reason', 'code', 'required', 'message', 'A reason is required.'); END IF;
+  IF p_cfg IS NULL OR jsonb_typeof(p_cfg) <> 'object' OR jsonb_typeof(p_cfg -> 'enabled') IS DISTINCT FROM 'boolean' THEN
+    errs := errs || jsonb_build_object('path', '/enabled', 'code', 'invalid', 'message', 'enabled is a boolean.');
+  END IF;
+  IF coalesce((p_cfg ->> 'enabled')::boolean, false) AND length(trim(coalesce(p_cfg ->> 'matter', ''))) < 3 THEN
+    errs := errs || jsonb_build_object('path', '/matter', 'code', 'required', 'message', 'A matter is required while the hold is on.');
+  END IF;
+  IF jsonb_typeof(new_scope) <> 'array'
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements_text(new_scope) e WHERE e NOT IN ('audit_log', 'security_log', 'system_log'))
+       OR (coalesce((p_cfg ->> 'enabled')::boolean, false) AND jsonb_array_length(new_scope) = 0) THEN
+    errs := errs || jsonb_build_object('path', '/scope', 'code', 'invalid', 'message', 'scope is a non-empty list of audit_log, security_log, system_log while the hold is on.');
+  END IF;
+  IF (p_cfg ->> 'hold_until') IS NOT NULL AND (p_cfg ->> 'hold_until')::timestamptz <= now() THEN
+    errs := errs || jsonb_build_object('path', '/hold_until', 'code', 'out_of_range', 'message', 'hold_until is in the future, or null for no expiry.');
+  END IF;
+  IF jsonb_array_length(errs) > 0 THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', errs)); END IF;
+  PERFORM 1 FROM public.settings WHERE key = 'logs.legal_hold' FOR UPDATE;
+  cur := public.log_legal_hold_json();
+  IF p_version IS NOT NULL AND p_version <> (cur ->> 'version')::int THEN PERFORM public.wf_err('precondition_failed', jsonb_build_object('detail', 'The legal hold changed since you read it.')); END IF;
+  releasing := coalesce((cur ->> 'enabled')::boolean, false) AND NOT coalesce((p_cfg ->> 'enabled')::boolean, false);
+  weakening := coalesce((cur ->> 'enabled')::boolean, false) AND (releasing
+    OR NOT (new_scope @> coalesce(cur -> 'scope', '[]'::jsonb))
+    OR ((p_cfg ->> 'hold_until') IS NOT NULL AND ((cur ->> 'hold_until') IS NULL OR (p_cfg ->> 'hold_until')::timestamptz < (cur ->> 'hold_until')::timestamptz)));
+  IF weakening AND NOT public.log_actor_stepped_up() THEN PERFORM public.wf_err('step_up_required', '{}'::jsonb); END IF;
+  nv := (cur ->> 'version')::int + 1;
+  INSERT INTO public.settings (key, value, description, updated_by, updated_at)
+  VALUES ('logs.legal_hold', jsonb_build_object(
+      'enabled', (p_cfg ->> 'enabled')::boolean,
+      'scope', new_scope,
+      'matter', left(trim(coalesce(p_cfg ->> 'matter', '')), 500),
+      'hold_until', p_cfg -> 'hold_until',
+      'notify_on_release', coalesce((p_cfg ->> 'notify_on_release')::boolean, true),
+      'version', nv), 'Legal hold on log purge', public.app_actor(), now())
+  ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_by = EXCLUDED.updated_by, updated_at = now();
+  aid := public.log_audit_write(CASE WHEN releasing THEN 'legal_hold_released' ELSE 'legal_hold_set' END,
+    'setting', 'logs.legal_hold', cur - 'updated_at' - 'updated_by',
+    public.log_legal_hold_json() - 'updated_at' - 'updated_by', p_reason);
+  IF releasing AND coalesce((cur ->> 'notify_on_release')::boolean, true) THEN
+    PERFORM public.sec_alert_raise('legal_hold_released', 'high', 'Legal hold on log purge was released',
+      jsonb_build_object('audit_id', aid, 'matter', cur ->> 'matter', 'scope', cur -> 'scope', 'reason', p_reason),
+      'legal_hold_released:' || aid::text, public.app_actor(), public.log_ctx_inet('ip'));
+  END IF;
+  RETURN public.log_legal_hold_json();
+END $$;
+
+-- ---------------------------------------------------------------------------------------------------------------------
 -- 4. The purge: archive the expired prefix, then delete it, chain-aware (the security-log precedent)
 -- ---------------------------------------------------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.log_purge_audit_log() RETURNS bigint
@@ -132,6 +221,7 @@ BEGIN
       USING ERRCODE = 'insufficient_privilege';
   END IF;
 
+  IF public.log_legal_hold_active('audit_log') THEN RETURN 0; END IF;
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
   SELECT seq, purged_through INTO h, purged0 FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
   upto := purged0;
@@ -185,7 +275,8 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY[
-    'log_set_retention(integer,integer,integer,text,integer)', 'log_purge_audit_log()', 'audit_archive_read(jsonb,integer)'
+    'log_set_retention(integer,integer,integer,text,integer)', 'log_purge_audit_log()', 'audit_archive_read(jsonb,integer)',
+    'log_legal_hold_json()', 'log_legal_hold_active(text)', 'log_set_legal_hold(jsonb,text,integer)'
   ] LOOP
     EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);

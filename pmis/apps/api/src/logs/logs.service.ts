@@ -135,6 +135,7 @@ const LOG_EXPORT: Record<LogExportKind, { entity: string; idem: string; actionPr
   audit_archive_export: { entity: 'audit_log_archive', idem: 'exportAuditArchive', actionPrefix: 'audit_archive', fileLabel: 'AuditArchive', filters: ARCHIVE_FILTERS, body: exportArchiveBody as never },
 };
 const reasonSchema = z.string().trim().min(3).max(1000);
+const legalHoldInput = z.object({ reason: reasonSchema, enabled: z.boolean(), scope: z.array(z.enum(['audit_log', 'security_log', 'system_log'])).max(3).optional(), matter: z.string().trim().max(500).optional(), hold_until: z.string().datetime({ offset: true }).nullable().optional(), notify_on_release: z.boolean().optional() }).strict();
 const retentionInput = z.object({ reason: reasonSchema, system_log_days: z.number().int().min(90).max(3650), security_log_days: z.number().int().min(365).max(3650), audit_log_days: z.number().int().min(365).max(3650) }).strict();
 const alertInput = z.object({
   reason: reasonSchema,
@@ -618,6 +619,29 @@ export class LogsService {
     if (b.system_log_days < c.system_log_days || b.security_log_days < c.security_log_days || b.audit_log_days < c.audit_log_days) await this.stepUp.require(auth);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
       SELECT log_set_retention(${b.system_log_days}::int, ${b.security_log_days}::int, ${b.audit_log_days}::int, ${b.reason}::text, ${version}::int) AS j`);
+    return this.settingsDto(r[0]!.j);
+  }
+
+  /** GET /settings/log-legal-hold (1844): the legal hold on log purge, off by default. */
+  async legalHold(auth: AuthContext) {
+    await this.requireSettingsView(auth);
+    await this.access.requireSecuritySettingsView();
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT log_legal_hold_json() AS j`;
+    return this.settingsDto(r[0]!.j);
+  }
+
+  /** PUT /settings/log-legal-hold: reason + If-Match; releasing/narrowing an active hold needs step-up (database checks again). */
+  async setLegalHold(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    const version = parseIfMatch(ifMatch);
+    const b = parse(legalHoldInput, raw);
+    const cur = (await this.db.tx.$queryRaw<{ j: { enabled: boolean; scope: string[]; hold_until: string | null } }[]>`SELECT log_legal_hold_json() AS j`)[0]!.j;
+    const weakened = cur.enabled && (!b.enabled
+      || (b.scope !== undefined && cur.scope.some((x) => !b.scope!.includes(x as never)))
+      || (!!b.hold_until && (!cur.hold_until || b.hold_until < cur.hold_until)));
+    if (weakened) await this.stepUp.require(auth);
+    const { reason, ...cfg } = b;
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT log_set_legal_hold(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS j`);
     return this.settingsDto(r[0]!.j);
   }
 

@@ -178,6 +178,20 @@ export class LogsAdminController {
     return r;
   }
 
+  @Get('settings/log-legal-hold')
+  async legalHold(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    const r = await this.logs.legalHold(auth);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
+  @Put('settings/log-legal-hold')
+  async setLegalHold(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = await this.logs.setLegalHold(auth, ifMatch, body);
+    res.setHeader('ETag', etagHeader(Number(r.version)));
+    return r;
+  }
+
   @Get('settings/security-alerts')
   async alertSettings(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     const r = await this.logs.alertSettings(auth);

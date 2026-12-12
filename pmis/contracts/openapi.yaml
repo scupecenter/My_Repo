@@ -13055,6 +13055,50 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/log-legal-hold:
+    get:
+      tags: [settings]
+      operationId: getLogLegalHold
+      summary: Legal hold on log purge (off by default)
+      description: 'Migration 1844. While the hold is active the purge deletes nothing in scope, whatever the retention days say.'
+      x-db-path: log_legal_hold_json
+      responses:
+        '200':
+          description: The legal hold settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LogLegalHold'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setLogLegalHold
+      summary: Set or release the legal hold (reason, If-Match, audited; release needs step-up)
+      description: 'Migration 1844. Enabling needs a matter and a non-empty scope (audit_log, security_log and/or system_log); hold_until is a future time or null for no expiry. Releasing, narrowing the scope or bringing hold_until earlier needs step-up; a release raises the System Admin alert when notify_on_release was on.'
+      x-step-up: when releasing, narrowing the scope or bringing hold_until earlier
+      x-db-path: log_set_legal_hold
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/LogLegalHoldInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LogLegalHold'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/security-alerts:
     get:
       tags: [settings]
@@ -43132,6 +43176,30 @@ components:
         thresholds: { $ref: '#/components/schemas/NotificationThresholds' }
         columns: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyColumn' } }
         matrix: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyRow' } }
+    LogLegalHold:
+      type: object
+      required: [enabled, scope, matter, hold_until, notify_on_release, active, version]
+      properties:
+        enabled: {type: boolean, default: false}
+        scope: {type: array, items: {type: string, enum: [audit_log, security_log, system_log]}}
+        matter: {type: string, maxLength: 500}
+        hold_until: {type: ['string', 'null'], format: date-time}
+        notify_on_release: {type: boolean, default: true}
+        active: {type: boolean}
+        version: {type: integer}
+        updated_at: {type: ['string', 'null'], format: date-time}
+        updated_by: {anyOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+    LogLegalHoldInput:
+      type: object
+      required: [enabled, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        scope: {type: array, maxItems: 3, items: {type: string, enum: [audit_log, security_log, system_log]}}
+        matter: {type: string, maxLength: 500}
+        hold_until: {type: ['string', 'null'], format: date-time}
+        notify_on_release: {type: boolean}
+        reason: {$ref: '#/components/schemas/Reason'}
     LogRetention:
       type: object
       required: [system_log_days, security_log_days, audit_log_days, version]
