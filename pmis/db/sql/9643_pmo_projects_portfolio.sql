@@ -593,3 +593,46 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_foundation_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'pmo.settings', 'tables', jsonb_build_array('projects', 'pmo_portfolios', 'pmo_portfolio_projects', 'pmo_portfolio_members'), 'view', 'pmo_portfolio_sites', 'doors', jsonb_build_array('pmo_member_project_ids', 'pmo_portfolio_rollup', 'pmo_project_save', 'pmo_portfolio_save', 'admin_save_pmo_settings')),
         'PMO foundation: project object, one portfolio model, membership filter, rollup (migration 9643).');
+
+-- Engine unification (package C): one project/portfolio/membership model.
+-- projects carry a type; exactly one portfolio may be the default; every
+-- consumer (Report Center, dashboard, PMO, mobile, BI) reads membership
+-- through pmo_portfolio_members + pmo_portfolio_projects, never a copy.
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS project_type text NOT NULL DEFAULT 'delivery'
+  CHECK (project_type IN ('delivery','program','operations','strategic'));
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS region_id integer REFERENCES public.regions (id) ON DELETE SET NULL;
+CREATE INDEX IF NOT EXISTS projects_type_status ON public.projects (project_type, status);
+CREATE INDEX IF NOT EXISTS projects_region ON public.projects (region_id);
+CREATE UNIQUE INDEX IF NOT EXISTS pmo_portfolios_one_default ON public.pmo_portfolios (is_default) WHERE is_default;
+CREATE INDEX IF NOT EXISTS pmo_portfolio_members_level ON public.pmo_portfolio_members (level, user_id);
+CREATE OR REPLACE FUNCTION public.pmo_touch_updated_at() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN NEW.updated_at := now(); NEW.row_version := OLD.row_version + 1; RETURN NEW; END $$;
+DROP TRIGGER IF EXISTS trg_projects_touch ON public.projects;
+CREATE TRIGGER trg_projects_touch BEFORE UPDATE ON public.projects FOR EACH ROW
+  WHEN (OLD.* IS DISTINCT FROM NEW.*) EXECUTE FUNCTION public.pmo_touch_updated_at();
+DROP TRIGGER IF EXISTS trg_pmo_portfolios_touch ON public.pmo_portfolios;
+CREATE TRIGGER trg_pmo_portfolios_touch BEFORE UPDATE ON public.pmo_portfolios FOR EACH ROW
+  WHEN (OLD.* IS DISTINCT FROM NEW.*) EXECUTE FUNCTION public.pmo_touch_updated_at();
+-- The one membership relation, top-down: portfolio -> project -> member.
+-- Package D note: #3916 membership must read/write this view's base tables
+-- (pmo_portfolio_members level executive/pmo/delivery); no second table.
+CREATE OR REPLACE VIEW public.pmo_project_membership AS
+SELECT pf.id AS portfolio_id, pf.code AS portfolio_code, p.id AS project_id, p.code AS project_code,
+       p.project_type, p.status AS project_status, m.user_id, m.level AS member_level
+FROM public.pmo_portfolio_projects pp
+JOIN public.pmo_portfolios pf ON pf.id = pp.portfolio_id
+JOIN public.projects p ON p.id = pp.project_id
+LEFT JOIN public.pmo_portfolio_members m ON m.portfolio_id = pf.id;
+DO $$ BEGIN
+  EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM PUBLIC';
+  EXECUTE 'GRANT SELECT ON public.pmo_project_membership TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM pmis_app';
+  END IF;
+END $$;
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('pmo_portfolio_unification_applied', 'workflow', NULL,
+  jsonb_build_object('model', 'projects+pmo_portfolios+pmo_portfolio_projects+pmo_portfolio_members',
+    'view', 'pmo_project_membership', 'consumers', jsonb_build_array('report_center','dashboard','pmo','mobile','bi')),
+  'Engine unification package C: one project/portfolio/membership model (migration 9643).');

@@ -267,3 +267,33 @@ no computed row answers 404, like the real API).
 - Does not apply: the existing site-delivery dashboard (unchanged); no data
   or setting changes to existing rows. The seeded `ALL` portfolio starts
   empty; membership is added explicitly.
+
+## Engine unification package C — metrics dictionary + portfolio foundation
+
+- **One dictionary (tables):** `pmo_metric_definitions` + `pmo_metric_inputs` +
+  `pmo_metric_values` (9645) are the single source. Definitions are authored
+  top-down (formula, inputs, source, drill, unit, kind, active, row_version);
+  values are contributed bottom-up by recomputers through
+  `pmo_metric_value_record(scope, key, ref_date, value, coverage_num,
+  coverage_den, contributor, status, unavailable_reason)`, which stamps
+  `definition_version`, `inputs_hash`, `computed_at/by` and enforces
+  membership/region visibility. Unavailable is a status with a reason, never
+  a silent zero. Scope keys are `all`, `portfolio:<uuid>`, `project:<uuid>`
+  and must match the `portfolio_id`/`project_id` foreign keys (CHECK +
+  trigger); a project value's portfolio must contain the project.
+- **Consumers, not copies:** Report Center, dashboard, PMO, mobile and BI read
+  the dictionary; drill, OData and scheduling (#3874) consume it through the
+  migrated `pmo.metrics_dictionary` adapter. #3957 visibility reads the one
+  membership model; #3988 source index lists dictionary metric keys live.
+  Recomputers #3949/#3983 (health/EVM/governance) and #3869/#3978 contribute
+  through the contributor door; they define no metric of their own.
+- **One project/portfolio model (9643):** `projects` (with `project_type`,
+  `region_id`), `pmo_portfolios` (exactly one default), 
+  `pmo_portfolio_projects` (a project in exactly one portfolio),
+  `pmo_portfolio_members` (level executive/pmo/delivery). The
+  `pmo_project_membership` view is the top-down relation every consumer uses.
+  Package D note: #3916 membership reads/writes these tables; no second
+  membership table may be introduced.
+- **Reconciliation:** `pmo_reconciliation_check` compares the portfolio-rollup
+  path with the direct site path per scope/ref_date against the recorded
+  rounding bound; stored values carry coverage so partial coverage is visible.

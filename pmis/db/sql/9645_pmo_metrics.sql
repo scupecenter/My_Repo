@@ -289,3 +289,183 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_metrics_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('pmo_metric_definitions', 'pmo_metric_values'), 'doors', jsonb_build_array('pmo_metrics_compute', 'pmo_metrics_get', 'pmo_reconciliation_check', 'pmo_region_sites_json')),
         'PMO shared metrics dictionary, ref_date, region site lists, live reconciliation check (migration 9645).');
+
+-- Engine unification (package C): pmo_metric_definitions is the ONE metrics
+-- dictionary (tables, single source). Definitions are authored top-down
+-- here; values are contributed bottom-up by recomputers through
+-- pmo_metric_value_record(). The pmo.metrics_dictionary setting (#3874) is
+-- a migrated adapter/consumer of these tables, never a second source.
+ALTER TABLE public.pmo_metric_definitions
+  ADD COLUMN IF NOT EXISTS definition_en text CHECK (definition_en IS NULL OR char_length(definition_en) BETWEEN 1 AND 1000),
+  ADD COLUMN IF NOT EXISTS definition_ar text CHECK (definition_ar IS NULL OR char_length(definition_ar) BETWEEN 1 AND 1000),
+  ADD COLUMN IF NOT EXISTS kind text NOT NULL DEFAULT 'direct' CHECK (kind IN ('direct','weighted','derived')),
+  ADD COLUMN IF NOT EXISTS source text NOT NULL DEFAULT 'dictionary' CHECK (char_length(btrim(source)) BETWEEN 1 AND 60),
+  ADD COLUMN IF NOT EXISTS drill text NOT NULL DEFAULT 'values' CHECK (drill IN ('sites','values','none')),
+  ADD COLUMN IF NOT EXISTS active boolean NOT NULL DEFAULT true,
+  ADD COLUMN IF NOT EXISTS row_version integer NOT NULL DEFAULT 1 CHECK (row_version >= 1),
+  ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now(),
+  ADD COLUMN IF NOT EXISTS updated_by uuid REFERENCES public.users (id) ON DELETE SET NULL;
+ALTER TABLE public.pmo_metric_definitions DROP CONSTRAINT IF EXISTS pmo_metric_definitions_unit_check;
+ALTER TABLE public.pmo_metric_definitions ADD CONSTRAINT pmo_metric_definitions_unit_check
+  CHECK (unit IN ('count','percent','ratio','days','sites','currency','score'));
+CREATE TABLE IF NOT EXISTS public.pmo_metric_inputs (
+  metric_key text NOT NULL REFERENCES public.pmo_metric_definitions (key) ON DELETE CASCADE,
+  name       text NOT NULL CHECK (name ~ '^[a-z][a-z0-9_]{0,59}$'),
+  source     text NOT NULL CHECK (char_length(btrim(source)) BETWEEN 1 AND 60),
+  required   boolean NOT NULL DEFAULT true,
+  PRIMARY KEY (metric_key, name)
+);
+CREATE INDEX IF NOT EXISTS pmo_metric_inputs_source ON public.pmo_metric_inputs (source);
+ALTER TABLE public.pmo_metric_values
+  ADD COLUMN IF NOT EXISTS portfolio_id uuid REFERENCES public.pmo_portfolios (id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS project_id uuid REFERENCES public.projects (id) ON DELETE CASCADE,
+  ADD COLUMN IF NOT EXISTS region_id integer REFERENCES public.regions (id) ON DELETE SET NULL,
+  ADD COLUMN IF NOT EXISTS coverage_num numeric CHECK (coverage_num IS NULL OR coverage_num >= 0),
+  ADD COLUMN IF NOT EXISTS coverage_den numeric CHECK (coverage_den IS NULL OR coverage_den >= 0),
+  ADD COLUMN IF NOT EXISTS definition_version integer CHECK (definition_version IS NULL OR definition_version >= 1),
+  ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'available' CHECK (status IN ('available','unavailable')),
+  ADD COLUMN IF NOT EXISTS unavailable_reason text CHECK (unavailable_reason IS NULL OR char_length(unavailable_reason) BETWEEN 1 AND 500),
+  ADD COLUMN IF NOT EXISTS contributor text CHECK (contributor IS NULL OR char_length(btrim(contributor)) BETWEEN 1 AND 120);
+ALTER TABLE public.pmo_metric_values ADD CONSTRAINT pmo_metric_values_scope_shape CHECK (
+  (scope_key = 'all' AND portfolio_id IS NULL AND project_id IS NULL)
+  OR (scope_key LIKE 'portfolio:%' AND portfolio_id IS NOT NULL AND project_id IS NULL)
+  OR (scope_key LIKE 'project:%' AND project_id IS NOT NULL));
+ALTER TABLE public.pmo_metric_values ADD CONSTRAINT pmo_metric_values_coverage_shape CHECK (
+  (coverage_num IS NULL AND coverage_den IS NULL)
+  OR (coverage_num IS NOT NULL AND coverage_den IS NOT NULL AND coverage_num <= coverage_den));
+ALTER TABLE public.pmo_metric_values ADD CONSTRAINT pmo_metric_values_unavailable_shape CHECK (
+  status = 'available' OR unavailable_reason IS NOT NULL);
+CREATE INDEX IF NOT EXISTS pmo_metric_values_portfolio ON public.pmo_metric_values (portfolio_id, ref_date);
+CREATE INDEX IF NOT EXISTS pmo_metric_values_project ON public.pmo_metric_values (project_id, ref_date);
+CREATE INDEX IF NOT EXISTS pmo_metric_values_region ON public.pmo_metric_values (region_id, ref_date);
+-- Scope key and FK columns can never disagree (trigger, precise relation).
+CREATE OR REPLACE FUNCTION public.pmo_metric_value_scope_guard() RETURNS trigger
+LANGUAGE plpgsql SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF NEW.scope_key LIKE 'portfolio:%' AND NEW.scope_key <> 'portfolio:' || NEW.portfolio_id::text THEN
+    RAISE EXCEPTION 'scope_key does not match portfolio_id' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.scope_key LIKE 'project:%' AND NEW.scope_key <> 'project:' || NEW.project_id::text THEN
+    RAISE EXCEPTION 'scope_key does not match project_id' USING ERRCODE = 'check_violation';
+  END IF;
+  IF NEW.portfolio_id IS NOT NULL AND NEW.project_id IS NOT NULL AND NOT EXISTS (
+    SELECT 1 FROM public.pmo_portfolio_projects pp
+     WHERE pp.portfolio_id = NEW.portfolio_id AND pp.project_id = NEW.project_id) THEN
+    RAISE EXCEPTION 'project is not in portfolio' USING ERRCODE = 'check_violation';
+  END IF;
+  RETURN NEW;
+END $$;
+DROP TRIGGER IF EXISTS trg_pmo_metric_value_scope ON public.pmo_metric_values;
+CREATE TRIGGER trg_pmo_metric_value_scope BEFORE INSERT OR UPDATE ON public.pmo_metric_values
+  FOR EACH ROW EXECUTE FUNCTION public.pmo_metric_value_scope_guard();
+-- The eight consumer metrics formerly seeded only in the #3874 setting, now
+-- defined once here; plus the health score recomputers contribute to.
+INSERT INTO public.pmo_metric_definitions
+  (key, name_en, name_ar, definition_en, definition_ar, formula, unit, scope, recomputable, kind, source, drill) VALUES
+  ('sites_active','Active sites','المواقع النشطة','Sites in scope that are active and not cancelled.','المواقع ضمن النطاق النشطة وغير الملغاة.','count(sites where is_active and overall_status <> ''cancelled'')','sites','all',true,'direct','sites','sites'),
+  ('sites_cancelled','Cancelled sites','المواقع الملغاة','Sites in scope whose overall status is cancelled.','المواقع ضمن النطاق التي حالتها العامة ملغاة.','count(sites where overall_status = ''cancelled'')','sites','all',true,'direct','sites','sites'),
+  ('sites_with_phase','Sites with a project phase','المواقع ذات مرحلة مشروع','Sites in scope with a project phase set.','المواقع ضمن النطاق التي لها مرحلة مشروع محددة.','count(sites in scope where project_phase is set)','sites','all',true,'direct','sites','sites'),
+  ('sites_without_progress','Sites without measurable progress','المواقع بلا تقدم قابل للقياس','Sites in scope with no measured progress from the project status engine.','المواقع ضمن النطاق التي ليس لها تقدم مقاس من محرك حالة المشروع.','count(sites in scope with no measured progress)','sites','all',true,'direct','dash_project_status','sites'),
+  ('portfolio_progress','Portfolio progress','تقدم المحفظة','Mean progress over the measured sites in scope.','متوسط التقدم على المواقع المقاسة ضمن النطاق.','mean(progress_pct) over measured sites','percent','all',true,'weighted','dash_project_status','values'),
+  ('portfolio_planned','Portfolio planned progress','التقدم المخطط للمحفظة','Mean planned progress over the measured sites in scope that have a plan.','متوسط التقدم المخطط على المواقع المقاسة ضمن النطاق التي لها خطة.','mean(planned_pct) over measured sites with a plan','percent','all',true,'weighted','dash_project_status','values'),
+  ('portfolio_ahead','Sites ahead of plan','المواقع المتقدمة على الخطة','Share of measured sites with a plan whose progress is at or ahead of the plan.','حصة المواقع المقاسة ذات الخطة التي تقدمها مساو للخطة أو متقدم عليها.','count(progress_pct >= planned_pct) / count(sites with a plan)','ratio','all',true,'weighted','dash_project_status','values'),
+  ('metrics_coverage','Metrics coverage','تغطية المقاييس','Share of sites in scope with measured progress.','حصة المواقع ضمن النطاق ذات التقدم المقاس.','measured sites / sites in scope','ratio','all',true,'weighted','dash_project_status','values'),
+  ('health_score','Health score','درجة الصحة','Weighted health over the present subscores (schedule, finance, scope, resources, risks, benefits); unavailable, never zero, when no subscore is present.','الصحة الموزونة على الدرجات الفرعية الحاضرة؛ غير متاحة لا صفر عند غيابها.','weighted mean of present health subscores','score','all',false,'derived','dictionary','values')
+ON CONFLICT (key) DO NOTHING;
+INSERT INTO public.pmo_metric_inputs (metric_key, name, source) VALUES
+  ('sites_active','sites','sites'),('sites_cancelled','sites','sites'),('sites_with_phase','sites','sites'),
+  ('sites_without_progress','progress_pct','dash_project_status'),
+  ('portfolio_progress','progress_pct','dash_project_status'),('portfolio_planned','planned_pct','dash_project_status'),
+  ('portfolio_ahead','progress_pct','dash_project_status'),('portfolio_ahead','planned_pct','dash_project_status'),
+  ('metrics_coverage','measured','dash_project_status'),('metrics_coverage','sites','sites'),
+  ('progress_weighted','sites','sites'),('health_score','subscores','dictionary')
+ON CONFLICT (metric_key, name) DO NOTHING;
+-- Full dictionary read: definition, formula, inputs, coverage contract.
+CREATE OR REPLACE FUNCTION public.pmo_metric_definitions_json() RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT jsonb_build_object('definitions', coalesce(jsonb_agg(jsonb_build_object(
+      'key', d.key, 'name_en', d.name_en, 'name_ar', d.name_ar,
+      'definition_en', d.definition_en, 'definition_ar', d.definition_ar,
+      'formula', d.formula, 'unit', d.unit, 'scope', d.scope, 'kind', d.kind,
+      'source', d.source, 'drill', d.drill, 'active', d.active,
+      'recomputable', d.recomputable, 'dependency', d.dependency,
+      'row_version', d.row_version, 'updated_at', d.updated_at,
+      'inputs', coalesce((SELECT jsonb_agg(jsonb_build_object('name', i.name, 'source', i.source, 'required', i.required) ORDER BY i.name)
+                            FROM public.pmo_metric_inputs i WHERE i.metric_key = d.key), '[]'::jsonb)
+    ) ORDER BY d.key), '[]'::jsonb))
+  FROM public.pmo_metric_definitions d $$;
+-- Bottom-up contributor door: recomputers (intelligence, governance, health)
+-- record values against the top-down definition, with coverage and ref_date.
+-- Membership/region visibility is enforced exactly as in pmo_metrics_compute.
+CREATE OR REPLACE FUNCTION public.pmo_metric_value_record(
+  p_scope_key text, p_metric_key text, p_ref_date date, p_value numeric,
+  p_coverage_num numeric, p_coverage_den numeric, p_contributor text,
+  p_status text DEFAULT 'available', p_unavailable_reason text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE actor uuid := public.app_actor(); ref date := coalesce(p_ref_date, public.cal_today());
+DECLARE def public.pmo_metric_definitions; pf uuid; pr uuid; h text;
+BEGIN
+  IF actor IS NULL THEN PERFORM public.wf_err('action_forbidden'); END IF;
+  SELECT * INTO def FROM public.pmo_metric_definitions WHERE key = p_metric_key AND active;
+  IF def.key IS NULL THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_scope_key = 'all' THEN pf := NULL; pr := NULL;
+  ELSIF p_scope_key ~ '^portfolio:[0-9a-fA-F-]{36}$' THEN
+    pf := (split_part(p_scope_key, ':', 2))::uuid;
+    IF NOT public.app_user_is_system_admin(actor) AND NOT EXISTS (
+      SELECT 1 FROM public.pmo_portfolio_members m WHERE m.portfolio_id = pf AND m.user_id = actor)
+      THEN PERFORM public.wf_err('not_found'); END IF;
+  ELSIF p_scope_key ~ '^project:[0-9a-fA-F-]{36}$' THEN
+    pr := (split_part(p_scope_key, ':', 2))::uuid;
+    SELECT pp.portfolio_id INTO pf FROM public.pmo_portfolio_projects pp WHERE pp.project_id = pr;
+    IF NOT public.pmo_can_view_project(actor, pr) THEN PERFORM public.wf_err('not_found'); END IF;
+  ELSE PERFORM public.wf_err('validation_failed'); END IF;
+  IF coalesce(p_status, 'available') NOT IN ('available','unavailable') THEN PERFORM public.wf_err('validation_failed'); END IF;
+  h := md5(p_scope_key || '|' || p_metric_key || '|' || ref::text || '|' || coalesce(p_value::text, 'null')
+           || '|' || coalesce(p_coverage_num::text, '') || '/' || coalesce(p_coverage_den::text, ''));
+  INSERT INTO public.pmo_metric_values
+    (scope_key, metric_key, ref_date, value, inputs_hash, computed_by, portfolio_id, project_id,
+     coverage_num, coverage_den, definition_version, status, unavailable_reason, contributor)
+  VALUES (p_scope_key, p_metric_key, ref, coalesce(p_value, 0), h, actor, pf, pr,
+     p_coverage_num, p_coverage_den, def.row_version, coalesce(p_status, 'available'),
+     p_unavailable_reason, nullif(btrim(coalesce(p_contributor, '')), ''))
+  ON CONFLICT (scope_key, metric_key, ref_date) DO UPDATE SET
+     value = EXCLUDED.value, inputs_hash = EXCLUDED.inputs_hash, computed_at = now(),
+     computed_by = EXCLUDED.computed_by, portfolio_id = EXCLUDED.portfolio_id,
+     project_id = EXCLUDED.project_id, coverage_num = EXCLUDED.coverage_num,
+     coverage_den = EXCLUDED.coverage_den, definition_version = EXCLUDED.definition_version,
+     status = EXCLUDED.status, unavailable_reason = EXCLUDED.unavailable_reason,
+     contributor = EXCLUDED.contributor;
+  RETURN public.pmo_metrics_get(p_scope_key, p_metric_key, ref);
+END $$;
+DO $$
+DECLARE t text; f text;
+BEGIN
+  FOREACH t IN ARRAY ARRAY['pmo_metric_inputs'] LOOP
+    EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
+    EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
+    EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
+    EXECUTE format('CREATE POLICY rls_seed_write ON public.%I FOR ALL USING (public.app_is_seeding()) WITH CHECK (public.app_is_seeding())', t);
+    EXECUTE format('ALTER TABLE public.%I OWNER TO pmis_definer', t);
+    EXECUTE format('REVOKE ALL ON public.%I FROM PUBLIC', t);
+    EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('REVOKE ALL ON public.%I FROM pmis_app', t);
+    END IF;
+    EXECUTE format('GRANT SELECT, UPDATE ON public.%I TO pmis_reset_owner', t);
+  END LOOP;
+  FOREACH f IN ARRAY ARRAY['pmo_metric_value_record(text,text,date,numeric,numeric,numeric,text,text,text)',
+                           'pmo_metric_value_scope_guard()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+  END LOOP;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION pmo_metric_value_record(text,text,date,numeric,numeric,numeric,text,text,text) TO pmis_app';
+  END IF;
+END $$;
+INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
+VALUES ('pmo_metrics_unification_applied', 'workflow', NULL,
+  jsonb_build_object('dictionary', 'pmo_metric_definitions+pmo_metric_inputs+pmo_metric_values',
+    'contributor_door', 'pmo_metric_value_record',
+    'consumers', jsonb_build_array('report_center','dashboard','pmo','mobile','bi','odata','scheduling')),
+  'Engine unification package C: dictionary tables are the single source (migration 9645).');
