@@ -19829,7 +19829,7 @@ export interface paths {
         get: operations["integrationLinkPolicies"];
         /**
          * Save the operating policies of a link (0.15.9926)
-         * @description 0.15.9926. `admin.integrations` edit, reason, If-Match on the link's row_version, audited `integration_link_policies_saved`. Whole-set per named policy; omitted keys stay.
+         * @description 0.15.9926. `admin.integrations` edit, reason, If-Match on the link's row_version, audited `integration_link_policies_saved`. Whole-set per named policy (schedule, dlq, idempotency_required, provenance_enabled, conflict_policy, mask_list, mask_mode drop|hash); omitted keys stay.
          */
         put: operations["integrationSaveLinkPolicies"];
         post?: never;

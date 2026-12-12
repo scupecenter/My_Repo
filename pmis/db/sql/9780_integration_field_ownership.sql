@@ -10,7 +10,8 @@
 --   3. Write doors: ownership save (0.15.9921), dead-letter discard (0.15.9922, new delivery status 'discarded'), link pause
 --      (0.15.9924), link silence until a timestamp (0.15.9925, column silenced_until), link policies save (0.15.9926).
 --   4. integration_subscriptions.masked_fields (0.15.9927, setting ERP-SET-Persourc-012 destination.mask): the dot-paths
---      blanked in this destination's payloads; applied in the outbound build (PR-B part 2).
+--      blanked in this destination's payloads; applied in the outbound build beside the link mask_list,
+--      in the link's mask_mode (drop or hash, section 4b below).
 --   5. One conflict enum (0.15.9928): erp_wins joins the policy CHECK (queue|erp_wins|system_wins|newest_wins); the resolve
 --      door takes the resolution the screens send (erp_wins|system_wins|newest_wins|manual; the UI's pick incoming maps to
 --      erp_wins, current to system_wins).
@@ -318,6 +319,80 @@ BEGIN
     FROM public.integration_subscriptions s WHERE (p_link IS NULL OR s.link_id = p_link)), '[]'));
 END $$;
 
+
+-- 4b. Per-destination masking applied (0.15.9927 + mask_mode): the fanout hands each subscription's masked_fields
+-- to the payload build, which masks them beside the link's mask_list in the link's mask_mode (drop removes,
+-- hash replaces with the SHA-256 hex digest). A destination without masked_fields gets the link masking only.
+CREATE OR REPLACE FUNCTION public.integration_outbound_build(p_link uuid, p_outbox_id bigint, p_delivery uuid, p_masked jsonb) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE l public.integration_links%ROWTYPE; o public.integration_outbox%ROWTYPE; rec public.register_records%ROWTYPE;
+  data jsonb := '{}'::jsonb; m text; f text; env jsonb; extra jsonb;
+BEGIN
+  SELECT * INTO l FROM public.integration_links WHERE id = p_link;
+  SELECT * INTO o FROM public.integration_outbox WHERE id = p_outbox_id;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  extra := CASE WHEN jsonb_typeof(coalesce(p_masked, '[]'::jsonb)) = 'array' THEN p_masked ELSE '[]'::jsonb END;
+  IF o.record_id IS NOT NULL THEN
+    SELECT c.* INTO rec FROM public.register_records r
+      JOIN public.register_records c ON c.entity_id = r.entity_id AND c.is_current WHERE r.id = o.record_id;
+    IF NOT FOUND THEN SELECT * INTO rec FROM public.register_records WHERE id = o.record_id; END IF;
+    IF FOUND THEN
+      data := rec.data;
+      FOR m IN SELECT jsonb_array_elements_text(l.mask_list || extra) LOOP
+        IF coalesce(l.mask_mode, 'drop') = 'hash' THEN
+          IF position('.' IN m) > 0 THEN
+            IF data #> string_to_array(m, '.') IS NOT NULL THEN
+              data := jsonb_set(data, string_to_array(m, '.'), to_jsonb(public.integration_mask_hash(data #> string_to_array(m, '.'))));
+            END IF;
+          ELSIF data ? m THEN
+            data := jsonb_set(data, ARRAY[m], to_jsonb(public.integration_mask_hash(data -> m)));
+          END IF;
+        ELSIF position('.' IN m) > 0 THEN data := data #- string_to_array(m, '.'); ELSE data := data - m; END IF;
+      END LOOP;
+      FOR f IN SELECT jsonb_object_keys(data) LOOP
+        data := jsonb_set(data, ARRAY[f], to_jsonb(public.integration_value_map_translate(p_link, f, data ->> f, false)));
+      END LOOP;
+    END IF;
+  END IF;
+  env := jsonb_build_object(
+    'delivery_id', p_delivery, 'link', l.code, 'contract', l.contract_version, 'op', o.op,
+    'register_key', o.register_key, 'record_id', coalesce(rec.id, o.record_id), 'entity_id', rec.entity_id,
+    'record_type', coalesce(rec.record_type, o.payload ->> 'record_type'), 'occurred_at', o.occurred_at,
+    'data', data, 'change', o.payload);
+  RETURN env;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.integration_outbound_build(p_link uuid, p_outbox_id bigint, p_delivery uuid) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+  SELECT public.integration_outbound_build(p_link, p_outbox_id, p_delivery, '[]'::jsonb)
+$$;
+
+CREATE OR REPLACE FUNCTION public.integration_outbound_fanout(p_outbox_id bigint) RETURNS integer
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE o public.integration_outbox%ROWTYPE; l public.integration_links%ROWTYPE; sub record; did uuid; n int := 0; ev text;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_fanout' THEN
+    RAISE EXCEPTION 'permission denied: integration_outbound_fanout runs only as the signed integration_fanout job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  SELECT * INTO o FROM public.integration_outbox WHERE id = p_outbox_id;
+  IF NOT FOUND THEN RETURN 0; END IF;
+  ev := CASE o.op WHEN 'link_changed' THEN 'register_link_changed' ELSE 'register_record_changed' END;
+  FOR l IN SELECT * FROM public.integration_links
+    WHERE enabled AND archived_at IS NULL AND mode = 'live'
+      AND (o.register_key IS NULL OR l.registers ? o.register_key) LOOP
+    FOR sub IN SELECT * FROM public.integration_subscriptions s
+      WHERE s.link_id = l.id AND s.active AND s.archived_at IS NULL AND ev = ANY (s.events) LOOP
+      did := gen_random_uuid();
+      INSERT INTO public.integration_deliveries (id, link_id, subscription_id, outbox_id, register_key, record_id, op, payload, contract)
+      VALUES (did, l.id, sub.id, o.id, o.register_key, o.record_id, o.op,
+        public.integration_outbound_build(l.id, o.id, did, coalesce(sub.masked_fields, '[]'::jsonb)), l.contract_version)
+      ON CONFLICT (link_id, subscription_id, outbox_id) DO NOTHING;
+      IF FOUND THEN n := n + 1; END IF;
+    END LOOP;
+  END LOOP;
+  RETURN n;
+END $$;
+
 -- Ownership, grants and revokes of the new doors (the 9574 pattern).
 DO $$
 DECLARE f text;
@@ -327,7 +402,8 @@ BEGIN
     'admin_integration_discard(uuid,text)', 'admin_pause_integration_link(uuid,text)', 'admin_silence_integration_link(uuid,timestamp with time zone,text)',
     'integration_link_policies_json(uuid)', 'admin_save_integration_link_policies(uuid,jsonb,text,integer)',
     'admin_save_integration_subscription(uuid,uuid,text,text,text,text[],boolean,text,integer,text[])',
-    'integration_subscriptions_json(uuid)'] LOOP
+    'integration_subscriptions_json(uuid)', 'integration_outbound_build(uuid,bigint,uuid,jsonb)',
+    'integration_outbound_build(uuid,bigint,uuid)', 'integration_outbound_fanout(bigint)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);

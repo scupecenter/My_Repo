@@ -73,8 +73,8 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     await db.query(`UPDATE integration_links SET enabled = false, mode = 'test' WHERE id = $1::uuid`, [linkId]);
 
     // value maps: whole set, translate both directions
-    await db.query(`SELECT admin_save_integration_value_maps($1::uuid, $2::jsonb, 'Set the maps', 1::int)`, [linkId,
-      JSON.stringify([{ field_code: 'status', map_kind: 'value', from_value: 'OPEN', to_value: 'open' }])]);
+    await db.query(`SELECT admin_save_integration_value_maps($1::uuid, $2::jsonb, 'Set the maps', $3::int)`, [linkId,
+      JSON.stringify([{ field_code: 'status', map_kind: 'value', from_value: 'OPEN', to_value: 'open' }]), linkDrop.rev]);
     expect((await db.query(`SELECT integration_value_map_translate($1::uuid, 'status', 'OPEN', true) AS v`, [linkId])).rows[0].v).toBe('open');
     expect((await db.query(`SELECT integration_value_map_translate($1::uuid, 'status', 'open', false) AS v`, [linkId])).rows[0].v).toBe('OPEN');
     expect((await db.query(`SELECT integration_value_map_translate($1::uuid, 'status', 'OTHER', true) AS v`, [linkId])).rows[0].v).toBe('OTHER');
@@ -198,6 +198,19 @@ describe('ERP linkage, the Integration backend (9569-9580)', () => {
     expect(metaDot.gone).toBeUndefined();
     expect(delDot.payload.data[reg.field]).toBe('OB-4');
     // leave the link as the drop-mode sections found it
+    await db.query(`UPDATE integration_links SET mask_list = $2::jsonb, mask_mode = 'drop' WHERE id = $1::uuid`, [linkId, JSON.stringify([reg.field])]);
+    // per-destination masking: a subscription's masked_fields are masked in its payload only, in the link's mode
+    const subMasked = (await db.query(`SELECT admin_save_integration_subscription(NULL::uuid, $1::uuid, 'masked hook', 'https://masked.example/hook', 'enc:test', '{register_record_changed}'::text[], true, 'Add the masked subscription', NULL, $2::text[]) AS j`, [linkId, [reg.field]])).rows[0].j as J;
+    await db.query(`UPDATE integration_links SET mask_list = '[]'::jsonb, mask_mode = 'hash' WHERE id = $1::uuid`, [linkId]);
+    const draftDest = (await db.query(`SELECT fa_new_draft($1, NULL, NULL, NULL, $2::jsonb) AS id`, [reg.register_key, JSON.stringify({ [reg.field]: 'OB-5' })])).rows[0].id as string;
+    const obDest = (await db.query(`SELECT id FROM integration_outbox WHERE record_id = $1 LIMIT 1`, [draftDest])).rows[0];
+    await beginAs(db, adminId, { jobName: 'integration_fanout' });
+    expect((await db.query(`SELECT integration_outbound_fanout($1::bigint) AS n`, [obDest.id])).rows[0].n).toBe(2);
+    await beginAs(db, adminId);
+    const delPlain = (await db.query(`SELECT payload FROM integration_deliveries WHERE outbox_id = $1 AND subscription_id = $2::uuid`, [obDest.id, sub.id])).rows[0] as J;
+    expect(delPlain.payload.data[reg.field]).toBe('OB-5');
+    const delMasked = (await db.query(`SELECT payload FROM integration_deliveries WHERE outbox_id = $1 AND subscription_id = $2::uuid`, [obDest.id, subMasked.id])).rows[0] as J;
+    expect(delMasked.payload.data[reg.field]).toBe(createHash('sha256').update('OB-5').digest('hex'));
     await db.query(`UPDATE integration_links SET mask_list = $2::jsonb, mask_mode = 'drop' WHERE id = $1::uuid`, [linkId, JSON.stringify([reg.field])]);
     // mark: retries until the policy cap, then dead; the admin requeue puts it back
     await db.query(`UPDATE integration_links SET retry = '{"max_attempts": 1, "backoff": "fixed", "base_seconds": 60, "jitter": false}'::jsonb WHERE id = $1::uuid`, [linkId]);
