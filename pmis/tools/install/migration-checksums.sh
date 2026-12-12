@@ -6,7 +6,10 @@
 # that still has it); sham_track_schema resolves it the same way install-ubuntu.sh's track_schema does. On later runs every recorded migration is re-hashed and compared:
 #   - a recorded migration without a stored checksum gets one once, on the first run (trust on first use, logged);
 #   - a stored checksum that differs from the shipped file stops the install with a clear message, before anything
-#     else changes.
+#     else changes - except the exact comment-only header corrections allowlisted in sham_known_comment_fix below:
+#     an applied database holding the old checksum is re-recorded to the shipped checksum (logged, source
+#     're-record-comment-fix') instead of stopping. Verify-only mode writes nothing and reports the pending
+#     re-record with exit 2, like a missing checksum.
 # This file is sourced by install-ubuntu.sh and by verify-migration-checksums.sh (the verify-only command);
 # tools/install/test-migration-checksums.sh exercises it against a fixture. It needs DB_NAME, DB_PORT and
 # MIGRATIONS_DIR set; psql_su, sql_lit and die come from the caller when they exist.
@@ -34,11 +37,34 @@ sham_record() {
   psql_su -d "$DB_NAME" -c "INSERT INTO $(sham_track_schema).sham_migration_checksums (name, sha256, source) VALUES ($(sql_lit "$n"), '$sum', $(sql_lit "$src")) ON CONFLICT (name) DO NOTHING"
 }
 
+# sham_known_comment_fix NAME STORED SHIPPED: the only accepted checksum changes. Each triple is one applied
+# migration whose shipped file differs from the applied file in a single header comment line (the "Mirror:" line
+# now points at the db/sql mirror that actually exists; the SQL is byte-identical apart from that comment).
+# The match is exact on name, old checksum and new checksum: any other difference still stops the install.
+sham_known_comment_fix() {
+  case "$1:$2:$3" in
+    0116_f2_ball_in_court:62ecfa4e62c141fc2e5092ec53c6e21949574957b37f9f390632191424d34e75:eb71b86fa361d8ec6a3fde14f4c2beb31012421beb0a3075c72abacbdb9e40f7) return 0 ;;
+    0254_column_defaults:17caa97e76935875de1d71bae2cae3362e942a4db45f311bdc6ff956fe4965e8:9b7462dd30ef58fd16ce5e424626781d0f83d4db990543cf91330a1516ada6cd) return 0 ;;
+    0260_goals_targets:40302262efecc47c2d5fd8dacfb150eb3ccb8efa26d90ce84e1dd9f403540b60:50d64c73b3cd094035ac0823fd78c1a8b7ea00412bce90de21b9a4a2188f8526) return 0 ;;
+    0592_custom_registers:156873d1c645b6052924cd0dec59ad0e0e65c9593ee554d09d7970fb4e3709cb:7f9c804e958dfc5738ec7c803db7ad020ef6bab6b88f71b8978bac7de4687c33) return 0 ;;
+    0849_settings_hardcoded:d2fe18fb299aa9aecaffc9fb24a4012493060395f57dc3baa2fbcbb6aef9fc5e:e398b644421556a6e216a46beaf47ca8e38c15c726719a457930a4a94d8b756c) return 0 ;;
+    0850_my_day_strip:e33030c04de52b3432d20d073a88073f768b3d65ab1d85c2f81500d083043cf9:ab0191428c7f3aff940b581951626d3206cdb959c2adb7ba49337712ba1f9439) return 0 ;;
+    0851_gate_log_demand:1319c3dbbcbc3dd73eaf7a6516df17badfe9041f753df23bdeda7723eec3146f:21c584d38bd84b530ec7bf88b11657e9ce4eb9411746484818a2dedb8b3986cd) return 0 ;;
+    5066_chat_webhook:b80ca96b77a6a2435c828c27e214366c57077fc7f6a0aed2c7f42ffcfbdfd9e4:a65f15de4bd2883a5d77feaced6d283ae5715ceb76e743962f3fb37a0d6a48a4) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+# sham_rerecord NAME SHA256: replace a stored checksum with the shipped one (allowlisted comment fix only).
+sham_rerecord() {
+  psql_su -d "$DB_NAME" -c "UPDATE $(sham_track_schema).sham_migration_checksums SET sha256 = '$2', source = 're-record-comment-fix', recorded_at = now() WHERE name = $(sql_lit "$1")"
+}
+
 # sham_verify: compare every recorded migration with its shipped file. SHAM_BACKFILL=1 (the installer's mode)
 # stores a missing checksum once and logs it; SHAM_BACKFILL=0 (verify-only) only reports it. A migration whose
 # file is no longer shipped cannot be re-hashed and is skipped. Dies on the first mismatch after listing all of them.
 sham_verify() {
-  local backfill=${SHAM_BACKFILL:-1} n f stored sum bad=0 missing=0 backfilled=0 track
+  local backfill=${SHAM_BACKFILL:-1} n f stored sum bad=0 missing=0 backfilled=0 rerecorded=0 track
   track=$(sham_track_schema)
   while IFS= read -r n; do
     [[ -n $n ]] || continue
@@ -55,6 +81,15 @@ sham_verify() {
         echo "   no stored checksum yet: $n (the next install run records it)"
         missing=$((missing + 1))
       fi
+    elif [[ $stored != "$sum" ]] && sham_known_comment_fix "$n" "$stored" "$sum"; then
+      if (( backfill )); then
+        sham_rerecord "$n" "$sum"
+        echo "   checksum re-recorded for a comment-only header correction: $n"
+        rerecorded=$((rerecorded + 1))
+      else
+        echo "   known comment-only header correction pending re-record: $n (the next install run re-records it)"
+        missing=$((missing + 1))
+      fi
     elif [[ $stored != "$sum" ]]; then
       bad=$((bad + 1))
       echo "xx migration $n was applied from a different file than the one shipped:" >&2
@@ -65,6 +100,7 @@ sham_verify() {
   (( bad == 0 )) || die "$bad applied migration(s) differ from the shipped file (listed above). The database and the code disagree; nothing was changed. Investigate the difference before running again."
   if (( backfill )); then
     (( backfilled == 0 )) || echo "   $backfilled applied migration(s) recorded on first run."
+    (( rerecorded == 0 )) || echo "   $rerecorded applied migration(s) re-recorded for a comment-only header correction."
   else
     (( missing == 0 )) || return 2
   fi
