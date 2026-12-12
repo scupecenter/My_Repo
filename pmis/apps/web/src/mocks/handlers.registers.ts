@@ -269,6 +269,22 @@ export const registerHandlers = [
     const search = pasted ? { pasted: pasted.length, found: pasted.filter((c) => codes.has(c)).length, not_found: pasted.filter((c) => !codes.has(c)) } : undefined;
     return HttpResponse.json({ items, page: { limit, next_cursor: start + limit < all.length ? String(start + limit) : null, total: all.length }, counts: { total: screenTotal, filtered: all.length }, ...(search ? { search } : {}) });
   }),
+  // C3-4: the server total over the filtered set, the reference figure beside the local selection bar
+  http.get(`${B}/registers/:key/records/totals`, ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const def = defOf(params.key as string);
+    if (!def || !viewer()!.nav.includes(def.module_key)) return problem(404, 'not_found', 'Register not found');
+    const u = new URL(request.url).searchParams;
+    const state = u.get('state'), type = u.get('record_type'), region = u.get('region_id');
+    const rows = R().records.filter((r) => r.register_key === def.register_key && isLatest(r))
+      .filter((r) => (!state || r.state === state) && (!type || r.record_type === type) && (!region || String((r as { region_id?: unknown }).region_id ?? '') === region));
+    const columns = def.fields.filter((f) => f.type === 'number').map((f) => {
+      const v = rows.map((r) => (r.data as Record<string, unknown>)[f.code]).filter((x): x is number => typeof x === 'number' && Number.isFinite(x));
+      const sum = v.reduce((a, b) => a + b, 0);
+      return { code: f.code, count: v.length, sum, avg: v.length ? sum / v.length : null, min: v.length ? Math.min(...v) : null, max: v.length ? Math.max(...v) : null };
+    });
+    return HttpResponse.json({ key: def.register_key, filtered: rows.length, columns });
+  }),
   http.post(`${B}/registers/:key/records`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const def = defOf(params.key as string);
