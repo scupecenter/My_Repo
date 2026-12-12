@@ -1,6 +1,6 @@
 # Construction registers
 
-Migration 9928, stacked on the template gallery (8074). Five registers on the generic framework,
+Migration 9936, stacked on the template gallery (8074). Five registers on the generic framework,
 no grant seeded (off until an admin grants the modules): delay recovery plans, construction claims,
 extension of time (EOT), HSE actions, and final account and handover. Permits/HSE, incidents,
 as-built and meetings already exist and are not rebuilt; the as-built register gains verification,

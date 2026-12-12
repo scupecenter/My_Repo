@@ -1,13 +1,13 @@
--- 9928_construction_registers: delay recovery, construction claims, EOT, HSE actions, final account and
+-- 9936_construction_registers: delay recovery, construction claims, EOT, HSE actions, final account and
 -- handover registers, as-built verification fields, construction settings and starter templates.
--- Mirror: db/sql/9928_construction_registers.sql (byte-identical). Additive only, stacked on 8074.
+-- Mirror: db/sql/9936_construction_registers.sql (byte-identical). Additive only, stacked on 8074.
 -- The registers ride the generic framework (forms, approval, templates, links); no grant is seeded, so they
 -- are off until an admin grants the modules. Permits/HSE, incidents, as-built and meetings already exist and
 -- are linked, not rebuilt. Settings group construction carries the notice periods the rules enforce.
 SELECT set_config('app.region_ids', '*', true);
 
 
-INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('DelayCause', 'Delay cause', 'سبب التأخير', false, 'pending', false, 'Construction registers (9928).') ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('DelayCause', 'Delay cause', 'سبب التأخير', false, 'pending', false, 'Construction registers (9936).') ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
   ('DelayCause', 'Employer', 'Employer', 'جهة العمل', 10),
@@ -20,7 +20,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
   ('DelayCause', 'Other', 'Other', 'أخرى', 80)
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
-INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('ClaimType', 'Claim type', 'نوع المطالبة', false, 'pending', false, 'Construction registers (9928).') ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('ClaimType', 'Claim type', 'نوع المطالبة', false, 'pending', false, 'Construction registers (9936).') ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
   ('ClaimType', 'ExtensionOfTime', 'Extension of time', 'تمديد مدة', 10),
@@ -31,7 +31,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
   ('ClaimType', 'Other', 'Other', 'أخرى', 60)
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
-INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('DelayAnalysisMethod', 'Delay analysis method', 'طريقة تحليل التأخير', false, 'pending', false, 'Construction registers (9928).') ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('DelayAnalysisMethod', 'Delay analysis method', 'طريقة تحليل التأخير', false, 'pending', false, 'Construction registers (9936).') ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
   ('DelayAnalysisMethod', 'AsPlannedVsAsBuilt', 'As-planned vs as-built', 'المخطط مقابل المنفذ', 10),
@@ -41,7 +41,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
   ('DelayAnalysisMethod', 'Windows', 'Windows analysis', 'تحليل النوافذ', 50)
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
-INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('HseSource', 'HSE source', 'مصدر السلامة', false, 'pending', false, 'Construction registers (9928).') ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('HseSource', 'HSE source', 'مصدر السلامة', false, 'pending', false, 'Construction registers (9936).') ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
   ('HseSource', 'Inspection', 'Inspection', 'تفتيش', 10),
@@ -51,7 +51,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
   ('HseSource', 'Permit', 'Permit to work', 'تصريح عمل', 50)
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
-INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('HseSeverity', 'HSE severity', 'خطورة السلامة', false, 'pending', false, 'Construction registers (9928).') ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('HseSeverity', 'HSE severity', 'خطورة السلامة', false, 'pending', false, 'Construction registers (9936).') ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
   ('HseSeverity', 'Low', 'Low', 'منخفضة', 10),
@@ -60,7 +60,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
   ('HseSeverity', 'Critical', 'Critical', 'حرجة', 40)
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
-INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('ConstructionStatus', 'Construction status', 'حالة الإنشاءات', false, 'pending', false, 'Construction registers (9928).') ON CONFLICT (code) DO NOTHING;
+INSERT INTO list_catalogues (code, name_en, name_ar, critical, status, allow_other, description) VALUES ('ConstructionStatus', 'Construction status', 'حالة الإنشاءات', false, 'pending', false, 'Construction registers (9936).') ON CONFLICT (code) DO NOTHING;
 
 INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) VALUES
   ('ConstructionStatus', 'Draft', 'Draft', 'مسودة', 10),
@@ -177,11 +177,11 @@ SELECT 'as_built', v.code, v.label_en, v.label_ar, v.field_type, false, false, f
 ON CONFLICT (register_key, code) DO NOTHING;
 
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES
-       ('delay_recovery', 'registers', 50, '9928'),
-       ('construction_claims', 'registers', 51, '9928'),
-       ('eot_requests', 'registers', 52, '9928'),
-       ('hse_actions', 'registers', 53, '9928'),
-       ('final_account', 'registers', 54, '9928')
+       ('delay_recovery', 'registers', 50, '9936'),
+       ('construction_claims', 'registers', 51, '9936'),
+       ('eot_requests', 'registers', 52, '9936'),
+       ('hse_actions', 'registers', 53, '9936'),
+       ('final_account', 'registers', 54, '9936')
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO template_definitions (template_id, name, name_ar, target_entity, kind, register_key, module_key, custom_entity, match_keys, sort_order)
@@ -326,13 +326,13 @@ END $$;
 -- Starter gallery entries, appended once (existing entries are kept; the admin edits or disables them).
 UPDATE public.settings
    SET value = jsonb_set(value, '{entries}',
-         coalesce(value -> 'entries', '[]'::jsonb) || '[{"code": "construction_eot_notice", "title_en": "EOT notice letter", "title_ar": "خطاب إشعار تمديد", "desc_en": "Construction starter (9928); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "eot_requests", "data": {"title": "Notice of delay event and intention to claim extension of time", "status": "Draft"}, "enabled": true}, {"code": "construction_claim_notice", "title_en": "Claim notice letter", "title_ar": "خطاب إشعار مطالبة", "desc_en": "Construction starter (9928); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "construction_claims", "data": {"title": "Notice of claim", "status": "Draft"}, "enabled": true}, {"code": "construction_delay_recovery", "title_en": "Delay recovery plan starter", "title_ar": "بداية خطة استرداد تأخير", "desc_en": "Construction starter (9928); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "delay_recovery", "data": {"title": "Delay recovery plan", "status": "Draft"}, "enabled": true}, {"code": "construction_hse_action", "title_en": "HSE corrective action starter", "title_ar": "بداية إجراء سلامة تصحيحي", "desc_en": "Construction starter (9928); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "hse_actions", "data": {"title": "HSE corrective action", "status": "Draft"}, "enabled": true}, {"code": "construction_final_account", "title_en": "Final account and handover starter", "title_ar": "بداية حساب ختامي وتسليم", "desc_en": "Construction starter (9928); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "final_account", "data": {"title": "Final account and handover", "status": "Draft"}, "enabled": true}]'::jsonb),
+         coalesce(value -> 'entries', '[]'::jsonb) || '[{"code": "construction_eot_notice", "title_en": "EOT notice letter", "title_ar": "خطاب إشعار تمديد", "desc_en": "Construction starter (9936); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "eot_requests", "data": {"title": "Notice of delay event and intention to claim extension of time", "status": "Draft"}, "enabled": true}, {"code": "construction_claim_notice", "title_en": "Claim notice letter", "title_ar": "خطاب إشعار مطالبة", "desc_en": "Construction starter (9936); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "construction_claims", "data": {"title": "Notice of claim", "status": "Draft"}, "enabled": true}, {"code": "construction_delay_recovery", "title_en": "Delay recovery plan starter", "title_ar": "بداية خطة استرداد تأخير", "desc_en": "Construction starter (9936); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "delay_recovery", "data": {"title": "Delay recovery plan", "status": "Draft"}, "enabled": true}, {"code": "construction_hse_action", "title_en": "HSE corrective action starter", "title_ar": "بداية إجراء سلامة تصحيحي", "desc_en": "Construction starter (9936); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "hse_actions", "data": {"title": "HSE corrective action", "status": "Draft"}, "enabled": true}, {"code": "construction_final_account", "title_en": "Final account and handover starter", "title_ar": "بداية حساب ختامي وتسليم", "desc_en": "Construction starter (9936); edit in Settings > Templates.", "desc_ar": "بداية إنشائية؛ تُعدَّل من الإعدادات.", "register_key": "final_account", "data": {"title": "Final account and handover", "status": "Draft"}, "enabled": true}]'::jsonb),
        updated_at = now()
  WHERE key = 'templates.gallery'
    AND NOT (value -> 'entries' @> '[{"code": "construction_eot_notice"}]'::jsonb);
 
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('construction_registers_applied', 'workflow', NULL, jsonb_build_object('migration', 9928, 'note', 'Delay recovery, claims, EOT, HSE actions, final account and handover registers with construction settings and starters.'),
-        'Global-comparison gaps (migration 9928): Delay recovery, claims, EOT, HSE actions, final account and handover registers with construction settings and starters.');
+VALUES ('construction_registers_applied', 'workflow', NULL, jsonb_build_object('migration', 9936, 'note', 'Delay recovery, claims, EOT, HSE actions, final account and handover registers with construction settings and starters.'),
+        'Global-comparison gaps (migration 9936): Delay recovery, claims, EOT, HSE actions, final account and handover registers with construction settings and starters.');
 

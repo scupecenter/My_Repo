@@ -1,6 +1,6 @@
 # Construction prompts, letters, minutes and common mistakes
 
-Starter content for the construction registers (migration 9928). Copy a prompt into AI Ask, or start
+Starter content for the construction registers (migration 9936). Copy a prompt into AI Ask, or start
 a record from the template gallery entries (`construction_*`) and edit the text. Everything here is
 a starter the admin owns; nothing is sent anywhere automatically.
 
