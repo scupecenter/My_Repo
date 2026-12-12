@@ -228,3 +228,68 @@ describe('GET /search: risks, issues, invoices and linked records', () => {
     }
   });
 });
+
+describe('GET /search: L-A3 register filter, direct hit and comments group', () => {
+  const word = `zqla3${Date.now().toString(36)}`;
+
+  it('limits the registers group to the one register named by register=, refuses a bad key (422), and skips the direct hit', async () => {
+    const site = await makeSite(db, R, { prefix: 'SRF' });
+    const adminId = (await db.query('SELECT id FROM users ORDER BY id LIMIT 1')).rows[0].id as string;
+    const keys = (await db.query(
+      `SELECT register_key FROM register_definitions WHERE register_key <> ALL(ARRAY['risks','issues','invoices']) ORDER BY register_key LIMIT 2`)).rows.map((r) => r.register_key as string);
+    expect(keys).toHaveLength(2);
+    const ins = (key: string) => db.query(
+      `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
+       VALUES (gen_random_uuid(), $1, $2, $3, false, true, 'approved', 1, 3, 0, $4, $5::jsonb) RETURNING id`,
+      [key, site.id, R, adminId, JSON.stringify({ title: word })]);
+    const a = (await ins(keys[0]!)).rows[0];
+    const b = (await ins(keys[1]!)).rows[0];
+    try {
+      const both = await admin.api.call('get', `/search?q=${word}&types=registers`);
+      const bothIds = (both.body.groups[0]?.items ?? []).map((i: { id: string }) => i.id);
+      expect(bothIds).toContain(String(a.id));
+      expect(bothIds).toContain(String(b.id));
+      const only = await admin.api.call('get', `/search?q=${word}&types=registers&register=${keys[0]}`);
+      expect(only.status).toBe(200);
+      const onlyIds = (only.body.groups[0]?.items ?? []).map((i: { id: string }) => i.id);
+      expect(onlyIds).toContain(String(a.id));
+      expect(onlyIds).not.toContain(String(b.id));
+      expect(only.body.direct).toBeNull();
+      expect((await admin.api.call('get', `/search?q=${word}&register=Bad Key`)).status).toBe(422);
+    } finally {
+      await db.query('DELETE FROM register_records WHERE id = ANY($1::uuid[])', [[a.id, b.id]]);
+    }
+  });
+
+  it('opens the one record a text names exactly, inside the caller reach only', async () => {
+    const mine = await makeSite(db, R, { prefix: 'DRH' });
+    const far = await makeSite(db, OTHER, { prefix: 'DRF' });
+    const res = await admin.api.call('get', `/search?q=${encodeURIComponent(mine.code)}`);
+    expect(res.status).toBe(200);
+    expect(res.body.direct).toEqual({ title: mine.code, href: `/sites/${mine.id}` });
+    const out = await inRegion.api.call('get', `/search?q=${encodeURIComponent(far.code)}`);
+    expect(out.body.direct).toBeNull();
+    const none = await admin.api.call('get', `/search?q=${encodeURIComponent(`plain phrase ${word}`)}`);
+    expect(none.body.direct).toBeNull();
+  });
+
+  it('finds a task comment by its words for a caller with the right in that region, and hides it otherwise', async () => {
+    const site = await makeSite(db, R, { prefix: 'CMT' });
+    const def = await db.query(
+      "SELECT td.code FROM task_definitions td JOIN workflow_definitions w ON w.id = td.workflow_id AND w.version = 1 WHERE td.is_active ORDER BY td.code LIMIT 1");
+    const taskId = await makeTask(db, site, def.rows[0].code as string);
+    const adminId = (await db.query('SELECT id FROM users ORDER BY id LIMIT 1')).rows[0].id as string;
+    const c = await db.query('INSERT INTO comments (task_id, region_id, author_id, body) VALUES ($1, $2, $3, $4) RETURNING id', [taskId, R, adminId, `probe note ${word}`]);
+    try {
+      const res = await inRegion.api.call('get', `/search?q=${word}&types=comments`);
+      expect(res.status).toBe(200);
+      const g = (res.body.groups as { type: string; items: { id: string; href: string; subtitle: string }[] }[]).find((x) => x.type === 'comments');
+      const hit = (g?.items ?? []).find((i) => i.id === c.rows[0].id);
+      expect(hit?.href).toBe(`/sites/${site.id}?task=${taskId}`);
+      expect(hit?.subtitle).toBe(site.code);
+      expect((await nothing.api.call('get', `/search?q=${word}&types=comments`)).body.groups).toEqual([]);
+    } finally {
+      await db.query('DELETE FROM comments WHERE id = $1', [c.rows[0].id]);
+    }
+  });
+});

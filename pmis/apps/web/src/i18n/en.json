@@ -617,6 +617,8 @@
     "appearance": "Appearance"
   },
   "palette": {
+    "direct": "Open directly",
+    "scope": "Searching only in: {{scope}}",
     "fuzzy": "similar",
     "title": "Go to",
     "placeholder": "Search sites, records, documents, people, or type a page name. Paste Site IDs to check a list",
@@ -625,6 +627,7 @@
     "error": "Search failed. Try again.",
     "nav": "Pages",
     "group": {
+      "comments": "Comments",
       "sites": "Sites",
       "registers": "Register records",
       "documents": "Documents",
