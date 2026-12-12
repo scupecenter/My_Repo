@@ -321,3 +321,14 @@ BEGIN
       report_alert_subscribe(text, text), report_alert_unsubscribe(text) TO pmis_app;
   END IF;
 END $$;
+
+-- The kind joins the governed catalogue, so the type x method matrix governs it like every other type.
+DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
+BEGIN
+  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  IF position('''report_alert_instant''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
+    EXECUTE replace(def, anchor, E',\n    (90, ''report_alert_instant'', ''reports'', ''Instant report alert'', ''تنبيه تقرير فوري'', ''report_alert_instant'', ARRAY[''holder''], false, false, true, false)' || anchor);
+  END IF;
+END $$;
