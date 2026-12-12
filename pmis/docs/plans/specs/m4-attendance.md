@@ -1,6 +1,6 @@
 # M4 Attendance: clock-in and clock-out with GPS at the site
 
-Status: built (draft PR), default OFF. Migration 2150, contract 0.15.2150, mirror `db/sql/2150_attendance.sql`.
+Status: built (draft PR), default OFF. Migration 9416, contract 0.15.9416, mirror `db/sql/9416_attendance.sql`.
 
 ## Rules (from the request)
 - One button to clock in. Only a person with an open task at that site, and only on a day inside that task's plan (planned start to planned end, the fields `task_instances.planned_start` and `planned_date`). No plan, or today outside the dates: no button, a short reason in the card (`no_plan`, `outside_dates`).
@@ -53,3 +53,11 @@ Per-person shift assignment, an "absent" list (the daily report lists who punche
 ## Dashboard card
 
 Card code `attendance` (catalogue patched in place in migration 9416, as the hub tiles card was). It shows punches today, on-site share, still clocked in and waiting for a decision, from the daily report the caller may already read. Hidden until an admin adds it to a tab.
+
+## Server acceptance of the mobile punch body
+
+- Clock-in and clock-out accept `reason`, `captured_at` and `client_action_id` in addition to the position. An off-site clock-in needs a reason when `off_site_reason_required` is on (default) and waits for an admin decision when `off_site_approval` is on; `GET /admin/attendance/approvals` lists the pending queue and the decide door approves or rejects with a note.
+- `captured_at` is the device time of the reading and becomes the effective punch time, so an offline-queued punch keeps its real time; it is bounded by `offline_queue_enabled`, `offline_max_age_hours` (default 72) and `captured_at_future_tolerance_min` (default 5). The plan-window and shift checks use the captured day.
+- `client_action_id` is the idempotency key: a replay by the same person returns the first punch instead of creating a second one (unique per person for clock-in and for clock-out).
+- Complete settings, all in Settings > Screens > Attendance, activated by an admin with no coding: enabled, clock-in/clock-out switches, radius and per-site radius, beyond-radius choice, off-site approval, off-site reason required, accuracy floor, offline queue and its oldest accepted age, device-clock tolerance, notifications (central notifications unit: `approval_due` to approvers, `system` to the person on the decision), audit (always on), shifts.
+- Every punch and decision is audited; raw punch columns including reason, captured time and client action id are immutable.

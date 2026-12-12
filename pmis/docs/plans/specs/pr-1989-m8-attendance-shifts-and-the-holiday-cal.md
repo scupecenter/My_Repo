@@ -1,16 +1,16 @@
-# M8 Attendance: shifts and the holiday calendar (migration 2250)
+# M8 Attendance: shifts and the holiday calendar (migration 9417)
 
-Spec note for PR #1989, extracted from the diff against its base branch (`feat/m4-attendance`). It states what the PR contains and adds no scope.
+Spec note for PR #1989, extracted from the diff against its base branch (`main`). It states what the PR contains and adds no scope.
 
 ## Covering spec
 No separate spec document covers this slice; this note is its spec.
 
 ## Summary
-- Title: M8 Attendance: shifts and the holiday calendar (migration 2250)
-- Base branch: `feat/m4-attendance`
+- Title: M8 Attendance: shifts and the holiday calendar (migration 9417)
+- Base branch: `main`
 - Size: 17 files changed, 1777 insertions(+), 486 deletions(-)
 - Class: Behavior-changing: touches apps/api, apps/web, contracts, db
-- Migration: 2250_attendance_shifts_holidays.sql
+- Migration: 9417_attendance_shifts_holidays.sql
 - Contract (`contracts/openapi.yaml`): changed
 - Strings: en and ar changed
 
@@ -63,7 +63,7 @@ No separate spec document covers this slice; this note is its spec.
 ## Files
 Code:
 - `HANDOVER.md`
-- `apps/api/prisma/migrations/2250_attendance_shifts_holidays/migration.sql`
+- `apps/api/prisma/migrations/9417_attendance_shifts_holidays/migration.sql`
 - `apps/api/src/attendance/attendance.controller.ts`
 - `apps/api/src/attendance/attendance.service.ts`
 - `apps/web/src/api/attendance.ts`
@@ -74,7 +74,7 @@ Code:
 - `apps/web/src/mocks/realApi.ts`
 - `apps/web/src/pages/settings/AttendanceSettings.tsx`
 - `contracts/openapi.yaml`
-- `db/sql/2250_attendance_shifts_holidays.sql`
+- `db/sql/9417_attendance_shifts_holidays.sql`
 Tests:
 - `apps/web/src/pages/attendanceShifts.test.tsx`
 - `apps/web/src/pages/localSignIn.test.tsx`

@@ -1,12 +1,13 @@
 import { Body, Controller, Get, Headers, HttpCode, Param, ParseUUIDPipe, Post, Put, Query, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import { etagHeader, parseIfMatch } from '../common/etag';
+import { downloadHeaders } from '../documents/naming';
 import { AttendanceService } from './attendance.service';
 
 type Json = Record<string, unknown>;
 
 /**
- * M4 Attendance (contract 0.15.2150, tag attendance). A person punches only for themselves; the settings, the daily report, the payroll file,
+ * M4 Attendance (contract 0.15.9416, tag attendance). A person punches only for themselves; the settings, the daily report, the payroll file,
  * the off-site decision and the adjustment are admin.settings doors. The database re-checks everything.
  */
 @Controller()
@@ -73,9 +74,13 @@ export class AttendanceController {
   @Get('admin/attendance/payroll.csv')
   async payrollCsv(@Query('month') month: string | undefined, @Res({ passthrough: true }) res: Response) {
     const csv = await this.svc.payrollCsv(month);
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="attendance-${String(month)}.csv"`);
+    downloadHeaders(res, { name: `attendance-${String(month)}.csv`, contentType: 'text/csv; charset=utf-8' });
     return csv;
+  }
+
+  @Get('admin/attendance/approvals')
+  approvals() {
+    return this.svc.approvals();
   }
 
   @Post('admin/attendance/entries/:id/decide')

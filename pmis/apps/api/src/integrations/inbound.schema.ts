@@ -25,4 +25,21 @@ export const inboundArchiveSchema = z.object({ reason, archived: z.boolean().def
 export const inboundKeySchema = z.object({ reason, expires_at: z.string().datetime().nullable().default(null) }).strict();
 export const inboundRevokeSchema = z.object({ reason }).strict();
 export const inboundRetrySchema = z.object({ reason }).strict();
+
+/** POST /settings/integrations/inbound/sources/:id/mode (migration 4085): create entry drafts, or stage changes to existing records found by a match field. */
+export const inboundModeSchema = z
+  .object({ reason, mode: z.enum(["create_draft", "propose_change"]), match_field: z.string().trim().regex(/^[a-z][a-z0-9_]{0,40}$/).nullable().default(null) })
+  .strict();
+export const inboundDecideSchema = z.object({ reason, apply: z.boolean() }).strict();
 export const inboundPreviewSchema = z.object({ body: z.record(z.string(), z.unknown()) }).strict();
+
+/** PUT of a source's pull (migration 9433): the https URL the job timer asks on an interval, and an optional bearer token (null keeps it, clear_token drops it). */
+export const inboundPullSchema = z
+  .object({
+    reason,
+    pull_url: z.string().trim().max(500).nullable(),
+    pull_interval_min: z.number().int().min(5).max(10080).default(60),
+    pull_token: z.string().min(8).max(200).nullable().default(null),
+    clear_token: z.boolean().default(false),
+  })
+  .strict();

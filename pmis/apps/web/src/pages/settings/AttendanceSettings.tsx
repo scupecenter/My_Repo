@@ -9,7 +9,7 @@ import { useToast } from '@/components/Toast';
 const today = () => new Date().toISOString().slice(0, 10);
 
 /**
- * Administration > Settings > Screens > Attendance (M4, setting attendance.config, contract 0.15.2150): the switch (off by default), the radius (default 50 m, per-site
+ * Administration > Settings > Screens > Attendance (M4, setting attendance.config, contract 0.15.9416): the switch (off by default), the radius (default 50 m, per-site
  * override), what happens beyond it, the accuracy floor and the shifts. Saved with a reason and an audit row. Below: the daily report, off-site decisions and the payroll file.
  */
 export function AttendanceSettings() {
@@ -31,15 +31,20 @@ function ConfigCard({ c }: { c: AttendanceConfig }) {
   const { t } = useTranslation();
   const toast = useToast();
   const save = useSaveAttendanceConfig();
-  const [v, setV] = useState({ enabled: c.enabled, radius: String(c.radius_m), beyond: c.beyond_radius, approval: c.off_site_approval, floor: String(c.accuracy_floor_m),
+  const [v, setV] = useState({ enabled: c.enabled, clockIn: c.clock_in_enabled, clockOut: c.clock_out_enabled, radius: String(c.radius_m), beyond: c.beyond_radius, approval: c.off_site_approval,
+    reasonRequired: c.off_site_reason_required, offSiteClock: c.off_site_clock_enabled ?? false, floor: String(c.accuracy_floor_m), offline: c.offline_queue_enabled, offlineAge: String(c.offline_max_age_hours),
+    futureTol: String(c.captured_at_future_tolerance_min), notify: c.notifications_enabled, notifyApprover: c.notify_approver_on_off_site, notifyEmployee: c.notify_employee_on_decision,
     shift: c.shifts[0] ?? { code: 'day', start: '08:00', end: '16:00', grace_min: 15 }, overrides: Object.entries(c.site_radius).map(([id, m]) => `${id}=${m}`).join('\n') });
   const [open, setOpen] = useState(false);
   const num = (s: string, a: number, b: number) => /^\d{1,4}$/.test(s) && Number(s) >= a && Number(s) <= b;
   const parsed = v.overrides.split('\n').map((l) => l.trim()).filter(Boolean).map((l) => l.split('='));
   const ovOk = parsed.every((p) => p.length === 2 && /^[0-9a-f-]{36}$/.test(p[0]!.trim()) && num(p[1]!.trim(), 5, 5000));
   const timeOk = (s: string) => /^([01]\d|2[0-3]):[0-5]\d$/.test(s);
-  const bad = !num(v.radius, 5, 5000) || !num(v.floor, 5, 1000) || !ovOk || !timeOk(v.shift.start) || !timeOk(v.shift.end);
-  const body = { enabled: v.enabled, radius_m: Number(v.radius), beyond_radius: v.beyond, off_site_approval: v.approval, accuracy_floor_m: Number(v.floor),
+  const bad = !num(v.radius, 5, 5000) || !num(v.floor, 5, 1000) || !num(v.offlineAge, 1, 168) || !/^\d{1,2}$/.test(v.futureTol) || Number(v.futureTol) > 60 || !ovOk || !timeOk(v.shift.start) || !timeOk(v.shift.end);
+  const body = { enabled: v.enabled, clock_in_enabled: v.clockIn, clock_out_enabled: v.clockOut, radius_m: Number(v.radius), beyond_radius: v.beyond, off_site_approval: v.approval,
+    off_site_clock_enabled: v.offSiteClock, off_site_reason_required: v.reasonRequired, accuracy_floor_m: Number(v.floor), offline_queue_enabled: v.offline, offline_max_age_hours: Number(v.offlineAge),
+    captured_at_future_tolerance_min: Number(v.futureTol), notifications_enabled: v.notify, notify_approver_on_off_site: v.notifyApprover,
+    notify_employee_on_decision: v.notifyEmployee, audit_enabled: true as const,
     site_radius: Object.fromEntries(parsed.map((p) => [p[0]!.trim(), Number(p[1]!.trim())])), shifts: [{ ...v.shift, grace_min: v.shift.grace_min ?? 15 }, ...c.shifts.slice(1)] };
   return (
     <section className="card space-y-3 p-4">
@@ -55,6 +60,21 @@ function ConfigCard({ c }: { c: AttendanceConfig }) {
         </label>
       </div>
       <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="atts-approval" checked={v.approval} onChange={(e) => setV({ ...v, approval: e.target.checked })} />{t('atts.approval')}</label>
+      <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="atts-off-site-clock" checked={v.offSiteClock} onChange={(e) => setV({ ...v, offSiteClock: e.target.checked })} />{t('atts.off_site_clock')}</label>
+      <p className="text-xs text-mute">{t('atts.off_site_clock_note')}</p>
+      <div className="flex flex-wrap gap-x-5 gap-y-2">
+        {([['clockIn', 'atts-clock-in', 'atts.clock_in_enabled'], ['clockOut', 'atts-clock-out', 'atts.clock_out_enabled'], ['reasonRequired', 'atts-reason-required', 'atts.reason_required'],
+           ['offline', 'atts-offline', 'atts.offline_queue'], ['notify', 'atts-notify', 'atts.notifications'], ['notifyApprover', 'atts-notify-approver', 'atts.notify_approver'],
+           ['notifyEmployee', 'atts-notify-employee', 'atts.notify_employee']] as const).map(([key, testid, label]) => (
+          <label key={key} className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid={testid} checked={v[key]} onChange={(e) => setV({ ...v, [key]: e.target.checked })} />{t(label)}</label>
+        ))}
+        <label className="flex items-center gap-2 text-sm"><input type="checkbox" data-testid="atts-audit" checked disabled />{t('atts.audit')}</label>
+      </div>
+      <div className="flex flex-wrap gap-3">
+        <label className="text-sm">{t('atts.offline_age')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="atts-offline-age" value={v.offlineAge} onChange={(e) => setV({ ...v, offlineAge: e.target.value })} /></label>
+        <label className="text-sm">{t('atts.future_tol')}<input inputMode="numeric" className="input mt-1 block w-28" data-testid="atts-future-tol" value={v.futureTol} onChange={(e) => setV({ ...v, futureTol: e.target.value })} /></label>
+      </div>
+      <p className="text-xs text-mute">{t('atts.notifications_note')}</p>
       <div className="flex flex-wrap gap-3">
         <label className="text-sm">{t('atts.shift_start')}<input className="input mt-1 block w-24" data-testid="atts-start" value={v.shift.start} onChange={(e) => setV({ ...v, shift: { ...v.shift, start: e.target.value } })} /></label>
         <label className="text-sm">{t('atts.shift_end')}<input className="input mt-1 block w-24" data-testid="atts-end" value={v.shift.end} onChange={(e) => setV({ ...v, shift: { ...v.shift, end: e.target.value } })} /></label>
