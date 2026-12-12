@@ -15,7 +15,7 @@ export const UI_FEATURES_SEED: UiFeatures = {
     widgets: { quick_bar: true, batches: true, template_changes: true, recent: true, health: true, admin: true }, badge: true,
     default_view: { templates: 'cards', uploads: 'table', exports: 'table', master_import: 'table' }, change_days: 45,
   },
-  finance_hub: { widgets: { advances: true, invoices: true, controls: true, quick_links: true, templates: true, outstanding: true }, settle_warn_days: 30, aging_days: [30, 60], match_tolerance_pct: 5, block_payment: false },
+  finance_hub: { widgets: { advances: true, invoices: true, controls: true, cost: true, quick_links: true, templates: true, outstanding: true }, cost_budget: {}, settle_warn_days: 30, aging_days: [30, 60], match_tolerance_pct: 5, block_payment: false },
   inbox: { tabs_enabled: true, default_tab: 'all', priority_kinds: ['mention', 'approval_due', 'task_returned', 'task_rejected', 'idle_task_alert', 'no_holder', 'absence_alert'] },
   panel: { mode: 'popover', width: 'medium', show_tabs: true },
   row_quick: { hover_actions: false, add_key: false },

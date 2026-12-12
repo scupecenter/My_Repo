@@ -159,11 +159,15 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/data-hub/summary'],
   ['get', '/finance-hub/summary'],
   ['get', '/finance-hub/controls'],
+  ['get', '/finance-hub/orders'],
   ['get', '/finance-hub/outstanding'], // 0.15.1004 (B4)
   // Contract 0.15.673 (migration 0673): budget and cost tracking
   ['get', '/finance-hub/budget'],
   ['get', '/settings/finance-budgets'],
   ['put', '/settings/finance-budgets'],
+  // Migration 1840: hourly rate per role
+  ['get', '/settings/finance-rates'],
+  ['put', '/settings/finance-rates'],
   // Migration 0592: custom registers (apps/api: custom-registers)
   ['get', '/custom-registers'],
   ['post', '/custom-registers'],
@@ -978,6 +982,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/dashboard/flow'],
   ['get', '/settings/dashboard/flow'],
   ['put', '/settings/dashboard/flow'],
+  ['get', '/settings/dashboard/index-texts'],
+  ['put', '/settings/dashboard/index-texts'],
   ['get', '/settings/change-log'],
   ['get', '/settings/goals'],
   ['put', '/settings/goals'],

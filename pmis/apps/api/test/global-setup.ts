@@ -342,6 +342,12 @@ async function setupInner(): Promise<() => Promise<void>> {
   const mcsDb = await buildDatabase(adminUrl, mcs, appPassword);
   process.env.TEST_DATABASE_URL_MCS = mcsDb.appUrl;
   process.env.TEST_SUPER_URL_MCS = mcsDb.superUrl;
+  // The time tracking database (migrations 1452 and 1840, ENG-12): the suites switch the ui.features section time_tracking and count the time entries of
+  // their fixtures, and a parallel suite writing ui.features makes the enable PUT lose the version race (428), so they share no database.
+  const tm = `${dbName}_tm`;
+  const tmDb = await buildDatabase(adminUrl, tm, appPassword);
+  process.env.TEST_DATABASE_URL_TM = tmDb.appUrl;
+  process.env.TEST_SUPER_URL_TM = tmDb.superUrl;
   // The rate-limiter database (migration 1380): the suite keeps its windows in rate_limit_events and resets the store around every test, and the
   // reset door (rl_reset) is an unfiltered DELETE, so any suite sharing its database wipes its windows mid-assertion and it wipes theirs
   // (the rate-limiter-db reds of 2026-12-08; nine suites call the reset on the shared database). It shares no database.
@@ -410,6 +416,7 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${f20k} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${tm} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
     await a.end();
   };

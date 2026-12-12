@@ -109,12 +109,22 @@ info:
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
     - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1074 (2026-11-30): DB-P10, dashboard compare with, one period (migration 1074, mirror `db/sql/1074_dash_compare_all.sql`). Additive. The interface features setting gains the section `dash_compare_all`. No other operation changes.
-    - 0.15.1077 (2026-11-30): the field-trip request prerequisites as switches (decision decX10; migration 1077, mirror `db/sql/1077_request_gate.sql`; spec `docs/spec/site-requests-gate.md`). Additive. A site with no approved procurement or no access request stays visible in the Plan page and the Create plan list with a warning that says why; only the field-trip request is blocked, as before. `GET /settings/daily-plan` and `PUT /settings/daily-plan` gain `request_gate` {procurement, access} (both true by default; optional in the PUT body, absent keeps the stored value), set in the existing Settings > My Work > Daily Plan. `GET /field-trips/status` gains `blockers` and the sites of `GET /daily-plans/needs-action` gain `blockers` (`FieldTripBlockers`). `POST /field-trips` honours the two switches; with both on the 422 `procurement_pending` and `permit_missing` answers are unchanged. No table, no permission change.
     - 0.15.1220 (2026-11-30): the CW and TE dashboard tabs count only the Project Status activities listed in Settings > Dashboard (migration 1220, mirror `db/sql/1219_dash_tab_activities.sql`). Additive. `GET /settings/dashboard/tab-activities` (`getTabActivities`, needs `dashboard.view`) and `PUT /settings/dashboard/tab-activities` (`setTabActivities`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_tab_activities_update`): the setting `dashboard.tab_activities`, `cw` (default A2, A4) and `te` (default A5, A6, A7), one to 30 different activity codes each. `GET /dashboard` with `view` CW or TE returns `headline.project_status` over the listed activities only: `progress_pct` is the weighted mean of the listed activities that could be measured, with their own weights; the plan figures (`planned_pct`, `progress_vs_plan_index`, `spi`, `partial_index`) are null and `plan_coverage_pct` is 0 for a tab; `tab_activities` lists the codes. PMO (no view, or OM) is unchanged. Saved snapshots are not rewritten. No new table.
     - 0.15.4682 (2026-12-03): the Settings switch of the site-complexity weighting (DAY1-16; migration 4682, mirror `db/sql/4682_dash_site_complexity_switch.sql`). Additive. The setting `dashboard.site_complexity_weighting` exists since 0.15.593 (default true; false pins every derived site coefficient to 1, exactly the previous behaviour) but only SQL could write it. `GET /settings/dashboard/site-complexity-weighting` (`getSiteComplexityWeighting`, needs `dashboard.view`) and `PUT /settings/dashboard/site-complexity-weighting` (`setSiteComplexityWeighting`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_site_complexity_weighting_update`) read and set it. The calculation itself is unchanged. No new key, no table.
 
     - 0.15.1073 (2026-11-30): DB-P9, dashboard default filter (migration 1073, mirror `db/sql/1073_dash_default_filter.sql`). Additive. The interface features setting gains the section `dash_default_filter`. No other operation changes.
 
+    - 0.15.4959 (2026-11-30): FINAL-H1, the finance of each order. Additive, no migration. `GET /finance-hub/orders` (budget, committed, invoiced and net advances per Procurement order, remaining and flags; derived, read only, null without the Procurement register). Shown inside the Finance controls card of the Finance hub, where each row opens a new invoice or advance for the order with the order and the open amount filled (screen only, no endpoint change).
+    - 0.15.9748 (2026-11-29): G-4, cost baseline vs committed vs invoiced vs forecast (migration 1062, mirror `db/sql/1062_finance_cost_view.sql`). Additive: `GET /finance-hub/summary` gains `cost` (derived from the contract_boq and invoices registers, no new table); the `finance_hub` section of ui.features gains the widget `cost` and `cost_budget` (budget per package).
+    - 0.15.9862 (2026-11-29): hourly rate per role (`GET`/`PUT /settings/finance-rates`, setting finance.rates, System Admin or settings delegate, reason, If-Match, audited) and the labor cost of time entries per site as totals only (`labor_hours`, `labor_cost`, `labor_unpriced_hours`, `labor_included` of the budget report; migration 1840, mirror `db/sql/1840_time_cost_rates.sql`). One policy added on time_entries for the owner role of the totals function. Additive.
+    - 0.15.4954 (2026-11-29): tools and equipment items have a purchase cost, currency and date, and an invoice can name the item it paid for (`invoices.equipment_id`, a declared register link; migration 1055, mirror `db/sql/1055_equipment_cost.sql`). The budget report lists `equipment` with purchase cost, linked invoices and total. Additive.
+    - 0.15.1059 (2026-11-29): the Procurement register has the order value (po_value, po_currency; migration 1054, mirror `db/sql/1054_po_value.sql`) and the budget report shows the committed cost per site and per contractor or supplier (`committed`, `committed_other_currency`, `committed_included`). Additive.
+    - 0.15.1058 (2026-11-29): the contract record of the Contractors register has a typed value (migration 1053, mirror `db/sql/1053_contract_value.sql`). Additive. Register fields `contract_value` (number) and `contract_currency` (list `Currency`, editable in Settings, Lists), the same two columns on `external_party_contracts` copied on approval; `GET /finance-hub/budget` party lines gain `contract_value` and `contract_other_currency`. No permission change.
+    - 0.15.1840 (2026-11-29): the progress behind the earned value of a site budget line now comes from the Project Status weight tree (`dash_project_status` grouped by site) instead of the share of approved tasks. Same fields on `GET /finance-hub/budget`; no migration, no new setting, no permission change.
+    - 0.15.1056 (2026-11-29): the actual cost of a site budget line is invoices plus (disbursed minus returned advances). Additive fields `invoiced` and `advances` on the report lines and `advances_included` on the report (`GET /finance-hub/budget`); no migration, no new setting, no permission change (advances count only for a caller who reads the Advances register).
+    - 0.15.1055 (2026-11-29): the CPI card of the dashboard (migration 1052, mirror `db/sql/1052_dash_ops_cpi.sql`). Additive. One card code, `ops_cpi`, joins the card catalogue of Settings, Screens, Dashboard; the data is the existing `GET /finance-hub/budget`. No route, schema or permission change.
+    - 0.15.1054 (2026-11-29): the SPI and CPI labels are editable (migration 1051, mirror `db/sql/1051_dash_index_texts.sql`). Additive. `GET /settings/dashboard/index-texts` (`getIndexTexts`, `dashboard.view`) and `PUT /settings/dashboard/index-texts` (`setIndexTexts`, `admin.settings` edit for all regions, reason, If-Match, audited as `dash_index_texts_update`): the new setting `dashboard.index_texts` holds the two band edges (default 0.95 and 1.05) and the label and one-line explanation wording for SPI and CPI in English and Arabic. An empty text means the built-in wording. 422 `invalid`, `invalid_order`, `unknown_key`. No new table.
+    - 0.15.594 (2026-11-28): Earned Value on the budget lines (no migration, no new endpoint). `GET /finance-hub/budget` lines gain `progress_pct`, `ev`, `cpi`, `eac`, `vac` (site lines: progress = approved share of the milestone-counting tasks of the site, EV = planned x progress, CPI = EV / actual, EAC = planned / CPI, VAC = planned - EAC; null where a figure cannot be computed, and always null on a contractor line). Read only.
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
 
     - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
@@ -338,7 +348,6 @@ info:
     - 0.15.71 (2026-11-24): the project data reset becomes selectable (owner decision 2026-11-24; migration 0152, mirror `db/sql/151_data_reset_scope.sql`; CHANGELOG 207). Additive and backward compatible: a request without `parts` is everything as before. New path `GET /settings/data-reset/plan?parts=...` (`data_reset_dry_run`): the counts of a chosen scope per part and per table, the closure and its hash. `POST /settings/data-reset/requests` takes optional `parts` (codes of the catalogue `DataResetPart`); the database adds every dependent part (`depends_on`) and stores the normalised closure and its SHA-256 on the request (`DataResetRequest.scope`, `scope_hash`). `POST .../approve` takes optional `scope_hash` (the scope the approver saw): a different hash, or a request whose closure would be different today, is 409 `scope_changed`; the approval stores `approved_scope_hash`, and start and execute check it again. `DataResetState.plan` is a `DataResetPlan` (now with `parts`, the catalogue with labels EN/AR, `depends_on`, `dependents` and rows, `scope`, `accounts_to_deactivate`) and `everything` (the parts of "everything"). Three optional identity parts, never in everything: `users` (deactivate every account but the System Admins, the break-glass account, the requester, the approver and the runner), `roles` (assignments, groups but the System Admins group, delegations), `staff` (staff registry, absences). `DataResetPlanTable` gains `part` and the action `optional`. New `ErrorCode` `scope_changed`.
     - 0.15.70 (2026-11-24): W5 of plan `docs/plans/2026-11-23-next-ui-cleanup.md`, the Library menu with Forms and Archive (migration 0151, mirror `db/sql/150_library.sql`; CHANGELOG 205; 0.15.69 is reserved for W2). Additive. (1) Library > Forms: `GET /library/forms` (the approved forms and the uploaded blank forms), `POST /library/forms/{template_id}/preview` (auto-filled, no number) and `POST /library/forms/{template_id}/generate` (numbered by the existing numbering service, kept, audited; the copy is "generated" in the Archive), `GET /library/generated/{doc_id}/download` (`purpose` download, print or view; audited) and `POST /library/generated/{doc_id}/void` (step-up). Who generates: the L1 holder of the task the document belongs to, or a holder of "Documents: generate" (grant `library.forms` `create`) for the region, while that task is open; the L2 holder approves the signed upload with the task, as before. (2) Library > Archive: `GET /library/archive` (one card per Document Library type with a file or a generated document, grouped by stream, counts approved, waiting review and missing), `GET /library/archive/rows` (the list: lifecycle `LibraryDocStatus`, the W8 search, the filter tree of the screen `library-archive`, server counts) and `POST /library/archive/zip` (bulk zip of the filtered files through the existing zip export, limit from the setting). Previews and version history reuse `GET /files/{file_id}/download` and `GET /documents?file_group_id=`. (3) Settings > Documents > Form templates: `GET`/`POST /library/form-templates`, `GET .../{template_id}/html`, `POST .../{template_id}/approve` and `.../retire` (System Admin or an all-regions delegate of `document_types` edit, reason, step-up for approve and retire, audited). (4) Settings > Documents > Archive: `GET`/`PUT /settings/library-archive` (guarded key `library.archive`). (5) Saved views and the filter builder accept the screen `library-archive` (module `sites.documents`). The CW warehouse forms of `/generated-forms` and `/form-templates` (DN, RN, PAC, FAC, snag list with warehouse lines) are served through the Library forms since 0.15.583 (migration 0712).
     - 0.15.69 (2026-11-24): W2 of plan `docs/plans/2026-11-23-next-ui-cleanup.md` (CHANGELOG 204; 0.15.62 to 0.15.68 are used by the work merged before it). Documentation only, no path, schema or rule changes. A saved view of a register screen (`register-<register key>`) keeps the layout of the screen's view switcher as quick parameters of `filters`, as `site360-<menu>` does since 0.15.49: `layout` = empty (the list), `wide`, `board` or `map`; `board_by` = the code of the register field the board's columns follow, or `state` (the approval state); `lane` = empty, `region` or `type`. They are stored as given, like any other quick parameter; the filter tree in `filters.advanced` keeps its validation. `RegisterDefinition.site_scoped` also decides whether the screen offers the map. Inline edits of the wide table use `PATCH /registers/{register_key}/records/{record_id}` with `If-Match`, the same route, rights, field rules and locks as the record form.
-    - 0.15.594 (2026-11-28): Earned Value on the budget lines (no migration, no new endpoint). `GET /finance-hub/budget` lines gain `progress_pct`, `ev`, `cpi`, `eac`, `vac` (site lines: progress = approved share of the milestone-counting tasks of the site, EV = planned x progress, CPI = EV / actual, EAC = planned / CPI, VAC = planned - EAC; null where a figure cannot be computed, and always null on a contractor line). Read only.
     - 0.15.673 (2026-11-28): budget and cost tracking (migration 0673, mirror `db/sql/672_budget_cost.sql`). Additive. New setting `finance.budgets` (planned amount per site and per contractor or supplier; `GET`/`PUT /settings/finance-budgets`, reason, If-Match, audited as `finance_budgets_update`) and `GET /finance-hub/budget` (`getFinanceBudget`): planned against the actual cost read from the Invoices register, by the invoice's site and by its supplier company. No table, no grant, no permission change.
     - 0.15.660 (2026-11-28): project start checklist. No migration, no table, no permission change. `GET /settings/start-checklist` (`getStartChecklist`, System Admin or a settings view delegate) answers the standard set-up items of a new project (work calendar, holidays of this year, SLA rule sets, published weights, mail kinds, alert rules, register links, budgets, active staff) as `done`, `count` and the Settings link that owns each. Computed from live state on every read; read only.
     - 0.15.592 (2026-11-28): the SLA breach notice of the contractor performance view (migration 0672, mirror `db/sql/671_sla_breach_alert.sql`). Additive. New alert kind `sla_breach` for the generic alert rules (params `party_type`, `min_late_days`, `min_snags`; one in-app notification per active external party with at least `min_snags` snags past their target date and `min_late_days` days late in all, once per working week; the text never carries an amount). No new endpoint; the kind joins the `AlertRule.kind` enums.
@@ -8923,6 +8932,23 @@ paths:
               schema: {$ref: '#/components/schemas/FinanceControls'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /finance-hub/orders:
+    get:
+      tags: [finance]
+      operationId: getFinanceOrders
+      summary: Budget, committed, invoiced and advances per order (0.15.4959)
+      description: FINAL-H1. For each approved, not Cancelled order of the Procurement register, the budget (its Contract Quantities lines), the committed value (po_value), the invoiced amount and the net advances, with the remaining amount and flags. Derived and read only. Null when the caller cannot view the Procurement register; a column is null when its register is not viewable.
+      responses:
+        '200':
+          description: The orders.
+          content:
+            application/json:
+              schema:
+                oneOf:
+                - type: 'null'
+                - {$ref: '#/components/schemas/FinanceOrders'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /finance-hub/summary:
     get:
       tags: [templates]
@@ -11834,6 +11860,95 @@ paths:
               schema: {$ref: '#/components/schemas/ContractorPerformanceReport'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/finance-budgets:
+    get:
+      tags: [settings]
+      operationId: getFinanceBudgets
+      summary: The planned budgets (0.15.673)
+      description: 0.15.673 (migration 0673). Needs a region of the Invoices register or Settings access. `can_edit` is true for a System Admin or an all-regions settings delegate.
+      responses:
+        '200':
+          description: The budgets.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceBudgetsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setFinanceBudgets
+      summary: Save the planned budgets (reason, If-Match, audited)
+      description: |
+        0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
+      x-db-path: admin_set_finance_budgets
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, budgets]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                budgets: {$ref: '#/components/schemas/FinanceBudgets'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceBudgetsSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/finance-rates:
+    get:
+      tags: [settings]
+      operationId: getFinanceRates
+      summary: Hourly rate per role (0.15.4957)
+      description: 0.15.4957 (migration 1840). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+      responses:
+        '200':
+          description: The rates.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceRatesSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setFinanceRates
+      summary: Save the hourly rates (reason, If-Match, audited)
+      description: |
+        0.15.4957 (migration 1840). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
+      x-db-path: admin_set_finance_rates
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason, rates]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 1000 }
+                rates: {$ref: '#/components/schemas/FinanceRates'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/FinanceRatesSetting'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /reports/company-score:
     get:
       tags: [registers]
@@ -11989,50 +12104,6 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
-  /settings/finance-budgets:
-    get:
-      tags: [settings]
-      operationId: getFinanceBudgets
-      summary: The planned budgets (0.15.673)
-      description: 0.15.673 (migration 0673). Needs a region of the Invoices register or Settings access. `can_edit` is true for a System Admin or an all-regions settings delegate.
-      responses:
-        '200':
-          description: The budgets.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/FinanceBudgetsSetting'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-    put:
-      tags: [settings]
-      operationId: setFinanceBudgets
-      summary: Save the planned budgets (reason, If-Match, audited)
-      description: |
-        0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
-      x-db-path: admin_set_finance_budgets
-      parameters:
-      - {$ref: '#/components/parameters/IfMatch'}
-      requestBody:
-        required: true
-        content:
-          application/json:
-            schema:
-              type: object
-              required: [reason, budgets]
-              properties:
-                reason: { type: string, minLength: 3, maxLength: 1000 }
-                budgets: {$ref: '#/components/schemas/FinanceBudgets'}
-      responses:
-        '200':
-          description: Saved.
-          headers:
-            ETag: {$ref: '#/components/headers/ETag'}
-          content:
-            application/json:
-              schema: {$ref: '#/components/schemas/FinanceBudgetsSetting'}
-        '401': {$ref: '#/components/responses/Unauthorized'}
-        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/company-score/custom-factors:
     get:
       tags: [settings]
@@ -18438,6 +18509,53 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/HealthBands'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/dashboard/index-texts:
+    get:
+      tags: [settings]
+      operationId: getIndexTexts
+      summary: Band edges and wording of the SPI and CPI labels (0.15.1054)
+      description: |
+        0.15.1054. The setting `dashboard.index_texts`. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+      responses:
+        '200':
+          description: The edges and texts.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IndexTexts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setIndexTexts
+      summary: Save the band edges and wording of the SPI and CPI labels (reason, If-Match, audited)
+      description: |
+        0.15.1054. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors (422 `validation_failed`): `invalid` (an edge above 0 up to 10, a text up to 200 characters), `invalid_order` (lower below upper), `unknown_key`.
+      x-db-path: admin_save_dash_index_texts
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/WithReason'}
+              - {$ref: '#/components/schemas/IndexTextsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IndexTexts'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -35929,6 +36047,7 @@ components:
         ref: { type: string, format: uuid, description: 'The site id (scope site) or the external party id (scope party).' }
         planned: { type: number, minimum: 0, maximum: 1000000000000 }
         note: { type: string, maxLength: 200 }
+        category: { type: string, maxLength: 80, description: '0.15.4955. A code of the list BudgetCategory (Settings, Lists); optional.' }
     FinanceBudgets:
       type: object
       required: [currency, lines]
@@ -35944,11 +36063,55 @@ components:
         can_edit: { type: boolean }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    FinanceRateRow:
+      type: object
+      required: [role, hourly, active]
+      properties:
+        role: { type: string, description: 'A role code (roles.code).' }
+        hourly: { type: number, minimum: 0, maximum: 1000000 }
+        active: { type: boolean }
+    FinanceRates:
+      type: object
+      required: [rates]
+      properties:
+        rates: { type: array, maxItems: 200, items: { $ref: '#/components/schemas/FinanceRateRow' } }
+    FinanceRatesSetting:
+      type: object
+      required: [rates, currency, version, can_edit]
+      properties:
+        rates: { type: array, items: { $ref: '#/components/schemas/FinanceRateRow' } }
+        currency: { type: string, description: 'The currency of finance.budgets; rates are in it.' }
+        version: { type: integer, minimum: 1 }
+        can_edit: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { type: [string, 'null'] }
+    FinanceBudgetEquipment:
+      type: object
+      required: [entity_id, equipment_no, name, purchase_cost, purchase_other_currency, invoiced, invoices, total]
+      properties:
+        entity_id: { type: string }
+        equipment_no: { type: string }
+        name: { type: string }
+        purchase_cost: { type: [number, 'null'], description: 'Purchase cost in the budget currency; null when empty or in another currency.' }
+        purchase_other_currency: { type: boolean, description: 'True when the purchase cost is in another currency (not converted, not in total).' }
+        invoiced: { type: number, description: 'Sum of the current, not Cancelled invoices that name the item.' }
+        invoices: { type: integer }
+        total: { type: number, description: 'purchase_cost plus invoiced.' }
     FinanceBudgetReportLine:
       type: object
-      required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, over, progress_pct, ev, cpi, eac, vac]
+      required: [scope, ref, label, planned, actual, paid, open, variance, used_pct, invoices, invoiced, advances, committed, committed_other_currency, category, labor_hours, labor_cost, labor_unpriced_hours, contract_value, contract_other_currency, over, progress_pct, ev, cpi, eac, vac]
       properties:
-        progress_pct: { type: [number, 'null'], description: '0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks.' }
+        contract_value: { type: [number, 'null'], description: '0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value.' }
+        labor_hours: { type: [number, 'null'], description: '0.15.4957. Site lines: hours of the finished time entries on the tasks of the site (totals only, no person). null when time tracking has no table or the line is a party line.' }
+        labor_cost: { type: [number, 'null'], description: '0.15.4957. Site lines: hours x the hourly rate of the role of each person (finance.rates), in the budget currency. Shown beside the actual cost, not added to it.' }
+        labor_unpriced_hours: { type: [number, 'null'], description: '0.15.4957. Hours of people whose role has no active rate; not priced.' }
+        category: { type: [string, 'null'], description: '0.15.4955. The budget category code of the line (list BudgetCategory); null when none.' }
+        committed: { type: [number, 'null'], description: '0.15.1059. Committed cost: the order value (po_value) of the approved, current, not Cancelled procurement orders of the site or the contractor or supplier, in the budget currency; null when there is none or the caller does not read the Procurement register.' }
+        committed_other_currency: { type: integer, description: '0.15.1059. The number of order groups with a value in another currency (not converted, not in committed).' }
+        contract_other_currency: { type: integer, description: '0.15.1058. Party lines only: the number of active contracts with a value in another currency (not converted, not in contract_value).' }
+        invoiced: { type: number, description: '0.15.1056. The invoices part of the actual cost (current invoices that are not Cancelled).' }
+        advances: { type: number, description: '0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register.' }
+        progress_pct: { type: [number, 'null'], description: '0.15.594, source changed in 0.15.1840. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights.' }
         ev: { type: [number, 'null'], description: '0.15.594. Earned value = planned x progress. null when progress is null.' }
         cpi: { type: [number, 'null'], description: '0.15.594. Cost performance index = earned value / actual cost; null while nothing is spent or progress is unknown.' }
         eac: { type: [number, 'null'], description: '0.15.594. Estimate at completion = planned / CPI; null when CPI is null or zero.' }
@@ -35974,8 +36137,13 @@ components:
         paid: { type: number }
     FinanceBudgetReport:
       type: object
-      required: [available, currency, lines, totals]
+      required: [available, currency, advances_included, committed_included, labor_included, equipment, by_category, lines, totals]
       properties:
+        equipment: { type: array, description: '0.15.4954. Equipment cost: tools and equipment items with a purchase cost or a linked invoice (invoices.equipment_id), for callers who read the Tools and equipment register; empty otherwise.', items: { $ref: '#/components/schemas/FinanceBudgetEquipment' } }
+        by_category: { type: array, description: '0.15.4955. Planned, actual and paid per budget category (lines without a category are grouped under an empty code).', items: { type: object, required: [category, planned, actual, paid], properties: { category: { type: string }, planned: { type: number }, actual: { type: number }, paid: { type: number } } } }
+        labor_included: { type: boolean, description: '0.15.4957. True when the labor cost columns are filled (time tracking exists and the caller reads the Invoices register).' }
+        committed_included: { type: boolean, description: '0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown.' }
+        advances_included: { type: boolean, description: '0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule).' }
         available: { type: boolean }
         currency: { type: string }
         lines: { type: array, items: {$ref: '#/components/schemas/FinanceBudgetReportLine'} }
@@ -36429,12 +36597,41 @@ components:
             invoices: { type: boolean }
             quick_links: { type: boolean }
             templates: { type: boolean }
-            outstanding: { type: boolean }
             controls: { type: boolean, description: '0.15.1065 (GR-7): the finance controls card.' }
+            cost: { type: boolean, description: '0.15.4957: the cost card (baseline, committed, invoiced, forecast per package).' }
+            outstanding: { type: boolean }
+        cost_budget: { type: object, additionalProperties: { type: number, minimum: 0, maximum: 1000000000000 }, description: '0.15.4957: the budget per package code of the BOQ packages list.' }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
         aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
         block_payment: { type: boolean, description: '0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order.' }
+    FinanceOrders:
+      type: object
+      description: 0.15.4959 (FINAL-H1). The finance of each order, derived. Amounts are in the currency; an order with another currency has committed null.
+      required: [currency, orders, flagged, rows, truncated]
+      properties:
+        currency: { type: string }
+        orders: { type: integer }
+        flagged: { type: integer }
+        truncated: { type: boolean }
+        rows:
+          type: array
+          items:
+            type: object
+            required: [order_id, po_wo_no, supplier, budget, committed, invoiced, advances, spent, remaining, flags]
+            properties:
+              order_id: { type: string }
+              po_wo_no: { type: [string, 'null'] }
+              supplier: { type: [string, 'null'] }
+              budget: { type: [number, 'null'] }
+              committed: { type: [number, 'null'] }
+              invoiced: { type: [number, 'null'] }
+              advances: { type: [number, 'null'] }
+              spent: { type: [number, 'null'] }
+              remaining: { type: [number, 'null'] }
+              flags:
+                type: array
+                items: { type: string, enum: [committed_over_budget, spent_over_committed, no_order_value] }
     FinanceControls:
       type: object
       description: 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register.
@@ -36529,6 +36726,36 @@ components:
       type: object
       required: [advances, invoices]
       properties:
+        cost:
+          type: [object, 'null']
+          description: '0.15.4957 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced.'
+          required: [currency, packages, unassigned_invoiced, invoiced_by_region, lines_without_price]
+          properties:
+            currency: { type: string, example: LYD }
+            packages:
+              type: array
+              items:
+                type: object
+                required: [package, budget, baseline, committed, invoiced, forecast]
+                properties:
+                  package: { type: string }
+                  budget: { type: [number, 'null'], description: 'From Settings > Screens > Finance hub; null when none is set.' }
+                  baseline: { type: number }
+                  committed: { type: number }
+                  invoiced: { type: number }
+                  forecast: { type: number }
+            unassigned_invoiced: { type: number }
+            invoiced_by_region:
+              type: array
+              items:
+                type: object
+                required: [region_id, invoiced]
+                properties:
+                  region_id: { type: [integer, 'null'] }
+                  name_en: { type: [string, 'null'] }
+                  name_ar: { type: [string, 'null'] }
+                  invoiced: { type: number }
+            lines_without_price: { type: integer, minimum: 0 }
         advances:
           type: [object, 'null']
           description: Null when the caller cannot view the financial_advances module.
@@ -38180,12 +38407,6 @@ components:
         home_region: {type: [string, 'null']}
         driver_user_id: {type: [string, 'null'], format: uuid}
         driver_name: {type: [string, 'null']}
-    FieldTripBlockers:
-      type: object
-      description: '1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked.'
-      properties:
-        procurement: {type: boolean}
-        access: {type: boolean}
     FieldTripKindStatus:
       type: object
       properties:
@@ -38196,7 +38417,6 @@ components:
     FieldTripStatus:
       type: object
       properties:
-        blockers: {$ref: '#/components/schemas/FieldTripBlockers'}
         vehicle: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
         advance: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
         letter: {anyOf: [{$ref: '#/components/schemas/FieldTripKindStatus'}, {type: 'null'}]}
@@ -38238,6 +38458,12 @@ components:
         label: {type: string}
         state: {type: string}
         amount: {type: [number, 'null'], description: 'The advance balance; null for bookings and for a caller who may not see amounts.'}
+    FieldTripBlockers:
+      type: object
+      description: '1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked.'
+      properties:
+        procurement: {type: boolean}
+        access: {type: boolean}
     AssignmentReadiness:
       type: object
       required: [entity_id, readiness, approved, vehicle, advance, open_advances_after_close, bookings, advances]
@@ -41004,6 +41230,29 @@ components:
       description: '0.15.435. The setting dashboard.health_bands (default 85 and 70).'
       allOf:
       - $ref: '#/components/schemas/HealthBandsInput'
+      - type: object
+        required: [version]
+        properties:
+          version: { type: integer, minimum: 0 }
+          updated_at: { type: [string, 'null'], format: date-time }
+          updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    IndexTextsInput:
+      type: object
+      required: [lower, upper, texts_en, texts_ar]
+      additionalProperties: false
+      properties:
+        lower: { type: number, exclusiveMinimum: 0, maximum: 10, description: 'Below this value the label says behind plan or over budget.' }
+        upper: { type: number, exclusiveMinimum: 0, maximum: 10, description: 'Above this value the label says ahead of plan or under budget.' }
+        texts_en: { $ref: '#/components/schemas/IndexTextMap' }
+        texts_ar: { $ref: '#/components/schemas/IndexTextMap' }
+    IndexTextMap:
+      type: object
+      description: 'Keys spi.ahead, spi.on, spi.behind, spi.explain, cpi.ahead, cpi.on, cpi.behind, cpi.explain; an empty or missing text means the built-in wording.'
+      additionalProperties: { type: string, maxLength: 200 }
+    IndexTexts:
+      description: '0.15.1054. The setting dashboard.index_texts.'
+      allOf:
+      - $ref: '#/components/schemas/IndexTextsInput'
       - type: object
         required: [version]
         properties:
@@ -45658,6 +45907,7 @@ components:
           required: [items]
           properties:
             items: {type: array, items: {$ref: '#/components/schemas/DashboardRegion'}}
+
     TaskSourceRule:
       type: object
       required: [register_key, task_code, date_field, data_eq, data_in, sort_order, is_active]

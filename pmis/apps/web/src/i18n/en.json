@@ -1,4 +1,32 @@
 {
+  "frate": {
+    "title": "Hourly rates per role",
+    "hint": "Prices the time entries into the labor cost per site of the budget table. Totals only, no person is shown.",
+    "note": "Rates are in {{currency}} per hour. A person is priced by the role of their primary assignment. Hours of a role without an active rate are not priced.",
+    "empty": "No rates yet. Add a role.",
+    "hourly": "Hourly rate",
+    "active": "Active",
+    "add": "Add a role"
+  },
+  "indexTexts": {
+    "title": "SPI and CPI wording",
+    "note": "The label and the one-line explanation shown next to every SPI and CPI value, and the two edges between ahead, on and behind. Leave a text empty to use the built-in wording. Own save, reason and audit row.",
+    "lower": "Behind plan or over budget below",
+    "upper": "Ahead of plan or under budget above",
+    "lang_en": "English wording",
+    "lang_ar": "Arabic wording",
+    "invalid": "Both edges are numbers above 0 up to 10, and the lower edge must be below the upper edge.",
+    "keys": {
+      "spi.ahead": "SPI, ahead of plan",
+      "spi.on": "SPI, on plan",
+      "spi.behind": "SPI, behind plan",
+      "spi.explain": "SPI, explanation",
+      "cpi.ahead": "CPI, under budget",
+      "cpi.on": "CPI, on budget",
+      "cpi.behind": "CPI, over budget",
+      "cpi.explain": "CPI, explanation"
+    }
+  },
   "bundle": {
     "title": "Settings bundle",
     "note": "Download the settings listed below as one JSON file, and load such a file back here. Before anything is written you see exactly what would change; every change then goes through the normal save of that setting, with your reason and its audit entry.",
@@ -212,6 +240,9 @@
     "strokes": "{{count}} stroke(s)"
   },
   "fhs": {
+    "widget_cost": "Cost by package",
+    "cost_budget_title": "Budget per package",
+    "cost_budget_note": "The budget the cost card compares with. Leave empty for no budget.",
     "widget_controls": "Finance controls",
     "match_tolerance": "3-way match tolerance (%)",
     "block_payment": "Block saving an invoice as Paid while its 3-way match is flagged",
@@ -342,6 +373,9 @@
     "view_compact": "Compact list"
   },
   "fbudget": {
+    "category": "Category",
+    "category_hint": "Budget category of this line (Settings, Lists, Budget category)",
+    "no_category": "No category",
     "title": "Budgets (planned cost)",
     "note": "Planned amount in {{currency}} per site and per contractor or supplier. The Finance hub compares it with the invoices of the Invoices register.",
     "empty": "No budget set yet.",
@@ -350,6 +384,53 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "ord_title": "Finance per order",
+    "ord_note": "Budget (the Contract Quantities lines), committed (order value), invoiced and net advances of each order. Derived, nothing is blocked.",
+    "ord_order": "Order",
+    "ord_budget": "Budget",
+    "ord_committed": "Committed",
+    "ord_invoiced": "Invoiced",
+    "ord_advances": "Advances",
+    "ord_remaining": "Remaining",
+    "ord_new": "New for this order",
+    "ord_new_invoice": "Invoice",
+    "ord_new_advance": "Advance",
+    "ord_flagged": "Orders with a difference",
+    "ord_flag_committed_over_budget": "committed above the budget",
+    "ord_flag_spent_over_committed": "invoiced and advanced above the commitment",
+    "ord_flag_no_order_value": "no order value in this currency",
+    "ord_none": "No approved orders yet.",
+    "cost_title": "Cost by package",
+    "cost_package": "Package",
+    "cost_budget": "Budget",
+    "cost_baseline": "Baseline",
+    "cost_committed": "Committed",
+    "cost_invoiced": "Invoiced",
+    "cost_forecast": "Forecast",
+    "cost_over": "Forecast is over the budget",
+    "cost_unassigned": "Invoiced, not on one package",
+    "cost_no_price": "BOQ lines without a unit price: {{count}}",
+    "cost_regions": "Invoiced by region",
+    "cost_note": "Derived from the BOQ and invoices registers. Forecast is the largest of baseline, committed and invoiced.",
+    "cost_none": "No BOQ lines yet.",
+    "budget_actual_split": "Invoices {{invoiced}} + advances {{advances}}",
+    "contract_value": "Contract value {{value}}",
+    "contract_other_cur": "{{n}} contract(s) in another currency, not counted",
+    "committed": "Committed: {{value}}",
+    "committed_hint": "Orders of the Procurement register with a value (approved, not cancelled). Not yet invoiced.",
+    "committed_other_cur": "{{n}} order group(s) in another currency, not counted",
+    "equip_title": "Equipment cost",
+    "equip_hint": "Purchase cost of tools and equipment plus the invoices that name the item. Set the cost in the item, and pick the item on an invoice.",
+    "equip_item": "Item",
+    "equip_purchase": "Purchase",
+    "equip_invoiced": "Invoiced",
+    "equip_total": "Total",
+    "equip_other_cur": "other currency, not counted",
+    "cat_title": "By category",
+    "cat_hint": "Planned, actual and paid per budget category. Categories are a list in Settings, Lists.",
+    "labor": "Labor: {{value}} ({{hours}} h)",
+    "labor_hint": "Hours of finished time entries on the tasks of the site, priced by the hourly rate of the role of each person (Settings, Finance hub). Totals only. Not added to the actual cost.",
+    "labor_unpriced": "{{hours}} h without a rate",
     "ev_progress": "Progress",
     "ev_ev": "Earned",
     "ev_cpi": "CPI",
@@ -4322,6 +4403,30 @@
     "saved_here": "These settings are saved in this browser and change only your own view."
   },
   "dash": {
+    "cpi": {
+      "title": "CPI: earned value against actual cost",
+      "hint": "Earned value of the sites with a budget line divided by their actual cost (Finance hub budget). Same rights as that report.",
+      "open": "Open the Finance hub"
+    },
+    "index": {
+      "na": "not available",
+      "spi": {
+        "name": "SPI",
+        "ahead": "Ahead of plan",
+        "on": "On plan",
+        "behind": "Behind plan",
+        "explain": "Progress divided by planned progress at today's date (same items and weights). Above 1 = ahead of plan, below 1 = behind plan.",
+        "unavailable": "No plan is set for this scope, so the index cannot be worked out."
+      },
+      "cpi": {
+        "name": "CPI",
+        "ahead": "Under budget",
+        "on": "On budget",
+        "behind": "Over budget",
+        "explain": "Value earned (planned amount x progress) divided by the actual cost so far. Above 1 = under budget, below 1 = over budget.",
+        "unavailable": "No budget line with cost yet, so the index cannot be worked out."
+      }
+    },
     "kpis": {
       "title": "KPI per discipline",
       "hint": "Sites that reached the last stage of each stream",

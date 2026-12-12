@@ -5556,6 +5556,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/finance-hub/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Budget, committed, invoiced and advances per order (0.15.1066)
+         * @description FINAL-H1. For each approved, not Cancelled order of the Procurement register, the budget (its Contract Quantities lines), the committed value (po_value), the invoiced amount and the net advances, with the remaining amount and flags. Derived and read only. Null when the caller cannot view the Procurement register; a column is null when its register is not viewable.
+         */
+        get: operations["getFinanceOrders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/finance-hub/summary": {
         parameters: {
             query?: never;
@@ -7364,6 +7384,54 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/finance-budgets": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The planned budgets (0.15.673)
+         * @description 0.15.673 (migration 0673). Needs a region of the Invoices register or Settings access. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getFinanceBudgets"];
+        /**
+         * Save the planned budgets (reason, If-Match, audited)
+         * @description 0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
+         */
+        put: operations["setFinanceBudgets"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/finance-rates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Hourly rate per role (0.15.1062)
+         * @description 0.15.1062 (migration 1840). System Admin or a delegate of `settings` view. `can_edit` is true for a System Admin or an all-regions settings delegate.
+         */
+        get: operations["getFinanceRates"];
+        /**
+         * Save the hourly rates (reason, If-Match, audited)
+         * @description 0.15.1062 (migration 1840). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one row per role), `out_of_range`.
+         */
+        put: operations["setFinanceRates"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/reports/company-score": {
         parameters: {
             query?: never;
@@ -7503,30 +7571,6 @@ export interface paths {
          * @description K5 (migration 0878). The eight weights are whole numbers adding up to 100 (`sum_not_100`); `adjust_bound` 5, 10, 20 or 100 (no limit); `delay_ceiling` 1-3650 days; `grace_days` 0-365 (days allowed between access and the first work start); `cost_ceiling_pct` 1-100 (delay cost as a percent of the PO value that scores 0). Audited as `company_score_config`.
          */
         put: operations["setCompanyScoreSettings"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/settings/finance-budgets": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * The planned budgets (0.15.673)
-         * @description 0.15.673 (migration 0673). Needs a region of the Invoices register or Settings access. `can_edit` is true for a System Admin or an all-regions settings delegate.
-         */
-        get: operations["getFinanceBudgets"];
-        /**
-         * Save the planned budgets (reason, If-Match, audited)
-         * @description 0.15.673 (migration 0673). System Admin, or a delegate of `settings` edit for all regions. Field errors: `unknown_key`, `invalid`, `duplicate` (one line per site or contractor), `out_of_range`, `too_long`. Audited as `finance_budgets_update` with before and after.
-         */
-        put: operations["setFinanceBudgets"];
         post?: never;
         delete?: never;
         options?: never;
@@ -11830,6 +11874,30 @@ export interface paths {
          *     The stored weekly and month-end snapshots are not rewritten.
          */
         put: operations["setHealthBands"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/index-texts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Band edges and wording of the SPI and CPI labels (0.15.1054)
+         * @description 0.15.1054. The setting `dashboard.index_texts`. `version` is 0 until the first save (the ETag). Reads need `dashboard.view`.
+         */
+        get: operations["getIndexTexts"];
+        /**
+         * Save the band edges and wording of the SPI and CPI labels (reason, If-Match, audited)
+         * @description 0.15.1054. System Admin, or a delegation of `admin.settings` edit for all regions. Field errors (422 `validation_failed`): `invalid` (an edge above 0 up to 10, a text up to 200 characters), `invalid_order` (lower below upper), `unknown_key`.
+         */
+        put: operations["setIndexTexts"];
         post?: never;
         delete?: never;
         options?: never;
@@ -25721,6 +25789,8 @@ export interface components {
             ref: string;
             planned: number;
             note?: string;
+            /** @description 0.15.1061. A code of the list BudgetCategory (Settings, Lists); optional. */
+            category?: string;
         };
         FinanceBudgets: {
             currency: string;
@@ -25734,7 +25804,61 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        FinanceRateRow: {
+            /** @description A role code (roles.code). */
+            role: string;
+            hourly: number;
+            active: boolean;
+        };
+        FinanceRates: {
+            rates: components["schemas"]["FinanceRateRow"][];
+        };
+        FinanceRatesSetting: {
+            rates: components["schemas"]["FinanceRateRow"][];
+            /** @description The currency of finance.budgets; rates are in it. */
+            currency: string;
+            version: number;
+            can_edit: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: string | null;
+        };
+        FinanceBudgetEquipment: {
+            entity_id: string;
+            equipment_no: string;
+            name: string;
+            /** @description Purchase cost in the budget currency; null when empty or in another currency. */
+            purchase_cost: number | null;
+            /** @description True when the purchase cost is in another currency (not converted, not in total). */
+            purchase_other_currency: boolean;
+            /** @description Sum of the current, not Cancelled invoices that name the item. */
+            invoiced: number;
+            invoices: number;
+            /** @description purchase_cost plus invoiced. */
+            total: number;
+        };
         FinanceBudgetReportLine: {
+            /** @description 0.15.1058. Party lines only: the sum of the typed values (contract_value of the Contractors register) of the active contracts of the party that are in the budget currency; null when no active contract has a value. */
+            contract_value: number | null;
+            /** @description 0.15.1062. Site lines: hours of the finished time entries on the tasks of the site (totals only, no person). null when time tracking has no table or the line is a party line. */
+            labor_hours: number | null;
+            /** @description 0.15.1062. Site lines: hours x the hourly rate of the role of each person (finance.rates), in the budget currency. Shown beside the actual cost, not added to it. */
+            labor_cost: number | null;
+            /** @description 0.15.1062. Hours of people whose role has no active rate; not priced. */
+            labor_unpriced_hours: number | null;
+            /** @description 0.15.1061. The budget category code of the line (list BudgetCategory); null when none. */
+            category: string | null;
+            /** @description 0.15.1059. Committed cost: the order value (po_value) of the approved, current, not Cancelled procurement orders of the site or the contractor or supplier, in the budget currency; null when there is none or the caller does not read the Procurement register. */
+            committed: number | null;
+            /** @description 0.15.1059. The number of order groups with a value in another currency (not converted, not in committed). */
+            committed_other_currency: number;
+            /** @description 0.15.1058. Party lines only: the number of active contracts with a value in another currency (not converted, not in contract_value). */
+            contract_other_currency: number;
+            /** @description 0.15.1056. The invoices part of the actual cost (current invoices that are not Cancelled). */
+            invoiced: number;
+            /** @description 0.15.1056. Site lines only: disbursed minus returned of the approved advances of the site, part of the actual cost; 0 for party lines and when the caller does not read the Advances register. */
+            advances: number;
+            /** @description 0.15.594, source changed in 0.15.1840. Site lines only: the weighted progress of the site in the Project Status weight tree (same engine and weights as the dashboard card, grouped by site); null for a contractor line, a site with no measured items, or a caller without dashboard rights. */
             /** @description 0.15.594. Site lines only: the approved share of the milestone-counting tasks of the site (the site map rule); null for a contractor line or a site without such tasks. */
             progress_pct: number | null;
             /** @description 0.15.594. Earned value = planned x progress. null when progress is null. */
@@ -25766,6 +25890,21 @@ export interface components {
             paid: number;
         };
         FinanceBudgetReport: {
+            /** @description 0.15.1060. Equipment cost: tools and equipment items with a purchase cost or a linked invoice (invoices.equipment_id), for callers who read the Tools and equipment register; empty otherwise. */
+            equipment: components["schemas"]["FinanceBudgetEquipment"][];
+            /** @description 0.15.1061. Planned, actual and paid per budget category (lines without a category are grouped under an empty code). */
+            by_category: {
+                category: string;
+                planned: number;
+                actual: number;
+                paid: number;
+            }[];
+            /** @description 0.15.1062. True when the labor cost columns are filled (time tracking exists and the caller reads the Invoices register). */
+            labor_included: boolean;
+            /** @description 0.15.1059. True when the caller reads the Procurement register, so the committed cost is shown. */
+            committed_included: boolean;
+            /** @description 0.15.1056. True when the caller also reads the Advances register, so the actual cost includes the net advances (the finance reader rule). */
+            advances_included: boolean;
             available: boolean;
             currency: string;
             lines: components["schemas"]["FinanceBudgetReportLine"][];
@@ -26144,9 +26283,15 @@ export interface components {
                 invoices: boolean;
                 quick_links: boolean;
                 templates: boolean;
-                outstanding: boolean;
                 /** @description 0.15.1065 (GR-7): the finance controls card. */
                 controls?: boolean;
+                /** @description 0.15.1062: the cost card (baseline, committed, invoiced, forecast per package). */
+                cost?: boolean;
+                outstanding: boolean;
+            };
+            /** @description 0.15.1062: the budget per package code of the BOQ packages list. */
+            cost_budget?: {
+                [key: string]: number;
             };
             settle_warn_days: number;
             aging_days: number[];
@@ -26154,6 +26299,25 @@ export interface components {
             match_tolerance_pct?: number;
             /** @description 0.15.1065 (GR-7): default false, the match only warns. When true, saving an invoice as Paid is refused (422 `payment_blocked`) while the 3-way match flags its order. */
             block_payment?: boolean;
+        };
+        /** @description 0.15.1066 (FINAL-H1). The finance of each order, derived. Amounts are in the currency; an order with another currency has committed null. */
+        FinanceOrders: {
+            currency: string;
+            orders: number;
+            flagged: number;
+            truncated: boolean;
+            rows: {
+                order_id: string;
+                po_wo_no: string | null;
+                supplier: string | null;
+                budget: number | null;
+                committed: number | null;
+                invoiced: number | null;
+                advances: number | null;
+                spent: number | null;
+                remaining: number | null;
+                flags: ("committed_over_budget" | "spent_over_committed" | "no_order_value")[];
+            }[];
         };
         /** @description 0.15.1065 (GR-7). Finance controls over the existing registers; derived, read only, nothing stored or refused. A part is null when the caller cannot view its register. */
         FinanceControls: {
@@ -26222,6 +26386,28 @@ export interface components {
             currency: string;
         };
         FinanceHubSummary: {
+            /** @description 0.15.1062 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced. */
+            cost?: {
+                /** @example LYD */
+                currency: string;
+                packages: {
+                    package: string;
+                    /** @description From Settings > Screens > Finance hub; null when none is set. */
+                    budget: number | null;
+                    baseline: number;
+                    committed: number;
+                    invoiced: number;
+                    forecast: number;
+                }[];
+                unassigned_invoiced: number;
+                invoiced_by_region: {
+                    region_id: number | null;
+                    name_en?: string | null;
+                    name_ar?: string | null;
+                    invoiced: number;
+                }[];
+                lines_without_price: number;
+            } | null;
             /** @description Null when the caller cannot view the financial_advances module. */
             advances: {
                 /** @description Latest advances whose state is not settled, closed or cancelled. */
@@ -27927,11 +28113,6 @@ export interface components {
             driver_user_id?: string | null;
             driver_name?: string | null;
         };
-        /** @description 1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked. */
-        FieldTripBlockers: {
-            procurement?: boolean;
-            access?: boolean;
-        };
         FieldTripKindStatus: {
             /** Format: uuid */
             record_id?: string;
@@ -27942,7 +28123,6 @@ export interface components {
             engineer?: string | null;
         };
         FieldTripStatus: {
-            blockers?: components["schemas"]["FieldTripBlockers"];
             vehicle?: components["schemas"]["FieldTripKindStatus"] | null;
             advance?: components["schemas"]["FieldTripKindStatus"] | null;
             letter?: components["schemas"]["FieldTripKindStatus"] | null;
@@ -28011,6 +28191,11 @@ export interface components {
             state: string;
             /** @description The advance balance; null for bookings and for a caller who may not see amounts. */
             amount: number | null;
+        };
+        /** @description 1077 (decX10). What closes the field-trip request door at the site now, the two switches of Settings > My Work > Daily Plan applied: `procurement` (the site has procurement records and none is approved) and `access` (no registered access permit or permit request). The site stays visible; only the request is blocked. */
+        FieldTripBlockers: {
+            procurement?: boolean;
+            access?: boolean;
         };
         AssignmentReadiness: {
             /** Format: uuid */
@@ -30635,6 +30820,25 @@ export interface components {
         };
         /** @description 0.15.435. The setting dashboard.health_bands (default 85 and 70). */
         HealthBands: components["schemas"]["HealthBandsInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        IndexTextsInput: {
+            /** @description Below this value the label says behind plan or over budget. */
+            lower: number;
+            /** @description Above this value the label says ahead of plan or under budget. */
+            upper: number;
+            texts_en: components["schemas"]["IndexTextMap"];
+            texts_ar: components["schemas"]["IndexTextMap"];
+        };
+        /** @description Keys spi.ahead, spi.on, spi.behind, spi.explain, cpi.ahead, cpi.on, cpi.behind, cpi.explain; an empty or missing text means the built-in wording. */
+        IndexTextMap: {
+            [key: string]: string;
+        };
+        /** @description 0.15.1054. The setting dashboard.index_texts. */
+        IndexTexts: components["schemas"]["IndexTextsInput"] & {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
@@ -45269,6 +45473,28 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getFinanceOrders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The orders. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": null | components["schemas"]["FinanceOrders"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getFinanceHubSummary: {
         parameters: {
             query?: never;
@@ -48722,6 +48948,117 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getFinanceBudgets: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The budgets. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setFinanceBudgets: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    budgets: components["schemas"]["FinanceBudgets"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getFinanceRates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rates. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceRatesSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setFinanceRates: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    rates: components["schemas"]["FinanceRates"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["FinanceRatesSetting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     getCompanyScoreRanking: {
         parameters: {
             query?: never;
@@ -48946,61 +49283,6 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getFinanceBudgets: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The budgets. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-        };
-    };
-    setFinanceBudgets: {
-        parameters: {
-            query?: never;
-            header: {
-                /** @description The ETag last read. */
-                "If-Match": components["parameters"]["IfMatch"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    reason: string;
-                    budgets: components["schemas"]["FinanceBudgets"];
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    ETag: components["headers"]["ETag"];
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["FinanceBudgetsSetting"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
         };
     };
     getCompanyScoreCustomFactors: {
@@ -56521,6 +56803,62 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HealthBands"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getIndexTexts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The edges and texts. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexTexts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setIndexTexts: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["IndexTextsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["IndexTexts"];
                 };
             };
             401: components["responses"]["Unauthorized"];

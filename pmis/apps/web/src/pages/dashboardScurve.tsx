@@ -1,5 +1,6 @@
 import { useMemo } from "react";
 import { useTranslation } from "react-i18next";
+import { IndexReading } from "./dashboardIndexReading";
 import { na } from "@/lib/dashFormat";
 import { Link } from "react-router-dom";
 import type { ProjectStatusSnapshot } from "@/api/dashboard";
@@ -139,9 +140,7 @@ export function OpsScurveCard({ snaps }: { snaps: { items?: ProjectStatusSnapsho
             <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-planned">
               {t("dash.scurve.planned")} <b className="tnum">{pct(last?.planned ?? null)}</b>
             </span>
-            <span className="card px-3 py-1.5 text-sm" data-testid="dash-scurve-spi">
-              {t("dash.scurve.spi")} <b className="tnum">{lastSnap?.spi === null || lastSnap?.spi === undefined ? na() : lastSnap.spi.toFixed(3)}</b>
-            </span>
+            <IndexReading kind="spi" value={lastSnap?.spi ?? null} testid="dash-scurve-spi" digits={3} className="card px-3 py-1.5 text-sm" />
             <span className={`card px-3 py-1.5 text-sm ${velTone ? RAG_CLASS[velTone] : ""}`} data-testid="dash-scurve-velocity" data-rag={velTone ?? undefined}>
               {t("dash.scurve.velocity")}{" "}
               <b className="tnum">
