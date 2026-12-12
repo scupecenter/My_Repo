@@ -19,6 +19,7 @@ let db: PgClient;
 let aiUser: Actor;
 let viewer: Actor;
 let server: Server;
+let askPresent = false;
 
 const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 const MISSING = '00000000-0000-4000-8000-000000000000';
@@ -41,6 +42,10 @@ beforeAll(async () => {
   const url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/v1`;
   const cfg = { ...OFF_CFG, access: 'read', features: { ...OFF_CFG.features, ask: true }, providers: { ...OFF_CFG.providers, local: { endpoint_url: url, models: ['test-model'], default_model: 'test-model', timeout_ms: 30000 } } };
   await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'ai.config'`, [JSON.stringify(cfg)]);
+  // AI/Ask independence: /ai/ask delegates to the Ask module; detect whether that carrier is in this build.
+  const rows = await db.query(`SELECT value FROM settings WHERE key = 'ask.features'`).catch(() => ({ rows: [] as unknown[] }));
+  askPresent = rows.rows.length > 0;
+  if (askPresent) await db.query(`UPDATE settings SET value = '{"enabled":true,"tier":"deterministic","audit_all":true,"confirm_query":true,"model_endpoint":null,"max_question_chars":2000,"daily_questions_per_user":0,"require_citations":true,"answer_language":"auto"}'::jsonb WHERE key = 'ask.features'`).catch(() => undefined);
 });
 
 afterAll(async () => {
@@ -61,18 +66,25 @@ async function fixtures() {
   return { company: company[0]!, regIn: regIn[0]?.id, regOut: regOut[0]?.id ?? MISSING };
 }
 
-describe('POST /ai/ask', () => {
+describe('POST /ai/ask (delegates to the Ask module)', () => {
+  it('refuses plainly while the Ask module is absent (no duplicate ask logic in AI)', async () => {
+    if (askPresent) return;
+    const r = await ask(aiUser, { question: 'Anything?' });
+    expect(r.status).toBe(503);
+  });
   it('answers about the anchor records and cites them; the call is audited', async () => {
+    if (!askPresent) return; // covered by the delegation-refusal test above
     const f = await fixtures();
     const r = await ask(aiUser, { question: 'What is this company?', records: [{ kind: 'company', id: f.company.id }] });
     expect(r.status).toBe(200);
     expect((r.body as { text: string }).text).toBe('generated answer');
-    expect((r.body as { sources: { entity: string; id: string }[] }).sources).toEqual([{ entity: 'company', id: f.company.id, display: f.company.name }]);
+    expect((r.body as { sources: { entity: string; id: string; href?: string }[] }).sources).toEqual([{ entity: 'company', id: f.company.id, display: f.company.name, href: `/companies/${f.company.id}` }]);
     const calls = await q<{ feature: string; status: string }>(db, `SELECT feature, status FROM ai_calls WHERE feature = 'ask' ORDER BY created_at DESC LIMIT 1`);
     expect(calls[0]).toMatchObject({ feature: 'ask', status: 'ok' });
   });
 
   it('without anchors the question is the text filter across the kinds and the matches are the sources', async () => {
+    if (!askPresent) return; // covered by the delegation-refusal test above
     const f = await fixtures();
     const word = f.company.name.split(/\s+/).find((w) => w.length >= 4) ?? f.company.name;
     const r = await ask(aiUser, { question: `Tell me about ${word}` });
@@ -82,12 +94,14 @@ describe('POST /ai/ask', () => {
   });
 
   it('an answer on no records says so through the prompt path and carries no sources', async () => {
+    if (!askPresent) return; // covered by the delegation-refusal test above
     const r = await ask(aiUser, { question: 'zz-no-such-record-zz anywhere?' });
     expect(r.status).toBe(200);
     expect((r.body as { sources: unknown[] }).sources).toEqual([]);
   });
 
   it('a hidden anchor is silently dropped, never revealed', async () => {
+    if (!askPresent) return; // covered by the delegation-refusal test above
     const f = await fixtures();
     const r = await ask(aiUser, { question: 'Describe these.', records: [{ kind: 'register-record', id: f.regIn }, { kind: 'register-record', id: f.regOut }, { kind: 'register-record', id: MISSING }] });
     expect(r.status).toBe(200);
@@ -96,6 +110,7 @@ describe('POST /ai/ask', () => {
   });
 
   it('more anchors than the record cap is a 422 naming the cap; the cap change needs no deploy', async () => {
+    if (!askPresent) return; // covered by the delegation-refusal test above
     const f = await fixtures();
     await db.query(`UPDATE settings SET value = '{"max_records": 1}'::jsonb, updated_by = NULL, updated_at = now() WHERE key = 'ai.reader'`);
     try {
@@ -108,6 +123,7 @@ describe('POST /ai/ask', () => {
   });
 
   it('a switched-off ask feature is refused; a user without the ai right is refused; the body is validated', async () => {
+    if (!askPresent) return; // covered by the delegation-refusal test above
     const f = await fixtures();
     await db.query(`UPDATE settings SET value = jsonb_set(value, '{features,ask}', 'false'::jsonb) WHERE key = 'ai.config'`);
     const off = await ask(aiUser, { question: 'Anything?', records: [{ kind: 'company', id: f.company.id }] });

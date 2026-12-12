@@ -11,6 +11,7 @@ export interface AiSource {
   entity: string;
   id: string;
   display: string;
+  href?: string;
 }
 
 const draftBody = z

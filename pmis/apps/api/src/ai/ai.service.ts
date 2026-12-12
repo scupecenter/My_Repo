@@ -17,9 +17,11 @@ const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_r
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
 export const AI_ASK_DEFAULTS = {
-  max_records: 0, max_question_chars: 2000, max_answer_chars: 8000, require_citations: true,
+  // AI-side model tuning only. The Ask question/daily caps are the Ask module's single cap set
+  // (ask.features, 3210); they are not duplicated here.
+  max_records: 0, max_answer_chars: 8000, require_citations: true,
   answer_language: "auto" as const, allow_unanchored: true, scope_kinds: [] as string[],
-  per_user_daily: 0, temperature: 0.2, system_prompt_extra: "",
+  temperature: 0.2, system_prompt_extra: "",
 };
 export type AiAskSettings = typeof AI_ASK_DEFAULTS;
 export type AiFeature = (typeof FEATURES)[number];
@@ -44,13 +46,11 @@ const configBody = z.object({
   retention_days: z.number().int().min(7).max(3650),
   ask: z.object({
     max_records: z.number().int().min(0).max(10000),
-    max_question_chars: z.number().int().min(50).max(20000),
     max_answer_chars: z.number().int().min(200).max(100000),
     require_citations: z.boolean(),
     answer_language: z.enum(["auto", "ar", "en"]),
     allow_unanchored: z.boolean(),
     scope_kinds: z.array(z.string().min(1).max(60)).max(20),
-    per_user_daily: z.number().int().min(0).max(1000),
     temperature: z.number().min(0).max(2),
     system_prompt_extra: z.string().max(2000),
   }).strict().optional(),
@@ -178,7 +178,8 @@ export class AiService {
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       try {
-        const reply = await callModel(kind, p, model, keys[kind], clean, images.length ? { images } : {});
+        const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
+        const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${reply.text}::text)`);
         return { id: callId, text: reply.text };
       } catch (e) {

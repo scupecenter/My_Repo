@@ -7,7 +7,7 @@ import { useToast } from '@/components/Toast';
 /**
  * "Ask about this record" (contract 0.15.9588): one button on every record page (register record, task, document,
  * company, warehouse item). It asks a free-form question with this record as the anchor through POST /ai/ask; the
- * answer cites the records it read. Shown only while AI is on and the ask feature switch is on; the server still
+ * answer cites the records it read. Shown only while AI is on and the ask feature switch is on (the Ask module's own switch and caps govern the answer, delegated server-side); the server still
  * applies the caller's rights, row security and masked fields.
  */
 export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind; id: string; testid?: string }) {
@@ -43,9 +43,11 @@ export function AskAboutRecordButton({ kind, id, testid }: { kind: AiRecordKind;
               <div className="flex flex-wrap gap-2" data-testid={`${tid}-sources`}>
                 <span className="text-xs text-mute">{t('ai.sources')}</span>
                 {answer.sources.map((s, i) => (
-                  s.entity === 'company'
-                    ? <Link key={`${s.entity}-${s.id}`} className="text-xs underline" data-testid={`${tid}-source-${i}`} to={`/companies/${s.id}`}>{s.display}</Link>
-                    : <span key={`${s.entity}-${s.id}`} className="text-xs" data-testid={`${tid}-source-${i}`}>{s.display}</span>
+                  s.href
+                    ? <Link key={`${s.entity}-${s.id}`} className="text-xs underline" data-testid={`${tid}-source-${i}`} to={s.href}>{s.display}</Link>
+                    : s.entity === 'company'
+                      ? <Link key={`${s.entity}-${s.id}`} className="text-xs underline" data-testid={`${tid}-source-${i}`} to={`/companies/${s.id}`}>{s.display}</Link>
+                      : <span key={`${s.entity}-${s.id}`} className="text-xs" data-testid={`${tid}-source-${i}`}>{s.display}</span>
                 ))}
               </div>
             </div>

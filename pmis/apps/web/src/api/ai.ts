@@ -25,7 +25,7 @@ export const useAiCalls = (enabled: boolean) => useQuery({
 });
 
 /** The citations spec: one record an answer used. */
-export interface AiSource { entity: string; id: string; display: string }
+export interface AiSource { entity: string; id: string; display: string; href?: string }
 /** A feature answer: the call id (the audit row), the draft text and its sources. */
 export interface AiAnswer { id: string; text: string; sources: AiSource[] }
 

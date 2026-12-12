@@ -172,12 +172,6 @@ export function AiSettings() {
           <label className="space-y-1 text-sm"><span>{t('aiset.ask_max_records')}</span>
             <input className="input" dir="ltr" type="number" min={0} max={10000} data-testid="aiset-ask-max-records" value={cfg.ask.max_records} onChange={(e) => setAsk({ max_records: Number(e.target.value) })} />
           </label>
-          <label className="space-y-1 text-sm"><span>{t('aiset.ask_per_user_daily')}</span>
-            <input className="input" dir="ltr" type="number" min={0} max={1000} data-testid="aiset-ask-per-user" value={cfg.ask.per_user_daily} onChange={(e) => setAsk({ per_user_daily: Number(e.target.value) })} />
-          </label>
-          <label className="space-y-1 text-sm"><span>{t('aiset.ask_max_question')}</span>
-            <input className="input" dir="ltr" type="number" min={50} max={20000} data-testid="aiset-ask-max-question" value={cfg.ask.max_question_chars} onChange={(e) => setAsk({ max_question_chars: Number(e.target.value) })} />
-          </label>
           <label className="space-y-1 text-sm"><span>{t('aiset.ask_max_answer')}</span>
             <input className="input" dir="ltr" type="number" min={200} max={100000} data-testid="aiset-ask-max-answer" value={cfg.ask.max_answer_chars} onChange={(e) => setAsk({ max_answer_chars: Number(e.target.value) })} />
           </label>

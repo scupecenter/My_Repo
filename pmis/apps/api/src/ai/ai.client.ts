@@ -22,6 +22,7 @@ export interface AiConfig {
   providers: Record<AiProviderKind, AiProviderCfg>;
   external_allowed: boolean; fallback: boolean;
   features: Record<string, boolean>; per_user_daily: number; global_daily: number; keep_text: boolean; redact: string[];
+  ask?: { temperature?: number };
 }
 
 /** The model a provider serves: its default, else the first of its list, else nothing configured. */
@@ -85,7 +86,7 @@ export function aiProviderStyle(endpointUrl: string): AiProviderStyle {
 }
 
 /** The exact request for one call, per wire style. Pure, so the paid/local shapes are unit-tested without a network. */
-export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, images: AiImage[] = []): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
+export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, images: AiImage[] = [], temperature?: number): { style: AiProviderStyle; url: string; headers: Record<string, string>; body: string } {
   const style = aiProviderStyle(p.endpoint_url);
   const base = p.endpoint_url.replace(/\/$/, "");
   if (style === "anthropic") {
@@ -95,13 +96,13 @@ export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string |
     return {
       style, url: `${base}/messages`,
       headers: { "content-type": "application/json", "anthropic-version": "2023-06-01", ...(apiKey ? { "x-api-key": apiKey } : {}) },
-      body: JSON.stringify({ model, max_tokens: 4096, messages: [{ role: "user", content }], stream: true }),
+      body: JSON.stringify({ model, max_tokens: 4096, messages: [{ role: "user", content }], stream: true, ...(temperature !== undefined ? { temperature } : {}) }),
     };
   }
   const content: unknown = images.length
     ? [{ type: "text", text: prompt }, ...images.map((im) => ({ type: "image_url", image_url: { url: `data:${im.mime};base64,${im.data_base64}` } }))]
     : prompt;
-  const body = JSON.stringify({ model, messages: [{ role: "user", content }], stream: true });
+  const body = JSON.stringify({ model, messages: [{ role: "user", content }], stream: true, ...(temperature !== undefined ? { temperature } : {}) });
   if (style === "azure_openai") {
     return {
       style, url: `${base}/chat/completions?api-version=2024-10-21`,
@@ -117,7 +118,7 @@ export function aiRequestShape(p: AiProviderCfg, model: string, apiKey: string |
 }
 /** One image for a vision call, carried as a data URL part (the provider-compatible shape; the local model server and the vision servers read it). */
 export interface AiImage { mime: string; data_base64: string }
-export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[] }
+export interface AiCallOpts { onToken?: (token: string) => void; images?: AiImage[]; temperature?: number }
 
 /** Reads one server-sent-events body (provider-compatible streaming): `data: {...}` lines, `data: [DONE]` ends. */
 async function readStream(res: Response, onToken: ((token: string) => void) | undefined): Promise<string> {
@@ -164,7 +165,7 @@ async function readStream(res: Response, onToken: ((token: string) => void) | un
 export async function callModel(kind: AiProviderKind, p: AiProviderCfg, model: string, apiKey: string | null, prompt: string, opts: AiCallOpts = {}): Promise<AiReply> {
   const bad = await checkAiEndpoint(kind, p.endpoint_url);
   if (bad) throw new Error(`endpoint: ${bad}`);
-  const shape = aiRequestShape(p, model, apiKey, prompt, opts.images ?? []);
+  const shape = aiRequestShape(p, model, apiKey, prompt, opts.images ?? [], opts.temperature);
   const body = shape.body;
   const ac = new AbortController();
   const t = setTimeout(() => ac.abort(), p.timeout_ms);
