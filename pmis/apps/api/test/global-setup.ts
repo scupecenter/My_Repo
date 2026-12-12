@@ -349,6 +349,17 @@ async function setupInner(): Promise<() => Promise<void>> {
   const rlDb = await buildDatabase(adminUrl, rl, appPassword);
   process.env.TEST_DATABASE_URL_RL = rlDb.appUrl;
   process.env.TEST_SUPER_URL_RL = rlDb.superUrl;
+  // The AI databases (migrations 1661/1843): the foundation and features suites each rewrite ai.config (and the features
+  // suite the masking list) and delete ai_calls; on the shared database they switch each other's features off mid-test,
+  // and the session-context suite rotates the context key under their beginAs calls. Each shares no database.
+  const ai = `${dbName}_ai`;
+  const aiDb = await buildDatabase(adminUrl, ai, appPassword);
+  process.env.TEST_DATABASE_URL_AI = aiDb.appUrl;
+  process.env.TEST_SUPER_URL_AI = aiDb.superUrl;
+  const aif = `${dbName}_aif`;
+  const aifDb = await buildDatabase(adminUrl, aif, appPassword);
+  process.env.TEST_DATABASE_URL_AIF = aifDb.appUrl;
+  process.env.TEST_SUPER_URL_AIF = aifDb.superUrl;
   process.env.TEST_DATABASE_URL = main.appUrl;
   process.env.TEST_SUPER_URL = main.superUrl;
   process.env.TEST_DATABASE_URL_SOLO = one.appUrl;
@@ -411,6 +422,8 @@ async function setupInner(): Promise<() => Promise<void>> {
     await a.query(`DROP DATABASE IF EXISTS ${drst} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${mcs} WITH (FORCE)`);
     await a.query(`DROP DATABASE IF EXISTS ${rl} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${ai} WITH (FORCE)`);
+    await a.query(`DROP DATABASE IF EXISTS ${aif} WITH (FORCE)`);
     await a.end();
   };
 }

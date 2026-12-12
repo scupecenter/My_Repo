@@ -1,10 +1,10 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as PgClient } from 'pg';
+import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { beginAs, startApp, superDb } from './helpers';
+import { beginAs, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor } from './wf-helpers';
 
@@ -18,8 +18,10 @@ let site: { id: string; site_code: string; name: string };
 const OFF_CFG = { access: 'off', provider: 'local', providers: { local: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 }, external: { endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 } }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [], retention_days: 365 };
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  // Own database (TEST_DATABASE_URL_AIF, see global-setup): this suite rewrites ai.config and the masking list.
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AIF as string });
+  db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AIF });
+  await db.connect();
   aiUser = await actor(app, db, { level: 'view', grants: [...G('ai', 'view'), ...G('sites', 'view')], regions: [5], modules: null });
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   server = createServer((req, res) => {

@@ -1,11 +1,11 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import type { NestExpressApplication } from '@nestjs/platform-express';
-import type { Client as PgClient } from 'pg';
+import { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { callModel, checkAiEndpoint, providerModel, redactText, type AiProviderCfg } from '../src/ai/ai.client';
 import { q } from './calc-helpers';
-import { beginAs, delegate, startApp, superDb } from './helpers';
+import { beginAs, delegate, startApp } from './helpers';
 import { G } from './reg-helpers';
 import { Actor, actor, plainAdmin } from './wf-helpers';
 
@@ -29,8 +29,10 @@ const CFG = {
 const OFF = { ...CFG, access: 'off' };
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  // Own database (TEST_DATABASE_URL_AI, see global-setup): this suite rewrites ai.config; the features suite does the same.
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_AI as string });
+  db = new PgClient({ connectionString: process.env.TEST_SUPER_URL_AI });
+  await db.connect();
   admin = await plainAdmin(app, db);
   noStep = await plainAdmin(app, db, false);
   viewer = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });

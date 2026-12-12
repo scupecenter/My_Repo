@@ -1257,13 +1257,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/companies/import'],
   ['get', '/companies/:id/onboarding'],
   ['put', '/companies/:id/onboarding/:item'],
-  // Contract 0.15.1702 (migration 1701; apps/api: bi-feed): the BI feed datasets and its setting (Report Center, BI feed).
-  ['get', '/bi/datasets'],
+  // The BI feed and OData patterns with the other parameter name (the routes themselves are listed with masked-fields above).
   ['get', '/bi/datasets/:x'],
-  ['get', '/settings/bi-feed'],
-  ['put', '/settings/bi-feed'],
-  // BI OData feed (apps/api: bi/odata): the service document, an entity set and its count.
-  ['get', '/bi/odata'],
   ['get', '/bi/odata/:x'],
   ['get', '/bi/odata/:x/$count'],
   ['get', '/settings/due-date-escalation'],
