@@ -30727,7 +30727,7 @@ export interface components {
              * @default none
              * @enum {string}
              */
-            chart: "none" | "bar" | "donut";
+            chart: "none" | "bar" | "donut" | "list";
         };
         CustomWidgetsInput: {
             items: components["schemas"]["CustomWidget"][];
@@ -30748,7 +30748,7 @@ export interface components {
             /** @enum {string} */
             measure: "count" | "share" | "avg_days";
             /** @enum {string} */
-            chart: "none" | "bar" | "donut";
+            chart: "none" | "bar" | "donut" | "list";
             available: boolean;
             /** @enum {string|null} */
             reason?: "register_unavailable" | "no_access" | "field_unavailable" | null;
@@ -30760,6 +30760,15 @@ export interface components {
             by_state: {
                 state: string;
                 count: number;
+            }[];
+            /** @description 0.15.4171 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number. */
+            rows?: {
+                /** Format: uuid */
+                entity_id: string;
+                site_code?: string | null;
+                state: string;
+                /** Format: date-time */
+                updated_at: string;
             }[];
         };
         SiteComplexityWeightingInput: {

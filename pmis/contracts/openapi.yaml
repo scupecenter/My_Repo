@@ -50,6 +50,8 @@ info:
     - 0.15.1444 (2026-12-01): ENG-8, more kinds in the personal calendar feed (migration 1444, mirror `db/sql/1444_calendar_feed_kinds.sql`). Additive. The interface features setting gains the section `calendar_feed` (six switches, all off by default). The feed body gains the line kinds `dlp_end`, `tool_calibration`, `meeting`, `field_trip`, `vehicle_due` and `pm_due`, own rows only. No other operation changes.
     - 0.15.9885 (2026-12-12): R3 Due dates (migration 9885, mirror `db/sql/9885_due_date_alerts.sql`). Additive, off by default. The interface features setting gains the section `due_dates` (`enabled`, `lead_days`, five source switches, schema `UiDueDates`). The hourly notification step sends the in-app notice `due_date` from 07:00 for snag target dates, issue due dates, risk review and target dates, meeting action due dates and document expiry dates. Notify only. No other operation changes.
     - 0.15.1461 (2026-12-01): item 14, derived dates (migration 1461, mirror `db/sql/1531_derived_dates.sql`). Additive. The interface features setting gains the section `derived_dates` (warranty_end, equipment_next_due, equipment_interval_months, template_tokens; all off). No new table, endpoint or grant.
+    - 0.15.4171 (2026-12-04): Custom dashboard widgets get the list chart kind (latest matching records, at most 10) plus a widget-library picker, a none-kind option and a saved-view filter fill (R2-5, migration 4171).
+    - 0.15.4172 (2026-12-04): Custom dashboard widgets get the overdue_share measure (sla_days) and the map chart kind (R2-5, migration 4172).
     - 0.15.5087 (2026-12-03): DAY1-6 code part, the web sends the screen keys `site-master-<menu>` for the saved views and the filter builder of the Site Master menus (the server stores them so since 0.15.75 and still reads the old `site360-<menu>` key as the new one for one release). UI and code only: no database rename, no path, schema or rule change.
     ## Conventions
     - **Base path** `/api/v1`. JSON property names are snake_case (ADR 0001).
@@ -41106,10 +41108,11 @@ components:
         name_ar: { type: string, maxLength: 80 }
         register_key: { type: string }
         filter: { description: 'The saved-views filter tree (AND/OR groups of conditions) of the register screen.' }
-        measure: { type: string, enum: [count, share, avg_days] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        sla_days: { type: [integer, 'null'], minimum: 1, maximum: 365, description: '0.15.4172 (R2-5). Measure overdue_share: the open matching records whose current level has been open longer than this many days, as a percentage of the open matching records.' }
         date_from: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
         date_to: { type: [string, 'null'], description: 'A date field of the register (measure avg_days).' }
-        chart: { type: string, enum: [none, bar, donut], default: none }
+        chart: { type: string, enum: [none, bar, donut, list, map], default: none }
     CustomWidgetsInput:
       type: object
       required: [items]
@@ -41133,8 +41136,8 @@ components:
         name_en: { type: string }
         name_ar: { type: string }
         register_key: { type: string }
-        measure: { type: string, enum: [count, share, avg_days] }
-        chart: { type: string, enum: [none, bar, donut] }
+        measure: { type: string, enum: [count, share, avg_days, overdue_share] }
+        chart: { type: string, enum: [none, bar, donut, list, map] }
         available: { type: boolean }
         reason: { type: [string, 'null'], enum: [register_unavailable, no_access, field_unavailable, null] }
         value: { type: [number, 'null'] }
@@ -41142,6 +41145,14 @@ components:
         matching: { type: integer }
         total: { type: integer }
         by_state: { type: array, items: { type: object, required: [state, count], properties: { state: { type: string }, count: { type: integer } } } }
+        rows:
+          type: array
+          description: '0.15.4171 (R2-5). Only for chart list: the latest matching records (at most 10, newest update first), read with the same filter, region scope and latest version as the number.'
+          items: { type: object, required: [entity_id, state, updated_at], properties: { entity_id: { type: string, format: uuid }, site_code: { type: [string, 'null'] }, state: { type: string }, updated_at: { type: string, format: date-time } } }
+        points:
+          type: array
+          description: '0.15.4172 (R2-5). Only for chart map: the sites of the matching records that have coordinates, with how many records each holds (at most 200, most records first).'
+          items: { type: object, required: [site_id, site_code, latitude, longitude, count], properties: { site_id: { type: string, format: uuid }, site_code: { type: string }, latitude: { type: number }, longitude: { type: number }, count: { type: integer } } }
     SiteComplexityWeightingInput:
       type: object
       required: [enabled]
