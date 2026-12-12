@@ -12093,6 +12093,8 @@
     "users_return_claims_on_deactivation_hint": "1 releases the open tasks a person had claimed back to the group the moment the account is deactivated, with an audit entry per task. 0 leaves them claimed.",
     "session_idle_hours": "Idle sign-out",
     "session_idle_hours_hint": "A session ends after this many hours without any activity. The person signs in again.",
+    "session_admin_idle_minutes": "Administrator idle sign-out",
+    "session_admin_idle_minutes_hint": "A System Admin's session ends after this many minutes without any activity, even while the account is still signed in. The administrator signs in again and re-enrols the second factor when the session was stale.",
     "session_absolute_hours": "Longest session",
     "session_absolute_hours_hint": "A session ends this many hours after sign-in, even if the person is still working. It cannot be shorter than the idle sign-out.",
     "stepup_seconds": "Password re-check window",

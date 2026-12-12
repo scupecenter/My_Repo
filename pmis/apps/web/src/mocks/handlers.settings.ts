@@ -344,6 +344,7 @@ const locks: { block_public_sharing: boolean; disable_export: boolean; version: 
 const OPS_CATALOGUE: { key: string; group: string; unit: string; default: number; min: number; max: number }[] = [
   { key: 'users.return_claims_on_deactivation', group: 'sessions', unit: 'switch', default: 1, min: 0, max: 1 },
   { key: 'session.idle_hours', group: 'sessions', unit: 'hours', default: 8, min: 1, max: 24 },
+  { key: 'session.admin_idle_minutes', group: 'sessions', unit: 'minutes', default: 480, min: 5, max: 480 },
   { key: 'session.absolute_hours', group: 'sessions', unit: 'hours', default: 12, min: 1, max: 72 },
   { key: 'stepup.seconds', group: 'sessions', unit: 'seconds', default: 300, min: 30, max: 3600 },
   { key: 'assignments.max_rows', group: 'rows', unit: 'rows', default: 2000, min: 100, max: 50000 },

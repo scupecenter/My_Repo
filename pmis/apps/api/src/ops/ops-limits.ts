@@ -8,6 +8,7 @@ import { readEnvWithFallback } from '../config/env-fallback';
 export const OPS_LIMIT_DEFAULTS = {
   'users.return_claims_on_deactivation': 1,
   'session.idle_hours': 8,
+  'session.admin_idle_minutes': 480, // 0911 (S-9): the idle sign-out of a System Admin; 480 keeps the 8 hours until an administrator chooses shorter
   'session.absolute_hours': 12,
   'stepup.seconds': 300,
   'assignments.max_rows': 2000,

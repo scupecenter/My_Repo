@@ -101,7 +101,7 @@ export class SessionGuard implements CanActivate {
     if (state.pending && !incompleteOk) throw new ProblemException(403, 'pending_assignment', { detail: 'The owner of this token is waiting for an assignment by an administrator.' });
     const now = new Date();
     req.auth = {
-      session: { id: `api-token:${id.id}`, authMethod: 'local', csrfToken: '', createdAt: now, lastActivityAt: now, expiresAt: id.expiresAt, stepupAt: null, twoFactor: false, dbNow: now },
+      session: { id: `api-token:${id.id}`, authMethod: 'local', csrfToken: '', createdAt: now, lastActivityAt: now, expiresAt: id.expiresAt, stepupAt: null, twoFactor: false, dbNow: now, idleMinutes: Math.max(1, Math.ceil((id.expiresAt.getTime() - now.getTime()) / 60_000)) }, // 0911 (S-9): a token has no idle limit of its own; show its remaining life
       user: owner, state, ip: req.ip ?? null, live: false, apiToken: { id: id.id, scopes: id.scopes },
     };
     await this.apiTokens.markUsed(id.hash);

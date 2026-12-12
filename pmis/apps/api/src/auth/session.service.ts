@@ -21,6 +21,7 @@ interface LoadedRow {
   stepup_at: Date | null;
   two_factor: boolean;
   db_now: Date;
+  idle_minutes: number;
   valid: boolean;
   revoked: boolean;
   user_id: string;
@@ -81,7 +82,8 @@ export class SessionService {
     const rows = await this.db.client.$queryRaw<LoadedRow[]>(Prisma.sql`
       SELECT s.id::text AS id, s.auth_method::text AS auth_method, s.csrf_token, s.created_at, s.last_activity_at, s.expires_at,
              s.stepup_at, s.two_factor, now() AS db_now,
-             (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - make_interval(hours => ops_limit('session.idle_hours'))) AS valid,
+             (EXTRACT(EPOCH FROM session_idle_interval(s.user_id)) / 60)::int AS idle_minutes,
+             (s.revoked_at IS NULL AND s.expires_at > now() AND s.last_activity_at > now() - session_idle_interval(s.user_id)) AS valid,
              (s.revoked_at IS NOT NULL) AS revoked,
              u.id::text AS user_id, u.status::text AS user_status, u.email, u.display_name, u.employee_id, u.phone, u.locale, u.theme,
              u.ui_brand, ui_effective_brand(u.ui_brand) AS brand
@@ -93,7 +95,7 @@ export class SessionService {
     return {
       session: {
         id: r.id, authMethod: r.auth_method, csrfToken: r.csrf_token, createdAt: r.created_at, lastActivityAt: r.last_activity_at,
-        expiresAt: r.expires_at, stepupAt: r.stepup_at, twoFactor: r.two_factor, dbNow: r.db_now,
+        expiresAt: r.expires_at, stepupAt: r.stepup_at, twoFactor: r.two_factor, dbNow: r.db_now, idleMinutes: r.idle_minutes,
       },
       user: {
         id: r.user_id, email: r.email, displayName: r.display_name, employeeId: r.employee_id?.trim() || null, phone: r.phone,
