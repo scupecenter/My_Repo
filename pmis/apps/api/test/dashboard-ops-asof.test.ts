@@ -17,13 +17,13 @@ describe('asOfSql (DB-P10b step 3)', () => {
   });
   it('refuses a malformed or impossible date with 422 validation_failed, never a silent fallback', () => {
     for (const v of ['', 'yesterday', '2026-13', '2020-02-30', '2021-02-29', '2020-13-01', '15-01-2020']) {
-      let err: { status?: number; code?: string; opts?: { errors?: { path: string; code: string }[] } } | undefined;
+      let err: { getStatus?: () => number; code?: string; opts?: { errors?: { path: string; code: string }[] } } | undefined;
       try {
         asOfSql(v);
       } catch (e) {
         err = e as typeof err;
       }
-      expect(err?.status, v).toBe(422);
+      expect(err?.getStatus?.(), v).toBe(422);
       expect(err?.code, v).toBe('validation_failed');
       expect(err?.opts?.errors, v).toEqual([{ path: '/ref_date', code: 'invalid', message: 'ref_date is a date, YYYY-MM-DD.' }]);
     }
