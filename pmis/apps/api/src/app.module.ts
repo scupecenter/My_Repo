@@ -1,3 +1,7 @@
+import { ConnectMobileSettingsController } from './connect-mobile/connect-mobile-settings.controller';
+import { ConnectMobileController } from './connect-mobile/connect-mobile.controller';
+import { ConnectMobileService } from './connect-mobile/connect-mobile.service';
+import { MobilePushService } from './connect-mobile/mobile-push.service';
 import { DashboardFlowController, DashboardFlowSettingsController } from './dashboard/dashboard-flow.controller';
 import { DashboardFlowService } from './dashboard/dashboard-flow.service';
 import { Module } from '@nestjs/common';
@@ -99,6 +103,8 @@ import { DocumentsGridController } from './documents/grid.controller';
 import { DocsGridService } from './documents/grid.service';
 import { DocumentsService } from './documents/documents.service';
 import { LibraryService } from './documents/library.service';
+import { LegalHoldController } from './documents/legal-hold.controller';
+import { LegalHoldService } from './documents/legal-hold.service';
 import { StorageService } from './documents/storage.service';
 import { PushController } from './push/push.controller';
 import { PushService } from './push/push.service';
@@ -138,6 +144,8 @@ import { DashboardSiteComplexityService } from './dashboard/dashboard-site-compl
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { RagThresholdsController } from './settings/rag-thresholds.controller';
+import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
 import { ChangeLogService } from './dashboard/change-log.service';
 import { OutboundController } from './integrations/outbound.controller';
@@ -385,11 +393,14 @@ import { CustomWidgetsController } from './dashboard/custom-widgets.controller';
 import { MailboxController } from './mailbox/mailbox.controller';
 import { MailboxService } from './mailbox/mailbox.service';
 import { CustomWidgetsService } from './dashboard/custom-widgets.service';
+import { AttendanceController } from './attendance/attendance.controller';
+import { AttendanceService } from './attendance/attendance.service';
 
 export function appModuleFor(config: AppConfig) {
   @Module({
     controllers: [
       ...BI_CONTROLLERS,
+      ConnectMobileSettingsController, ConnectMobileController, // 9732 (0.15.9732, Connect Mobile settings, devices, sync): own line
       CustomWidgetsController, // 0.15.594 (own line)
       MailboxController, // 2200 (0.15.75, M5): the Mail section (own line)
       CustomRegistersController,
@@ -402,7 +413,7 @@ export function appModuleFor(config: AppConfig) {
       AuthController, MeController, EmailChangeRequestsController, PhoneChangeRequestsController, UsersController, GroupsController, DepartmentsController, MessagesController,
       AnnouncementsController, MeAnnouncementsController, RegionsController, RolesController, PermissionsController, AssignmentsController,
       DocumentTextController, PushController, DelegationsController, SitesController, SiteDraftsController, TasksController, WorkflowEditorController, TaskDefinitionsController, CalendarController, SlaController, IssueStoppedController, RegistersController, RecycleBinController, RegisterColumnsController, StructureProposalsController, StructurePolicyController, MatrixController, EntityLocksController, WarehouseController, AsBuiltItemsController, NumberSequencesController, RegisterStateController, RegisterRulesController, TaskSourceRulesController, RegisterLinksController,
-      NotificationsController, NotificationPersonalController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
+      NotificationsController, NotificationPersonalController, AttendanceController, FollowController, StatusUpdatesController, InsightsController, TemplatesController, ImportBatchesController, DocumentsController, DocumentsGridController, LibraryController, SnagsController,
 TrainingModeController, DashboardController, DashboardSharesController, DashboardSettingsController, DashboardUserWidgetsController, GoalsController, PmSchedulesController, DashboardOpsController, DashboardTargetPolicyController, SupportAccessController, DownloadLocksController, UiPublicController, UiAssetsController, SecurityLocksController, DelayPeriodsController, WeightsController, TeamScopeMatchController, GecolOrderWarningsController, DeriveRulesController, ReadyNotifyController, MailKindsController, MailPolicyController, ImportsSettingsController, KanbanController, NavLayoutController, HistoricalWaiverController, SiteMasterController, SiteMasterColumnsController, CustomFieldsController, StructuralFreezeController, UiIdentityController, LoginPageController, SettingsScreensController, AlertRulesController, EntityRelatedController, P4cController, FleetController, AuditLogController, SecurityLogController, LogsAdminController, NewDeviceController, ApiTokensController, AccessTransparencyController,
 OpsLimitsController, 
 StartChecklistController,
@@ -411,6 +422,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
+      LegalHoldController,
       ApprovalLimitsController,
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
@@ -431,6 +443,7 @@ GuestAccessController,
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      RagThresholdsController, // 0.15.4918 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
       GithubController, // FT-14 (4263: GitHub inbound, own line)
@@ -492,9 +505,9 @@ GuestAccessController,
       DbService, SyslogService, LogHmacService, TwoFactorService, PasswordService, PasswordResetService, RateLimiter, SessionService, ApiTokenAuthService, UserStateService, StepUpService,
       InvitationsService, // 0091
       AccessService, AuthService, UsersRepo, MeService, NotifyAdminsService, MySessionsService, ProfileService, EmailChangesService, PhoneChangesService, UsersService, GroupsService,
-      DepartmentsService, MessagesService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
+      DepartmentsService, MessagesService, ConnectMobileService, MobilePushService, AnnouncementsService, IdempotencyService, RegionsService, RolesService, PermissionsService,
       AssignmentsService, DelegationsService, SitesService, SiteLocksService, SiteDraftsService, TaskViewService, TaskDetailService, WorkflowEditorService, WorkflowService, ApprovalsService, MyWorkService, MyDayService, OverridesService, CalendarService, SlaService, IssueStoppedService, JobsService, RegistersService, RecycleBinService, RegisterColumnsService, StructureProposalsService, RegisterRulesService, TaskSourceRulesService, RegisterLinksService, SiteMergeService, MatrixService, EntityLocksService, WarehouseService, MaterialsFlowService, WarehouseConfigService, AsBuiltItemsService,
-      NotificationsService, NotificationPersonalService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
+      NotificationsService, NotificationPersonalService, AttendanceService, DocumentTextService, FollowService, StatusUpdatesService, InsightsService, TemplatesService, ImportService, ImportJobsService, UploadInterceptor, StorageService, DocumentsService, DocsGridService, LibraryService, ZipService, StorageJobsService, PushService, SnagsService,
 TrainingModeService, DashboardService, DashboardSharesService, DashboardActivityService, DashboardSparklinesService, DashboardAlertsStripService, DashboardSettingsService, DashboardUserWidgetsService, GoalsService, PmSchedulesService, SiteMapService, ProjectStatusService, DelayPeriodsService, WeightsService, TeamScopeMatchService, GecolOrderWarningsService, DeriveRulesService, ReadyNotifyService, MailKindsService, MailPolicyService, ImportsSettingsService, KanbanService, NavLayoutService, HistoricalWaiverService, SiteMasterService, SiteMasterColumnsService, CustomFieldsService, StructuralFreezeService, UiIdentityService, LoginPageService, SettingsScreensService, AlertRulesService, EntityRelatedService, P4cService, FleetService, LogsService, SecurityLogService, JobRunsService, MailService, IntegrityService, DashboardExtrasService, DashboardOpsService, DashboardTargetPolicyService, SecurityLocksService, SupportAccessService, DownloadLocksService, NewDeviceService, ApiTokensService, AccessTransparencyService, SecurityPagesService,
 OpsLimitsService, 
 StartChecklistService,
@@ -503,6 +516,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      LegalHoldService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
@@ -520,6 +534,7 @@ GuestAccessService,
       StageTimesService, // 0.15.482 (own line)
       KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      RagThresholdsService, // 0.15.4918 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
       GithubService, // FT-14 (4263: GitHub inbound, own line)
