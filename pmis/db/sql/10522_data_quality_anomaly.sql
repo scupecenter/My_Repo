@@ -183,22 +183,24 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE, DELETE ON data_quality_anomalies TO pmis_definer;
 END $$;
 
--- The reviewer notice for an anomaly: System Admins, in-app, with a link to the board.
+-- The reviewer notice for an anomaly: System Admins through the notifications engine
+-- (notify_emit, kind data_quality_anomaly, dedupe by title) — never a raw notifications insert.
+-- One DQ engine: this scan reads the snapshots of #3976; it owns no second snapshot store.
 CREATE OR REPLACE FUNCTION data_quality_anomaly_notify(p_check text, p_kind text, p_count int, p_expected_low numeric, p_expected_high numeric, p_scope text DEFAULT 'general') RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE n integer;
+DECLARE recips uuid[]; n integer;
 BEGIN
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link, module_key)
-  SELECT DISTINCT gm.user_id, 'in_app'::"NotifyChannel", 'system',
+  SELECT coalesce(array_agg(DISTINCT gm.user_id), '{}'::uuid[]) INTO recips
+    FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
+    JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' AND x.deleted_at IS NULL;
+  IF coalesce(array_length(recips, 1), 0) = 0 THEN RETURN 0; END IF;
+  n := public.notify_emit(recips, 'data_quality_anomaly',
     left('Data quality anomaly: ' || p_check || ' ' || p_kind || ' at ' || greatest(coalesce(p_count, 0), 0), 200),
     left('The ' || p_check || ' check ' || (CASE WHEN p_kind = 'spike' THEN 'jumped' WHEN p_kind = 'collapse' THEN 'collapsed' ELSE 'stopped updating' END)
          || ' to ' || greatest(coalesce(p_count, 0), 0)
          || (CASE WHEN p_expected_low IS NULL THEN '' ELSE ' (expected ' || p_expected_low || ' to ' || p_expected_high || ')' END)
          || ' (' || p_scope || ' scope). See the Data quality board.', 500),
-    '/admin/settings/data/quality', 'admin.settings'
-  FROM public.group_members gm JOIN public.groups g ON g.id = gm.group_id AND g.is_system_admins AND g.is_active
-  JOIN public.users x ON x.id = gm.user_id AND x.status = 'active' AND x.deleted_at IS NULL;
-  GET DIAGNOSTICS n = ROW_COUNT;
+    '/admin/settings/data/quality', NULL, NULL, 'admin.settings', 'title', NULL);
   RETURN coalesce(n, 0);
 END $$;
 
