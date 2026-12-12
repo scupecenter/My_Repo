@@ -165,6 +165,7 @@ info:
     - 0.15.782 (2026-11-28): `suggestion` on `GET /tasks/{id}/delay-periods` (A6; no migration): a suggested delay period with dates prefilled and the party guessed from the task group, computed on read. A suggestion only: nothing is stored or proposed until a person submits the usual form (`POST /tasks/{id}/delay-periods`). Related: the daily delay log (#469).
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
+    - 0.15.4127 (2026-12-05): CP-01 (joint review), with the R-3 register-completeness fields folded in — the Data quality report gains four register checks (required or designated register fields empty, duplicate numbers warn-only, dates out of order, dangling link ids; migration 4127, mirror `db/sql/4127_dq_register_checks.sql`), all off until switched on in Settings > Data > Quality. New setting key `required_register_fields` (closed list; default carries the R-3 fields; optional in the PUT body so an older writer keeps the stored designations). Register records are read with the caller's regions by the register visibility rule, only the current version is checked, and no field value is returned. Additive: one redefined settings door, one read door (`dq_register_link_fields`), no table, no grant or permission change.
     - 0.15.406 (2026-11-27): hardening layer 2, no migration. `POST /registers/car_dispatcher/records/{record_id}/extend` and `POST /registers/financial_advances/records/{record_id}/top-up` now need `If-Match` (the version of the booking or advance read; 428 `precondition_required`, 412 `precondition_failed`) and a recent step-up (401 `step_up_required`), with the same mechanisms as the other financial actions. The check runs after the rights and the body checks. Clients that call these two endpoints must send If-Match.
     - 0.15.407 (2026-11-27): the Daily Plan template, hardening layer 3b (migration 0564, mirror `db/sql/563_daily_plan_template.sql`). Additive. (1) `Template.template_kind` lists `daily_plan`: `TPL-DAILY-PLAN`, downloaded with `GET /templates/TPL-DAILY-PLAN/download` (blank, or with `date` and `region_id` filled with the plan as the caller sees it). (2) `POST /daily-plans/import` (`importDailyPlan`): the template only, applied at once and all or nothing through the doors of the screen (`dp_add_site`, `dp_save_row`, `dp_remove_site`), so rights, region, lock and audit apply per row; one refused row refuses the file (`errors[]` at `/rows/<line>/<field>`); other files are 422 `template_rejected`. The editable parts are the manual values, Reason, Remark, sites added or removed by hand; Site name and Region are ignored. The Permits sub-streams and Procurement-HLC are covered by the existing templates (round-trip tests added).
     - 0.15.330 (2026-11-27): links and relations fixes, part 1 (D58; migration 0407, mirror `db/sql/406_links_fixes.sql`). Additive. `advance_id` of an expense or settlement is checked while the row is in entry (an approved advance of the same site; `unknown_advance`); invoices check `procurement_record_id` (`order_not_found`, `order_other_site`) and gain the optional field `supplier_party_id` (a company of the Contractors list; `unknown_company`; fills `supplier` when it is empty). New `GET /registers/financial_advances/advance-options`, `GET /registers/invoices/order-options` and `GET /registers/invoices/supplier-options` (read only, each needs its own module view). The related-records reader also lists the HLC record <-> Procurement record link. No grant, role or permission change.
@@ -38953,12 +38954,13 @@ components:
         rate_per_min: { type: integer, minimum: 0, maximum: 2000, description: 'Optional (migration 8073). Thumbnails one person may make per minute in this gallery. 0 (default, also when absent): the system limit media.thumbnails_per_minute applies; 1 to 2000 replaces it.' }
     DataQualitySettings:
       type: object
-      description: '0.15.538. Setting `data_quality.report` (migration 0476).'
-      required: [enabled, checks, required_site_fields, max_rows, version, can_edit]
+      description: '0.15.538. Setting `data_quality.report` (migration 0476). 0.15.4127 (CP-01): four register checks and the `required_register_fields` designations (migration 4127).'
+      required: [enabled, checks, required_site_fields, required_register_fields, max_rows, version, can_edit]
       properties:
         enabled: { type: boolean }
-        checks: { type: array, items: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] } }
+        checks: { type: array, items: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, register_duplicate_number, register_dates_out_of_order, register_dangling_links] } }
         required_site_fields: { type: array, items: { type: string, enum: [name_ar, latitude, longitude, address, site_type, site_scenario, sub_region, cluster_id, rf_survey_date, acquisition_date, project_phase] } }
+        required_register_fields: { type: array, items: { type: string, enum: [procurement.supplier_party_id, warehouse.invoice_record_id, contractors.insurance_expiry, incidents.contractor_record_id, incidents.authority_notified_date, change_control.cost_impact, change_control.time_impact_days, gecol.billing_account_no, invoices.gecol_record_id] } }
         max_rows: { type: integer, minimum: 10, maximum: 500 }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
@@ -38975,6 +38977,7 @@ components:
             enabled: { type: boolean }
             checks: { type: array, items: { type: string } }
             required_site_fields: { type: array, items: { type: string } }
+            required_register_fields: { type: array, items: { type: string }, description: '0.15.4127. Optional: a writer from before 4127 omits it and the stored designations are kept.' }
             max_rows: { type: integer }
     DataQualityReport:
       type: object
@@ -38988,7 +38991,7 @@ components:
             type: object
             required: [check, count, truncated, rows]
             properties:
-              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos] }
+              check: { type: string, enum: [site_required_empty, dates_out_of_order, site_without_contractor, orphan_ids, missing_photos, register_required_empty, register_duplicate_number, register_dates_out_of_order, register_dangling_links] }
               count: { type: integer }
               truncated: { type: boolean }
               rows: { type: array, items: { type: object, additionalProperties: true } }

@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { DQ_CHECKS, DQ_FIELDS, useDataQualityReport, useDataQualitySettings, useSetDataQualitySettings, type DataQualityInput } from '@/api/dataQuality';
+import { DQ_CHECKS, DQ_FIELDS, DQ_REG_FIELDS, useDataQualityReport, useDataQualitySettings, useSetDataQualitySettings, type DataQualityInput } from '@/api/dataQuality';
 import { useRegions } from '@/api/sites';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -27,7 +27,7 @@ export function DataQualityScreen() {
   const rep = useDataQualityReport(check, region, !!q.data?.enabled);
   if (!q.data) return <QueryFallback queries={[q]} testid="dq-loading" />;
   const cur = q.data;
-  const base: Draft = { enabled: cur.enabled, checks: cur.checks, required_site_fields: cur.required_site_fields, max_rows: cur.max_rows };
+  const base: Draft = { enabled: cur.enabled, checks: cur.checks, required_site_fields: cur.required_site_fields, required_register_fields: cur.required_register_fields ?? [], max_rows: cur.max_rows };
   const v = draft ?? base;
   const dirty = JSON.stringify(v) !== JSON.stringify(base);
   const ro = !cur.can_edit;
@@ -48,6 +48,11 @@ export function DataQualityScreen() {
           <div className="flex flex-wrap gap-2">{DQ_FIELDS.map((k) => (
             <label key={k} className="chip cursor-pointer gap-1 border border-line bg-card"><input type="checkbox" data-testid={`dq-field-${k}`} disabled={ro} checked={v.required_site_fields.includes(k)} onChange={(e) => patch({ required_site_fields: toggle(v.required_site_fields, k, e.target.checked) })} />{t(`dq.field_${k}`)}</label>))}</div>
           <p className="mt-1 text-xs text-mute">{t('dq.fields_note')}</p>
+        </fieldset>
+        <fieldset><legend className="mb-1 text-sm font-semibold">{t('dq.rfields')}</legend>
+          <div className="flex flex-wrap gap-2">{DQ_REG_FIELDS.map((k) => (
+            <label key={k} className="chip cursor-pointer gap-1 border border-line bg-card"><input type="checkbox" data-testid={`dq-rfield-${k}`} disabled={ro} checked={(v.required_register_fields ?? []).includes(k)} onChange={(e) => patch({ required_register_fields: toggle(v.required_register_fields ?? [], k, e.target.checked) })} />{t(`dq.rfield_${k.replace('.', '_')}`)}</label>))}</div>
+          <p className="mt-1 text-xs text-mute">{t('dq.rfields_note')}</p>
         </fieldset>
         <label className="block w-40 text-xs font-semibold text-mute">{t('dq.max_rows')}<input type="number" min={10} max={500} className="input mt-1 w-full" data-testid="dq-max" value={v.max_rows} disabled={ro} onChange={(e) => patch({ max_rows: Number(e.target.value) })} /></label>
         {!ro && <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => save(reason, res))} />}

@@ -7,7 +7,9 @@ export type DataQualitySettings = S['DataQualitySettings'];
 export type DataQualityReport = S['DataQualityReport'];
 export type DataQualityInput = Omit<S['DataQualitySettingsInput'], 'reason'> & { reason: string };
 
-export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos'] as const;
+export const DQ_CHECKS = ['site_required_empty', 'dates_out_of_order', 'site_without_contractor', 'orphan_ids', 'missing_photos', 'register_required_empty', 'register_duplicate_number', 'register_dates_out_of_order', 'register_dangling_links'] as const;
+/** CP-01 (4127): the closed list of register fields an admin may designate as expected (the default carries the R-3 completeness fields). */
+export const DQ_REG_FIELDS = ['procurement.supplier_party_id', 'warehouse.invoice_record_id', 'contractors.insurance_expiry', 'incidents.contractor_record_id', 'incidents.authority_notified_date', 'change_control.cost_impact', 'change_control.time_impact_days', 'gecol.billing_account_no', 'invoices.gecol_record_id'] as const;
 export const DQ_FIELDS = ['name_ar', 'latitude', 'longitude', 'address', 'site_type', 'site_scenario', 'sub_region', 'cluster_id', 'rf_survey_date', 'acquisition_date', 'project_phase'] as const;
 
 export const useDataQualitySettings = () => useQuery({ queryKey: ['dq-settings'], queryFn: () => api.get<DataQualitySettings>('/settings/data-quality') });
