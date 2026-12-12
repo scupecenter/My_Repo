@@ -3816,6 +3816,17 @@ export const settingsHandlers = [
     const s = SR() as ReturnType<typeof SR> & { entRecords?: Record<string, unknown[]> };
     s.entRecords ??= {}; (s.entRecords[String(params.kind)] ??= []).push(b.record ?? {});
     return HttpResponse.json({ id: '00000000-0000-4000-8000-000000000992', version: 1 }); }),
+  http.get(`${B}/sales-readiness/update-trust/settings`, () => { const g = guard(); if (g) return g;
+    const s = SR() as ReturnType<typeof SR> & { trustSettings?: Record<string, unknown>; trustVersion?: number };
+    s.trustSettings ??= { require_signed_updates: true, trusted_key_fingerprint: '',
+      allow_downgrade: false, notify_on_reject: true, key_rotation_note: '' };
+    return HttpResponse.json({ settings: s.trustSettings, version: s.trustVersion ?? 1 }); }),
+  http.put(`${B}/sales-readiness/update-trust/settings`, async ({ request }) => { const g = needAdmin(); if (g) return g;
+    const b = await body<{ settings?: Record<string, unknown>; reason?: string }>(request);
+    if ((b.reason ?? '').trim().length < 3) return problem(422, 'validation_failed', 'A reason of at least 3 characters is required');
+    const s = SR() as ReturnType<typeof SR> & { trustSettings?: Record<string, unknown>; trustVersion?: number };
+    s.trustSettings = b.settings ?? {}; s.trustVersion = (s.trustVersion ?? 1) + 1;
+    return HttpResponse.json({ settings: s.trustSettings, version: s.trustVersion }); }),
 
 ];
 

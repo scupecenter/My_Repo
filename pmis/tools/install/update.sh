@@ -8,6 +8,49 @@ REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 [[ -r /etc/sham/install.conf || -r /etc/gsdn-pmis/install.conf ]] || { echo "No previous installation found. Run: sudo bash pmis/tools/install/install-ubuntu.sh" >&2; exit 1; }
 cd "$REPO"
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
+
+# Signed-update gate: a plain git pull is not proof the new code came from
+# the vendor, so by default an update must present a vendor-signed package
+# (SHAM_UPDATE_PACKAGE, a directory holding manifest.json, manifest.json.sig
+# and the artifact) that verify-update-package.sh accepts against the
+# embedded public key (trusted-update-key.pub) before anything is pulled.
+# SHAM_REQUIRE_SIGNED_UPDATES=0 is the explicit, warned opt-out for
+# operators who deliberately update from their own mirror/fork. This gate
+# covers code updates only; in-system settings and configuration changes
+# are unaffected.
+REQUIRE_SIGNED_UPDATES="${SHAM_REQUIRE_SIGNED_UPDATES:-1}"
+case "$REQUIRE_SIGNED_UPDATES" in
+  0|1) ;;
+  *) echo "SHAM_REQUIRE_SIGNED_UPDATES must be 0 or 1 (got: $REQUIRE_SIGNED_UPDATES). Refusing to update." >&2; exit 1 ;;
+esac
+if [[ -n "${SHAM_UPDATE_PACKAGE:-}" ]]; then
+  VERIFIER="$REPO/pmis/tools/install/verify-update-package.sh"
+  [[ -f "$VERIFIER" ]] || { echo "Signed update package given but verifier not found: $VERIFIER. Refusing to update." >&2; exit 1; }
+  INSTALLED_VERSION="${SHAM_INSTALLED_VERSION:-}"
+  if [[ -z "$INSTALLED_VERSION" ]]; then
+    for conf in /etc/sham/install.conf /etc/gsdn-pmis/install.conf; do
+      [[ -r "$conf" ]] || continue
+      INSTALLED_VERSION=$(sed -n 's/^\(SHAM_\|INSTALLED_\)\?VERSION=//p' "$conf" | tail -1 | tr -d '"'"'"' \r')
+      [[ -n "$INSTALLED_VERSION" ]] && break
+    done
+  fi
+  echo "==> Verifying signed update package: $SHAM_UPDATE_PACKAGE"
+  SHAM_REQUIRE_SIGNED_UPDATES="$REQUIRE_SIGNED_UPDATES" \
+    bash "$VERIFIER" --package "$SHAM_UPDATE_PACKAGE" \
+      ${INSTALLED_VERSION:+--installed-version "$INSTALLED_VERSION"} \
+    || { echo "Signed update package verification FAILED. Refusing to update; nothing was pulled." >&2; exit 1; }
+  echo "==> Signed update package verified."
+elif [[ "$REQUIRE_SIGNED_UPDATES" == "1" ]]; then
+  echo "Refusing unsigned update: signed updates are required (SHAM_REQUIRE_SIGNED_UPDATES=1, the default)" >&2
+  echo "but no signed package was given. Re-run with SHAM_UPDATE_PACKAGE=/path/to/signed-package," >&2
+  echo "or, only if you deliberately trust this git remote, opt out explicitly:" >&2
+  echo "  sudo SHAM_REQUIRE_SIGNED_UPDATES=0 bash pmis/tools/install/update.sh" >&2
+  exit 1
+else
+  echo "WARNING: SHAM_REQUIRE_SIGNED_UPDATES=0 — updating by plain git pull WITHOUT vendor signature verification." >&2
+  echo "WARNING: only do this if you deliberately trust this git remote and branch." >&2
+fi
+
 echo "==> Pulling $BRANCH"
 git pull --ff-only origin "$BRANCH"
 git log --oneline -1

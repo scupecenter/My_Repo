@@ -156,4 +156,11 @@ export class SalesReadinessController {
   @Get("entitlements/module/:module")
   moduleAllowed(@Param("module") module: string) { return this.svc.moduleAllowed(module); }
 
+  // --- Signed-update trust (9936) ---
+  @Get("update-trust/settings")
+  updateTrustSettings() { return this.svc.updateTrustSettings(); }
+
+  @Put("update-trust/settings")
+  saveUpdateTrustSettings(@Body() body: unknown) { return this.svc.saveUpdateTrustSettings(body); }
+
 }

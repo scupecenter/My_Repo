@@ -24,8 +24,10 @@ import {
   useSealSalesAudit,
   useSalesEntitlements,
   useSalesEntitlementsSettings,
+  useSalesUpdateTrustSettings,
   useSaveSalesEntitlements,
   useSaveSalesEntitlementsSettings,
+  useSaveSalesUpdateTrustSettings,
   useSetSalesCaseStatus,
   useVerifySalesAuditExport,
   type SalesReadinessAuditExport,
@@ -332,6 +334,47 @@ function EntitlementsSection() {
           <button type="submit" className="btn self-end" data-testid="sales-ent-save-package">{t("salesReadiness.ent_save_package")}</button>
         </form>
       </>)}
+    </div>
+  );
+}
+
+/** Signed-update trust (9936). Always shown, not gated by the entitlements switch: the database
+ * guard refuses verified/applied packages without trusted signature fingerprints and refuses
+ * downgrades, whatever the entitlements settings say. Only fingerprints are entered or shown. */
+function UpdateTrustSection() {
+  const { t } = useTranslation();
+  const settingsQ = useSalesUpdateTrustSettings();
+  const saveSettings = useSaveSalesUpdateTrustSettings();
+  const st = settingsQ.data?.settings;
+  if (!st) return null;
+  const check = (name: string, label: string, checked: boolean) => (
+    <label className="text-sm"><input type="checkbox" name={name} defaultChecked={checked} /> {label}</label>
+  );
+  return (
+    <div className="space-y-3 rounded-md border border-line p-3" data-testid="sales-update-trust">
+      <h3 className="font-semibold">{t("salesReadiness.trust_title")}</h3>
+      <p className="text-sm text-mute">{t("salesReadiness.trust_note")}</p>
+      <form className="grid gap-2 sm:grid-cols-2" onSubmit={(e) => {
+        const { values } = formValues(e);
+        saveSettings.mutate({ version: settingsQ.data?.version, reason: values.reason, settings: {
+          require_signed_updates: values.require_signed_updates === "on",
+          trusted_key_fingerprint: values.trusted_key_fingerprint,
+          allow_downgrade: values.allow_downgrade === "on",
+          notify_on_reject: values.notify_on_reject === "on",
+          key_rotation_note: values.key_rotation_note,
+        } });
+      }}>
+        {check("require_signed_updates", t("salesReadiness.trust_require_signed"), st.require_signed_updates)}
+        {check("allow_downgrade", t("salesReadiness.trust_allow_downgrade"), st.allow_downgrade)}
+        {check("notify_on_reject", t("salesReadiness.trust_notify_reject"), st.notify_on_reject)}
+        <label className={labelCls}>{t("salesReadiness.trust_fingerprint")}
+          <input name="trusted_key_fingerprint" maxLength={64} pattern="[0-9a-fA-F]{0,64}" defaultValue={st.trusted_key_fingerprint} className={inputCls} dir="ltr" /></label>
+        <label className={labelCls}>{t("salesReadiness.trust_rotation_note")}
+          <input name="key_rotation_note" maxLength={500} defaultValue={st.key_rotation_note} className={inputCls} /></label>
+        <label className={labelCls}>{t("salesReadiness.reason")}
+          <input name="reason" required minLength={3} maxLength={500} className={inputCls} placeholder={t("salesReadiness.reason_ph")} /></label>
+        <button type="submit" className="btn self-end" data-testid="sales-update-trust-save">{t("salesReadiness.trust_save")}</button>
+      </form>
     </div>
   );
 }
@@ -898,6 +941,7 @@ export function SalesReadinessSettings() {
         </form>
       </div>
       <EntitlementsSection />
+      <UpdateTrustSection />
     </section>
   );
 }

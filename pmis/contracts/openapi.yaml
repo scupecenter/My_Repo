@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9936 (2026-12-12): Signed-update trust (migration 9936, mirror `db/sql/9936_signed_update_trust.sql`): settings `sales.update_trust` (require_signed_updates on, allow_downgrade off, notify_on_reject on by default; trusted key fingerprint and key rotation note) behind `GET`/`PUT /sales-readiness/update-trust/settings` (`sales_update_trust_settings_state`, `admin_set_sales_update_trust_settings`; admin.settings, reason, etag, audited). A database guard refuses verified/applied offline packages without signature and signing-key fingerprints or signed by an untrusted key, and refuses package and installer-upgrade versions at or below the installed version unless downgrades are allowed; rejections notify admins through the central notifications unit (`sales_update_rejected`). Additive.
     - 0.15.9935 (2026-12-12): License entitlements and vendor support (migration 9935, mirror `db/sql/9935_license_entitlements_support.sql`): seat/module/expiry/offline-activation licensing with opt-in enforcement, vendor support contracts, diagnostics packages and signed offline install/upgrade packages with compatibility, behind the `sales.entitlements` settings (off by default). Additive.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9666 (2026-12-11): PMO bundle J-5, support model and SLA (migration 9666, mirror `db/sql/9666_support_sla.sql`; spec `docs/specs/pmo-bundle-j5-sales-readiness.md`). Two SLA plans (standard and premium) with response and resolution targets per severity, business hours and channels, and support cases with due times from the default plan (`GET /sales-readiness/support/sla`, `PUT /sales-readiness/support/sla/{plan}`, `GET`/`POST /sales-readiness/support/cases`, `PATCH /sales-readiness/support/cases/{id}`; `support_sla_save`, `support_case_open`, `support_case_set_status`; reason, audited). Customer guides `docs/customer/12-support-sla-and-training.md`.
@@ -793,6 +794,42 @@ paths:
       x-db-path: license_module_allowed
       parameters:
       - {name: module, in: path, required: true, schema: {type: string}}
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /sales-readiness/update-trust/settings:
+    get:
+      tags: [settings]
+      operationId: salesUpdateTrustSettings
+      summary: Signed-update trust settings
+      x-db-path: sales_update_trust_settings_state
+      responses:
+        '200':
+          description: Done.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    put:
+      tags: [settings]
+      operationId: salesUpdateTrustSettingsSave
+      summary: Save signed-update trust settings (audited)
+      x-db-path: admin_set_sales_update_trust_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
       responses:
         '200':
           description: Done.

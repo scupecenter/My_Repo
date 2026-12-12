@@ -242,3 +242,7 @@ successful recorded rollback moves it back. The full operator procedure is
 `docs/ops/install-upgrade-rollback.md`; the customer guides are
 `docs/customer/10-installation-and-setup.md`, `11-backup-restore-and-audit.md` and
 `12-support-sla-and-training.md`. The API never runs an upgrade or a rollback itself.
+
+## Signed update packages
+
+`verify-update-package.sh` verifies a vendor-signed update package (Ed25519 manifest signature, artifact SHA-256, key fingerprint, version guards) against `trusted-update-key.pub`. `update.sh` requires a verified package by default. Vendor-side key generation and signing live in `pmis/tools/vendor/` and must never run on a client server. Tests: `bash pmis/tools/install/test-verify-update-package.sh`.

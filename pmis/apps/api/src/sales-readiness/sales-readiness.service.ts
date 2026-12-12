@@ -27,7 +27,9 @@ import {
   restoreRowSchema,
   revokeLicenseSchema,
   salesReadinessStatusSchema,
+  saveSalesUpdateTrustSettingsSchema,
   saveSlaSchema,
+  salesUpdateTrustSettingsStateSchema,
   setCaseStatusSchema,
   setupCompleteSchema,
   setupStepResponseSchema,
@@ -338,6 +340,19 @@ export class SalesReadinessService {
   async moduleAllowed(module: string) {
     await this.access.requireAdmin("admin.settings", "view");
     return this.call(Prisma.sql`SELECT license_module_allowed(${module}::text) AS j`);
+  }
+
+  // --- Signed-update trust (9936) ---
+  async updateTrustSettings() {
+    await this.access.requireAdmin("admin.settings", "view");
+    const j = await this.call(Prisma.sql`SELECT sales_update_trust_settings_state() AS j`);
+    return parse(salesUpdateTrustSettingsStateSchema, j);
+  }
+  async saveUpdateTrustSettings(raw: unknown) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    const b = parse(saveSalesUpdateTrustSettingsSchema, raw ?? {});
+    const j = await this.call(Prisma.sql`SELECT admin_set_sales_update_trust_settings(${JSON.stringify(b.settings)}::jsonb, ${b.reason}::text, ${b.version ?? null}::int) AS j`);
+    return parse(salesUpdateTrustSettingsStateSchema, j);
   }
 
 }

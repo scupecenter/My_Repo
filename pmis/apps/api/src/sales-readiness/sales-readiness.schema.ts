@@ -369,3 +369,36 @@ export const setCaseStatusSchema = z
     reason: reasonSchema,
   })
   .strict();
+
+/** Signed-update trust (migration 9936, settings sales.update_trust): signed updates required and
+ * downgrades refused by default; only the trusted key fingerprint is stored, never a private key. */
+export const salesUpdateTrustSettingsSchema = z
+  .object({
+    require_signed_updates: z.boolean(),
+    trusted_key_fingerprint: z
+      .string()
+      .trim()
+      .transform((s) => s.toLowerCase())
+      .pipe(z.string().regex(/^([0-9a-f]{64})?$/)),
+    allow_downgrade: z.boolean(),
+    notify_on_reject: z.boolean(),
+    key_rotation_note: z.string().trim().max(500),
+  })
+  .strict();
+export type SalesUpdateTrustSettings = z.infer<typeof salesUpdateTrustSettingsSchema>;
+
+export const saveSalesUpdateTrustSettingsSchema = z
+  .object({
+    settings: salesUpdateTrustSettingsSchema,
+    reason: z.string().trim().min(3).max(1000),
+    version: z.number().int().optional(),
+  })
+  .strict();
+
+export const salesUpdateTrustSettingsStateSchema = z
+  .object({
+    settings: salesUpdateTrustSettingsSchema,
+    version: z.number().int(),
+    updated_at: z.string().nullable(),
+  })
+  .strict();

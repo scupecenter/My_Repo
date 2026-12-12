@@ -174,3 +174,18 @@ export function useSaveSalesEntitlements(kind: string) {
   return useSalesMutation<{ id: string; version: number }, { record: Record<string, unknown>; reason: string }>((body) =>
     api.post(`/sales-readiness/entitlements/${kind}`, { body }));
 }
+
+/** Signed-update trust (migration 9936, settings sales.update_trust): signed updates required and
+ * downgrades refused by default; only the trusted key fingerprint is entered or shown. */
+export interface SalesUpdateTrustSettings {
+  require_signed_updates: boolean; trusted_key_fingerprint: string;
+  allow_downgrade: boolean; notify_on_reject: boolean; key_rotation_note: string;
+}
+export const useSalesUpdateTrustSettings = () =>
+  useQuery({ queryKey: [KEY, "update-trust-settings"],
+    queryFn: () => api.get<{ settings: SalesUpdateTrustSettings; version: number }>("/sales-readiness/update-trust/settings") });
+export function useSaveSalesUpdateTrustSettings() {
+  return useSalesMutation<{ settings: SalesUpdateTrustSettings; version: number },
+    { settings: SalesUpdateTrustSettings; reason: string; version?: number }>((body) =>
+    api.put("/sales-readiness/update-trust/settings", { body }));
+}

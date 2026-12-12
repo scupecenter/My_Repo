@@ -648,6 +648,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/sales-readiness/entitlements'],
   ['post', '/sales-readiness/entitlements/:kind'],
   ['get', '/sales-readiness/entitlements/module/:module'],
+  ['get', '/sales-readiness/update-trust/settings'],
+  ['put', '/sales-readiness/update-trust/settings'],
   ['get', '/settings/schedules'],
   ['put', '/settings/schedules'],
   ['post', '/settings/schedules/run-now'],

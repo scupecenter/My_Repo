@@ -769,7 +769,15 @@
     "ent_pkg_verified": "Verified",
     "ent_pkg_applied": "Applied",
     "ent_pkg_rejected": "Rejected",
-    "ent_save_package": "Record offline package"
+    "ent_save_package": "Record offline package",
+    "trust_title": "Signed-update trust",
+    "trust_note": "A package can be verified or applied only with a signature fingerprint and a signing key fingerprint, matching the trusted key when one is set, and only above the installed version unless downgrades are allowed. Recording a package is always allowed. Only fingerprints are stored.",
+    "trust_require_signed": "Require signed updates",
+    "trust_fingerprint": "Trusted signing-key fingerprint (SHA-256, empty = any key)",
+    "trust_allow_downgrade": "Allow downgrade to an older version",
+    "trust_notify_reject": "Notify admins when an update is rejected",
+    "trust_rotation_note": "Key rotation note",
+    "trust_save": "Save signed-update trust settings"
   },
   "toast": {
     "done": "Done",

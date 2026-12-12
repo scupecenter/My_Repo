@@ -8,6 +8,7 @@ import {
   auditExportVerifyResponseSchema,
   licenseResponseSchema,
   salesReadinessStatusSchema,
+  salesUpdateTrustSettingsSchema,
   slaResponseSchema,
   supportCaseSchema,
 } from "../src/sales-readiness/sales-readiness.schema";
@@ -323,5 +324,41 @@ describe("sales readiness (PMO bundle J-5)", () => {
       expect(dataReset).toContain(`| ${t} |`);
       expect(prisma).toContain(t);
     }
+  });
+
+  it("signed-update trust (9936) guards verified/applied packages and refuses downgrades by default", () => {
+    const sql = mig("9936_signed_update_trust");
+    expect(sql).toBe(mirror("9936_signed_update_trust"));
+    expect(sql).toContain("SELECT set_config('app.region_ids', '*', true);");
+    expect(sql).toContain("'sales.update_trust'");
+    expect(sql).toContain('{"require_signed_updates": true, "trusted_key_fingerprint": "", "allow_downgrade": false, "notify_on_reject": true, "key_rotation_note": ""}');
+    expect(sql).toContain("admin_set_sales_update_trust_settings(");
+    expect(sql).toContain("sales_update_trust_settings_state()");
+    expect(sql).toContain("settings_etag('sales.update_trust')");
+    expect(sql).toContain("sales_update_trust_settings_update");
+    expect(sql).toContain("sales_update_trust_guard(");
+    expect(sql).toContain("b_update_trust_guard");
+    expect(sql).toContain("sales_version_cmp(");
+    expect(sql).toContain("sales_update_rejected");
+    expect(sql).toContain("notify_emit(");
+    expect(sql).toContain("FORCE ROW LEVEL SECURITY");
+    expect(sql).toContain("OWNER TO pmis_definer");
+    expect(sql).toContain("log_audit_write(");
+    expect(sql).not.toMatch(/DROP TABLE|DROP DATABASE|TRUNCATE /i);
+    expect(openapi).toContain("0.15.9936");
+    expect(openapi).toContain("/sales-readiness/update-trust/settings");
+    expect(ctl).toContain(`@Get("update-trust/settings")`);
+    expect(ctl).toContain(`@Put("update-trust/settings")`);
+    expect(svc).toContain("admin_set_sales_update_trust_settings(");
+    const parsed = salesUpdateTrustSettingsSchema.safeParse({
+      require_signed_updates: true, trusted_key_fingerprint: "A".repeat(64),
+      allow_downgrade: false, notify_on_reject: true, key_rotation_note: "",
+    });
+    expect(parsed.success).toBe(true);
+    if (parsed.success) expect(parsed.data.trusted_key_fingerprint).toBe("a".repeat(64));
+    expect(salesUpdateTrustSettingsSchema.safeParse({
+      require_signed_updates: true, trusted_key_fingerprint: "not-a-fingerprint",
+      allow_downgrade: false, notify_on_reject: true, key_rotation_note: "",
+    }).success).toBe(false);
   });
 });

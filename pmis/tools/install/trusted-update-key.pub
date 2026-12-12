@@ -1,0 +1,13 @@
+# REPLACE AT RELEASE PACKAGING — placeholder, not a real key.
+#
+# Release packaging must replace this whole file with the vendor Ed25519
+# PUBLIC key (PEM, "-----BEGIN PUBLIC KEY-----") whose private half stays
+# offline with the vendor (see pmis/tools/vendor/generate-update-key.sh).
+#
+# While this placeholder (or no file) is in place, verify-update-package.sh
+# refuses every update when signed updates are required, which is the
+# default (SHAM_REQUIRE_SIGNED_UPDATES=1). That refusal is intentional:
+# an installation must never silently accept unsigned updates.
+#
+# Never put a private key in this file or anywhere on a client installation.
+REPLACE_WITH_VENDOR_ED25519_PUBLIC_KEY_PEM
