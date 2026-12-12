@@ -17,8 +17,8 @@
 --      with their weights (weights must add to 100), and the funding ceiling (null = no ceiling). The type is a
 --      setting only: no door, no list and no decision in this migration branches on it, so every feature and every
 --      setting is available under every type. CG-07: the type itself is read live from the pmo.type setting
---      (PMO-13, #3865, whose pmo_type_get() reads the same row) whenever that row exists, with the stored value
---      only as the fallback until then; a save that disagrees with the live type is refused, so the type has
+--      (PMO-13, #3865, whose pmo_type_get() reads the same row) whenever that row exists, with no stored copy in pmo.demand
+--      (the starting type is only a read-time default until then); a save that disagrees with the live type is refused, so the type has
 --      one home. The row is read directly, never through pmo_type_get(): a call to a function that does not
 --      exist yet fails at plan time even behind a to_regprocedure() guard, because AND does not short-circuit
 --      function resolution.
@@ -104,7 +104,7 @@ GRANT SELECT, INSERT, UPDATE ON pmo_funding_scenarios TO pmis_definer;
 -- The PMO demand settings (Settings; System Admin writes; view with admin.settings). Defaults: the type starts at
 -- controlling, five criteria whose weights add to 100, and no funding ceiling (null) until one is set.
 INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('pmo.demand', '{"pmo_type": "controlling", "scoring_criteria": [{"code": "strategic_fit", "label_en": "Strategic fit", "label_ar": "الملاءمة الاستراتيجية", "weight": 30}, {"code": "value", "label_en": "Value and benefit", "label_ar": "القيمة والمنفعة", "weight": 25}, {"code": "readiness", "label_en": "Readiness to deliver", "label_ar": "الجاهزية للتنفيذ", "weight": 20}, {"code": "risk", "label_en": "Risk (low risk scores high)", "label_ar": "المخاطر (المخاطر المنخفضة تحصل على درجة أعلى)", "weight": 15}, {"code": "cost_efficiency", "label_en": "Cost efficiency", "label_ar": "كفاءة التكلفة", "weight": 10}], "funding_ceiling": null, "version": 1}'::jsonb,
+VALUES ('pmo.demand', '{"scoring_criteria": [{"code": "strategic_fit", "label_en": "Strategic fit", "label_ar": "الملاءمة الاستراتيجية", "weight": 30}, {"code": "value", "label_en": "Value and benefit", "label_ar": "القيمة والمنفعة", "weight": 25}, {"code": "readiness", "label_en": "Readiness to deliver", "label_ar": "الجاهزية للتنفيذ", "weight": 20}, {"code": "risk", "label_en": "Risk (low risk scores high)", "label_ar": "المخاطر (المخاطر المنخفضة تحصل على درجة أعلى)", "weight": 15}, {"code": "cost_efficiency", "label_en": "Cost efficiency", "label_ar": "كفاءة التكلفة", "weight": 10}], "funding_ceiling": null, "version": 1}'::jsonb,
         'PMO-02 (migration 9612): demand intake, scoring and funding settings. System Admin writes. The PMO type is a setting only and gates nothing.', now())
 ON CONFLICT (key) DO NOTHING;
 
@@ -120,9 +120,10 @@ BEGIN
   -- CG-07: the PMO type is read live from the pmo.type setting (PMO-13, #3865) whenever that row exists;
   -- the stored pmo.demand value is only the fallback until #3865 lands.
   SELECT s.value #>> '{}' INTO live_type FROM public.settings s WHERE s.key = 'pmo.type';
-  IF live_type IN ('supportive', 'controlling', 'directive', 'strategic') THEN
-    v := jsonb_set(v, '{pmo_type}', to_jsonb(live_type));
-  END IF;
+  -- The type is never stored in pmo.demand: it is injected on read from the live pmo.type
+  -- setting, with the starting type as the read-time default until that row exists.
+  v := jsonb_set(v - 'pmo_type', '{pmo_type}',
+    to_jsonb(CASE WHEN live_type IN ('supportive', 'controlling', 'directive', 'strategic') THEN live_type ELSE 'controlling' END));
   RETURN v;
 END $$;
 
@@ -176,7 +177,7 @@ BEGIN
   v := coalesce((cur ->> 'version')::int, 1);
   IF p_version IS NOT NULL AND p_version <> v THEN PERFORM public.wf_err('precondition_failed'); END IF;
   before := cur;
-  nv := jsonb_build_object('pmo_type', p_json ->> 'pmo_type', 'scoring_criteria', crit, 'funding_ceiling', ceiling, 'version', v + 1);
+  nv := jsonb_build_object('scoring_criteria', crit, 'funding_ceiling', ceiling, 'version', v + 1);
   UPDATE public.settings SET value = nv, updated_by = a, updated_at = clock_timestamp() WHERE key = 'pmo.demand';
   PERFORM public.log_audit_write('pmo_settings_update', 'setting', 'pmo.demand', before, nv, btrim(p_reason));
   RETURN nv;
@@ -407,8 +408,7 @@ BEGIN
     decision_source = src, governance_decision_id = p_governance_decision_id,
     funding_amount = CASE WHEN p_decision = 'accept' THEN p_funding_amount ELSE NULL END,
     updated_at = clock_timestamp(), row_version = row_version + 1 WHERE id = p_id;
-  INSERT INTO public.notifications (user_id, channel, kind, title, body, link)
-  VALUES (d.requested_by, 'in_app', 'assignment_request', left('Demand ' || d.code || ' ' || ns, 200),
+  PERFORM public.notify_emit(ARRAY[d.requested_by], 'assignment_request', left('Demand ' || d.code || ' ' || ns, 200),
     left('Your demand "' || d.title || '" was ' || ns || E'.\n' || why, 2000), '/pmo-demands');
   PERFORM public.log_audit_write('pmo_demand_decided', 'pmo_demand', p_id::text,
     jsonb_build_object('status', d.status),
