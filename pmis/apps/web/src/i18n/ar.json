@@ -6623,7 +6623,18 @@
     "type_supportive": "داعم",
     "type_controlling": "ضابط",
     "type_directive": "موجّه",
-    "type_strategic": "استراتيجي"
+    "type_strategic": "استراتيجي",
+    "content_title": "مكتبة المحتوى",
+    "content_note": "موجّهات ذكاء اصطناعي وخطابات ومحاضر وتقارير جاهزة بمتغيرات، ودليل الأخطاء الشائعة. متوقفة افتراضيًا؛ وأثناء التوقف يجيب كل باب محتوى بغير موجود.",
+    "content_enabled": "مكتبة المحتوى مفعّلة",
+    "content_kinds": "الأنواع المعروضة",
+    "content_kind_prompt": "موجّهات الذكاء الاصطناعي",
+    "content_kind_letter": "الخطابات",
+    "content_kind_minutes": "المحاضر",
+    "content_kind_report": "التقارير",
+    "content_kind_mistake": "الأخطاء الشائعة",
+    "content_allow_custom": "يمكن للمسؤولين إضافة عناصرهم",
+    "content_notify_admins": "إشعار المسؤولين بتغييرات المحتوى"
   },
   "regions": {
     "sites_count_one": "{{count}} موقع",

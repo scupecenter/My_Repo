@@ -43,3 +43,39 @@ export function useApplyPmoRegisterTemplate(registerKey: string) {
     },
   });
 }
+
+/** Content library (migration 9928): AI prompts, letters, minutes, reports and common mistakes.
+ *  Settings `content.library`, off by default; edited in Settings > Registers > PMO register templates. */
+export type ContentLibraryKind = 'prompt' | 'letter' | 'minutes' | 'report' | 'mistake';
+export const CONTENT_LIBRARY_KINDS: readonly ContentLibraryKind[] = ['prompt', 'letter', 'minutes', 'report', 'mistake'];
+
+export interface ContentLibrarySettings {
+  enabled: boolean;
+  kinds: ContentLibraryKind[];
+  allow_custom: boolean;
+  notify_admins: boolean;
+}
+
+export const CONTENT_LIBRARY_SEED: ContentLibrarySettings = {
+  enabled: false, kinds: [...CONTENT_LIBRARY_KINDS], allow_custom: true, notify_admins: true,
+};
+
+export interface ContentLibrarySettingsState {
+  settings: ContentLibrarySettings;
+  version: number;
+  updated_at?: string | null;
+}
+
+export const useContentLibrarySettings = () =>
+  useQuery({
+    queryKey: ['content-library', 'settings'], retry: false, staleTime: 15_000,
+    queryFn: () => api.get<ContentLibrarySettingsState>('/pmo-register-templates/content/settings'),
+  });
+
+export function useSaveContentLibrarySettings() {
+  const qc = useQueryClient();
+  return useMutation<ContentLibrarySettingsState, ApiError, { settings: ContentLibrarySettings; reason: string; version: number }>({
+    mutationFn: (body) => api.put('/pmo-register-templates/content/settings', { body }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['content-library'] }); },
+  });
+}

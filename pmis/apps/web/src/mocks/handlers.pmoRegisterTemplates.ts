@@ -4,7 +4,9 @@
 // normal create path. The state is per mock database.
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { PmoRegisterTemplate, PmoRegisterTemplateList } from '@/api/pmoRegisterTemplates';
+import {
+  CONTENT_LIBRARY_SEED, type ContentLibrarySettings, type PmoRegisterTemplate, type PmoRegisterTemplateList,
+} from '@/api/pmoRegisterTemplates';
 import { visibleData } from '@/lib/registerForms';
 import { db, save, viewer, type Db } from './db';
 import { guard, problem } from './handlers';
@@ -54,7 +56,67 @@ const ifMatch = (req: Request, version: number) => {
   return Number(h.replace(/"/g, '')) === version ? null : problem(412, 'precondition_failed', 'The template changed; reload and retry');
 };
 
+type ContentItem = { id: string; kind: string; code: string; title_en: string; title_ar: string | null; category: string | null; body_en: string; body_ar: string | null; is_system: boolean; status: string; version: number };
+type ContentState = { settings: ContentLibrarySettings; version: number; items: ContentItem[] };
+const contentStates = new WeakMap<Db, ContentState>();
+const contentState = (): ContentState => {
+  const d = db(); let s = contentStates.get(d);
+  if (!s) { s = { settings: { ...CONTENT_LIBRARY_SEED, kinds: [...CONTENT_LIBRARY_SEED.kinds] }, version: 0, items: [] }; contentStates.set(d, s); }
+  return s;
+};
+
 export const pmoRegisterTemplateHandlers = [
+  // Content library (0.15.9928): off by default; while off its record doors answer not found.
+  http.get(`${B}/pmo-register-templates/content/settings`, () => {
+    const g = guard(); if (g) return g;
+    const s = contentState();
+    return HttpResponse.json({ settings: s.settings, version: s.version, updated_at: null });
+  }),
+  http.put(`${B}/pmo-register-templates/content/settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return forbidden();
+    const b = (await request.json()) as { settings?: Record<string, unknown>; reason?: string; version?: number | null };
+    if (!b.settings || typeof b.settings.enabled !== 'boolean'
+      || Object.keys(b.settings).some((k) => !['enabled', 'kinds', 'allow_custom', 'notify_admins'].includes(k))) return bad('/settings');
+    if (!reasonOk(b)) return invalid('/reason', 'required');
+    const s = contentState();
+    if (b.version != null && b.version !== s.version) return problem(412, 'precondition_failed', 'The settings changed; reload and retry');
+    s.settings = { ...CONTENT_LIBRARY_SEED, ...(b.settings as Partial<ContentLibrarySettings>) };
+    s.version += 1;
+    return HttpResponse.json({ settings: s.settings, version: s.version, updated_at: null });
+  }),
+  http.get(`${B}/pmo-register-templates/content`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const s = contentState();
+    if (!s.settings.enabled) return problem(404, 'not_found', 'Not found');
+    const url = new URL(request.url);
+    const kind = url.searchParams.get('kind'), q = (url.searchParams.get('q') ?? '').toLowerCase();
+    const items = s.items.filter((x) => x.status === 'active' && (!kind || x.kind === kind)
+      && (!q || x.title_en.toLowerCase().includes(q) || (x.title_ar ?? '').includes(q) || x.code.includes(q)));
+    return HttpResponse.json({ settings: s.settings, items });
+  }),
+  http.post(`${B}/pmo-register-templates/content`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const s = contentState();
+    if (!s.settings.enabled) return problem(404, 'not_found', 'Not found');
+    if (!isAdmin()) return forbidden();
+    const b = (await request.json()) as { record?: Record<string, unknown>; reason?: string };
+    const r = b.record ?? {};
+    if (!r.kind || !r.code || !r.title_en || !r.body_en) return bad('/record');
+    if (!reasonOk(b)) return invalid('/reason', 'required');
+    const at = s.items.findIndex((x) => x.code === r.code);
+    if (at < 0 && !s.settings.allow_custom) return invalid('/code', 'invalid');
+    const version = at >= 0 ? s.items[at]!.version + 1 : 1;
+    const item = {
+      id: `99280000-0000-4000-8000-${String(s.items.length + 1).padStart(12, '0')}`,
+      kind: String(r.kind), code: String(r.code), title_en: String(r.title_en),
+      title_ar: (r.title_ar as string) ?? null, category: (r.category as string) ?? null,
+      body_en: String(r.body_en), body_ar: (r.body_ar as string) ?? null,
+      is_system: false, status: String(r.status ?? 'active'), version,
+    };
+    if (at >= 0) s.items[at] = { ...s.items[at]!, ...item, id: s.items[at]!.id }; else s.items.push(item);
+    return HttpResponse.json({ id: item.id, version });
+  }),
   http.get(`${B}/pmo-register-templates`, ({ request }) => {
     const g = guard(); if (g) return g;
     const key = new URL(request.url).searchParams.get('register_key') ?? '';

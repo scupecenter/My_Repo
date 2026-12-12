@@ -6579,7 +6579,18 @@
     "type_supportive": "Supportive",
     "type_controlling": "Controlling",
     "type_directive": "Directive",
-    "type_strategic": "Strategic"
+    "type_strategic": "Strategic",
+    "content_title": "Content library",
+    "content_note": "Ready AI prompts, letters, minutes and reports with variables, and the common-mistakes guide. Off by default; while off, every content door answers not found.",
+    "content_enabled": "Content library enabled",
+    "content_kinds": "Kinds shown",
+    "content_kind_prompt": "AI prompts",
+    "content_kind_letter": "Letters",
+    "content_kind_minutes": "Minutes",
+    "content_kind_report": "Reports",
+    "content_kind_mistake": "Common mistakes",
+    "content_allow_custom": "Admins may add their own items",
+    "content_notify_admins": "Notify admins of content changes"
   },
   "regions": {
     "sites_count_one": "{{count}} site",

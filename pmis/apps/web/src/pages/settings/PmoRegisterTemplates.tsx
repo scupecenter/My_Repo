@@ -1,6 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { usePmoRegisterTemplateOps, usePmoRegisterTemplates, type PmoRegisterTemplate } from '@/api/pmoRegisterTemplates';
+import {
+  CONTENT_LIBRARY_KINDS, CONTENT_LIBRARY_SEED, useContentLibrarySettings, usePmoRegisterTemplateOps,
+  usePmoRegisterTemplates, useSaveContentLibrarySettings,
+  type ContentLibraryKind, type ContentLibrarySettings, type PmoRegisterTemplate,
+} from '@/api/pmoRegisterTemplates';
 import { useRegisterColumns } from '@/api/registerColumns';
 import { useRegisterDefs } from '@/api/registers';
 import type { RegisterColumn } from '@/api/types';
@@ -75,6 +79,7 @@ export function PmoRegisterTemplates() {
         </table>
       )}
       {edit && def && <TemplateForm key={edit.tpl?.id ?? `new-${key}`} tpl={edit.tpl} registerKey={key} recordTypes={def.record_types ?? []} fields={fields} onClose={() => setEdit(null)} />}
+      <ContentLibrarySettingsSection />
       {confirm && (
         <FormDialog open testid="pmo-template-confirm" title={t(confirm.action === 'default' ? 'pmoTemplates.set_default_title' : 'pmoTemplates.archive_title', { name: confirm.tpl.name_en })}
           onClose={() => setConfirm(null)}
@@ -186,6 +191,58 @@ function TemplateForm({ tpl, registerKey, recordTypes, fields, onClose }: { tpl:
         <button type="button" className="btn btn-accent" data-testid="pmo-template-form-save" disabled={!ready || ops.save.isPending || ops.update.isPending} onClick={() => void save()}>{t('common.save')}</button>
         <button type="button" className="btn" onClick={onClose}>{t('common.cancel')}</button>
       </div>
+    </section>
+  );
+}
+
+/**
+ * Content library (migration 9928): ready AI prompts, letters, minutes and reports, and the common-mistakes
+ * guide. Off by default; the admin only chooses which kinds are on, activates and adds data.
+ */
+function ContentLibrarySettingsSection() {
+  const { t } = useTranslation();
+  const toast = useToast();
+  const q = useContentLibrarySettings(), save = useSaveContentLibrarySettings();
+  const [f, setF] = useState<ContentLibrarySettings | null>(null);
+  const [open, setOpen] = useState(false);
+  if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="content-library-error">{errText(q.error, t)}</p>;
+  if (!q.data) return <QueryFallback queries={[q]} />;
+  const v = f ?? { ...CONTENT_LIBRARY_SEED, ...q.data.settings };
+  const flipKind = (kind: ContentLibraryKind) =>
+    setF({ ...v, kinds: v.kinds.includes(kind) ? v.kinds.filter((k) => k !== kind) : [...v.kinds, kind] });
+  return (
+    <section className="card space-y-3 p-4" data-testid="content-library-settings">
+      <div><h2 className="font-bold">{t('pmoTemplates.content_title')}</h2><p className="text-sm text-mute">{t('pmoTemplates.content_note')}</p></div>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="content-library-enabled" checked={v.enabled}
+          onChange={(e) => setF({ ...v, enabled: e.target.checked })} />{t('pmoTemplates.content_enabled')}</label>
+      <fieldset className="rounded border border-line p-3">
+        <legend className="px-1 text-sm font-semibold">{t('pmoTemplates.content_kinds')}</legend>
+        <div className="flex flex-wrap gap-x-4 gap-y-1 text-sm">
+          {CONTENT_LIBRARY_KINDS.map((kind) => (
+            <label key={kind} className="flex items-center gap-1">
+              <input type="checkbox" data-testid={`content-library-kind-${kind}`} checked={v.kinds.includes(kind)} onChange={() => flipKind(kind)} />
+              {t(`pmoTemplates.content_kind_${kind}`)}
+            </label>
+          ))}
+        </div>
+      </fieldset>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="content-library-allow-custom" checked={v.allow_custom}
+          onChange={(e) => setF({ ...v, allow_custom: e.target.checked })} />{t('pmoTemplates.content_allow_custom')}</label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" data-testid="content-library-notify-admins" checked={v.notify_admins}
+          onChange={(e) => setF({ ...v, notify_admins: e.target.checked })} />{t('pmoTemplates.content_notify_admins')}</label>
+      <div className="flex gap-2">
+        <button type="button" className="btn btn-accent" data-testid="content-library-save" disabled={!f || v.kinds.length === 0}
+          onClick={() => setOpen(true)}>{t('common.save')}</button>
+        <button type="button" className="btn" data-testid="content-library-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+      </div>
+      {open && (
+        <FormDialog open onClose={() => setOpen(false)} testid="content-library-dialog" title={t('pmoTemplates.content_title')} busy={save.isPending}
+          error={save.isError ? errText(save.error, t) : null}
+          onSubmit={(reason) => save.mutate({ settings: v, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+      )}
     </section>
   );
 }

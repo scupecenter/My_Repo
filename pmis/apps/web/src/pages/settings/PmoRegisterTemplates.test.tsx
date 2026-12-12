@@ -42,3 +42,22 @@ describe('pmo register templates admin', () => {
     expect(within(row).queryByTestId('pmo-template-default-c38a0000-0000-4000-8000-000000000001')).not.toBeInTheDocument();
   });
 });
+
+describe('content library settings', () => {
+  it('starts off with every kind shown and can be activated', async () => {
+    await signIn('pm');
+    const u = userEvent.setup();
+    page();
+    const enabled = await screen.findByTestId('content-library-enabled');
+    expect(enabled).not.toBeChecked();
+    expect(screen.getByTestId('content-library-kind-prompt')).toBeChecked();
+    expect(screen.getByTestId('content-library-kind-mistake')).toBeChecked();
+    expect(screen.getByTestId('content-library-save')).toBeDisabled();
+    await u.click(enabled);
+    await u.click(screen.getByTestId('content-library-save'));
+    await u.type(await screen.findByTestId('content-library-dialog-reason'), 'activate the content library');
+    await u.click(screen.getByTestId('content-library-dialog-submit'));
+    await waitFor(() => expect(screen.getByTestId('content-library-enabled')).toBeChecked());
+    await waitFor(() => expect(screen.getByTestId('content-library-save')).toBeDisabled());
+  });
+});

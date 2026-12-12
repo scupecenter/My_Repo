@@ -1230,6 +1230,11 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/datasets/:x'],
   ['get', '/settings/bi-feed'],
   ['put', '/settings/bi-feed'],
+  // Content library (migration 9928): settings, search and the save door.
+  ['get', '/pmo-register-templates/content/settings'],
+  ['put', '/pmo-register-templates/content/settings'],
+  ['get', '/pmo-register-templates/content'],
+  ['post', '/pmo-register-templates/content'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */
