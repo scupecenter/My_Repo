@@ -116,4 +116,6 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/weather': { en: 'The weather forecast per site on the site map and the Daily Plan: on or off, the free source, forecast days, refresh interval and the rain, wind and heat limits.', ar: 'توقعات الطقس لكل موقع على خريطة المواقع وفي الخطة اليومية: التشغيل أو الإيقاف والمصدر المجاني وأيام التوقع وفترة التحديث وحدود المطر والرياح والحرارة.', to: '/dashboard' },
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
+  'client-setup/branding': { en: 'The client fingerprint at installation: client name, logo and colours on the sign-in page, in the app, in reports and in emails.', ar: 'بصمة العميل عند التركيب: اسم العميل وشعاره وألوانه في صفحة الدخول وفي التطبيق وفي التقارير وفي الإيميلات.' },
+  'client-setup/trial': { en: 'The trial period: duration, demo data, the banner the trial client sees, and what happens at expiry.', ar: 'الفترة التجريبية: المدة والبيانات التجريبية والشريط الذي يراه العميل التجريبي وما يحدث عند الانتهاء.' },
 };

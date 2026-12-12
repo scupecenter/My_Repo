@@ -13,7 +13,7 @@ import { useProductNameText } from '@/lib/useProductName';
  */
 export function PrintSheet({ title, filters, orientation = 'portrait', children, testId = 'print-sheet' }: { title: string; filters?: string[]; orientation?: 'portrait' | 'landscape'; children: ReactNode; testId?: string }) {
   const { t, i18n } = useTranslation();
-  const product = useProductNameText();
+  const product = useProductNameText('reports');
   const me = useMe(true).data?.user;
   const when = new Date().toLocaleString(i18n.language === 'ar' ? 'ar' : 'en-GB');
   return (

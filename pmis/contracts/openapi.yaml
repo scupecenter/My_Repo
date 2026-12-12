@@ -6,6 +6,7 @@ info:
   description: |
     - 0.15.10870 (2026-12-12): Client Setup migration/import and commercial checklist (migration 10870, mirror `db/sql/10870_client_setup_onboarding.sql`; spec `docs/specs/client-setup-onboarding.md`). Additive, off by default. Settings gains one clearly labeled first tab, Client Setup (إعداد العميل, tab key `client-setup`), holding every client-installation topic; this change adds its Migration/import and Commercial checklist sections (branding and trial join the same tab). Migration/import (`client.migration_import`): `GET`/`PUT /settings/client-setup/migration-import`, `GET .../entities`, `POST .../runs` stages a CSV/TSV/JSON/XLSX file with field mapping and previews create/update/skip/error per row without writing target rows, `POST .../runs/{id}/apply` applies per row in its own savepoint, `GET .../runs/{id}/report.csv` reports what imported and what failed and why, `POST .../runs/{id}/undo` deactivates created rows and restores updated ones. Entities: sites, users (pending, no credential), companies, document types. Commercial checklist (`client.commercial_checklist`): seeded sale-to-operation steps with status, owner, due date, evidence and live verification from system state; custom steps and a reset that never deletes progress. New tables `client_import_runs`, `client_import_rows`, `commercial_checklist_items` (RLS, definer doors only). No new permission key or role.
     - 0.15.10900 (2026-12-12): engine unification G (migration 10900, mirror `db/sql/10900_engine_unification_g.sql`): one import runner with profiles and a staging contract (paste and inbox alignment included), one export door with a kind registry (`POST /exports`, `GET /exports`, `GET /exports/kinds`, `GET /exports/{id}/download`; the disable_export lock on start and download; print/PDF kinds render through PdfService in their handler), and one template/form engine (registry, placeholder grammar, renderer, sanitizer, field-definition model) with registry reads, a render preview and the guarded `engines` settings (`GET/PUT /engines/settings`, reason, If-Match, audit). Additive: every per-feature import, export and form route keeps its own rights, audit and behaviour; carrier kinds register in the registry instead of building their own service.
+    - 0.15.10860 (2026-12-12): Client Setup, client branding (white-label) and the trial period (migration 10860, mirror `db/sql/10860_client_setup.sql`). Additive, both off by default; nothing activates by itself. Settings > Client Setup is the one tab for everything client-related at installation (branding and trial sections here; migration/import and the commercial checklist join the same tab). Settings keys `client.branding` and `client.trial`. `GET /settings/client-setup`, `PUT /settings/client-setup/branding` (`admin_set_client_branding`) and `PUT /settings/client-setup/trial` (`admin_set_client_trial`): System Admin or an all-regions delegate of `settings` edit, reason, step-up and If-Match, audited. `GET /settings/client-setup/trial/status` is the light read behind the trial banner. `GET /ui/public/client-branding` (public, no session, rate limited) serves the client fingerprint for the sign-in page only while branding is on.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
@@ -9292,6 +9293,107 @@ paths:
                 properties:
                   items: { type: array, items: { $ref: '#/components/schemas/Setting' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /settings/client-setup:
+    get:
+      tags: [settings]
+      operationId: getClientSetup
+      summary: Client Setup state (client branding and trial period)
+      description: '0.15.10860. Settings keys `client.branding` and `client.trial`, both off by default.'
+      x-db-path: client_setup_state
+      responses:
+        '200':
+          description: The Client Setup state.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /settings/client-setup/branding:
+    put:
+      tags: [settings]
+      operationId: setClientBranding
+      summary: Change client branding (white-label; reason, step-up, If-Match, audited)
+      description: '0.15.10860. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Off by default; the display layer only.'
+      x-db-path: admin_set_client_branding
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientBrandingInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/trial:
+    put:
+      tags: [settings]
+      operationId: setClientTrial
+      summary: Change the trial period settings (reason, step-up, If-Match, audited)
+      description: '0.15.10860. System Admin or an all-regions delegate of `settings` edit (403 `action_forbidden` otherwise). Off by default; duration, demo data, banner, warning days, expiry behaviour and visibility are settings only.'
+      x-db-path: admin_set_client_trial
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ClientTrialInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientSetup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/client-setup/trial/status:
+    get:
+      tags: [settings]
+      operationId: getClientTrialStatus
+      summary: Trial status (the light read behind the trial banner)
+      description: '0.15.10860.'
+      x-db-path: client_trial_status
+      responses:
+        '200':
+          description: The trial status.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientTrial'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /ui/public/client-branding:
+    get:
+      tags: [settings]
+      operationId: getPublicClientBranding
+      summary: Public client branding for the sign-in page (no session)
+      description: '0.15.10860. Rate limited per address; the client fingerprint only while branding is on and shown on login.'
+      x-db-path: client_branding_public
+      security: []
+      responses:
+        '200':
+          description: The public branding.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ClientBrandingPublic'}
+        '429': {$ref: '#/components/responses/TooManyRequests'}
   /settings/imports/merge:
     get:
       tags: [settings]
@@ -39061,6 +39163,105 @@ components:
               id: { type: string, format: uuid }
               value: { type: string }
               reason: { type: string, enum: [no_candidate, target_not_found, target_ambiguous] }
+    ClientBranding:
+      type: object
+      required: [enabled, client_name, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, logo, updated_at, updated_by, version]
+      properties:
+        enabled: {type: boolean}
+        client_name: {type: string, maxLength: 60}
+        short_name: {type: string, maxLength: 24}
+        primary_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        accent_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        show_on_login: {type: boolean}
+        show_in_app: {type: boolean}
+        show_in_reports: {type: boolean}
+        show_in_emails: {type: boolean}
+        footer_text: {type: string, maxLength: 200}
+        support_email: {type: string, maxLength: 120}
+        website: {type: string, maxLength: 200}
+        logo: {type: ['object', 'null'], additionalProperties: true}
+        updated_at: {type: ['string', 'null'], format: date-time}
+        updated_by: {type: ['object', 'null'], additionalProperties: true}
+        version: {type: integer}
+    ClientBrandingInput:
+      type: object
+      required: [enabled, client_name, short_name, primary_color, accent_color, show_on_login, show_in_app, show_in_reports, show_in_emails, footer_text, support_email, website, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        client_name: {type: string, maxLength: 60}
+        short_name: {type: string, maxLength: 24}
+        primary_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        accent_color: {type: string, pattern: '^(#[0-9a-fA-F]{6})?$'}
+        show_on_login: {type: boolean}
+        show_in_app: {type: boolean}
+        show_in_reports: {type: boolean}
+        show_in_emails: {type: boolean}
+        footer_text: {type: string, maxLength: 200}
+        support_email: {type: string, maxLength: 120}
+        website: {type: string, maxLength: 200}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ClientTrial:
+      type: object
+      required: [enabled, duration_days, started_at, ends_at, days_remaining, status, demo_data, demo_seeded_at, show_banner, banner_text, warn_days, expiry_behaviour, visible_to, updated_at, updated_by, version]
+      properties:
+        enabled: {type: boolean}
+        duration_days: {type: integer, minimum: 1, maximum: 365}
+        started_at: {type: ['string', 'null'], format: date-time}
+        ends_at: {type: ['string', 'null'], format: date-time}
+        days_remaining: {type: ['integer', 'null']}
+        status: {type: string, enum: [disabled, not_started, active, expiring, expired]}
+        demo_data: {type: string, enum: [none, sample, full]}
+        demo_seeded_at: {type: ['string', 'null'], format: date-time}
+        show_banner: {type: boolean}
+        banner_text: {type: string, maxLength: 200}
+        warn_days: {type: integer, minimum: 0, maximum: 90}
+        expiry_behaviour: {type: string, enum: [notify_only, read_only, block_signin]}
+        visible_to: {type: string, enum: [all, admins]}
+        updated_at: {type: ['string', 'null'], format: date-time}
+        updated_by: {type: ['object', 'null'], additionalProperties: true}
+        version: {type: integer}
+    ClientTrialInput:
+      type: object
+      required: [enabled, duration_days, started_at, demo_data, demo_seeded_at, show_banner, banner_text, warn_days, expiry_behaviour, visible_to, reason]
+      additionalProperties: false
+      properties:
+        enabled: {type: boolean}
+        duration_days: {type: integer, minimum: 1, maximum: 365}
+        started_at: {type: ['string', 'null'], format: date-time}
+        demo_data: {type: string, enum: [none, sample, full]}
+        demo_seeded_at: {type: ['string', 'null'], format: date-time}
+        show_banner: {type: boolean}
+        banner_text: {type: string, maxLength: 200}
+        warn_days: {type: integer, minimum: 0, maximum: 90}
+        expiry_behaviour: {type: string, enum: [notify_only, read_only, block_signin]}
+        visible_to: {type: string, enum: [all, admins]}
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    ClientSetup:
+      type: object
+      required: [branding, trial, can_edit]
+      properties:
+        branding: {$ref: '#/components/schemas/ClientBranding'}
+        trial: {$ref: '#/components/schemas/ClientTrial'}
+        can_edit: {type: boolean}
+    ClientBrandingPublic:
+      type: object
+      required: [enabled, version]
+      properties:
+        enabled: {type: boolean}
+        client_name: {type: string}
+        short_name: {type: string}
+        primary_color: {type: string}
+        accent_color: {type: string}
+        show_on_login: {type: boolean}
+        show_in_app: {type: boolean}
+        show_in_reports: {type: boolean}
+        show_in_emails: {type: boolean}
+        footer_text: {type: string}
+        support_email: {type: string}
+        website: {type: string}
+        logo: {type: ['object', 'null'], additionalProperties: true}
+        version: {type: integer}
     ImportsMerge:
       type: object
       description: '0.15.935. The setting `imports.merge`.'

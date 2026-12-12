@@ -71,6 +71,7 @@ import { SiteMasterColumns } from './SiteMasterColumns';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
 import { Identity } from './Identity';
+import { ClientBrandingSettings, ClientTrialSettings } from './ClientSetup';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
 import { EmailInSettingsPage } from './EmailIn';
@@ -141,8 +142,8 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 
 /** The tabs of Administration > Settings (F19, and the dashboard tab of F20). Tabs with sections show a sub-navigation inside the tab. */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
-  // Client Setup comes first, so setting up a new client is easy to find; one tab, four sections in order: branding, trial (Client Setup branding/trial carrier), then import and checklist here; settings keys are unified under client.* (client.branding, client.trial, client.migration_import, client.commercial_checklist)
-  { key: 'client-setup', sections: [{ key: 'import', adminOnly: true }, { key: 'checklist', adminOnly: true }] },
+  // Client Setup (migrations 10860/10870): everything client-related at installation in one place, first and never advanced-hidden; one tab, four sections in order: branding, trial, import, checklist; settings keys are unified under client.* (client.branding, client.trial, client.migration_import, client.commercial_checklist).
+  { key: 'client-setup', sections: [{ key: 'branding', adminOnly: true }, { key: 'trial', adminOnly: true }, { key: 'import', adminOnly: true }, { key: 'checklist', adminOnly: true }] },
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
   { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }] },
@@ -337,7 +338,9 @@ export function SettingsRoutes() {
         <Route path="all" element={<SettingsIndex />} />
         <Route path="access" element={<AccessHub />} />
         <Route path="client-setup" element={<TabFrame tab="client-setup" />}>
-          <Route index element={<Navigate to="import" replace />} />
+          <Route index element={<Navigate to="branding" replace />} />
+          <Route path="branding" element={<ClientBrandingSettings />} />
+          <Route path="trial" element={<ClientTrialSettings />} />
           <Route path="import" element={<ClientSetupMigrationImport />} />
           <Route path="checklist" element={<ClientSetupChecklist />} />
         </Route>
