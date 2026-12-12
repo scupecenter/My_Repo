@@ -220,6 +220,25 @@ describe('contractor links (migration 1082)', () => {
   });
 });
 
+describe('permits contractor link (migration 1223)', () => {
+  it('declares the Permits & HSE contractor link, not same-site, no check yet, and runs again without error', async () => {
+    const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1223_permits_contractor_link.sql'), 'utf8');
+    await db.query('BEGIN');
+    await db.query(sql);
+    await db.query(sql);
+    const links = await db.query(
+      `SELECT register_key || '.' || field_code AS k, target_register, target_record_type, same_site, enforce FROM register_links
+        WHERE (register_key, field_code) IN (('permits_hse', 'contractor_id'))`);
+    expect(links.rows).toEqual([
+      { k: 'permits_hse.contractor_id', target_register: 'contractors', target_record_type: 'company', same_site: false, enforce: false },
+    ]);
+    const fields = await db.query(
+      `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('permits_hse', 'contractor_id')) AND required = false AND derived = false`);
+    expect(fields.rows[0].c).toBe(1);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('remaining register links (migration 0888, L10)', () => {
   it('declares the as-built and meeting links with optional fields, no check yet, and the migration runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '888_remaining_register_links.sql'), 'utf8');
