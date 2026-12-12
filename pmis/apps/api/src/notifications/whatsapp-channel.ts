@@ -139,7 +139,7 @@ export function validateWhatsappChannelSettings(input: unknown): string[] {
   if (bad) errs.push(bad);
   if (isRecord(cfg.templates)) {
     for (const k of Object.keys(cfg.templates)) {
-      if (k !== "default" && !WHATSAPP_TEMPLATE_EVENTS.includes(k)) errs.push(`/templates/${k}: default or a notification kind.`);
+      if (k !== "default" && k !== "approved_template_name" && k !== "approved_template_language" && !WHATSAPP_TEMPLATE_EVENTS.includes(k)) errs.push(`/templates/${k}: default or a notification kind.`);
     }
   } else if (typeof cfg.templates !== "undefined") {
     errs.push("/templates: an object of texts.");

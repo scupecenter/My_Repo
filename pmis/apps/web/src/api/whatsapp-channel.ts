@@ -171,6 +171,7 @@ export function previewWhatsappTemplate(tpl: string, event = "task_assigned"): s
 /** The first template problem of a save, or null (mirrors the settings door: 1 to 500 characters; only {title}, {event}, {link} and {at}). */
 export function whatsappTemplateProblem(templates: Record<string, string>): string | null {
   for (const [k, v] of Object.entries(templates)) {
+    if (k === "approved_template_name" || k === "approved_template_language") continue;
     if (v.length < 1 || v.length > 500) return `template_${k}_length`;
     if (v.replace(/\{(title|event|link|at)\}/g, "").includes("{") || v.replace(/\{(title|event|link|at)\}/g, "").includes("}"))
       return `template_${k}_placeholders`;

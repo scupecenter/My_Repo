@@ -50,6 +50,8 @@ export function WhatsappChannelSettings() {
   const [tplDefault, setTplDefault] = useState("");
   const [tplKinds, setTplKinds] = useState<Record<string, string>>({});
   const [addKind, setAddKind] = useState("");
+  const [tplName, setTplName] = useState("");
+  const [tplLang, setTplLang] = useState("");
   const [target, setTarget] = useState("");
   const row: WhatsappChannelRow | null = q.data?.row ?? null;
   const openEdit = (c: WhatsappChannelRow) => {
@@ -61,7 +63,9 @@ export function WhatsappChannelSettings() {
     setAttempts(String(c.max_attempts));
     setBackoff(c.backoff_minutes.join(", "));
     setTplDefault(c.templates.default ?? "");
-    setTplKinds(Object.fromEntries(Object.entries(c.templates).filter(([k]) => k !== "default")));
+    setTplKinds(Object.fromEntries(Object.entries(c.templates).filter(([k]) => k !== "default" && k !== "approved_template_name" && k !== "approved_template_language")));
+    setTplName(c.templates.approved_template_name ?? "");
+    setTplLang(c.templates.approved_template_language ?? "");
     setAddKind("");
     setDlg({ t: "edit" });
   };
@@ -73,9 +77,13 @@ export function WhatsappChannelSettings() {
   const needKey = !!row && enabled && !keyAfter;
   const needSender = !!row && enabled && !sender.trim();
   const senderBad = !!row && sender.trim() !== "" && !/^[0-9]{5,30}$/.test(sender.trim());
+  const tplPairBad = !!tplName.trim() !== !!tplLang.trim()
+    || (tplName.trim() !== "" && !/^[a-z0-9_]{1,512}$/.test(tplName.trim()))
+    || (tplLang.trim() !== "" && !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(tplLang.trim()));
   const templates = (): Record<string, string> => ({
     ...(tplDefault.trim() ? { default: tplDefault } : {}),
     ...Object.fromEntries(Object.entries(tplKinds).filter(([, v]) => v.trim())),
+    ...(tplName.trim() && tplLang.trim() ? { approved_template_name: tplName.trim(), approved_template_language: tplLang.trim() } : {}),
   });
   const tplProblem = whatsappTemplateProblem(templates());
   const dead = (dq.data ?? []).filter((d) => d.status === "dead");
@@ -135,7 +143,7 @@ export function WhatsappChannelSettings() {
           testid="whatsapp-channel-dialog"
           title={t("whatsapp.dialog")}
           busy={save.isPending}
-          disabled={bad || needKey || needSender || senderBad || !!tplProblem}
+          disabled={bad || needKey || needSender || senderBad || !!tplProblem || tplPairBad}
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) =>
             save.mutate(
@@ -203,6 +211,17 @@ export function WhatsappChannelSettings() {
                 <input className="input mt-1 w-full" dir="ltr" data-testid="whatsapp-channel-backoff" value={backoff} onChange={(e) => setBackoff(e.target.value)} />
               </label>
             </div>
+            <fieldset className="space-y-2" data-testid="whatsapp-approved-template">
+              <legend className="text-sm font-semibold">{t("whatsapp.approved_template_title")}</legend>
+              <p className="text-xs text-mute">{t("whatsapp.approved_template_note")}</p>
+              <label className="block text-sm">{t("whatsapp.approved_template_name")}
+                <input className="input mt-1 w-full" dir="ltr" data-testid="whatsapp-approved-template-name" value={tplName} maxLength={512} onChange={(e) => setTplName(e.target.value)} />
+              </label>
+              <label className="block text-sm">{t("whatsapp.approved_template_language")}
+                <input className="input mt-1 w-full" dir="ltr" data-testid="whatsapp-approved-template-language" value={tplLang} maxLength={10} placeholder="en" onChange={(e) => setTplLang(e.target.value)} />
+              </label>
+              {tplPairBad && <p className="text-xs text-danger" data-testid="whatsapp-approved-template-error">{t("whatsapp.approved_template_error")}</p>}
+            </fieldset>
             <fieldset className="space-y-2">
               <legend className="text-sm font-semibold">{t("whatsapp.templates")}</legend>
               <p className="text-xs text-mute">{t("whatsapp.template_hint", { limit: 1000 })}</p>

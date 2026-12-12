@@ -7382,7 +7382,12 @@
     "dead_none": "لا رسائل فاشلة.",
     "inactive_note": "القناة متوقفة وبلا مفتاح: لا يُرسَل شيء ولا خطأ. أدخل الإعدادات وفعّل القناة لتعمل فورًا.",
     "template_too_long": "النص أطول من 500 حرف.",
-    "template_placeholders": "لا يجوز استعمال إلا {title} و{event} و{link} و{at}."
+    "template_placeholders": "لا يجوز استعمال إلا {title} و{event} و{link} و{at}.",
+    "approved_template_title": "القالب المعتمد (خارج نافذة 24 ساعة)",
+    "approved_template_note": "رسالة تبدأها المنظمة خارج نافذة 24 ساعة تحتاج قالبًا معتمدًا. أدخل اسمه ولغته؛ تركهما فارغين يرسل نصًا عاديًا.",
+    "approved_template_name": "اسم القالب المعتمد",
+    "approved_template_language": "لغة القالب",
+    "approved_template_error": "أدخل اسم القالب (أحرف صغيرة وأرقام وشرطة سفلية) واللغة معًا، مثل en أو ar أو en_US."
   },
   "curveSource": {
     "title": "مصدر منحنى التقدم",

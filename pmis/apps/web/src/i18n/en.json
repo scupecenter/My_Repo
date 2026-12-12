@@ -7338,7 +7338,12 @@
     "dead_none": "No failed deliveries.",
     "inactive_note": "The channel is off with no key: nothing is sent and no error. Enter the settings and turn the channel on and it works at once.",
     "template_too_long": "The text is longer than 500 characters.",
-    "template_placeholders": "Only {title}, {event}, {link} and {at} may be used."
+    "template_placeholders": "Only {title}, {event}, {link} and {at} may be used.",
+    "approved_template_title": "Approved template (outside the 24 hour window)",
+    "approved_template_note": "A business-started message outside the 24 hour window needs an approved template. Enter its name and language; both empty sends plain text.",
+    "approved_template_name": "Approved template name",
+    "approved_template_language": "Template language",
+    "approved_template_error": "Enter the template name (lower-case, digits, underscore) and language together, for example en, ar or en_US."
   },
   "curveSource": {
     "title": "Progress curve source",

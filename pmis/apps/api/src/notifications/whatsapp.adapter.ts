@@ -157,8 +157,9 @@ export function renderWhatsappMessage(
 /**
  * WhatsApp Business Cloud API: a text message from the sender id (phone number id) of
  * the account. The key is the access token. A business-started message outside the 24
- * hour window needs an approved template of the owner's account; this adapter sends
- * plain text.
+ * hour window needs an approved template of the owner's account: when the settings carry
+ * approved_template_name and approved_template_language a template message is sent instead
+ * (rendered text as first body parameter); otherwise plain text.
  */
 export class WhatsappAdapter implements ProviderAdapter {
   readonly channel = "whatsapp" as const;
@@ -190,7 +191,13 @@ export class WhatsappAdapter implements ProviderAdapter {
       cfg.backoff_minutes.some((n) => !Number.isInteger(n) || n < 1 || n > 1440)
     )
       return "Backoff: 1 to 8 values of 1 to 1440 minutes.";
+    const tplName = cfg.templates?.approved_template_name;
+    const tplLang = cfg.templates?.approved_template_language;
+    if (!!tplName !== !!tplLang) return "Template: the approved template name and language go together.";
+    if (tplName && !/^[a-z0-9_]{1,512}$/.test(tplName)) return "Template approved_template_name: lower-case, digits and underscore.";
+    if (tplLang && !/^[a-z]{2,3}(_[A-Z]{2})?$/.test(tplLang)) return "Template approved_template_language: a language such as en, ar or en_US.";
     for (const [k, v] of Object.entries(cfg.templates ?? {})) {
+      if (k === "approved_template_name" || k === "approved_template_language") continue;
       if (typeof v !== "string" || v.length < 1 || v.length > 500)
         return `Template ${k}: a text of 1 to 500 characters.`;
       if (v.replace(/\{(title|event|link|at)\}/g, "").includes("{") || v.replace(/\{(title|event|link|at)\}/g, "").includes("}"))
@@ -206,7 +213,11 @@ export class WhatsappAdapter implements ProviderAdapter {
       this.fetchFn,
       `https://${WHATSAPP_API_HOST}/${WHATSAPP_API_VERSION}/${cfg.sender}/messages`,
       { "content-type": "application/json", authorization: `Bearer ${secret}` },
-      JSON.stringify({ messaging_product: "whatsapp", to, type: "text", text: { body: m.text } }),
+      JSON.stringify(cfg.templates?.approved_template_name && cfg.templates?.approved_template_language
+        ? { messaging_product: "whatsapp", to, type: "template",
+            template: { name: cfg.templates.approved_template_name, language: { code: cfg.templates.approved_template_language },
+              components: [{ type: "body", parameters: [{ type: "text", text: m.text.replace(/\s+/g, " ").slice(0, 1024) }] }] } }
+        : { messaging_product: "whatsapp", to, type: "text", text: { body: m.text } }),
     );
     if ("error" in r) return { ok: false, retry: r.error !== "https only", error: r.error };
     const c = classify(r.http);
@@ -226,7 +237,7 @@ export function whatsappAdapter(fetchFn: FetchLike): {
   channel: "whatsapp";
   maxText: number;
   validateSecret(secret: string): string | null;
-  send(m: SendInput, cfg: { sender: string }, secret: string): Promise<SendResult>;
+  send(m: SendInput, cfg: { sender: string; templates?: Record<string, string> }, secret: string): Promise<SendResult>;
 } {
   const adapter = new WhatsappAdapter(fetchFn);
   return {
@@ -234,7 +245,7 @@ export function whatsappAdapter(fetchFn: FetchLike): {
     maxText: WHATSAPP_MAX_TEXT,
     validateSecret: (s) => adapter.validateSecret(s),
     send: (m, cfg, secret) =>
-      adapter.send(m, { provider: WHATSAPP_PROVIDER, sender: cfg.sender, templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30] }, secret),
+      adapter.send(m, { provider: WHATSAPP_PROVIDER, sender: cfg.sender, templates: cfg.templates ?? {}, max_attempts: 3, backoff_minutes: [1, 5, 30] }, secret),
   };
 }
 
