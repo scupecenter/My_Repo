@@ -4,6 +4,7 @@ import { APP_CONFIG, AppConfig } from '../config/config';
 import { DbService } from '../db/db.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { DashboardExtrasService } from '../dashboard/dashboard-extras.service';
+import { AutomationFlowsService } from '../settings/automation-flows.service';
 import { jobHour, onJobHoursChange } from '../schedules/job-hours';
 import { jobEnabled } from './job-gate';
 
@@ -33,6 +34,8 @@ export interface DailyJobResult {
   /** 0342: alert rule notifications (in-app only) written by this run */
   alertRules?: number;
   linkProposals?: number;
+  /** 4297 (I-1): automation rule actions executed by this run (notifications written plus proposals made plus PM drafts created) */
+  automationFlows?: number;
   /** 0702 (L8): first-time notices to the System Admins about a module with registers and no permission grants */
   noGrantNotices?: number;
   /** 0360 (A3): expiry radar notices (in-app only) written by this run */
@@ -92,6 +95,7 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly runs: JobRunsService,
     private readonly dash: DashboardExtrasService,
+    private readonly automation: AutomationFlowsService,
   ) {}
 
   get enabled(): boolean {
@@ -161,6 +165,8 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
         if (ruleNotes > 0) result.alertRules = ruleNotes;
         const proposed = await this.linkTriggers();
         if (proposed > 0) result.linkProposals = proposed;
+        const automated = await this.automationFlows();
+        if (automated > 0) result.automationFlows = automated;
         const noGrants = await this.noGrantNotices();
         if (noGrants > 0) result.noGrantNotices = noGrants;
         const expiring = await this.expiryRadar();
@@ -380,6 +386,20 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('link triggers failed');
       await this.syslog.write('error', 'link triggers failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 4297 (I-1): the automation rules: trigger + conditions + actions. The service narrows the pending targets with the compiled conditions and
+   * fires them one by one (the database claims each fire row, so a second run adds nothing), then one PM draft per pm action of a rule that fired.
+   * A failure is logged and leaves the other steps alone. */
+  private async automationFlows(): Promise<number> {
+    if (!(await this.jobEnabled('automation_flows'))) return 0;
+    const n = await this.runs.run('automation_flows', async (tx) => this.automation.runDaily(tx));
+    if (n === null) {
+      this.log.warn('automation rules failed');
+      await this.syslog.write('error', 'automation rules failed', {});
       return 0;
     }
     return n;

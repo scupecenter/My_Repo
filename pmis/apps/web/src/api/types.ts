@@ -308,6 +308,12 @@ export type AlertRule = S['AlertRule'];
 export type AlertRuleInput = S['AlertRuleInput'];
 export type AlertRuleSaved = S['AlertRuleSaved'];
 export type AlertRulesResponse = S['AlertRulesResponse'];
+export type AutomationFlow = S['AutomationFlow'];
+export type AutomationFlowInput = S['AutomationFlowInput'];
+export type AutomationFlowSaved = S['AutomationFlowSaved'];
+export type AutomationFlowsResponse = S['AutomationFlowsResponse'];
+export type AutomationFlowPreview = S['AutomationFlowPreview'];
+export type AutomationFlowLog = S['AutomationFlowLog'];
 export type AlertRuleRun = { id: number; rule_id: string; rule_code: string; kind: string; run_at: string; fired: number };
 export type AlertRuleTemplate = AlertRulesResponse['catalogue']['templates'][number];
 

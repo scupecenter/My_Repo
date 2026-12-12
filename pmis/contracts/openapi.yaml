@@ -18,6 +18,7 @@ info:
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
+    - 0.15.4297 (2026-12-07, I-1 stage 1): the automation rules (migration 4297, mirror `db/sql/4297_automation_flows.sql`; spec I-1, PR #3070). Additive. One rule = trigger + conditions + actions, a Settings row (System Admin, reason, If-Match, audited `automation_flow_create`/`automation_flow_update`); rules start OFF. Triggers (closed): `state_changed` {register_key, to [submitted, in_review, approved, returned]} (the spec words map onto the version's lifecycle marks: submitted = submitted_at set and past entry, returned = entry with return_count > 0), `date_reached` {register_key, date_field, days_before 0..365, days_after 0..365}, `record_idle` {register_key, state, days 1..3650} (the live version, not only approved ones), `weekly_status_missing` {}. Conditions are a filter tree in the saved-views grammar on screen `register-<key>`, compiled server-side (FilterCatalogService); a weekly rule takes none. Actions (1..10): `notify` {audience system_admin|module|group|role|ball_holder, EN/AR templates with {{record}}, {{region}}, {{state}}, {{days}}, {{due}}, {{field}}, {{register}}, {{week}}} (in-app, kind `alert_rule`, so the mail opt-in applies unchanged), `link_proposal` {link_trigger_id} (what the named enabled link trigger would propose for the record, one proposal per trigger and source version, entry holders told), `pm_draft` {schedule_id} (one entry draft from a pm.schedules schedule when due, as the System actor, then the schedule moves on; claimed once per rule, schedule and due date). New `GET /settings/automation-flows` (`getAutomationFlows`, System Admin: the rules, the alert rules of the two reused kinds and the link triggers read through, plus the form catalogues), `POST /settings/automation-flows` (`createAutomationFlow`), `PUT /settings/automation-flows/{id}` (`updateAutomationFlow`, If-Match, code immutable), `GET /settings/automation-flows/{id}/preview` (`getAutomationFlowPreview`: what the rule would do today, writes nothing, targets already fired in the period left out) and `GET /settings/automation-flows/{id}/log` (`getAutomationFlowLog`: the fire log). The daily job reads the rules after the link triggers (`automation_flows` step): pending targets narrowed by the compiled conditions, fired one by one (one fire per rule, period key and target), then the PM drafts. A rule never writes an approved record in place. No new right, role, grant or mail kind.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
     - 0.15.8903 (2026-12-07): GAP2-03 critical path method (migration 8903, mirror `db/sql/8903_cpm_settings.sql`). Additive. `ui.features` gains the section `cpm` {enabled, show_float, near_days, deadline, deadline_offset_days, min_duration_days}. The site timeline computes float per open stage in the web app from dates it already has; no endpoint, no table, no grant, no permission key.
@@ -10875,6 +10876,140 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AlertRuleSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-flows:
+    get:
+      tags: [settings]
+      operationId: getAutomationFlows
+      summary: The automation rules, the reused alert rules and link triggers, and the form catalogues
+      description: |
+        0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, version); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
+      x-db-path: automation_flows_json
+      responses:
+        '200':
+          description: The rules and the catalogues.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowsResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createAutomationFlow
+      summary: Create an automation rule (starts OFF)
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
+      x-db-path: admin_automation_flow_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/AutomationFlowInput'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/orchestration-settings:
+    put:
+      tags: [settings]
+      operationId: setOrchestrationSettings
+      summary: Orchestration switches (master, per action, event intake; all OFF by default)
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason. Complete settings: the admin only chooses and activates; no coding. Audited (`automation_orchestration_settings_update`).
+      x-db-path: admin_set_automation_orchestration_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/OrchestrationSettings'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrchestrationSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/{id}/preview:
+    get:
+      tags: [settings]
+      operationId: getAutomationFlowPreview
+      summary: What an automation rule would do today, nothing is done (0.15.4297)
+      description: |
+        0.15.4297 (migration 4297): System Admin. Evaluates the rule as the daily run would today (same pending selection, same compiled conditions) and returns `total` and up to 50 `targets` with the `actions` that would run. Writes nothing; targets already fired in the current period are left out. Works for a switched-off rule too.
+      x-db-path: automation_flow_pending
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-flows/{id}/log:
+    get:
+      tags: [settings]
+      operationId: getAutomationFlowLog
+      summary: The fire log of one automation rule (0.15.4297)
+      description: |
+        0.15.4297 (migration 4297): System Admin. The last 50 firings of the rule, newest first: `fired_at`, `period_key`, `target`.
+      x-db-path: automation_flow_log_json
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-flows/{id}:
+    put:
+      tags: [settings]
+      operationId: updateAutomationFlow
+      summary: Update an automation rule
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason and If-Match (the rule's `version`). The whole rule is sent; the `code` does not change. Audited (`automation_flow_update`, before and after).
+      x-db-path: admin_automation_flow_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/AutomationFlowInput'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowSaved'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '404': {$ref: '#/components/responses/NotFound'}
@@ -36664,6 +36799,187 @@ components:
                 properties:
                   key: { type: string }
                   name_en: { type: string }
+    AutomationFlow:
+      type: object
+      required: [id, code, name_en, name_ar, trigger, conditions, actions, enabled, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
+        name_en: { type: string, maxLength: 200 }
+        name_ar: { type: string, maxLength: 200 }
+        trigger: { type: object, additionalProperties: true, description: 'Closed per kind: state_changed {register_key, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key, state, days 1..3650}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}. Event triggers fire through automation_emit_event intake.' }
+        conditions: { type: [object, 'null'], additionalProperties: true, description: 'A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule takes none.' }
+        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true }, description: 'notify/escalate/email {audience system_admin|module|group|role|ball_holder|explicit, title_en, title_ar, body_en, body_ar, link?}, webhook {}, assign {user_id}, transition {to_state entry|review}, create {register_key, record_type?, fields?}, fill {field, value}, comment {text}, link_proposal {link_trigger_id}, pm_draft {schedule_id}.' }
+        enabled: { type: boolean, description: 'Rules start OFF.' }
+        version: { type: integer, description: 'The If-Match of PUT /settings/automation-flows/{id}.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AutomationFlowInput:
+      type: object
+      required: [code, name_en, name_ar, trigger, actions]
+      properties:
+        code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
+        name_en: { type: string, maxLength: 200 }
+        name_ar: { type: string, maxLength: 200 }
+        trigger: { type: object, additionalProperties: true }
+        conditions: { type: [object, 'null'], additionalProperties: true }
+        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true } }
+        enabled: { type: boolean }
+    AutomationFlowSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    AutomationFlowsResponse:
+      type: object
+      required: [rules, alert_rules, link_triggers, catalogue, orchestration]
+      properties:
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/AutomationFlow' }
+        alert_rules:
+          type: array
+          description: 'The alert rules of the two kinds the triggers reuse, read through.'
+          items: { $ref: '#/components/schemas/AlertRule' }
+        link_triggers:
+          type: object
+          additionalProperties: true
+          description: 'The link triggers, read through (links, triggers).'
+        orchestration:
+          $ref: '#/components/schemas/OrchestrationSettings'
+        catalogue:
+          type: object
+          required: [triggers, pmo_events, record_events, engine_sources, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]
+          properties:
+            triggers:
+              type: array
+              items:
+                type: object
+                required: [kind, params]
+                properties:
+                  kind: { type: string }
+                  params: { type: array, items: { type: string } }
+            pmo_events: { type: array, items: { type: string, enum: [gate_decided, demand_accepted] } }
+            record_events: { type: array, items: { type: string, enum: [created, updated, field_changed] } }
+            engine_sources: { type: array, items: { type: string } }
+            states: { type: array, items: { type: string, enum: [submitted, in_review, approved, returned] } }
+            record_states: { type: array, items: { type: string, enum: [entry, in_review, in_approval, approved] } }
+            audiences: { type: array, items: { type: string, enum: [system_admin, module, group, role, ball_holder, explicit] } }
+            action_types: { type: array, items: { type: string, enum: [notify, escalate, email, webhook, assign, transition, create, fill, comment, link_proposal, pm_draft] } }
+            registers:
+              type: array
+              items:
+                type: object
+                required: [register_key, name_en, name_ar, module_key]
+                properties:
+                  register_key: { type: string }
+                  name_en: { type: string }
+                  name_ar: { type: [string, 'null'] }
+                  module_key: { type: string }
+            date_fields:
+              type: array
+              items:
+                type: object
+                required: [register_key, code, label_en, label_ar]
+                properties:
+                  register_key: { type: string }
+                  code: { type: string }
+                  label_en: { type: string }
+                  label_ar: { type: [string, 'null'] }
+            fields:
+              type: array
+              items:
+                type: object
+                required: [register_key, code, label_en, label_ar]
+                properties:
+                  register_key: { type: string }
+                  code: { type: string }
+                  label_en: { type: string }
+                  label_ar: { type: [string, 'null'] }
+            users:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+            groups:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+            roles:
+              type: array
+              items:
+                type: object
+                required: [code, name_en]
+                properties:
+                  code: { type: string }
+                  name_en: { type: string }
+            schedules:
+              type: array
+              description: 'The PM schedules a pm_draft action picks from.'
+              items: { type: object, additionalProperties: true }
+            modules:
+              type: array
+              items:
+                type: object
+                required: [key, name_en]
+                properties:
+                  key: { type: string }
+                  name_en: { type: string }
+    OrchestrationSettings:
+      type: object
+      required: [enabled, assign, transition, create, fill, comment, escalate, email, webhook, event_intake, version]
+      properties:
+        enabled: { type: boolean, description: 'Master switch. All OFF by default.' }
+        assign: { type: boolean }
+        transition: { type: boolean }
+        create: { type: boolean }
+        fill: { type: boolean }
+        comment: { type: boolean }
+        escalate: { type: boolean }
+        email: { type: boolean }
+        webhook: { type: boolean }
+        event_intake: { type: boolean, description: 'automation_emit_event intake from every engine.' }
+        version: { type: integer }
+    AutomationFlowPreview:
+      type: object
+      required: [rule_id, dry_run, total, targets, actions]
+      properties:
+        rule_id: { type: string, format: uuid }
+        dry_run: { type: boolean }
+        total: { type: integer, minimum: 0 }
+        targets:
+          type: array
+          items:
+            type: object
+            required: [period_key, target, target_kind, label]
+            properties:
+              period_key: { type: string }
+              target: { type: string }
+              target_kind: { type: string, enum: [record, region, schedule] }
+              label: { type: [string, 'null'] }
+        actions: { type: array, items: { type: object, additionalProperties: true } }
+    AutomationFlowLog:
+      type: object
+      required: [rule_id, fires]
+      properties:
+        rule_id: { type: string, format: uuid }
+        fires:
+          type: array
+          items:
+            type: object
+            required: [fired_at, period_key, target]
+            properties:
+              fired_at: { type: string, format: date-time }
+              period_key: { type: string }
+              target: { type: string }
     IdleTaskAlertSetting:
       type: object
       required: [enabled, working_days, version]

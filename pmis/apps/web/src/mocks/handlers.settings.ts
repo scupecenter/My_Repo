@@ -54,6 +54,39 @@ const ALERT_RULES: AlertRuleRow[] = [
     link: '/project-status', enabled: true, locked: false, version: 1, created_at: '2026-11-27T00:00:00.000Z', updated_at: '2026-11-27T00:00:00.000Z',
   },
 ];
+
+/** Automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions, kept in memory like ALERT_RULES. */
+interface AutomationFlowRow {
+  id: string; code: string; name_en: string; name_ar: string; trigger: Record<string, unknown>; conditions: Record<string, unknown> | null;
+  actions: Record<string, unknown>[]; enabled: boolean; version: number; created_at: string; updated_at: string;
+}
+const AUTOMATION_FLOWS: AutomationFlowRow[] = [
+  {
+    id: '00000000-0000-4000-8000-000000000002', code: 'issue-approved-notify', name_en: 'Issue approved', name_ar: 'اعتماد مشكلة',
+    trigger: { kind: 'state_changed', register_key: 'issues', to: ['approved'] }, conditions: null,
+    actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Issue approved: {{record}}', title_ar: 'تم اعتماد مشكلة: {{record}}', body_en: '{{record}} was approved.', body_ar: 'تم اعتماد {{record}}.' }],
+    enabled: false, version: 1, created_at: '2026-12-07T00:00:00.000Z', updated_at: '2026-12-07T00:00:00.000Z',
+  },
+];
+let ORCHESTRATION = { enabled: false, assign: false, transition: false, create: false, fill: false, comment: false, escalate: false, email: false, webhook: false, event_intake: false, version: 0 };
+const AUTOMATION_CATALOGUE = {
+  triggers: [{ kind: 'state_changed', params: ['register_key', 'to'] }, { kind: 'date_reached', params: ['register_key', 'date_field', 'days_before', 'days_after'] }, { kind: 'record_idle', params: ['register_key', 'state', 'days'] }, { kind: 'weekly_status_missing', params: [] }, { kind: 'pmo_event', params: ['event'] }, { kind: 'engine_event', params: ['source', 'event'] }, { kind: 'record_event', params: ['register_key', 'event', 'field'] }, { kind: 'scheduled', params: ['every_hours'] }],
+  pmo_events: ['gate_decided', 'demand_accepted'],
+  record_events: ['created', 'updated', 'field_changed'],
+  engine_sources: ['pmo', 'approval', 'task', 'register', 'finance', 'integration', 'notification', 'report', 'document', 'calendar'],
+  states: ['submitted', 'in_review', 'approved', 'returned'],
+  record_states: ['entry', 'in_review', 'in_approval', 'approved'],
+  audiences: ['system_admin', 'module', 'group', 'role', 'ball_holder', 'explicit'],
+  action_types: ['notify', 'escalate', 'email', 'webhook', 'assign', 'transition', 'create', 'fill', 'comment', 'link_proposal', 'pm_draft'],
+  registers: [{ register_key: 'issues', name_en: 'Issue Log', name_ar: 'سجل البلاغات', module_key: 'sites' }],
+  date_fields: [{ register_key: 'issues', code: 'target_date', label_en: 'Target Date', label_ar: 'التاريخ المستهدف' }],
+  groups: [{ id: '00000000-0000-4000-8000-000000000003', name: 'Site managers' }],
+  roles: [{ code: 'site_manager', name_en: 'Site Manager' }],
+  schedules: [{ id: '00000000-0000-4000-8000-000000000004', name_en: 'Weekly site check', name_ar: 'الفحص الأسبوعي للموقع', register_key: 'issues', active: true }],
+  fields: [{ register_key: 'issues', code: 'priority', label_en: 'Priority', label_ar: 'الأولوية' }],
+  users: [{ id: '00000000-0000-4000-8000-000000000007', name: 'Site Manager' }],
+  modules: [{ key: 'sites', name_en: 'Sites' }],
+};
 let fbud: { budgets: { currency: string; lines: { scope: 'site' | 'party'; ref: string; planned: number; note?: string }[] }; version: number } = { budgets: { currency: 'LYD', lines: [] }, version: 1 };
 let perf = { thresholds: structuredClone(PERF_DEFAULT), version: 1 };
 let scoreCfg = { weights: { schedule: 25, quality: 25, snags: 10, delays: 10, cost_of_delay: 10, completed_work: 10, compliance: 5, responsiveness: 5 } as Record<string, number>, adjust_bound: 10 as number, delay_ceiling: 30, grace_days: 7, cost_ceiling_pct: 10, version: 1 };
@@ -3369,6 +3402,69 @@ export const settingsHandlers = [
       kind: b.kind ?? row.kind, params: b.params ?? row.params, audience: b.audience ?? row.audience,
       title_en: b.title_en ?? row.title_en, title_ar: b.title_ar ?? row.title_ar, body_en: b.body_en ?? row.body_en, body_ar: b.body_ar ?? row.body_ar,
       link: b.link === undefined ? row.link : b.link, enabled: b.enabled ?? row.enabled, locked: b.locked ?? row.locked, version: row.version + 1, updated_at: new Date().toISOString(),
+    });
+    return HttpResponse.json({ id: row.id, version: row.version });
+  }),
+  // ------------------------------------------------------------------ automation rules (I-1 stage 1, contract 0.15.4297, migration 4297): trigger + conditions + actions
+  http.get(`${B}/settings/automation-flows/:id/preview`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = AUTOMATION_FLOWS.find((x) => x.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'The automation rule.');
+    return HttpResponse.json({ rule_id: row.id, dry_run: true, total: 1, targets: [{ period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', label: 'ISS-1' }], actions: row.actions.map((a) => String(a.type)) });
+  }),
+  http.get(`${B}/settings/automation-flows/:id/log`, ({ params }) => {
+    const g = needAdmin(); if (g) return g;
+    const row = AUTOMATION_FLOWS.find((x) => x.id === String(params.id));
+    if (!row) return problem(404, 'not_found', 'The automation rule.');
+    return HttpResponse.json({ rule_id: row.id, fires: [{ rule_id: row.id, period_key: 'state:approved:0', target: '00000000-0000-4000-8000-000000000005', fired_at: '2026-12-07T03:00:00Z' }] });
+  }),
+  http.get(`${B}/settings/automation-flows`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json({
+      rules: AUTOMATION_FLOWS,
+      alert_rules: ALERT_RULES.filter((r) => ['weekly_status_missing', 'record_idle'].includes(r.kind)),
+      link_triggers: { links: [], triggers: [{ id: '00000000-0000-4000-8000-000000000006', register_key: 'issues', field_code: 'risk_entity_id', source_field: 'risk_entity_id', target_field: 'risk_entity_id', enabled: true, open_proposals: 0 }] },
+      catalogue: AUTOMATION_CATALOGUE,
+      orchestration: ORCHESTRATION,
+    });
+  }),
+  http.post(`${B}/settings/automation-flows`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const t = (b.trigger ?? {}) as Record<string, unknown>;
+    if (typeof t.kind !== 'string' || !['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled'].includes(t.kind)) return fields({ path: '/trigger', code: 'invalid' });
+    if (AUTOMATION_FLOWS.some((x) => x.code === b.code)) return fields({ path: '/code', code: 'conflict' });
+    const row: AutomationFlowRow = {
+      id: `00000000-0000-4000-8000-${String(AUTOMATION_FLOWS.length + 2).padStart(12, '0')}`,
+      code: String(b.code), name_en: String(b.name_en ?? ''), name_ar: String(b.name_ar ?? ''),
+      trigger: t, conditions: (b.conditions ?? null) as Record<string, unknown> | null,
+      actions: (b.actions ?? []) as Record<string, unknown>[], enabled: b.enabled === true, version: 1,
+      created_at: new Date().toISOString(), updated_at: new Date().toISOString(),
+    };
+    AUTOMATION_FLOWS.push(row);
+    return HttpResponse.json({ id: row.id, version: 1 }, { status: 201 });
+  }),
+  http.put(`${B}/settings/automation-flows/orchestration-settings`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    const { reason: _reason, ...cfg } = b;
+    ORCHESTRATION = { ...ORCHESTRATION, ...(cfg as typeof ORCHESTRATION), version: ORCHESTRATION.version + 1 };
+    return HttpResponse.json(ORCHESTRATION);
+  }),
+  http.put(`${B}/settings/automation-flows/:id`, async ({ request, params }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
+    const row = AUTOMATION_FLOWS.find((x) => x.id === params.id);
+    if (!row) return problem(404, 'not_found', 'The automation rule.');
+    const p = ver(request, row.version); if (p) return p;
+    const b = await body<Record<string, unknown>>(request);
+    const r = reasonErr(b.reason as string | undefined); if (r) return r;
+    Object.assign(row, {
+      name_en: b.name_en ?? row.name_en, name_ar: b.name_ar ?? row.name_ar,
+      trigger: b.trigger ?? row.trigger, conditions: b.conditions === undefined ? row.conditions : b.conditions,
+      actions: b.actions ?? row.actions, enabled: b.enabled ?? row.enabled, version: row.version + 1, updated_at: new Date().toISOString(),
     });
     return HttpResponse.json({ id: row.id, version: row.version });
   }),

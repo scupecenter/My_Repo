@@ -20,7 +20,8 @@
   "registers/registers.service.ts#comments",
   "registers/registers.service.ts#dtos",
   "relations/entity-related.service.ts#read",
+  "settings/automation-flows.service.ts#preview",
+  "settings/automation-flows.service.ts#runDaily",
   "views/filter-catalog.service.ts#sites",
-  "warehouse/materials-flow.service.ts#flow",
   "warehouse/warehouse.service.ts#(top level)"
 ]
