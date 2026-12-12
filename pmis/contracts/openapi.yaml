@@ -24176,6 +24176,39 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+# Contract 0.15.10460 (migration 10460, C4-4) — insert under paths, next to /entity-locks.
+  /lock-exceptions/settings:
+    get:
+      tags: [locks]
+      summary: Per-kind enable switches for lock exceptions (off by default).
+      responses: { '200': { description: 'Settings and version for If-Match.' } }
+    put:
+      tags: [locks]
+      summary: Save the per-kind enable switches. System Admin, reason, step-up, If-Match.
+      responses: { '200': { description: 'Saved settings.' }, '412': { description: 'Stale version.' } }
+  /lock-exceptions/copy/{kind}/{id}:
+    get:
+      tags: [locks]
+      summary: "The copy contract for one record: the source may be locked, the copy never is."
+      responses: { '200': { description: 'source_locked, copy_locked false, copied_lock false.' } }
+  /lock-exceptions/fields/{kind}/{id}:
+    get:
+      tags: [locks]
+      summary: What the caller may edit on this record under an exception.
+      responses: { '200': { description: 'locked, excepted, fields (list or all).' } }
+  /lock-exceptions/{kind}/{id}:
+    get:
+      tags: [locks]
+      summary: Open exceptions on one target.
+      responses: { '200': { description: 'Exceptions with subject names.' } }
+    post:
+      tags: [locks]
+      summary: Add an exception (person or role, fields, reason). Same right as locking; step-up.
+      responses: { '200': { description: 'Exception added.' } }
+    delete:
+      tags: [locks]
+      summary: Remove an exception (reason). Same right as locking; step-up.
+      responses: { '200': { description: 'Exception removed.' } }
   /entity-locks:
     get:
       tags: [warehouse]

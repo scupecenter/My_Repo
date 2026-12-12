@@ -3424,6 +3424,27 @@
     "unlock_column": "Unlock column",
     "none": "No column is locked."
   },
+  "lock_exceptions": {
+    "title": "Lock exceptions",
+    "manager_note": "An exception lets one person or role edit the listed fields of this locked record. It never covers a delete or an unlock.",
+    "person": "Person",
+    "role": "Role",
+    "subject_kind": "Subject",
+    "subject_id": "Person or role",
+    "subject_placeholder": "Paste the person or role id",
+    "fields": "Fields",
+    "fields_placeholder": "Field codes, comma separated — empty means every field",
+    "add": "Add exception",
+    "add_title": "Add a lock exception",
+    "remove": "Remove",
+    "remove_title": "Remove the lock exception",
+    "none": "No exception on this record.",
+    "all_fields": "every field",
+    "never_delete_note": "An exception never covers a delete or an unlock.",
+    "excepted_all": "You may edit every field under an exception",
+    "excepted_fields": "You may edit under an exception: {{fields}}",
+    "copy_note": "The copy will be unlocked. A copy of a locked record never carries its lock, its column locks or its exceptions; the original stays locked."
+  },
   "wh": {
     "more_rows": "Showing the first {{shown}}. There are more: narrow the search to see the rest.",
     "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",
