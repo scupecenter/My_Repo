@@ -127,7 +127,7 @@ describe('Matrix page with two fixed levels', () => {
 describe('register forms follow the real field definitions', () => {
   it('uses the server sections (RegisterField.section) in the order the fields come, and the real codes', () => {
     const g = def('gecol');
-    expect(sectionsFor(g, {}).map((s) => s.id)).toEqual(['request', 'survey', 'notice', 'acceptance', 'meter', 'remark']);
+    expect(sectionsFor(g, {}).map((s) => s.id)).toEqual(['request', 'survey', 'notice', 'acceptance', 'meter', 'grid_sync', 'remark']); // FT2-12: the Grid sync section
     expect(sectionsFor(g, {}).flatMap((s) => s.fields.map((f) => f.code))).toEqual(expect.arrayContaining(
       ['request_date', 'installation_finish', 'aat_acceptance_date', 'docs_approval_date', 'power_on_date', 'billing_conversion_date']));
     expect(def('hlc').fields.map((f) => f.code)).toEqual(expect.arrayContaining(['installation_date', 'tx_link_tested_date']));
