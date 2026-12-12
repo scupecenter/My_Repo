@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { writeCells, type WriteCellInput, type WriteField, type WriteRecord } from './writeCells';
+import { writeCells, type BulkWriteTransport, type WriteCellInput, type WriteField, type WriteRecord } from './writeCells';
 
 /** G3-1: the shared write core — guards (م-3, م-7, م-8, P3-2, P3-5), bulk id (م-4), limits + confirm (م-5, م-6), undo (م-5). */
 const rec = (over: Partial<WriteRecord> = {}): WriteRecord => ({
@@ -64,7 +64,7 @@ describe('guards — a failed cell is skipped, never written', () => {
 
 describe('one PATCH per record, one shared bulk id', () => {
   it('groups a record’s fields into one PATCH and reuses the bulk id across records', async () => {
-    const patch = vi.fn(async ({ record }: { record: WriteRecord }) => ({ recordId: record.id, version: record.version + 1 }));
+    const patch = vi.fn(async ({ record }: { record: WriteRecord; data: Record<string, unknown>; bulkActionId: string }) => ({ recordId: record.id, version: record.version + 1 }));
     const out = await writeCells(
       [cell(rec(), text, 'New'), cell(rec(), num, '١٢٫٥'), cell(rec({ id: 'r2', data: {} }), text, 'Two')],
       { maxCells: 5000, patch },
@@ -79,7 +79,7 @@ describe('one PATCH per record, one shared bulk id', () => {
   });
 
   it('a repeated cell is written once, last value wins', async () => {
-    const patch = vi.fn(async () => ({ recordId: 'r1', version: 4 }));
+    const patch = vi.fn(async (_args: { record: WriteRecord; data: Record<string, unknown>; bulkActionId: string }) => ({ recordId: 'r1', version: 4 }));
     const out = await writeCells([cell(rec(), text, 'First'), cell(rec(), text, 'Second')], { maxCells: 5000, patch });
     expect(out.status).toBe('done');
     if (out.status !== 'done') return;
@@ -169,7 +169,7 @@ describe('version conflicts and undo', () => {
 describe('one bulk write door (package I, #3998 contract)', () => {
   it('sends every writable cell in ONE bulk call, never the per-record PATCH, and maps per-cell results', async () => {
     const patch = vi.fn(async () => ({ recordId: 'x', version: 4 }));
-    const bulkPatch = vi.fn(async ({ cells }: { cells: Array<{ record: WriteRecord; fieldCode: string }> }) => ({
+    const bulkPatch = vi.fn<BulkWriteTransport>(async ({ cells }) => ({
       applied: cells.filter((c) => c.fieldCode === 'name').map((c) => ({ recordId: c.record.id, fieldCode: c.fieldCode, version: 4 })),
       skipped: cells.filter((c) => c.fieldCode !== 'name').map((c) => ({ recordId: c.record.id, fieldCode: c.fieldCode, reason: 'version_conflict' as const })),
     }));
@@ -190,13 +190,13 @@ describe('one bulk write door (package I, #3998 contract)', () => {
     // undo is one inverse bulk call at the applied version, applied cells only
     const undo = await out.result.undo!();
     expect(bulkPatch).toHaveBeenCalledTimes(2);
-    expect(bulkPatch.mock.calls[1]?.[0].cells.map((c: { fieldCode: string }) => c.fieldCode)).toEqual(['name', 'name']);
+    expect(bulkPatch.mock.calls[1]?.[0].cells.map((c) => c.fieldCode)).toEqual(['name', 'name']);
     expect(undo.done).toBe(2);
   });
 
   it('a failed bulk call reverts every optimistic cell and skips every cell once', async () => {
     const patch = vi.fn(async () => ({ recordId: 'x', version: 4 }));
-    const bulkPatch = vi.fn(async () => { throw new Error('down'); });
+    const bulkPatch = vi.fn<BulkWriteTransport>(async () => { throw new Error('down'); });
     const reverted: string[] = [];
     const out = await writeCells([cell(rec(), text, 'New')], {
       maxCells: 5000, patch, bulkPatch, revertOptimistic: (id) => reverted.push(id),
