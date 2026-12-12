@@ -43,6 +43,28 @@ describe('Register Activity tab and bulk actions', () => {
     await waitFor(() => expect(screen.queryByTestId('bulk-set-dialog')).toBeNull());
   });
 
+  it('a bulk set is kept as a batch and can be undone', async () => {
+    await signIn('pm');
+    renderApp(<Routed />, { route: '/registers/procurement' });
+    const u = userEvent.setup();
+    await screen.findByTestId(`reg-row-${recId(1)}`);
+    await u.click(screen.getByTestId('register-select-all'));
+    await u.click(screen.getByTestId('register-bulk-set'));
+    const dlg = await screen.findByTestId('bulk-set-dialog');
+    const sel = within(dlg).getByTestId('bulk-set-field');
+    const opt = within(sel).getAllByRole('option').find((o) => (o as HTMLOptionElement).value !== '') as HTMLOptionElement;
+    await u.selectOptions(sel, opt.value);
+    await u.click(screen.getByTestId('bulk-set-apply'));
+    await waitFor(() => expect(screen.queryByTestId('bulk-set-dialog')).toBeNull());
+    await u.click(await screen.findByTestId('register-history-toggle'));
+    const list = await screen.findByTestId('register-bulk-batches');
+    const first = within(list).getAllByRole('button', { name: 'Undo' })[0]!;
+    const rowId = first.closest('li')!.getAttribute('data-testid')!;
+    await u.click(first);
+    expect(await screen.findByText(/Put back \d+ records/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId(rowId)).toBeNull());
+  });
+
   it('export selected makes a CSV of the picked rows', async () => {
     await signIn('pm');
     renderApp(<Routed />, { route: '/registers/procurement' });

@@ -224,6 +224,9 @@ export const MOCK_COMPANIES = [
 ];
 const companyOf = (id: unknown) => { const c = MOCK_COMPANIES.find((x) => x.id === id); return c ? { id: c.id, name: c.name, type: c.type } : null; };
 
+type BatchItem = { id: string; field: string; before: unknown; after: unknown };
+const BATCHES: { id: string; key: string; kind: 'edit' | 'find_replace'; items: BatchItem[]; at: string; undone: boolean }[] = [];
+
 export const registerHandlers = [
   http.get(`${B}/registers/contractor-companies`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: MOCK_COMPANIES }); }),
   http.get(`${B}/registers`, () => {
@@ -340,6 +343,34 @@ export const registerHandlers = [
     return tag(r);
   }),
 
+  // FR-13: bulk changes kept as batches; the undo puts a value back only on a record that still holds the value the batch wrote
+  http.get(`${B}/registers/:key/bulk-batches`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(BATCHES.filter((b) => b.key === params.key && !b.undone).map((b) => ({ batch_id: b.id, kind: b.kind, count: b.items.length, field: b.items[0]?.field ?? null, at: b.at })).reverse());
+  }),
+  http.post(`${B}/registers/:key/bulk-batches`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { kind: 'edit' | 'find_replace'; items: BatchItem[] };
+    if (!b.items?.length) return problem(422, 'validation_failed', 'From 1 to 1000 changed records.');
+    const row = { id: crypto.randomUUID(), key: params.key as string, kind: b.kind, items: b.items, at: new Date().toISOString(), undone: false };
+    BATCHES.push(row);
+    return HttpResponse.json({ batch_id: row.id, register_key: row.key, kind: row.kind, count: row.items.length }, { status: 201 });
+  }),
+  http.post(`${B}/registers/:key/bulk-batches/:batch/undo`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const row = BATCHES.find((x) => x.id === params.batch && x.key === params.key);
+    if (!row) return problem(404, 'not_found', 'The bulk change does not exist or is not yours.');
+    if (row.undone) return problem(409, 'invalid_transition', 'This bulk change was already undone.');
+    let undone = 0; const left: string[] = [];
+    for (const it of row.items) {
+      const r = R().records.find((x) => x.id === it.id && x.register_key === row.key);
+      if (!r || r.state !== 'entry' || JSON.stringify(r.data[it.field] ?? null) !== JSON.stringify(it.after ?? null)) { left.push(it.id); continue; }
+      if (it.before === null || it.before === undefined) delete r.data[it.field]; else r.data[it.field] = it.before;
+      touch(r); undone += 1;
+    }
+    row.undone = true; save();
+    return HttpResponse.json({ batch_id: row.id, undone, left: left.length, left_ids: left });
+  }),
   http.post(`${B}/registers/quality/records/:id/cancel-snag`, async ({ params, request }) => {
     const g = guard(); if (g) return g;
     const r = R().records.find((x) => x.id === params.id && x.register_key === 'quality');

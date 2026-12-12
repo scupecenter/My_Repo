@@ -45,6 +45,8 @@
 | [site-acceptance-pack.md](site-acceptance-pack.md) | One archive of the approved PAC, FAC and HOTO files of a site |
 | [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
 
+| [gantt-critical-path.md](gantt-critical-path.md) | Critical path and finish date on the site timeline |
+
 | [gantt-what-if.md](gantt-what-if.md) | What-if date move on the site timeline (not saved) |
 | [comment-threads.md](comment-threads.md) | Reply under a comment and comment about one field |
 | [range-edit.md](range-edit.md) | Copy, paste and fill down a range of cells on the Site Master grid |

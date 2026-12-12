@@ -339,3 +339,30 @@ export function useHandoverOpenCounts(siteId: string | null | undefined, enabled
   const snags = site.data?.counts?.open_snags ?? 0, issues = site.data?.counts?.open_issues ?? 0, q = quality.data ?? 0;
   return { ready: on && !site.isPending && !quality.isPending, snags, issues, quality: q, total: snags + issues + q };
 }
+
+/** FR-13: bulk changes (bulk edit, find and replace) recorded as audit batches, so an undo survives a reload. */
+export type BulkItem = { id: string; field: string; before: unknown; after: unknown };
+export type BulkBatchRow = { batch_id: string; kind: 'edit' | 'find_replace'; count: number; field: string | null; at: string };
+export type BulkUndoResult = { batch_id: string; undone: number; left: number; left_ids: string[] };
+
+export const useBulkBatches = (key: string) =>
+  useQuery({ queryKey: ['register-bulk-batches', key], queryFn: () => api.get<BulkBatchRow[]>(`/registers/${key}/bulk-batches`) });
+
+export function useRecordBulkBatch(key: string) {
+  const qc = useQueryClient();
+  return useMutation<{ batch_id: string }, ApiError, { kind: BulkBatchRow['kind']; items: BulkItem[] }>({
+    mutationFn: (body) => api.post(`/registers/${key}/bulk-batches`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['register-bulk-batches', key] }),
+  });
+}
+
+export function useUndoBulkBatch(key: string) {
+  const qc = useQueryClient();
+  return useMutation<BulkUndoResult, ApiError, string>({
+    mutationFn: (batch) => api.post(`/registers/${key}/bulk-batches/${batch}/undo`, {}),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ['register-bulk-batches', key] });
+      void qc.invalidateQueries({ queryKey: ['register-records', key] });
+    },
+  });
+}

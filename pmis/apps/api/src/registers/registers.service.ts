@@ -7,7 +7,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { decodeCursor, decodeTypedCursor, encodeCursor, likePattern, parseLimit } from '../common/cursor';
 import { parseSiteSearch, pastedSearchResult, siteScope, type PastedSearchDto } from '../common/site-search';
 import { mapDbError } from '../common/db-errors';
-import { parseIfMatch } from '../common/etag';
+import { etagHeader, parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { TS_TEXT, oneParam } from '../common/query';
 import { parse, uuidSchema } from '../common/zod';
@@ -63,6 +63,12 @@ const patchSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
+const bulkBatchSchema = z
+  .object({
+    kind: z.enum(['edit', 'find_replace']),
+    items: z.array(z.object({ id: z.guid(), field: z.string().regex(/^[a-z][a-z0-9_]{0,59}$/), before: z.unknown(), after: z.unknown() }).strict()).min(1).max(1000),
+  })
+  .strict();
 const noteSchema = z
   .object({
     note: z.string().max(2000).optional(),
@@ -1018,6 +1024,45 @@ export class RegistersService {
     const rows = await this.db.tx.$queryRaw<{ site_id: string | null }[]>(Prisma.sql`SELECT site_id::text AS site_id FROM register_records WHERE id = ${id}::uuid AND register_key = 'acceptance_tests' AND app_region_read(is_global, region_id)`);
     const site = rows[0]?.site_id;
     if (site) await this.call<string>(auth, Prisma.sql`SELECT acc_refresh_site(${site}::uuid)::text AS r`);
+  }
+
+  /**
+   * FR-13: a bulk change (bulk edit of one field, find and replace) is recorded as one audit batch with the old and the new value of every record it
+   * changed (bulk_batch_record, migration 1160), so it can be undone after a reload too. Only the caller's own batch is read.
+   */
+  async recordBulkBatch(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const body = parse(bulkBatchSchema, rawBody);
+    return this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT bulk_batch_record(${key}::text, ${body.kind}::text, ${JSON.stringify(body.items)}::jsonb) AS r`);
+  }
+
+  listBulkBatches(auth: AuthContext, key: string): Promise<Record<string, unknown>[]> {
+    return this.call<Record<string, unknown>[]>(auth, Prisma.sql`SELECT bulk_batch_recent(${key}::text) AS r`);
+  }
+
+  /**
+   * Undo one batch, record by record through the normal edit path: the same rights, field rules, locks and version check as the edit itself.
+   * A record that no longer holds the value the batch wrote (changed since, voided, moved on) is left as it is and counted. Closes the batch once.
+   */
+  async undoBulkBatch(auth: AuthContext, key: string, batchId: string): Promise<Record<string, unknown>> {
+    const id = parse(z.string().uuid(), batchId);
+    const batch = await this.call<{ items: { id: string; field: string; before: unknown; after: unknown }[]; undone: boolean }>(
+      auth, Prisma.sql`SELECT bulk_batch_get(${id}::uuid, ${key}::text) AS r`);
+    if (batch.undone) throw new ProblemException(409, 'invalid_transition', { detail: 'This bulk change was already undone.' });
+    let done = 0;
+    const left: string[] = [];
+    for (const it of batch.items) {
+      try {
+        const cur = await this.get(auth, key, it.id);
+        const now = (cur.data as Record<string, unknown> | undefined)?.[it.field] ?? null;
+        if (JSON.stringify(now) !== JSON.stringify(it.after ?? null)) { left.push(it.id); continue; }
+        await this.update(auth, key, it.id, String(etagHeader(cur.version as number)), { data: { [it.field]: it.before ?? null } });
+        done += 1;
+      } catch {
+        left.push(it.id);
+      }
+    }
+    await this.call<Record<string, unknown>>(auth, Prisma.sql`SELECT bulk_batch_close(${id}::uuid, ${key}::text, ${done}::int, ${left.length}::int) AS r`);
+    return { batch_id: id, undone: done, left: left.length, left_ids: left.slice(0, 50) };
   }
 
   async newVersion(auth: AuthContext, key: string, id: string, ifMatch: string | undefined): Promise<Record<string, unknown>> {

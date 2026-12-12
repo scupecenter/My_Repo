@@ -13647,6 +13647,59 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/{register_key}/bulk-batches": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        /**
+         * The caller's bulk changes on this register that can still be undone (0.15.1160)
+         * @description 0.15.1160 (FR-13). Newest first, at most 20, without the items. Only the caller's own batches. A batch is one audit row (`register_bulk_batch`).
+         */
+        get: operations["listRegisterBulkBatches"];
+        put?: never;
+        /**
+         * Record a bulk change (bulk edit, find and replace) so it can be undone (0.15.1160)
+         * @description 0.15.1160 (FR-13). The web app sends the records a bulk change really changed, with the value before and after of each (1 to 1000). Written through `log_audit_write` as `register_bulk_batch`; it changes no record. Undo goes through the normal edit path, so recording a batch gives nobody a right they did not have.
+         */
+        post: operations["recordRegisterBulkBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{register_key}/bulk-batches/{batch_id}/undo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Undo a bulk change, record by record (0.15.1160)
+         * @description 0.15.1160 (FR-13). Only the person who made the batch, or a System Admin (404 otherwise). Each record is put back through the normal edit
+         *     path (rights, field rules, locks, version check), and only when it still holds the value the batch wrote; a record changed since, voided
+         *     or refused is left as it is and counted in `left`. The batch is closed once (409 `invalid_transition` when already undone).
+         */
+        post: operations["undoRegisterBulkBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/{register_key}/duplicate-check": {
         parameters: {
             query?: never;
@@ -31548,6 +31601,16 @@ export interface components {
          * @enum {string}
          */
         TriageState: "pending" | "accepted" | "deferred" | "rejected" | "merged";
+        BulkBatchRow: {
+            /** Format: uuid */
+            batch_id: string;
+            /** @enum {string} */
+            kind: "edit" | "find_replace";
+            count: number;
+            field?: string | null;
+            /** Format: date-time */
+            at: string;
+        };
         /** @description 0.15.240: one intake-triage decision. The note is required for `reject` and `merge`; `merge` also names the surviving record. */
         TriageRequest: {
             /** @enum {string} */
@@ -60097,6 +60160,108 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listRegisterBulkBatches: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The open batches. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BulkBatchRow"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    recordRegisterBulkBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    kind: "edit" | "find_replace";
+                    items: {
+                        /** Format: uuid */
+                        id: string;
+                        field: string;
+                        before?: unknown;
+                        after?: unknown;
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description The batch. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        batch_id: string;
+                        register_key?: string;
+                        kind?: string;
+                        count?: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    undoRegisterBulkBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Register key. */
+                register_key: components["parameters"]["RegisterKeyPath"];
+                batch_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description How many records were put back and how many were left. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        batch_id: string;
+                        undone: number;
+                        left: number;
+                        left_ids?: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     checkRegisterDuplicateNumber: {

@@ -186,6 +186,7 @@ info:
     - 0.15.4987 (2026-12-03): R3-6 rollout completion (decRC-1) - the guard area `pages` (migration 1630, mirror `db/sql/1244_unsaved_guard_pages.sql`). Additive. `UiUnsavedGuard` gains `pages` (default true): the standalone data-entry pages outside dialogs, drawers, inline edits and Settings (a new site, an employee id, an intake review, a template mapping). The sign-in and security pages never carry a draft and are not part of the area. No new path.
     - 0.15.262 (2026-11-27): the unsaved-changes guard joins `ui.features` as the section `unsaved_guard` (migration 0401, mirror `db/sql/400_ui_unsaved_guard.sql`; CHANGELOG UnsavedGuard, Decision 11). Additive: `UiFeatures` and `UiFeaturesPatch` gain `unsaved_guard` (`UiUnsavedGuard`: `enabled` and one boolean per area); a stored value without the section takes the seed (guard on everywhere). No new path.
     - 0.15.155 (2026-11-27): search inside uploaded document contents (migration 0255; CHANGELOG DocContentSearch). Additive. (1) `SearchHit` gains the optional `snippet` (documents group only): where the words were found inside the file, else null. (2) `GET /admin/document-search-index` (`getDocumentSearchIndex`): counts of indexed, empty, unsupported, too large, failed and pending files (System Admin). Text is extracted off the request path from clean-scan PDF and DOCX files and is visible only with the documents view right in the file's region.
+    - 0.15.1160 (2026-11-29): undo of bulk changes (FR-13; migration 1160, mirror `db/sql/1160_bulk_change_batches.sql`). Additive, no table. `GET` and `POST /registers/{register_key}/bulk-batches` (`listRegisterBulkBatches`, `recordRegisterBulkBatch`) and `POST /registers/{register_key}/bulk-batches/{batch_id}/undo` (`undoRegisterBulkBatch`). A bulk edit or a find and replace is kept as one audit row with the value before and after of each changed record; the undo puts each value back through the normal edit path and only where the record still holds the value the batch wrote. Only the caller's own batch (or a System Admin).
     - 0.15.892 (2026-11-29): OCR of scanned documents (review backlog N-090, second half; migration 0892, mirror `db/sql/892_ocr_scanned_documents.sql`). Additive. When the System Admin switch `documents.ocr_enabled` is on (default off), the background indexing pass also reads clean-scan image files whose text row is unsupported or empty, and clean-scan PDF files without a text layer, with OCR (English and Arabic) and the found text joins the document contents search of 0.15.155; a file is OCRed once (`ocr_at` on the text row). New path `PUT /admin/document-search-index/ocr-enabled` (`setDocumentSearchOcrEnabled`; System Admin, a reason and If-Match, audited `document_ocr_update`); `DocumentSearchIndex` gains `ocr_enabled`, `ocr_version`, `ocr_done` and `ocr_pending`. Scanned PDF files without a text layer (`empty`) are read through their rendered pages, the first 20 pages of each file. No permission or visibility change: the search rules of 0.15.155 apply to the OCR text unchanged.
     - 0.15.369 (2026-11-27): the floating Inbox panel joins the appearance profile as two dimensions, `inbox_panel` (overlay, floating, docked) and `inbox_anchor` (end-top, end-bottom, start-top, start-bottom), in `UiPrefs` (migration 0526, mirror `db/sql/525_inbox_panel_mode.sql`). Additive: the same personal door, organization defaults and lock apply; no new route.
     - 0.15.9669 (2026-11-30): FR-7 phase 1, one read model of the approval levels (migration 1167, mirror `db/sql/1167_level_engine_overview.sql`). Additive. `GET /matrix/levels` (`getLevelOverview`): the two fixed levels (Data Entry, Data Reviewer and Approver) and, for the workflow tasks and for each register, how many active Responsibility Matrix cells use the rule `any_one` or `all_members` at each level. Same gate as `GET /matrix/simulate` (System Admin or a delegate of the Responsibility Matrix, 403 otherwise). Reads only: no table, no function that decides who may act and no grant changes. Later phases (one engine behind the task, register and snag paths; editing the rule, claim, delegate and cover) change who may approve and wait for the owner's explicit go.
@@ -20977,6 +20978,97 @@ paths:
               schema: {$ref: '#/components/schemas/ContractorCompanyList'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /registers/{register_key}/bulk-batches:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    get:
+      tags: [registers]
+      operationId: listRegisterBulkBatches
+      summary: The caller's bulk changes on this register that can still be undone (0.15.1160)
+      description: 0.15.1160 (FR-13). Newest first, at most 20, without the items. Only the caller's own batches. A batch is one audit row (`register_bulk_batch`).
+      x-db-path: bulk_batch_recent
+      responses:
+        '200':
+          description: The open batches.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: {$ref: '#/components/schemas/BulkBatchRow'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [registers]
+      operationId: recordRegisterBulkBatch
+      summary: Record a bulk change (bulk edit, find and replace) so it can be undone (0.15.1160)
+      description: 0.15.1160 (FR-13). The web app sends the records a bulk change really changed, with the value before and after of each (1 to 1000). Written through `log_audit_write` as `register_bulk_batch`; it changes no record. Undo goes through the normal edit path, so recording a batch gives nobody a right they did not have.
+      x-db-path: bulk_batch_record
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [kind, items]
+              properties:
+                kind: {type: string, enum: [edit, find_replace]}
+                items:
+                  type: array
+                  minItems: 1
+                  maxItems: 1000
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, field]
+                    properties:
+                      id: {type: string, format: uuid}
+                      field: {type: string}
+                      before: {}
+                      after: {}
+      responses:
+        '201':
+          description: The batch.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [batch_id]
+                properties:
+                  batch_id: {type: string, format: uuid}
+                  register_key: {type: string}
+                  kind: {type: string}
+                  count: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{register_key}/bulk-batches/{batch_id}/undo:
+    parameters:
+    - {$ref: '#/components/parameters/RegisterKeyPath'}
+    - {name: batch_id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [registers]
+      operationId: undoRegisterBulkBatch
+      summary: Undo a bulk change, record by record (0.15.1160)
+      description: |
+        0.15.1160 (FR-13). Only the person who made the batch, or a System Admin (404 otherwise). Each record is put back through the normal edit
+        path (rights, field rules, locks, version check), and only when it still holds the value the batch wrote; a record changed since, voided
+        or refused is left as it is and counted in `left`. The batch is closed once (409 `invalid_transition` when already undone).
+      x-db-path: bulk_batch_get, bulk_batch_close
+      responses:
+        '200':
+          description: How many records were put back and how many were left.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [batch_id, undone, left]
+                properties:
+                  batch_id: {type: string, format: uuid}
+                  undone: {type: integer}
+                  left: {type: integer}
+                  left_ids: {type: array, items: {type: string, format: uuid}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /registers/{register_key}/duplicate-check:
     parameters:
     - {$ref: '#/components/parameters/RegisterKeyPath'}
@@ -42135,6 +42227,15 @@ components:
       type: string
       enum: [pending, accepted, deferred, rejected, merged]
       description: '0.15.240. Intake triage: waiting (`pending`, `deferred`) or decided (`accepted`, `rejected`, `merged`).'
+    BulkBatchRow:
+      type: object
+      required: [batch_id, kind, count, at]
+      properties:
+        batch_id: {type: string, format: uuid}
+        kind: {type: string, enum: [edit, find_replace]}
+        count: {type: integer}
+        field: {type: [string, 'null']}
+        at: {type: string, format: date-time}
     TriageRequest:
       type: object
       additionalProperties: false

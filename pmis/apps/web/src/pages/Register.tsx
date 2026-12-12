@@ -35,6 +35,10 @@ import { useMe } from "@/api/hooks";
 import { useSelectAllMax } from "@/api/display";
 import {
   downloadTemplate,
+  useBulkBatches,
+  useRecordBulkBatch,
+  useUndoBulkBatch,
+  type BulkItem,
   useColumnLock,
   useRecordLock,
   useRecordOp,
@@ -294,6 +298,9 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     ...(adv ? { filter: adv } : {}),
   });
   const save = useUpdateRecord(key);
+  const bulkBatches = useBulkBatches(key);
+  const recordBatch = useRecordBulkBatch(key);
+  const undoBatch = useUndoBulkBatch(key);
   const batch = useBatchEdit<RegisterRecord>(key, true, () => toast(t("batchedit.resumed")));
   // 0.15.22: a System Admin edits a locked row or column (the database exempts admins too); everyone else sees it read-only.
   const me = useMe(true).data;
@@ -572,6 +579,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     const fc = def.fields.find((x) => x.code === code);
     let done = 0;
     const notDone: string[] = [];
+    const changed: BulkItem[] = [];
     for (const r of real.filter((x) => picked.has(x.id))) {
       const ok = !!fc && !!r.allowed_actions?.includes("edit") && (admin || (!fc.locked && !r.locked));
       if (!ok) {
@@ -579,7 +587,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         continue;
       }
       try {
-        await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
+        const saved = await save.mutateAsync({ record: r, patch: { data: { [code]: value } } });
+        changed.push({ id: r.id, field: code, before: r.data?.[code] ?? null, after: saved.data?.[code] ?? null });
         done += 1;
       } catch {
         notDone.push(r.site_code ?? r.id.slice(0, 8));
@@ -587,6 +596,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     }
     toast(t("registers.bulk_result", { done, refused: notDone.length }));
     if (notDone.length) toast(t("registers.bulk_refused", { list: notDone.join(", ") }), "err");
+    // FR-13: the batch is kept in the audit log so the whole change can be undone later, also after a reload
+    if (changed.length) recordBatch.mutate({ kind: "edit", items: changed });
     setBulkSet(false);
     setBulkLink(false);
   };
@@ -1146,6 +1157,24 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       {showHistory && (
         <section className="card space-y-2 p-3" data-testid="register-history" aria-label={t("registers.history_title")}>
           <h2 className="text-sm font-bold">{t("registers.history_title")}</h2>
+          {(bulkBatches.data ?? []).length > 0 && (
+            <div data-testid="register-bulk-batches" className="space-y-1">
+              <h3 className="text-xs font-bold text-mute">{t("registers.bulk_batches_title")}</h3>
+              <ul className="divide-y divide-line">
+                {(bulkBatches.data ?? []).map((b) => (
+                  <li key={b.batch_id} className="flex items-center gap-2 py-1.5 text-sm" data-testid={`register-bulk-batch-${b.batch_id}`}>
+                    <span className="min-w-0 flex-1 truncate">{t(`registers.bulk_batch_${b.kind}`, { count: b.count, field: b.field ?? "" })}</span>
+                    <span className="shrink-0 text-xs text-mute">{new Date(b.at).toLocaleString(i18n.language === "ar" ? "ar" : "en-GB", { dateStyle: "short", timeStyle: "short" })}</span>
+                    <button type="button" className="btn px-2 py-1 text-xs" data-testid={`register-bulk-batch-undo-${b.batch_id}`} disabled={undoBatch.isPending}
+                      onClick={() => undoBatch.mutate(b.batch_id, {
+                        onSuccess: (r) => toast(t("registers.bulk_batch_undone", { done: r.undone, left: r.left })),
+                        onError: (e) => toast(registerErrorMessage(t, e), "err"),
+                      })}>{t("common.undo")}</button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
           {history.length === 0 ? (
             <p className="text-sm text-mute" data-testid="register-history-empty">{t("registers.history_empty")}</p>
           ) : (
