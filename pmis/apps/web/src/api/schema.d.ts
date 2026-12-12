@@ -5806,8 +5806,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * What the existing records would do under Enforce (0.15.4083)
-         * @description Read only, needs the settings view. Counts the current, not voided records of the register that hold a value in the link field (`rows_with_value`), those whose value is no current record of the target register (`orphan_rows`) and those whose target is in another site (`other_site_rows`). Counts only, never a value. 404 when no such link is declared.
+         * What the existing records would do under Enforce (0.15.4081)
+         * @description Read only, needs the settings view. Counts the current, not voided records of the register that hold a value in the link field (`rows_with_value`), those whose value would not pass Enforce on save (`orphan_rows`: no current record of the target register in the link's target state and record type, passing its data filters) and those whose target is in another site (`other_site_rows`). Counts only, never a value. 404 when no such link is declared.
          */
         get: operations["checkRegisterLinkData"];
         put?: never;
