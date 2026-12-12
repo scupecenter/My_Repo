@@ -88,7 +88,7 @@ function RecordLinkDialog({ onClose, onAdd }: { onClose: () => void; onAdd: (l: 
       </div>
       {kind === 'site' && (
         <div>
-          <input className="input mt-1" data-testid="link-site-search" placeholder={t('messages.link_site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
+          <input className="input mt-1" data-testid="link-site-search" placeholder={t('messages.link_site_search')} aria-label={t('messages.link_site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
           {q.trim().length >= 1 && (
             <ul className="card mt-1 max-h-40 overflow-y-auto">
               {siteItems.length === 0 && <li className="p-2 text-sm text-mute">{t('picker.none')}</li>}
