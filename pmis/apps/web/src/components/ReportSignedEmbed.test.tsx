@@ -69,7 +69,7 @@ describe('CreatedEmbedLink', () => {
   it('shows the link once with a copy button', async () => {
     Object.assign(navigator, { clipboard: { writeText: vi.fn().mockResolvedValue(undefined) } });
     render(<CreatedEmbedLink token="aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" />);
-    expect(screen.getByTestId('embed-created-link')).toHaveValue(expect.stringContaining('/embed/reports/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa'));
+    expect((screen.getByTestId('embed-created-link') as HTMLInputElement).value).toContain('/embed/reports/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa');
     fireEvent.click(screen.getByTestId('embed-created-copy'));
     await waitFor(() => expect(screen.getByTestId('embed-created-copy')).toHaveTextContent('Copied'));
   });
