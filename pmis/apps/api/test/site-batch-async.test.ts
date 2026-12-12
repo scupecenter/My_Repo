@@ -212,6 +212,23 @@ describe('a big New sites batch: L1 sends (drafts), L2 approves all in the backg
     expect(ret.body.code).toBe('batch_processing');
     await jobs.process(await runOf(b.id));
     const done = await l2.api.call('get', `/import-batches/${b.id}`);
+    // Approve-all diagnostics (R5-16, test only): when the run did not end
+    // approved with every row approved, print what it left behind - the
+    // unapproved rows, the failed runs and the system log of the batch - and
+    // fail with them, instead of a bare count mismatch. Reads only, no
+    // production code, no diagnostic endpoint, no field values: site_code,
+    // errors and diff only.
+    if (done.body.status !== 'approved' || done.body.counts?.approved !== ROWS) {
+      const left = await q<{ site_code: string; errors: unknown; diff: unknown }>(db,
+        `SELECT site_code, errors, diff FROM import_batch_rows WHERE batch_id = $1 AND decision IS DISTINCT FROM 'approved' ORDER BY row_no LIMIT 8`, [b.id]);
+      const failed = await q<{ state: string; error: string | null; rows_done: number }>(db,
+        `SELECT state, error, rows_done FROM import_batch_jobs WHERE batch_id = $1 AND state = 'failed' LIMIT 8`, [b.id]);
+      const logs = await q<{ level: string; source: string; message: string }>(db,
+        `SELECT level, source, message FROM system_log WHERE context ->> 'batch_id' = $1 OR message ILIKE '%' || $1 || '%' LIMIT 6`, [b.id]);
+      throw new Error(`approve-all ended ${done.body.status} with ${done.body.counts?.approved ?? 0} approved of ${ROWS}; ` +
+        `unapproved rows ${JSON.stringify(left).slice(0, 1500)}; failed runs ${JSON.stringify(failed).slice(0, 1500)}; ` +
+        `system log ${JSON.stringify(logs.map((l) => ({ ...l, message: l.message.slice(0, 400) })))}`);
+    }
     expect(done.body).toMatchObject({ status: 'approved', counts: { approved: ROWS, pending: 0 }, progress: { state: 'done', approved: ROWS } });
     const sites = await sitesOf(b.codes);
     expect(sites).toHaveLength(ROWS);
