@@ -1879,6 +1879,7 @@
     "section_workflow_levels": "Approval levels",
     "section_workflow_advanced-ops": "Advanced operations",
     "section_alerts_expiry": "Expiry radar",
+    "section_workflow_approval-limits": "Approval limits",
     "section_alerts_automation": "Automation centre",
     "section_alerts_rules": "Alert rules",
     "section_alerts_triggers": "Link triggers",
@@ -11986,6 +11987,19 @@
     "save_hint": "Save the changes, then leave",
     "reason_note": "Saving a setting needs a reason (3 characters at least).",
     "save_failed": "The changes could not be saved, so you are still here."
+  },
+  "approvalLimits": {
+    "title": "Approval limits",
+    "note": "The most a holder of a role may approve, per register and level. A record above the limit is refused when that person approves it and stays where it is. A System Admin is not refused, and the override is written to the audit log. The list starts empty: nothing is refused until a row is saved.",
+    "empty": "No limits set.",
+    "register": "Register key",
+    "role": "Role (code or name)",
+    "level": "Level",
+    "level_n": "Level {{n}}",
+    "max": "Maximum amount",
+    "field": "Amount field",
+    "add": "Add a limit",
+    "confirm_note": "The new list replaces the saved one. Saving is audited."
   },
   "mailPolicy": {
     "title": "Mail policy",
