@@ -1,6 +1,6 @@
 {
-  "name": "GSDN Workspace",
-  "short_name": "GSDN",
+  "name": "Sham PMIS",
+  "short_name": "TSDW",
   "description": "Field mode: read your tasks, take snag photos and submit the fix, even without a connection.",
   "start_url": "/field",
   "scope": "/",

@@ -1,0 +1,24 @@
+{
+  "id": "/connect/",
+  "name": "Sham PMIS Connect",
+  "short_name": "Connect",
+  "description": "Sham PMIS Connect: chat, channels, meetings and calls, installable on the phone.",
+  "lang": "en",
+  "dir": "auto",
+  "start_url": "/connect/chat",
+  "scope": "/connect",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#12545c",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "/icons/connect-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/connect-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icons/connect-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Chats", "url": "/connect/chat", "icons": [{ "src": "/icons/connect-192.png", "sizes": "192x192" }] },
+    { "name": "Meetings", "url": "/connect/meetings", "icons": [{ "src": "/icons/connect-192.png", "sizes": "192x192" }] }
+  ]
+}

@@ -1,8 +1,8 @@
 {
-  "name": "@gsdn/pmis-api",
+  "name": "@sham/sham-api",
   "private": true,
   "version": "0.1.0",
-  "description": "GSDN Workspace API (NestJS, Prisma, PostgreSQL 16): local sign-in and user/group admin",
+  "description": "Sham PMIS API (NestJS, Prisma, PostgreSQL 16): local sign-in and user/group admin",
   "engines": {
     "node": ">=22"
   },
@@ -10,6 +10,8 @@
     "postinstall": "prisma generate",
     "build": "prisma generate && tsc -p tsconfig.build.json && node -e \"require('node:fs').cpSync('src/master-import/register-maps', 'dist/master-import/register-maps', { recursive: true })\"",
     "start": "node dist/main.js",
+    "start:api": "PROCESS_ROLE=api node dist/main.js",
+    "start:worker": "PROCESS_ROLE=worker node dist/main.js",
     "dev": "tsx watch --env-file-if-exists=.env src/main.ts",
     "test": "vitest run",
     "test:perf": "vitest run test/dashboard-perf.test.ts",
@@ -56,12 +58,14 @@
     "typescript": "^5.9.3",
     "typescript-eslint": "^8.72.0",
     "unplugin-swc": "^2.0.0",
-    "vitest": "^5.0.5"
+    "vitest": "^5.1.2"
   },
   "overrides": {
     "multer": "^2.5.0",
     "effect": "^3.22.1",
     "deepmerge-ts": "^8.0.2",
-    "uuid": "^11.1.1"
+    "uuid": "^11.1.1",
+    "unzipper": "^0.12.5",
+    "glob": "14.0.6"
   }
 }

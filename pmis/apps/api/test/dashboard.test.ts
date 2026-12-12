@@ -326,7 +326,7 @@ describe('visibility: regions and modules (B3, VI-04)', () => {
     expect((await nobody.api.call('get', '/project-status')).status).toBe(403);
     expect((await nobody.api.call('get', '/project-status/snapshots')).status).toBe(403);
     expect((await nobody.api.call('get', `${DASH}/export`)).status).toBe(403);
-    const anon = await exporter.api.raw('get', DASH).set('Cookie', 'pmis_session=bad');
+    const anon = await exporter.api.raw('get', DASH).set('Cookie', 'sham_session=bad');
     expect(anon.status).toBe(401);
   });
 });
@@ -489,7 +489,7 @@ describe('export of the current view', () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/csv/);
-    expect(res.headers['content-disposition']).toMatch(/GSDN_Dashboard_\d{4}-\d{2}-\d{2}\.csv/);
+    expect(res.headers['content-disposition']).toMatch(/PMIS_Dashboard_\d{4}-\d{2}-\d{2}\.csv/);
     const body = (res.body as Buffer).toString('utf8');
     expect(body.charCodeAt(0)).toBe(0xfeff);
     expect(body).toContain('section,item,metric,value');
@@ -686,4 +686,84 @@ describe('dash_overview reads partial credit once, with the same result (1360)',
       }
     });
   }
+});
+
+/**
+ * 3010: the delay card (dash_sec_delay) computes its suspension, approved-period and proposed-period lookups once per call. Only the plan changes: in one
+ * rolled-back transaction the same dash_overview call is made with the migrated text and with the old text put back, and the delay sections are compared.
+ */
+describe('dash_sec_delay looks its periods up once, with the same result (3010)', () => {
+  const overview = "SELECT dash_overview(NULL::date, NULL::int, NULL::text, NULL::text, NULL::text, false, NULL::text) AS r";
+  const PROP_CTE = "  ), prop AS MATERIALIZED (\n    SELECT q.task_id, q.from_date, q.to_date FROM public.task_delay_periods q\n    WHERE q.voided_at IS NULL AND q.status = 'proposed' AND q.task_id IN (SELECT id FROM lt)\n  ), dd AS (\n";
+  const NEW_EXISTS = 'EXISTS (SELECT 1 FROM prop q WHERE q.task_id = dy.id AND dy.d BETWEEN q.from_date AND q.to_date) AS proposed';
+  const OLD_EXISTS = "EXISTS (SELECT 1 FROM public.task_delay_periods q WHERE q.task_id = dy.id AND q.voided_at IS NULL AND q.status = 'proposed' AND dy.d BETWEEN q.from_date AND q.to_date) AS proposed";
+  const def = async (): Promise<string> => (await db.query("SELECT pg_get_functiondef('public.dash_sec_delay(date)'::regprocedure) AS d")).rows[0].d as string;
+  const oldText = (d: string): string => d.split(PROP_CTE).join('  ), dd AS (\n').split(NEW_EXISTS).join(OLD_EXISTS)
+    .split('susp AS MATERIALIZED (').join('susp AS (').split('eff AS MATERIALIZED (').join('eff AS (');
+
+  it('the function text is the patched one', async () => {
+    const d = await def();
+    expect(d).toContain('susp AS MATERIALIZED (');
+    expect(d).toContain('eff AS MATERIALIZED (');
+    expect(d).toContain(NEW_EXISTS);
+    expect(d).not.toContain(OLD_EXISTS);
+  });
+
+  it('the delay section is identical to the one of the old text, and keeps SECURITY DEFINER', async () => {
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, admin.user.id);
+      const after = (await db.query(overview)).rows[0].r as J;
+      const d = await def();
+      const old = oldText(d);
+      expect(old).not.toBe(d);
+      await db.query(old);
+      const before = (await db.query(overview)).rows[0].r as J;
+      expect(after.delay, 'delay section present').toBeTruthy();
+      expect(JSON.stringify(after.delay)).toBe(JSON.stringify(before.delay));
+      expect((await db.query("SELECT prosecdef FROM pg_proc WHERE oid = 'public.dash_sec_delay(date)'::regprocedure")).rows[0].prosecdef).toBe(true);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
+});
+
+/**
+ * 3010: the delay card (dash_sec_delay) computes its suspension, approved-period and proposed-period lookups once per call. Only the plan changes: in one
+ * rolled-back transaction the same dash_overview call is made with the migrated text and with the old text put back, and the delay sections are compared.
+ */
+describe('dash_sec_delay looks its periods up once, with the same result (3010)', () => {
+  const overview = "SELECT dash_overview(NULL::date, NULL::int, NULL::text, NULL::text, NULL::text, false, NULL::text) AS r";
+  const PROP_CTE = "  ), prop AS MATERIALIZED (\n    SELECT q.task_id, q.from_date, q.to_date FROM public.task_delay_periods q\n    WHERE q.voided_at IS NULL AND q.status = 'proposed' AND q.task_id IN (SELECT id FROM lt)\n  ), dd AS (\n";
+  const NEW_EXISTS = 'EXISTS (SELECT 1 FROM prop q WHERE q.task_id = dy.id AND dy.d BETWEEN q.from_date AND q.to_date) AS proposed';
+  const OLD_EXISTS = "EXISTS (SELECT 1 FROM public.task_delay_periods q WHERE q.task_id = dy.id AND q.voided_at IS NULL AND q.status = 'proposed' AND dy.d BETWEEN q.from_date AND q.to_date) AS proposed";
+  const def = async (): Promise<string> => (await db.query("SELECT pg_get_functiondef('public.dash_sec_delay(date)'::regprocedure) AS d")).rows[0].d as string;
+  const oldText = (d: string): string => d.split(PROP_CTE).join('  ), dd AS (\n').split(NEW_EXISTS).join(OLD_EXISTS)
+    .split('susp AS MATERIALIZED (').join('susp AS (').split('eff AS MATERIALIZED (').join('eff AS (');
+
+  it('the function text is the patched one', async () => {
+    const d = await def();
+    expect(d).toContain('susp AS MATERIALIZED (');
+    expect(d).toContain('eff AS MATERIALIZED (');
+    expect(d).toContain(NEW_EXISTS);
+    expect(d).not.toContain(OLD_EXISTS);
+  });
+
+  it('the delay section is identical to the one of the old text, and keeps SECURITY DEFINER', async () => {
+    await db.query('BEGIN');
+    try {
+      await beginAs(db, admin.user.id);
+      const after = (await db.query(overview)).rows[0].r as J;
+      const d = await def();
+      const old = oldText(d);
+      expect(old).not.toBe(d);
+      await db.query(old);
+      const before = (await db.query(overview)).rows[0].r as J;
+      expect(after.delay, 'delay section present').toBeTruthy();
+      expect(JSON.stringify(after.delay)).toBe(JSON.stringify(before.delay));
+      expect((await db.query("SELECT prosecdef FROM pg_proc WHERE oid = 'public.dash_sec_delay(date)'::regprocedure")).rows[0].prosecdef).toBe(true);
+    } finally {
+      await db.query('ROLLBACK');
+    }
+  });
 });

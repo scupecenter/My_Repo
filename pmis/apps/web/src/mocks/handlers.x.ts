@@ -214,7 +214,7 @@ export const xHandlers = [
       stages: [{ code: 'MS1', name_en: 'Site acquired', name_ar: null, rows: 6, done: 6, done_late: 1, open_overdue: 0, avg_days: 2, worst_days: 9 }, { code: 'MS2', name_en: 'Design approved', name_ar: null, rows: 6, done: 2, done_late: 2, open_overdue: 2, avg_days: 12, worst_days: 20 }],
       regions: [{ region_id: 1, rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5 }],
       contractors: [{ contractor: 'Civil Co', rows: 12, done: 8, done_late: 3, open_overdue: 2, avg_days: 4.5, worst_days: 20 }],
-      contractor_source: { field: 'Site Master column AJ (Contractor Name): the party of the first active CW order of the site', source: 'procurement_records + external_parties, the 0107/0119 rule of column AJ' },
+      contractor_source: { field: 'Site Master column AJ (Contractor Name): the party of the first active CW order of the site', source: 'register_records (register_key procurement, latest approved) + external_parties, the 0107/0119 rule of column AJ' },
       worst: [{ site_id: crypto.randomUUID(), site_code: 'TRP-001', region_id: 1, code: 'MS2', base: '2026-10-01', actual: null, days: 20, open: true }],
     });
   }),
@@ -315,6 +315,26 @@ export const xHandlers = [
       { code: 'MS3', seq: 3, name_en: 'Civil works', name_ar: 'الأعمال المدنية', state: 'open', started: '2026-09-26', finished: null, days: 63, planned_days: 45, over_plan_days: 18, tasks: 6, done: 2, rank: 2 },
       { code: 'MS4', seq: 4, name_en: 'Installation', name_ar: 'التركيب', state: 'not_started', started: null, finished: null, days: null, planned_days: null, over_plan_days: null, tasks: 5, done: 0, rank: null },
     ] });
+  }),
+  http.get(`${B}/knowledge/lessons`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const q = (u.searchParams.get('q') ?? '').toLowerCase();
+    const cat = u.searchParams.get('category');
+    const site = u.searchParams.get('site_id');
+    const offset = Number(u.searchParams.get('offset') ?? '0');
+    const SITE = { id: '00000000-0000-4000-8000-000000000001', site_code: 'TRP-0001', name: 'Test site' };
+    const all = [
+      { id: '00000000-0000-4000-8000-0000000000b1', entity_id: '00000000-0000-4000-8000-0000000000c1', state: 'approved', title: 'Mast base cast before the permit', category: 'Safety', lesson_date: '2026-11-20', lesson: 'Check the permit before the pour.', what_happened: 'The pour started without the signed permit.', recommendation: 'Add the permit to the pre-pour list.', applied_to: 'All civil teams', source: 'Site visit', closed_date: null, site: SITE, region_id: 1 },
+      { id: '00000000-0000-4000-8000-0000000000b2', entity_id: '00000000-0000-4000-8000-0000000000c2', state: 'approved', title: 'Cable delivered to the wrong yard', category: 'Procurement', lesson_date: '2026-11-02', lesson: 'Confirm the delivery yard in the order.', what_happened: null, recommendation: null, applied_to: null, source: null, closed_date: null, site: null, region_id: null },
+      { id: '00000000-0000-4000-8000-0000000000b3', entity_id: '00000000-0000-4000-8000-0000000000c3', state: 'approved', title: 'Late design freeze', category: 'Design', lesson_date: '2026-10-11', lesson: 'Freeze the design before ordering.', what_happened: null, recommendation: 'Gate the order on the freeze.', applied_to: null, source: null, closed_date: null, site: SITE, region_id: 1 },
+    ].map((x) => ({ ...x, href: `/registers/lessons_learned?record=${x.id}` }));
+    const base = all.filter((x) => (!site || x.site?.id === site) && (!q || `${x.title} ${x.lesson}`.toLowerCase().includes(q)));
+    const rows = base.filter((x) => !cat || x.category === cat);
+    const labels: Record<string, [string, string]> = { Safety: ['Safety', 'السلامة'], Procurement: ['Procurement', 'المشتريات'], Design: ['Design', 'التصميم'] };
+    const categories = Object.keys(labels).map((code) => ({ code, label_en: labels[code]![0], label_ar: labels[code]![1], count: base.filter((x) => x.category === code).length })).filter((c) => c.count > 0);
+    const items = rows.slice(offset, offset + 2);
+    return HttpResponse.json({ only_approved: true, page_size: 2, total: rows.length, truncated: rows.length > offset + items.length, offset, items, categories });
   }),
   http.get(`${B}/reports/stage-times`, ({ request }) => {
     const g = guard(); if (g) return g;

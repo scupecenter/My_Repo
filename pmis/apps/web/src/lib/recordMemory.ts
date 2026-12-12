@@ -9,7 +9,7 @@ import { loadPref, savePref } from './localPref';
 export type RecRef = { kind: 'site'; id: string; code: string; name: string; path: string };
 type Memory = { pins: RecRef[]; recent: RecRef[]; seen: Record<string, string> };
 
-const K = { pins: 'pmis.records.pins', recent: 'pmis.records.recent', seen: 'pmis.records.seen' };
+const K = { pins: 'sham.records.pins', recent: 'sham.records.recent', seen: 'sham.records.seen' };
 export const RECENT_RECORDS_MAX = 6;
 export const PINNED_RECORDS_MAX = 8;
 /** 0.15.849 (B-025): the live cap, the setting ui.features records.recent_max (RECENT_RECORDS_MAX until it loads). */

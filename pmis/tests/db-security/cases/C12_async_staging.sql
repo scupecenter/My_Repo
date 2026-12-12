@@ -1,6 +1,6 @@
 -- Big template uploads staged in the background (migration 0083, technical decision of 2026-11-09; contract 0.15.3). The request records the upload
 -- (imp_upload_start: every check the staging makes before its rows) and the parsed rows wait in import_uploads; imp_upload_step stages them part by part under a
--- signed context of the same person. The legacy Master comparison does the same (mi_stage_start, then imp_upload_step). The table has no right for pmis_app;
+-- signed context of the same person. The legacy Master comparison does the same (mi_stage_start, then imp_upload_step). The table has no right for sham_app;
 -- nobody but the uploader sees, continues or stops an upload; a session without a signed person can do nothing; the internal parts are closed.
 -- Every case runs in its own transaction, which the runner rolls back.
 
@@ -273,5 +273,5 @@ FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id
 -- @actor ALICE
 -- @region 1
 -- @expect error P0001 action_forbidden
-SELECT mi_stage_start('GSDN_Site_Master.xlsx', repeat('a', 64), 1, NULL, '["Master"]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, NULL);
+SELECT mi_stage_start('PMIS_Site_Master.xlsx', repeat('a', 64), 1, NULL, '["Master"]'::jsonb, '[]'::jsonb, '[]'::jsonb, '[]'::jsonb, NULL);
 -- @end

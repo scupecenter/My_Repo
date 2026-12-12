@@ -1,4 +1,4 @@
-// GSDN Workspace - Prisma schema (PostgreSQL 16)
+// Sham PMIS - Prisma schema (PostgreSQL 16)
 // Migrations only: never hand-edit the database. Raw SQL (append-only trigger, RLS) lives in db/sql/ and is
 // applied through a Prisma migration (prisma migrate dev --create-only, then paste the SQL file).
 // Field names are snake_case on purpose: they match db/sql, the importer mapping.csv and the API contract.
@@ -362,7 +362,7 @@ model RoleDefaultModule {
 
 model User {
   id                   String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  m365_object_id       String?     @unique // Entra ID oid claim; null for an account created in GSDN Workspace (local sign-in, migration 0010)
+  m365_object_id       String?     @unique // Entra ID oid claim; null for an account created in Sham PMIS (local sign-in, migration 0010)
   email                String      @unique // lower case (check constraint)
   phone                String?     @unique // E.164, a local sign-in identifier
   manager_id           String?     @db.Uuid // direct manager (migration 0011); set only through idm_set_user_org
@@ -380,7 +380,7 @@ model User {
   status               UserStatus  @default(pending_assignment)
   locale               String      @default("en")
   theme                String      @default("light")
-  ui_brand             String? // 0130: current | aljeel | executive | field | obsidian | sahara (0164); null = the organization default (setting ui.identity). Only through idm_update_own_profile
+  ui_brand             String? // 0130: current | sham | executive | field | obsidian | sahara (0164); null = the organization default (setting ui.identity). Only through idm_update_own_profile
   is_break_glass       Boolean     @default(false)
   totp_secret_enc      String? // break-glass admin only, encrypted
   last_login_at        DateTime?   @db.Timestamptz(6)
@@ -419,7 +419,7 @@ model User {
   @@map("users")
 }
 
-// Local sign-in (migration 0010, ADR 0012). Not readable by pmis_app: auth_local_* and idm_* functions only.
+// Local sign-in (migration 0010, ADR 0012). Not readable by sham_app: auth_local_* and idm_* functions only.
 model LocalCredential {
   user_id         String    @id @db.Uuid
   password_hash   String // argon2id PHC string, made by the API
@@ -462,7 +462,7 @@ model UserSession {
   @@map("user_sessions")
 }
 
-// Two-factor (TOTP) of a local account (migration 0033, ADR 0014). Not readable by pmis_app: auth_totp_*, auth_pending_* and idm_*_two_factor functions only.
+// Two-factor (TOTP) of a local account (migration 0033, ADR 0014). Not readable by sham_app: auth_totp_*, auth_pending_* and idm_*_two_factor functions only.
 model UserTotp {
   user_id            String    @id @db.Uuid
   required           Boolean   @default(false) // two-factor is on (set by an admin)
@@ -483,7 +483,7 @@ model UserTotp {
 }
 
 // Self-service email change (migration 0044): the user asks, an admin approves or rejects with a reason; only an approval changes users.email.
-// Not readable by pmis_app: idm_request_email_change, idm_cancel_email_change, idm_decide_email_change, idm_my_email_changes, idm_email_change_list.
+// Not readable by sham_app: idm_request_email_change, idm_cancel_email_change, idm_decide_email_change, idm_my_email_changes, idm_email_change_list.
 model EmailChangeRequest {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   user_id         String    @db.Uuid
@@ -730,18 +730,9 @@ model Site {
   DocumentSlot         DocumentSlot[]
   BaselineEntry        BaselineEntry[]
   ChangeRequest        ChangeRequest[]
-  RfDesignRecord       RfDesignRecord[]
-  AcquisitionCandidate AcquisitionCandidate[]
-  ProcurementRecord    ProcurementRecord[]
-  GecolRecord          GecolRecord[]
-  HlcRecord            HlcRecord[]
-  PermitRecord         PermitRecord[]
   WarehouseSerial      WarehouseSerial[]
   WarehouseSiteQty     WarehouseSiteQty[]
-  QualityInspection    QualityInspection[]
   Issue                Issue[]
-  ReadinessHandover    ReadinessHandover[]
-  AsBuiltRecord        AsBuiltRecord[]
   custom               Json                   @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
   @@unique([id, region_id]) // target of composite FKs (site_id, region_id)
@@ -1583,7 +1574,7 @@ model RegionAlias {
   @@map("region_aliases")
 }
 
-// Q8 (0060): a Master StaffRole value and GSDN Workspace role it means (mapped, ambiguous or unmapped). Never a grant. Written only by imp_alias_save.
+// Q8 (0060): a Master StaffRole value and Sham PMIS role it means (mapped, ambiguous or unmapped). Never a grant. Written only by imp_alias_save.
 model RoleAlias {
   alias      String   @id
   label      String
@@ -1671,7 +1662,7 @@ model MasterReconciliationDiff {
   header          String?
   field           String?
   master_value    String?
-  pmis_value      String?
+  sham_value      String?
   kind            String // diff, missing_in_pmis, missing_in_master, exception
   reason          String
   applicable      Boolean   @default(false)
@@ -1961,7 +1952,7 @@ model SiteScopeException {
   @@map("site_scope_exceptions")
 }
 
-// Migration 0052 (Q14): the 45 columns D:AV of the Master SLA sheet and GSDN Workspace task that measures each.
+// Migration 0052 (Q14): the 45 columns D:AV of the Master SLA sheet and Sham PMIS task that measures each.
 model SlaMasterColumn {
   seq            Int     @id
   master_column  String  @unique
@@ -2305,174 +2296,6 @@ model UserRoleAssignmentProfile {
 // 8. REGISTERS (lean; each is its own module)
 // ============================================================================
 
-model RfDesignRecord {
-  id                        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id                   String    @unique @db.Uuid
-  region_id                 Int
-  site                      Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  nominal_plan_issue_date   DateTime? @db.Date
-  nominal_lat               Decimal?  @db.Decimal(9, 6)
-  nominal_lon               Decimal?  @db.Decimal(9, 6)
-  search_ring_radius_m      Int?
-  search_ring_received_date DateTime? @db.Date
-  deviation_from_nominal_m  Decimal?  @db.Decimal(9, 1)
-  antenna_height_m          Decimal?  @db.Decimal(6, 1)
-  sectors                   Int?
-  azimuths                  String?
-  tilt                      String?
-  tss_plan_date             DateTime? @db.Date
-  custom                    Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([region_id])
-  @@index([custom], type: Gin)
-  @@map("rf_design_records")
-}
-
-model AcquisitionCandidate {
-  id                    String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id               String    @db.Uuid
-  region_id             Int
-  site                  Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  candidate_no          String
-  latitude              Decimal?  @db.Decimal(9, 6)
-  longitude             Decimal?  @db.Decimal(9, 6)
-  address               String?
-  distance_to_nominal_m Decimal?  @db.Decimal(9, 1)
-  within_search_ring    Boolean?
-  submitted_date        DateTime? @db.Date
-  mw_los_check          String?
-  test_pit_result       String?
-  tss_date              DateTime? @db.Date
-  selected              Boolean   @default(false)
-  selection_date        DateTime? @db.Date
-  owner_name            String?
-  ownership_type        String?
-  contact_person        String?
-  phone                 String?
-  email                 String?
-  negotiation_start     DateTime? @db.Date
-  contract_no           String?
-  contract_signoff_date DateTime? @db.Date
-  lease_expiry_date     DateTime? @db.Date
-  title_verified        Boolean?
-  custom                Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@unique([site_id, candidate_no])
-  @@index([region_id])
-  @@index([custom], type: Gin)
-  @@map("acquisition_candidates")
-}
-
-model ProcurementRecord {
-  id           String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id      String    @db.Uuid
-  region_id    Int
-  site         Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  scope        String // CW or TE
-  delivery     String? // outsourced / internal
-  pr_no        String?
-  pr_date      DateTime? @db.Date
-  po_wo_no     String?
-  po_wo_date   DateTime? @db.Date
-  party_id     String?   @db.Uuid
-  team_id      String?   @db.Uuid
-  order_status String?
-  remark       String?
-  custom       Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  register_record_id String? @db.Uuid // 0019: the approved version that produced this row
-  record_version     Int?
-  hlc_approval_date  DateTime? @db.Date // 0042: scope HLC only, closes C3
-
-  @@index([site_id])
-  @@index([region_id, order_status])
-  @@index([custom], type: Gin)
-  @@map("procurement_records")
-}
-
-model GecolRecord {
-  id                      String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id                 String    @unique @db.Uuid
-  region_id               Int
-  site                    Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  pr_no                   String?
-  contractor              String?
-  survey_date             DateTime? @db.Date
-  layout_received         DateTime? @db.Date
-  layout_approved         DateTime? @db.Date
-  notice_date             DateTime? @db.Date
-  mos_date                DateTime? @db.Date
-  installation_finish     DateTime? @db.Date
-  aat_acceptance_date     DateTime? @db.Date
-  docs_approval_date      DateTime? @db.Date
-  meter_no                String?
-  power_on_date           DateTime? @db.Date
-  billing_conversion_date DateTime? @db.Date
-  status                  String?
-  remark                  String?
-  custom                  Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  request_date            DateTime? @db.Date // Q56: the GECOL request is entered in the GECOL register
-  register_record_id      String?   @db.Uuid // 0019
-  record_version          Int?
-
-  @@index([region_id, status])
-  @@index([custom], type: Gin)
-  @@map("gecol_records")
-}
-
-model HlcRecord {
-  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id             String    @unique @db.Uuid
-  region_id           Int
-  site                Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  request_no          String? // legacy since 0042: the HLC request is a Procurement record of scope HLC
-  request_date        DateTime? @db.Date // legacy since 0042
-  fiber_uplink        String?
-  fiber_status        String?
-  internal_fiber_team String?
-  installation_date   DateTime? @db.Date
-  tx_link_tested_date DateTime? @db.Date
-  status              String?
-  remark              String?
-  custom              Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  register_record_id  String?   @db.Uuid // 0019
-  record_version      Int?
-  link_received_date  DateTime? @db.Date // 0042: handover from HLC
-  in_service_date     DateTime? @db.Date // 0042: operation, closes C4
-  procurement_record_id String? @db.Uuid // 0042: the approved scope-HLC Procurement version
-
-  @@index([region_id, status])
-  @@index([custom], type: Gin)
-  @@map("hlc_records")
-}
-
-model PermitRecord {
-  id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id          String    @db.Uuid
-  region_id        Int
-  site             Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  permit_type      String
-  applied_date     DateTime? @db.Date
-  status           String?
-  valid_from       DateTime? @db.Date
-  valid_to         DateTime? @db.Date
-  has_expiry       Boolean? // Q63c: yes = valid_to required once approved; no = permanent. Defaults from the permit type (trigger).
-  na_reason        String?
-  na_approved_by   String?
-  hse_checks       Json? // JSA/TRA, toolbox talk, work at height, lifting, LOTO, rescue
-  stop_work        Boolean   @default(false)
-  stop_lifted_date DateTime? @db.Date
-  remark           String?
-  custom           Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-  register_record_id String? @db.Uuid // 0019
-  record_version     Int?
-
-  @@index([site_id])
-  @@index([region_id, status])
-  @@index([valid_to])
-  @@index([custom], type: Gin)
-  @@map("permit_records")
-}
-
 model WarehouseItem {
   id         String            @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   item_code  String            @unique
@@ -2529,39 +2352,6 @@ model WarehouseSiteQty {
   @@map("warehouse_site_qty")
 }
 
-model QualityInspection {
-  id                 String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  record_code        String    @unique
-  record_type        String
-  site_id            String    @db.Uuid
-  region_id          Int
-  site               Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  stage              String?
-  activity           String?
-  point_type         String?
-  description        String?
-  severity           String?
-  team               String?
-  party_id           String?   @db.Uuid
-  raised_date        DateTime? @db.Date
-  target_date        DateTime? @db.Date
-  result             String?
-  closed_date        DateTime? @db.Date
-  released_by        String?
-  root_cause         String?
-  linked_record_code String?
-  na_reason          String?
-  status             String?
-  blocking           Boolean   @default(false)
-  snag_id            String?   @db.Uuid
-  custom             Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([site_id])
-  @@index([region_id, status])
-  @@index([custom], type: Gin)
-  @@map("quality_inspections")
-}
-
 model Issue {
   id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   site_id     String         @db.Uuid
@@ -2612,75 +2402,6 @@ model Risk {
   @@map("risks")
 }
 
-model ReadinessHandover {
-  id                       String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id                  String    @unique @db.Uuid
-  region_id                Int
-  site                     Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  commissioning_power_safe Boolean?
-  uplink_ready_date        DateTime? @db.Date
-  om_checklist             String?
-  na_reason                String?
-  om_accepted_by           String?
-  om_acceptance_date       DateTime? @db.Date
-  site_access_keys_handed  Boolean?
-  hoto_package_date        DateTime? @db.Date
-  legacy_handover_date     DateTime? @db.Date
-  obligations_closure_date DateTime? @db.Date
-  closure_approved_by      String?
-  closure_approval_date    DateTime? @db.Date
-  closure_ready            Boolean   @default(false)
-  custom                   Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([region_id])
-  @@index([custom], type: Gin)
-  @@map("readiness_handover")
-}
-
-model AsBuiltRecord {
-  id             String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id        String    @unique @db.Uuid
-  region_id      Int
-  site           Site      @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  submitted_date DateTime? @db.Date
-  quantities     Json // item -> quantity (tower m, cables, trays, rods ...)
-  custom         Json      @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([region_id])
-  @@index([custom], type: Gin)
-  @@map("as_built_records")
-}
-
-model Meeting {
-  id           String          @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  title        String
-  meeting_date DateTime        @db.Timestamptz(6)
-  region_id    Int?
-  is_global    Boolean         @default(false) // explicit global row; NULL region alone never means global
-  attendees    Json?
-  minutes      String?
-  actions      MeetingAction[]
-  custom       Json            @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([meeting_date])
-  @@index([custom], type: Gin)
-  @@map("meetings")
-}
-
-model MeetingAction {
-  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  meeting_id  String         @db.Uuid
-  description String
-  owner_id    String?        @db.Uuid
-  due_date    DateTime?      @db.Date
-  status      RegisterStatus @default(open)
-  site_id     String?        @db.Uuid
-  meeting     Meeting        @relation(fields: [meeting_id], references: [id], onDelete: Cascade)
-
-  @@index([meeting_id])
-  @@map("meeting_actions")
-}
-
 // ============================================================================
 // 9. LOGS AND SETTINGS
 // ============================================================================
@@ -2722,7 +2443,7 @@ model AuditLog {
   @@map("audit_log")
 }
 
-// Migration 0045: one row per changed field of an audit row (AFTER INSERT trigger on audit_log). Append-only; pmis_app reads it only
+// Migration 0045: one row per changed field of an audit row (AFTER INSERT trigger on audit_log). Append-only; sham_app reads it only
 // through log_field_changes_read (decision B4 scope).
 model AuditFieldChange {
   id             BigInt   @id @default(autoincrement())
@@ -2847,7 +2568,7 @@ model Setting {
   @@map("settings")
 }
 
-// Departments, messages and announcements (migration 0011, ADR 0013). pmis_app only reads these tables (row-level
+// Departments, messages and announcements (migration 0011, ADR 0013). sham_app only reads these tables (row-level
 // security); writes go through idm_department_save / idm_set_user_org, msg_* and ann_* functions.
 model Department {
   id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -3169,7 +2890,7 @@ model StatusUpdate {
 }
 
 /// 0074: the background run of the send or the approval of a big New sites batch (status processing, chunks of 25 rows). Written only by the
-/// imp_async_* functions (owner pmis_definer); pmis_app has no right on it and reads the progress through imp_batch_job_json.
+/// imp_async_* functions (owner sham_definer); sham_app has no right on it and reads the progress through imp_batch_job_json.
 model ImportBatchJob {
   id              String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   batch_id        String    @db.Uuid
@@ -3209,7 +2930,7 @@ model ImportBatchJob {
 }
 
 /// 0070 (G1, Q460): a proposed site (manual entry, or one row of a New sites file). It becomes a site only when L2 approves (site_create_apply).
-/// Written only by the site_draft_* and imp_*_site_batch functions; pmis_app reads it through row level security.
+/// Written only by the site_draft_* and imp_*_site_batch functions; sham_app reads it through row level security.
 model SiteDraft {
   id               String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   site_code        String

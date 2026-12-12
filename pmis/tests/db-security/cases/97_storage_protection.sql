@@ -1,5 +1,5 @@
 -- Storage protection (migration 0048, owner answer Q134). The envelopes of stored objects (stored_object_meta) are read and written only through
--- the storage_* functions, which are owned by pmis_definer. The application role reads none of the table and cannot plant an envelope, a scan
+-- the storage_* functions, which are owned by sham_definer. The application role reads none of the table and cannot plant an envelope, a scan
 -- verdict or a purge mark. Alice is an ordinary user with one CW entry assignment.
 
 -- @case STO-01

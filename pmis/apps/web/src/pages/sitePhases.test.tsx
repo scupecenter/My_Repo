@@ -11,7 +11,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { Site } from './Site';
 
 // W1 (2026-11-23): the site page has one phase row, its phases taken from the site's published workflow version.
-beforeEach(() => localStorage.setItem('pmis.site.layout', '"list"'));
+beforeEach(() => localStorage.setItem('sham.site.layout', '"list"'));
 
 const SiteAt = () => <Routes><Route path="/sites/:siteId" element={<Site />} /></Routes>;
 const labels = () => within(screen.getByTestId('site-phase-tabs')).getAllByRole('tab').map((x) => x.textContent);

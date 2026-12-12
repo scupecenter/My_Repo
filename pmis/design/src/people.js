@@ -1,6 +1,6 @@
 /* ---------- staff registry: employee ID beside a name + hover/focus card (REGISTRY is embedded by build.py from db/seed/staff-registry.draft.csv) */
 const REGI=Object.fromEntries(REGISTRY.map(r=>[r.employee_id,r]));
-S.regVis=S.regVis||{phone:'staff',email:'staff'}; // default: 'staff' (any signed-in Aljeel employee) or 'admin'
+S.regVis=S.regVis||{phone:'staff',email:'staff'}; // default: 'staff' (any signed-in Sham employee) or 'admin'
 S.regRules=S.regRules||{phone:{allow:[],deny:[]},email:{allow:[],deny:[]}}; // entries 'r:Role', 'g:G1', 'u:1001'
 S.regHide=S.regHide||{}; // per employee: {id:{phone:true,email:true}}
 const emp=u=>{if(typeof u==='string')u=U2[u];if(!u)return'<span class="mute">—</span>';return`<span class="emp" tabindex="0" data-emp="${esc(u.id)}">${esc(u.name)}<span class="eid mono">${esc(u.id)}</span>${absBadge(u.id)}</span>`};

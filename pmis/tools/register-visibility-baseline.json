@@ -1,4 +1,6 @@
 [
+  "contractors/company-score.service.ts#flows",
+  "contractors/contractor-performance.service.ts#reportData",
   "contractors/contractors.service.ts#gecolHlcCounts",
   "custom-registers/custom-registers.service.ts#read",
   "dashboard/dashboard-extras.service.ts#counterSources",
@@ -10,6 +12,9 @@
   "finance-hub/finance-controls.service.ts#match",
   "logs/logs.service.ts#fieldDtos",
   "logs/logs.service.ts#visibleChanges",
+  "meeting-carry/meeting-carry.service.ts#meeting",
+  "meeting-carry/meeting-carry.service.ts#previous",
+  "meeting-carry/meeting-carry.service.ts#state",
   "qc/snags.service.ts#(top level)",
   "registers/registers.service.ts#baseSelect",
   "registers/registers.service.ts#comments",

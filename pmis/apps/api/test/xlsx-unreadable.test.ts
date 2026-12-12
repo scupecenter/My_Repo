@@ -17,7 +17,7 @@ describe('explainUnreadable: why a workbook could not be read, in words the user
     expect(guardXlsx('strict.xlsx', buf).ok).toBe(true);
     const r = explainUnreadable(buf, new Error('Cannot read properties of undefined'));
     expect(r.detail).toMatch(/Strict Open XML/);
-    expect(r.detail).toMatch(/Excel Workbook \(\*\.xlsx\)/);
+    expect(r.detail).toMatch(/spreadsheet workbook \(\*\.xlsx\)/);
     expect(r.logged).toBe('Cannot read properties of undefined');
   });
 
@@ -32,7 +32,7 @@ describe('explainUnreadable: why a workbook could not be read, in words the user
   it('otherwise gives the general advice, and keeps the logged cause short', () => {
     const buf = pkg('<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"/>');
     const r = explainUnreadable(buf, new Error('x'.repeat(500)));
-    expect(r.detail).toMatch(/could not be read as an Excel workbook/);
+    expect(r.detail).toMatch(/could not be read as a spreadsheet workbook/);
     expect(r.detail).toMatch(/values only/);
     expect(r.logged.length).toBe(200);
   });

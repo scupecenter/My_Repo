@@ -2,8 +2,8 @@ import { createParamDecorator, ExecutionContext, SetMetadata } from '@nestjs/com
 import type { AuthContext } from './auth.types';
 import { ProblemException } from '../common/problem';
 
-export const PUBLIC_KEY = 'pmis:public';
-export const INCOMPLETE_OK_KEY = 'pmis:incomplete_ok';
+export const PUBLIC_KEY = 'sham:public';
+export const INCOMPLETE_OK_KEY = 'sham:incomplete_ok';
 
 /** No session needed (sign-in itself). */
 export const Public = () => SetMetadata(PUBLIC_KEY, true);

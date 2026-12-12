@@ -1,6 +1,6 @@
 # Workspace screens: purpose, states and shortcuts
 
-Prototype: `GSDN_Workspace_Prototype_v2.html` (offline, hash routes). Tokens: `tokens.css` and `tokens.json` (frappe-ui 1.0.2).
+Prototype: `PMIS_Workspace_Prototype_v2.html` (offline, hash routes). Tokens: `tokens.css` and `tokens.json` (frappe-ui 1.0.2).
 Every screen works in English LTR and Arabic RTL (logical CSS, mirrored chevrons, `dir` set on `<html>`), in light and dark, and down to 390 px width.
 
 ## States (apply to every screen unless a row says otherwise)

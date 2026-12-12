@@ -1,4 +1,4 @@
-/* GSDN Workspace prototype · synthetic data on the new Master structure (all names and values are fictional) */
+/* PMIS Workspace prototype · synthetic data on the new Master structure (all names and values are fictional) */
 const REPORT = "2026-10-20";
 const REGIONS = ["Tripoli Area", "Middle Area", "WM Area", "Zawia Area", "Benghazi Area", "GM Area", "Sebha Area"];
 const REG_CODE = { "Tripoli Area": "TR", "Middle Area": "MI", "WM Area": "WM", "Zawia Area": "ZW", "Benghazi Area": "BG", "GM Area": "GM", "Sebha Area": "SB" };
@@ -53,7 +53,7 @@ const STEPS = [
 STEPS.forEach(s => { if (s.code.startsWith("MS")) s.ms = true; });
 
 const TEMPLATES = [
-  { id: "TPL-MASTER", name: "GSDN Site Master", ver: "v1.1", scope: "All stages · all registers", fmt: "xlsx / xlsb", approved: "2026-10-21" },
+  { id: "TPL-MASTER", name: "PMIS Site Master", ver: "v1.1", scope: "All stages · all registers", fmt: "xlsx / xlsb", approved: "2026-10-21" },
   { id: "TPL-SITE", name: "Site tasks (dates and statuses)", ver: "v1.0", scope: "One site or selected sites · all tasks", fmt: "xlsx", approved: "2026-10-21" },
   { id: "TPL-RF", name: "RF & Design", ver: "v1.0", scope: "New sites and design data", fmt: "xlsx", approved: "2026-10-21" },
   { id: "TPL-ACQ", name: "Acquisition", ver: "v1.0", scope: "Candidates and contracts", fmt: "xlsx", approved: "2026-10-21" },
@@ -174,7 +174,7 @@ function prevAct(site, i) { for (let j = i - 1; j >= 0; j--) { const t = site.ta
 SITES.forEach(recompute);
 /* a few site issues */
 const ISSUE_TXT = ["No team available", "Access refused by owner", "GECOL meter delayed", "Uplink site not On-Air", "Material shortage (cabinet)", "Layout returned with comments", "Permit renewal pending"];
-SITES.forEach(s => { if (R() < .28 && s.stage < 10) s.issues.push({ text: pick(ISSUE_TXT), owner: pick(["A&T Global", s.contractor, "GECOL", "Aljeel"]), raised: addWd("2026-06-01", Math.floor(R() * 90)), status: R() < .8 ? "Open" : "In Progress" }); });
+SITES.forEach(s => { if (R() < .28 && s.stage < 10) s.issues.push({ text: pick(ISSUE_TXT), owner: pick(["A&T Global", s.contractor, "GECOL", "Sham"]), raised: addWd("2026-06-01", Math.floor(R() * 90)), status: R() < .8 ? "Open" : "In Progress" }); });
 /* GECOL register rows */
 const GECOL = SITES.filter(s => s.gecol).map(s => {
   const t = s.tasks[STEPS.find(x => x.code === "C2").i];

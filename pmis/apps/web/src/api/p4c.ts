@@ -15,6 +15,8 @@ export type GecolOrderWarnings = S['GecolOrderWarnings'];
 export type GecolOrderWarningsInput = S['GecolOrderWarningsInput'];
 export type DeriveRules = S['DeriveRules'];
 export type DeriveRule = S['DeriveRule'];
+export type ReadyNotify = S['ReadyNotify'];
+export type ReadyNotifyRule = S['ReadyNotifyRule'];
 
 /** PUT /registers/hlc/records/{id}/purchase-requests (If-Match = record version). */
 export function useSetHlcPurchaseRequests() {
@@ -75,6 +77,16 @@ export const useRiskIssues = (entityId: string | null | undefined) =>
     queryFn: () => api.get<{ items: S['RiskRealisedIssue'][] }>(`/registers/risks/${entityId}/issues`).then((r) => r.items),
   });
 
+/** POST /registers/risks/{entity_id}/create-issues: "Create issue" on a Materialized risk, one Issue draft per affected site that has none (migration 5139). */
+export type RiskCreateIssuesResult = { created: { entity_id: string; record_id: string; site_id: string; site_code: string }[]; existing: { entity_id: string; site_id: string; site_code: string }[] };
+export function useRiskCreateIssues(entityId: string) {
+  const qc = useQueryClient();
+  return useMutation<RiskCreateIssuesResult, ApiError, void>({
+    mutationFn: () => api.post<RiskCreateIssuesResult>(`/registers/risks/${entityId}/create-issues`, { body: {} }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['risk-issues', entityId] }); void qc.invalidateQueries({ queryKey: ['register-records', 'issues'] }); },
+  });
+}
+
 /** GET /registers/procurement/{entity_id}/receipts: the warehouse receipts against an order. */
 export const useOrderReceipts = (entityId: string | null | undefined) =>
   useQuery({
@@ -117,6 +129,16 @@ export function useSetDeriveRules() {
   return useMutation<DeriveRules, ApiError, { version: number; body: { rules: DeriveRule[]; reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/settings/derive-rules', { version, body }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['deriveRules'] }); void qc.invalidateQueries({ queryKey: ['register-records'] }); },
+  });
+}
+
+/** 0.15.4997: who is told when an approved record lets the next register start (Settings, Registers). */
+export const useReadyNotify = () => useQuery({ queryKey: ['readyNotify'], queryFn: () => api.get<ReadyNotify>('/settings/ready-notify') });
+export function useSetReadyNotify() {
+  const qc = useQueryClient();
+  return useMutation<ReadyNotify, ApiError, { version: number; body: { rules: ReadyNotifyRule[]; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/settings/ready-notify', { version, body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['readyNotify'] }),
   });
 }
 

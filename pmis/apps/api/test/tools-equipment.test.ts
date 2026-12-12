@@ -38,7 +38,17 @@ describe('tools and equipment register', () => {
     const radar = await db.query(`SELECT value->'registers'->'tools_equipment'->>'field' AS f FROM settings WHERE key = 'expiry.radar'`);
     expect(radar.rows[0]?.f).toBe('next_due_date');
     const holders = await db.query(`SELECT count(*)::int AS n FROM matrix_cells WHERE register_key = 'tools_equipment' AND region_id IS NULL`);
-    expect(holders.rows[0].n).toBe(0);
+    // 4148: the default global L1 and L3 cells exist (no assignee is named by the migration); the owner names holders in Settings
+    expect(holders.rows[0].n).toBe(2);
+  });
+
+  it('carries the generator fields and list values (FT2-11)', async () => {
+    const api = await loggedIn(app, await makeAdmin(db));
+    const res = await api.call('get', '/registers');
+    const def = (res.body.items as { register_key: string; fields: { code: string }[] }[]).find((r) => r.register_key === 'tools_equipment');
+    expect(def?.fields.map((f) => f.code)).toEqual(expect.arrayContaining(['gen_kva', 'gen_fuel', 'gen_run_hours', 'gen_fuel_pct', 'gen_service_interval', 'gen_last_service_hours', 'gen_next_service_date']));
+    const vals = await db.query(`SELECT catalogue_code || '.' || code AS k FROM list_values WHERE (catalogue_code = 'EquipmentCategory' AND code = 'Generator') OR (catalogue_code = 'EquipmentDueKind' AND code = 'Service') OR catalogue_code = 'GeneratorFuel'`);
+    expect(vals.rowCount).toBe(6);
   });
 
   it('runs entry to approval', async () => {

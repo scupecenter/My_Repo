@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { useRegisterRecords } from '@/api/registers';
 import { ApiError } from '@/api/client';
 import { StandardTable, type StdCol } from './StandardTable';
+import { LoadingSkeleton } from '@/components/States';
 
 const NO_FILTER = { q: '', region_id: '', state: '', record_type: '' };
 const str = (v: unknown): string => (v == null ? '' : String(v));
@@ -32,7 +33,7 @@ export function SiteDismantle({ siteId }: { siteId: string }) {
         <p className="me-auto text-sm text-mute" data-testid="site-dismantle-count">{t('site.dismantle_count', { count: rows.length })}</p>
         <Link className="btn" to="/registers/dismantle" data-testid="site-dismantle-open">{t('site.dismantle_open')}</Link>
       </div>
-      {q.isLoading ? <p className="text-mute">{t('common.loading')}</p>
+      {q.isLoading ? <LoadingSkeleton rows={3} />
         : denied ? <div className="card p-6"><NoAccess testid="site-dismantle-denied" /></div>
         : q.isError ? <p role="alert" className="text-lateInk" data-testid="site-dismantle-error">{t('site.dismantle_failed')}</p>
         : rows.length === 0 ? <p className="card p-6 text-mute" data-testid="site-dismantle-empty">{t('site.dismantle_empty')}</p>

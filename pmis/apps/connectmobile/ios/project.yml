@@ -1,0 +1,19 @@
+# XcodeGen project for the Connect Mobile iOS shell. Generate the .xcodeproj on a Mac: `xcodegen generate` here.
+name: ConnectMobile
+options:
+  bundleIdPrefix: app.sham
+targets:
+  ConnectMobile:
+    type: application
+    platform: iOS
+    deploymentTarget: "15.0"
+    sources:
+      - Sources/ConnectMobile
+    info:
+      path: Sources/ConnectMobile/Info.plist
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: app.sham.connect
+        MARKETING_VERSION: 0.1.0
+        CURRENT_PROJECT_VERSION: 1
+        DEVELOPMENT_TEAM: "" # the Apple developer account team id, set when the account exists

@@ -637,7 +637,7 @@ export const adminHandlers = [
     if (!e) return problem(404, 'not_found', 'Export not found');
     if (e.status === 'expired') return problem(410, 'export_expired', 'The file expired; start a new export');
     if (e.status !== 'done') return problem(409, 'invalid_transition', 'The export is not ready');
-    const name = `GSDN_Site_Master_${TODAY.replace(/-/g, '')}.xlsx`;
+    const name = `PMIS_Site_Master_${TODAY.replace(/-/g, '')}.xlsx`;
     return new HttpResponse(new Uint8Array([0x50, 0x4b, 3, 4, 0, 0]), {
       headers: { 'Content-Type': 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', 'Content-Disposition': `attachment; filename="${name}"`, 'Cache-Control': 'no-store' },
     });
@@ -660,7 +660,8 @@ const PARTS = ([
   ['as_built', 'As-Built', 'كما بُني', 'As-Built'], ['meetings', 'Meetings', 'الاجتماعات', 'Meetings'], ['contractors', 'Contractors', 'المقاولون', 'Contractors'],
   ['rf_design', 'RF & Design', 'التصميم الراديوي', 'RF & Design'], ['acquisition', 'Acquisition', 'الاستحواذ', 'Acquisition'], ['dismantle', 'Dismantle', 'الإزالة', 'Master'],
   ['car_dispatcher', 'Car Dispatcher', 'حجز وتوزيع السيارات', 'Car Dispatcher'], ['financial_advances', 'Financial Advances', 'السلف المالية', 'Financial Advances'], ['incidents', 'Incidents', 'الحوادث', 'Incidents'],
-  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['contract_boq', 'Contract Quantities (BOQ)', 'كميات العقد (BOQ)', 'Contract Quantities (BOQ)'], ['warranty_dlp', 'Warranty / DLP Tracker', 'متابعة الضمان وفترة العيوب', 'Warranty / DLP Tracker'], ['tenders', 'Bids & Tenders', 'العطاءات والمناقصات', 'Bids & Tenders'],
+  ['lessons_learned', 'Lessons Learned', 'الدروس المستفادة', 'Lessons Learned'], ['invoices', 'Invoices', 'الفواتير', 'Invoices'], ['deliverables', 'Deliverables', 'المخرجات', 'Deliverables'], ['tools_equipment', 'Tools & Equipment', 'الأدوات والمعدات', 'Tools & Equipment'], ['acceptance_tests', 'Acceptance Tests & Commissioning', 'اختبارات القبول والتشغيل', 'Acceptance Tests & Commissioning'],
 ] as const).map(([key, label_en, label_ar, master_sheet]) => ({ key, label_en, label_ar, master_sheet }));
 const COLUMNS: Record<string, string[]> = {
   sites: ['site_code', 'site_name', 'region', 'scenario', 'overall_status', 'current_stage'],

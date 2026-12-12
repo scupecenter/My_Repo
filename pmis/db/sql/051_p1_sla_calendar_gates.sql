@@ -553,7 +553,7 @@ BEGIN
   END IF;
 END $$;
 
--- Q13: the Layout Submitted Date is a typed date (never in the future, inside the date range of GSDN Workspace). Checked on every write path.
+-- Q13: the Layout Submitted Date is a typed date (never in the future, inside the date range of Sham PMIS). Checked on every write path.
 CREATE OR REPLACE FUNCTION task_values_guard() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 DECLARE v jsonb := NEW.values -> 'layout_submitted_date'; d date;
@@ -728,9 +728,9 @@ BEGIN
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 4. Q14: the 45 SLA sheet columns D:AV and GSDN Workspace task that measures each one
+-- 4. Q14: the 45 SLA sheet columns D:AV and Sham PMIS task that measures each one
 -- ---------------------------------------------------------------------------------------------------------------------
--- task_code NULL = the column has no task of its own in GSDN Workspace (an end-to-end figure or a Change Control window), the comparison computes it.
+-- task_code NULL = the column has no task of its own in Sham PMIS (an end-to-end figure or a Change Control window), the comparison computes it.
 -- flag_condition: an extra site condition for the column (B-10a / B-10b split B10 by the Master O value RT / GF). inherited: the Master value is
 -- kept for compatibility only and does not measure a real cycle (Q13: B-6 runs AR -> AR on analysis sites).
 CREATE TABLE sla_master_columns (

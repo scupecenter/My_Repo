@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# GSDN Workspace: base backups of GSDN Workspace database with pgBackRest (owner answer Q196; RPO 15 minutes and RTO 4 hours, owner-answers-2026-11-04.md).
+# Sham PMIS: base backups of Sham PMIS database with pgBackRest (owner answer Q196; RPO 15 minutes and RTO 4 hours, owner-answers-2026-11-04.md).
 # PostgreSQL archives the WAL continuously (archive_command = pgbackrest archive-push, set by tools/install/install-db-backup.sh).
 # A point-in-time restore needs one base backup and the WAL after it. This script takes the base backups.
 #
@@ -11,7 +11,7 @@
 # Every repository is tried even when another one fails. The exit status is 1 when any of them failed.
 # Each run writes one job_runs row (name db_basebackup), shown in Logs > Job runs, and a successful one a System Log row (source backup, event backup_ok).
 #
-# Run by the timers as postgres, or by hand: sudo -u postgres /usr/local/lib/gsdn-pmis/db-backup.sh full
+# Run by the timers as postgres, or by hand: sudo -u postgres /usr/local/lib/sham/db-backup.sh full
 set -euo pipefail
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 # shellcheck source=db-common.sh

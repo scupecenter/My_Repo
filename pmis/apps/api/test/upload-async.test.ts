@@ -53,7 +53,7 @@ const setAsyncRows = (n: number) => db.query(`UPDATE settings SET value = to_jso
 
 interface Col { header: string; kind: string; type: string; derived?: boolean; options?: string[] }
 
-/** The filled TPL-MASTER of the admin: every typed task column of the Master sheet on every seeded site, an As-Built row per site, a sheet GSDN Workspace does not know. */
+/** The filled TPL-MASTER of the admin: every typed task column of the Master sheet on every seeded site, an As-Built row per site, a sheet Sham PMIS does not know. */
 async function masterFile(api: Api, sites: string[]): Promise<Buffer> {
   const tv = await q<{ columns: { kind: string; sheet: string; columns: Col[] }[] }>(db,
     `SELECT v.columns FROM template_versions v JOIN template_definitions d ON d.id = v.template_def_id WHERE d.template_id = 'TPL-MASTER' AND v.is_current`);
@@ -262,12 +262,12 @@ async function legacyFile(sites: string[]): Promise<Buffer> {
 const uploadLegacy = (api: Api, buf: Buffer) => {
   const t = api.raw('post', '/master-import/runs');
   if (api.csrf) t.set('X-CSRF-Token', api.csrf);
-  return t.attach('file', buf, { filename: 'GSDN_Site_Master.xlsx', contentType: 'application/octet-stream' });
+  return t.attach('file', buf, { filename: 'PMIS_Site_Master.xlsx', contentType: 'application/octet-stream' });
 };
 const runSnapshot = async (runId: string): Promise<unknown> => ({
   run: (await q(db, 'SELECT structure, summary, status FROM master_reconciliation_runs WHERE id = $1', [runId]))[0],
   rows: await q(db, 'SELECT row_no, site_code, site_id, region_id, cells FROM master_reconciliation_rows WHERE run_id = $1 ORDER BY row_no', [runId]),
-  diffs: await q(db, `SELECT ord, sheet, row_no, source_ref, site_code, site_id, region_id, master_col, header, field, master_value, pmis_value, kind, reason, applicable
+  diffs: await q(db, `SELECT ord, sheet, row_no, source_ref, site_code, site_id, region_id, master_col, header, field, master_value, sham_value, kind, reason, applicable
     FROM master_reconciliation_diffs WHERE run_id = $1 ORDER BY ord`, [runId]),
 });
 

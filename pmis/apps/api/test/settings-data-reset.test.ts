@@ -59,12 +59,12 @@ const settle = async () => {
 };
 const backupRow = (ageHours = 0) => db.query(
   `INSERT INTO system_log (at, level, source, message, context) VALUES (now() - make_interval(hours => $1), 'info', 'backup', 'Database backup completed',
-     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"gsdn-pmis"}'::jsonb)`, [ageHours]);
+     '{"script":"db-backup","event":"backup_ok","mode":"full","type":"full","repos":"1","stanza":"sham"}'::jsonb)`, [ageHours]);
 const post = (who: Actor, path: string, body: unknown, ifMatch?: string) =>
   who.api.call('post', `/settings/data-reset${path}`, body, ifMatch === undefined ? {} : { 'If-Match': ifMatch });
 
 beforeAll(async () => {
-  root = mkdtempSync(join(tmpdir(), 'pmis-drst-'));
+  root = mkdtempSync(join(tmpdir(), 'sham-drst-'));
   store = join(root, 'files');
   outside = join(root, 'outside');
   mkdirSync(outside, { recursive: true });
@@ -115,7 +115,7 @@ describe('who may use the data reset', () => {
     expect(await q(db, 'SELECT 1 FROM data_reset_requests')).toHaveLength(0);
   });
 
-  it('pmis_app never writes the System Log source backup (the backup precondition reads it)', async () => {
+  it('sham_app never writes the System Log source backup (the backup precondition reads it)', async () => {
     const c = new PgClient({ connectionString: process.env.TEST_DATABASE_URL_DRST });
     await c.connect();
     try {
@@ -154,7 +154,7 @@ describe('the state of the screen', () => {
     expect(parts.get('sites').dependents).toEqual(expect.arrayContaining(['issues', 'documents', 'imports', 'procurement']));
     expect(parts.get('car_dispatcher')).toMatchObject({ depends_on: ['sites', 'procurement'] });
     expect(parts.get('procurement').rows).toBeGreaterThan(0);
-    expect(parts.get('procurement').tables).toMatchObject({ procurement_records: 1 });
+    expect(parts.get('procurement').tables).toMatchObject({ register_records: 1 });
     for (const code of ['users', 'roles', 'staff']) expect(parts.get(code)).toMatchObject({ kind: 'identity', selected: false });
     expect(res.body.everything).not.toContain('users');
     expect(res.body.plan.scope).toMatchObject({ everything: true, identity: [], hash: expect.stringMatching(/^[0-9a-f]{64}$/) });
@@ -248,7 +248,7 @@ describe('the scope of a request (0.15.71)', () => {
       added: ['car_dispatcher', 'financial_advances', 'invoices'], everything: false });
     const tables = new Map<string, { delete: number; keep: number }>(res.body.tables.map((t: { table: string }) => [t.table, t]));
     expect(tables.get('sites')).toMatchObject({ delete: 0 });
-    expect(tables.get('procurement_records')).toMatchObject({ delete: 1 });
+    expect(tables.get('register_records')).toMatchObject({ delete: 3 });
     expect(tables.get('vehicle_reservations')).toMatchObject({ delete: 1 });
     expect(tables.get('register_records')).toMatchObject({ delete: 3 });
     const parts = new Map<string, any>(res.body.parts.map((p: { code: string }) => [p.code, p]));
@@ -315,13 +315,13 @@ describe('the scope of a request (0.15.71)', () => {
     expect(unknownRegion.body.code).toBe('validation_failed');
     const rows = (r: { body: { plan?: unknown; tables?: { table: string; delete: number }[] } }, t: string) =>
       (r.body.tables ?? []).find((x) => x.table === t)?.delete ?? 0;
-    expect(rows(whole, 'procurement_records')).toBe(1);
-    expect(rows(tripoli, 'procurement_records')).toBe(1);
-    expect(rows(nowhere, 'procurement_records')).toBe(0);
+    expect(rows(whole, 'register_records')).toBe(3);
+    expect(rows(tripoli, 'register_records')).toBe(1);
+    expect(rows(nowhere, 'register_records')).toBe(0);
     expect(rows(nowhere, 'register_records')).toBe(0);
     expect(tripoli.body.scope.narrow).toMatchObject({ regions: [1] });
     expect(tripoli.body.scope.hash).not.toBe(whole.body.scope.hash);
-    expect((await count('parts=procurement&from=2000-01-01&to=2100-01-01')).body.tables.find((x: { table: string }) => x.table === 'procurement_records').delete).toBe(1);
+    expect((await count('parts=procurement&from=2000-01-01&to=2100-01-01')).body.tables.find((x: { table: string }) => x.table === 'register_records').delete).toBe(1);
     const sitesNarrow = await admin1.api.call('get', '/settings/data-reset/plan?parts=sites&regions=1');
     expect(sitesNarrow.status).toBeGreaterThanOrEqual(400);
     expect(sitesNarrow.status).toBeLessThan(500);
@@ -815,7 +815,7 @@ describe('one System Admin', () => {
 
 describe('the quarantine move (no database)', () => {
   it('moves regular files only, refuses links, "..", absolute and odd keys, counts a key already in the quarantine as moved', async () => {
-    const r = mkdtempSync(join(tmpdir(), 'pmis-drst-q-'));
+    const r = mkdtempSync(join(tmpdir(), 'sham-drst-q-'));
     try {
       const s = join(r, 'files');
       mkdirSync(join(s, 'docs', 'a'), { recursive: true });

@@ -42,7 +42,7 @@ describe('Dashboard follow-up of the owner answers (Q118 to Q127)', () => {
     const asked: string[] = [];
     server.use(http.get(`${API_BASE}/dashboard/export`, ({ request }) => {
       asked.push(new URL(request.url).search);
-      return new HttpResponse('x', { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="GSDN_Dashboard_2026-11-02.xlsx"' } });
+      return new HttpResponse('x', { headers: { 'Content-Type': 'application/octet-stream', 'Content-Disposition': 'attachment; filename="PMIS_Dashboard_2026-11-02.xlsx"' } });
     }));
     page();
     expect(await screen.findByTestId('dash-export-format')).toHaveValue('xlsx');

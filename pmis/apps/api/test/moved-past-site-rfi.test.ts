@@ -5,6 +5,7 @@ import { approve, q } from './calc-helpers';
 import { startApp, superDbRfi } from './helpers';
 import { SITE_ENTRY_GRANTS } from './tpl-stream-helpers';
 import { Actor, Site, actor, makeSite, makeTask, plainAdmin } from './wf-helpers';
+import { regRow } from './legacy-rows';
 
 /**
  * Migration 0136 (owner decision 2026-11-22): on ANY site, a manual milestone (Site RFI, MS4) the site moved past (a later task approved with an actual date)
@@ -77,7 +78,7 @@ async function prodSite(prefix: string, o: { mw?: unknown; d10?: 'approved' | 'o
     await makeTask(db, s, 'MS6', 'locked');
     const b = (await q<{ id: string }>(db, `INSERT INTO import_batches (template_version_id, source, file_name, file_sha256, status, uploaded_by, register_key, mode,
         historical_load, historical_cutoff, historical_reason, historical_marked_by, historical_marked_at, historical_direct_approve)
-      VALUES ($1, 'master_import', 'GSDN_Site_Master.xlsx', repeat('e', 64), 'validated', $2, 'acquisition', 'submit', true, '2026-06-30', 'Synthetic stale load', $2, now(), true)
+      VALUES ($1, 'master_import', 'PMIS_Site_Master.xlsx', repeat('e', 64), 'validated', $2, 'acquisition', 'submit', true, '2026-06-30', 'Synthetic stale load', $2, now(), true)
       RETURNING id::text AS id`, [tv, loader.user.id]))[0]!.id;
     await db.query(`INSERT INTO import_batch_rows (batch_id, row_no, target_entity, payload, task_instance_id) VALUES ($1, 1, 'task', '{}', $2)`, [b, ms4]);
     // D1 was approved from a row of that batch (the site is in the scope of the historical rules of 0126 / 0127 / 0129 too)
@@ -118,7 +119,7 @@ async function expectChain(s: Site, backfilled: boolean): Promise<void> {
   expect(st[0]!.acted_by).toBeNull();
   expect(st[0]!.note).toContain('the site moved past it');
   // no permit is invented
-  expect((await q<{ n: number }>(db, 'SELECT count(*)::int AS n FROM permit_records WHERE site_id = $1', [s.id]))[0]!.n).toBe(0);
+  expect((await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM register_records WHERE register_key = 'permits_hse' AND site_id = $1`, [s.id]))[0]!.n).toBe(0);
 }
 
 describe('0136: Site RFI the site moved past is approved automatically, on any site', () => {
@@ -236,7 +237,7 @@ describe('0136: Site RFI the site moved past is approved automatically, on any s
 
   it('(f) a stop work in force on PTW - TE: Site RFI is approved (its own gate G4 is open) but G5 stays blocked, TE Completion stays locked', async () => {
     const s = await prodSite('RFS', { d10: 'open' });
-    await db.query(`INSERT INTO permit_records (site_id, region_id, permit_type, status, has_expiry, stop_work) VALUES ($1, $2, 'PTW - TE', 'Approved', false, true)`, [s.id, R]);
+    await regRow(db, 'permits_hse', s.id, R, { permit_type: 'PTW - TE', status: 'Approved', has_expiry: false, stop_work: true });
     await approve(db, s, 'D10', '2026-03-28');
     const t = await tasks(s.id);
     expect(t.MS4).toMatchObject({ state: 'approved', mmp: true });
@@ -251,7 +252,7 @@ describe('0136: Site RFI the site moved past is approved automatically, on any s
   it('(g) the hook stands aside only while a Master import apply is running (mi_apply_jobs): then it applies at the next calculation', async () => {
     const s = await prodSite('RFJ', { d10: 'open' });
     const run = (await q<{ id: string }>(db, `INSERT INTO master_reconciliation_runs (file_name, file_sha256, file_size, structure, status, created_by)
-      VALUES ('GSDN_Site_Master.xlsx', repeat('d', 64), 1024, '{}', 'applying', $1) RETURNING id::text AS id`, [admin.user.id]))[0]!.id;
+      VALUES ('PMIS_Site_Master.xlsx', repeat('d', 64), 1024, '{}', 'applying', $1) RETURNING id::text AS id`, [admin.user.id]))[0]!.id;
     const job = (await q<{ id: string }>(db, `INSERT INTO mi_apply_jobs (run_id, actor_id, mode, reason, sites_total, state)
       VALUES ($1, $2, 'submit', 'Synthetic background apply', 1, 'running') RETURNING id::text AS id`, [run, admin.user.id]))[0]!.id;
     try {
@@ -336,7 +337,7 @@ describe('0136: Site RFI the site moved past is approved automatically, on any s
       VALUES ('task', $1, (SELECT id FROM task_instances WHERE site_id = $1 LIMIT 1), 'edit_date', 'no actor', '{}', '{}', NULL)`, [live.id])).rejects.toThrow(/admin_overrides_rule_actor_check/);
     const s = await prodSite('RFF', { d10: 'open' });
     const ms4 = (await tasks(s.id)).MS4!.id;
-    for (const role of ['mmp_forger', 'pmis_definer']) {
+    for (const role of ['mmp_forger', 'sham_definer']) {
       await db.query('BEGIN');
       try {
         if (role === 'mmp_forger') {

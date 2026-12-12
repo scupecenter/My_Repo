@@ -2,11 +2,12 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createHash } from 'node:crypto';
 import { Client as PgClient } from 'pg';
 import type { Client as Pg } from 'pg';
+import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { RateLimiter } from '../src/auth/rate-limiter';
 import { TwoFactorService } from '../src/auth/two-factor.service';
 import { base32Decode, hotp, stepOf, totpCode } from '../src/auth/totp';
-import { Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { API, Api, adminApi, beginAs, delegate, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
 let app: NestExpressApplication;
 let db: Pg;
@@ -218,11 +219,11 @@ describe('enrolment is forced at the next sign-in', () => {
     expect(login.body).toMatchObject({ authenticated: false, next: 'enrol' });
     expect(login.body.csrf_token).toBeUndefined();
     const cookies = (login.headers['set-cookie'] as unknown as string[]).join('\n');
-    expect(cookies).toMatch(/pmis_2fa=/);
+    expect(cookies).toMatch(/sham_2fa=/);
     expect(cookies).toMatch(/HttpOnly/);
     expect(cookies).toMatch(/SameSite=Strict/);
     expect(cookies).toMatch(/Path=\/api\/v1\/auth\/local\/2fa/);
-    expect(cookies).not.toMatch(/pmis_session=/);
+    expect(cookies).not.toMatch(/sham_session=/);
     const noSession = await db.query('SELECT 1 FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL', [u.id]);
     expect(noSession.rowCount).toBe(0);
   });
@@ -257,7 +258,7 @@ describe('enrolment is forced at the next sign-in', () => {
     expect(start.body.otpauth_uri).toBe(
       `otpauth://totp/GSDN%20Workspace:${encodeURIComponent(u.email)}?secret=${start.body.secret}&issuer=GSDN%20Workspace&algorithm=SHA1&digits=6&period=30`,
     );
-    // stored encrypted: not the clear secret, and a pmis_app read is impossible (see the grants test)
+    // stored encrypted: not the clear secret, and a sham_app read is impossible (see the grants test)
     const st = await state(u.id);
     expect(st.pending).toMatch(/^v1:/);
     expect(st.pending).not.toContain(start.body.secret);
@@ -359,7 +360,7 @@ describe('sign-in with a code', () => {
     const res = await api.pendingCall('/auth/local/2fa', { code });
     expect(res.status).toBe(200);
     expect(res.body).toMatchObject({ authenticated: true, mfa: true, auth_method: 'local', two_factor: { enabled: true, recovery_codes_remaining: 10 } });
-    expect(res.headers['set-cookie'] as unknown as string[]).toEqual(expect.arrayContaining([expect.stringMatching(/^pmis_session=/), expect.stringMatching(/^pmis_2fa=;/)]));
+    expect(res.headers['set-cookie'] as unknown as string[]).toEqual(expect.arrayContaining([expect.stringMatching(/^sham_session=/), expect.stringMatching(/^sham_2fa=;/)]));
     api.adopt(res, res.body);
     expect((await api.call('get', '/me')).status).toBe(200);
     const sess = await db.query('SELECT two_factor FROM user_sessions WHERE user_id = $1 AND revoked_at IS NULL ORDER BY created_at DESC LIMIT 1', [e.user.id]);
@@ -463,6 +464,20 @@ describe('sign-in with a code', () => {
     expect((await api.pendingCall('/auth/local/2fa', { code: '123456', recovery_code: 'AAAAA-BBBBB' })).status).toBe(422);
     expect((await api.pendingCall('/auth/local/2fa', { code: '123456', extra: 1 })).status).toBe(422);
     expect((await api.pendingCall('/auth/local/2fa', { code: 'abcdef' })).status).toBe(401);
+  });
+});
+
+describe('the pmis_2fa pending cookie', () => {
+  it('pmis_2fa still carries the pending sign-in', async () => {
+    const { api: admin } = await adminApi(app, db);
+    const e = await enrolledUser(admin);
+    const api = new Api(app);
+    const login = await api.login(e.user.email, e.user.password);
+    expect(login.body).toMatchObject({ authenticated: false, next: 'two_factor' });
+    tick();
+    const res = await request(app.getHttpServer()).post(`${API}/auth/local/2fa`).set('X-Forwarded-For', api.ip).set('Cookie', `pmis_2fa=${api.pending}`).send({ code: codeOf(e.secret) });
+    expect(res.status).toBe(200);
+    expect(res.body).toMatchObject({ authenticated: true, mfa: true });
   });
 });
 
@@ -740,7 +755,7 @@ describe('the database guard and the grants', () => {
     });
   });
 
-  it('pmis_app cannot read or write the secrets, the recovery hashes or the pending sign-ins, and cannot read another user secret through the function', async () => {
+  it('sham_app cannot read or write the secrets, the recovery hashes or the pending sign-ins, and cannot read another user secret through the function', async () => {
     const { api: admin } = await adminApi(app, db);
     const e = await enrolledUser(admin);
     const other = await makeUser(db, { assigned: true });
@@ -1237,7 +1252,7 @@ describe('the enrolment code: the database', () => {
     }
   }
 
-  it('pmis_app cannot read or write the hash, cannot call the internal functions, and the old forms of the functions are gone', async () => {
+  it('sham_app cannot read or write the hash, cannot call the internal functions, and the old forms of the functions are gone', async () => {
     const { api: admin } = await adminApi(app, db);
     const u = await makeUser(db, { assigned: true });
     const other = await makeUser(db, { assigned: true });
