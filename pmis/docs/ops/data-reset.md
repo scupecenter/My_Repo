@@ -517,6 +517,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | status_updates | KEEP | Weekly status updates by region or team (append-only by design, never removed); see Open. |
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
+| entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| link_types | KEEP | The kinds of record link (Settings > Registers > Link types). |
+| record_links | KEEP | The derived mirror of record links; the trigger on a deleted record removes its links. |
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 
 ### MIXED
