@@ -791,6 +791,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/registers/procurement/:entity_id/receipts'],
   ['get', '/registers/:key/:entity_id/related'],
   ['get', '/entities/:kind/:id/related'],
+  // Contract 0.15.10841 (no migration): the page of any kind of record.
+  ['get', '/entities/:kind/:id/page'],
   ['get', '/registers/contractor-companies'],
   ['post', '/registers/hlc/legacy-migration'],
   ['get', '/registers/:key/fields'],
@@ -815,6 +817,10 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/search/site-ids'],
   ['get', '/settings/site-merge/preview'],
   ['post', '/settings/site-merge'],
+  // Contract 0.15.10840 (migration 10840): the merge of a duplicate contractor.
+  ['get', '/settings/contractor-merge/preview'],
+  ['post', '/settings/contractor-merge'],
+  ['get', '/settings/contractor-merge/log'],
   ['get', '/settings/gecol-order-warnings'],
   ['put', '/settings/gecol-order-warnings'],
   ['get', '/settings/derive-rules'],

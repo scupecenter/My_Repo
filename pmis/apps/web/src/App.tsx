@@ -54,6 +54,7 @@ import { AsBuiltItems } from '@/pages/AsBuiltItems';
 import { MenuGroup } from './pages/MenuGroup';
 import { Warehouse } from '@/pages/Warehouse';
 import { Site } from '@/pages/Site';
+import { EntityPage } from '@/pages/EntityPage';
 import { Sites } from '@/pages/Sites';
 import { NewSite } from '@/pages/NewSite';
 import { Absence } from '@/pages/Absence';
@@ -175,6 +176,7 @@ function staffRoutes() {
         <Route path="sites" element={<Sites />} />
         <Route path="sites/new" element={<NewSite />} />
         <Route path="sites/:siteId" element={<Site />} />
+        <Route path="entities/:kind/:id" element={<EntityPage />} />
         <Route path="menu/:id" element={<MenuGroup />} />
         <Route path="registers/:key" element={<RegisterPage />} />
         {/* V5: a record on its own page (the person chose so in Settings > Screens > Records) */}

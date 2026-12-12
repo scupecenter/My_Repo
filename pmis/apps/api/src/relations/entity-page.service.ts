@@ -1,0 +1,53 @@
+import { Injectable } from "@nestjs/common";
+import { AccessService } from "../access/access.service";
+import type { AuthContext } from "../auth/auth.types";
+import { problems } from "../common/problem";
+import { DbService } from "../db/db.service";
+import { ENTITY_KINDS, type RelatedGroup } from "./entity-related.rules";
+import { EntityRelatedService } from "./entity-related.service";
+import { LinkTypesService } from "./link-types.service";
+
+type LinkItem = Record<string, unknown> & { kind?: string; register_key?: string | null };
+export interface LinkGroup { kind: string; register_key: string | null; count: number; items: LinkItem[] }
+
+/**
+ * LH-9 (contract 0.15.10841): the page of ANY kind of record in the entity catalogue (entity_kinds): its label and state, the records linked to it through the
+ * link store grouped by kind and register, and (for the kinds that have them) the related groups of the foreign keys. It reads through the two readers that
+ * already exist, so the rules of both apply unchanged: the module view and region of the record, the readability of both ends of a link, and a hidden end
+ * counted in `hidden`, never described. No table, no migration.
+ */
+@Injectable()
+export class EntityPageService {
+  constructor(
+    private readonly db: DbService,
+    private readonly access: AccessService,
+    private readonly links: LinkTypesService,
+    private readonly related: EntityRelatedService,
+  ) {}
+
+  async page(auth: AuthContext, kind: string, id: string) {
+    // the link reader validates the kind and the id and answers 404 for a record the caller may not read
+    const l = await this.links.ofRecord(auth, kind, id);
+    const head = await this.db.tx.$queryRaw<{ label: string | null; state: string | null; href: string | null; name_en: string; name_ar: string | null }[]>`
+      SELECT e.label, e.state, e.href, k.name_en, k.name_ar FROM entity_ref(${kind}::text, ${id}::uuid) e JOIN entity_kinds k ON k.kind = e.kind`;
+    if (!head[0]) throw problems.notFound();
+    const by = new Map<string, LinkGroup>();
+    for (const it of l.items as LinkItem[]) {
+      const k = String(it.kind ?? "");
+      const rk = (it.register_key as string | null | undefined) ?? null;
+      const key = `${k}|${rk ?? ""}`;
+      const g = by.get(key) ?? { kind: k, register_key: rk, count: 0, items: [] };
+      g.count += 1;
+      g.items.push(it);
+      by.set(key, g);
+    }
+    const groups = [...by.values()].sort((a, b) => b.count - a.count || a.kind.localeCompare(b.kind) || (a.register_key ?? "").localeCompare(b.register_key ?? ""));
+    let related: RelatedGroup[] = [];
+    if ((ENTITY_KINDS as readonly string[]).includes(kind)) related = (await this.related.related(auth, kind, id)).groups;
+    const h = head[0];
+    return {
+      kind, id, kind_name_en: h.name_en, kind_name_ar: h.name_ar, label: h.label ?? id, state: h.state, href: h.href,
+      link_total: l.items.length, link_groups: groups, hidden: l.hidden, related,
+    };
+  }
+}

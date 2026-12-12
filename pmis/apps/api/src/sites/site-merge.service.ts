@@ -12,6 +12,9 @@ const uuid = z.string().uuid();
 const choice = z.object({ table: z.enum(['task_instances', 'baseline_entries']), key: z.string().min(1).max(200), choice: z.enum(['keep', 'duplicate', 'progress', 'newest']) }).strict();
 const resolutions = z.array(choice).max(5000);
 const pair = z.object({ keep: uuid, duplicate: uuid, resolutions: z.string().max(400000).optional() }).strict();
+const named = z.string().trim().min(1).max(200);
+const cpair = z.object({ keep: named, duplicate: named }).strict();
+const cbody = z.object({ keep: named, duplicate: named, reason: z.string().trim().min(3).max(1000) }).strict();
 const body = z.object({ keep: uuid, duplicate: uuid, reason: z.string().trim().min(3).max(1000), resolutions: resolutions.optional() }).strict();
 
 /** The preview carries the resolutions as a JSON string in the query. */
@@ -54,6 +57,32 @@ export class SiteMergeService {
   /** GET /settings/site-merge/log (0935): who merged which duplicate into which site, and when. */
   async log(): Promise<Json> {
     return this.door(Prisma.sql`SELECT site_merge_log(50) AS r`);
+  }
+
+  /** A contractor is named by its exact name or id; none or several with that name is a 422. */
+  private async pick(a: string, b: string): Promise<[string, string]> {
+    const ra = await this.door(Prisma.sql`SELECT to_jsonb(contractor_merge_pick(${a}::text)) AS r`);
+    const rb = await this.door(Prisma.sql`SELECT to_jsonb(contractor_merge_pick(${b}::text)) AS r`);
+    return [ra as unknown as string, rb as unknown as string];
+  }
+
+  /** 10840: the same door and the same setting for contractors. The preview is read only; the merge repoints the references, hides the duplicate and audits the counts. */
+  async contractorPreview(q: unknown): Promise<Json> {
+    await this.allow();
+    const b = parse(cpair, q);
+    const [keep, duplicate] = await this.pick(b.keep, b.duplicate);
+    return this.door(Prisma.sql`SELECT contractor_merge_preview(${keep}::uuid, ${duplicate}::uuid) AS r`);
+  }
+
+  async contractorMerge(raw: unknown): Promise<Json> {
+    await this.allow();
+    const b = parse(cbody, raw);
+    const [keep, duplicate] = await this.pick(b.keep, b.duplicate);
+    return this.door(Prisma.sql`SELECT admin_merge_contractors(${keep}::uuid, ${duplicate}::uuid, ${b.reason}::text) AS r`);
+  }
+
+  async contractorLog(): Promise<Json> {
+    return this.door(Prisma.sql`SELECT contractor_merge_log(50) AS r`);
   }
 
   async preview(_auth: AuthContext, q: unknown): Promise<Json> {
