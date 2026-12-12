@@ -340,6 +340,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/me/notification-prefs/snooze'],
   ['post', '/me/notification-prefs/test'],
   ['get', '/me/notification-prefs/decisions'],
+  ['get', '/me/mention-groups'],
   ['get', '/admin/notification-personal'],
   ['put', '/admin/notification-personal'],
   ['get', '/admin/notification-escalation'],

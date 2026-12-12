@@ -3,6 +3,7 @@ import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { usePicker } from '@/api/admin';
+import { useMyMentionGroups } from '@/api/notificationPersonal';
 import { useCommentThreadSettings } from '@/api/x';
 import type { Comment, UserPickerItem } from '@/api/types';
 import { slashOptions, splitLinks, splitQuote } from '@/lib/commentRich';
@@ -37,6 +38,9 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
   const today = new Date().toISOString().slice(0, 10);
   const found = usePicker(q ?? '');
   const options = q !== null && q.length >= 2 ? (found.data ?? []).filter((u) => !!u.employee_id).slice(0, 6) : [];
+  const groups = useMyMentionGroups();
+  const groupOptions = q !== null && q.length >= 1 ? (groups.data ?? []).filter((g) => g.name.toLowerCase().includes(q.toLowerCase().replace(/^group:?/, '')) || g.token.startsWith(q.toLowerCase())).slice(0, 4) : [];
+  const chooseGroup = (token: string) => setText((x) => x.replace(/(^|[\s(])@[^\s@()]{0,30}$/, `$1@group:${token} `));
   const choose = (u: UserPickerItem) => { setText((x) => insertMention(x, u.employee_id ?? '')); setPicked((p) => (p.some((x) => x.id === u.id) ? p : [...p, u])); };
   const send = () => {
     const ids = picked.filter((u) => mentionTokens(text).includes(u.employee_id ?? '')).map((u) => u.id);
@@ -48,7 +52,7 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
     <div className="relative mt-2">
       <UnsavedGuard scope="composers" dirty={!!text.trim()} label={t('ui.guard_comment')} onSave={() => { send(); return true; }} />
       <div className="flex gap-2">
-        <input className="input" data-testid={`comment-input${suffix}`} aria-label={label} aria-autocomplete="list" aria-expanded={options.length > 0} placeholder={t('mention.placeholder')} value={text}
+        <input className="input" data-testid={`comment-input${suffix}`} aria-label={label} aria-autocomplete="list" aria-expanded={options.length + groupOptions.length > 0} placeholder={t('mention.placeholder')} value={text}
           onChange={(e) => setText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Escape' && options.length) { e.stopPropagation(); setText((x) => x.replace(/@[^\s@()]*$/, '')); } }} />
         {/* Item 14 widened: voice capture on the comment box of every record screen (tasks and register records share this box). Renders nothing without speech recognition. */}
         <DictateButton testid="comment-dictate" onText={(said) => setText((cur) => (cur.trim() ? `${cur.trim()} ${said}` : said))} />
@@ -58,6 +62,11 @@ export function MentionBox({ onSend, pending, label, suffix = '' }: { onSend: (b
         <ul role="listbox" aria-label={t('slash.title')} data-testid="slash-list" className="card absolute inset-x-0 z-10 mt-1 p-1">
           {slash.map((c) => (
             <li key={c.cmd}><button type="button" role="option" aria-selected={false} data-testid={`slash-opt-${c.cmd}`} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover" onClick={() => setText(c.text(today))}><span className="mono">/{c.cmd}</span><span className="text-xs text-mute">{t(c.key)}</span></button></li>))}
+        </ul>)}
+      {groupOptions.length > 0 && (
+        <ul role="listbox" aria-label={t('mention.groups')} data-testid="mention-groups" className="card absolute inset-x-0 z-10 mt-1 max-h-32 overflow-y-auto p-1">
+          {groupOptions.map((g) => (
+            <li key={g.id}><button type="button" role="option" aria-selected={false} data-testid={`mention-group-${g.token}`} className="flex w-full items-center justify-between gap-2 rounded px-2 py-1.5 text-start text-sm hover:bg-hover" onClick={() => chooseGroup(g.token)}><span>{g.name}</span><span className="text-xs text-mute">{t('mention.group_members', { count: g.members })}</span></button></li>))}
         </ul>)}
       {options.length > 0 && (
         <ul role="listbox" aria-label={t('mention.people')} data-testid="mention-list" className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto p-1">

@@ -162,6 +162,7 @@ info:
     - 0.15.539 (2026-11-28): where a photo was taken, and panorama and drone files in the Media gallery (migration 0477, mirror `db/sql/476_media_geotag.sql`; depends on 0.15.292). Additive. New table `media_geo` (derived from the file: the GPS point of the EXIF block, the altitude, the capture time, the camera make, the pixel size and the media kind `photo`, `panorama` or `drone`; a row goes with its file; rows are visible only with the file or photo they describe). The point is read when a file is uploaded to a document slot or a QC snag (a snag photo without a point in its file keeps the device point of the in-app camera) and, for older files, by `POST /media/geo/scan` (a System Admin or an all-regions delegate of `settings` edit; up to 200 images per call; audited in the system log as `media_geo_scan`). `GET /media/items` gains `media_kind` and `geo` (`lat`, `lon`, `altitude_m`, `taken_at`, `source` exif, device or none, `make`, `model`, `width_px`, `height_px`, `distance_m` to the site, `far`), the site gains `latitude` and `longitude`, and two filters: `geo` (far, near, has, missing, unscanned) and `media_kind`. New `GET` and `PUT /media/geo/settings` (setting `media.geotag`: `enabled`, `max_distance_m` 50 to 100000, `flag_missing`, `panorama`, `panorama_min_ratio`, `panorama_min_width_px`, `drone_makes`; read by every signed-in user, changed by a System Admin or an all-regions delegate of `settings` edit with a reason, a step-up and If-Match, audited `media_geo_update`) and `GET /media/geo/status`. The file is never changed and the original download is unchanged; thumbnails still carry no location. No permission, visibility or authentication change.
     - 0.15.537 (2026-11-28): a low-stock kind for the generic alert rules (D1; migration 0475, mirror `db/sql/474_stock_low_alert_kind.sql`): `stock_below_reorder` fires weekly per active warehouse item whose available stock is at or under its reorder level (`/warehouse/reorder-limits`). No params, audience system admin or the module, no region, in-app only. Additive: the `kind` enums gain one value; no table, no reset-plan change.
     - 0.15.781 (2026-11-28): no endpoint or field change (A5, web only, no migration). The task screen shows today as the default actual date when a task about to be submitted has none; Submit saves it with `PATCH /tasks/{id}` and then calls `POST /tasks/{id}/submit` with the new version. The rule that submit needs `actual_date` is unchanged.
+    - 0.15.739 (2026-11-29): mention a group in a comment (N-096; no migration, no new table). Additive. `GET /me/mention-groups` lists the caller's own active groups with the `token` to write after `@group:`. A comment on a task or a register record that contains `@group:<token>` mentions the active members of that group when the writer is a member of it (the first 20 people at most, with the people mentioned by `@1234` or `mention_user_ids`); the answer still names and notifies only the people who can read the item. Rights are unchanged: no group name or member list is shown to anyone who is not in the group.
     - 0.15.782 (2026-11-28): `suggestion` on `GET /tasks/{id}/delay-periods` (A6; no migration): a suggested delay period with dates prefilled and the party guessed from the task group, computed on read. A suggestion only: nothing is stored or proposed until a person submits the usual form (`POST /tasks/{id}/delay-periods`). Related: the daily delay log (#469).
     - 0.15.780 (2026-11-28): the derived risk score and level on a Risks register record (A2; migration 0780, mirror `db/sql/779_risk_score.sql`). `data.risk_score` (probability x impact, 1 to 25) and `data.risk_level` (low, medium, high or critical, the bands of the dashboard risk matrix) are added on read to every risk that has a valid probability and impact; they are read-only fields of the register (derived, never stored, never typed) and change no permission.
     - 0.15.538 (2026-11-28): the read-only Data quality report (D3; migration 0476, mirror `db/sql/475_data_quality_report.sql`): `GET /reports/data-quality` (five checks: required site fields empty, task dates out of order, sites without a contractor on any task, orphan id columns, missing photo slots) and `GET`/`PUT /settings/data-quality` (setting `data_quality.report`, audited `data_quality_update`). It writes nothing, reads with the regions of the caller and returns no field values. Additive: one setting, four functions, no table, no reset-plan change.
@@ -1303,6 +1304,32 @@ paths:
                         title: { type: [string, 'null'] }
                         link: { type: [string, 'null'] }
                         created_at: { type: string, format: date-time }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /me/mention-groups:
+    get:
+      tags: [notifications]
+      operationId: listMyMentionGroups
+      summary: The groups the caller belongs to, for mentioning
+      description: 0.15.739. Only the caller's own active groups (never the System Admins group), so no other group name is shown. `token` is what follows `@group:` in a comment; a comment with `@group:<token>` mentions the active members of that group when the writer belongs to it (the first 20 people at most; the database still keeps only those who can read the item).
+      responses:
+        '200':
+          description: The groups.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [id, name, token, members]
+                      properties:
+                        id: { type: string, format: uuid }
+                        name: { type: string }
+                        token: { type: string }
+                        members: { type: integer }
         '401': {$ref: '#/components/responses/Unauthorized'}
   /admin/notification-personal:
     get:

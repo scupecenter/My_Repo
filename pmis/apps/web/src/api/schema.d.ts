@@ -413,6 +413,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/mention-groups": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The groups the caller belongs to, for mentioning
+         * @description 0.15.739. Only the caller's own active groups (never the System Admins group), so no other group name is shown. `token` is what follows `@group:` in a comment; a comment with `@group:<token>` mentions the active members of that group when the writer belongs to it (the first 20 people at most; the database still keeps only those who can read the item).
+         */
+        get: operations["listMyMentionGroups"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/notification-personal": {
         parameters: {
             query?: never;
@@ -36396,6 +36416,35 @@ export interface operations {
                             link?: string | null;
                             /** Format: date-time */
                             created_at: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listMyMentionGroups: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The groups. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            /** Format: uuid */
+                            id: string;
+                            name: string;
+                            token: string;
+                            members: number;
                         }[];
                     };
                 };

@@ -3981,6 +3981,8 @@
   "mention": {
     "placeholder": "Write a comment. Type @ and a name to mention someone",
     "hint": "A mention reaches only people who can see this item.",
+    "groups": "Groups",
+    "group_members": "{{count}} people",
     "people": "People",
     "reached": "Reached"
   },

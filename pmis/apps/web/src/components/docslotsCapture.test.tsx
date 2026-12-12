@@ -20,6 +20,7 @@ vi.mock('@/api/documents', () => ({
 vi.mock('./LabelPicker', () => ({ LabelPicker: () => null }));
 vi.mock('./Toast', () => ({ useToast: () => vi.fn() }));
 vi.mock('@/api/admin', () => ({ usePicker: () => ({ data: [] }) }));
+vi.mock('@/api/notificationPersonal', () => ({ useMyMentionGroups: () => ({ data: [] }) }));
 
 afterEach(() => { vi.unstubAllGlobals(); upload.mockClear(); });
 
