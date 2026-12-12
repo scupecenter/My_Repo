@@ -1,4 +1,4 @@
-import { Body, Controller, HttpCode, Post, Req } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Post, Put, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -56,12 +56,59 @@ export class ClientErrorsController {
     if (!r.message.trim()) throw problems.validation([{ path: '/message', code: 'required', message: 'message is required.' }]);
     const ip = auth.ip ?? req.ip ?? null;
     const keys = clientErrorRateKeys(auth.user.id, ip);
-    const userWait = await this.limiter.hit(keys.user, PER_USER_PER_MINUTE);
-    const ipWait = await this.limiter.hit(keys.ip, PER_IP_PER_MINUTE);
+    // caps are Settings (9372); the constants are only the fallback defaults
+    let perUser = PER_USER_PER_MINUTE; let perIp = PER_IP_PER_MINUTE;
+    try {
+      const cfg = await this.db.tx.$queryRaw<{ j: { per_user_per_minute?: number; per_ip_per_minute?: number } }[]>`SELECT client_error_settings_json() AS j`;
+      perUser = cfg[0]?.j.per_user_per_minute ?? perUser;
+      perIp = cfg[0]?.j.per_ip_per_minute ?? perIp;
+    } catch { /* defaults stand */ }
+    const userWait = await this.limiter.hit(keys.user, perUser);
+    const ipWait = await this.limiter.hit(keys.ip, perIp);
     const wait = Math.max(userWait, ipWait);
     if (wait) throw problems.rateLimited(wait);
     const rows = await this.db.tx.$queryRaw<{ j: { accepted: boolean } }[]>`
       SELECT client_error_report(${r.message}::text, ${r.route}::text, ${r.stack}::text) AS j`;
     return { accepted: rows[0]?.j.accepted === true };
+  }
+
+  /** Admin settings (9372): the database door checks settings edit + reason and audits. */
+  @Get('/settings/client-errors')
+  async settings(@Auth() auth: AuthContext) {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT client_error_settings_json() AS j`;
+    return rows[0]?.j ?? {};
+  }
+
+  @Put('/settings/client-errors')
+  async saveSettings(@Auth() auth: AuthContext, @Body() body: unknown) {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
+    const { reason, ...settings } = b;
+    if (typeof reason !== 'string' || reason.trim().length < 3)
+      throw problems.validation([{ path: '/reason', code: 'required', message: 'a reason of at least 3 characters is required.' }]);
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      SELECT admin_set_client_error_settings(${JSON.stringify(settings)}::jsonb, ${reason}::text) AS j`;
+    return rows[0]?.j ?? {};
+  }
+
+  @Get('/settings/client-errors/alerts')
+  async alerts(@Auth() auth: AuthContext) {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT client_error_alerts_json() AS j`;
+    return rows[0]?.j ?? { items: [] };
+  }
+
+  @Post('/settings/client-errors/alerts/:id/ack')
+  @HttpCode(200)
+  async ack(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) {
+    if (auth.apiToken || auth.state.guest) throw problems.forbidden();
+    const b = (typeof body === 'object' && body !== null && !Array.isArray(body) ? body : {}) as Record<string, unknown>;
+    const reason = typeof b.reason === 'string' ? b.reason : '';
+    if (reason.trim().length < 3)
+      throw problems.validation([{ path: '/reason', code: 'required', message: 'a reason of at least 3 characters is required.' }]);
+    const rows = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+      SELECT client_error_ack_alert(${id}::uuid, ${reason}::text) AS j`;
+    return rows[0]?.j ?? { items: [] };
   }
 }

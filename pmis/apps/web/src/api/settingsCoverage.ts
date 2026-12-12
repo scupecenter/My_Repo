@@ -22,3 +22,30 @@ export function useRegisterBackendDoor() {
     onSettled: () => void qc.invalidateQueries({ queryKey: ['settings-coverage'] }),
   });
 }
+
+export interface ClientErrorSettings {
+  enabled: boolean; alert_threshold: number; alert_window_minutes: number;
+  daily_quota: number; per_user_per_minute: number; per_ip_per_minute: number;
+  retention_days: number | null; notify_admins_on_alert: boolean; can_edit: boolean;
+}
+export interface ClientErrorAlert { id: string; created_at: string; message: string; route: string; report_count: number; window_minutes: number; status: string }
+export const useClientErrorSettings = () =>
+  useQuery({ queryKey: ['client-error-settings'], retry: false, queryFn: () => api.get<ClientErrorSettings>('/settings/client-errors') });
+export function useSaveClientErrorSettings() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Partial<ClientErrorSettings> & { reason: string }) =>
+      api.put<ClientErrorSettings>('/settings/client-errors', { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['client-error-settings'] }),
+  });
+}
+export const useClientErrorAlerts = () =>
+  useQuery({ queryKey: ['client-error-alerts'], retry: false, queryFn: () => api.get<{ items: ClientErrorAlert[] }>('/settings/client-errors/alerts') });
+export function useAckClientErrorAlert() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (v: { id: string; reason: string }) =>
+      api.post<{ items: ClientErrorAlert[] }>(`/settings/client-errors/alerts/${v.id}/ack`, { body: { reason: v.reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['client-error-alerts'] }),
+  });
+}

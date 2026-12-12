@@ -1228,6 +1228,10 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.3150 (migration 9113; apps/api: client-errors, settings-coverage): the client error receiver and the settings coverage doors.
   ['post', '/client-errors'],
   ['get', '/settings/coverage'],
+  ['get', '/settings/client-errors'],
+  ['put', '/settings/client-errors'],
+  ['get', '/settings/client-errors/alerts'],
+  ['post', '/settings/client-errors/alerts/:x/ack'],
   ['post', '/settings/coverage/backend-doors'],
 ] as const;
 

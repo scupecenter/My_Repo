@@ -16512,6 +16512,46 @@ paths:
                             label_ar: {type: string}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/client-errors:
+    get:
+      tags: [settings]
+      operationId: getClientErrorSettings
+      summary: Client error receiver settings (9372)
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: putClientErrorSettings
+      summary: Save client error settings (admin, reason, audited; omitted fields keep current values)
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {enabled: {type: boolean}, alert_threshold: {type: integer, minimum: 1, maximum: 1000}, alert_window_minutes: {type: integer, minimum: 1, maximum: 1440}, daily_quota: {type: integer, minimum: 1, maximum: 1000}, per_user_per_minute: {type: integer, minimum: 1, maximum: 600}, per_ip_per_minute: {type: integer, minimum: 1, maximum: 6000}, retention_days: {type: [integer, 'null'], minimum: 90, maximum: 3650}, notify_admins_on_alert: {type: boolean}, reason: {type: string, minLength: 3, maxLength: 1000}}}}}
+      responses:
+        '200': {description: The saved settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/client-errors/alerts:
+    get:
+      tags: [settings]
+      operationId: getClientErrorAlerts
+      summary: Client error alerts (admin)
+      responses:
+        '200': {description: The alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/client-errors/alerts/{id}/ack:
+    post:
+      tags: [settings]
+      operationId: ackClientErrorAlert
+      summary: Acknowledge a client error alert (admin, reason, audited)
+      parameters: [{name: id, in: path, required: true, schema: {type: string, format: uuid}}]
+      requestBody:
+        required: true
+        content: {application/json: {schema: {type: object, required: [reason], properties: {reason: {type: string, minLength: 3}}}}}
+      responses:
+        '200': {description: The alerts., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/coverage/backend-doors:
     post:
       tags: [settings]
