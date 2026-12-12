@@ -9,7 +9,7 @@ import { renderApp, signIn } from '@/test/utils';
 import { Messages } from './Messages';
 import { ChannelsSettings } from './settings/ChannelsSettings';
 
-// M2 (0.15.8057): channels in Connect. The mock module is OFF by default; a test turns it on.
+// M2 (0.15.2110): channels in Connect. The mock module is OFF by default; a test turns it on.
 /** Turns channels on through the real mock door (the internal state the POST handlers check) and pins the features read. */
 const channelsOn = async (over: Record<string, unknown> = {}) => {
   await api.post('/__mock/step-up'); // the settings door asks for a recent step-up

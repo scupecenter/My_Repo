@@ -12,7 +12,7 @@ import { parseIfMatch } from '../common/etag';
 import { DbService } from '../db/db.service';
 import type { UserRef } from '../users/users.repo';
 
-// M3 (migration 8059, contract 0.15.8059): meetings in Connect, behind meetings.features (off by default).
+// M3 (migration 2120, contract 0.15.2120): meetings in Connect, behind meetings.features (off by default).
 
 const providerSchema = z.enum(['none', 'zoom', 'google_meet', 'teams', 'other']);
 const meetingBody = z.object({
@@ -56,14 +56,14 @@ export interface MeetingSummaryDto {
   provider: string; has_join: boolean; organizer: UserRef; mine_role: string; mine_rsvp: string;
   counts: { yes: number; no: number; maybe: number; pending: number }; has_minutes: boolean; version: number;
 }
-export type PresenceMap = Record<string, { status: string; message: string | null }>;
+export type PresenceMap = Record<string, { status: string; message: string | null; last_active_at?: string | null }>;
 
 const ref = (id: string, name: string, emp: string | null): UserRef => ({ id, display_name: name, employee_id: emp });
 
-/** 8063: one row of the site-level meetings list (the Site page section). `mine` = the caller organizes or attends it. */
+/** 2121: one row of the site-level meetings list (the Site page section). `mine` = the caller organizes or attends it. */
 export interface SiteMeetingSummary { id: string; title: string; starts_at: string; ends_at: string; status: string; has_minutes: boolean; minutes_at: string | null; mine: boolean }
 
-/** 8063: the site-level minutes read: the meeting header and the minutes, no participants or decisions (those stay participant-only). */
+/** 2121: the site-level minutes read: the meeting header and the minutes, no participants or decisions (those stay participant-only). */
 export interface SiteMeetingView { id: string; title: string; body: string; site_id: string | null; starts_at: string; ends_at: string; status: string; minutes: string | null; minutes_at: string | null; minutes_by: { id: string; name: string } | null }
 
 @Injectable()
@@ -110,9 +110,9 @@ export class MeetingsService {
   }
 
   /**
-   * 8063: the site-level read of meeting minutes (owner decision 2026-12-03). Any site viewer reads the headers of the
+   * 2121: the site-level read of meeting minutes (owner decision 2026-12-03). Any site viewer reads the headers of the
    * meetings of a site they can view, and one meeting's minutes at a time; each door writes one audit_log row per read.
-   * The caller-scoped reads above and the RLS of 8059 are unchanged.
+   * The caller-scoped reads above and the RLS of 2120 are unchanged.
    */
   async siteList(siteId: string): Promise<{ items: SiteMeetingSummary[] }> {
     if (!uuidSchema.safeParse(siteId).success) throw problems.notFound();
@@ -286,8 +286,14 @@ export class MeetingsService {
     }
   }
 
+  /** 8072: the client heartbeat, rate-limited by the client itself. No row is created while the door is off. */
+  async touchPresence(auth: AuthContext): Promise<void> {
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT presence_touch()`);
+  }
+
   async presenceOf(auth: AuthContext, userIds: string[]): Promise<PresenceMap> {
-    const ids = userIds.filter((x) => uuidSchema.safeParse(x).success).slice(0, 200);
+    // 8072: no silent slice - an over-wide read reaches the door and refuses 422.
+    const ids = userIds.filter((x) => uuidSchema.safeParse(x).success);
     if (!ids.length) return {};
     const rows = await this.db.tx.$queryRaw<{ r: PresenceMap }[]>(Prisma.sql`SELECT presence_of(${ids}::uuid[]) AS r`);
     return rows[0]?.r ?? {};

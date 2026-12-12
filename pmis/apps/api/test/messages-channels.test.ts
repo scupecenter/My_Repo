@@ -3,8 +3,8 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
-// M2 (migration 8057, contract 0.15.8057): channels in Connect behind the channels.features switch - create, membership,
-// rename, archive, per-thread mute, the settings door. OFF by default. Stacked on M1 (8056).
+// M2 (migration 2110, contract 0.15.2110): channels in Connect behind the channels.features switch - create, membership,
+// rename, archive, per-thread mute, the settings door. OFF by default. Stacked on M1 (2100).
 
 let app: NestExpressApplication;
 let db: Pg;

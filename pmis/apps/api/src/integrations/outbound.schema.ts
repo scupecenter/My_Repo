@@ -19,7 +19,6 @@ export const OUTBOUND_EVENT_KINDS = [
   "sla_not_started",
   "sla_missing_attachment",
   "sla_escalation",
-  "message_sent",
   "sla_near_max",
   "sla_exceeded",
   "sla_record_breach",
@@ -39,6 +38,7 @@ export const OUTBOUND_EVENT_KINDS = [
   "record_rejected",
   "record_cancelled",
   "gate_passed",
+  "message_sent",
 ] as const;
 
 const reason = z.string().trim().min(3).max(1000);

@@ -1,7 +1,37 @@
 # This file instructs Redocly's linter to ignore the rules contained for specific parts of your API.
 # See https://redocly.com/docs/cli/ for more information.
-# Four entries answer 302 by design: the four OIDC redirects (ADR 0002).
+# Four operation-2xx-response entries answer 302 by design: the four OIDC redirects (ADR 0002).
+# The no-ambiguous-paths entries are resolved unambiguously at runtime, so renaming live routes (a breaking
+# change for every client) is not the fix; Redocly does not read parameter patterns, so the proof is recorded
+# here instead (isolated-test warning, 2026-12-06):
+# - /users/invitations/... vs /users/{user_id}/...: InvitationsController is registered before UsersController
+#   (app.module.ts), and a user id is a uuid, never the word "invitations".
+# - /registers/site-linked/{site_id} vs /registers/{register_key}/...: a register key is letters and
+#   underscores only (0019, custom_register_key in 0591), so "site-linked" can never be a register key, and
+#   {site_id} is a uuid, never the static words links/save-warnings/fields/sections/duplicate-check/records.
+# - /registers/{key}/link-suggest/{field} and /registers/{register_key}/fields/{code},
+#   /sections/{section_id}, /records/{record_id} vs /registers/{register_key}/{entity_id}/related:
+#   {entity_id} is a uuid, never link-suggest/fields/sections/records.
+# - /site-master/{menu}/rows vs /site-master/columns/{ord}: {menu} is one of master, design_acq, sow, cw, te,
+#   hoto, dismantle, om (site-master.service.ts), never "columns"; {ord} is an integer, never "rows".
+# A new ambiguous pair is not covered by these entries and fails the contract job (rule is error in redocly.yaml).
 openapi.yaml:
+  no-ambiguous-paths:
+    - '#/paths/~1users~1{user_id}~1sessions~1revoke'
+    - '#/paths/~1users~1{user_id}~1mfa-exemption~1revoke'
+    - '#/paths/~1users~1{id}~1passkeys~1revoke'
+    - '#/paths/~1registers~1{key}~1links'
+    - '#/paths/~1registers~1{key}~1save-warnings'
+    - '#/paths/~1registers~1{register_key}~1{entity_id}~1related'
+    - '#/paths/~1site-master~1columns~1{ord}'
+    - '#/paths/~1registers~1{register_key}~1fields'
+    - '#/paths/~1registers~1{register_key}~1fields~1{code}'
+    - '#/paths/~1registers~1{register_key}~1fields-order'
+    - '#/paths/~1registers~1{register_key}~1sections'
+    - '#/paths/~1registers~1{register_key}~1sections~1{section_id}'
+    - '#/paths/~1registers~1{register_key}~1duplicate-check'
+    - '#/paths/~1registers~1{register_key}~1records'
+    - '#/paths/~1registers~1{register_key}~1records~1{record_id}'
   operation-2xx-response:
     - '#/paths/~1auth~1login/get/responses'
     - '#/paths/~1auth~1callback/get/responses'

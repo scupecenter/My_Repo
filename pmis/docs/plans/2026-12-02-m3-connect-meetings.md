@@ -1,10 +1,10 @@
 # M3 - Connect > Meetings
 
-The communication program ("Connect") is a program of modules, each its own draft PR, default OFF behind Settings switches (owner decision 2026-12-02). M3 is meetings in Connect, stacked on M2 (migration 8057).
+The communication program ("Connect") is a program of modules, each its own draft PR, default OFF behind Settings switches (owner decision 2026-12-02). M3 is meetings in Connect, stacked on M2 (migration 2110).
 
 ## What it is
 
-Migration `8059_meetings`, contract 0.15.8059. A meeting has a title, a body, an optional site, a start and an end, a join link and participants with an RSVP. While the switch `meetings.features` is off (the default), no meeting can be created or changed; the Connect Meetings tab stays hidden.
+Migration `2120_meetings`, contract 0.15.2120. A meeting has a title, a body, an optional site, a start and an end, a join link and participants with an RSVP. While the switch `meetings.features` is off (the default), no meeting can be created or changed; the Connect Meetings tab stays hidden.
 
 - **Create:** `POST /meetings` with at least one other active invitee; the creator is the organizer and answers yes; every invitee gets a `meeting_invite` notification.
 - **Join links:** provider none, Zoom, Google Meet, Teams or other, with an https-only join URL (while `allow_join_links`).
@@ -31,7 +31,7 @@ Settings > Connect > Meetings: master switch, join links, maybe answers, who may
 - Meetings join the personal calendar feed under the existing `meeting` feed switch (1444 pattern) instead of a new switch.
 - Optional mail is the existing machinery only: the two kinds join the catalogue and an admin lists them in `mail.notification_kinds`.
 - The availability batch read lives at `GET /meetings/presence` (declared before `/meetings/{meeting_id}`): the existing edit-presence controller of 0345 owns `/presence/editing`.
-- If-Match failures raise `precondition_failed` (the code the problem mapper knows), matching the messaging door of 8056.
+- If-Match failures raise `precondition_failed` (the code the problem mapper knows), matching the messaging door of 2100.
 
 ## M11 fold (2026-12-02): the site-side view of meeting minutes
 
@@ -41,11 +41,11 @@ minutes chip, deep-linked to the detail at /connect/meetings/:meetingId. GET /me
 read stays caller-scoped (RLS unchanged).
 
 Owner decision 2026-12-03 (site-wide minutes visibility = yes): the site view is widened to every meeting of the site for
-any site viewer, with audit logging of every read (migration 8063). A "site viewer" is the same rule the Site page itself
-uses: the session regions cover the site's region. The RLS of 8059 is unchanged - the ordinary reads stay participant-only -
+any site viewer, with audit logging of every read (migration 2121). A "site viewer" is the same rule the Site page itself
+uses: the session regions cover the site's region. The RLS of 2120 is unchanged - the ordinary reads stay participant-only -
 and the site-level reads go through two new SECURITY DEFINER doors, each writing one audit_log row per read:
 meeting_site_minutes_list(site) (the headers of every meeting of the site, `mine` flags the caller's own;
 audit meeting_minutes_site_list) and meeting_site_minutes_read(meeting) (the header and the minutes of one meeting, no
 participants or decisions; audit meeting_minutes_site_read). Routes GET /meetings/site/{site_id}/minutes and
-GET /meetings/{meeting_id}/site-view; contract 0.15.8063. On the Site page the caller's own meetings keep deep-linking to
+GET /meetings/{meeting_id}/site-view; contract 0.15.2121. On the Site page the caller's own meetings keep deep-linking to
 Connect; any other meeting of the site opens its minutes inline through the audited read.

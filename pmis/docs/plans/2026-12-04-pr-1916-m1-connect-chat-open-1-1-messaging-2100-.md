@@ -1,4 +1,4 @@
-# Plan note for PR #1916: M1 Connect > Chat: open 1:1 messaging (8056, 0.15.8056)
+# Plan note for PR #1916: M1 Connect > Chat: open 1:1 messaging (2100, 0.15.2100)
 
 Extracted from the diff against `main`. It adds no scope. Spec note: `specs/pr-1916-m1-connect-chat-open-1-1-messaging-2100-.md`.
 
