@@ -4,5 +4,6 @@
  */
 export type WhatsNewEntry = { id: string; date: string; to?: string };
 export const WHATS_NEW: WhatsNewEntry[] = [
+  { id: 'raid_types', date: '2026-11-29', to: '/registers/risks' },
   { id: 'register_board_preview', date: '2026-11-28', to: '/registers/procurement?layout=board' },
 ];

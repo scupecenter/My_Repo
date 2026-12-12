@@ -53,6 +53,12 @@
     "page_loaded": "Page loaded"
   },
   "regTypes": {
+    "risks": {
+      "assumption": "Assumption"
+    },
+    "issues": {
+      "dependency": "External dependency"
+    },
     "contractors": {
       "company": "Company",
       "team": "Team",
@@ -2891,6 +2897,7 @@
     "site": "Site",
     "site_search": "Search site code or name",
     "record_type": "Type",
+    "type_none": "Standard (no type)",
     "type_required": "Choose the type of the record first: the form then shows the fields of that type.",
     "all_types": "All types",
     "all_states": "All states",
@@ -12391,6 +12398,10 @@
     "open": "Open the screen"
   },
   "whatsNewItems": {
+    "raid_types": {
+      "title": "Assumptions and external dependencies",
+      "text": "In the Risks register choose the type Assumption to record something the plan takes for granted, with who validates it and by when. In the Issues register choose External dependency for customs, utilities, landlord consent or permits, with the dates and the issue it blocks. Both warn before their date and appear in Related records."
+    },
     "register_board_preview": {
       "title": "Registers: board, preview and a faster New",
       "text": "Drag a card on the board to change its status, press Space on a row or card for a quick preview, and use the arrow next to New to add a blank record or import rows from the template."

@@ -17,7 +17,7 @@ import type { Page, RegisterDefinition, RegisterRecord } from '@/api/types';
 import { registerErrorMessage, serverFieldIssues } from '@/lib/registerErrors';
 import { cellLevel } from '@/lib/matrixLevels';
 import { copyData, clearDuplicateSource, duplicateSource, setDuplicateSource } from '@/lib/registerDuplicate';
-import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
+import { columnDefaults, defaultsFor, forEntry, forType, OWNER_NOTE, patchData, sectionsFor, typeData, typeOptional, typeRequired, validateRecord, visibleData, type FieldIssue } from '@/lib/registerForms';
 import { tripoliToday } from '@/lib/today';
 import { FieldHistory } from './logs/FieldHistory';
 import { DuplicateNumberNote } from './DuplicateNumberNote';
@@ -242,7 +242,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
   const types = rawDef.record_types ?? [];
   const typeMissing = !record && types.length > 0 && !rtype && typeRequired(key);
   // an older record saved without a type keeps every field visible (nothing to choose from any more)
-  const untypedRecord = !!record && !rtype;
+  const untypedRecord = !!record && !rtype && !typeOptional(key);
   const base = editable ? forEntry(rawDef, data) : rawDef;
   const def = untypedRecord ? base : forType(base, rtype);
   const issues: Record<string, FieldIssue> = { ...validateRecord(def, data, site?.id ?? null, tripoliToday()), ...(typeMissing ? { record_type: { code: 'required' } } : {}), ...server };
@@ -454,7 +454,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
                 {editable && !record
                   ? <select id="reg-record-type" data-testid="reg-record-type" className="input" value={rtype} aria-invalid={!!issues.record_type && tried} aria-required={typeRequired(key)}
                       onChange={(e) => { setRtype(e.target.value); setDirty(true); setServer((x) => { const m = { ...x }; delete m.record_type; return m; }); }}>
-                      <option value="">{t('registers.choose')}</option>{types.map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
+                      <option value="">{typeOptional(key) ? t('registers.type_none') : t('registers.choose')}</option>{types.map((x) => <option key={x} value={x}>{typeLabel(x)}</option>)}
                     </select>
                   : <div className="font-semibold" data-testid="reg-view-record_type">{rtype ? typeLabel(rtype) : '—'}</div>}
                 {issues.record_type && tried && <p role="alert" data-testid="reg-error-record_type" className="text-sm text-lateInk">{t('registers.type_required')}</p>}
