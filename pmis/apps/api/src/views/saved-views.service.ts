@@ -41,11 +41,11 @@ const columnsSchema = z.object({
     col: colId.min(1),
     op: z.enum(['gt', 'gte', 'lt', 'lte', 'eq', 'ne', 'contains', 'empty', 'notempty', 'days_past', 'days_ahead', 'rag']),
     value: z.union([z.string().max(120), z.number().finite()]).optional(),
-    // 0.15.2860: for 'rag' only, the RAG threshold context that colours the cell
+    // 0.15.4918: for 'rag' only, the RAG threshold context that colours the cell
     ctx: z.string().min(1).max(60).optional(),
     tone: z.enum(['red', 'amber', 'green', 'blue', 'grey']),
     scope: z.enum(['cell', 'row']),
-  }).strict()).max(20).optional(),
+  }).strict().refine((r) => r.op !== 'rag' || !!r.ctx, { message: 'A rag rule names its threshold context.' })).max(20).optional(),
 }).strict();
 const sortSchema = z.array(z.object({ id: colId, dir: z.enum(['asc', 'desc']) }).strict()).max(5);
 const filtersSchema = z.record(z.string().max(100), z.unknown()).refine((f) => Object.keys(f).length <= 50, { message: 'At most 50 filters.' });

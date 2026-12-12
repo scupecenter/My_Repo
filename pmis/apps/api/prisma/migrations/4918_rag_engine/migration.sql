@@ -1,4 +1,4 @@
--- 2860_rag_engine (contract 0.15.2860): ENG-19, the unified RAG thresholds engine. Mirror: db/sql/2860_rag_engine.sql (kept byte-identical).
+-- 4918_rag_engine (contract 0.15.4918): ENG-19, the unified RAG thresholds engine. Mirror: db/sql/4918_rag_engine.sql (kept byte-identical).
 --
 -- WHAT. One shared colouring engine and one Settings home (Settings > RAG thresholds) for every red/amber/green threshold of the product:
 --   1. rag_colour(value, green, amber, direction): the one engine, 'green'|'amber'|'red'|'none'. 'higher' means a higher value is better
@@ -29,9 +29,10 @@
 --      numbers), health_bands_json()/admin_save_health_bands() become adapters over the store (contract and audit action
 --      unchanged), and dash_sec_health bands the one health computation from rag_contexts_resolved(). The contractor
 --      ranking bands are the contractor_ranking context. No second thresholds store remains editable.
--- No table, no permission-key or role change: one guarded settings key. The 15 functions of this migration get the standard 0113
+-- No table, no permission-key or role change: one guarded settings key. The 17 functions named in section 7 get the standard 0113
 -- grants (pmis_definer owns, PUBLIC revoked, pmis_app EXECUTE) - execution rights on the doors the app calls, no table access.
--- Every new context (site health, milestone, warehouse) is off by default, so nothing changes on deploy.
+-- Every new context (site health, milestone, warehouse, contractor ranking) is off by default, so nothing changes on deploy; the carried
+-- contexts (progress flags, stored KPI thresholds, contractor measures, health bands) keep their historic numbers and behaviour.
 
 -- ---------------------------------------------------------------------------------------------------------------------
 -- 1. The engine
@@ -67,7 +68,7 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
     {"code":"contractor_snag_return_pct","grp":"contractors","label_en":"Contractors: returned snags","label_ar":"المقاولون: الملاحظات المعادة","unit":"pct","min":0,"max":100,"direction":"lower","default_green":20,"default_amber":40},
     {"code":"contractor_quality_fail_pct","grp":"contractors","label_en":"Contractors: failed quality inspections","label_ar":"المقاولون: فحوص الجودة الراسبة","unit":"pct","min":0,"max":100,"direction":"lower","default_green":10,"default_amber":20},
     {"code":"contractor_contract_expiry_days","grp":"contractors","label_en":"Contractors: days left to the contract end","label_ar":"المقاولون: الأيام المتبقية لنهاية العقد","unit":"days","min":0,"max":365,"direction":"higher","default_green":60,"default_amber":15},
-    {"code":"risk_matrix","grp":"risk","label_en":"Risk matrix bands (low and medium edges)","label_ar":"نطاقات مصفوفة المخاطر (حدا المنخفض والمتوسط)","unit":"score","min":1,"max":25,"direction":"lower","default_green":4,"default_amber":9},
+    {"code":"risk_matrix","grp":"risk","label_en":"Risk matrix bands (low and medium edges)","label_ar":"نطاقات مصفوفة المخاطر (حدا المنخفض والمتوسط)","unit":"score","min":1,"max":16,"direction":"lower","default_green":4,"default_amber":9},
     {"code":"site_tasks_late_pct","grp":"site","label_en":"Site health: late tasks","label_ar":"صحة الموقع: المهام المتأخرة","unit":"pct","min":0,"max":100,"direction":"lower","default_green":5,"default_amber":10},
     {"code":"site_open_snags","grp":"site","label_en":"Site health: open snags","label_ar":"صحة الموقع: الملاحظات المفتوحة","unit":"count","min":0,"max":100000,"direction":"lower","default_green":0,"default_amber":3},
     {"code":"site_docs_missing_pct","grp":"site","label_en":"Site health: missing required documents","label_ar":"صحة الموقع: المستندات المطلوبة الناقصة","unit":"pct","min":0,"max":100,"direction":"lower","default_green":2,"default_amber":5},
@@ -85,7 +86,7 @@ $$;
 -- 3. The store, its readers and its writers
 -- ---------------------------------------------------------------------------------------------------------------------
 INSERT INTO public.settings (key, value, description, updated_at)
-VALUES ('rag.thresholds', '{}'::jsonb, 'ENG-19 (migration 2860): the RAG threshold contexts, one row per context {enabled, green, amber}. Read through rag_thresholds_json, changed only through admin_save_rag_thresholds / rag_thresholds_merge, audited.', now())
+VALUES ('rag.thresholds', '{}'::jsonb, 'ENG-19 (migration 4918): the RAG threshold contexts, one row per context {enabled, green, amber}. Read through rag_thresholds_json, changed only through admin_save_rag_thresholds / rag_thresholds_merge, audited.', now())
 ON CONFLICT (key) DO NOTHING;
 
 CREATE TRIGGER b_settings_rag_thresholds BEFORE INSERT ON settings FOR EACH ROW
@@ -152,7 +153,7 @@ BEGIN
   PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   INSERT INTO public.settings (key, value, description, updated_at)
-  VALUES ('rag.thresholds', '{}'::jsonb, 'ENG-19 (migration 2860): the RAG threshold contexts, one row per context {enabled, green, amber}. Read through rag_thresholds_json, changed only through admin_save_rag_thresholds / rag_thresholds_merge, audited.', now())
+  VALUES ('rag.thresholds', '{}'::jsonb, 'ENG-19 (migration 4918): the RAG threshold contexts, one row per context {enabled, green, amber}. Read through rag_thresholds_json, changed only through admin_save_rag_thresholds / rag_thresholds_merge, audited.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'rag.thresholds' FOR UPDATE;
   cur := public.rag_thresholds_json();
@@ -172,7 +173,8 @@ BEGIN
     it := p_items -> k;
     IF it IS NULL THEN CONTINUE; END IF;
     IF jsonb_typeof(it) IS DISTINCT FROM 'object' OR jsonb_typeof(it -> 'enabled') IS DISTINCT FROM 'boolean'
-       OR jsonb_typeof(it -> 'green') IS DISTINCT FROM 'number' OR jsonb_typeof(it -> 'amber') IS DISTINCT FROM 'number' THEN
+       OR jsonb_typeof(it -> 'green') IS DISTINCT FROM 'number' OR jsonb_typeof(it -> 'amber') IS DISTINCT FROM 'number'
+       OR EXISTS (SELECT 1 FROM jsonb_object_keys(it) kk WHERE kk NOT IN ('enabled', 'green', 'amber')) THEN
       errs := errs || public.reg_err_item('/items/' || dk, 'required', 'enabled (true or false), green and amber (numbers) are required.');
       CONTINUE;
     END IF;
@@ -199,13 +201,13 @@ BEGIN
 END
 $$;
 
--- The full-editor door of Settings > RAG thresholds: every context of the catalogue must be present.
+-- The editor door of Settings > RAG thresholds: any non-empty subset of the catalogue contexts (partial saves).
 CREATE OR REPLACE FUNCTION admin_save_rag_thresholds(p_items jsonb, p_reason text, p_version integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE errs jsonb := '[]'::jsonb; e jsonb;
 BEGIN
-  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'object' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/items', 'required', 'An object with one entry per context.')));
+  IF p_items IS NULL OR jsonb_typeof(p_items) <> 'object' OR p_items = '{}'::jsonb THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/items', 'required', 'An object with at least one context entry.')));
   END IF;
   -- a partial write is the feature: absent contexts keep their stored values (rag_thresholds_merge skips them).
   RETURN public.rag_thresholds_merge(p_items, p_reason, p_version, 'rag_thresholds_update');
@@ -605,7 +607,7 @@ BEGIN
       count(*) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d <= base) AS on_time,
       avg(var_wd) FILTER (WHERE state = 'done' AND base IS NOT NULL) AS avg_variance,
       avg(var_wd) FILTER (WHERE state = 'done' AND base IS NOT NULL AND d > base) AS avg_delay,
-      -- ENG-19 (2860): the mean calendar days past the planned date of the open sites past it, for the milestone RAG context
+      -- ENG-19 (4918): the mean calendar days past the planned date of the open sites past it, for the milestone RAG context
       avg(p_ref - base) FILTER (WHERE state = 'open' AND base < p_ref) AS avg_overdue_days_open
     FROM m GROUP BY code
   ), gates AS (
@@ -675,7 +677,7 @@ BEGIN
     WHERE m.kind IN ('receipt', 'issue', 'return') AND (m.posted_at AT TIME ZONE 'Africa/Tripoli')::date BETWEEN d_from AND d_to
       AND (m.kind = 'receipt' OR p_regions IS NULL OR m.region_id = ANY (p_regions))
   ), rc AS (
-    -- ENG-19 (0.15.2860): the receipts of the period and how many of them name a Procurement order (the document record of
+    -- ENG-19 (0.15.4918): the receipts of the period and how many of them name a Procurement order (the document record of
     -- the movement carries procurement_order_id, 0181/0320). Receipts are central, so p_regions does not limit them (as with received).
     SELECT count(*)::int AS receipts,
            count(*) FILTER (WHERE EXISTS (SELECT 1 FROM public.register_records rr

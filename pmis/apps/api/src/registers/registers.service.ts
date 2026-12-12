@@ -144,6 +144,9 @@ interface RecordRow {
   ball_since: Date | null;
   ball_held_wd: number | null;
   has_open: boolean;
+  /** 6021: the record this one recurs from (the previous occurrence), when the visible current version of it exists */
+  recurrence_of_id: string | null;
+  recurrence_of_state: string | null;
   locked: boolean;
   warnings: unknown[] | null;
   purchase_requests: Record<string, unknown> | null;
@@ -418,6 +421,8 @@ export class RegistersService {
         reg_warnings(r.id) AS warnings,
         CASE WHEN r.register_key = 'hlc' THEN hlc_pr_view(r.id) END AS purchase_requests,
         EXISTS (SELECT 1 FROM register_records o WHERE o.entity_id = r.entity_id AND o.state IN ('entry', 'in_review', 'in_approval')) AS has_open,
+        (SELECT ro.id::text FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_id,
+        (SELECT ro.state FROM register_records ro WHERE ro.entity_id = r.recurrence_of_entity_id AND ro.is_current LIMIT 1) AS recurrence_of_state,
         EXISTS (SELECT 1 FROM entity_locks rl WHERE rl.target_kind = 'register_record' AND rl.target_id = r.id AND rl.unlocked_at IS NULL) AS locked,
         ${Prisma.raw(TS_TEXT('r.created_at'))} AS ts
       FROM register_records r
@@ -663,7 +668,7 @@ export class RegistersService {
         }
       }
     }
-    // ENG-19 (0.15.2860): the band edges of the derived risk level come from the risk_matrix context of the shared thresholds store.
+    // ENG-19 (0.15.4918): the band edges of the derived risk level come from the risk_matrix context of the shared thresholds store.
     const riskTh = rows.some((r) => r.register_key === 'risks')
       ? riskThresholdsOf((await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`))[0]?.j)
       : RISK_DEFAULT;
@@ -713,6 +718,7 @@ export class RegistersService {
       const dot = dc ? evidenceDot(dc) : undefined;
       if (dot) dto.docs = dot;
       if (r.task_id && r.task_code) dto.task = { id: r.task_id, task_code: r.task_code };
+      if (r.recurrence_of_id) dto.recurrence_of = { id: r.recurrence_of_id, state: r.recurrence_of_state };
       if (r.register_key === 'quality' && r.record_type === 'snag') {
         const qs = qcSnags.get(r.entity_id);
         dto.qc_snag = qs ? { id: qs.id, state: QC_STATE[qs.status] ?? qs.status, scope: qs.scope, link: 'linked' }
@@ -890,9 +896,9 @@ export class RegistersService {
       tasks: ids.tasks.size ? await this.db.tx.$queryRaw<{ id: string; code: string }[]>(Prisma.sql`
         SELECT t.id::text AS id, td.code FROM task_instances t JOIN task_definitions td ON td.id = t.task_def_id WHERE t.id = ANY(${[...ids.tasks]}::uuid[])`) : [],
       issues: ids.issues.size ? await this.db.tx.$queryRaw<{ id: string; title: string }[]>(Prisma.sql`
-        SELECT i.id::text AS id, i.title FROM issues i WHERE i.id = ANY(${[...ids.issues]}::uuid[])`) : [],
+        SELECT i.id::text AS id, i.title FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, coalesce(r.data ->> 'pending_issue', '?') AS title FROM register_records r WHERE r.register_key = 'issues' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND r.entity_id = ANY(${[...ids.issues]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
       risks: ids.risks.size ? await this.db.tx.$queryRaw<{ id: string; risk_code: string }[]>(Prisma.sql`
-        SELECT r.id::text AS id, r.risk_code FROM risks r WHERE r.id = ANY(${[...ids.risks]}::uuid[])`) : [],
+        SELECT i.id::text AS id, i.risk_code FROM (SELECT DISTINCT ON (r.entity_id) r.entity_id AS id, r.data ->> 'risk_id' AS risk_code FROM register_records r WHERE r.register_key = 'risks' AND r.state = 'approved' AND app_region_read(r.is_global, r.region_id) AND r.entity_id = ANY(${[...ids.risks]}::uuid[]) ORDER BY r.entity_id, r.version_no DESC) i`) : [],
     };
     for (const d of out) {
       const data = JSON.stringify(d.data ?? {}).toLowerCase();
@@ -1209,7 +1215,7 @@ export class RegistersService {
   }
 }
 
-/** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. ENG-19 (0.15.2860): the band edges come from the risk_matrix context of the shared thresholds store. */
+/** A2 (0780): the derived risk score (probability x impact) and its band, added on read to the data of a risk; never stored, never typed. ENG-19 (0.15.4918): the band edges come from the risk_matrix context of the shared thresholds store. */
 export function withRiskScore(data: Record<string, unknown>, th: RiskThresholds = RISK_DEFAULT): Record<string, unknown> {
   const num = (v: unknown) => (typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN);
   const score = riskScore(num(data.probability), num(data.impact));

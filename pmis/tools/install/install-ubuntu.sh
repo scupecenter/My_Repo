@@ -2,8 +2,10 @@
 # GSDN Workspace: interactive installer and upgrader for Ubuntu 22.04 / 24.04.
 #
 # Installs what the repository can run today (see HANDOVER.md §2 and ADR 0012):
-#   - PostgreSQL 16 with GSDN Workspace database, the pmis_app role and every migration not applied yet
+
+#   - PostgreSQL 16 with the Sham PMIS database, the sham_app role and every migration not applied yet
 #   - the API (apps/api, NestJS) as the systemd service sham-api: local sign-in, users and groups
+
 #   - the first System Admin (asked here, only while none exists)
 #   - document storage: a directory on local disk (default) or, optionally, a MinIO server on this machine (installed here, with its bucket
 #     and a bucket-only user), see "Document storage" below
@@ -188,7 +190,7 @@ command -v openssl >/dev/null || apt-get install -y -qq openssl
 PREV_SERVER_NAME='' PREV_HTTPS_PORT='' PREV_HTTP_PORT='' PREV_CERT_PATH='' PREV_KEY_PATH='' PREV_DB_NAME='' PREV_DB_PORT=''
 PREV_DB_PASSWORD='' PREV_API_PORT='' PREV_LOG_HMAC_KEY='' PREV_TOTP_ENC_KEY='' PREV_FILE_ENC_KEY='' PREV_PMIS_CONTEXT_KEY=''
 PREV_STORAGE_MODE='' PREV_STORAGE_DIR='' PREV_MINIO_PORT='' PREV_MINIO_DIR='' PREV_S3_ACCESS_KEY='' PREV_S3_SECRET_KEY='' PREV_MINIO_ROOT_PASSWORD=''
-PREV_TLS_MODE='' PREV_LE_NAME='' PREV_CSP_MODE=''
+PREV_TLS_MODE='' PREV_LE_NAME='' PREV_CSP_MODE='' PREV_HSTS_INCLUDE_SUBDOMAINS=''
 if [[ -r $CONF_DIR/install.conf ]]; then
   # shellcheck disable=SC1091
   . "$CONF_DIR/install.conf"
@@ -321,11 +323,11 @@ if [[ $DB_PORT != "${PG16_PORT:-}" ]] && port_busy "$DB_PORT"; then
   die "Port $DB_PORT is already used by another service. Choose a free port."
 fi
 [[ $DB_NAME =~ ^[a-z_][a-z0-9_]*$ ]] || die "Use lowercase letters, digits and _ only."
-echo "The application role is pmis_app (fixed: the migrations grant rights to this name)."
-if [[ -n $PREV_DB_PASSWORD ]] && ask_no "Keep the current password of pmis_app?"; then
+echo "The application role is sham_app (fixed: the migrations grant rights to this name)."
+if [[ -n $PREV_DB_PASSWORD ]] && ask_no "Keep the current password of sham_app?"; then
   DB_APP_PASSWORD=$PREV_DB_PASSWORD
 else
-  ask_secret DB_APP_PASSWORD "Password for database role pmis_app"
+  ask_secret DB_APP_PASSWORD "Password for database role sham_app"
 fi
 echo "The PostgreSQL superuser 'postgres' keeps peer login only (sudo -u postgres psql), no password over the network."
 
@@ -411,8 +413,10 @@ Summary
   App URL:        $APP_URL
   HTTP port:      $HTTP_PORT (redirect)
   Certificate:    $( case $TLS_MODE in 0) echo "keep $PREV_CERT_PATH";; 1) echo "Let's Encrypt ($LE_EMAIL)";; 2) echo "$CERT_FILE";; 3) echo "self-signed";; 4) echo "existing Let's Encrypt $TLS_LE_NAME, in place ($LE_DIR/live/$TLS_LE_NAME)";; esac )
-  Database:       $DB_NAME on 127.0.0.1:$DB_PORT, role pmis_app
+
+  Database:       $DB_NAME on 127.0.0.1:$DB_PORT, role sham_app
   API:            127.0.0.1:$API_PORT (service sham-api)
+
   Documents:      $( [[ $STORAGE_MODE == minio ]] && echo "MinIO on 127.0.0.1:$MINIO_PORT, data in $MINIO_DIR, bucket pmis" || echo "local disk, $STORAGE_DIR" )
   First admin:    $( (( NEED_ADMIN )) && echo "$ADMIN_NAME <$ADMIN_EMAIL>" || echo "already exists" )
   Firewall:       $( (( USE_UFW )) && echo "ufw on, SSH port $SSH_PORT" || echo "not changed" )
@@ -425,9 +429,34 @@ export DEBIAN_FRONTEND=noninteractive
 apt-get update -qq
 apt-get install -y -qq curl ca-certificates gnupg lsb-release git python3 nginx openssl
 
-if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 22 )); then
-  say "Installing Node.js 22 LTS"
-  curl -fsSL https://deb.nodesource.com/setup_22.x | bash -
+if ! command -v node >/dev/null || (( $(node -p 'process.versions.node.split(".")[0]') < 24 )); then
+  # Node.js 24 LTS, the major CI tests (NODE_VERSION in .github/workflows/ci.yml), from the NodeSource apt
+  # repository. No downloaded script is run as root: the repository signing key is fetched, its fingerprint
+  # must equal the pinned one below, and apt then verifies every package against that key (signed-by).
+  say "Installing Node.js 24 LTS (NodeSource signed repository)"
+  NODE_ARCH=$(dpkg --print-architecture)
+  case $NODE_ARCH in amd64|arm64) ;; *) die "NodeSource has no Node.js package for architecture $NODE_ARCH (amd64 and arm64 only). Install Node.js 24 by hand and run this installer again." ;; esac
+  NODE_KEY_TMP=$(mktemp)
+  curl -fsSL https://deb.nodesource.com/gpgkey/nodesource-repo.gpg.key -o "$NODE_KEY_TMP"
+  NODE_KEY_FPR=$(gpg --batch --show-keys --with-colons "$NODE_KEY_TMP" | awk -F: '$1 == "fpr" { print $10; exit }')
+  if [[ $NODE_KEY_FPR != 6F71F525282841EEDAF851B42F59B5F99B1BE0B4 ]]; then
+    rm -f "$NODE_KEY_TMP"
+    die "The NodeSource signing key fingerprint is ${NODE_KEY_FPR:-unreadable}, not the pinned 6F71F525282841EEDAF851B42F59B5F99B1BE0B4. Nothing was installed from it."
+  fi
+  install -d /usr/share/keyrings
+  gpg --batch --yes --dearmor -o /usr/share/keyrings/nodesource.gpg "$NODE_KEY_TMP"
+  chmod 644 /usr/share/keyrings/nodesource.gpg
+  rm -f "$NODE_KEY_TMP" /etc/apt/sources.list.d/nodesource.list
+  cat > /etc/apt/sources.list.d/nodesource.sources <<NODE_EOF
+Types: deb
+URIs: https://deb.nodesource.com/node_24.x
+Suites: nodistro
+Components: main
+Architectures: $NODE_ARCH
+Signed-By: /usr/share/keyrings/nodesource.gpg
+NODE_EOF
+  printf 'Package: nodejs\nPin: origin deb.nodesource.com\nPin-Priority: 600\n' > /etc/apt/preferences.d/nodejs
+  apt-get update -qq
   apt-get install -y -qq nodejs
 fi
 echo "Node $(node -v), npm $(npm -v)"
@@ -453,11 +482,33 @@ sed -i -E "s/^#?listen_addresses = .*/listen_addresses = 'localhost'/" "$PG_CONF
 systemctl enable -q postgresql
 systemctl restart postgresql@16-main
 
-if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") == 1 ]]; then
-  printf 'ALTER ROLE pmis_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
+if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'sham_app'") == 1 ]]; then
+  printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
+elif [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") == 1 ]]; then
+  # Compatibility (live update): a database with the legacy pmis_app role
+  # upgrades it in place to sham_app (the OID is kept, so every grant and
+  # object owner is preserved), and migration 8853 then only adds the
+  # NOLOGIN alias. The ALTER below resets the password.
+  printf 'ALTER ROLE pmis_app RENAME TO sham_app;\n' | psql_su >/dev/null
+  echo "Role sham_app ready."
+  # The pmis_app role still holds every grant, so keep it as sham_app
+  # instead of creating an empty sham_app. The role keeps its OID, hence
+  # every grant and object owner, and migration 8853 then only adds the
+  # NOLOGIN pmis_app role. The ALTER below resets the password (the
+  # ALTER alone would carry the old password over).
+  echo "Role sham_app is in place."
+  printf 'ALTER ROLE sham_app WITH LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
 else
-  printf 'CREATE ROLE pmis_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
-  echo "Role pmis_app created."
+  printf 'CREATE ROLE sham_app LOGIN PASSWORD %s;\n' "$(sql_lit "$DB_APP_PASSWORD")" | psql_su >/dev/null
+  echo "Role sham_app created."
+fi
+
+# Migration 0048 grants to pmis_app, so the pmis_app NOLOGIN role must
+# exist before any migration runs. The role carries no password and
+# cannot log in.
+if [[ $(psql_su -c "SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app'") != 1 ]]; then
+  printf 'CREATE ROLE pmis_app NOLOGIN;\n' | psql_su >/dev/null
+  echo "Role pmis_app created (NOLOGIN)."
 fi
 
 DB_EXISTED=1
@@ -519,8 +570,10 @@ printf 'ALTER DATABASE "%s" SET sham.migration_level = %s;\n' "$DB_NAME" "$(sql_
 psql_su --single-transaction -d "$DB_NAME" -f - < "$SHAM_DIR/db/sql/app_grants.sql" >/dev/null
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
+
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in sham.env);
-# the database keeps the same key in pmis_context_keys (readable only by pmis_definer) and verifies. Created once; an update keeps it, and loads it again
+# the database keeps the same key in pmis_context_keys (readable only by sham_definer) and verifies. Created once; an update keeps it, and loads it again
+
 # (the call is idempotent, so a database restored from a backup gets it back). Never printed, never logged: it travels by stdin only.
 PMIS_CONTEXT_KEY=${PREV_PMIS_CONTEXT_KEY:-$(openssl rand -hex 32)}
 [[ $PMIS_CONTEXT_KEY =~ ^[0-9a-fA-F]{64}$ ]] || { echo "PMIS_CONTEXT_KEY in $CONF_DIR/sham.env is not 64 hex characters; fix or remove it and run again." >&2; exit 1; }
@@ -662,9 +715,13 @@ TOTP_ENC_KEY=${PREV_TOTP_ENC_KEY:-$(openssl rand -hex 32)}
 # could not be read). Settings of the optional steps (virus scan, key id, old keys) and the template upload limits are kept
 # from the previous file as they are.
 FILE_ENC_KEY=${PREV_FILE_ENC_KEY:-$(openssl rand -hex 32)}
-KEEP_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES)=' "$CONF_DIR/sham.env" || true )
+KEEP_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(FILE_ENC_KEY_ID|FILE_ENC_OLD_KEYS|MALWARE_SCAN|CLAMD_SOCKET|CLAMD_HOST|CLAMD_PORT|CLAMD_TIMEOUT_MS|SCAN_FAILURE|SHAM_IMPORT_MAX_BYTES|SHAM_IMPORT_MAX_ROWS|SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES|PMIS_IMPORT_MAX_BYTES|PMIS_IMPORT_MAX_ROWS|PMIS_IMPORT_MAX_UNCOMPRESSED_BYTES|PDF_CHROMIUM_PATH|PDF_CHROMIUM_NO_SANDBOX)=' "$CONF_DIR/sham.env" || true )
 grep -q '^FILE_ENC_KEY_ID=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
 }FILE_ENC_KEY_ID=k1"
+# The PDF Chromium sandbox stays on unless the operator explicitly set PDF_CHROMIUM_NO_SANDBOX=1 in sham.env
+# (only for a host that runs the API as root); the explicit choice above is kept, the default is written as 0.
+grep -q '^PDF_CHROMIUM_NO_SANDBOX=' <<<"$KEEP_LINES" || KEEP_LINES="${KEEP_LINES:+$KEEP_LINES
+}PDF_CHROMIUM_NO_SANDBOX=0"
 # Outbound mail (owner answer Q167, migration 0055) and the integrity anchors (Q171). The SMTP lines are filled by IT on the server and are kept as
 # they are on every update; a first install writes them empty (mail off: GSDN Workspace records what it would have sent). See tools/install/README.md.
 MAIL_LINES=$( [[ -r $CONF_DIR/sham.env ]] && grep -E '^(SMTP_HOST|SMTP_PORT|SMTP_USER|SMTP_PASS|SMTP_FROM|SMTP_TLS|SMTP_TLS_REJECT_UNAUTHORIZED|SMTP_CA_FILE|SMTP_ALLOW_PLAIN_AUTH|SMTP_TIMEOUT_MS|SMTP_HELO_NAME|APP_BASE_URL)=' "$CONF_DIR/sham.env" || true )
@@ -677,6 +734,17 @@ SMTP_PASS=
 SMTP_FROM="
 ANCHOR_DIR=$( [[ -r $CONF_DIR/sham.env ]] && sed -n 's/^LOG_ANCHOR_DIR=//p' "$CONF_DIR/sham.env" || true )
 ANCHOR_DIR=${ANCHOR_DIR:-/var/lib/sham/log-anchors}
+# SEC-3: Content-Security-Policy mode. enforce (default on a fresh server) blocks what the policy does not allow;
+# report-only only logs violations to the API; off sends nothing. Choose with CSP_MODE on the command line; the
+# choice is kept in install.conf, so an upgrade keeps the mode the server already had.
+CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
+case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
+# HSTS covers subdomains by default. A server whose subdomains cannot all serve HTTPS opts out once with
+# HSTS_INCLUDE_SUBDOMAINS=off; the choice is kept in install.conf like CSP_MODE.
+HSTS_INCLUDE_SUBDOMAINS=${HSTS_INCLUDE_SUBDOMAINS:-${PREV_HSTS_INCLUDE_SUBDOMAINS:-on}}
+case $HSTS_INCLUDE_SUBDOMAINS in on|off) ;; *) die "HSTS_INCLUDE_SUBDOMAINS must be on or off (got: $HSTS_INCLUDE_SUBDOMAINS)" ;; esac
+HSTS_VALUE="max-age=31536000"
+[[ $HSTS_INCLUDE_SUBDOMAINS == on ]] && HSTS_VALUE="$HSTS_VALUE; includeSubDomains"
 service_dir "$ANCHOR_DIR" 750
 umask 027
 cat > "$CONF_DIR/sham.env" <<EOF
@@ -686,7 +754,7 @@ APP_URL=$APP_URL
 HOST=127.0.0.1
 PORT=$API_PORT
 COOKIE_SECURE=true
-DATABASE_URL=postgresql://pmis_app:$DB_URL_PW@127.0.0.1:$DB_PORT/$DB_NAME
+DATABASE_URL=postgresql://sham_app:$DB_URL_PW@127.0.0.1:$DB_PORT/$DB_NAME
 LOG_HMAC_KEY=$LOG_HMAC_KEY
 TOTP_ENC_KEY=$TOTP_ENC_KEY
 FILE_ENC_KEY=$FILE_ENC_KEY
@@ -710,6 +778,7 @@ PREV_MINIO_DIR='${MINIO_DIR:-}'
 PREV_TLS_MODE='$SAVED_TLS_MODE'
 PREV_LE_NAME='$SAVED_LE_NAME'
 PREV_CSP_MODE='$CSP_MODE'
+PREV_HSTS_INCLUDE_SUBDOMAINS='$HSTS_INCLUDE_SUBDOMAINS'
 EOF
 umask 022
 chown root:"$SERVICE_USER" "$CONF_DIR/sham.env"; chmod 640 "$CONF_DIR/sham.env"; chmod 600 "$CONF_DIR/install.conf"
@@ -837,11 +906,10 @@ esac
 
 # ---------------------------------------------------------------- nginx
 say "Configuring nginx"
-# SEC-3: Content-Security-Policy. enforce (default on a fresh server) blocks what the policy does not allow. report-only only logs violations to the API.
-# off sends nothing. Choose with CSP_MODE=report-only (or off) on the command line; the choice is kept in install.conf, so an upgrade keeps the mode the server already had.
-CSP_MODE=${CSP_MODE:-${PREV_CSP_MODE:-enforce}}
-case $CSP_MODE in report-only|enforce|off) ;; *) die "CSP_MODE must be report-only, enforce or off (got: $CSP_MODE)" ;; esac
-CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self' blob:; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
+# SEC-3: Content-Security-Policy (mode resolved above, before install.conf is written). Style elements may only
+# come from this server (style-src-elem); inline style attributes stay allowed (style-src-attr) because React
+# sets dynamic widths and colours as style attributes and a nonce or hash cannot cover those.
+CSP_POLICY="default-src 'self'; script-src 'self'; style-src 'self'; style-src-elem 'self'; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; worker-src 'self'; frame-src 'self' blob:; media-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; report-uri /api/v1/csp-report"
 case $CSP_MODE in
   report-only) CSP_DIRECTIVE="add_header Content-Security-Policy-Report-Only \"$CSP_POLICY\" always;" ;;
   enforce)     CSP_DIRECTIVE="add_header Content-Security-Policy \"$CSP_POLICY\" always;" ;;
@@ -867,7 +935,7 @@ if [[ -n "${TILES_DIR:-}" ]]; then
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -907,7 +975,7 @@ server {
   add_header X-Content-Type-Options nosniff always;
   add_header X-Frame-Options DENY always;
   add_header Referrer-Policy same-origin always;
-  add_header Strict-Transport-Security "max-age=31536000" always;
+  add_header Strict-Transport-Security "$HSTS_VALUE" always;
   $CSP_DIRECTIVE
 
   # S-3: sign-in, token and intake routes get the strict per-address limit (10/minute, burst 20); the API's own progressive
@@ -942,6 +1010,19 @@ server {
     proxy_read_timeout 300s;
     client_max_body_size 25m;
   }
+  # L-2: the personal calendar feed carries its secret in the URL path, so nginx writes no access log line for it (the app log already masks it).
+  location ^~ /api/v1/me/calendar-feed/ {
+    access_log off;
+    limit_req zone=gsdn_api burst=60 nodelay;
+    limit_conn gsdn_conn 50;
+    proxy_pass http://127.0.0.1:$API_PORT;
+    proxy_http_version 1.1;
+    proxy_set_header Host \$host;
+    proxy_set_header X-Forwarded-For \$remote_addr;
+    proxy_set_header X-Forwarded-Proto https;
+    proxy_read_timeout 300s;
+    client_max_body_size 1m;
+  }
   location /api/ {
     limit_req zone=gsdn_api burst=60 nodelay;
     limit_conn gsdn_conn 50;
@@ -961,7 +1042,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -970,7 +1051,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -979,7 +1060,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -988,7 +1069,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
     try_files \$uri =404;
   }
@@ -997,7 +1078,7 @@ server {
     add_header X-Content-Type-Options nosniff always;
     add_header X-Frame-Options DENY always;
     add_header Referrer-Policy same-origin always;
-    add_header Strict-Transport-Security "max-age=31536000" always;
+    add_header Strict-Transport-Security "$HSTS_VALUE" always;
     $CSP_DIRECTIVE
   }
   location / { try_files \$uri /index.html; }

@@ -15,7 +15,7 @@ export type ErrorCode =
   | 'too_many_rows' | 'integrity_too_large' | 'mail_not_configured'
   | 'self_approval_forbidden' | 'document_rule_pending' | 'file_pending_scan' | 'procurement_pending' | 'permit_missing'
   | 'list_not_configured' | 'confirmation_mismatch'
-  | 'email_not_verified'
+  | 'email_not_verified' | 'email_in_disabled' | 'email_in_unauthorized' | 'email_in_sender_blocked' | 'email_in_auth_failed'
   | 'batch_processing' | 'vehicle_already_reserved' | 'upload_processing'
   | 'column_in_use' | 'input_already_mapped' | 'field_already_mapped'
   | 'system_field' | 'conversion_blocked' | 'conversion_unconfirmed' | 'section_not_empty'
@@ -27,7 +27,9 @@ export type ErrorCode =
   // 0396 (0.15.292): the Media gallery thumbnails
   | 'thumbnail_unsupported' | 'thumbnails_unavailable'
   // 0371 (0.15.266): the archive before a project data reset
-  | 'archive_required' | 'archive_expired' | 'cooloff_active';
+  | 'archive_required' | 'archive_expired' | 'cooloff_active'
+  // 2200 (0.15.75): the Mail section switch
+  | 'mail_off';
 
 export interface FieldError {
   path: string;
@@ -95,6 +97,10 @@ const TITLES: Record<string, string> = {
   too_many_rows: 'Too many rows for one file',
   integrity_too_large: 'The check is too large for one request',
   mail_not_configured: 'Mail is not configured',
+  email_in_disabled: 'Inbound mail is disabled',
+  email_in_unauthorized: 'Inbound mail not authorized',
+  email_in_sender_blocked: 'Sender not allowed',
+  email_in_auth_failed: 'Sender authentication failed',
   email_not_verified: 'The new email address is not confirmed',
   batch_processing: 'The batch is being processed',
   upload_processing: 'The file is being checked',
@@ -121,6 +127,7 @@ const TITLES: Record<string, string> = {
   storage_not_supported: 'The document store is not supported here',
   quarantine_unavailable: 'The quarantine directory cannot be made',
   maintenance: 'A project data reset is running',
+  mail_off: 'The Mail section is off',
   sign_in_paused: 'Sign-ins are paused',
 };
 

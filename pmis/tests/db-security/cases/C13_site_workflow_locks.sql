@@ -199,12 +199,12 @@ SELECT swl_bypass_reason((SELECT id FROM task_instances WHERE site_id = '{{SITE_
 -- Shape
 -- ---------------------------------------------------------------------------------------------------------------------
 -- @case WL-30
--- @title Every function of 0085 is SECURITY DEFINER (but the two guard triggers), search_path ending in pg_temp, owner pmis_definer, PUBLIC revoked; the application role holds the four doors only
+-- @title Every function of 0085 is SECURITY DEFINER (but the two guard triggers), search_path ending in pg_temp, owner sham_definer, PUBLIC revoked; the application role holds the four doors only
 -- @category workflow-locks
 -- @expect output ok
 WITH f AS (
   SELECT p.proname, p.prosecdef, p.proconfig, pg_get_userbyid(p.proowner) AS owner, has_function_privilege('public', p.oid, 'EXECUTE') AS pub,
-         has_function_privilege('pmis_app', p.oid, 'EXECUTE') AS app
+         has_function_privilege('sham_app', p.oid, 'EXECUTE') AS app
   FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
   WHERE n.nspname = 'public' AND (p.proname LIKE 'swl\_%' OR p.proname IN ('site_workflow_locks_set', 'site_data_gaps', 'site_data_gap_count'))
 )
@@ -212,7 +212,7 @@ SELECT CASE
   WHEN (SELECT count(*) FROM f) < 19 THEN 'too few functions'
   WHEN EXISTS (SELECT 1 FROM f WHERE NOT prosecdef AND proname NOT IN ('swl_task_trg', 'swl_sites_guard')) THEN 'not SECURITY DEFINER: ' || (SELECT min(proname) FROM f WHERE NOT prosecdef AND proname NOT IN ('swl_task_trg', 'swl_sites_guard'))
   WHEN EXISTS (SELECT 1 FROM f WHERE proconfig IS NULL OR NOT (proconfig::text ILIKE '%search_path=pg_catalog, public, pg_temp%')) THEN 'search_path: ' || (SELECT min(proname) FROM f WHERE proconfig IS NULL OR NOT (proconfig::text ILIKE '%search_path=pg_catalog, public, pg_temp%'))
-  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'pmis_definer') THEN 'owner: ' || (SELECT min(proname) FROM f WHERE owner <> 'pmis_definer')
+  WHEN EXISTS (SELECT 1 FROM f WHERE owner <> 'sham_definer') THEN 'owner: ' || (SELECT min(proname) FROM f WHERE owner <> 'sham_definer')
   WHEN EXISTS (SELECT 1 FROM f WHERE pub) THEN 'PUBLIC: ' || (SELECT min(proname) FROM f WHERE pub)
   WHEN (SELECT string_agg(proname, ',' ORDER BY proname) FROM f WHERE app) <> 'site_data_gap_count,site_data_gaps,site_workflow_locks_set,swl_can_manage' THEN 'doors: ' || (SELECT string_agg(proname, ',' ORDER BY proname) FROM f WHERE app)
   ELSE 'ok' END;
@@ -223,6 +223,6 @@ SELECT CASE
 -- @category workflow-locks
 -- @expect output 5|false|false
 SELECT (SELECT count(*) FROM pg_trigger WHERE NOT tgisinternal AND tgname IN ('b_swl_sites_guard_ins', 'b_swl_sites_guard_upd', 'swl_task_trg_ins', 'swl_task_trg_upd', 'swl_site_created'))::text || '|'
-    || has_column_privilege('pmis_app', 'sites', 'workflow_locks', 'UPDATE')::text || '|'
-    || has_column_privilege('pmis_app', 'task_instances', 'lock_bypassed', 'UPDATE')::text;
+    || has_column_privilege('sham_app', 'sites', 'workflow_locks', 'UPDATE')::text || '|'
+    || has_column_privilege('sham_app', 'task_instances', 'lock_bypassed', 'UPDATE')::text;
 -- @end

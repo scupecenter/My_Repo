@@ -1,6 +1,6 @@
 # "Recurrence of" relation and carry-over of meeting actions (spec only, item 29)
 
-Status: spec. Not built. Needs Ahmed's DB yes (new columns). Migration numbers from a fresh scan of all open PRs at build time (next free above 1474 today).
+Status: built as a draft PR (migration 6021, contract 0.15.6021). Part 2 runs on the child list `action_items_list` (column `carried_from`), not the old `meeting_actions` table. Waiting for the owner's yes on the new columns and on the EXECUTE grant of `meeting_carry_actions` (not given in the migration). Migration numbers from a fresh scan of all open PRs at build time (next free above 1474 today).
 
 ## 1. "Recurrence of" (schedule drafts)
 - Problem: a draft made by a recurring schedule has no link to the draft made last time, so nobody can see the series.

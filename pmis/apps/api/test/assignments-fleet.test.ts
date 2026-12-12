@@ -190,7 +190,7 @@ describe('the Car Dispatcher', () => {
     // the constraint itself
     await db.query('BEGIN');
     try {
-      await db.query('SET LOCAL ROLE pmis_definer');
+      await db.query('SET LOCAL ROLE sham_definer');
       await expect(db.query(
         `INSERT INTO vehicle_reservations (vehicle_entity_id, booking_entity_id, booking_record_id, period) VALUES ($1, gen_random_uuid(), $2, daterange('2026-11-12', '2026-11-14'))`,
         [veh.entity_id, done.id],
@@ -490,7 +490,7 @@ describe('voiding a vehicle (migration 0119, audit C X4): its future reservation
   async function reservation(vehicleEntity: string, bookingRecord: string, fromAgo: number, toAgo: number): Promise<string> {
     await db.query('BEGIN');
     try {
-      await db.query('SET LOCAL ROLE pmis_definer');
+      await db.query('SET LOCAL ROLE sham_definer');
       const r = await db.query(
         `INSERT INTO vehicle_reservations (vehicle_entity_id, booking_entity_id, booking_record_id, period) VALUES ($1, gen_random_uuid(), $2, daterange(cal_today() - $3::int, cal_today() - $4::int + 1)) RETURNING id`,
         [vehicleEntity, bookingRecord, fromAgo, toAgo]);

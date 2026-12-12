@@ -1,4 +1,4 @@
-# Shared brief for the 5 feature agents (Workspace, repo /home/claude/my_repo, project in pmis/)
+# Shared brief for the 5 feature agents (Workspace, repo /home/agent/my_repo, project in pmis/)
 
 Read narrowly: pmis/owner-answers-2026-11-04.md (binding rules), the code you touch. Do not read whole blueprints.
 Status (checked against main 2026-12-04): historical record (brief, review or proposal for a point in time). It makes no build claim to check; the code is the current truth.
@@ -20,18 +20,14 @@ Rules:
 - Tests: API tests (vitest, existing style), web tests where the area has them. Env:
   export TEST_PG_ADMIN_URL=postgresql://postgres:ci-only-postgres-test-value@127.0.0.1:5432/postgres
   export TEST_PG_APP_PASSWORD=ci-only-pmis-app-test-value
-  Postgres 16 runs; node_modules exist in /home/claude/my_repo/pmis/apps/{api,web}. In your worktree run `npm ci` (or symlink node_modules) in apps you touch. Run only relevant test files plus typecheck and lint. Postgres is shared with sibling agents: check how test helpers name databases and avoid collisions.
+  Postgres 16 runs; node_modules exist in /home/agent/my_repo/pmis/apps/{api,web}. In your worktree run `npm ci` (or symlink node_modules) in apps you touch. Run only relevant test files plus typecheck and lint. Postgres is shared with sibling agents: check how test helpers name databases and avoid collisions.
 - CHANGELOG: one entry `## 2026-11-12 (<YOUR ENTRY NUMBER>): ...` at the top of pmis/CHANGELOG.md, in Arabic, headings قرارات / إضافة / تعديل / أمان / مفتوح.
 - Never use the characters U+2014 or U+2015 anywhere. Use commas, colons, parentheses or a hyphen.
 - Synthetic data only, no secrets.
-- Git: branch claude/<your-topic>. Before pushing: `git fetch origin main` then rebase on origin/main. Commit message ends with:
-  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
-  Claude-Session: https://claude.ai/code/session_019NAoB1sDizLTTwpw28UM6f
-  Push: `git push -u origin claude/<your-topic>`.
-- PR via REST (GraphQL blocked): `gh api repos/scupecenter/My_Repo/pulls -f title=... -f head=claude/<topic> -f base=main -f body=...`. Body sections: What changed / Security / How it was tested / Open. Body ends with:
-  🤖 Generated with [Claude Code](https://claude.com/claude-code)
+- Git: branch agent/<your-topic>. Before pushing: `git fetch origin main` then rebase on origin/main. Commit message ends with:
+  Push: `git push -u origin agent/<your-topic>`.
+- PR via REST (GraphQL blocked): `gh api repos/scupecenter/My_Repo/pulls -f title=... -f head=agent/<topic> -f base=main -f body=...`. Body sections: What changed / Security / How it was tested / Open. Body ends with:
 
-  https://claude.ai/code/session_019NAoB1sDizLTTwpw28UM6f
   Then a PR comment (gh api repos/scupecenter/My_Repo/issues/<n>/comments -f body=...) pointing the reviewer to parts needing careful human review (permissions, migrations, step-up, grants).
 - Final report: max 200 words: PR URL, what was built (API/DB/UI), tests and results, anything not done. No code dumps.
 

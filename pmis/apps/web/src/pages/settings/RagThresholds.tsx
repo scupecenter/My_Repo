@@ -15,10 +15,10 @@ interface Row {
 type Draft = Record<string, Row>;
 
 /** The group order of the catalogue groups on the screen. */
-const GROUPS = ["kpi", "progress", "contractor", "risk", "site", "milestone", "warehouse"] as const;
+const GROUPS = ["kpi", "progress", "contractors", "risk", "site", "milestone", "warehouse"] as const;
 
 /**
- * Settings > RAG thresholds (contract 0.15.2860, ENG-19): the one home of every red/amber/green threshold of the app, grouped by
+ * Settings > RAG thresholds (contract 0.15.4918, ENG-19): the one home of every red/amber/green threshold of the app, grouped by
  * where the colour shows. A context colours only after it is turned on and saved, so nothing changes on deploy; the suggested
  * numbers are shown for each row and are not stored until saved. The order check follows the direction of the context (higher is
  * better wants the green edge above the amber one; lower is better the other way round). Own save, reason and audit row.

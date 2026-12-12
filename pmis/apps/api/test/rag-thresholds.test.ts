@@ -7,7 +7,7 @@ import { team, type Team } from "./reg-helpers";
 import { plainAdmin } from "./wf-helpers";
 
 /**
- * ENG-19 (contract 0.15.2860, migration 2860): the one home of every red/amber/green threshold. Any signed-in user reads the
+ * ENG-19 (contract 0.15.4918, migration 4918): the one home of every red/amber/green threshold. Any signed-in user reads the
  * catalogue (off by default, the agreed numbers as suggestions); the write needs admin.settings edit for all regions, a reason
  * and If-Match, and is audited as rag_thresholds_update. The engine rag_colour is checked directly in the database.
  * The suite restores every context it touches, so the shared test database keeps the all-off defaults.
@@ -27,15 +27,15 @@ afterAll(async () => {
 const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[] =>
   (body.errors ?? []).map((e) => `${e.path}:${e.code}`).sort();
 
-describe("RAG thresholds (contract 0.15.2860)", () => {
+describe("RAG thresholds (contract 0.15.4918)", () => {
   it("reads the catalogue (all off, agreed defaults), writes admin-only with If-Match, validates, versions and audits", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    const g: Team = await team(app, db, "rag-team", "RAG team", 7);
 
     const cur = await admin.api.call("get", "/settings/rag-thresholds");
     expect(cur.status).toBe(200);
-    expect(cur.body.items.length).toBe(30);
-    // 2860 carries the previously enabled contractor performance thresholds over unchanged (nothing resets on deploy):
+    expect(cur.body.items.length).toBe(28);
+    // 4918 carries the previously enabled contractor performance thresholds over unchanged (nothing resets on deploy):
     // the four contractor_* items stay enabled, every new context starts off.
     const carried = new Set(["contractor_snag_return_pct", "contractor_quality_fail_pct", "contractor_snag_overdue_pct", "contractor_contract_expiry_days", "health_score"]);
     for (const it of cur.body.items as { code: string; enabled: boolean }[]) {
@@ -207,6 +207,6 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
     expect(rows[0]).toEqual({ missing: "none", g: "green", a: "amber", r: "red", hg: "green", ha: "amber", hr: "red" });
     // the catalogue lists the contexts the consumers read, in both languages
     const cat = await q(db, `SELECT jsonb_array_length(rag_catalogue()) AS n`);
-    expect(Number(cat[0]!.n)).toBe(26);
+    expect(Number(cat[0]!.n)).toBe(28);
   });
 });

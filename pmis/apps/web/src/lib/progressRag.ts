@@ -3,7 +3,7 @@
  * Higher is better for all three. A figure has a colour only when an admin turned it on and saved it in Settings (`enabled`); otherwise null,
  * which keeps the figure exactly as it was before the setting existed.
  *
- * ENG-19 (contract 0.15.2860): the computation moved into the shared engine in ./rag (the same one the SQL rag_colour runs); this module keeps the
+ * ENG-19 (contract 0.15.4918): the computation moved into the shared engine in ./rag (the same one the SQL rag_colour runs); this module keeps the
  * 0.15.432 names (ragTone, RAG_CLASS, RagItem, RagCode) working for its existing callers, including the delay-risk panel.
  */
 import { rag, RAG_TONE } from "./rag";

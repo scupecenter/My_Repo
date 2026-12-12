@@ -200,7 +200,7 @@ export async function notifyByMail(mail: MailPort, syslog: SyslogService, to: (s
 
 /**
  * The self-service "My profile" page (contract 0.9.2, migration 0044). Every write goes through an idm_* / auth_totp_self_* function
- * (SECURITY DEFINER, owner pmis_identity_owner) that re-checks who acts; the API checks first so the answers are precise.
+ * (SECURITY DEFINER, owner sham_identity_owner) that re-checks who acts; the API checks first so the answers are precise.
  */
 @Injectable()
 export class ProfileService {
@@ -319,7 +319,7 @@ export class ProfileService {
 
   /** POST /me/password: the local password change (same rules as POST /auth/local/password), for a full session. */
   async changePassword(auth: AuthContext, raw: unknown): Promise<SessionBody> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365. Change your password there.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in. Change your password there.');
     return this.auth.changePassword(auth, raw);
   }
 
@@ -333,7 +333,7 @@ export class ProfileService {
    * 0058 (Q158): a one-time code is mailed to the new address (the user enters it on the profile), and the old address is told.
    */
   async requestEmailChange(auth: AuthContext, raw: unknown): Promise<EmailChangeDto> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365. Ask an administrator to change your email.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in. Ask an administrator to change your email.');
     const body = parse(emailRequestSchema, raw);
     const wait = await this.limiter.hit(`emailchange:${auth.user.id}`, EMAIL_CHANGE_LIMIT);
     if (wait) throw problems.rateLimited(wait);
@@ -410,7 +410,7 @@ export class ProfileService {
 
   /** POST /me/phone-change: the new phone (E.164) or null (remove it), with the password re-entered. An admin decides it. */
   async requestPhoneChange(auth: AuthContext, raw: unknown): Promise<PhoneChangeDto> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365. Ask an administrator to change your phone.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in. Ask an administrator to change your phone.');
     const body = parse(phoneRequestSchema, raw);
     const wait = await this.limiter.hit(`phonechange:${auth.user.id}`, PHONE_CHANGE_LIMIT);
     if (wait) throw problems.rateLimited(wait);
@@ -438,7 +438,7 @@ export class ProfileService {
 
   /** POST /me/two-factor/enrol/start: off now, local session, fresh step-up. No admin enrolment code: the live session is the proof. */
   async enrolStart(auth: AuthContext): Promise<Record<string, unknown>> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365, where two-factor is managed.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in, where two-factor is managed.');
     const tf = await this.twoFactor.state(auth.user.id);
     if (tf.required) throw new ProblemException(409, 'invalid_transition', { detail: 'Two-factor is already on for your account.' });
     await this.stepUp.require(auth);
@@ -451,7 +451,7 @@ export class ProfileService {
 
   /** POST /me/two-factor/enrol/confirm: the first code. Two-factor goes on (not enforced), recovery codes once, other sessions end. */
   async enrolConfirm(auth: AuthContext, raw: unknown): Promise<{ recovery_codes: string[]; two_factor: TwoFactorSelfDto; other_sessions_ended: number }> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365, where two-factor is managed.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in, where two-factor is managed.');
     const { code } = parse(confirmSchema, raw);
     const wait = await this.limiter.hit(`2fa:self:${auth.user.id}`, SELF_TWO_FACTOR_LIMIT);
     if (wait) throw problems.rateLimited(wait);
@@ -472,7 +472,7 @@ export class ProfileService {
    * before anything is counted. A wrong password or code counts toward the lock and is committed.
    */
   async disable(auth: AuthContext, raw: unknown): Promise<TwoFactorSelfDto> {
-    this.needLocal(auth, 'Your account signs in with Microsoft 365, where two-factor is managed.');
+    this.needLocal(auth, 'Your account signs in through the company sign-in, where two-factor is managed.');
     const body = parse(disableSchema, raw);
     const tf = await this.twoFactor.state(auth.user.id);
     if (!tf.required || !tf.enrolled) throw new ProblemException(409, 'invalid_transition', { detail: 'Two-factor is not on for your account.' });

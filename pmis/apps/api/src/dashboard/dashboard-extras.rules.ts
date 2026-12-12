@@ -2,7 +2,7 @@
  * Pure rules of GET /dashboard/extras (contract 0.15.16; F13 of the features build plan, owner decisions 2026-11-15).
  * No database access here, so the bands, the matrix, the decision tags and the gap totals are unit tested on their own.
  *
- * ENG-19 (contract 0.15.2860): the band edges and the KPI colour live in the shared engine (apps/api/src/common/rag.ts, the
+ * ENG-19 (contract 0.15.4918): the band edges and the KPI colour live in the shared engine (apps/api/src/common/rag.ts, the
  * twin of the SQL rag_colour); the risk bands take the risk_matrix context of the shared thresholds store, the historic
  * edges as the catalogue default.
  */
@@ -144,7 +144,7 @@ export function aggregateGaps(reports: SiteGapReport[]): {
   };
 }
 
-/** F20: the colour of a KPI against its thresholds — since ENG-19 (0.15.2860) a delegate of the shared engine (common/rag.ts), same answers. No value gives `none`. */
+/** F20: the colour of a KPI against its thresholds — since ENG-19 (0.15.4918) a delegate of the shared engine (common/rag.ts), same answers. No value gives `none`. */
 export type KpiColour = "green" | "amber" | "red" | "none";
 export function kpiColour(
   value: number | null,

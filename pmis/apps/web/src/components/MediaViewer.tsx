@@ -6,8 +6,10 @@ import { Link } from 'react-router-dom';
 import { downloadFile } from '@/api/client';
 import { mediaLinkTo, useMediaOriginal, useMediaThumb, type MediaItem, type MediaSite } from '@/api/media';
 import { MediaGeoMap } from './MediaGeoMap';
+import { MediaProofing } from './MediaProofing';
 import { PanoramaView } from './PanoramaView';
 import { Tip } from './Tip';
+import { LoadingSkeleton } from './States';
 
 /** Distance as people read it: metres under a kilometre, else kilometres with one decimal. */
 export const fmtDistance = (m: number): string => (m < 1000 ? `${m} m` : `${(m / 1000).toFixed(m < 10000 ? 1 : 0)} km`);
@@ -49,7 +51,7 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
               {video ? <video src={it.download_url} controls className="h-full w-full" data-testid="viewer-video" />
                 : pano && src ? <PanoramaView src={src} label={typeName} />
                   : src ? <img src={src} alt={typeName} className="max-h-full max-w-full object-contain" data-testid="viewer-image" />
-                    : <p className="text-sm text-mute" data-testid="viewer-loading">{original.isError ? t('media.viewer_failed') : t('common.loading')}</p>}
+                    : original.isError ? <p className="text-sm text-mute" data-testid="viewer-loading">{t('media.viewer_failed')}</p> : <div className="w-full p-4"><LoadingSkeleton rows={2} testid="viewer-loading" /></div>}
             </div>
             <div className="space-y-3 text-sm">
               <dl className="space-y-1" data-testid="viewer-facts">
@@ -76,6 +78,7 @@ export function MediaViewer({ it, ar, onClose }: { it: MediaItem; ar: boolean; o
               </div>
             </div>
           </div>
+          {!video && <MediaProofing kind={it.kind} mediaId={it.id} imageSrc={it.mime_type.startsWith('image/') && !pano ? src : null} isPdf={it.mime_type === 'application/pdf'} />}
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>

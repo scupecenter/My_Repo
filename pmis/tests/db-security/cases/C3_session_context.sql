@@ -1,7 +1,7 @@
 -- The verified session context (migration 0069, P1-DB-03, ADR 0003 section 6).
 --
 -- The application role could set app.user_id, app.region_ids, app.stepup and the other session settings itself, so any SQL it ran could name another user,
--- widen its regions or claim a step-up. The database now trusts only a context started by app_begin(ctx, sig), signed with a secret key that pmis_app does
+-- widen its regions or claim a step-up. The database now trusts only a context started by app_begin(ctx, sig), signed with a secret key that sham_app does
 -- not hold. These cases attack that: forged settings, a forged copy of the verified context, a replayed signature, an expired one, a wrong key, an inactive user.
 --
 -- A case with @actor runs in a legitimate verified context (the runner signs it with the test key, like the API). A case with "@actor none" signs by hand:
@@ -311,7 +311,7 @@ SELECT :'past' || '|' || app_ctx_stepup()::text;
 -- @category session-context
 -- @actor ALICE
 -- @expect error 42501 permission denied
-SELECT count(*) FROM pmis_context_keys;
+SELECT count(*) FROM sham_context_keys;
 -- @end
 
 -- @case CX-61

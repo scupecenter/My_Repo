@@ -5,6 +5,9 @@ import { ApiError } from '@/api/client';
 import { FACTORS, useCompanyScore, useCompanyScoreSettings, useSetCompanyScoreAdjustment, type CompanyScore } from '@/api/companyScore';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
+import { useRagThresholds } from '@/api/ragThresholds';
+import { ragContext } from '@/lib/rag';
+import { scoreTone } from '@/lib/companyScoreGroups';
 
 const tone = (v: number | null) => (v === null ? 'bg-card2 text-mute' : v >= 75 ? 'bg-card2' : 'bg-lateBg text-lateInk');
 
@@ -13,6 +16,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const settings = useCompanyScoreSettings();
+  const rankingCtx = ragContext(useRagThresholds().data?.items, 'contractor_ranking');
   const set = useSetCompanyScoreAdjustment();
   const [open, setOpen] = useState(false);
   const [points, setPoints] = useState('0');
@@ -23,7 +27,7 @@ export function CompanyScoreBody({ s, bound }: { s: CompanyScore; bound?: number
   return (
     <div className="space-y-3" data-testid={`score-${s.name}`}>
       <div className="flex flex-wrap items-center gap-2">
-        <span className={`chip text-lg font-bold ${tone(s.total)}`} data-testid="score-total" data-total={s.total ?? ''}>{s.total === null ? t('companyScore.no_data') : `${s.total} / 100`}</span>
+        <span className={`chip text-lg font-bold ${scoreTone(s.total, rankingCtx)}`} data-testid="score-total" data-total={s.total ?? ''}>{s.total === null ? t('companyScore.no_data') : `${s.total} / 100`}</span>
         {s.manual && s.adjustment && <span className="chip bg-card2" data-testid="score-manual">{t('companyScore.manual_badge', { points: s.adjustment.points > 0 ? `+${s.adjustment.points}` : s.adjustment.points })}</span>}
         {s.adjustment && <span className="text-sm text-mute">{s.adjustment.reason}</span>}
         {settings.data?.can_edit && <button className="btn ms-auto" data-testid="score-adjust" onClick={() => setOpen(true)}>{t('companyScore.adjust')}</button>}

@@ -5,6 +5,8 @@ import { FACTORS, useCompanyScoreRanking, type CompanyScore } from '@/api/compan
 import { useContractorPerformance } from '@/api/settings';
 import { CompanyScoreBody } from '@/components/CompanyScoreCard';
 import { bestFirst, scoreTone, typeSummary } from '@/lib/companyScoreGroups';
+import { useRagThresholds } from '@/api/ragThresholds';
+import { ragContext } from '@/lib/rag';
 import { MonthRanking } from '@/components/ScoreHistory';
 
 const VIEW_KEY = 'sham.companyScoreView';
@@ -18,6 +20,7 @@ export function CompanyScoreRanking() {
   const { t } = useTranslation();
   const q = useCompanyScoreRanking();
   const perf = useContractorPerformance();
+  const rankingCtx = ragContext(useRagThresholds().data?.items, 'contractor_ranking');
   const [open, setOpen] = useState<string | null>(null);
   const [type, setType] = useState('');
   const [view, setView] = useState<'table' | 'cards'>(() => (localStorage.getItem(VIEW_KEY) === 'cards' ? 'cards' : 'table'));
@@ -30,7 +33,7 @@ export function CompanyScoreRanking() {
   const pick = (v: 'table' | 'cards') => { localStorage.setItem(VIEW_KEY, v); setView(v); };
   const total = (s: CompanyScore) => (
     <>
-      <span className={`chip ${scoreTone(s.total)}`} data-total={s.total ?? ''}>{s.total === null ? t('companyScore.no_data') : s.total}</span>
+      <span className={`chip ${scoreTone(s.total, rankingCtx)}`} data-total={s.total ?? ''}>{s.total === null ? t('companyScore.no_data') : s.total}</span>
       {s.manual && <span className="chip ms-1 bg-card2" title={s.adjustment?.reason}>{t('companyScore.manual')}</span>}
     </>
   );

@@ -15,7 +15,7 @@ interface RagJson {
 }
 
 /**
- * ENG-19 (contract 0.15.2860): Settings > RAG thresholds, the one home of every red/amber/green threshold (setting rag.thresholds).
+ * ENG-19 (contract 0.15.4918): Settings > RAG thresholds, the one home of every red/amber/green threshold (setting rag.thresholds).
  * The read is the full catalogue with the stored or suggested numbers (any signed-in user: the numbers only colour figures the
  * reader already sees, like the contractor thresholds of 0180); consumers that colour server-side read rag_contexts_resolved()
  * directly. The write is admin_save_rag_thresholds (admin.settings edit for all regions, reason, If-Match, audited as
