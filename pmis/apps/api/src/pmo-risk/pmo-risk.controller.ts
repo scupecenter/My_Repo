@@ -12,13 +12,8 @@ import { z } from "zod";
 import { Auth } from "../auth/decorators";
 import type { AuthContext } from "../auth/auth.types";
 import { PmoRiskService } from "./pmo-risk.service";
-import {
-  clampTopRisks,
-  clampTrendWeeks,
-  PMO_RISK_SETTINGS_DEFAULTS,
-  RESPONSE_STATUSES,
-  RESPONSE_STRATEGIES,
-} from "./pmo-risk.rules";
+import { parse } from "../common/zod";
+import { RESPONSE_STATUSES, RESPONSE_STRATEGIES } from "./pmo-risk.rules";
 
 // PMO-05 (0.15.9905): cross-project risk response, aggregation and
 // exposure trend. Contract 0.15.9905, migration 9794.
@@ -43,13 +38,13 @@ const uuid = z.string().uuid();
 const aggregationQuery = z.object({
   portfolio_id: uuid.optional(),
   site_id: uuid.optional(),
-  top: z.coerce.number().int().optional(),
+  top: z.coerce.number().int().min(1).max(25).optional(),
 });
 
 const trendQuery = z.object({
   portfolio_id: uuid.optional(),
   site_id: uuid.optional(),
-  weeks: z.coerce.number().int().optional(),
+  weeks: z.coerce.number().int().min(4).max(52).optional(),
 });
 
 const responseCreateBody = z.object({
@@ -82,9 +77,9 @@ const snapshotBody = z.object({
 const settingsSaveBody = z.object({
   settings: z
     .object({
-      trend_weeks: z.number().int().optional(),
-      snapshot_weekday: z.number().int().optional(),
-      top_risks: z.number().int().optional(),
+      trend_weeks: z.number().int().min(4).max(52).optional(),
+      snapshot_weekday: z.number().int().min(0).max(6).optional(),
+      top_risks: z.number().int().min(1).max(25).optional(),
       include_closed: z.boolean().optional(),
     })
     .strict(),
@@ -97,23 +92,23 @@ export class PmoRiskController {
 
   @Get("aggregation")
   async aggregation(@Auth() auth: AuthContext, @Query() raw: unknown) {
-    const q = aggregationQuery.parse(raw);
+    const q = parse(aggregationQuery, raw);
     return this.service.aggregation(
       auth,
       q.portfolio_id ?? null,
       q.site_id ?? null,
-      clampTopRisks(q.top ?? PMO_RISK_SETTINGS_DEFAULTS.top_risks),
+      q.top ?? null, // null: the stored pmo.risk top_risks setting decides
     );
   }
 
   @Get("exposure-trend")
   async exposureTrend(@Auth() auth: AuthContext, @Query() raw: unknown) {
-    const q = trendQuery.parse(raw);
+    const q = parse(trendQuery, raw);
     return this.service.exposureTrend(
       auth,
       q.portfolio_id ?? null,
       q.site_id ?? null,
-      clampTrendWeeks(q.weeks ?? PMO_RISK_SETTINGS_DEFAULTS.trend_weeks),
+      q.weeks ?? null, // null: the stored pmo.risk trend_weeks setting decides
     );
   }
 
@@ -124,13 +119,13 @@ export class PmoRiskController {
 
   @Put("settings")
   async saveSettings(@Auth() auth: AuthContext, @Body() raw: unknown) {
-    const b = settingsSaveBody.parse(raw);
+    const b = parse(settingsSaveBody, raw);
     return this.service.saveSettings(auth, b);
   }
 
   @Get(":riskId/responses")
   async responses(@Auth() auth: AuthContext, @Param("riskId") riskId: string) {
-    return this.service.responses(auth, uuid.parse(riskId));
+    return this.service.responses(auth, parse(uuid, riskId));
   }
 
   @Post(":riskId/responses")
@@ -139,13 +134,13 @@ export class PmoRiskController {
     @Param("riskId") riskId: string,
     @Body() raw: unknown,
   ) {
-    const b = responseCreateBody.parse(raw);
-    return this.service.createResponse(auth, uuid.parse(riskId), b);
+    const b = parse(responseCreateBody, raw);
+    return this.service.createResponse(auth, parse(uuid, riskId), b);
   }
 
   @Post("exposure-snapshots")
   async captureSnapshot(@Auth() auth: AuthContext, @Body() raw: unknown) {
-    const b = snapshotBody.parse(raw);
+    const b = parse(snapshotBody, raw);
     return this.service.captureSnapshot(auth, b);
   }
 }
@@ -162,7 +157,7 @@ export class PmoRiskResponseController {
     @Param("responseId") responseId: string,
     @Body() raw: unknown,
   ) {
-    const b = responsePatchBody.parse(raw);
-    return this.service.updateResponse(auth, uuid.parse(responseId), b);
+    const b = parse(responsePatchBody, raw);
+    return this.service.updateResponse(auth, parse(uuid, responseId), b);
   }
 }

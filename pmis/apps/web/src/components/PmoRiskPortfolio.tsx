@@ -90,6 +90,17 @@ export function PmoRiskPortfolio({ aggregation, trend, onOpenRisk }: Props) {
         </ul>
       </section>
 
+      {aggregation.responses ? (
+        <section aria-label={t("pmoRisk.responses")}>
+          <p data-testid="pmo-risk-responses-open">
+            {t("pmoRisk.responses")}: {aggregation.responses.open_total}
+          </p>
+          <p data-testid="pmo-risk-responses-overdue">
+            {t("pmoRisk.overdue")}: {aggregation.responses.overdue_total}
+          </p>
+        </section>
+      ) : null}
+
       <section aria-label={t("pmoRisk.exposure_trend")}>
         <ul>
           {trend.map((item) => (

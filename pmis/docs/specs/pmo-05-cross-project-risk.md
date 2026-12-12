@@ -102,7 +102,7 @@ Projects are sites in this system: there is no projects table on main
   `GET /pmo/risks/aggregation`, `GET /pmo/risks/exposure-trend`
   (weeks 4-52, default 12), `GET /pmo/risks/{risk_id}/responses`,
   `POST /pmo/risks/{risk_id}/responses` (201),
-  `PATCH /pmo/risks/responses/{response_id}` (row_version in body),
+  `PATCH /pmo/risk-responses/{response_id}` (row_version in body),
   `POST /pmo/risks/exposure-snapshots` (201),
   `GET /pmo/risks/settings`, `PUT /pmo/risks/settings` (reason 3-1000
   chars, audited). Reads need the caller's `risks.view` regions;

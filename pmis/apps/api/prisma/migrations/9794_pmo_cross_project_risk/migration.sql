@@ -220,7 +220,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_risk_exposure_now(p_portfolio_id uuid, p_site_id uuid, p_scope integer[], p_top integer DEFAULT 10)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE member_ids uuid[] := public.pmo_portfolio_site_ids(p_portfolio_id);
-        topn integer := least(greatest(coalesce(p_top, 10), 1), 25);
+        topn integer := least(greatest(coalesce(p_top, (public.pmo_risk_settings() ->> 'top_risks')::int, 10), 1), 25);
         inc_closed boolean := coalesce((public.pmo_risk_settings() ->> 'include_closed')::boolean, false);
         out_ jsonb;
 BEGIN
@@ -259,7 +259,7 @@ END $$;
 CREATE OR REPLACE FUNCTION public.pmo_risk_aggregation(p_portfolio_id uuid, p_site_id uuid, p_scope integer[], p_top integer DEFAULT 10)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE member_ids uuid[] := public.pmo_portfolio_site_ids(p_portfolio_id);
-        topn integer := least(greatest(coalesce(p_top, 10), 1), 25);
+        topn integer := least(greatest(coalesce(p_top, (public.pmo_risk_settings() ->> 'top_risks')::int, 10), 1), 25);
         inc_closed boolean := coalesce((public.pmo_risk_settings() ->> 'include_closed')::boolean, false);
         now_ jsonb := public.pmo_risk_exposure_now(p_portfolio_id, p_site_id, p_scope, p_top);
         today date := public.cal_today();
@@ -331,7 +331,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.pmo_risk_exposure_trend(p_portfolio_id uuid, p_site_id uuid, p_scope integer[], p_weeks integer)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE n integer := least(greatest(coalesce(p_weeks, 12), 4), 52);
+DECLARE n integer := least(greatest(coalesce(p_weeks, (public.pmo_risk_settings() ->> 'trend_weeks')::int, 12), 4), 52);
         today date := public.cal_today();
         first_w date := date_trunc('week', today::timestamp)::date - 7 * (n - 1);
         live jsonb := public.pmo_risk_exposure_now(p_portfolio_id, p_site_id, p_scope, 10);
@@ -493,7 +493,7 @@ BEGIN
       public.reg_err_item('/site_id', 'not_found', 'No site with this id.'))));
   END IF;
   IF p_scope = 'site' THEN sid := p_site_id; END IF;
-  live := public.pmo_risk_exposure_now(pid, sid, p_regions, 10);
+  live := public.pmo_risk_exposure_now(pid, sid, p_regions, NULL);
   bands := live -> 'by_band';
   INSERT INTO public.pmo_risk_exposure_snapshots
     (snapshot_date, scope, site_id, portfolio_id, risk_total, open_total, total_exposure,
@@ -512,6 +512,9 @@ BEGIN
     'portfolio_id', portfolio_id, 'risk_total', risk_total, 'open_total', open_total, 'total_exposure', total_exposure,
     'critical', critical_total, 'high', high_total, 'medium', medium_total, 'low', low_total,
     'top_risks', top_risks, 'captured_at', captured_at) INTO out_;
+  PERFORM public.log_audit_write('pmo_risk_exposure_captured', 'pmo_risk_exposure_snapshot', out_ ->> 'id', NULL,
+    jsonb_build_object('scope', p_scope, 'site_id', sid, 'portfolio_id', pid,
+      'open_total', (out_ ->> 'open_total')::int, 'total_exposure', (out_ ->> 'total_exposure')::int), NULL);
   RETURN out_;
 END $$;
 

@@ -3,10 +3,13 @@
 // region-scoped tests. The register setup (matrix cells, risk records) is
 // copied from risk-create-issues.test.ts.
 //
-// Expectations (the three risks below):
-//   open_total 3, exposure 29 = 25 (5x5) + 4 (2x2), bands critical 1, low 1,
-//   unrated 1 (no probability/impact), unassigned 1 (no site), one Closed
-//   risk excluded from the exposure by default.
+// Expectations (the three risks below), read through the unique sites this
+// suite creates: suites run in parallel on one database and the Risks
+// register is global, so portfolio-wide totals also count other suites'
+// risks and are asserted as lower bounds only. Site-scoped readings are
+// exact: site A open_total 2, exposure 29 = 25 (5x5) + 4 (2x2), bands
+// critical 1, low 1; site B open_total 1, exposure 4; the unrated risk has
+// no site (unassigned), and the Closed risk is excluded by default.
 //
 // The aggregation only counts current risks (pmo_risk_visible: is_current
 // and state <> 'voided'), so every risk is approved after creation — the
@@ -40,11 +43,11 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 // only an approved (current) risk is visible to the aggregation: the approval
 // chain is covered by the register tests, here the row is put in its approved state
-const approved = async (entityId: string) => {
+const approved = async (recordId: string) => {
   await db.query(`SET session_replication_role = replica`);
   await db.query(
-    `UPDATE register_records SET is_current = true, state = 'approved', approved_at = now() WHERE entity_id = $1 AND register_key = 'risks'`,
-    [entityId],
+    `UPDATE register_records SET is_current = true, state = 'approved', approved_at = now() WHERE id = $1`,
+    [recordId],
   );
   await db.query(`SET session_replication_role = origin`);
 };
@@ -54,7 +57,7 @@ async function createRiskRecord(fields: Record<string, unknown>) {
   expect(res.status, JSON.stringify(res.body)).toBe(201);
   expect(UUID.test(res.body.entity_id)).toBe(true);
   const entityId = res.body.entity_id as string;
-  await approved(entityId);
+  await approved(res.body.id as string);
   return entityId;
 }
 
@@ -126,7 +129,7 @@ afterAll(async () => {
     `DELETE FROM public.pmo_risk_responses WHERE risk_entity_id IN ($1, $2, $3, $4)`,
     [riskHigh, riskLow, riskUnrated, riskClosed],
   );
-  await db.query(`DELETE FROM public.pmo_risk_exposure_snapshots WHERE snapshot_date = CURRENT_DATE`);
+  await db.query(`DELETE FROM public.pmo_risk_exposure_snapshots WHERE site_id IN ($1, $2)`, [siteA.id, siteB.id]);
   await db.query(
     `DELETE FROM public.register_records WHERE entity_id IN ($1, $2, $3, $4)`,
     [riskHigh, riskLow, riskUnrated, riskClosed],
@@ -138,19 +141,17 @@ afterAll(async () => {
 
 describe('GET /pmo/risks/aggregation', () => {
   it('rolls the risks up: totals, bands, unassigned, per-site rows, top risks', async () => {
-    const res = await a.api.call('get', '/pmo/risks/aggregation');
+    // Portfolio-wide: other suites share this database and the register is
+    // global, so these totals are lower bounds, never exact counts.
+    const res = await a.api.call('get', '/pmo/risks/aggregation?top=25');
     expect(res.status).toBe(200);
     expect(res.body.available).toBe(true);
-    expect(res.body.portfolio.open_total).toBe(3);
-    expect(res.body.portfolio.total_exposure).toBe(29);
-    expect(res.body.portfolio.unassigned_total).toBe(1);
-    expect(res.body.portfolio.by_band).toEqual({
-      low: 1,
-      medium: 0,
-      high: 0,
-      critical: 1,
-      unrated: 1,
-    });
+    expect(res.body.portfolio.open_total).toBeGreaterThanOrEqual(3);
+    expect(res.body.portfolio.total_exposure).toBeGreaterThanOrEqual(29);
+    expect(res.body.portfolio.unassigned_total).toBeGreaterThanOrEqual(1);
+    expect(res.body.portfolio.by_band.critical).toBeGreaterThanOrEqual(1);
+    expect(res.body.portfolio.by_band.low).toBeGreaterThanOrEqual(1);
+    expect(res.body.portfolio.by_band.unrated).toBeGreaterThanOrEqual(1);
     expect(res.body.pmo_type).toBe('controlling');
     const siteACode = res.body.sites.find((s: any) => s.site_code === siteA.code);
     expect(siteACode.open_total).toBe(2);
@@ -158,10 +159,23 @@ describe('GET /pmo/risks/aggregation', () => {
     const siteBCode = res.body.sites.find((s: any) => s.site_code === siteB.code);
     expect(siteBCode.open_total).toBe(1);
     expect(siteBCode.total_exposure).toBe(4);
-    expect(res.body.top_risks[0].risk_id).toBe('PMO-RISK-HIGH');
-    expect(res.body.top_risks[0].score).toBe(25);
-    expect(res.body.top_risks[0].band).toBe('critical');
-    expect(UUID.test(res.body.top_risks[0].record_id)).toBe(true);
+
+    // Site-scoped: exact, because the sites are unique to this suite.
+    const scoped = await a.api.call('get', `/pmo/risks/aggregation?site_id=${siteA.id}`);
+    expect(scoped.status).toBe(200);
+    expect(scoped.body.portfolio.open_total).toBe(2);
+    expect(scoped.body.portfolio.total_exposure).toBe(29);
+    expect(scoped.body.portfolio.by_band).toEqual({
+      low: 1,
+      medium: 0,
+      high: 0,
+      critical: 1,
+      unrated: 0,
+    });
+    expect(scoped.body.top_risks[0].risk_id).toBe('PMO-RISK-HIGH');
+    expect(scoped.body.top_risks[0].score).toBe(25);
+    expect(scoped.body.top_risks[0].band).toBe('critical');
+    expect(UUID.test(scoped.body.top_risks[0].record_id)).toBe(true);
   });
 
   it('narrows by site', async () => {
@@ -207,6 +221,10 @@ describe('responses', () => {
     expect(list.body.items[0].overdue).toBe(true);
     expect(list.body.items[0].site_code).toBe(siteA.code);
     expect(list.body.items[0].row_version).toBe(1);
+
+    const agg = await a.api.call('get', `/pmo/risks/aggregation?site_id=${siteA.id}`);
+    expect(agg.body.responses.open_total).toBe(1);
+    expect(agg.body.responses.overdue_total).toBe(1);
   });
 
   it('updates the status, sets completed_at on done, refuses a stale row_version', async () => {
@@ -231,16 +249,23 @@ describe('responses', () => {
 
 describe('snapshots and trend', () => {
   it('captures today twice and refreshes the same row; the trend has 12 Monday rows', async () => {
-    const first = await a.api.call('post', '/pmo/risks/exposure-snapshots', { scope: 'portfolio' });
+    // Site-scoped capture: exact numbers (portfolio capture would also count
+    // other suites' global risks on the shared test database).
+    const first = await a.api.call('post', '/pmo/risks/exposure-snapshots', { scope: 'site', site_id: siteA.id });
     expect(first.status).toBe(201);
     expect(first.body.total_exposure).toBe(29);
-    expect(first.body.open_total).toBe(3);
+    expect(first.body.open_total).toBe(2);
 
-    const second = await a.api.call('post', '/pmo/risks/exposure-snapshots', { scope: 'portfolio' });
+    const second = await a.api.call('post', '/pmo/risks/exposure-snapshots', { scope: 'site', site_id: siteA.id });
     expect(second.status).toBe(201);
     expect(second.body.id).toBe(first.body.id);
 
-    const trend = await a.api.call('get', '/pmo/risks/exposure-trend');
+    const portfolio = await a.api.call('post', '/pmo/risks/exposure-snapshots', { scope: 'portfolio' });
+    expect(portfolio.status).toBe(201);
+    expect(portfolio.body.total_exposure).toBeGreaterThanOrEqual(29);
+    expect(portfolio.body.open_total).toBeGreaterThanOrEqual(3);
+
+    const trend = await a.api.call('get', `/pmo/risks/exposure-trend?site_id=${siteA.id}`);
     expect(trend.status).toBe(200);
     expect(trend.body.weeks).toBe(12);
     expect(trend.body.items).toHaveLength(12);
@@ -251,7 +276,7 @@ describe('snapshots and trend', () => {
     expect(current.exposure).toBe(29);
     expect(trend.body.live.total_exposure).toBe(29);
 
-    const four = await a.api.call('get', '/pmo/risks/exposure-trend?weeks=4');
+    const four = await a.api.call('get', `/pmo/risks/exposure-trend?site_id=${siteA.id}&weeks=4`);
     expect(four.body.items).toHaveLength(4);
 
     const bad = await a.api.call('get', '/pmo/risks/exposure-trend?weeks=3');
@@ -275,6 +300,12 @@ describe('settings', () => {
     expect(save.status).toBe(200);
     expect(save.body.trend_weeks).toBe(8);
     expect(save.body.pmo_type).toBe('controlling');
+
+    // No weeks parameter: the stored trend_weeks setting decides.
+    const trend = await a.api.call('get', `/pmo/risks/exposure-trend?site_id=${siteA.id}`);
+    expect(trend.status).toBe(200);
+    expect(trend.body.weeks).toBe(8);
+    expect(trend.body.items).toHaveLength(8);
 
     const bad = await admin.api.call('put', '/pmo/risks/settings', { settings: { trend_weeks: 100 }, reason: 'PMO-05 test save' });
     expect(bad.status).toBe(422);

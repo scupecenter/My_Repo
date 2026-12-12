@@ -36,7 +36,7 @@ export class PmoRiskService {
     _auth: AuthContext,
     portfolioId: string | null,
     siteId: string | null,
-    top: number,
+    top: number | null,
   ) {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();
@@ -50,7 +50,7 @@ export class PmoRiskService {
     _auth: AuthContext,
     portfolioId: string | null,
     siteId: string | null,
-    weeks: number,
+    weeks: number | null,
   ) {
     const regions = await this.viewRegions();
     if (regions && regions.length === 0) return this.unavailable();

@@ -1,9 +1,11 @@
 // PMO-05 (0.15.9905): small helpers for the portfolio risk view. The score
-// and band themselves come from the API (0780: score = probability x impact,
-// bands low 1-4, medium 5-9, high 10-16, critical 20-25); these helpers only
-// shape what the API returns for display.
+// and band themselves come from the API (0780: score = probability x impact);
+// the band ranges are the shared RISK_BANDS of riskBands.ts, never redefined
+// here. These helpers only shape what the API returns for display.
 
-export type RiskBand = "low" | "medium" | "high" | "critical";
+import { RISK_BANDS, type RiskBand } from "./riskBands";
+
+export type { RiskBand };
 
 export interface PmoTrendItem {
   week_start: string;
@@ -44,6 +46,12 @@ export interface PmoAggregation {
     band: RiskBand | null;
     status: string;
   }>;
+  responses?: {
+    open_total: number;
+    overdue_total: number;
+    by_strategy: Array<{ strategy: string; count: number }>;
+    by_status: Array<{ status: string; count: number }>;
+  };
   pmo_type?: string;
 }
 
@@ -52,11 +60,7 @@ export const BAND_ORDER: RiskBand[] = ["critical", "high", "medium", "low"];
 
 export function bandOf(score: number | null | undefined): RiskBand | null {
   if (score === null || score === undefined) return null;
-  if (score >= 20) return "critical";
-  if (score >= 10) return "high";
-  if (score >= 5) return "medium";
-  if (score >= 1) return "low";
-  return null;
+  return RISK_BANDS.find((b) => score >= b.min && score <= b.max)?.band ?? null;
 }
 
 /**

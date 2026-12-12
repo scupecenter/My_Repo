@@ -33,6 +33,12 @@ const aggregation: PmoAggregation = {
       by_band: { low: 1 },
     },
   ],
+  responses: {
+    open_total: 2,
+    overdue_total: 1,
+    by_strategy: [{ strategy: "mitigate", count: 2 }],
+    by_status: [{ status: "planned", count: 2 }],
+  },
   top_risks: [
     {
       entity_id: "e1",
@@ -92,6 +98,8 @@ describe("PmoRiskPortfolio", () => {
     expect(rows[1]).toHaveAttribute("data-testid", "pmo-risk-site-B");
     expect(screen.getByTestId("pmo-risk-week-2026-11-30")).toBeInTheDocument();
     expect(screen.getByTestId("pmo-risk-week-2026-12-07")).toHaveTextContent("29");
+    expect(screen.getByTestId("pmo-risk-responses-open")).toHaveTextContent("2");
+    expect(screen.getByTestId("pmo-risk-responses-overdue")).toHaveTextContent("1");
   });
 
   it("opens the register record of a top risk", () => {
