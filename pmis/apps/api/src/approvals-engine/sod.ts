@@ -5,7 +5,7 @@ import type { DbService } from '../db/db.service';
 
 export const SOD_DEFAULT = {
   enabled: true,
-  registers: ['invoices', 'financial_advances', 'warranty_dlp', 'contract_boq', 'workflow_tasks', 'site_creation'],
+  registers: [], // empty = every register/scope (the retest self-approval case was a risk record, outside the old finance-only list)
   apply_to_admins: true, break_glass_allowed: true,
 };
 
