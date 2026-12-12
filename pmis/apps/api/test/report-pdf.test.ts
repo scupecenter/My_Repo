@@ -3,6 +3,7 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { reportHtml } from '../src/reports/report-html';
 import { escapeHtml, PdfService } from '../src/pdf/pdf.service';
+import { dashboardPdfHtml } from '../src/dashboard/dashboard.service';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 
 /** Contract 0.15.599: the PDF engine (Chromium on the server) and the report PDF route. */
@@ -30,6 +31,16 @@ describe('report html', () => {
     expect(html).toContain('2026-11-28T10:00:00.000Z');
     expect(html).toContain('Total / المجموع');
     expect(escapeHtml(`"'&`)).toBe('&quot;&#39;&amp;');
+  });
+});
+
+describe('dashboard pdf export html', () => {
+  it('renders the export rows as an escaped table with the reference date', () => {
+    const html = dashboardPdfHtml([['section', 'item', 'metric', 'value'], ['sites', '<script>x</script>', 'count', 18]], '2026-12-12');
+    expect(html).not.toContain('<script>');
+    expect(html).toContain('&lt;script&gt;');
+    expect(html).toContain('2026-12-12');
+    expect(html).toContain('<td>18</td>');
   });
 });
 
