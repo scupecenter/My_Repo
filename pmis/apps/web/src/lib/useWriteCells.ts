@@ -62,6 +62,8 @@ export function useWriteCells(key: string) {
         setCanUndo(outcome.result.undo !== null);
         setProgress(null);
         await qc.invalidateQueries({ queryKey: ['register-records', key] });
+        // G3-3: a bulk write changes the numbers, so the G3-2 totals row (same filters) refreshes with the list.
+        await qc.invalidateQueries({ queryKey: ['register-totals', key] });
       }
       return outcome;
     },
@@ -75,6 +77,7 @@ export function useWriteCells(key: string) {
     setCanUndo(false);
     const result = await fn();
     await qc.invalidateQueries({ queryKey: ['register-records', key] });
+    await qc.invalidateQueries({ queryKey: ['register-totals', key] });
     return result;
   }, [key, qc]);
 
