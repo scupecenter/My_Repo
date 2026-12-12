@@ -9,8 +9,8 @@ info:
     - 0.15.5101 (FR-1 follow-up, migration 5101, mirror `db/sql/5101_entity_kinds_rls.sql`): row security on the `entity_kinds` catalogue of 0.15.921 — every signed-in caller reads it, only the seeding session writes it (ENABLE + FORCE RLS). No grant, role or permission change.
     - 0.15.5111 (FR-1 follow-up, migration 5111, mirror `db/sql/5111_entity_kinds_definer_write.sql`): `admin_save_entity_kind` runs as pmis_definer with its own write policy (the FORCE RLS of 0.15.5101 refused the definer, 403 where an unknown kind must answer 404).
     - 0.15.8036 (migration 8036, mirror `db/sql/8036_dash_build_cal_inline.sql`): `dash_build_cal()` builds the working-day calendar of the call inline instead of re-reading the weekend days and probing the holidays per day. No contract-visible change beyond the label.
-    - 0.15.4939 + 0.15.922 + 0.15.923 (FR-1/FR-2/FR-4, migrations 0921, 0922, 0923): additive and internal. New catalogue tables and read-only doors over them (`GET /entity-kinds`, `/link-types`, `/record-links`, `/file-sources`, `/files` and their Settings lists); no existing path, grant, workflow or visibility rule changes.
-    - 0.15.4939 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
+    - 0.15.921 + 0.15.922 + 0.15.923 (FR-1/FR-2/FR-4, migrations 0921, 0922, 0923): additive and internal. New catalogue tables and read-only doors over them (`GET /entity-kinds`, `/link-types`, `/record-links`, `/file-sources`, `/files` and their Settings lists); no existing path, grant, workflow or visibility rule changes.
+    - 0.15.921 (FR-1 entity registry, migration 0921): `GET /entity-kinds` lists the kinds of record that links, watches, labels and the related panel point at (site, company, task, snag, document, warehouse item, register record, person) with where each opens; `PATCH /settings/entity-kinds/{kind}` edits the name, Arabic name, active flag and order (reason, If-Match, audited). `watches.entity_type` and `user_label_links.kind` point at the catalogue instead of a fixed CHECK. SQL `entity_ref(kind, id)` resolves one record as the caller. Additive, no permission change.
     - 0.15.922 (FR-2 record links, migration 0922): one link store `record_links` driven by the entity kinds catalogue, kept in step with the Register links fields (backfilled, then after every record change); `GET /link-types` lists the link types and `PATCH /settings/link-types/{code}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /record-links?kind&id` returns both directions of one record, only links whose two ends the caller can read and whose module and region the caller holds. Additive, no permission change, the enforce switch is untouched.
     - 0.15.923 (FR-4 stored files, migration 0923): `file_sources` is the one catalogue of the tables that own stored files (document files, snag photos, company documents), each with its owner kind and module; `GET /file-sources` lists it and `PATCH /settings/file-sources/{source}` edits the name, Arabic name, active flag and order (reason, If-Match, audited); `GET /files?kind&id` returns the live files of one record from every active source with the scan state, never the storage key. Additive: no upload or download path, policy, grant or stored object changes.
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
@@ -734,9 +734,9 @@ paths:
     get:
       tags: [settings]
       operationId: listEntityKinds
-      summary: The kinds of record that other records point at (0.15.4939)
+      summary: The kinds of record that other records point at (0.15.921)
       description: |
-        0.15.4939 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
+        0.15.921 (FR-1). One catalogue for the polymorphic references: per kind the names, the permission module that governs reading it, where it opens (`href_template`, `{id}` and `{site_id}`), whether the related-records panel supports it, the active flag and the order. Holds no records. Anyone signed in reads it.
       responses:
         '200':
           description: The kinds, in order.
@@ -821,7 +821,7 @@ paths:
       operationId: patchEntityKind
       summary: Edit the name, active flag or order of an entity kind (reason, If-Match, audited)
       description: |
-        0.15.4939 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
+        0.15.921 (FR-1). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Only `name_en`, `name_ar`, `is_active` and `sort_order` change; the table, expressions and module are code. A kind is hidden with `is_active` false, never deleted. 404 for an unknown kind. Field errors (422 `validation_failed`): `invalid`, `unknown_field`. One audit row with before and after.
       x-db-path: admin_save_entity_kind
       parameters:
       - {name: kind, in: path, required: true, schema: {type: string, pattern: '^[a-z][a-z0-9_]{1,40}$'}}
