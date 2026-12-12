@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import { usePmoProject } from "@/api/pmo";
+import { usePmoProject } from "@/api/pmoFoundation";
 import { QueryFallback } from "@/components/States";
 
 /** The sites of one project (contract 0.15.9643, item 1k): the rows of the project the dashboard linked from, with a return link to /pmo. */

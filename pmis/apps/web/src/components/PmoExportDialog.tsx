@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { usePmoSettings, useSavePmoSettings, type PmoSettings } from "@/api/pmo";
+import { usePmoSettings, useSavePmoSettings, type PmoSettings } from "@/api/pmoFoundation";
 import { errText, FormDialog } from "@/components/FormDialog";
 import { useToast } from "@/components/Toast";
 

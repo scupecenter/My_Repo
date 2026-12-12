@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link, useParams } from "react-router-dom";
-import { usePmoRegionSites } from "@/api/pmo";
+import { usePmoRegionSites } from "@/api/pmoFoundation";
 import { QueryFallback } from "@/components/States";
 
 /** The sites of one region (contract 0.15.9643, item 1k): the rows of the region the dashboard linked from, with a return link to /pmo. */

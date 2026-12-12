@@ -20,7 +20,7 @@ import { StatusUpdates } from '@/pages/StatusUpdates';
 import { Workload } from '@/pages/Workload';
 import { Capacity } from '@/pages/Capacity';
 import { Dashboard } from '@/pages/Dashboard';
-import { Pmo } from '@/pages/Pmo';
+import { PmoDashboard as Pmo } from '@/pages/PmoDashboard';
 import { PmoProjectSites } from '@/pages/PmoProjectSites';
 import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { SharedDashboard } from '@/components/DashboardShare';

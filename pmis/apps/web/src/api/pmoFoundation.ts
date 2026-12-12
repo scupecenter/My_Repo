@@ -1,3 +1,4 @@
+/** PMO foundation client (bundle J-1): portfolios/projects/regions/metrics/settings hooks. Renamed from api/pmo.ts so it does not collide with the PMO entry carrier's api/pmo.ts; one client module per layer, composed at merge. */
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 import type { components } from "./schema";

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { usePmoAlerts } from "@/api/pmo";
+import { usePmoAlerts } from "@/api/pmoFoundation";
 import { QueryFallback } from "@/components/States";
 
 /** The PMO alerts bar (contract 0.15.9643, item 1l): the PMO project alerts of one portfolio plus the alerts strip. */

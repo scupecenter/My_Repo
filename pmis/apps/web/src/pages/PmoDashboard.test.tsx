@@ -3,7 +3,7 @@ import { fireEvent } from "@testing-library/react";
 import { Route, Routes } from "react-router-dom";
 import { describe, expect, it } from "vitest";
 import { renderApp, signIn } from "@/test/utils";
-import { Pmo } from "./Pmo";
+import { PmoDashboard as Pmo } from "./PmoDashboard";
 import { PmoProjectSites } from "./PmoProjectSites";
 import { PmoRegionSites } from "./PmoRegionSites";
 

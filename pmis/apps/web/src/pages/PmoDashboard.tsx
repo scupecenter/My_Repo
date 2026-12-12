@@ -1,7 +1,11 @@
+/** PMO foundation dashboard (bundle J-1): portfolio rollup, metrics dictionary values, reconciliation, alerts, export.
+ * The PMO entry page (3-level portfolio dashboard) is the separate entry carrier; this dashboard is its foundation
+ * consumer section, renamed so the two carriers no longer both add pages/Pmo.tsx. One route `pmo` at merge:
+ * entry page on top, this dashboard's sections composed into it. */
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
-import { useComputePmoMetrics, usePmoMetricDefinitions, usePmoMetricValue, usePmoPortfolios, usePmoProjects, usePmoReconciliation, usePmoRegions, usePmoRollup } from "@/api/pmo";
+import { useComputePmoMetrics, usePmoMetricDefinitions, usePmoMetricValue, usePmoPortfolios, usePmoProjects, usePmoReconciliation, usePmoRegions, usePmoRollup } from "@/api/pmoFoundation";
 import { PmoAlertsBar } from "@/components/PmoAlertsBar";
 import { PmoExportDialog } from "@/components/PmoExportDialog";
 import { QueryFallback } from "@/components/States";
@@ -31,7 +35,7 @@ function PmoMetricRow({ metricKey, name, recomputable, dependency, refDate }: { 
  * The PMO dashboard (contract 0.15.9643): one portfolio at a time, any number of projects, the shared metrics
  * dictionary with its ref_date, the live reconciliation check, the alerts bar and the export dialog.
  */
-export function Pmo() {
+export function PmoDashboard() {
   const { t, i18n } = useTranslation();
   const toast = useToast();
   const portfolios = usePmoPortfolios();
