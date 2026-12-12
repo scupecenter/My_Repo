@@ -133,6 +133,12 @@ export const handlers = [
     return HttpResponse.json({ approvals: approvalsFor().length, my_work: approvalsFor().length });
   }),
 
+  // C5-13 (0.15.10560): today's meetings for the seventh My Day box (empty in the mock; the page reads it the same way).
+  http.get(`${B}/me/day/meetings`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ available: true, source: 'meetings', timezone: 'Africa/Tripoli', today: '2026-12-12', items: [], total: 0, more: 0 });
+  }),
+
   // 0.15.850 (N-076): the counts of the "My day" strip (ui.features section my_day drives enabled and the change window)
   http.get(`${B}/me/day`, () => {
     const g = guard(); if (g) return g;

@@ -41,6 +41,6 @@ describe('GET /me/day', () => {
   it('the ui.features section my_day validates (closed, enabled boolean, change_days 1-30)', async () => {
     const a = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [7], modules: null });
     const cur = await a.api.call('get', '/settings/ui-features');
-    expect(cur.body.sections.my_day).toEqual({ enabled: true, change_days: 3 });
+    expect(cur.body.sections.my_day).toEqual({ enabled: true, change_days: 3, meetings_box: true, meetings_limit: 8 });
   });
 });

@@ -1760,6 +1760,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/me/day/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Today's meetings for the seventh My Day box
+         * @description 0.15.10560 (C5-13). Session required. The caller's meetings of today from the meetings register (organiser or attendee, meeting_date today in the caller's timezone), up to meetings_limit with the total and the remainder; a meeting carrying a time is flagged while it is happening; each item links to its register record. `available` is false when the meetings register is not defined. The box switches are the `ui.features` section `my_day`.
+         */
+        get: operations["myDayMeetings"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/me/tasks.ics": {
         parameters: {
             query?: never;
@@ -21010,6 +21030,37 @@ export interface components {
             /** @description The window of followed_changed (ui.features section my_day; 1 to 30). */
             change_days: number;
         };
+        /** @description 0.15.10560 (C5-13): one meeting of today in the seventh My Day box (GET /me/day/meetings). */
+        MyDayMeeting: {
+            /** @description The register record id of the meeting. */
+            id: string;
+            /** @description The meeting title. */
+            title: string;
+            /** @description The start time when the meeting carries one; null for a date-only meeting. */
+            start_at: string | null;
+            /** @description The site code of the meeting, when it has a site. */
+            site_code: string;
+            /** @description The register record page of the meeting. */
+            link: string;
+            /** @description True while the meeting is happening (start .. start + 1 hour). */
+            now: boolean;
+        };
+        /** @description 0.15.10560 (C5-13): today's meetings for the seventh My Day box (GET /me/day/meetings). */
+        MyDayMeetings: {
+            /** @description False when the meetings register is not defined; the box is then hidden. */
+            available: boolean;
+            /** @description The calendar source, "meetings". */
+            source: string | null;
+            /** @description The timezone the day window uses. */
+            timezone: string;
+            /** @description Today in that timezone. */
+            today: string;
+            items: components["schemas"]["MyDayMeeting"][];
+            /** @description Meetings today in total. */
+            total: number;
+            /** @description Meetings today beyond the shown limit. */
+            more: number;
+        };
         /** @description 0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override. */
         UiDerivedDates: {
             warranty_end?: boolean;
@@ -21080,6 +21131,10 @@ export interface components {
             enabled?: boolean;
             /** @description How far back "followed sites changed" reaches (1 to 30 days). */
             change_days?: number;
+            /** @description Show the seventh My Day box, today's meetings (0.15.10560, default true). */
+            meetings_box?: boolean;
+            /** @description How many of today's meetings the box shows (0.15.10560, default 8). */
+            meetings_limit?: number;
         };
         /** @description 0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site. */
         GateLogEntry: {
@@ -38373,6 +38428,27 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["MyDay"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    myDayMeetings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Today's meetings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyDayMeetings"];
                 };
             };
             401: components["responses"]["Unauthorized"];

@@ -543,6 +543,7 @@ info:
     - 0.15.889 (2026-11-29): the invoiced total of an order (L10; migration 0889, mirror `db/sql/889_order_invoiced_total.sql`). Procurement records carry `data.invoiced_total`, a derived read-only number: the sum of the approved, current, not cancelled invoices that name the order. It is added on read only for a caller who already has Invoices view, over the invoices of the regions that view covers; for anyone else the key is absent. No new endpoint, schema or permission.
     - 0.15.888 (2026-11-29): the rest of the ready register links (L10; migration 0888, mirror `db/sql/888_remaining_register_links.sql`). Optional fields declared in `register_links` like 0596: As-built `warehouse_record_id` (warehouse movement, same site) and Meetings `issue_id`, `risk_id`, `change_id`, `procurement_record_id` (not tied to one site). Same generic picker, Related records panel, orphan report and filters; check off (`enforce` false). No endpoint, schema or permission change.
     - 0.15.850 (2026-11-29): the "My day" strip on Home (work item N-076; migration 0850, mirror `db/sql/850_my_day_strip.sql`). Additive and read only. `GET /me/day` (`MyDay`): the four counts of the strip - `late` (my open tasks past the SLA maximum, the late bucket of My Work), `due_today` (my open tasks due today), `awaiting_my_approval` (the Approvals inbox total) and `followed_changed` (the `followed_change` notifications of the last `change_days` days) - with the caller's rights and region scope; a module the caller cannot use counts as 0. The strip and the change window are the `ui.features` section `my_day` (`UiMyDay`: `enabled`, `change_days` 1-30, Settings > Screens > Interface; `UiFeatures` gains it).
+    - 0.15.10560 (2026-12-12, C5-13): the seventh My Day box (migration 10560, mirror `db/sql/10560_my_day_meetings.sql`). Additive. `GET /me/day/meetings` (`MyDayMeetings`): today's meetings from the meetings register (organiser or attendee, meeting_date today in the caller's timezone), up to `meetings_limit` (default 8) with the total and the remainder; a meeting carrying a time is flagged while it is happening; each item links to its register record. The box is the `ui.features` section `my_day` (`UiMyDay`: `meetings_box`, `meetings_limit` 1-24; Settings > Screens > Interface).
 
     - 0.15.865 (2026-11-29): typo-tolerant global search (work item N-090, trigram half; no migration - the GIN indexes of 0099 and 0255 serve it). Additive and read only. When the exact substring match of a search group finds nothing, `GET /search` answers that group with the pg_trgm similarity match (same visibility rules; sites, registers, documents, meetings, people and contractors take part, the unindexed groups keep the exact search only), and the group carries `fuzzy: true` (`SearchGroup.fuzzy`).
 
@@ -2996,6 +2997,19 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MyDay' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /me/day/meetings:
+    get:
+      tags: [me]
+      operationId: myDayMeetings
+      summary: Today's meetings for the seventh My Day box
+      description: '0.15.10560 (C5-13). Session required. The caller''s meetings of today from the meetings register (organiser or attendee, meeting_date today in the caller''s timezone), up to meetings_limit with the total and the remainder; a meeting carrying a time is flagged while it is happening; each item links to its register record. `available` is false when the meetings register is not defined. The box switches are the `ui.features` section `my_day`.'
+      responses:
+        '200':
+          description: Today's meetings.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MyDayMeetings' }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /me/tasks.ics:
     get:
@@ -31477,6 +31491,29 @@ components:
         awaiting_my_approval: { type: integer, description: The items waiting for my review or approval. }
         followed_changed: { type: integer, description: followed_change notifications of the last change_days days. }
         change_days: { type: integer, description: The window of followed_changed (ui.features section my_day; 1 to 30). }
+    MyDayMeeting:
+      type: object
+      description: '0.15.10560 (C5-13): one meeting of today in the seventh My Day box (GET /me/day/meetings).'
+      required: [id, title, start_at, site_code, link, now]
+      properties:
+        id: { type: string, description: The register record id of the meeting. }
+        title: { type: string, description: The meeting title. }
+        start_at: { type: string, format: date-time, nullable: true, description: The start time when the meeting carries one; null for a date-only meeting. }
+        site_code: { type: string, description: The site code of the meeting, when it has a site. }
+        link: { type: string, description: The register record page of the meeting. }
+        now: { type: boolean, description: True while the meeting is happening (start .. start + 1 hour). }
+    MyDayMeetings:
+      type: object
+      description: '0.15.10560 (C5-13): today''s meetings for the seventh My Day box (GET /me/day/meetings).'
+      required: [available, source, timezone, today, items, total, more]
+      properties:
+        available: { type: boolean, description: False when the meetings register is not defined; the box is then hidden. }
+        source: { type: string, nullable: true, description: The calendar source, "meetings". }
+        timezone: { type: string, description: The timezone the day window uses. }
+        today: { type: string, format: date, description: Today in that timezone. }
+        items: { type: array, items: { $ref: '#/components/schemas/MyDayMeeting' } }
+        total: { type: integer, description: Meetings today in total. }
+        more: { type: integer, description: Meetings today beyond the shown limit. }
     UiDerivedDates:
       type: object
       description: '0.15.1461: item 14: dates a form can work out from other dates, and template tokens (Settings > Interface). Off by default; the person can always override.'
@@ -31527,6 +31564,8 @@ components:
       properties:
         enabled: { type: boolean }
         change_days: { type: integer, description: How far back "followed sites changed" reaches (1 to 30 days). }
+        meetings_box: { type: boolean, description: Show the seventh My Day box, today's meetings (0.15.10560, default true). }
+        meetings_limit: { type: integer, minimum: 1, maximum: 24, description: How many of today's meetings the box shows (0.15.10560, default 8). }
     GateLogEntry:
       type: object
       description: '0.15.851 (N-101): one pass of a posted warehouse document through the gate of its site.'
