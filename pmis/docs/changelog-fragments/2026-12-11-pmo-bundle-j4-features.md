@@ -21,3 +21,4 @@
 ## الإعدادات
 
 - صفحة «إعدادات > البيانات > مزايا إدارة المشاريع» تحمل كل مفاتيح السلوك والأرقام في مستند واحد مُصدَّر، مع سجل تبعيات حي يبين أي الأنظمة التي تعتمد عليها المزايا موجودة وأيها ما زال غائباً. كل المفاتيح مغلقة افتراضياً إلا اشتراط قرار المجلس والاقتراح التلقائي للدروس.
+- Architecture P5: explicit programme entity (sponsor, benefits owner, description ar/en, planned dates, budget) with portfolio-membership consistency and OFF-by-default programme settings.

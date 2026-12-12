@@ -23,7 +23,10 @@ function formValues(e: React.FormEvent<HTMLFormElement>) {
 }
 
 const BOOLS: { section: string; field: string; key: string }[] = [
+  { section: "programmes", field: "enabled", key: "toggle_programmes_enabled" },
   { section: "programmes", field: "rollup_enabled", key: "toggle_programmes_rollup_enabled" },
+  { section: "programmes", field: "require_sponsor_on_active", key: "toggle_programmes_require_sponsor_on_active" },
+  { section: "programmes", field: "require_benefits_owner_on_close", key: "toggle_programmes_require_benefits_owner_on_close" },
   { section: "dependencies", field: "board_enabled", key: "toggle_dependencies_board_enabled" },
   { section: "change_control", field: "require_ccb_decision", key: "toggle_change_control_require_ccb_decision" },
   { section: "change_control", field: "enforcement_enabled", key: "toggle_change_control_enforcement_enabled" },

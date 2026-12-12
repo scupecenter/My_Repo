@@ -42924,9 +42924,12 @@ components:
         version: {type: integer, minimum: 0}
         programmes:
           type: object
-          required: [rollup_enabled]
+          required: [enabled, rollup_enabled, require_sponsor_on_active, require_benefits_owner_on_close]
           properties:
+            enabled: {type: boolean, description: 'Programme layer switch. OFF by default.'}
             rollup_enabled: {type: boolean}
+            require_sponsor_on_active: {type: boolean}
+            require_benefits_owner_on_close: {type: boolean}
         dependencies:
           type: object
           required: [board_enabled]
@@ -43014,10 +43017,12 @@ components:
         reason: {type: string, minLength: 3, maxLength: 1000}
         programmes:
           type: object
-          required: [rollup_enabled]
           additionalProperties: false
           properties:
+            enabled: {type: boolean}
             rollup_enabled: {type: boolean}
+            require_sponsor_on_active: {type: boolean}
+            require_benefits_owner_on_close: {type: boolean}
         dependencies:
           type: object
           required: [board_enabled]
@@ -43130,7 +43135,7 @@ components:
         id: {type: string, format: uuid}
     PmoProgramme:
       type: object
-      required: [id, portfolio_id, code, name_en, name_ar, manager_id, status, lifecycle_stage, row_version, created_at, updated_at, portfolio_basis, projects, project_count]
+      required: [id, portfolio_id, code, name_en, name_ar, manager_id, sponsor_id, benefits_owner_id, description_en, description_ar, planned_start, planned_end, budget_amount, budget_currency, status, lifecycle_stage, row_version, created_at, updated_at, portfolio_basis, projects, project_count]
       properties:
         id: {type: string, format: uuid}
         portfolio_id: {type: string, format: uuid}
@@ -43138,6 +43143,14 @@ components:
         name_en: {type: string}
         name_ar: {type: [string, 'null']}
         manager_id: {type: [string, 'null'], format: uuid}
+        sponsor_id: {type: [string, 'null'], format: uuid}
+        benefits_owner_id: {type: [string, 'null'], format: uuid, description: 'Who owns the benefits after closure.'}
+        description_en: {type: [string, 'null']}
+        description_ar: {type: [string, 'null']}
+        planned_start: {type: [string, 'null'], format: date}
+        planned_end: {type: [string, 'null'], format: date}
+        budget_amount: {type: [number, 'null'], minimum: 0}
+        budget_currency: {type: [string, 'null']}
         status: {type: string, enum: [draft, active, on_hold, closed]}
         lifecycle_stage: {type: string, enum: [initiating, planning, executing, closing, closed]}
         row_version: {type: integer, minimum: 0}
@@ -43163,7 +43176,7 @@ components:
           type: array
           items:
             type: object
-            required: [id, portfolio_id, code, name_en, name_ar, manager_id, status, lifecycle_stage, row_version, created_at, updated_at, project_count]
+            required: [id, portfolio_id, code, name_en, name_ar, manager_id, sponsor_id, benefits_owner_id, planned_start, planned_end, budget_amount, budget_currency, status, lifecycle_stage, row_version, created_at, updated_at, project_count]
             properties:
               id: {type: string, format: uuid}
               portfolio_id: {type: string, format: uuid}
@@ -43171,6 +43184,12 @@ components:
               name_en: {type: string}
               name_ar: {type: [string, 'null']}
               manager_id: {type: [string, 'null'], format: uuid}
+              sponsor_id: {type: [string, 'null'], format: uuid}
+              benefits_owner_id: {type: [string, 'null'], format: uuid}
+              planned_start: {type: [string, 'null'], format: date}
+              planned_end: {type: [string, 'null'], format: date}
+              budget_amount: {type: [number, 'null'], minimum: 0}
+              budget_currency: {type: [string, 'null']}
               status: {type: string, enum: [draft, active, on_hold, closed]}
               lifecycle_stage: {type: string, enum: [initiating, planning, executing, closing, closed]}
               row_version: {type: integer, minimum: 0}
@@ -43188,7 +43207,15 @@ components:
         code: {type: string, minLength: 1, maxLength: 40}
         name_en: {type: string, minLength: 1, maxLength: 200}
         name_ar: {type: string, maxLength: 200}
-        manager_id: {type: string, format: uuid}
+        manager_id: {type: [string, 'null'], format: uuid}
+        sponsor_id: {type: [string, 'null'], format: uuid}
+        benefits_owner_id: {type: [string, 'null'], format: uuid}
+        description_en: {type: [string, 'null'], maxLength: 4000}
+        description_ar: {type: [string, 'null'], maxLength: 4000}
+        planned_start: {type: [string, 'null'], format: date}
+        planned_end: {type: [string, 'null'], format: date}
+        budget_amount: {type: [number, 'null'], minimum: 0}
+        budget_currency: {type: [string, 'null']}
         status: {type: string, enum: [draft, active, on_hold, closed]}
         lifecycle_stage: {type: string, enum: [initiating, planning, executing, closing, closed]}
     PmoProgrammeProjectInput:

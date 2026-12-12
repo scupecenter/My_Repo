@@ -788,7 +788,7 @@ const mpaExpire = () => { const now = Date.now(); for (const r of mpaReqs) if (r
  */
 const PF = () => (C() as ReturnType<typeof C> & { pmoFeatures?: {
   settings: {
-    version: number; programmes: { rollup_enabled: boolean }; dependencies: { board_enabled: boolean };
+    version: number; programmes: { enabled: boolean; rollup_enabled: boolean; require_sponsor_on_active: boolean; require_benefits_owner_on_close: boolean }; dependencies: { board_enabled: boolean };
     change_control: { require_ccb_decision: boolean; enforcement_enabled: boolean };
     monte_carlo: { enabled: boolean; iterations: number; confidence_pct: number };
     optimization: { enabled: boolean }; capacity: { heatmap_enabled: boolean; forecast_horizon_weeks: number };
@@ -803,7 +803,7 @@ const PF = () => (C() as ReturnType<typeof C> & { pmoFeatures?: {
   programmes: { id: string; portfolio_id: string; code: string; name_en: string; name_ar: string | null; status: string; project_count: number; created_at: string }[];
 } }).pmoFeatures ??= {
   settings: {
-    version: 0, programmes: { rollup_enabled: false }, dependencies: { board_enabled: false },
+    version: 0, programmes: { enabled: false, rollup_enabled: false, require_sponsor_on_active: false, require_benefits_owner_on_close: false }, dependencies: { board_enabled: false },
     change_control: { require_ccb_decision: true, enforcement_enabled: false },
     monte_carlo: { enabled: false, iterations: 2000, confidence_pct: 80 },
     optimization: { enabled: false }, capacity: { heatmap_enabled: false, forecast_horizon_weeks: 8 },

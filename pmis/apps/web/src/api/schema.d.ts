@@ -32177,7 +32177,11 @@ export interface components {
         PmoFeaturesSettings: {
             version: number;
             programmes: {
+                /** @description Programme layer switch. OFF by default. */
+                enabled: boolean;
                 rollup_enabled: boolean;
+                require_sponsor_on_active: boolean;
+                require_benefits_owner_on_close: boolean;
             };
             dependencies: {
                 board_enabled: boolean;
@@ -32236,7 +32240,10 @@ export interface components {
         PmoFeaturesSettingsPutInput: {
             reason: string;
             programmes: {
-                rollup_enabled: boolean;
+                enabled?: boolean;
+                rollup_enabled?: boolean;
+                require_sponsor_on_active?: boolean;
+                require_benefits_owner_on_close?: boolean;
             };
             dependencies: {
                 board_enabled: boolean;
@@ -32313,6 +32320,18 @@ export interface components {
             name_ar: string | null;
             /** Format: uuid */
             manager_id: string | null;
+            /** Format: uuid */
+            sponsor_id: string | null;
+            /** Format: uuid */
+            benefits_owner_id: string | null;
+            description_en: string | null;
+            description_ar: string | null;
+            /** Format: date */
+            planned_start: string | null;
+            /** Format: date */
+            planned_end: string | null;
+            budget_amount: number | null;
+            budget_currency: string | null;
             /** @enum {string} */
             status: "draft" | "active" | "on_hold" | "closed";
             /** @enum {string} */
@@ -32344,6 +32363,16 @@ export interface components {
                 name_ar: string | null;
                 /** Format: uuid */
                 manager_id: string | null;
+                /** Format: uuid */
+                sponsor_id: string | null;
+                /** Format: uuid */
+                benefits_owner_id: string | null;
+                /** Format: date */
+                planned_start: string | null;
+                /** Format: date */
+                planned_end: string | null;
+                budget_amount: number | null;
+                budget_currency: string | null;
                 /** @enum {string} */
                 status: "draft" | "active" | "on_hold" | "closed";
                 /** @enum {string} */
@@ -32366,7 +32395,19 @@ export interface components {
             name_en: string;
             name_ar?: string;
             /** Format: uuid */
-            manager_id?: string;
+            manager_id?: string | null;
+            /** Format: uuid */
+            sponsor_id?: string | null;
+            /** Format: uuid */
+            benefits_owner_id?: string | null;
+            description_en?: string | null;
+            description_ar?: string | null;
+            /** Format: date */
+            planned_start?: string | null;
+            /** Format: date */
+            planned_end?: string | null;
+            budget_amount?: number | null;
+            budget_currency?: string | null;
             /** @enum {string} */
             status?: "draft" | "active" | "on_hold" | "closed";
             /** @enum {string} */

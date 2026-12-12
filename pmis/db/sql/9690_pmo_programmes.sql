@@ -31,6 +31,17 @@
 --      link exists, and a benefit total only when the J-1 benefit reviews exist — otherwise the basis
 --      says so and no number is invented.
 -- DEPENDENCIES. J-1 (projects, portfolios, membership, benefit reviews). No behaviour change to old migrations.
+-- EXPLICIT PROGRAMME ENTITY (architecture P5, 2026-12-12). Portfolio > programmes + direct projects:
+-- a programme is a first-class entity with sponsor, benefits owner (who owns benefits after closure),
+-- description ar/en, planned dates and budget (amount + currency). Membership consistency is enforced,
+-- never silently repaired: a project may join a programme only when its portfolio membership (J-1
+-- pmo_portfolio_projects, when present) is the programme's portfolio, and a programme may not move
+-- portfolio while its projects belong to another. Settings programmes.enabled /
+-- require_sponsor_on_active / require_benefits_owner_on_close are complete settings, OFF by default
+-- (while enabled is OFF, creating a programme is refused only if an admin turned the layer on and
+-- then off again -- existing programmes stay readable; see pmo_programme_save). Programme save and
+-- project membership emit pmo/programme_changed to the #3471 orchestration intake when present
+-- (canonical occurrence_key, intake OFF = no-op).
 -- RESET. pmo_programmes is configuration (KEEP); pmo_programme_projects is project data (DELETE, part 'sites').
 SELECT set_config('app.region_ids', '*', true);
 
@@ -41,6 +52,14 @@ CREATE TABLE IF NOT EXISTS public.pmo_programmes (
   name_en         text NOT NULL CHECK (char_length(btrim(name_en)) BETWEEN 1 AND 200),
   name_ar         text CHECK (name_ar IS NULL OR char_length(name_ar) BETWEEN 1 AND 200),
   manager_id      uuid REFERENCES public.users (id) ON DELETE SET NULL,
+  sponsor_id      uuid REFERENCES public.users (id) ON DELETE SET NULL,
+  benefits_owner_id uuid REFERENCES public.users (id) ON DELETE SET NULL,
+  description_en  text CHECK (description_en IS NULL OR char_length(description_en) <= 4000),
+  description_ar  text CHECK (description_ar IS NULL OR char_length(description_ar) <= 4000),
+  planned_start   date,
+  planned_end     date CHECK (planned_end IS NULL OR planned_start IS NULL OR planned_end >= planned_start),
+  budget_amount   numeric CHECK (budget_amount IS NULL OR budget_amount >= 0),
+  budget_currency text CHECK (budget_currency IS NULL OR budget_currency ~ '^[A-Z]{3}$'),
   status          text NOT NULL DEFAULT 'draft' CHECK (status IN ('draft', 'active', 'on_hold', 'closed')),
   lifecycle_stage text NOT NULL DEFAULT 'initiating' CHECK (lifecycle_stage IN ('initiating', 'planning', 'executing', 'closing', 'closed')),
   created_by      uuid REFERENCES public.users (id),
@@ -64,7 +83,7 @@ CREATE INDEX IF NOT EXISTS pmo_programme_projects_programme ON public.pmo_progra
 -- The J-4 settings document: one versioned JSON for the sixteen H items. Every behaviour gate defaults OFF.
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
 VALUES ('pmo.features.settings',
-  '{"version":0,"programmes":{"rollup_enabled":false},"dependencies":{"board_enabled":false},"change_control":{"enforcement_enabled":false,"require_ccb_decision":true},"monte_carlo":{"enabled":false,"iterations":2000,"confidence_pct":80},"optimization":{"enabled":false},"capacity":{"heatmap_enabled":false,"forecast_horizon_weeks":8},"ai":{"forecast_enabled":false,"assistant_enabled":false},"stakeholders":{"enabled":false},"audit":{"packages_enabled":false},"roadmap":{"enabled":false},"lessons":{"mandatory_at_gate":false,"mandatory_at_closure":false,"auto_suggest_enabled":true},"benefits":{"rollup_enabled":false},"comments":{"enabled":false},"documents":{"controlled_enabled":false},"portal":{"enabled":false}}'::jsonb,
+  '{"version":0,"programmes":{"enabled":false,"rollup_enabled":false,"require_sponsor_on_active":false,"require_benefits_owner_on_close":false},"dependencies":{"board_enabled":false},"change_control":{"enforcement_enabled":false,"require_ccb_decision":true},"monte_carlo":{"enabled":false,"iterations":2000,"confidence_pct":80},"optimization":{"enabled":false},"capacity":{"heatmap_enabled":false,"forecast_horizon_weeks":8},"ai":{"forecast_enabled":false,"assistant_enabled":false},"stakeholders":{"enabled":false},"audit":{"packages_enabled":false},"roadmap":{"enabled":false},"lessons":{"mandatory_at_gate":false,"mandatory_at_closure":false,"auto_suggest_enabled":true},"benefits":{"rollup_enabled":false},"comments":{"enabled":false},"documents":{"controlled_enabled":false},"portal":{"enabled":false}}'::jsonb,
   'PMO features settings document (migration 9690): toggles and knobs of the J-4 missing-features bundle H-01..H-16. Every behaviour gate defaults OFF.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
@@ -73,7 +92,10 @@ ON CONFLICT (key) DO NOTHING;
 CREATE OR REPLACE FUNCTION public.pmo_feature_setting(p_path text) RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT CASE p_path
+    WHEN 'programmes.enabled' THEN coalesce((SELECT value -> 'programmes' -> 'enabled' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
     WHEN 'programmes.rollup_enabled' THEN coalesce((SELECT value -> 'programmes' -> 'rollup_enabled' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
+    WHEN 'programmes.require_sponsor_on_active' THEN coalesce((SELECT value -> 'programmes' -> 'require_sponsor_on_active' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
+    WHEN 'programmes.require_benefits_owner_on_close' THEN coalesce((SELECT value -> 'programmes' -> 'require_benefits_owner_on_close' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
     WHEN 'dependencies.board_enabled' THEN coalesce((SELECT value -> 'dependencies' -> 'board_enabled' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
     WHEN 'change_control.enforcement_enabled' THEN coalesce((SELECT value -> 'change_control' -> 'enforcement_enabled' FROM public.settings WHERE key = 'pmo.features.settings'), 'false'::jsonb)
     WHEN 'change_control.require_ccb_decision' THEN coalesce((SELECT value -> 'change_control' -> 'require_ccb_decision' FROM public.settings WHERE key = 'pmo.features.settings'), 'true'::jsonb)
@@ -102,7 +124,7 @@ CREATE OR REPLACE FUNCTION public.pmo_features_settings_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT coalesce((SELECT jsonb_build_object(
     'version', coalesce((value ->> 'version')::int, 0),
-    'programmes', coalesce(value -> 'programmes', '{"rollup_enabled":false}'::jsonb),
+    'programmes', coalesce(value -> 'programmes', '{"enabled":false,"rollup_enabled":false,"require_sponsor_on_active":false,"require_benefits_owner_on_close":false}'::jsonb),
     'dependencies', coalesce(value -> 'dependencies', '{"board_enabled":false}'::jsonb),
     'change_control', coalesce(value -> 'change_control', '{"enforcement_enabled":false,"require_ccb_decision":true}'::jsonb),
     'monte_carlo', coalesce(value -> 'monte_carlo', '{"enabled":false,"iterations":2000,"confidence_pct":80}'::jsonb),
@@ -113,7 +135,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'audit', coalesce(value -> 'audit', '{"packages_enabled":false}'::jsonb),
     'roadmap', coalesce(value -> 'roadmap', '{"enabled":false}'::jsonb),
     'lessons', coalesce(value -> 'lessons', '{"mandatory_at_gate":false,"mandatory_at_closure":false,"auto_suggest_enabled":true}'::jsonb),
-    'benefits', coalesce(value -> 'benefits', '{"rollup_enabled":false}'::jsonb),
+    'benefits', coalesce(value -> 'benefits', '{"enabled":false,"rollup_enabled":false,"require_sponsor_on_active":false,"require_benefits_owner_on_close":false}'::jsonb),
     'comments', coalesce(value -> 'comments', '{"enabled":false}'::jsonb),
     'documents', coalesce(value -> 'documents', '{"controlled_enabled":false}'::jsonb),
     'portal', coalesce(value -> 'portal', '{"enabled":false}'::jsonb),
@@ -121,7 +143,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'updated_by', updated_by)
   FROM public.settings WHERE key = 'pmo.features.settings'),
   jsonb_build_object('version', 0,
-    'programmes', '{"rollup_enabled":false}'::jsonb,
+    'programmes', '{"enabled":false,"rollup_enabled":false,"require_sponsor_on_active":false,"require_benefits_owner_on_close":false}'::jsonb,
     'dependencies', '{"board_enabled":false}'::jsonb,
     'change_control', '{"enforcement_enabled":false,"require_ccb_decision":true}'::jsonb,
     'monte_carlo', '{"enabled":false,"iterations":2000,"confidence_pct":80}'::jsonb,
@@ -132,7 +154,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
     'audit', '{"packages_enabled":false}'::jsonb,
     'roadmap', '{"enabled":false}'::jsonb,
     'lessons', '{"mandatory_at_gate":false,"mandatory_at_closure":false,"auto_suggest_enabled":true}'::jsonb,
-    'benefits', '{"rollup_enabled":false}'::jsonb,
+    'benefits', '{"enabled":false,"rollup_enabled":false,"require_sponsor_on_active":false,"require_benefits_owner_on_close":false}'::jsonb,
     'comments', '{"enabled":false}'::jsonb,
     'documents', '{"controlled_enabled":false}'::jsonb,
     'portal', '{"enabled":false}'::jsonb,
@@ -261,7 +283,11 @@ DECLARE r jsonb; projs jsonb;
 BEGIN
   SELECT jsonb_build_object(
       'id', p.id, 'portfolio_id', p.portfolio_id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar,
-      'manager_id', p.manager_id, 'status', p.status, 'lifecycle_stage', p.lifecycle_stage,
+      'manager_id', p.manager_id, 'sponsor_id', p.sponsor_id, 'benefits_owner_id', p.benefits_owner_id,
+      'description_en', p.description_en, 'description_ar', p.description_ar,
+      'planned_start', p.planned_start, 'planned_end', p.planned_end,
+      'budget_amount', p.budget_amount, 'budget_currency', p.budget_currency,
+      'status', p.status, 'lifecycle_stage', p.lifecycle_stage,
       'row_version', p.row_version, 'created_at', p.created_at, 'updated_at', p.updated_at,
       'portfolio_basis', CASE WHEN to_regclass('public.pmo_portfolios') IS NULL THEN 'unresolved_until_j1' ELSE 'resolved' END)
     INTO r FROM public.pmo_programmes p WHERE p.id = p_programme;
@@ -283,7 +309,10 @@ DECLARE rows jsonb;
 BEGIN
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'id', p.id, 'portfolio_id', p.portfolio_id, 'code', p.code, 'name_en', p.name_en, 'name_ar', p.name_ar,
-      'manager_id', p.manager_id, 'status', p.status, 'lifecycle_stage', p.lifecycle_stage,
+      'manager_id', p.manager_id, 'sponsor_id', p.sponsor_id, 'benefits_owner_id', p.benefits_owner_id,
+      'planned_start', p.planned_start, 'planned_end', p.planned_end,
+      'budget_amount', p.budget_amount, 'budget_currency', p.budget_currency,
+      'status', p.status, 'lifecycle_stage', p.lifecycle_stage,
       'row_version', p.row_version, 'created_at', p.created_at, 'updated_at', p.updated_at,
       'project_count', (SELECT count(*)::int FROM public.pmo_programme_projects pp WHERE pp.programme_id = p.id))
     ORDER BY p.code), '[]'::jsonb)
@@ -324,7 +353,12 @@ END $$;
 
 -- Writers: admin.settings edit, a reason, If-Match on row_version. The portfolio must exist once J-1 lands;
 -- before that the link is recorded as unresolved (the refs endpoint says so) rather than refused.
-CREATE OR REPLACE FUNCTION public.pmo_programme_save(p_id uuid, p_portfolio_id uuid, p_code text, p_name_en text, p_name_ar text, p_manager_id uuid, p_status text, p_lifecycle_stage text, p_reason text, p_version integer) RETURNS jsonb
+DROP FUNCTION IF EXISTS public.pmo_programme_save(uuid, uuid, text, text, text, uuid, text, text, text, integer);
+CREATE OR REPLACE FUNCTION public.pmo_programme_save(p_id uuid, p_portfolio_id uuid, p_code text, p_name_en text, p_name_ar text, p_manager_id uuid, p_status text, p_lifecycle_stage text, p_reason text, p_version integer,
+  p_sponsor_id uuid DEFAULT NULL, p_benefits_owner_id uuid DEFAULT NULL,
+  p_description_en text DEFAULT NULL, p_description_ar text DEFAULT NULL,
+  p_planned_start date DEFAULT NULL, p_planned_end date DEFAULT NULL,
+  p_budget_amount numeric DEFAULT NULL, p_budget_currency text DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE t public.pmo_programmes%ROWTYPE; before jsonb; after jsonb; nid uuid;
 BEGIN
@@ -345,6 +379,38 @@ BEGIN
   IF p_manager_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_manager_id) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/manager_id', 'unknown', 'No such user.'))));
   END IF;
+  IF p_sponsor_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_sponsor_id) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/sponsor_id', 'unknown', 'No such user.'))));
+  END IF;
+  IF p_benefits_owner_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = p_benefits_owner_id) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/benefits_owner_id', 'unknown', 'No such user.'))));
+  END IF;
+  IF p_planned_start IS NOT NULL AND p_planned_end IS NOT NULL AND p_planned_end < p_planned_start THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/planned_end', 'invalid', 'Planned end is before planned start.'))));
+  END IF;
+  IF p_budget_amount IS NOT NULL AND p_budget_amount < 0 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/budget_amount', 'invalid', 'Not negative.'))));
+  END IF;
+  IF p_budget_currency IS NOT NULL AND upper(p_budget_currency) !~ '^[A-Z]{3}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/budget_currency', 'invalid', 'A 3-letter currency code.'))));
+  END IF;
+  -- Settings gates (OFF by default): sponsor on active, benefits owner on close.
+  IF p_status = 'active' AND coalesce((public.pmo_feature_setting('programmes.require_sponsor_on_active'))::boolean, false)
+     AND p_sponsor_id IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/sponsor_id', 'required', 'An active programme needs a sponsor (settings).'))));
+  END IF;
+  IF (p_status = 'closed' OR p_lifecycle_stage = 'closed')
+     AND coalesce((public.pmo_feature_setting('programmes.require_benefits_owner_on_close'))::boolean, false)
+     AND p_benefits_owner_id IS NULL THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/benefits_owner_id', 'required', 'Closing needs a benefits owner (settings).'))));
+  END IF;
+  -- A programme may not move portfolio while its projects belong to another (never silently repaired).
+  IF p_id IS NOT NULL AND to_regclass('public.pmo_portfolio_projects') IS NOT NULL AND EXISTS (
+       SELECT 1 FROM public.pmo_programme_projects pp
+       JOIN public.pmo_portfolio_projects pf ON pf.project_id = pp.project_id
+       WHERE pp.programme_id = p_id AND pf.portfolio_id IS DISTINCT FROM p_portfolio_id) THEN
+    PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'Programme projects belong to another portfolio; move the projects first.'));
+  END IF;
   IF to_regclass('public.pmo_portfolios') IS NOT NULL AND NOT EXISTS (SELECT 1 FROM public.pmo_portfolios pf WHERE pf.id = p_portfolio_id) THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/portfolio_id', 'unknown', 'No such portfolio.'))));
   END IF;
@@ -352,20 +418,34 @@ BEGIN
     PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'A programme with this code exists.'));
   END IF;
   IF p_id IS NULL THEN
-    INSERT INTO public.pmo_programmes (portfolio_id, code, name_en, name_ar, manager_id, status, lifecycle_stage, created_by)
-    VALUES (p_portfolio_id, btrim(p_code), btrim(p_name_en), NULLIF(btrim(coalesce(p_name_ar, '')), ''), p_manager_id, p_status, p_lifecycle_stage, public.app_actor()) RETURNING id INTO nid;
+    INSERT INTO public.pmo_programmes (portfolio_id, code, name_en, name_ar, manager_id, sponsor_id, benefits_owner_id,
+      description_en, description_ar, planned_start, planned_end, budget_amount, budget_currency, status, lifecycle_stage, created_by)
+    VALUES (p_portfolio_id, btrim(p_code), btrim(p_name_en), NULLIF(btrim(coalesce(p_name_ar, '')), ''), p_manager_id,
+      p_sponsor_id, p_benefits_owner_id, NULLIF(btrim(coalesce(p_description_en, '')), ''), NULLIF(btrim(coalesce(p_description_ar, '')), ''),
+      p_planned_start, p_planned_end, p_budget_amount, upper(p_budget_currency), p_status, p_lifecycle_stage, public.app_actor()) RETURNING id INTO nid;
   ELSE
     SELECT * INTO t FROM public.pmo_programmes WHERE id = p_id FOR UPDATE;
     IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
     IF p_version IS NOT NULL AND p_version <> t.row_version THEN PERFORM public.wf_err('precondition_failed'); END IF;
     before := public.pmo_programme_json(p_id, public.app_actor());
     UPDATE public.pmo_programmes SET portfolio_id = p_portfolio_id, code = btrim(p_code), name_en = btrim(p_name_en),
-      name_ar = NULLIF(btrim(coalesce(p_name_ar, '')), ''), manager_id = p_manager_id, status = p_status,
+      name_ar = NULLIF(btrim(coalesce(p_name_ar, '')), ''), manager_id = p_manager_id,
+      sponsor_id = p_sponsor_id, benefits_owner_id = p_benefits_owner_id,
+      description_en = NULLIF(btrim(coalesce(p_description_en, '')), ''), description_ar = NULLIF(btrim(coalesce(p_description_ar, '')), ''),
+      planned_start = p_planned_start, planned_end = p_planned_end,
+      budget_amount = p_budget_amount, budget_currency = upper(p_budget_currency), status = p_status,
       lifecycle_stage = p_lifecycle_stage, updated_at = now(), row_version = row_version + 1 WHERE id = p_id;
     nid := p_id;
   END IF;
   after := public.pmo_programme_json(nid, public.app_actor());
   PERFORM public.log_audit_write(CASE WHEN p_id IS NULL THEN 'pmo_programme_create' ELSE 'pmo_programme_update' END, 'programme', nid::text, before, after, btrim(p_reason));
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.automation_emit_event($1, $2, $3, $4)'
+      USING 'pmo', 'programme_changed',
+        jsonb_build_object('occurrence_key', 'programme:' || nid::text || ':v' || (after ->> 'row_version'),
+          'programme_id', nid::text, 'portfolio_id', p_portfolio_id::text, 'status', p_status, 'label', btrim(p_code)),
+        'programme:' || nid::text || ':v' || (after ->> 'row_version');
+  END IF;
   RETURN after;
 END $$;
 
@@ -383,10 +463,24 @@ BEGIN
   IF EXISTS (SELECT 1 FROM public.pmo_programme_projects pp WHERE pp.project_id = p_project AND pp.programme_id IS DISTINCT FROM p_programme) THEN
     PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'The project is already in another programme.'));
   END IF;
+  -- Portfolio consistency (P5): the project's portfolio must be the programme's portfolio.
+  IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL AND EXISTS (
+       SELECT 1 FROM public.pmo_portfolio_projects pf
+       JOIN public.pmo_programmes pr ON pr.id = p_programme
+       WHERE pf.project_id = p_project AND pf.portfolio_id IS DISTINCT FROM pr.portfolio_id) THEN
+    PERFORM public.wf_err('duplicate', jsonb_build_object('detail', 'The project belongs to another portfolio than the programme.'));
+  END IF;
   INSERT INTO public.pmo_programme_projects (programme_id, project_id, created_by) VALUES (p_programme, p_project, public.app_actor())
   ON CONFLICT (programme_id, project_id) DO NOTHING;
   PERFORM public.log_audit_write('pmo_programme_project_add', 'programme', p_programme::text, NULL,
     jsonb_build_object('programme_id', p_programme, 'project_id', p_project), btrim(p_reason));
+  IF to_regprocedure('public.automation_emit_event(text,text,jsonb,text)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.automation_emit_event($1, $2, $3, $4)'
+      USING 'pmo', 'programme_changed',
+        jsonb_build_object('occurrence_key', 'programme-project:' || p_programme::text || ':' || p_project::text,
+          'programme_id', p_programme::text, 'project_id', p_project::text),
+        'programme-project:' || p_programme::text || ':' || p_project::text;
+  END IF;
   RETURN public.pmo_programme_json(p_programme, public.app_actor());
 END $$;
 
@@ -448,7 +542,7 @@ BEGIN
                            'pmo_features_can_view_portfolio(uuid,uuid)', 'pmo_features_can_view_project(uuid,uuid)',
                            'pmo_features_visible_project_ids(uuid)', 'pmo_features_refs_json()',
                            'pmo_programme_json(uuid,uuid)', 'pmo_programmes_json(uuid)', 'pmo_programme_rollup(uuid,uuid)',
-                           'pmo_programme_save(uuid,uuid,text,text,text,uuid,text,text,text,integer)',
+                           'pmo_programme_save(uuid,uuid,text,text,text,uuid,text,text,text,integer,uuid,uuid,text,text,date,date,numeric,text)',
                            'pmo_programme_project_add(uuid,uuid,text)', 'pmo_programme_project_remove(uuid,uuid,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -462,7 +556,7 @@ BEGIN
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
     FOREACH f IN ARRAY ARRAY['admin_save_pmo_features_settings(jsonb,text,integer)',
-                             'pmo_programme_save(uuid,uuid,text,text,text,uuid,text,text,text,integer)',
+                             'pmo_programme_save(uuid,uuid,text,text,text,uuid,text,text,text,integer,uuid,uuid,text,text,date,date,numeric,text)',
                              'pmo_programme_project_add(uuid,uuid,text)', 'pmo_programme_project_remove(uuid,uuid,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;

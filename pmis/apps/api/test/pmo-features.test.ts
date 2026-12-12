@@ -50,6 +50,8 @@ describe("pmo features (contract 0.15.9690)", () => {
     expect(settings.body.monte_carlo.iterations).toBe(2000);
     expect(settings.body.change_control.enforcement_enabled).toBe(false);
     expect(settings.body.lessons.auto_suggest_enabled).toBe(true);
+    expect(settings.body.programmes).toMatchObject({ enabled: false, rollup_enabled: false,
+      require_sponsor_on_active: false, require_benefits_owner_on_close: false });
 
     // only admin.settings edit may write; If-Match is required; a stale version is refused
     expect((await a.entry.api.call("put", "/settings/pmo-features", { reason: REASON }, { "If-Match": '"0"' })).status).toBe(403);
@@ -88,8 +90,19 @@ describe("pmo features (contract 0.15.9690)", () => {
     // H-01 programmes: one programme, three projects, no fixed limit; a project sits in one programme
     const prog = await admin.api.call("post", "/pmo-features/programmes", {
       reason: REASON, portfolio_id: portfolioId, code: "PG-J4", name_en: "Features programme", name_ar: "برنامج المزايا",
+      sponsor_id: admin.user.id, benefits_owner_id: admin.user.id,
+      description_en: "Explicit programme entity", description_ar: "كيان برنامج صريح",
+      planned_start: "2027-01-01", planned_end: "2027-12-31", budget_amount: 250000, budget_currency: "LYD",
     });
-    expect(prog.status).toBe(201);
+    expect(prog.status, JSON.stringify(prog.body)).toBe(201);
+    expect(prog.body).toMatchObject({ sponsor_id: admin.user.id, benefits_owner_id: admin.user.id,
+      planned_start: "2027-01-01", planned_end: "2027-12-31", budget_currency: "LYD" });
+    expect(Number(prog.body.budget_amount)).toBe(250000);
+    // planned end before start is refused
+    expect((await admin.api.call("post", "/pmo-features/programmes", {
+      reason: REASON, portfolio_id: portfolioId, code: "PG-J4-BAD", name_en: "Bad dates",
+      planned_start: "2027-12-31", planned_end: "2027-01-01",
+    })).status).toBe(422);
     const programmeId = prog.body.id as string;
     expect(prog.body.row_version).toBe(1);
     expect(prog.body.portfolio_basis).toBe("unresolved_until_j1");

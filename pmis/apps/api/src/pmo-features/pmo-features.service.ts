@@ -173,7 +173,7 @@ export class PmoFeaturesService {
     const b = parse(programmeCreateSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-        SELECT pmo_programme_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.manager_id ?? null}::uuid, ${b.status ?? "draft"}::text, ${b.lifecycle_stage ?? "initiating"}::text, ${b.reason}::text, NULL::int) AS j`,
+        SELECT pmo_programme_save(NULL::uuid, ${b.portfolio_id}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.manager_id ?? null}::uuid, ${b.status ?? "draft"}::text, ${b.lifecycle_stage ?? "initiating"}::text, ${b.reason}::text, NULL::int, ${b.sponsor_id ?? null}::uuid, ${b.benefits_owner_id ?? null}::uuid, ${b.description_en ?? null}::text, ${b.description_ar ?? null}::text, ${b.planned_start ?? null}::date, ${b.planned_end ?? null}::date, ${b.budget_amount ?? null}::numeric, ${b.budget_currency ?? null}::text) AS j`,
     );
   }
 
@@ -192,7 +192,7 @@ export class PmoFeaturesService {
     const b = parse(programmePutSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-        SELECT pmo_programme_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.manager_id ?? null}::uuid, ${b.status}::text, ${b.lifecycle_stage}::text, ${b.reason}::text, ${version}::int) AS j`,
+        SELECT pmo_programme_save(${parse(uuidSchema, id)}::uuid, ${b.portfolio_id}::uuid, ${b.code}::text, ${b.name_en}::text, ${b.name_ar ?? null}::text, ${b.manager_id ?? null}::uuid, ${b.status}::text, ${b.lifecycle_stage}::text, ${b.reason}::text, ${version}::int, ${b.sponsor_id ?? null}::uuid, ${b.benefits_owner_id ?? null}::uuid, ${b.description_en ?? null}::text, ${b.description_ar ?? null}::text, ${b.planned_start ?? null}::date, ${b.planned_end ?? null}::date, ${b.budget_amount ?? null}::numeric, ${b.budget_currency ?? null}::text) AS j`,
     );
   }
 

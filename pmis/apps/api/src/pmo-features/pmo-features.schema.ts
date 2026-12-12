@@ -18,6 +18,14 @@ export const programmeCreateSchema = z
     name_en: nameEn,
     name_ar: nameAr,
     manager_id: optUuid,
+    sponsor_id: optUuid,
+    benefits_owner_id: optUuid,
+    description_en: z.string().trim().max(4000).nullable().optional(),
+    description_ar: z.string().trim().max(4000).nullable().optional(),
+    planned_start: dateString.nullable().optional(),
+    planned_end: dateString.nullable().optional(),
+    budget_amount: z.number().min(0).nullable().optional(),
+    budget_currency: z.string().regex(/^[A-Za-z]{3}$/).nullable().optional(),
     status: z.enum(["draft", "active", "on_hold", "closed"]).optional(),
     lifecycle_stage: z.enum(["initiating", "planning", "executing", "closing", "closed"]).optional(),
   })
@@ -31,6 +39,14 @@ export const programmePutSchema = z
     name_en: nameEn,
     name_ar: nameAr,
     manager_id: optUuid,
+    sponsor_id: optUuid,
+    benefits_owner_id: optUuid,
+    description_en: z.string().trim().max(4000).nullable().optional(),
+    description_ar: z.string().trim().max(4000).nullable().optional(),
+    planned_start: dateString.nullable().optional(),
+    planned_end: dateString.nullable().optional(),
+    budget_amount: z.number().min(0).nullable().optional(),
+    budget_currency: z.string().regex(/^[A-Za-z]{3}$/).nullable().optional(),
     status: z.enum(["draft", "active", "on_hold", "closed"]),
     lifecycle_stage: z.enum(["initiating", "planning", "executing", "closing", "closed"]),
   })
@@ -485,7 +501,7 @@ const featuresSection = (shape: Record<string, z.ZodTypeAny>) =>
 export const pmoFeaturesSettingsPutSchema = z
   .object({
     reason,
-    programmes: featuresSection({ rollup_enabled: z.boolean() }),
+    programmes: featuresSection({ enabled: z.boolean(), rollup_enabled: z.boolean(), require_sponsor_on_active: z.boolean(), require_benefits_owner_on_close: z.boolean() }),
     dependencies: featuresSection({ board_enabled: z.boolean() }),
     change_control: featuresSection({ enforcement_enabled: z.boolean(), require_ccb_decision: z.boolean() }),
     monte_carlo: featuresSection({

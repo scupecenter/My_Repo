@@ -3314,6 +3314,14 @@ model PmoProgrammes {
   name_en          String  
   name_ar          String? 
   manager_id       String?   @db.Uuid
+  sponsor_id       String?   @db.Uuid
+  benefits_owner_id String?  @db.Uuid
+  description_en   String?
+  description_ar   String?
+  planned_start    DateTime? @db.Date
+  planned_end      DateTime? @db.Date
+  budget_amount    Decimal?  @db.Decimal
+  budget_currency  String?
   status           String    @default("draft")
   lifecycle_stage  String    @default("initiating")
   created_by       String?   @db.Uuid
