@@ -204,7 +204,8 @@ describe('auth_local_lookup (migration 8615: three UNION ALL branches)', () => {
   it('returns nothing for a disabled, deleted or break-glass account, or a non-matching shape', async () => {
     const disabled = await makeUser(db, { status: 'disabled' });
     const deleted = await makeUser(db, { assigned: true });
-    await db.query('UPDATE users SET deleted_at = now() WHERE id = $1', [deleted.id]);
+    // users_deleted_is_disabled: a deleted account is disabled too.
+    await db.query("UPDATE users SET deleted_at = now(), status = 'disabled' WHERE id = $1", [deleted.id]);
     const breakGlass = await makeUser(db, { assigned: true });
     await db.query('UPDATE users SET is_break_glass = true WHERE id = $1', [breakGlass.id]);
     for (const u of [disabled, deleted, breakGlass]) {
