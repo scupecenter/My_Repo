@@ -579,6 +579,8 @@ export class AuthService {
     }, auth.user.id);
     throw new ProblemException(409, 'invalid_transition', {
       detail: 'The employee-ID link is part of the first company sign-in, which is not available yet. An administrator sets the employee ID of a local account in Users & Roles.',
+      // ISO-DEEP-F-NEG-12: machine-readable state; same answer whatever ID is typed (no registry oracle).
+      extra: { state: 'link_unavailable', next_step: 'admin_sets_employee_id' },
       commit: true, // the System Log row of the refusal stays
     });
   }
