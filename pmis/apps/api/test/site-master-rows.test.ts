@@ -149,7 +149,7 @@ describe('GET /site-master/{menu}/rows: the page and its values', () => {
 
   it('fills the issue columns (GA:GE) from the open issue of the site', async () => {
     const s = await site(1);
-    await db.query(`INSERT INTO issues (site_id, region_id, title, detail, raised_date, status) VALUES ($1, 1, 'Access road blocked', 'Gate closed', DATE '2026-04-02', 'open')`, [s.id]);
+    await db.query(`INSERT INTO register_records (entity_id, version_no, is_current, register_key, site_id, region_id, state, data) VALUES (gen_random_uuid(), 1, true, 'issues', $1, 1, 'approved', '{"pending_issue":"Access road blocked","root_cause":"Gate closed","raised_date":"2026-04-02","issue_status":"Open"}')`, [s.id]);
     const a = await actor(app, db, { regions: [1], grants: [['sites', 'view'], ['issues', 'view']] });
     const res = await a.api.call('get', `/site-master/master/rows?site_code=${s.code}`);
     expect(res.status).toBe(200);
