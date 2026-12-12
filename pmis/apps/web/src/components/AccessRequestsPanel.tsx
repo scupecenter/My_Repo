@@ -3,7 +3,6 @@ import { useTranslation } from 'react-i18next';
 import { useAccessRequests, useCatalogue, useDecideAccessRequest, useEffectiveAccess, useProfiles, useReplaceProfile, type AccessRequest } from '@/api/admin';
 import type { PermissionProfile, PermissionProfileInput } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
-import { QueryError } from './States';
 import { useToast } from '@/components/Toast';
 
 /** The body of the existing profile PUT with View on one module added (nothing else changes; a profile that has it already is sent as it is). */
@@ -69,7 +68,6 @@ export function AccessRequestsPanel() {
   const [moduleKey, setModuleKey] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const items = q.data ?? [];
-  if (q.isError) return <QueryError error={q.error} onRetry={() => void q.refetch()} testid="access-requests-error" />;
   if (items.length === 0) return null;
   const open = (req: AccessRequest, kind: 'approve' | 'decline' | 'grant') => { setDlg({ req, kind }); setProfileId(''); setModuleKey(req.module_key ?? ''); setErr(null); };
   const close = () => setDlg(null);

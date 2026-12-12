@@ -248,7 +248,9 @@ describe('hybrid mode list', () => {
       'GET /groups/:id', 'POST /groups/:id/members', 'DELETE /groups/:id/members/:userId', 'GET /departments',
       'POST /departments', 'PATCH /departments/:id', 'PUT /users/:id/org', 'GET /messages/contacts',
       'GET /messages/threads', 'POST /messages/threads', 'GET /messages/threads/:id', 'POST /messages/threads/:id/replies',
-      'POST /messages/threads/:id/read', 'GET /announcements', 'POST /announcements', 'GET /announcements/:id',
+      'POST /messages/threads/:id/read',
+      // m1 open messaging, channels, meetings, presence
+      'DELETE /messages/:id', 'DELETE /messages/threads/:id/members/:sub', 'GET /meetings', 'GET /meetings/:id', 'GET /meetings/:id/site-view', 'GET /meetings/features', 'GET /meetings/presence', 'GET /meetings/site/:id/minutes', 'GET /messages/attachments/:id/download', 'GET /messages/channels/features', 'GET /messages/features', 'GET /messages/search', 'GET /messages/threads/:id/attachments/:sub', 'GET /settings/channels-features', 'GET /settings/meetings-features', 'GET /settings/messaging-features', 'PATCH /meetings/:id', 'PATCH /messages/:id', 'PATCH /messages/threads/:id', 'POST /meetings', 'POST /meetings/:id/cancel', 'POST /meetings/:id/decisions', 'POST /meetings/:id/respond', 'POST /meetings/decisions/:id/task', 'POST /messages/:id/forward', 'POST /messages/:id/read', 'POST /messages/attachments', 'POST /messages/channels', 'POST /messages/threads/:id/archive', 'POST /messages/threads/:id/attachments', 'POST /messages/threads/:id/leave', 'POST /messages/threads/:id/members', 'POST /messages/uploads', 'PUT /me/presence', 'PUT /meetings/:id/minutes', 'PUT /messages/threads/:id/prefs', 'PUT /settings/channels-features', 'PUT /settings/meetings-features', 'PUT /settings/messaging-features', 'GET /announcements', 'POST /announcements', 'GET /announcements/:id',
       'GET /announcements/:id/responses', 'GET /announcements/:id/responses/export', 'POST /announcements/:id/respond', 'GET /me/announcements/pending',
       'GET /regions', 'GET /roles', 'POST /roles', 'GET /roles/:id',
       'PATCH /roles/:id', 'GET /permissions/catalogue', 'POST /access-requests', 'GET /access-requests/texts',
@@ -445,7 +447,6 @@ describe('hybrid mode list', () => {
       'PUT /settings/dashboard/snapshot-schedule', 'GET /settings/dashboard/tab-activities', 'PUT /settings/dashboard/tab-activities', 'GET /settings/dashboard/progress-rag',
       'PUT /settings/dashboard/progress-rag', 'GET /settings/dashboard/site-complexity-weighting', 'PUT /settings/dashboard/site-complexity-weighting', 'GET /settings/integrations/outbound', 'PUT /settings/integrations/outbound/enabled', 'POST /settings/integrations/outbound/destinations',
       'PUT /settings/integrations/outbound/destinations/:id', 'POST /settings/integrations/outbound/destinations/:id/archive', 'GET /settings/integrations/outbound/deliveries',
-      'GET /settings/integrations/github/repos', 'POST /settings/integrations/github/repos', 'DELETE /settings/integrations/github/repos/:id', 'GET /integrations/github/links', 'POST /integrations/github/webhook',
       'GET /settings/integrations/inbound', 'PUT /settings/integrations/inbound/sources/:id', 'POST /settings/integrations/inbound/sources',
       'POST /settings/integrations/inbound/sources/:id/archive', 'POST /settings/integrations/inbound/sources/:id/keys', 'POST /settings/integrations/inbound/sources/:id/preview',
       'GET /settings/integrations/inbound/sources/:id/requests', 'POST /settings/integrations/inbound/requests/:id/retry', 'POST /settings/integrations/inbound/keys/:keyId/revoke',

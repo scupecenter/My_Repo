@@ -478,6 +478,23 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | messages | KEEP | Messages between users (append-only). |
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
+| message_attachments | KEEP | Message attachment records: name, type, size, uploader (2100, written only through the message doors). |
+| message_links | KEEP | Links from a message to a site, register or record (2100). |
+| message_versions | KEEP | Earlier versions of an edited message (2100). |
+| message_reads | KEEP | Per-user read marks of a message (2100). |
+| message_thread_prefs | KEEP | Per-user thread mute and mute-until (2110). |
+| message_reactions | KEEP | One emoji reaction per person per message (8067): kept with their messages. |
+| message_pins | KEEP | A message pin in a thread's Pinned panel (8069): kept with its message. |
+| link_previews | KEEP | The global link-preview cache (8074): one row per URL, kept like the messages it serves. |
+| message_link_hides | KEEP | A sender's per-link preview removal (8074): kept with its message. |
+| message_drafts | KEEP | An unsent message draft, one per thread per author (8077, personal): kept with its thread; a send clears it, a reset does not. |
+| external_channel_invites | KEEP | An external-channel guest invite (8078): the invited email, who invited, and the accept/revoke state; kept with its channel. The token itself is never stored. |
+| ask_threads | KEEP | An Ask assistant conversation, per person and private (8080): kept with its asker; the retention sweep drops old ones, a reset does not. |
+| ask_messages | KEEP | A question or a cited answer in an Ask conversation (8080): kept with its thread; the retention sweep drops old ones, a reset does not. |
+| connect_meetings | KEEP | Meetings: title, time, optional site (the site link is set to null if the site goes), join link, minutes (2120). Communication, kept like messages. |
+| connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
+| connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |
+| user_presence | KEEP | Per-user status and status message (2120, personal). |
 | announcements | KEEP | Announcements. |
 | e2e_identity_keys | KEEP | End-to-end encryption identity public keys (9631). The private keys never leave the devices. |
 | e2e_devices | KEEP | End-to-end encryption device keys and certificates (9631). |
@@ -496,9 +513,6 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | saved_view_region_targets | KEEP | Saved view sharing. |
 | document_grid_views | KEEP | Personal column layout of the documents grid. |
 | dashboard_share_links | KEEP | Dashboard share links (0561): kept like saved views - a link grants nothing by itself and the opener always sees their own data. Row-level security since 1120 (read by exact token only); the plan is unchanged. |
-| github_repos | KEEP | GitHub repositories (4263): the webhook configuration and the PR link history survive a data reset; the link history is the audit trail of what changed a task or a record. |
-| github_links | KEEP | GitHub PR links (4263): kept with github_repos. |
-| github_events | KEEP | GitHub webhook deliveries (4263): kept with github_repos. |
 
 ### Logs (KEEP, append-only)
 

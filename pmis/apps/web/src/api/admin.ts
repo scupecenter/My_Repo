@@ -148,7 +148,7 @@ export function useReplaceProfile() {
 
 export const useCreateRole = () => {
   const qc = useQueryClient();
-  return useMutation<Role, ApiError, Record<string, unknown>>({ mutationFn: (body) => api.post('/roles', { body }), onSettled: () => refresh(qc, 'roles', 'user', 'users', 'assignments') });
+  return useMutation<Role, ApiError, Record<string, unknown>>({ mutationFn: (body) => api.post('/roles', { body }), onSettled: () => refresh(qc, 'roles') });
 };
 export function useRolePatch() {
   const qc = useQueryClient();
@@ -161,7 +161,7 @@ export function useRolePatch() {
       return { rollback: () => qc.setQueryData(['roles'], before) };
     },
     onError: (_e, _v, c) => c?.rollback(),
-    onSettled: () => refresh(qc, 'roles', 'user', 'users', 'assignments'), // a role's name and default profile show on user pages and assignment lists
+    onSettled: () => refresh(qc, 'roles'),
   });
 }
 

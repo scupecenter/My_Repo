@@ -10,6 +10,18 @@ import { ArchiveSettings } from './ArchiveSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
+import { MessagingSettings } from './MessagingSettings';
+import { ChannelsSettings } from './ChannelsSettings';
+import { ReactionsSettings } from './ReactionsSettings';
+import { ConnectSearchSettings } from './ConnectSearchSettings';
+import { ConnectPinsSettings } from './ConnectPinsSettings';
+import { ConnectChannelThreadsSettings } from './ConnectChannelThreadsSettings';
+import { ConnectPresenceSettings } from './ConnectPresenceSettings';
+import { ConnectDraftsSettings } from './ConnectDraftsSettings';
+import { ConnectAskSettings } from './ConnectAskSettings';
+import { ConnectExternalSettings } from './ConnectExternalSettings';
+import { ConnectLinkPreviewsSettings } from './ConnectLinkPreviewsSettings';
+import { MeetingsSettings } from './MeetingsSettings';
 import { Retention } from './Retention';
 import { Dlp, Freeze, Idle } from './Rules';
 import { SlaRules } from './SlaRules';
@@ -148,6 +160,8 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
   { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }] },
+  // Connect (the 2026-12-02 communication program): Chat and Channels settings live here; Mail, Meetings, Calls and Attendance join with their modules
+  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'meetings' }, { key: 'e2e' }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
@@ -157,9 +171,6 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'emailin', adminOnly: true }, { key: 'signinblock', adminOnly: true }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }] },
-  // Connect E2E encryption (9631): the connect tab starts with the E2E section only. PRs #3812-#3814 add the other
-  // Connect sections (messaging, channels, meetings, reactions, search, pins); the tab merges at the merge agent.
-  { key: 'connect', sections: [{ key: 'e2e' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
@@ -358,10 +369,6 @@ export function SettingsRoutes() {
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
         </Route>
-        <Route path="connect" element={<TabFrame tab="connect" />}>
-          <Route index element={<Navigate to="e2e" replace />} />
-          <Route path="e2e" element={<ConnectE2eSettings />} />
-        </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
           <Route path="mailbox" element={<MailAccountSettings />} />
@@ -373,6 +380,19 @@ export function SettingsRoutes() {
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<Notifications />} />
           <Route path="threads" element={<CommentThreadsSettings />} />
+          <Route path="connect/messaging" element={<MessagingSettings />} />
+          <Route path="connect/e2e" element={<ConnectE2eSettings />} />
+          <Route path="connect/channels" element={<ChannelsSettings />} />
+          <Route path="connect/reactions" element={<ReactionsSettings />} />
+          <Route path="connect/search" element={<ConnectSearchSettings />} />
+          <Route path="connect/pins" element={<ConnectPinsSettings />} />
+          <Route path="connect/channel-threads" element={<ConnectChannelThreadsSettings />} />
+          <Route path="connect/presence" element={<ConnectPresenceSettings />} />
+          <Route path="connect/link-previews" element={<ConnectLinkPreviewsSettings />} />
+          <Route path="connect/drafts" element={<ConnectDraftsSettings />} />
+          <Route path="connect/ask" element={<ConnectAskSettings />} />
+          <Route path="connect/external" element={<ConnectExternalSettings />} />
+          <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />

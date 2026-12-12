@@ -1,6 +1,6 @@
 # Architecture
 
-Sham PMIS manages the delivery of telecom sites (towers, telecom equipment, civil works) from acquisition to handover. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Section 8 contains a dated snapshot from `main` and commands to recount it.
+Sham PMIS manages the delivery of telecom sites (towers, telecom equipment, civil works) from acquisition to handover. This page is the map: what the parts are, how they connect, where the rules are enforced, and where to read more. Numbers on this page were counted on `main` on 2026-11-28; the table at the end says how to recount them.
 
 ## 1. The system in one picture
 
@@ -57,7 +57,7 @@ Rights are not coded in the API. They come from the responsibility matrix (modul
 
 ## 4. Modules of the API
 
-The API modules under `pmis/apps/api/src` are grouped below by area.
+The API has 59 module folders under `pmis/apps/api/src`. They group like this:
 
 | Group | Modules |
 |---|---|
@@ -111,9 +111,7 @@ flowchart TB
 
 ## 7. Quality gates
 
-The [CI workflow](.github/workflows/ci.yml) covers API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; row-level security coverage; and installer script checks. The Changed areas job can skip API or Web on a pull request when its changes do not need those jobs. The [security workflow](.github/workflows/security.yml) scans secrets, code, dependencies and infrastructure.
-
-The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.md#ci). RLS coverage runs independently of those branch requirements. See [`pmis/infra/README.md`](pmis/infra/README.md) and [ADR 0018](pmis/docs/adr/0018-delivery-process.md) for the delivery process.
+Every pull request runs: API typecheck, lint, build and tests on PostgreSQL 16; web typecheck, lint, unit tests, build and Playwright end-to-end; OpenAPI lint; the row-level security coverage guard; installer script checks; and the security workflow (secret scan on the tree and on the full git history, code scan, dependency scan, infrastructure scan). A pull request is merged only when all nine checks pass. See [`pmis/infra/README.md`](pmis/infra/README.md) and ADR [0018](pmis/docs/adr/0018-delivery-process.md).
 
 ## 8. Numbers and how to recount them
 
@@ -122,6 +120,7 @@ The checks GitHub requires for `main` are listed in [Contributing](CONTRIBUTING.
 | Prisma migrations | 462 folders, highest `2772` | `ls pmis/apps/api/prisma/migrations \| grep -c '^[0-9]'` |
 | SQL mirrors | 460 files, highest `2772` | `ls pmis/db/sql \| grep -c '^[0-9]'` |
 | Prisma models and enums | 144 and 34 | `grep -c '^model ' pmis/apps/api/prisma/schema.prisma` |
+| API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` |
 | API paths and operations | 748 and 958 | `grep -cE '^  /[a-z]' pmis/contracts/openapi.yaml` (paths), `grep -cE '^    (get\|post\|put\|patch\|delete):' pmis/contracts/openapi.yaml` (operations) |
 | API module folders | 69 | `ls -d pmis/apps/api/src/*/ \| wc -l` |
 | Web pages | 304 entries in `pmis/apps/web/src/pages` | `ls pmis/apps/web/src/pages \| wc -l` |
