@@ -125,8 +125,9 @@ END $$;
 -- notify_on_release}: enabling needs a matter and a non-empty scope; releasing, narrowing the scope
 -- or bringing hold_until earlier needs step-up; every change is audited (legal_hold_set /
 -- legal_hold_released) with reason and If-Match version, and a release raises the System Admin
--- alert when notify_on_release was on. Scope enforcement in this carrier: audit_log (the purge
--- below); security_log/system_log purge doors live in main, their guard rides the merge.
+-- alert when notify_on_release was on. Scope enforcement covers all three purge doors in this
+-- carrier: audit_log (section 4 below) and the security_log/system_log purges redefined in
+-- section 4b with the same guard, so no scope waits for a later merge.
 -- ---------------------------------------------------------------------------------------------------------------------
 INSERT INTO public.settings (key, value, description, updated_at)
 VALUES ('logs.legal_hold',
@@ -150,7 +151,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'matter', coalesce(v ->> 'matter', ''),
     'hold_until', v -> 'hold_until',
     'notify_on_release', coalesce((v ->> 'notify_on_release')::boolean, true),
-    'active', public.log_legal_hold_active('audit_log'),
+    'active', (public.log_legal_hold_active('audit_log') OR public.log_legal_hold_active('security_log') OR public.log_legal_hold_active('system_log')),
     'version', coalesce((v ->> 'version')::int, 1),
     'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'logs.legal_hold'), '{}'::jsonb) AS v) x
@@ -275,6 +276,68 @@ BEGIN
   PERFORM public.log_audit_write('audit_log.purge', 'audit_log', NULL, NULL,
     jsonb_build_object('purged_through', upto, 'rows', n, 'retention_days', days), NULL);
   RETURN n;
+END $$;
+
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 4b. The security_log and system_log purge doors (044) gain the same legal-hold guard and the
+--     same signed-job door rule as the audit purge above, redefined here so every scope in
+--     logs.legal_hold is enforced by this carrier. Bodies are the 044 bodies unchanged apart
+--     from the two guards; ownership and grants are re-asserted exactly as 044 set them
+--     (system: pmis_definer; security: pmis_identity_owner), and the identity owner gains
+--     EXECUTE on log_legal_hold_active, which its definer purge now calls.
+-- ---------------------------------------------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public.log_purge_system_log() RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'system_log_days')::int, 365), 90); n bigint;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed log_purge job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF public.log_legal_hold_active('system_log') THEN RETURN 0; END IF;
+  PERFORM set_config('pmis.log_purge', 'system_log', true);
+  DELETE FROM public.system_log WHERE at < now() - make_interval(days => days);
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM set_config('pmis.log_purge', '', true);
+  RETURN n;
+END $$;
+
+CREATE OR REPLACE FUNCTION public.log_purge_security_log() RETURNS bigint
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'security_log_days')::int, 730), 365); upto bigint; n bigint := 0; h bigint;
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed log_purge job'
+      USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF public.log_legal_hold_active('security_log') THEN RETURN 0; END IF;
+  PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.security'));
+  SELECT seq, purged_through INTO h, upto FROM public.log_chain_heads WHERE log = 'security' FOR UPDATE;
+  SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.security_log_chain c JOIN public.security_log s ON s.id = c.security_id
+  WHERE c.seq > (SELECT purged_through FROM public.log_chain_heads WHERE log = 'security') AND s.at >= now() - make_interval(days => days);
+  IF upto <= (SELECT purged_through FROM public.log_chain_heads WHERE log = 'security') THEN RETURN 0; END IF;
+  PERFORM set_config('pmis.log_purge', 'security_log', true);
+  DELETE FROM public.security_log s USING public.security_log_chain c WHERE c.security_id = s.id AND c.seq <= upto;
+  GET DIAGNOSTICS n = ROW_COUNT;
+  PERFORM set_config('pmis.log_purge', '', true);
+  UPDATE public.log_chain_heads SET purged_through = upto, updated_at = clock_timestamp() WHERE log = 'security';
+  RETURN n;
+END $$;
+
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.log_purge_system_log() OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.log_purge_system_log() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_purge_system_log() TO pmis_definer';
+  EXECUTE 'ALTER FUNCTION public.log_purge_security_log() OWNER TO pmis_identity_owner';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.log_purge_security_log() FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_purge_security_log() TO pmis_identity_owner, pmis_definer';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_legal_hold_active(text) TO pmis_identity_owner';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_purge_system_log() TO pmis_app';
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.log_purge_security_log() TO pmis_app';
+  END IF;
 END $$;
 
 -- ---------------------------------------------------------------------------------------------------------------------

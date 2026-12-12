@@ -132,7 +132,7 @@ describe('migration 1844: audit_log retention', () => {
     expect((await plain.call('post', '/audit-log/archive/exports', {})).status).toBe(403);
   });
 
-  it('legal hold (off by default) stops the purge in scope until released with step-up', async () => {
+  it('legal hold (off by default) stops every purge door in scope (audit, security, system) until released with step-up', async () => {
     const off = (await db.query('SELECT log_legal_hold_json() AS j')).rows[0].j;
     expect(off).toMatchObject({ enabled: false, active: false, scope: ['audit_log'] });
 
@@ -152,21 +152,34 @@ describe('migration 1844: audit_log retention', () => {
     await expect(db.query(`SELECT log_set_legal_hold('{"enabled":true,"scope":["audit_log"],"matter":""}'::jsonb, 'no matter given', NULL)`)).rejects.toThrow();
     await db.query('ROLLBACK');
 
-    const on = await setHold({ enabled: true, scope: ['audit_log'], matter: 'Case 1844 hold', hold_until: null, notify_on_release: true }, 'hold for the case');
+    const on = await setHold({ enabled: true, scope: ['audit_log', 'security_log', 'system_log'], matter: 'Case 1844 hold', hold_until: null, notify_on_release: true }, 'hold for the case');
     expect(on).toMatchObject({ enabled: true, active: true, matter: 'Case 1844 hold' });
     expect((await db.query(`SELECT log_legal_hold_active('audit_log') AS a`)).rows[0].a).toBe(true);
+    expect((await db.query(`SELECT log_legal_hold_active('security_log') AS a`)).rows[0].a).toBe(true);
+    expect((await db.query(`SELECT log_legal_hold_active('system_log') AS a`)).rows[0].a).toBe(true);
 
     await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'audit'`);
     const oldId = await oldRow(400, 'legal_hold_old');
+    // expired rows behind the other two purge doors: system (365-day retention) and security
+    // (730-day retention, chain prefix marked purged first, as in the audit case above)
+    const sysId = Number((await db.query(
+      `INSERT INTO system_log (level, source, message, at) VALUES ('info', 'legal_hold_probe', 'legal_hold_old', now() - interval '400 days') RETURNING id`)).rows[0].id);
+    await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'security'`);
+    const secId = Number((await db.query(
+      `INSERT INTO security_log (event, outcome, at, detail) VALUES ('sign_in_succeeded', 'success', now() - interval '800 days', '{"legal_hold_probe": true}'::jsonb) RETURNING id`)).rows[0].id);
     await app.get(JobRunsService).purge();
     expect((await db.query('SELECT 1 FROM audit_log WHERE id = $1', [oldId])).rowCount).toBe(1);
+    expect((await db.query('SELECT 1 FROM system_log WHERE id = $1', [sysId])).rowCount).toBe(1);
+    expect((await db.query('SELECT 1 FROM security_log WHERE id = $1', [secId])).rowCount).toBe(1);
     expect((await db.query('SELECT 1 FROM audit_log_archive WHERE id = $1', [oldId])).rowCount).toBe(0);
 
-    const released = await setHold({ enabled: false, scope: ['audit_log'], matter: 'Case 1844 hold', hold_until: null, notify_on_release: true }, 'case closed');
+    const released = await setHold({ enabled: false, scope: ['audit_log', 'security_log', 'system_log'], matter: 'Case 1844 hold', hold_until: null, notify_on_release: true }, 'case closed');
     expect(released).toMatchObject({ enabled: false, active: false });
     await app.get(JobRunsService).purge();
     expect((await db.query('SELECT 1 FROM audit_log WHERE id = $1', [oldId])).rowCount).toBe(0);
     expect((await db.query('SELECT 1 FROM audit_log_archive WHERE id = $1', [oldId])).rowCount).toBe(1);
+    expect((await db.query('SELECT 1 FROM system_log WHERE id = $1', [sysId])).rowCount).toBe(0);
+    expect((await db.query('SELECT 1 FROM security_log WHERE id = $1', [secId])).rowCount).toBe(0);
     for (const a of ['legal_hold_set', 'legal_hold_released'])
       expect((await db.query(`SELECT 1 FROM audit_log WHERE action = $1 AND entity_id = 'logs.legal_hold'`, [a])).rowCount).toBeGreaterThanOrEqual(1);
     expect((await db.query(`SELECT 1 FROM security_alerts WHERE rule = 'legal_hold_released'`)).rowCount).toBeGreaterThanOrEqual(1);
