@@ -1,9 +1,9 @@
 # Plan: ENG-19 unified RAG thresholds engine (2026-12-02)
 
-Spec: `docs/specs/eng-19-rag-thresholds-engine.md`. Branch `feat/rag-thresholds-engine` from main, draft PR, migration range 2860-2919 (2860 used).
+Spec: `docs/specs/eng-19-rag-thresholds-engine.md`. Branch `feat/rag-thresholds-engine` from main, draft PR, migration range 4918-2919 (4918 used).
 
 ## Steps
-1. Migration `2860_rag_engine` + mirror `db/sql/2860_rag_engine.sql` (byte-identical):
+1. Migration `4918_rag_engine` + mirror `db/sql/4918_rag_engine.sql` (byte-identical):
    - `rag_colour(value, green, amber, direction)` (immutable engine);
    - `rag_catalogue()` (the closed context list, grouped);
    - `rag_thresholds_json()`, `rag_contexts_resolved()`, `admin_save_rag_thresholds()`, `rag_thresholds_merge()` (guarded shared writer, audit);

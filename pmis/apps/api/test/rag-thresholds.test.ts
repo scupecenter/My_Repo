@@ -3,11 +3,10 @@ import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { q } from "./calc-helpers";
 import { startApp, superDb } from "./helpers";
-import { team, type Team } from "./reg-helpers";
-import { plainAdmin } from "./wf-helpers";
+import { actor, plainAdmin } from "./wf-helpers";
 
 /**
- * ENG-19 (contract 0.15.2860, migration 2860): the one home of every red/amber/green threshold. Any signed-in user reads the
+ * ENG-19 (contract 0.15.4918, migration 4918): the one home of every red/amber/green threshold. Any signed-in user reads the
  * catalogue (off by default, the agreed numbers as suggestions); the write needs admin.settings edit for all regions, a reason
  * and If-Match, and is audited as rag_thresholds_update. The engine rag_colour is checked directly in the database.
  * The suite restores every context it touches, so the shared test database keeps the all-off defaults.
@@ -27,17 +26,18 @@ afterAll(async () => {
 const codesOf = (body: { errors?: { code: string; path?: string }[] }): string[] =>
   (body.errors ?? []).map((e) => `${e.path}:${e.code}`).sort();
 
-describe("RAG thresholds (contract 0.15.2860)", () => {
+describe("RAG thresholds (contract 0.15.4918)", () => {
   it("reads the catalogue (all off, agreed defaults), writes admin-only with If-Match, validates, versions and audits", async () => {
     const admin = await plainAdmin(app, db);
-    const g: Team = await team(app, db, "gecol", "gecol", 7);
+    // a signed-in reader without admin.settings: the catalogue is readable, the write is not
+    const reader = await actor(app, db, { level: "entry", grants: [["sites", "view"]], regions: [7], modules: null });
 
     const cur = await admin.api.call("get", "/settings/rag-thresholds");
     expect(cur.status).toBe(200);
-    expect(cur.body.items.length).toBe(26);
-    // 2860 carries the previously enabled contractor performance thresholds over unchanged (nothing resets on deploy):
+    expect(cur.body.items.length).toBe(28);
+    // 4918 carries the previously enabled contractor performance thresholds over unchanged (nothing resets on deploy):
     // the four contractor_* items stay enabled, every new context starts off.
-    const carried = new Set(["contractor_snag_return_pct", "contractor_quality_fail_pct", "contractor_snag_overdue_pct", "contractor_contract_expiry_days"]);
+    const carried = new Set(["contractor_snag_return_pct", "contractor_quality_fail_pct", "contractor_snag_overdue_pct", "contractor_contract_expiry_days", "health_score"]);
     for (const it of cur.body.items as { code: string; enabled: boolean }[]) {
       expect(it.enabled, it.code).toBe(carried.has(it.code));
     }
@@ -49,8 +49,11 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
     expect(byCode.get("site_open_snags")).toMatchObject({ green: 0, amber: 3, direction: "lower" });
     expect(byCode.get("warehouse_receive_rate")).toMatchObject({ green: 90, amber: 75, direction: "higher" });
     expect(byCode.get("delay_risk")).toMatchObject({ green: 29, amber: 59, direction: "lower" });
+    // the health and contractor-ranking bands are contexts of the one store
+    expect(byCode.get("health_score")).toMatchObject({ green: 85, amber: 70, direction: "higher", enabled: true });
+    expect(byCode.get("contractor_ranking")).toMatchObject({ green: 80, amber: 60, direction: "higher", enabled: false });
     // any signed-in user reads the numbers (they only colour what the reader already sees)
-    const read = await g.entry.api.call("get", "/settings/rag-thresholds");
+    const read = await reader.api.call("get", "/settings/rag-thresholds");
     expect(read.status).toBe(200);
     const etag = cur.headers.etag as string;
 
@@ -58,7 +61,7 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
 
     // only admin.settings edit (for all regions) may write
     expect(
-      (await g.entry.api.call("put", "/settings/rag-thresholds", body({}), { "If-Match": etag })).status,
+      (await reader.api.call("put", "/settings/rag-thresholds", body({}), { "If-Match": etag })).status,
     ).toBe(403);
     // If-Match is required; a stale version is refused
     expect((await admin.api.call("put", "/settings/rag-thresholds", body({}))).status).toBe(428);
@@ -204,6 +207,6 @@ describe("RAG thresholds (contract 0.15.2860)", () => {
     expect(rows[0]).toEqual({ missing: "none", g: "green", a: "amber", r: "red", hg: "green", ha: "amber", hr: "red" });
     // the catalogue lists the contexts the consumers read, in both languages
     const cat = await q(db, `SELECT jsonb_array_length(rag_catalogue()) AS n`);
-    expect(Number(cat[0]!.n)).toBe(26);
+    expect(Number(cat[0]!.n)).toBe(28);
   });
 });

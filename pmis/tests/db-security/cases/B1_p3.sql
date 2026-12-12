@@ -136,7 +136,7 @@ UPDATE import_batches SET mode = 'draft' WHERE id = '{{BATCH_STREAM_TRI}}';
 -- @actor ALICE
 -- @region 1
 -- @expect error 42501 permission denied for function
-SELECT mi_pmis_row('{{SITE_BEN}}');
+SELECT mi_sham_row('{{SITE_BEN}}');
 -- @end
 
 -- @case P3-16

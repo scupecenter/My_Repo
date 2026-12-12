@@ -181,7 +181,7 @@ export class DashboardService {
     const meta = (r.meta ?? {}) as Json;
     const basis = (r.basis ?? {}) as Json;
     const milestones = (r.milestones ?? []) as Json[];
-    // ENG-19 (0.15.2860): the milestone nodes colour from the milestone_late_days context of the shared thresholds store (only while
+    // ENG-19 (0.15.4918): the milestone nodes colour from the milestone_late_days context of the shared thresholds store (only while
     // an admin has turned it on). The value is the worse of the mean days the open sites run past their planned date and the mean
     // working-days delay of the sites done late.
     const msCtxRows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
@@ -193,9 +193,11 @@ export class DashboardService {
         : null;
     const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
     const milestonesRag = milestones.map((m) => {
-      const lateDays = Math.max(num(m.avg_overdue_days_open) ?? 0, num(m.avg_delay_wd) ?? 0);
-      const rag = msTh === null ? null : ragColour(lateDays, msTh.green, msTh.amber, msTh.direction);
-      return { ...m, late_days: Math.round(lateDays * 10) / 10, rag: rag === 'none' ? null : rag };
+      const open = num(m.avg_overdue_days_open);
+      const done = num(m.avg_delay_wd);
+      const lateDays = open === null && done === null ? null : Math.max(open ?? 0, done ?? 0);
+      const rag = msTh === null || lateDays === null ? null : ragColour(lateDays, msTh.green, msTh.amber, msTh.direction);
+      return { ...m, late_days: lateDays === null ? null : Math.round(lateDays * 10) / 10, rag: rag === 'none' ? null : rag };
     });
     const headlineRaw = (r.headline ?? {}) as Json;
     // 0.15.1220: the CW and TE tabs count only the activities listed in Settings > Dashboard; PMO counts all
@@ -271,7 +273,7 @@ export class DashboardService {
   }
 
   /**
-   * ENG-19 (0.15.2860): every region row of the regions card carries `site_health`, the worst site health of its sites
+   * ENG-19 (0.15.4918): every region row of the regions card carries `site_health`, the worst site health of its sites
    * (the same health the sites board shows, measured by the one shared file; the current stage comes from the shared
    * siteStageCtes of GET /sites). null while every site-health context is off.
    */

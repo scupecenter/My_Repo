@@ -21,7 +21,7 @@ export const OPS_OF: Record<RuleKind, RuleOp[]> = {
   list: ['eq', 'ne', 'empty', 'notempty'],
 };
 export const needsValue = (op: RuleOp) => op !== 'empty' && op !== 'notempty' && op !== 'rag';
-/** ENG-19 (0.15.2860): resolves the context of a 'rag' rule (the resolved catalogue of Settings > RAG thresholds). */
+/** ENG-19 (0.15.4918): resolves the context of a 'rag' rule (the resolved catalogue of Settings > RAG thresholds). */
 export type RagResolver = (ctx: string) => RagThreshold | undefined;
 /** Tailwind classes of a tone: the app's own status backgrounds and inks */
 export const TONE_CLASS: Record<RuleTone, string> = {
@@ -60,7 +60,7 @@ const blank = (v: unknown) => v === undefined || v === null || v === '' || (Arra
 /** The tone a 'rag' rule gives a value, or null when it does not colour (no resolver, no context, context off, value not numeric). */
 export function ragRuleTone(rule: FormatRule, v: unknown, resolve?: RagResolver): RuleTone | null {
   if (rule.op !== 'rag' || !rule.ctx || !resolve) return null;
-  const x = typeof v === 'number' ? v : Number(v);
+  const x = typeof v === 'number' ? v : typeof v === 'string' && v.trim() !== '' ? Number(v) : NaN;
   if (!Number.isFinite(x)) return null;
   const tone = rag(x, resolve(rule.ctx));
   return tone === 'none' ? null : tone;
