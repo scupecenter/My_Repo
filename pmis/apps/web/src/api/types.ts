@@ -161,6 +161,20 @@ export interface SsoSettings {
   saml_nameid_format: string;
   saml_idp_cert_set: boolean;
   saml_available: boolean;
+  ldap_enabled: boolean;
+  ldap_url: string;
+  ldap_start_tls: boolean;
+  ldap_bind_dn: string;
+  ldap_bind_password_set: boolean;
+  ldap_base_dn: string;
+  ldap_user_filter: string;
+  ldap_username_attribute: string;
+  ldap_email_attribute: string;
+  ldap_display_name_attribute: string;
+  ldap_group_base_dn: string;
+  ldap_group_filter: string;
+  ldap_timeout_ms: number;
+  ldap_tls_reject_unauthorized: boolean;
   callback_paths: { oidc: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string };
   scim: { enabled: boolean; has_token: boolean };
   redirect_uris: { oidc_callback: string; saml_acs: string; saml_metadata: string; scim_users: string; scim_groups: string } | null;
@@ -186,10 +200,25 @@ export interface SsoSettingsInput {
   saml_nameid_format: string;
   saml_idp_cert?: string;
   clear_saml_cert?: boolean;
+  ldap_enabled: boolean;
+  ldap_url: string;
+  ldap_start_tls: boolean;
+  ldap_bind_dn: string;
+  ldap_bind_password?: string;
+  clear_ldap_bind_password?: boolean;
+  ldap_base_dn: string;
+  ldap_user_filter: string;
+  ldap_username_attribute: string;
+  ldap_email_attribute: string;
+  ldap_display_name_attribute: string;
+  ldap_group_base_dn: string;
+  ldap_group_filter: string;
+  ldap_timeout_ms: number;
+  ldap_tls_reject_unauthorized: boolean;
   reason: string;
 }
 export interface SsoTestResult {
-  provider: 'oidc' | 'saml' | 'scim';
+  provider: 'oidc' | 'saml' | 'scim' | 'ldap';
   ok: boolean;
   detail: string;
   issuer?: string;
@@ -200,6 +229,7 @@ export interface SsoTestResult {
 export interface SsoPublic {
   oidc_enabled: boolean;
   saml_enabled: boolean;
+  ldap_enabled: boolean;
   saml_available: boolean;
   oidc_login_url: string | null;
 }

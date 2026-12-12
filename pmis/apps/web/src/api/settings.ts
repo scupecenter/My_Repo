@@ -135,7 +135,7 @@ export const useSetSsoSettings = () => {
   });
 };
 export const useTestSsoConnection = () => {
-  return useMutation<SsoTestResult, ApiError, { provider: 'oidc' | 'saml' | 'scim' }>({
+  return useMutation<SsoTestResult, ApiError, { provider: 'oidc' | 'saml' | 'scim' | 'ldap' }>({
     mutationFn: (body) => api.post<SsoTestResult>('/settings/sso/test-connection', { body }),
   });
 };

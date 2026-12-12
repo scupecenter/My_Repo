@@ -19339,6 +19339,75 @@ export interface paths {
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** @description SSO settings (migration 9632): OIDC, SAML settings surface, LDAP (off by default) and SCIM status. Secrets are write-only and never returned. */
+        SsoSettings: {
+            enabled: boolean;
+            tenant_id?: string;
+            oidc_enabled: boolean;
+            saml_enabled: boolean;
+            jit_provision?: boolean;
+            allowed_domains?: string[];
+            oidc_client_id?: string;
+            oidc_scopes?: string;
+            client_secret_set?: boolean;
+            saml_entity_id?: string;
+            saml_idp_sso_url?: string;
+            saml_idp_entity_id?: string;
+            saml_nameid_format?: string;
+            saml_idp_cert_set?: boolean;
+            saml_available?: boolean;
+            /** @description Off by default. */
+            ldap_enabled: boolean;
+            ldap_url: string;
+            ldap_start_tls: boolean;
+            ldap_bind_dn: string;
+            ldap_bind_password_set: boolean;
+            ldap_base_dn: string;
+            ldap_user_filter: string;
+            ldap_username_attribute: string;
+            ldap_email_attribute: string;
+            ldap_display_name_attribute: string;
+            ldap_group_base_dn: string;
+            ldap_group_filter: string;
+            ldap_timeout_ms: number;
+            ldap_tls_reject_unauthorized: boolean;
+            version: number;
+            can_edit: boolean;
+        };
+        SsoSettingsInput: {
+            enabled: boolean;
+            tenant_id: string;
+            oidc_enabled: boolean;
+            saml_enabled: boolean;
+            jit_provision: boolean;
+            allowed_domains: string[];
+            oidc_client_id: string;
+            oidc_scopes: string;
+            client_secret?: string;
+            clear_client_secret?: boolean;
+            saml_entity_id: string;
+            saml_idp_sso_url: string;
+            saml_idp_entity_id: string;
+            saml_nameid_format: string;
+            saml_idp_cert?: string;
+            clear_saml_cert?: boolean;
+            ldap_enabled?: boolean;
+            ldap_url?: string;
+            ldap_start_tls?: boolean;
+            ldap_bind_dn?: string;
+            ldap_bind_password?: string;
+            clear_ldap_bind_password?: boolean;
+            ldap_base_dn?: string;
+            ldap_user_filter?: string;
+            ldap_username_attribute?: string;
+            ldap_email_attribute?: string;
+            ldap_display_name_attribute?: string;
+            ldap_group_base_dn?: string;
+            ldap_group_filter?: string;
+            ldap_timeout_ms?: number;
+            ldap_tls_reject_unauthorized?: boolean;
+            reason: string;
+        };
         MailModule: {
             enabled: boolean;
             version: number;

@@ -5055,6 +5055,78 @@ paths:
               required: [Operations]
               properties:
                 schemas:
+    SsoSettings:
+      type: object
+      description: 'SSO settings (migration 9632): OIDC, SAML settings surface, LDAP (off by default) and SCIM status. Secrets are write-only and never returned; only *_set flags say whether one is stored.'
+      required: [enabled, oidc_enabled, saml_enabled, ldap_enabled, ldap_url, ldap_start_tls, ldap_bind_dn, ldap_bind_password_set, ldap_base_dn, ldap_user_filter, ldap_username_attribute, ldap_email_attribute, ldap_display_name_attribute, ldap_group_base_dn, ldap_group_filter, ldap_timeout_ms, ldap_tls_reject_unauthorized, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        tenant_id: {type: string}
+        oidc_enabled: {type: boolean}
+        saml_enabled: {type: boolean}
+        jit_provision: {type: boolean}
+        allowed_domains: {type: array, items: {type: string}}
+        oidc_client_id: {type: string}
+        oidc_scopes: {type: string}
+        client_secret_set: {type: boolean}
+        saml_entity_id: {type: string}
+        saml_idp_sso_url: {type: string}
+        saml_idp_entity_id: {type: string}
+        saml_nameid_format: {type: string}
+        saml_idp_cert_set: {type: boolean}
+        saml_available: {type: boolean}
+        ldap_enabled: {type: boolean, description: 'Off by default.'}
+        ldap_url: {type: string, description: 'ldap:// or ldaps:// host with optional port; no credentials in the address.'}
+        ldap_start_tls: {type: boolean}
+        ldap_bind_dn: {type: string, description: 'Service account DN; empty means anonymous bind.'}
+        ldap_bind_password_set: {type: boolean}
+        ldap_base_dn: {type: string}
+        ldap_user_filter: {type: string, description: 'Contains {username}, for example (sAMAccountName={username}).'}
+        ldap_username_attribute: {type: string}
+        ldap_email_attribute: {type: string}
+        ldap_display_name_attribute: {type: string}
+        ldap_group_base_dn: {type: string}
+        ldap_group_filter: {type: string, description: 'Contains {dn}.'}
+        ldap_timeout_ms: {type: integer, minimum: 500, maximum: 30000}
+        ldap_tls_reject_unauthorized: {type: boolean}
+        version: {type: integer}
+        can_edit: {type: boolean}
+    SsoSettingsInput:
+      type: object
+      required: [enabled, tenant_id, oidc_enabled, saml_enabled, jit_provision, allowed_domains, oidc_client_id, oidc_scopes, saml_entity_id, saml_idp_sso_url, saml_idp_entity_id, saml_nameid_format, reason]
+      properties:
+        enabled: {type: boolean}
+        tenant_id: {type: string}
+        oidc_enabled: {type: boolean}
+        saml_enabled: {type: boolean}
+        jit_provision: {type: boolean}
+        allowed_domains: {type: array, items: {type: string}}
+        oidc_client_id: {type: string}
+        oidc_scopes: {type: string}
+        client_secret: {type: string, writeOnly: true}
+        clear_client_secret: {type: boolean}
+        saml_entity_id: {type: string}
+        saml_idp_sso_url: {type: string}
+        saml_idp_entity_id: {type: string}
+        saml_nameid_format: {type: string}
+        saml_idp_cert: {type: string, writeOnly: true}
+        clear_saml_cert: {type: boolean}
+        ldap_enabled: {type: boolean}
+        ldap_url: {type: string}
+        ldap_start_tls: {type: boolean}
+        ldap_bind_dn: {type: string}
+        ldap_bind_password: {type: string, writeOnly: true}
+        clear_ldap_bind_password: {type: boolean}
+        ldap_base_dn: {type: string}
+        ldap_user_filter: {type: string}
+        ldap_username_attribute: {type: string}
+        ldap_email_attribute: {type: string}
+        ldap_display_name_attribute: {type: string}
+        ldap_group_base_dn: {type: string}
+        ldap_group_filter: {type: string}
+        ldap_timeout_ms: {type: integer, minimum: 500, maximum: 30000}
+        ldap_tls_reject_unauthorized: {type: boolean}
+        reason: {type: string, minLength: 3, maxLength: 1000}
                   type: array
                   items: { type: string }
                   examples: [['urn:ietf:params:scim:api:messages:2.0:PatchOp']]
@@ -29196,6 +29268,62 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/sso:
+    get:
+      tags: [settings]
+      operationId: getSsoSettings
+      summary: SSO settings incl. LDAP (secrets write-only, never returned)
+      responses:
+        '200': {description: The settings, content: {application/json: {schema: {$ref: '#/components/schemas/SsoSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: putSsoSettings
+      summary: Save SSO settings incl. LDAP (settings admin, reason, step-up, If-Match)
+      x-step-up: true
+      parameters:
+        - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SsoSettingsInput'}
+      responses:
+        '200': {description: The saved settings, content: {application/json: {schema: {$ref: '#/components/schemas/SsoSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {description: Stale If-Match}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {description: If-Match missing}
+  /settings/sso/test-connection:
+    post:
+      tags: [settings]
+      operationId: testSsoConnection
+      summary: Test one carrier (oidc, saml, scim or ldap bind) without changing anything
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider]
+              properties:
+                provider: {type: string, enum: [oidc, saml, scim, ldap]}
+      responses:
+        '200':
+          description: The test result; ok false with a plain detail when off, incomplete or unreachable.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [provider, ok, detail]
+                properties:
+                  provider: {type: string, enum: [oidc, saml, scim, ldap]}
+                  ok: {type: boolean}
+                  detail: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
 components:
   securitySchemes:
     cookieAuth:

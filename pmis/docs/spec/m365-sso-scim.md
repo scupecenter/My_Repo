@@ -63,3 +63,7 @@ revokes its live sessions (migration 8109).
 3. Enable SCIM in Settings > Integrations with a secret token; enter
    the SCIM endpoint and token in Entra provisioning.
 4. Set allowed domains, test with one account, then enable.
+
+## LDAP directory (same carrier, migration 9632)
+
+LDAP bind/search settings live in the same SSO settings (Settings > Security > SSO > LDAP directory), **off by default**, bilingual, with full settings: server address (`ldap://`/`ldaps://`, no credentials in the address), StartTLS, bind DN (empty = anonymous) with a write-only encrypted bind password, base DN, user filter containing `{username}`, username/email/display-name attributes, group base DN and group filter containing `{dn}`, timeout (500-30000 ms) and TLS certificate verification. Enabling LDAP requires the address, base DN and user filter; a bind DN also requires its password. `POST /settings/sso/test-connection` with `provider: "ldap"` performs one bind (StartTLS upgrade on `ldap://` when enabled) with a short timeout and answers `ok: false` with a plain detail when LDAP is off, incomplete, unreachable or a test/example address; it never returns the password. No secret is stored in the repository.

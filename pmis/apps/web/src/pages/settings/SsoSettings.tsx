@@ -14,6 +14,10 @@ type Draft = {
   allowed_domains: string; oidc_client_id: string; oidc_scopes: string; client_secret: string; clear_client_secret: boolean;
   saml_entity_id: string; saml_idp_sso_url: string; saml_idp_entity_id: string; saml_nameid_format: string;
   saml_idp_cert: string; clear_saml_cert: boolean;
+  ldap_enabled: boolean; ldap_url: string; ldap_start_tls: boolean; ldap_bind_dn: string;
+  ldap_bind_password: string; clear_ldap_bind_password: boolean; ldap_base_dn: string; ldap_user_filter: string;
+  ldap_username_attribute: string; ldap_email_attribute: string; ldap_display_name_attribute: string;
+  ldap_group_base_dn: string; ldap_group_filter: string; ldap_timeout_ms: number; ldap_tls_reject_unauthorized: boolean;
 };
 
 const NAMEID_FORMATS = [
@@ -35,7 +39,7 @@ export function SsoSettings() {
   const q = useSsoSettings(), set = useSetSsoSettings(), test = useTestSsoConnection();
   const [draft, setDraft] = useState<Draft | null>(null);
   const [open, setOpen] = useState(false);
-  const [results, setResults] = useState<Partial<Record<'oidc' | 'saml' | 'scim', SsoTestResult>>>({});
+  const [results, setResults] = useState<Partial<Record<'oidc' | 'saml' | 'scim' | 'ldap', SsoTestResult>>>({});
   if (!q.data) return <QueryFallback queries={[q]} testid="sso-loading" />;
   const cur = q.data;
   const v: Draft = draft ?? {
@@ -44,6 +48,12 @@ export function SsoSettings() {
     oidc_scopes: cur.oidc_scopes, client_secret: '', clear_client_secret: false,
     saml_entity_id: cur.saml_entity_id, saml_idp_sso_url: cur.saml_idp_sso_url, saml_idp_entity_id: cur.saml_idp_entity_id,
     saml_nameid_format: cur.saml_nameid_format, saml_idp_cert: '', clear_saml_cert: false,
+    ldap_enabled: cur.ldap_enabled, ldap_url: cur.ldap_url, ldap_start_tls: cur.ldap_start_tls, ldap_bind_dn: cur.ldap_bind_dn,
+    ldap_bind_password: '', clear_ldap_bind_password: false, ldap_base_dn: cur.ldap_base_dn, ldap_user_filter: cur.ldap_user_filter,
+    ldap_username_attribute: cur.ldap_username_attribute, ldap_email_attribute: cur.ldap_email_attribute,
+    ldap_display_name_attribute: cur.ldap_display_name_attribute, ldap_group_base_dn: cur.ldap_group_base_dn,
+    ldap_group_filter: cur.ldap_group_filter, ldap_timeout_ms: cur.ldap_timeout_ms,
+    ldap_tls_reject_unauthorized: cur.ldap_tls_reject_unauthorized,
   };
   const domains = v.allowed_domains.split(',').map((d) => d.trim().toLowerCase()).filter(Boolean);
   const clean = { ...v, tenant_id: v.tenant_id.trim(), oidc_client_id: v.oidc_client_id.trim(), oidc_scopes: v.oidc_scopes.trim(),
@@ -55,11 +65,21 @@ export function SsoSettings() {
     || clean.client_secret !== '' || clean.clear_client_secret
     || clean.saml_entity_id !== cur.saml_entity_id || clean.saml_idp_sso_url !== cur.saml_idp_sso_url
     || clean.saml_idp_entity_id !== cur.saml_idp_entity_id || clean.saml_nameid_format !== cur.saml_nameid_format
-    || clean.saml_idp_cert !== '' || clean.clear_saml_cert;
+    || clean.saml_idp_cert !== '' || clean.clear_saml_cert
+    || clean.ldap_enabled !== cur.ldap_enabled || clean.ldap_url.trim() !== cur.ldap_url
+    || clean.ldap_start_tls !== cur.ldap_start_tls || clean.ldap_bind_dn.trim() !== cur.ldap_bind_dn
+    || clean.ldap_bind_password !== '' || clean.clear_ldap_bind_password
+    || clean.ldap_base_dn.trim() !== cur.ldap_base_dn || clean.ldap_user_filter.trim() !== cur.ldap_user_filter
+    || clean.ldap_username_attribute.trim() !== cur.ldap_username_attribute
+    || clean.ldap_email_attribute.trim() !== cur.ldap_email_attribute
+    || clean.ldap_display_name_attribute.trim() !== cur.ldap_display_name_attribute
+    || clean.ldap_group_base_dn.trim() !== cur.ldap_group_base_dn || clean.ldap_group_filter.trim() !== cur.ldap_group_filter
+    || clean.ldap_timeout_ms !== cur.ldap_timeout_ms
+    || clean.ldap_tls_reject_unauthorized !== cur.ldap_tls_reject_unauthorized;
   const ro = !cur.can_edit;
   const ar = i18n.language === 'ar';
   const patch = (p: Partial<Draft>) => setDraft({ ...v, ...p });
-  const runTest = (provider: 'oidc' | 'saml' | 'scim') =>
+  const runTest = (provider: 'oidc' | 'saml' | 'scim' | 'ldap') =>
     test.mutate({ provider }, { onSuccess: (r) => setResults((prev) => ({ ...prev, [provider]: r })) });
   const save = (reason: string, done?: (ok: boolean) => void) => {
     const c = clean;
@@ -73,11 +93,20 @@ export function SsoSettings() {
       saml_nameid_format: c.saml_nameid_format,
       ...(c.saml_idp_cert ? { saml_idp_cert: c.saml_idp_cert } : {}),
       ...(c.clear_saml_cert ? { clear_saml_cert: true } : {}),
+      ldap_enabled: c.ldap_enabled, ldap_url: c.ldap_url.trim(), ldap_start_tls: c.ldap_start_tls,
+      ldap_bind_dn: c.ldap_bind_dn.trim(),
+      ...(c.ldap_bind_password ? { ldap_bind_password: c.ldap_bind_password } : {}),
+      ...(c.clear_ldap_bind_password ? { clear_ldap_bind_password: true } : {}),
+      ldap_base_dn: c.ldap_base_dn.trim(), ldap_user_filter: c.ldap_user_filter.trim(),
+      ldap_username_attribute: c.ldap_username_attribute.trim(), ldap_email_attribute: c.ldap_email_attribute.trim(),
+      ldap_display_name_attribute: c.ldap_display_name_attribute.trim(),
+      ldap_group_base_dn: c.ldap_group_base_dn.trim(), ldap_group_filter: c.ldap_group_filter.trim(),
+      ldap_timeout_ms: c.ldap_timeout_ms, ldap_tls_reject_unauthorized: c.ldap_tls_reject_unauthorized,
       reason,
     }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); done?.(true); }, onError: () => done?.(false) });
   };
   const uris = cur.redirect_uris;
-  const testRow = (provider: 'oidc' | 'saml' | 'scim', label: string) => {
+  const testRow = (provider: 'oidc' | 'saml' | 'scim' | 'ldap', label: string) => {
     const r = results[provider];
     return (
       <div className="flex flex-wrap items-center gap-2">
@@ -235,6 +264,68 @@ export function SsoSettings() {
               <a dir="ltr" className="break-all text-accentText underline" data-testid="sso-saml-metadata" href={uris.saml_metadata} target="_blank" rel="noreferrer">{uris.saml_metadata}</a>
               <span className="block text-xs text-mute">{t('sso.saml_metadata_note')}</span></p>
           )}
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend className="mb-1 text-sm font-semibold">{t('sso.ldap_title')}</legend>
+        <p className="mb-2 text-xs text-mute">{t('sso.ldap_note')}</p>
+        <div className="grid gap-3 sm:grid-cols-2">
+          {([
+            ['ldap_url', 'ldap_url', 'ldaps://dc.example.com:636'],
+            ['ldap_bind_dn', 'ldap_bind_dn', 'CN=svc-sham,OU=Service,DC=example,DC=com'],
+            ['ldap_base_dn', 'ldap_base_dn', 'DC=example,DC=com'],
+            ['ldap_user_filter', 'ldap_user_filter', '(sAMAccountName={username})'],
+            ['ldap_username_attribute', 'ldap_username_attribute', 'sAMAccountName'],
+            ['ldap_email_attribute', 'ldap_email_attribute', 'mail'],
+            ['ldap_display_name_attribute', 'ldap_display_name_attribute', 'displayName'],
+            ['ldap_group_base_dn', 'ldap_group_base_dn', 'OU=Groups,DC=example,DC=com'],
+            ['ldap_group_filter', 'ldap_group_filter', '(member={dn})'],
+          ] as const).map(([field, key, ph]) => (
+            <div key={field}>
+              <label className="block text-sm font-semibold" htmlFor={`sso-${field}`}>{t(`sso.${key}`)}</label>
+              <input id={`sso-${field}`} dir="ltr" maxLength={500} className="input mt-1 w-full" data-testid={`sso-${field}`}
+                value={v[field]} disabled={ro} placeholder={ph}
+                onChange={(e) => patch({ [field]: e.target.value } as Partial<Draft>)} />
+            </div>
+          ))}
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-ldap-bind-password">{t('sso.ldap_bind_password')}</label>
+            <input id="sso-ldap-bind-password" dir="ltr" type="password" autoComplete="new-password" maxLength={500}
+              className="input mt-1 w-full" data-testid="sso-ldap-bind-password" value={v.ldap_bind_password} disabled={ro}
+              placeholder={t(cur.ldap_bind_password_set ? 'sso.ldap_bind_password_set' : 'sso.ldap_bind_password_empty')}
+              onChange={(e) => patch({ ldap_bind_password: e.target.value, clear_ldap_bind_password: false })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.ldap_bind_password_note')}</p>
+            {cur.ldap_bind_password_set && (
+              <label className="mt-1 flex items-center gap-2 text-xs">
+                <input type="checkbox" data-testid="sso-ldap-bind-password-clear" checked={v.clear_ldap_bind_password}
+                  disabled={ro || !!v.ldap_bind_password}
+                  onChange={(e) => patch({ clear_ldap_bind_password: e.target.checked })} />
+                {t('sso.ldap_bind_password_clear')}
+              </label>
+            )}
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-ldap-timeout">{t('sso.ldap_timeout')}</label>
+            <input id="sso-ldap-timeout" type="number" min={500} max={30000} step={100} className="input mt-1 w-full"
+              data-testid="sso-ldap-timeout" value={v.ldap_timeout_ms} disabled={ro}
+              onChange={(e) => patch({ ldap_timeout_ms: Number(e.target.value) })} />
+          </div>
+        </div>
+        <div className="mt-3 space-y-2">
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" className="mt-1" data-testid="sso-ldap-enabled" checked={v.ldap_enabled} disabled={ro}
+              onChange={(e) => patch({ ldap_enabled: e.target.checked })} />
+            <span><span className="font-semibold">{t('sso.ldap_enabled')}</span>
+              <span className="block text-xs text-mute">{t('sso.ldap_enabled_note')}</span></span>
+          </label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="sso-ldap-start-tls" checked={v.ldap_start_tls} disabled={ro}
+              onChange={(e) => patch({ ldap_start_tls: e.target.checked })} />{t('sso.ldap_start_tls')}</label>
+          <label className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid="sso-ldap-tls-verify" checked={v.ldap_tls_reject_unauthorized} disabled={ro}
+              onChange={(e) => patch({ ldap_tls_reject_unauthorized: e.target.checked })} />{t('sso.ldap_tls_verify')}</label>
+          {testRow('ldap', t('sso.test_ldap'))}
         </div>
       </fieldset>
 
