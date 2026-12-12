@@ -584,7 +584,7 @@ CREATE OR REPLACE FUNCTION public.report_intel_snapshot_json(r public.report_int
 LANGUAGE sql STABLE SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('scope_key', r.scope_key, 'scope_kind', r.scope_kind, 'ref_date', r.ref_date,
     'computed_at', r.computed_at, 'computed_by', r.computed_by, 'health_score', r.health_score,
-    'health_band', r.health_band, 'subscores', r.subscores, 'evm', r.evm, 'monte_carlo', r.monte_carlo,
+    'health_band', r.health_band, 'health_source', r.sources ->> 'health', 'subscores', r.subscores, 'evm', r.evm, 'monte_carlo', r.monte_carlo,
     'portfolio', r.portfolio, 'sources', r.sources)
 $$;
 
@@ -674,7 +674,7 @@ BEGIN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No stored snapshot for this portfolio. Compute it first.'));
   END IF;
   RETURN jsonb_build_object('scope_key', r.scope_key, 'scope_kind', r.scope_kind, 'ref_date', r.ref_date,
-    'computed_at', r.computed_at, 'health_score', r.health_score, 'health_band', r.health_band,
+    'computed_at', r.computed_at, 'health_score', r.health_score, 'health_band', r.health_band, 'health_source', r.sources ->> 'health',
     'subscores', r.subscores, 'evm', r.evm, 'monte_carlo', r.monte_carlo, 'portfolio', r.portfolio, 'sources', r.sources);
 END $$;
 
