@@ -1,0 +1,82 @@
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
+import { api } from '@/api/client';
+import { Pmo } from '@/pages/Pmo';
+import { renderApp, signIn } from '@/test/utils';
+
+function open({ route = '/pmo' }: { route?: string } = {}) {
+  return renderApp(
+    <Routes>
+      <Route path="/pmo" element={<Pmo />} />
+    </Routes>,
+    { route },
+  );
+}
+
+async function turnOn() {
+  const s = await api.get<{ version: number }>('/settings/dashboard/portfolio');
+  await api.put('/settings/dashboard/portfolio', { version: s.version, body: { enabled: true, reason: 'test' } });
+}
+
+test('says the rollup is off until an admin turns it on, and the PMO type starts in Controlling', async () => {
+  await signIn('pm');
+  open();
+  expect(await screen.findByTestId('pmo-off')).toBeInTheDocument();
+  expect(await screen.findByTestId('pmo-type')).toHaveTextContent('Controlling');
+});
+
+test('shows the executive totals, trend and portfolio cards once on', async () => {
+  await signIn('pm');
+  await turnOn();
+  open();
+  expect(await screen.findByTestId('pmo-totals-projects')).toHaveTextContent('2');
+  expect(await screen.findByTestId('pmo-totals-sites')).toHaveTextContent('16');
+  expect(await screen.findByTestId('pmo-totals-progress')).toHaveTextContent('51.7%');
+  expect(await screen.findByTestId('pmo-totals-spi')).toHaveTextContent('0.878');
+  expect(await screen.findByTestId('pmo-totals-rag')).toHaveTextContent('0 on plan · 1 watch · 1 behind');
+  expect(await screen.findByTestId('pmo-trend-2026-11-19')).toHaveTextContent('76.5%');
+  expect(await screen.findByTestId('pmo-portfolio-prog-portfolio-progress')).toHaveTextContent('55.2%');
+  expect(await screen.findByTestId('pmo-portfolio-unassigned')).toBeInTheDocument();
+});
+
+test('picks a project and drills to its regions and sites', async () => {
+  const u = userEvent.setup();
+  await signIn('pm');
+  await turnOn();
+  open({ route: '/pmo?level=pmo' });
+  await u.click(await screen.findByTestId('pmo-project-program-0-open'));
+  expect(await screen.findByTestId('pmo-project-detail-region-1')).toHaveTextContent('Tripoli');
+  expect(await screen.findByTestId('pmo-project-detail-best')).toHaveAttribute('href', '/sites/50000000-0000-4000-8000-000000000001');
+  expect(await screen.findByTestId('pmo-project-detail-worst')).toHaveAttribute('href', '/sites/50000000-0000-4000-8000-000000000005');
+  await u.selectOptions(screen.getByTestId('pmo-picker'), 'north');
+  expect(await screen.findByTestId('pmo-project-detail-region-1')).toHaveTextContent('41.0%');
+});
+
+test('a portfolio card opens the PMO level filtered to its projects', async () => {
+  const u = userEvent.setup();
+  await signIn('pm');
+  await turnOn();
+  open();
+  await u.click(await screen.findByTestId('pmo-portfolio-prog-portfolio-open'));
+  expect(await screen.findByTestId('pmo-portfolio-filter')).toHaveTextContent('Programme portfolio');
+  expect(await screen.findByTestId('pmo-project-program-0')).toBeInTheDocument();
+  expect(screen.queryByTestId('pmo-project-north-1')).not.toBeInTheDocument();
+});
+
+test('the delivery level links the chosen project to its sites and back to the site dashboard', async () => {
+  await signIn('pm');
+  await turnOn();
+  open({ route: '/pmo?level=delivery&project=program' });
+  expect(await screen.findByTestId('pmo-delivery-region-1')).toHaveTextContent('Tripoli');
+  expect(await screen.findByTestId('pmo-delivery-best')).toHaveAttribute('href', '/sites/50000000-0000-4000-8000-000000000001');
+  expect(await screen.findByTestId('pmo-delivery-dashboard')).toHaveAttribute('href', '/dashboard?tab=pmo');
+});
+
+test('shows the PMO type once switched', async () => {
+  await signIn('pm');
+  await turnOn();
+  await api.put('/settings/pmo-type', { body: { type: 'directive', reason: 'test' } });
+  open();
+  expect(await screen.findByTestId('pmo-type')).toHaveTextContent('Directive');
+});

@@ -1,0 +1,557 @@
+import { useMemo } from 'react';
+import { useTranslation } from 'react-i18next';
+import { Link, useSearchParams } from 'react-router-dom';
+import { ApiError } from '@/api/client';
+import { useProjectStatusSnapshots, useSiteMap } from '@/api/dashboard';
+import { useMe } from '@/api/hooks';
+import {
+  pmoTabAllowed,
+  pmoTotals,
+  pmoTrend,
+  usePmoPortfolioRollup,
+  usePmoPortfolioSettings,
+  usePmoPortfoliosRollup,
+  usePmoTypeSetting,
+  type PortfolioEntry,
+  type PortfolioProject,
+  type PmoType,
+} from '@/api/pmo';
+import { PageHeader } from '@/components/PageHeader';
+import { EmptyState, ErrorState, LoadingSkeleton, NoPermission } from '@/components/States';
+import { RAG_CLASS } from '@/lib/progressRag';
+
+const pct = (v: number | null) => (v == null ? '–' : `${v.toFixed(1)}%`);
+const idx = (v: number | null) => (v == null ? '–' : v.toFixed(3));
+
+type PmoLevel = 'executive' | 'pmo' | 'delivery';
+const LEVELS: readonly PmoLevel[] = ['executive', 'pmo', 'delivery'];
+const isLevel = (v: string | null): v is PmoLevel => !!v && (LEVELS as readonly string[]).includes(v);
+
+/**
+ * PMO-01: the PMO entry and portfolio dashboard. Role-based (0163): the page opens only when the PMO dashboard tab
+ * is among the caller's roles. Three levels — executive, PMO, delivery — from ONE dataset, the portfolio rollup
+ * (GET /portfolio/rollup, with the portfolio layer of GET /project-portfolios/rollup on the executive level), with
+ * health (RAG, SPI) and the programme trend of the frozen weekly snapshots. Flow: PMO page → choose a project →
+ * site → record (the site page holds the registers); the breadcrumb and the level tabs are the return path. The
+ * current site dashboard stays: the delivery level links out to it. The PMO type (a setting owned by PMO-13,
+ * #3865) is shown and never gates a feature. The rollup answers 404 until the portfolio layer lands; the page says so plainly.
+ */
+export function Pmo() {
+  const { t, i18n } = useTranslation();
+  const lang = i18n.language;
+  const [sp, setSp] = useSearchParams();
+  const level: PmoLevel = isLevel(sp.get('level')) ? (sp.get('level') as PmoLevel) : 'executive';
+  const projectCode = sp.get('project') ?? '';
+  const portfolioCode = sp.get('portfolio') ?? '';
+  const me = useMe(true);
+  const typeQ = usePmoTypeSetting();
+  const settings = usePmoPortfolioSettings();
+  const on = settings.data?.enabled === true;
+  const rollup = usePmoPortfolioRollup(on);
+  const portfolios = usePmoPortfoliosRollup(on);
+  const snapshots = useProjectStatusSnapshots(on);
+  const siteMap = useSiteMap(on);
+  const siteByCode = useMemo(
+    () => new Map((siteMap.data?.items ?? []).map((s) => [s.site_code, s.id])),
+    [siteMap.data],
+  );
+
+  const setParams = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(sp);
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null || v === '') next.delete(k);
+      else next.set(k, v);
+    }
+    setSp(next, { replace: true });
+  };
+
+  const body = () => {
+    if (me.isLoading || settings.isLoading) return <LoadingSkeleton testid="pmo-loading" />;
+    if (me.data && !pmoTabAllowed(me.data.effective.dashboard_tabs)) return <NoPermission testid="pmo-forbidden" />;
+    if (settings.error instanceof ApiError && settings.error.status === 403) return <NoPermission testid="pmo-forbidden" />;
+    if (settings.isError && settings.error instanceof ApiError && (settings.error.status === 404 || settings.error.status === 501))
+      return (
+        <EmptyState
+          title={t('pmo.unavailable')}
+          hint={t('pmo.unavailable_hint')}
+          action={<Link className="btn" to="/dashboard">{t('pmo.unavailable_open_dashboard')}</Link>}
+          testid="pmo-unavailable"
+        />
+      );
+    if (settings.isError || !settings.data) return <ErrorState onRetry={() => void settings.refetch()} testid="pmo-error" />;
+    if (!on)
+      return (
+        <EmptyState
+          title={t('pmo.off')}
+          hint={t('pmo.off_hint')}
+          action={<Link className="btn" to="/settings/dashboard">{t('pmo.off_open_settings')}</Link>}
+          testid="pmo-off"
+        />
+      );
+    if (rollup.isLoading) return <LoadingSkeleton testid="pmo-loading" />;
+    if (rollup.error instanceof ApiError && rollup.error.status === 403) return <NoPermission testid="pmo-forbidden" />;
+    if (rollup.isError && rollup.error instanceof ApiError && (rollup.error.status === 404 || rollup.error.status === 501))
+      return (
+        <EmptyState
+          title={t('pmo.unavailable')}
+          hint={t('pmo.unavailable_hint')}
+          action={<Link className="btn" to="/dashboard">{t('pmo.unavailable_open_dashboard')}</Link>}
+          testid="pmo-unavailable"
+        />
+      );
+    if (rollup.isError || !rollup.data) return <ErrorState onRetry={() => void rollup.refetch()} testid="pmo-error" />;
+    const projects = rollup.data.projects;
+    if (!projects.length) return <EmptyState title={t('pmo.empty')} hint={t('pmo.empty_hint')} testid="pmo-empty" />;
+
+    const portfolioEntry = portfolioCode
+      ? (portfolios.data?.portfolios ?? []).find((e) => e.portfolio.code === portfolioCode)
+      : undefined;
+    const visibleProjects = portfolioEntry
+      ? projects.filter((p) => portfolioEntry.projects.some((fp) => fp.project?.code === p.project?.code))
+      : projects;
+    const selected = projectCode ? visibleProjects.find((p) => p.project?.code === projectCode) : undefined;
+    const portfolioName = portfolioEntry ? ((lang === 'ar' && portfolioEntry.portfolio.name_ar) || portfolioEntry.portfolio.name_en) : '';
+    const projectName = selected && selected.project ? ((lang === 'ar' && selected.project.name_ar) || selected.project.name_en) : '';
+
+    return (
+      <>
+        <nav aria-label={t('pmo.crumb_label')} data-testid="pmo-crumb" className="mb-3 text-sm text-mute">
+          <Link className="hover:text-ink" to="/pmo">{t('pmo.crumb_pmo')}</Link>
+          {portfolioName && (<> / <Link className="hover:text-ink" to={`/pmo?level=pmo&portfolio=${portfolioCode}`}>{portfolioName}</Link></>)}
+          {projectName && (<> / <span className="text-ink">{projectName}</span></>)}
+        </nav>
+        <div aria-label={t('pmo.levels')} className="mb-3 flex flex-wrap gap-2">
+          {LEVELS.map((l) => (
+            <button
+              key={l}
+              type="button"
+              aria-pressed={level === l}
+              data-testid={`pmo-level-${l}`}
+              className={level === l ? 'btn btn-accent' : 'btn'}
+              onClick={() => setParams({ level: l })}
+            >
+              {t(`pmo.level_${l}`)}
+            </button>
+          ))}
+        </div>
+        {level === 'executive' && (
+          <Executive
+            projects={projects}
+            portfolios={portfolios}
+            snapshots={snapshots}
+            lang={lang}
+            onOpenPortfolio={(code) => setParams({ level: 'pmo', portfolio: code })}
+          />
+        )}
+        {level === 'pmo' && (
+          <PmoLevelView
+            projects={visibleProjects}
+            selected={selected}
+            projectCode={projectCode}
+            portfolioName={portfolioName}
+            lang={lang}
+            siteByCode={siteByCode}
+            onPick={(code) => setParams({ project: code || null })}
+            onOpenDelivery={(code) => setParams({ level: 'delivery', project: code })}
+            onClearProject={() => setParams({ project: null })}
+          />
+        )}
+        {level === 'delivery' && (
+          <DeliveryLevel
+            project={selected ?? visibleProjects[0]}
+            lang={lang}
+            siteByCode={siteByCode}
+            onBack={() => setParams({ level: 'pmo' })}
+          />
+        )}
+      </>
+    );
+  };
+
+  const type = typeQ.data?.type as PmoType | undefined;
+  return (
+    <div className="mx-auto max-w-6xl p-3">
+      <PageHeader
+        title={t('pmo.title')}
+        subtitle={t('pmo.subtitle')}
+        testid="pmo-header"
+        context={
+          typeQ.data ? (
+            <span className="chip" data-testid="pmo-type">
+              {type ? t(`pmo.type_${type}`) : t('pmo.type_unset')}
+            </span>
+          ) : undefined
+        }
+      />
+      {body()}
+    </div>
+  );
+}
+
+function SiteLink({ code, progress, siteByCode, testid }: { code: string; progress: number | null; siteByCode: Map<string, string>; testid: string }) {
+  const { t } = useTranslation();
+  const id = siteByCode.get(code);
+  const label = `${code} (${pct(progress)})`;
+  if (!id) return <span className="chip" data-testid={testid}>{label}</span>;
+  return (
+    <Link className="chip" to={`/sites/${id}`} data-testid={testid} aria-label={t('pmo.site_open', { site: code })}>
+      {label}
+    </Link>
+  );
+}
+
+function RagChip({ rag, testid }: { rag: 'green' | 'amber' | 'red' | null; testid: string }) {
+  const { t } = useTranslation();
+  if (!rag) return <span className="chip" data-testid={testid}>{t('pmo.rag_none')}</span>;
+  return <span className={`chip ${RAG_CLASS[rag]}`} data-testid={testid}>{t(`pmo.rag_${rag}`)}</span>;
+}
+
+function ProjectName({ p, lang }: { p: PortfolioProject; lang: string }) {
+  const { t } = useTranslation();
+  return <>{p.project ? ((lang === 'ar' && p.project.name_ar) || p.project.name_en) : t('pmo.unassigned')}</>;
+}
+
+function ProjectCard({ p, lang, siteByCode, testid, onSelect }: { p: PortfolioProject; lang: string; siteByCode: Map<string, string>; testid: string; onSelect?: () => void }) {
+  const { t } = useTranslation();
+  const code = p.project?.code;
+  return (
+    <section className="card p-4" data-testid={testid}>
+      <header className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="text-lg font-bold"><ProjectName p={p} lang={lang} /></h2>
+        <RagChip rag={p.rag} testid={`${testid}-rag`} />
+        <span className="ms-auto text-xs text-mute">{t('pmo.project_sites', { n: p.sites })}</span>
+      </header>
+      <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+        <div>
+          <div className="text-2xl font-bold tnum" data-testid={`${testid}-progress`}>{pct(p.progress_pct)}</div>
+          <div className="text-xs text-mute">{t('pmo.project_progress')}</div>
+        </div>
+        <div>
+          <div className="text-2xl font-bold tnum text-mute" data-testid={`${testid}-planned`}>{pct(p.planned_pct)}</div>
+          <div className="text-xs text-mute">{t('pmo.project_planned')}</div>
+        </div>
+        <div>
+          <div className="text-2xl font-bold tnum" data-testid={`${testid}-spi`}>{idx(p.spi)}</div>
+          <div className="text-xs text-mute">{t('pmo.project_spi')}</div>
+        </div>
+      </div>
+      {(p.best_site || p.worst_site) && (
+        <p className="mb-3 flex flex-wrap gap-2 text-xs" data-testid={`${testid}-standouts`}>
+          {p.best_site && (
+            <SiteLink code={p.best_site.site_code} progress={p.best_site.progress_pct} siteByCode={siteByCode} testid={`${testid}-best`} />
+          )}
+          {p.worst_site && (
+            <SiteLink code={p.worst_site.site_code} progress={p.worst_site.progress_pct} siteByCode={siteByCode} testid={`${testid}-worst`} />
+          )}
+        </p>
+      )}
+      {onSelect && code && (
+        <button type="button" className="btn" data-testid={`${testid}-open`} onClick={onSelect}>
+          {t('pmo.project_open')}
+        </button>
+      )}
+    </section>
+  );
+}
+
+function RegionsTable({ p, lang, testid }: { p: PortfolioProject; lang: string; testid: string }) {
+  const { t } = useTranslation();
+  if (!p.regions.length) return null;
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-xs text-mute">
+            <th scope="col" className="p-1 text-start">{t('pmo.project_region')}</th>
+            <th scope="col" className="p-1 text-center">{t('pmo.project_sites_short')}</th>
+            <th scope="col" className="p-1 text-center">{t('pmo.project_progress')}</th>
+            <th scope="col" className="p-1 text-center">{t('pmo.project_planned')}</th>
+            <th scope="col" className="p-1 text-center">{t('pmo.project_spi')}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {p.regions.map((r) => (
+            <tr key={r.region_id} data-testid={`${testid}-region-${r.region_id}`}>
+              <th scope="row" className="p-1 text-start font-semibold">{(lang === 'ar' && r.name_ar) || r.name_en}</th>
+              <td className="p-1 text-center tnum">{r.sites}</td>
+              <td className="p-1 text-center tnum">{pct(r.progress_pct)}</td>
+              <td className="p-1 text-center tnum text-mute">{pct(r.planned_pct)}</td>
+              <td className="p-1 text-center tnum">{idx(r.spi)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  );
+}
+
+function Executive({ projects, portfolios, snapshots, lang, onOpenPortfolio }: {
+  projects: PortfolioProject[];
+  portfolios: ReturnType<typeof usePmoPortfoliosRollup>;
+  snapshots: ReturnType<typeof useProjectStatusSnapshots>;
+  lang: string;
+  onOpenPortfolio: (code: string) => void;
+}) {
+  const { t } = useTranslation();
+  const totals = pmoTotals(projects);
+  const trend = pmoTrend(snapshots.data?.items);
+  return (
+    <div className="space-y-4" data-testid="pmo-executive">
+      <section className="card p-4" data-testid="pmo-totals">
+        <h2 className="mb-3 text-lg font-bold">{t('pmo.totals_title')}</h2>
+        <div className="grid grid-cols-2 gap-2 text-center md:grid-cols-3">
+          <div>
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-projects">{totals.projects}</div>
+            <div className="text-xs text-mute">{t('pmo.totals_projects')}</div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-sites">{totals.sites}</div>
+            <div className="text-xs text-mute">{t('pmo.totals_sites')}</div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-progress">{pct(totals.progress)}</div>
+            <div className="text-xs text-mute">{t('pmo.totals_progress')}</div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold tnum text-mute" data-testid="pmo-totals-planned">{pct(totals.planned)}</div>
+            <div className="text-xs text-mute">{t('pmo.totals_planned')}</div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-spi">{idx(totals.spi)}</div>
+            <div className="text-xs text-mute">{t('pmo.totals_spi')}</div>
+          </div>
+          <div>
+            <div className="text-2xl font-bold tnum" data-testid="pmo-totals-rag">
+              {t('pmo.totals_rag', { green: totals.green, amber: totals.amber, red: totals.red })}
+            </div>
+            <div className="text-xs text-mute">{t('pmo.totals_health')}</div>
+          </div>
+        </div>
+        {(totals.best || totals.worst) && (
+          <p className="mt-3 flex flex-wrap gap-2 text-xs">
+            {totals.best?.project && <span className="chip" data-testid="pmo-totals-best">{t('pmo.totals_best', { project: totals.best.project.code, spi: idx(totals.best.spi) })}</span>}
+            {totals.worst?.project && <span className="chip" data-testid="pmo-totals-worst">{t('pmo.totals_worst', { project: totals.worst.project.code, spi: idx(totals.worst.spi) })}</span>}
+          </p>
+        )}
+      </section>
+      <section className="card p-4" data-testid="pmo-trend">
+        <h2 className="mb-3 text-lg font-bold">{t('pmo.trend_title')}</h2>
+        {snapshots.isLoading ? (
+          <LoadingSkeleton rows={3} testid="pmo-trend-loading" />
+        ) : trend.length === 0 ? (
+          <p className="text-sm text-mute">{t('pmo.trend_empty')}</p>
+        ) : (
+          <div className="overflow-x-auto">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-xs text-mute">
+                  <th scope="col" className="p-1 text-start">{t('pmo.trend_date')}</th>
+                  <th scope="col" className="p-1 text-center">{t('pmo.trend_progress')}</th>
+                  <th scope="col" className="p-1 text-center">{t('pmo.trend_planned')}</th>
+                  <th scope="col" className="p-1 text-center">{t('pmo.trend_spi')}</th>
+                </tr>
+              </thead>
+              <tbody>
+                {trend.map((point) => (
+                  <tr key={point.date} data-testid={`pmo-trend-${point.date}`}>
+                    <th scope="row" className="p-1 text-start font-semibold tnum">{point.date}</th>
+                    <td className="p-1 text-center tnum">{pct(point.progress)}</td>
+                    <td className="p-1 text-center tnum text-mute">{pct(point.planned)}</td>
+                    <td className="p-1 text-center tnum">{idx(point.spi)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+      <section data-testid="pmo-portfolios">
+        <h2 className="mb-3 text-lg font-bold">{t('pmo.portfolio_title')}</h2>
+        {portfolios.isLoading ? (
+          <LoadingSkeleton rows={2} testid="pmo-portfolios-loading" />
+        ) : portfolios.isError ? (
+          <p className="text-sm text-mute" data-testid="pmo-portfolios-unavailable">{t('pmo.portfolio_unavailable')}</p>
+        ) : (portfolios.data?.portfolios ?? []).length === 0 && !portfolios.data?.unassigned ? (
+          <p className="text-sm text-mute">{t('pmo.portfolio_empty')}</p>
+        ) : (
+          <div className="grid gap-4 lg:grid-cols-2">
+            {(portfolios.data?.portfolios ?? []).map((e) => (
+              <PortfolioCard key={e.portfolio.id} entry={e} lang={lang} onOpen={() => onOpenPortfolio(e.portfolio.code)} />
+            ))}
+            {portfolios.data?.unassigned && portfolios.data.unassigned.projects.length > 0 && (
+              <section className="card p-4" data-testid="pmo-portfolio-unassigned">
+                <header className="mb-3 flex flex-wrap items-center gap-2">
+                  <h2 className="text-lg font-bold">{t('pmo.portfolio_unassigned')}</h2>
+                  <span className="ms-auto text-xs text-mute">{t('pmo.project_sites', { n: portfolios.data.unassigned.sites })}</span>
+                </header>
+                <p className="text-sm text-mute">
+                  {t('pmo.portfolio_unassigned_hint', {
+                    n: portfolios.data.unassigned.projects.length,
+                    progress: pct(portfolios.data.unassigned.progress_pct),
+                    spi: idx(portfolios.data.unassigned.spi),
+                  })}
+                </p>
+              </section>
+            )}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}
+
+function PortfolioCard({ entry, lang, onOpen }: { entry: PortfolioEntry; lang: string; onOpen: () => void }) {
+  const { t } = useTranslation();
+  const name = (lang === 'ar' && entry.portfolio.name_ar) || entry.portfolio.name_en;
+  return (
+    <section className="card p-4" data-testid={`pmo-portfolio-${entry.portfolio.code}`}>
+      <header className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="text-lg font-bold">{name}</h2>
+        <RagChip rag={entry.rag} testid={`pmo-portfolio-${entry.portfolio.code}-rag`} />
+        <span className="ms-auto text-xs text-mute">{t('pmo.project_sites', { n: entry.sites })}</span>
+      </header>
+      <div className="mb-3 grid grid-cols-3 gap-2 text-center">
+        <div>
+          <div className="text-2xl font-bold tnum" data-testid={`pmo-portfolio-${entry.portfolio.code}-progress`}>{pct(entry.progress_pct)}</div>
+          <div className="text-xs text-mute">{t('pmo.project_progress')}</div>
+        </div>
+        <div>
+          <div className="text-2xl font-bold tnum text-mute" data-testid={`pmo-portfolio-${entry.portfolio.code}-planned`}>{pct(entry.planned_pct)}</div>
+          <div className="text-xs text-mute">{t('pmo.project_planned')}</div>
+        </div>
+        <div>
+          <div className="text-2xl font-bold tnum" data-testid={`pmo-portfolio-${entry.portfolio.code}-spi`}>{idx(entry.spi)}</div>
+          <div className="text-xs text-mute">{t('pmo.project_spi')}</div>
+        </div>
+      </div>
+      <p className="mb-3 text-sm text-mute">{t('pmo.portfolio_projects', { n: entry.projects.length })}</p>
+      {(entry.best_project || entry.worst_project) && (
+        <p className="mb-3 flex flex-wrap gap-2 text-xs">
+          {entry.best_project?.code && <span className="chip" data-testid={`pmo-portfolio-${entry.portfolio.code}-best`}>{t('pmo.portfolio_best', { project: entry.best_project.code, progress: pct(entry.best_project.progress_pct) })}</span>}
+          {entry.worst_project?.code && <span className="chip" data-testid={`pmo-portfolio-${entry.portfolio.code}-worst`}>{t('pmo.portfolio_worst', { project: entry.worst_project.code, progress: pct(entry.worst_project.progress_pct) })}</span>}
+        </p>
+      )}
+      <button type="button" className="btn" data-testid={`pmo-portfolio-${entry.portfolio.code}-open`} onClick={onOpen}>
+        {t('pmo.portfolio_open')}
+      </button>
+    </section>
+  );
+}
+
+function PmoLevelView({ projects, selected, projectCode, portfolioName, lang, siteByCode, onPick, onOpenDelivery, onClearProject }: {
+  projects: PortfolioProject[];
+  selected: PortfolioProject | undefined;
+  projectCode: string;
+  portfolioName: string;
+  lang: string;
+  siteByCode: Map<string, string>;
+  onPick: (code: string) => void;
+  onOpenDelivery: (code: string) => void;
+  onClearProject: () => void;
+}) {
+  const { t } = useTranslation();
+  return (
+    <div className="space-y-4" data-testid="pmo-level-pmo">
+      <div className="flex flex-wrap items-center gap-2">
+        <label className="text-sm font-semibold" htmlFor="pmo-picker">{t('pmo.picker_label')}</label>
+        <select
+          id="pmo-picker"
+          className="input mt-1 w-auto"
+          data-testid="pmo-picker"
+          value={projectCode}
+          onChange={(e) => onPick(e.target.value)}
+        >
+          <option value="">{t('pmo.picker_all')}</option>
+          {projects.map((p) => (
+            <option key={p.project?.code ?? 'unassigned'} value={p.project?.code ?? ''}>
+              {p.project ? ((lang === 'ar' && p.project.name_ar) || p.project.name_en) : t('pmo.unassigned')}
+            </option>
+          ))}
+        </select>
+        {portfolioName && <span className="chip" data-testid="pmo-portfolio-filter">{portfolioName}</span>}
+      </div>
+      {selected ? (
+        <section className="card space-y-3 p-4" data-testid="pmo-project-detail">
+          <header className="flex flex-wrap items-center gap-2">
+            <h2 className="text-lg font-bold"><ProjectName p={selected} lang={lang} /></h2>
+            <RagChip rag={selected.rag} testid="pmo-project-detail-rag" />
+            <span className="ms-auto flex gap-2">
+              <button type="button" className="btn" data-testid="pmo-project-delivery" onClick={() => selected.project && onOpenDelivery(selected.project.code)}>
+                {t('pmo.project_open_delivery')}
+              </button>
+              <button type="button" className="btn" data-testid="pmo-project-back" onClick={onClearProject}>
+                {t('pmo.project_back')}
+              </button>
+            </span>
+          </header>
+          <RegionsTable p={selected} lang={lang} testid="pmo-project-detail" />
+          {(selected.best_site || selected.worst_site) && (
+            <p className="flex flex-wrap gap-2 text-xs" data-testid="pmo-project-detail-standouts">
+              {selected.best_site && (
+                <SiteLink code={selected.best_site.site_code} progress={selected.best_site.progress_pct} siteByCode={siteByCode} testid="pmo-project-detail-best" />
+              )}
+              {selected.worst_site && (
+                <SiteLink code={selected.worst_site.site_code} progress={selected.worst_site.progress_pct} siteByCode={siteByCode} testid="pmo-project-detail-worst" />
+              )}
+            </p>
+          )}
+        </section>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-2" data-testid="pmo-project-grid">
+          {projects.map((p, i) => (
+            <ProjectCard
+              key={p.project?.id ?? 'unassigned'}
+              p={p}
+              lang={lang}
+              siteByCode={siteByCode}
+              testid={`pmo-project-${p.project?.code ?? 'unassigned'}-${i}`}
+              onSelect={p.project?.code ? () => onPick(p.project?.code ?? '') : undefined}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function DeliveryLevel({ project, lang, siteByCode, onBack }: {
+  project: PortfolioProject | undefined;
+  lang: string;
+  siteByCode: Map<string, string>;
+  onBack: () => void;
+}) {
+  const { t } = useTranslation();
+  if (!project)
+    return <EmptyState title={t('pmo.empty')} hint={t('pmo.empty_hint')} testid="pmo-empty" />;
+  return (
+    <div className="space-y-4" data-testid="pmo-level-delivery">
+      <section className="card space-y-3 p-4" data-testid="pmo-delivery">
+        <header className="flex flex-wrap items-center gap-2">
+          <h2 className="text-lg font-bold"><ProjectName p={project} lang={lang} /></h2>
+          <RagChip rag={project.rag} testid="pmo-delivery-rag" />
+          <span className="ms-auto text-xs text-mute">{t('pmo.project_sites', { n: project.sites })}</span>
+        </header>
+        <p className="text-sm text-mute">{t('pmo.delivery_hint')}</p>
+        <RegionsTable p={project} lang={lang} testid="pmo-delivery" />
+        {(project.best_site || project.worst_site) && (
+          <p className="flex flex-wrap gap-2 text-xs" data-testid="pmo-delivery-standouts">
+            {project.best_site && (
+              <SiteLink code={project.best_site.site_code} progress={project.best_site.progress_pct} siteByCode={siteByCode} testid="pmo-delivery-best" />
+            )}
+            {project.worst_site && (
+              <SiteLink code={project.worst_site.site_code} progress={project.worst_site.progress_pct} siteByCode={siteByCode} testid="pmo-delivery-worst" />
+            )}
+          </p>
+        )}
+        <p className="flex flex-wrap gap-2">
+          <Link className="btn" to="/dashboard?tab=pmo" data-testid="pmo-delivery-dashboard">
+            {t('pmo.delivery_open_dashboard')}
+          </Link>
+          <button type="button" className="btn" data-testid="pmo-delivery-back" onClick={onBack}>
+            {t('pmo.project_back')}
+          </button>
+        </p>
+      </section>
+    </div>
+  );
+}
