@@ -4,7 +4,7 @@ import { ProblemException } from '../common/problem';
 import type { DbService } from '../db/db.service';
 
 export const SOD_DEFAULT = {
-  enabled: true,
+  enabled: false, // off by default (full-settings rule); an admin enables it in Settings > Approval engine
   registers: [], // empty = every register/scope (the retest self-approval case was a risk record, outside the old finance-only list)
   apply_to_admins: true, break_glass_allowed: true,
 };
