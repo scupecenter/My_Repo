@@ -332,3 +332,68 @@ jobs:
         run: |
           python3 -m pip install --quiet openpyxl
           python3 -m unittest discover -s tools/master-import/tests -v
+
+  db-security:
+    name: DB security suite (report-only)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    # P-24, REPORT-ONLY: continue-on-error until the suite passes on main.
+    # The suite does not pass on main today (known limits and real findings in
+    # pmis/tests/db-security/README.md), and the blocking gate is not met:
+    # #3432 is unmerged, #3413 is conflicted/unmerged, and runner defects are
+    # still open. Flip to blocking ONLY after #3432 + #3413 merge, the runner
+    # defects are fixed, and the suite is green on main: delete the
+    # continue-on-error line below and nothing else.
+    continue-on-error: true
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v4, pinned by commit (S-5)
+
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v4, pinned by commit (S-5)
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      # No migration creates the pmis_app login role; the runner needs it to
+      # exist (same step as the api job). The runner creates pmis_migrator
+      # itself and applies every migration plus db/sql/app_grants.sql.
+      - name: Create the pmis_app role (CI test password)
+        env:
+          PGPASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+        run: |
+          psql -h 127.0.0.1 -p 5432 -U postgres -v ON_ERROR_STOP=1 \
+            -v app_pw="$CI_PMIS_APP_PASSWORD" <<'SQL'
+          SELECT format('CREATE ROLE pmis_app LOGIN PASSWORD %L', :'app_pw')
+          WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') \gexec
+          SQL
+
+      # Zero-dependency runner (drives psql). Exit 0 = every case PASS,
+      # 1 = at least one case FAIL, 2 = setup failed (no verdict on the cases).
+      # Report-only: the job result is advisory until the blocking gate above is met.
+      - name: DB security suite (pmis_app negative cases)
+        working-directory: pmis
+        env:
+          PMIS_SECSUITE_SUPER_PASSWORD: ${{ env.CI_PG_SUPERUSER_PASSWORD }}
+          PMIS_SECSUITE_APP_PASSWORD: ${{ env.CI_PMIS_APP_PASSWORD }}
+        run: node tests/db-security/run.mjs
+
+      - name: Upload suite results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7, pinned by commit (S-5)
+        with:
+          name: db-security-last-run
+          path: pmis/tests/db-security/results/last-run.json
+          if-no-files-found: warn
+          retention-days: 14
