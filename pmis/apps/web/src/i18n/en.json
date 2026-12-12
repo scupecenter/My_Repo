@@ -7291,6 +7291,27 @@
     "registers": "Registers (empty means all)",
     "registers_hint": "Record events carry only ids, the register key, the time and a link path. No field values leave the system."
   },
+  "sms": {
+    "title": "SMS",
+    "note": "Direct SMS delivery from here. Off by default: nothing is sent until the master switch is on, the channel is on, and a provider key is saved. The provider key is write-only and never shown back.",
+    "not_installed": "SMS settings appear once the channels foundation is installed.",
+    "not_installed_hint": "The channel table and settings doors arrive with the notification channels work; this card stays dormant until then and nothing is sent.",
+    "provider": "SMS provider",
+    "provider_hint": "The provider is a setting, not a build choice. The key format changes with the provider.",
+    "provider_default": "Default (account and token)",
+    "provider_twilio": "Twilio (account and token)",
+    "provider_vonage": "Vonage (key and secret)",
+    "key_hint_default": "The key as ACCOUNT:TOKEN.",
+    "key_hint_twilio": "The key as ACCOUNT:TOKEN.",
+    "key_hint_vonage": "The key as KEY:SECRET.",
+    "sender_hint": "A number in international form, or a sender name of 3 to 11 letters and digits.",
+    "test_title": "Test message",
+    "test_note": "Sends one test message through the real queue to an SMS destination.",
+    "test_no_destination": "No SMS destination yet. Add one below, in Destinations, with the kinds it listens to.",
+    "test_disabled": "Turn on the master switch and the SMS channel first.",
+    "dead_title": "Failed SMS deliveries",
+    "dead_none": "No failed SMS delivery."
+  },
   "curveSource": {
     "title": "Progress curve source",
     "note": "Where the progress curve (planned against actual, weekly velocity and forecast) reads its figures. Snapshots: the saved weekly Project Status snapshots (default). Task data: computed from the tasks, planned dates against approved dates. Task data and daily reports: the same, with the Site Daily Reports added once that register exists. Values typed by hand in Project Status stay there as an override and are not part of the curve unless the source is Snapshots.",

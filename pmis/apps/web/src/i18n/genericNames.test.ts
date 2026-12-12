@@ -14,6 +14,8 @@ const ALLOW = new Set([
   'bifeed.guide_excel_t',
   'bifeed.guide_excel',
   'mailbox.provider_graph',
+  'sms.provider_twilio',
+  'sms.provider_vonage',
 ]);
 const walk = (o: unknown, path: string, out: string[]) => {
   if (typeof o === 'string') { if (NAMES.test(o) && !ALLOW.has(path.replace(/^(en|ar)\./, ''))) out.push(`${path}: ${o.slice(0, 80)}`); }
