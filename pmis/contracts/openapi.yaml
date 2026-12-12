@@ -78,6 +78,7 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.8064 (2026-12-10): calls in Connect over LiveKit (migration 8064, mirror `db/sql/8064_connect_calls.sql`). Additive. New tag `calls` with paths `GET /calls/features`, `POST /calls`, `GET /calls/live`, `GET /calls/{call_id}`, `POST /calls/{call_id}/token` (the service mints the LiveKit room token in-process), `POST /calls/{call_id}/end`, plus settings `GET`/`PUT /settings/calls-features` and `GET`/`PUT /settings/calls-config` (the server secret is write-only, read by the signed job calls_token alone). New schemas CallState, CallStartInput, CallToken, CallsFeatures, CallsFeaturesState, CallsConfig. Behind `calls.features` (off by default). New tables connect_calls and connect_calls_config, definer-only; the 8064 data_reset_plan patch keeps both.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.1068 (2026-11-29): LI-7, row quick actions and key C (migration 1068, mirror `db/sql/1068_row_quick.sql`). Additive. The interface features setting gains the section `row_quick` {`hover_actions`, `add_key`}, both false by default. No other operation changes.
     - 0.15.1621 (2026-12-01): data intake DI-15, column names written in a file (migration 1621, mirror `db/sql/1621_header_aliases.sql`). Additive. `GET /import-header-aliases?register=` and `PUT /import-header-aliases`: a column name and the register column it means. The register import reads the file's own names first and then these; an alias never changes what a file already read. Same right as the other import aliases (`templates` edit for all regions, a reason, audited as `import_alias.save`); never a grant, switched off and never deleted. New table `register_header_aliases` (configuration, kept by the data reset).
@@ -605,6 +606,8 @@ tags:
     description: "Threads between an employee and their direct manager; a System Admin may write to anyone (ADR 0013)."
   - name: meetings
     description: "0.15.2120 (M3): meetings in Connect, behind meetings.features (off by default)."
+  - name: calls
+    description: "0.15.8064: voice, video and group calls in Connect over LiveKit, behind calls.features (off by default). The service mints the room token; the server secret never leaves the service."
   - name: announcements
     description: "Announcements to everyone or to chosen users, groups, roles and departments, answered agree or disagree (ADR 0013)."
   - name: search
@@ -4316,6 +4319,205 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/MeetingFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /calls:
+    post:
+      tags: [calls]
+      operationId: startCall
+      summary: Start or return the live call of a conversation
+      description: '0.15.8064. The caller must be a member of the conversation (a direct thread or channel participant, or a meeting organizer or participant), calls.features must be on with the per-surface switch, and the call server must be configured. One live call per conversation: starting again returns the live one. Audited call_start.'
+      x-db-path: call_start
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/CallStartInput' }
+      responses:
+        '200':
+          description: The live call of the conversation.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /calls/features:
+    get:
+      tags: [calls]
+      operationId: getCallsFeatures
+      summary: The calls switch and its options
+      description: '0.15.8064. Any signed-in user reads it. Declared before /calls/{call_id} so features is not read as an id.'
+      x-db-path: calls_features
+      responses:
+        '200':
+          description: The options in force.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsFeatures' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /calls/live:
+    get:
+      tags: [calls]
+      operationId: getLiveCall
+      summary: The live call of one conversation, or null
+      description: '0.15.8064. Declared before /calls/{call_id} so live is not read as an id.'
+      x-db-path: call_live_for
+      parameters:
+        - { name: kind, in: query, required: true, schema: { type: string, enum: [direct, channel, meeting] } }
+        - { name: ref_id, in: query, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The live call id, or null when no call is live on the conversation.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [id]
+                properties:
+                  id: { type: [string, 'null'], format: uuid }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /calls/{call_id}:
+    get:
+      tags: [calls]
+      operationId: getCall
+      summary: One call
+      description: '0.15.8064. Members of the conversation only; an outsider reads not_found, never a marker.'
+      x-db-path: call_state
+      parameters:
+        - { name: call_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The call.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /calls/{call_id}/token:
+    post:
+      tags: [calls]
+      operationId: getCallToken
+      summary: Mint the room token for the caller
+      description: '0.15.8064. The membership proof is the call_join door in the caller context (audited call_join); the service then reads the server configuration through the signed job calls_token, decrypts the secret in memory and mints the LiveKit access token (HS256 JWT, video grant roomJoin, 15 minutes). The secret never appears in any answer. 409 invalid_transition while the server is not configured.'
+      x-db-path: call_join + calls_config_for_token
+      parameters:
+        - { name: call_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The room token and the server url.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallToken' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409': { $ref: '#/components/responses/Conflict' }
+  /calls/{call_id}/end:
+    post:
+      tags: [calls]
+      operationId: endCall
+      summary: End the call
+      description: '0.15.8064. The starter may end the call; on a meeting the organizer may too. Audited call_end. Already ended is a no-op.'
+      x-db-path: call_end
+      parameters:
+        - { name: call_id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '204': { description: Ended (or already ended). }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /settings/calls-features:
+    get:
+      tags: [settings]
+      operationId: getCallsFeaturesSettings
+      summary: The calls switches (Settings > Connect > Calls)
+      description: '0.15.8064. Any signed-in user reads it; can_edit marks a System Admin or an all-regions delegate of admin.settings. ETag carries the version.'
+      x-db-path: calls_features_state
+      responses:
+        '200':
+          description: The calls switches in force, with version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    put:
+      tags: [settings]
+      operationId: setCallsFeaturesSettings
+      summary: Change the calls switches
+      description: '0.15.8064. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_features_update. The PUT merges the sent keys into the shape in force.'
+      x-db-path: admin_set_calls_features
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason, value]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                value: { $ref: '#/components/schemas/CallsFeatures' }
+      responses:
+        '200':
+          description: The calls switches in force after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsFeaturesState' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '412': { $ref: '#/components/responses/PreconditionFailed' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/calls-config:
+    get:
+      tags: [settings]
+      operationId: getCallsConfig
+      summary: The call server configuration (Settings > Connect > Calls)
+      description: '0.15.8064. System Admin or an all-regions delegate of admin.settings only. The secret is never returned; has_secret says one is stored. ETag carries the version.'
+      x-db-path: calls_config_json
+      responses:
+        '200':
+          description: The configuration in force, with version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsConfig' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+    put:
+      tags: [settings]
+      operationId: setCallsConfig
+      summary: Change the call server configuration
+      description: '0.15.8064. System Admin or an all-regions delegate of admin.settings; a reason, If-Match and step-up are required; audited calls_config_update. Empty fields keep their current value; the secret is encrypted server-side (the envelope of 4296) and clear_secret removes it.'
+      x-db-path: admin_set_calls_config
+      parameters:
+        - $ref: '#/components/parameters/IfMatch'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 3, maxLength: 500 }
+                url: { type: string, format: uri, maxLength: 500 }
+                api_key: { type: string, minLength: 1, maxLength: 200 }
+                secret: { type: string, minLength: 1, maxLength: 500, description: 'Write-only.' }
+                clear_secret: { type: boolean }
+      responses:
+        '200':
+          description: The configuration in force after the change.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/CallsConfig' }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '412': { $ref: '#/components/responses/PreconditionFailed' }
@@ -36337,6 +36539,69 @@ components:
             updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
             version: { type: integer }
             can_edit: { type: boolean }
+    CallState:
+      type: object
+      additionalProperties: false
+      description: '0.15.8064. One call: the ledger row of call_state.'
+      required: [id, kind, ref_id, room, started_by, started_at, ended_by, ended_at, live]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [direct, channel, meeting] }
+        ref_id: { type: string, format: uuid, description: 'The thread id (direct), channel id or meeting id.' }
+        room: { type: string, description: 'The LiveKit room name, derived from the call id.' }
+        started_by: { $ref: '#/components/schemas/UserRef' }
+        started_at: { type: string, format: date-time }
+        ended_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        ended_at: { type: [string, 'null'], format: date-time }
+        live: { type: boolean }
+    CallStartInput:
+      type: object
+      additionalProperties: false
+      required: [kind, ref_id]
+      properties:
+        kind: { type: string, enum: [direct, channel, meeting] }
+        ref_id: { type: string, format: uuid }
+    CallToken:
+      type: object
+      additionalProperties: false
+      description: '0.15.8064. The LiveKit access token (HS256 JWT, video grant roomJoin) for one call, with the server url. Good for ttl_seconds.'
+      required: [token, url, room, ttl_seconds]
+      properties:
+        token: { type: string }
+        url: { type: string, format: uri }
+        room: { type: string }
+        ttl_seconds: { type: integer }
+    CallsFeatures:
+      type: object
+      description: '0.15.8064. The guarded setting calls.features (Settings > Connect > Calls). Off by default: while off, no call can be started or joined.'
+      properties:
+        enabled: { type: boolean }
+        video: { type: boolean, description: 'Video calls; when off, calls are voice only.' }
+        direct: { type: boolean, description: 'Calls in a 1:1 thread.' }
+        channels: { type: boolean, description: 'Group calls in a channel.' }
+        meetings: { type: boolean, description: 'Calls on a meeting.' }
+    CallsFeaturesState:
+      allOf:
+        - $ref: '#/components/schemas/CallsFeatures'
+        - type: object
+          properties:
+            updated_at: { type: [string, 'null'], format: date-time }
+            updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+            version: { type: integer }
+            can_edit: { type: boolean, description: 'The caller may change the switch (System Admin or an all-regions delegate of admin.settings).' }
+    CallsConfig:
+      type: object
+      additionalProperties: false
+      description: '0.15.8064. The call server configuration. Admin-only; the secret is never returned.'
+      required: [configured, url, api_key, has_secret, updated_at, updated_by, version]
+      properties:
+        configured: { type: boolean }
+        url: { type: [string, 'null'] }
+        api_key: { type: [string, 'null'] }
+        has_secret: { type: boolean }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+        version: { type: integer }
     MeetingFeatures:
       type: object
       description: '0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed.'

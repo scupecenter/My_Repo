@@ -134,6 +134,11 @@ const cthMarkOf = (t: MockThreadRow, x: MockMsg) => {
 const searchFeaturesState = () => ({ ...searchFeaturesDefault, ...(O().searchFeatures ?? {}), version: O().searchFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().searchFeaturesUpdated?.at ?? null, updated_by: O().searchFeaturesUpdated?.by ? refOf(O().searchFeaturesUpdated!.by) : null });
 const msgFeaturesDefault = { enabled: false, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true, max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10, allowed_attachment_types: ['pdf', 'png', 'jpg', 'jpeg', 'xlsx', 'docx', 'txt'], allow_record_links: true, max_record_links: 5, show_read_state: true, recipient_id_display: 'employee_id' as const };
 const meetingsFeaturesDefault: Record<string, unknown> = { enabled: false, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
+/** 8064: calls are OFF until a System Admin turns them on; tests enable them with server.use. */
+const callsFeaturesDefault: Record<string, unknown> = { enabled: false, video: true, direct: true, channels: true, meetings: true };
+const callsFeaturesState = () => ({ ...callsFeaturesDefault, ...(O().callsFeatures ?? {}), version: O().callsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().callsFeaturesUpdated?.at ?? null, updated_by: O().callsFeaturesUpdated ? refOf(O().callsFeaturesUpdated!.by) : null });
+const callsConfigState = () => { const c = O().callsConfig ?? {}; return { configured: !!(c.url && c.api_key && c.has_secret), url: c.url ?? null, api_key: c.api_key ?? null, has_secret: !!c.has_secret, version: O().callsConfigVersion ?? 1, updated_at: O().callsConfigUpdated?.at ?? null, updated_by: O().callsConfigUpdated ? refOf(O().callsConfigUpdated!.by) : null }; };
+const callState = (c: { id: string; kind: string; ref_id: string; room: string; started_by: string; started_at: string; ended_at: string | null }) => ({ id: c.id, kind: c.kind, ref_id: c.ref_id, room: c.room, started_by: refOf(c.started_by), started_at: c.started_at, ended_by: c.ended_at ? refOf(c.started_by) : null, ended_at: c.ended_at, live: !c.ended_at });
 const meetingsFeaturesState = () => ({ ...meetingsFeaturesDefault, ...(O().meetingsFeatures ?? {}), version: O().meetingsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().meetingsFeaturesUpdated?.at ?? null, updated_by: O().meetingsFeaturesUpdated ? refOf(O().meetingsFeaturesUpdated!.by) : null }) as { enabled: boolean; allow_join_links: boolean; allow_maybe: boolean; minutes_edit: string; version: number; can_edit: boolean; updated_at: string | null; updated_by: ReturnType<typeof refOf> | null };
 const siteCodeOf = (id: string | null) => { if (!id) return null; const st = ((A() as unknown as { sites?: { id: string; site_code?: string; code?: string }[] }).sites)?.find((x) => x.id === id); return st?.site_code ?? st?.code ?? null; };
 const meetingSummary = (m: MockMeetingRow, me: string) => {
@@ -622,6 +627,85 @@ export const orgHandlers = [
     O().meetingsFeaturesVersion = (O().meetingsFeaturesVersion ?? 1) + 1;
     O().meetingsFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(meetingsFeaturesState());
+  }),
+  // ---- 8064 (0.15.8064): calls
+  http.get(`${B}/calls/features`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(callsFeaturesState());
+  }),
+  http.get(`${B}/settings/calls-features`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(callsFeaturesState());
+  }),
+  http.put(`${B}/settings/calls-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().callsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().callsFeatures = { ...callsFeaturesDefault, ...(O().callsFeatures ?? {}), ...(b.value ?? {}) };
+    O().callsFeaturesVersion = (O().callsFeaturesVersion ?? 1) + 1;
+    O().callsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(callsFeaturesState());
+  }),
+  http.get(`${B}/settings/calls-config`, () => {
+    const g = needAdmin(); if (g) return g;
+    return HttpResponse.json(callsConfigState());
+  }),
+  http.put(`${B}/settings/calls-config`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; url?: string; api_key?: string; secret?: string; clear_secret?: boolean };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().callsConfigVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    const c = O().callsConfig ?? {};
+    O().callsConfig = { url: b.url ?? c.url ?? null, api_key: b.api_key ?? c.api_key ?? null, has_secret: b.clear_secret ? false : (b.secret ? true : (c.has_secret ?? false)) };
+    O().callsConfigVersion = (O().callsConfigVersion ?? 1) + 1;
+    O().callsConfigUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(callsConfigState());
+  }),
+  http.get(`${B}/calls/live`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const u = new URL(request.url);
+    const found = (O().calls ?? []).find((c) => c.kind === u.searchParams.get('kind') && c.ref_id === u.searchParams.get('ref_id') && !c.ended_at);
+    return HttpResponse.json({ id: found?.id ?? null });
+  }),
+  http.post(`${B}/calls`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const f = callsFeaturesState();
+    if (!f.enabled) return problem(409, 'invalid_transition', 'Calls are off');
+    const b = (await request.json()) as { kind?: string; ref_id?: string };
+    if (!b.kind || !b.ref_id) return bad('/ref_id', 'required');
+    if (!f[b.kind as 'direct']) return problem(409, 'invalid_transition', 'This surface is off');
+    const existing = (O().calls ?? []).find((c) => c.kind === b.kind && c.ref_id === b.ref_id && !c.ended_at);
+    if (existing) return HttpResponse.json(callState(existing));
+    const id = crypto.randomUUID();
+    const row = { id, kind: b.kind, ref_id: b.ref_id, room: `call_${id.replaceAll('-', '')}`, started_by: meId(), started_at: now(), ended_at: null };
+    O().calls = [...(O().calls ?? []), row]; save();
+    return HttpResponse.json(callState(row));
+  }),
+  http.get(`${B}/calls/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const c = (O().calls ?? []).find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Unknown call');
+    return HttpResponse.json(callState(c));
+  }),
+  http.post(`${B}/calls/:id/token`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const c = (O().calls ?? []).find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Unknown call');
+    const cfg = callsConfigState();
+    if (!cfg.configured) return problem(409, 'invalid_transition', 'The call server is not configured');
+    return HttpResponse.json({ token: 'mock-room-token', url: cfg.url, room: c.room, ttl_seconds: 900 });
+  }),
+  http.post(`${B}/calls/:id/end`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const c = (O().calls ?? []).find((x) => x.id === params.id);
+    if (!c) return problem(404, 'not_found', 'Unknown call');
+    if (!c.ended_at) { c.ended_at = now(); save(); }
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get(`${B}/meetings/presence`, ({ request }) => {
     const g = guard(); if (g) return g;

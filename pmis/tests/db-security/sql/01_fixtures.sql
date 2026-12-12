@@ -116,6 +116,13 @@ INSERT INTO secsuite_ids SELECT 'MTG_SITE',
     'none', NULL, NULL, jsonb_build_array(jsonb_build_object('user_id', '00000000-0000-4000-8000-00000000a003')))::text;
 SELECT meeting_minutes_set((SELECT value::uuid FROM secsuite_ids WHERE name = 'MTG_SITE'), 'Synthetic site minutes', NULL);
 
+-- Calls (8064): the module is switched on with a configured server, Alice starts a call on her meeting with Bob. Carol is not part of it.
+UPDATE settings SET value = '{"enabled": true, "video": true, "direct": true, "channels": true, "meetings": true}'::jsonb, updated_at = now() WHERE key = 'calls.features';
+UPDATE connect_calls_config SET url = 'wss://calls.example.test', api_key = 'synthetic-key', secret_enc = 'v1:synthetic', updated_at = now() WHERE id = 1;
+SET app.user_id = '00000000-0000-4000-8000-00000000a002';
+INSERT INTO secsuite_ids SELECT 'CALL_ALICE',
+  call_start('meeting', (SELECT value::uuid FROM secsuite_ids WHERE name = 'MTG_ALICE'))::text;
+
 -- Announcements: A goes to Alice and Carol, B to Carol only, C to Alice and Carol (nobody has answered C).
 SET app.user_id = '00000000-0000-4000-8000-00000000a001';
 INSERT INTO secsuite_ids SELECT 'ANN_A', ann_send('Synthetic notice A', 'Synthetic body A', false,

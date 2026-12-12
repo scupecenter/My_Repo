@@ -19,6 +19,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { PeoplePicker } from '@/components/PeoplePicker';
 import { SavedViews } from '@/components/SavedViews';
 import { PresenceDot } from '@/components/PresenceDot';
+import { CallButton } from '@/components/CallButton';
 import { PersonTag } from '@/components/PersonTag';
 import { fmtDateTime, fmtTime } from '@/lib/time';
 import { LoadingSkeleton } from '@/components/States';
@@ -904,6 +905,7 @@ function ThreadView({ id, features }: { id: string; features?: MessagingFeatures
       <div>
         <div className="flex items-center gap-2">
           <h2 className="text-xl font-bold" dir="auto" data-testid="thread-title">{th.subject}</h2>
+          <CallButton kind={th.kind === 'channel' ? 'channel' : 'direct'} refId={th.id} testid="thread-call" />
           {pinsFx.data?.enabled === true && (
             <>
               <button type="button" className="btn px-1.5 py-0.5" data-testid="thread-pin-toggle" aria-pressed={pinnedHere}
