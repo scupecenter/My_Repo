@@ -328,6 +328,25 @@ export const acceptanceTests: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// GR-1 (migration 1770): Site Daily Report.
+export const siteDailyReports: RegisterDefinition = {
+  register_key: 'site_daily_reports', name_en: 'Site Daily Report', name_ar: 'التقرير اليومي للموقع', module_key: 'site_daily_reports', site_scoped: true, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('report_date', 'Report Date', 'تاريخ التقرير', 'date', 'Report', { required: true, in_list: true }),
+    F('prepared_by', 'Prepared By', 'أعدّه', 'user', 'Report', { in_list: true }),
+    F('crew_count', 'Crew On Site', 'عدد الطاقم', 'number', 'Report', { in_list: true }),
+    F('work_done', 'Work Done', 'العمل المنجز', 'text', 'Work', { required: true }),
+    F('actual_progress', 'Actual Progress (%)', 'التقدم الفعلي (%)', 'number', 'Work', { in_list: true }),
+    F('task_code', 'Task Code', 'رمز المهمة', 'text', 'Work', { in_list: true }),
+    F('weather', 'Weather', 'الطقس', 'list', 'Conditions', { in_list: true, options: ['Clear', 'Windy', 'Rain', 'Dust', 'Hot'] }),
+    F('delay_reason', 'Delay Reason', 'سبب التأخير', 'list', 'Conditions', { in_list: true, options: ['None', 'Weather', 'Material', 'Access', 'Manpower', 'Permit', 'Power', 'Other'] }),
+    F('delay_note', 'Delay Note', 'ملاحظة التأخير', 'text', 'Conditions'),
+    F('materials_received', 'Materials Received', 'المواد المستلمة', 'text', 'Materials'),
+    F('issue_record_id', 'Issue', 'المشكلة', 'text', 'Links'),
+    F('contractor_record_id', 'Contractor', 'المقاول', 'text', 'Links', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // Owner approval 2026-11-26 (migration 0183): Incidents & Security, one register for safety incidents, near-misses and security events.
 export const incidents: RegisterDefinition = {
   register_key: 'incidents', name_en: 'Incidents & Security', name_ar: 'الحوادث والأمن', module_key: 'incidents', site_scoped: true, multiple_per_site: true, approval_levels: 2,
@@ -386,7 +405,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment, smsConnectors, calendarConnectors,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment, smsConnectors, calendarConnectors, siteDailyReports,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -411,6 +430,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   calendar_connectors: 'TPL-CAL-CONNECTORS',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
+  site_daily_reports: 'TPL-SITE-DAILY-REPORTS',
   tenders: 'TPL-TENDERS',
   acceptance_tests: 'TPL-ACCEPTANCE-TESTS',
 };

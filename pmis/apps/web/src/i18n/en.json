@@ -586,6 +586,7 @@
     "calendar_connectors": "Calendar Connectors",
     "contract_boq": "Contract Quantities (BOQ)",
     "warranty_dlp": "Warranty / DLP Tracker",
+    "site_daily_reports": "Site Daily Report",
     "tenders": "Bids & Tenders",
     "acceptance_tests": "Acceptance Tests & Commissioning",
     "incidents": "Incidents & Security",

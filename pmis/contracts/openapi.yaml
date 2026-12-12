@@ -576,6 +576,7 @@ info:
     - 0.15.826 (2026-11-28): the company document expiry rule of the Automation centre (automation item 1; migration 0824, mirror `db/sql/823_company_doc_expiry_alert.sql`). Additive. A new alert kind `company_doc_expiry` (params `type_code`, `days`) in `AlertRule.kind`, `AlertRuleInput.kind` and the catalogue of `GET /settings/alert-rules`. No new path.
     - 0.15.3706 (2026-12-09): docs only, no migration, no behaviour or data shape change. The descriptions of the site map route and of the `official_calendar_pending` field now say "the bundled outline of the country" and "the official national calendar"; `schema.d.ts` is regenerated from them.
     - 0.15.9787 (2026-12-10): LS-1 item 8, the acceptance document slot on Deliverables (migration 9787, mirror `db/sql/9787_deliverables_acceptance_document.sql`). Additive: one seeded, published Document Library type `DLV_ACCEPTANCE` with a register placement on `deliverables`; the Documents tab offers the slot to a new record at its first entry; a record with an older snapshot stays pinned to its set when edited, reopened or re-versioned; a record without a snapshot may receive the slot on its first eligible sync; permitted editors can add it manually. No backfill. Optional: never mandatory at submit, which still requires only `deliverable_file`; `acceptance_ref` stays required text. No new path, schema, grant or role change.
+    - 0.15.1770 (2026-12-09): the site daily reports register joins the export and register key lists (migration 1770, mirror `db/sql/1770_site_daily_reports_register.sql`). Additive. `ExportPartKey` and `RegisterKey` gain `site_daily_reports`, so the register's rows can be exported as a part and addressed by its key like every other register.
     ## Changes since 0.1
     - **Auth**: `GET /auth/login` accepts `identifier` (email, 4-digit employee ID or E.164 phone) and answers 302 the same way whether or not it matches; rate limited (ADR 0002 §9b). Local password sign-in stays deferred and is not in the contract.
     - **Staff registry** (`staff-registry`): search, hover card with visibility applied, create, update, deactivate, reactivate, template import, field-visibility settings.
@@ -32023,7 +32024,7 @@ components:
     ExportPartKey:
       type: string
       description: Part key. Every register key used by `/registers` (including `dismantle`), plus the four non-register parts.
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, contract_boq, acceptance_tests, warranty_dlp, tenders, sites, milestones, tasks, project_status, rf_design, acquisition]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders, sites, milestones, tasks, project_status, rf_design, acquisition]
     ExportPart:
       type: object
       required: [key, label_en, label_ar, master_sheet]
@@ -37998,7 +37999,7 @@ components:
     # ---------------------------------------------------------- registers (B11) and Dismantle
     RegisterKey:
       type: string
-      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, contract_boq, acceptance_tests, warranty_dlp, tenders]
+      enum: [procurement, contractors, gecol, hlc, permits_hse, warehouse, quality, issues, risks, change_control, readiness_handover, as_built, meetings, dismantle, car_dispatcher, financial_advances, incidents, lessons_learned, invoices, deliverables, tools_equipment, sms_connectors, calendar_connectors, site_daily_reports, contract_boq, acceptance_tests, warranty_dlp, tenders]
     RegisterField:
       type: object
       required: [code, label_en, type]

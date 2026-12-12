@@ -33,6 +33,7 @@ export const REGISTER_SCREENS: { key: string; name: string; site: boolean; why?:
   { key: 'calendar_connectors', name: 'Calendar Connectors', site: false, why: 'connector configs are project-wide' },
   { key: 'contract_boq', name: 'Contract Quantities (BOQ)', site: false, why: 'contract quantities belong to a package and a contractor, not to one site' },
   { key: 'warranty_dlp', name: 'Warranty / DLP Tracker', site: true },
+  { key: 'site_daily_reports', name: 'Site Daily Report', site: true },
   { key: 'tenders', name: 'Bids & Tenders', site: false, why: 'it belongs to the project, not to one site' },
   { key: 'acceptance_tests', name: 'Acceptance Tests & Commissioning', site: true },
   { key: 'incidents', name: 'Incidents & Security', site: true },
