@@ -513,6 +513,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | comments | comments on kept records | Task comments and comments on project records go. |
 | comment_mentions | mentions of kept comments | Follow their comment. |
 | comment_reactions | MIXED | Reactions on a comment; they follow the comment’s parts (0346). |
+| sub_tasks | sub-tasks of kept tasks and kept records | Sub-tasks follow their parent task or record, like comments. |
 | levels_conversions | conversions of kept records | Two-level conversions of tasks and project records go. |
 | import_batches | batches a kept record points at (`historical_direct_batch_id`) | Needed by the foreign key of the kept row; every other batch goes. |
 | import_batch_rows | rows of kept batches | Follow their batch. |
