@@ -150,7 +150,14 @@ beforeAll(async () => {
   a = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   b = await actor(app, db, { level: 'view', grants: G('sites', 'view'), regions: [5], modules: null });
   await setMobile({
-    settings: { enabled: true, killSwitch: false },
+    // Offline sync is off by default in the contract; the sync ledger test needs it on.
+    settings: {
+      enabled: true, killSwitch: false,
+      offline: {
+        enabled: true, briefcaseHorizonDays: 14, attachmentPolicy: 'thumbnails', maxBriefcaseMb: 512,
+        wifiOnlySync: false, approvalsOnlineOnly: true,
+      },
+    },
     flat: {
       push_apns_enabled: true, push_fcm_enabled: true, push_apns_sandbox: true,
       push_apns_team_id: 'TEAMTEST01', push_apns_key_id: 'KEYTEST001', push_fcm_project_id: 'connect-mobile-test',
