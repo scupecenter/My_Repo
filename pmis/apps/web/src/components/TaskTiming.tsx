@@ -23,16 +23,20 @@ export function SlaOverrun({ task, testid }: { task: TaskSummary; testid?: strin
   );
 }
 
-export function BallSince({ task, testid }: { task: TaskSummary; testid?: string }) {
+/** The ball in court of a task or of a register record, since when and for how many working days (read only, from the server). */
+export function BallHeld({ ball, testid }: { ball: Pick<NonNullable<TaskSummary['ball_in_court']>, 'since' | 'held_wd'> | null | undefined; testid: string }) {
   const { t } = useTranslation();
-  const b = task.ball_in_court;
-  if (!b || b.held_wd == null) return null;
-  const date = b.since ? b.since.slice(0, 10) : '';
+  if (!ball || ball.held_wd == null) return null;
+  const date = ball.since ? ball.since.slice(0, 10) : '';
   return (
-    <span className="inline-flex items-center gap-1 text-xs text-mute" data-testid={testid ?? `ball-since-${task.id}`} title={t('timing.held_title', { date, count: b.held_wd })}>
-      <Hourglass size={12} aria-hidden />{t('timing.held', { count: b.held_wd })}{date && <> · <span className="mono" dir="ltr">{date}</span></>}
+    <span className="inline-flex items-center gap-1 text-xs text-mute" data-testid={testid} title={t('timing.held_title', { date, count: ball.held_wd })}>
+      <Hourglass size={12} aria-hidden />{t('timing.held', { count: ball.held_wd })}{date && <> · <span className="mono" dir="ltr">{date}</span></>}
     </span>
   );
+}
+
+export function BallSince({ task, testid }: { task: TaskSummary; testid?: string }) {
+  return <BallHeld ball={task.ball_in_court} testid={testid ?? `ball-since-${task.id}`} />;
 }
 
 export function ExternalParty({ task }: { task: TaskSummary }) {

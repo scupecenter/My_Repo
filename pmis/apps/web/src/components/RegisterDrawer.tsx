@@ -38,6 +38,7 @@ import { useRegisterLinks, useRegisterSaveWarnings } from '@/api/p4c';
 import { IssueRiskSelect, RiskIssues, DismantleOrderSelect, DismantleRnSelect, HlcPurchaseRequests, OrderReceipts, RecordLinkSelect, SupplierSelect } from './P4cPanels';
 import { useRecordSlots } from '@/api/documents';
 import { Holders } from './HolderChip';
+import { BallHeld } from './TaskTiming';
 import { AdvanceChildren, Balance, ExtendBooking, MembersEditor, ReadinessBadge, reservedMessage, TopUp, VehiclePicker } from './AssignmentPanels';
 import { LegacyConversion } from './LegacyConversion';
 import { LabelPicker } from './LabelPicker';
@@ -419,7 +420,7 @@ export function RegisterRecordBody({ def: rawDef, record, onCreated, copyOf = nu
         {record && record.state !== 'entry' && record.state !== 'approved' && record.state !== 'voided' && (
           <section aria-label={t('grid.ball')}>
             <div className="mb-1 text-sm text-mute">{t('grid.ball')}</div>
-            <Holders holders={record.ball_in_court?.holders ?? []} />
+            <span className="flex flex-wrap items-center gap-2"><Holders holders={record.ball_in_court?.holders ?? []} /><BallHeld ball={record.ball_in_court} testid="reg-drawer-ball-held" /></span>
             {claimedBy && <p className="mt-1 text-sm text-openInk" data-testid="reg-claimed-by">{t('drawer.claimed_by', { name: claimedBy.display_name })}</p>}
           </section>
         )}

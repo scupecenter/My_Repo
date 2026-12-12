@@ -68,6 +68,7 @@ import { RegisterGrid } from "@/components/RegisterGrid";
 import { RejectDialog } from "@/components/RejectDialog";
 import { TemplateUploadDialog } from "@/components/TemplateUploadDialog";
 import { Holders } from "@/components/HolderChip";
+import { BallHeld } from "@/components/TaskTiming";
 import {
   canEditColumns,
   useGridColumnMenu,
@@ -806,7 +807,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       default:
         return r.ball_in_court &&
           (r.state === "in_review" || r.state === "in_approval") ? (
-          <Holders holders={r.ball_in_court.holders} />
+          <span className="flex flex-wrap items-center gap-1">
+            <Holders holders={r.ball_in_court.holders} />
+            <BallHeld ball={r.ball_in_court} testid={`reg-ball-held-${r.id}`} />
+          </span>
         ) : (
           <Empty />
         );
