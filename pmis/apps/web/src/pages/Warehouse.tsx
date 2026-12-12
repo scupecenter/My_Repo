@@ -24,6 +24,7 @@ import { NEED_TONE } from '@/components/SiteDispatch';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { RequiredMark } from '@/components/RequiredMark';
 import { InlinePanel } from '@/components/InlinePanel';
+import { InlineReasonCell } from '@/components/InlineReasonCell';
 import { SavedViews } from '@/components/SavedViews';
 import { StandardTable, type StdCol } from '@/components/StandardTable';
 import { UnifiedFilter } from '@/components/UnifiedFilter';
@@ -125,14 +126,18 @@ function Items() {
     </label>
   );
 
+  // E5: inline edit of one value of an item, through the same writer as the edit form (PATCH items/:id: rights, locks, version, reason, audit). Only active items, only for who may edit.
+  const inline = (x: WarehouseItem, patch: Record<string, unknown>, reason: string) => save.mutateAsync({ item: x, body: { ...patch, reason } }).catch((e: unknown) => { throw new Error(registerErrorMessage(t, e)); });
+  const canInline = (x: WarehouseItem) => admin && x.is_active;
   const stdCols: StdCol<WarehouseItem>[] = [
     { id: 'code', label: t('wh.code'), w: 170, pinned: true, text: (x) => x.code,
       cell: (x) => <span className="mono font-bold">{x.code}{x.code_source === 'internal_provisional' && <span className="chip ms-2 bg-waitBg font-normal text-waitInk" data-testid={`wh-provisional-${x.code}`} title={t('wh.code_source')}>{t('wh.cs_internal_provisional')}</span>}</span> },
     { id: 'name', label: t('wh.name'), w: 260, multi: true, text: (x) => name(x),
       cell: (x) => <>{name(x)}{(() => { const pend = (x.need_rules ?? []).filter((r) => r.status !== 'confirmed').length; return pend > 0 ? <span className="chip ms-2 bg-waitBg text-waitInk" data-testid={`wh-need-pending-${x.code}`}>{t('wh.need_pending_n', { count: pend })}</span> : null; })()}</> },
     { id: 'uom', label: t('wh.uom'), w: 90, text: (x) => x.uom ?? '', cell: (x) => x.uom },
-    { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => x.category ?? '—' },
+    { id: 'category', label: t('wh.category'), w: 140, text: (x) => x.category ?? '', cell: (x) => canInline(x) ? <InlineReasonCell testid={`wh-inline-${x.code}-category`} value={x.category ?? ''} display={x.category ?? '—'} onSave={(v, r) => inline(x, { category: v || null }, r)} /> : (x.category ?? '—') },
     { id: 'serial', label: t('wh.serial'), w: 90, text: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')), cell: (x) => (x.serial_tracked ? t('wh.yes') : t('wh.no')) },
+    ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => c.data_type !== 'bool' && canInline(x) ? <InlineReasonCell testid={`wh-inline-${x.code}-${c.code}`} type={c.data_type as 'text' | 'number' | 'date'} value={(x.custom ?? {})[c.code] === null || (x.custom ?? {})[c.code] === undefined ? '' : String((x.custom ?? {})[c.code])} display={<span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span>} onSave={(v, r) => inline(x, { custom: { [c.code]: v === '' ? null : c.data_type === 'number' ? Number(v) : v } }, r)} /> : <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'expiry_date', label: t('wh.expiry_date'), w: 120, text: (x) => x.expiry_date ?? '', cell: (x) => <span data-testid={`wh-expiry-${x.code}`}>{x.expiry_date ?? '—'}</span> },
     ...cols.map((c): StdCol<WarehouseItem> => ({ id: `cv_${c.code}`, label: colLabel(c), w: 140, text: (x) => showVal(c, (x.custom ?? {})[c.code]), cell: (x) => <span data-testid={`wh-cv-${x.code}-${c.code}`}>{showVal(c, (x.custom ?? {})[c.code])}</span> })),
     { id: 'status', label: t('wh.status'), w: 110, text: (x) => t(x.is_active ? 'wh.active' : 'wh.inactive'), cell: (x) => <span className={`chip ${x.is_active ? 'bg-doneBg text-doneInk' : 'bg-lockBg text-lockInk'}`}>{t(x.is_active ? 'wh.active' : 'wh.inactive')}</span> },
