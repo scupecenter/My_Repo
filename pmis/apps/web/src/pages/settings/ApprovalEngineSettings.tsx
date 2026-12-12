@@ -64,7 +64,7 @@ export function ApprovalEngineSettingsCard() {
           </div>
         ))}
         {!ro && <button className="btn" type="button" data-testid="ae-add" onClick={addStage}>{t('approvalEngine.add_stage')}</button>}
-        {dup && <p className="text-sm text-bad" data-testid="ae-dup">{t('approvalEngine.dup')}</p>}
+        {dup && <p role="alert" className="text-sm text-bad" data-testid="ae-dup">{t('approvalEngine.dup')}</p>}
       </div>
       {!ro && <UnsavedGuard scope="settings" dirty={dirty && !bad} needsReason label={t('ui.guard_settings')}
         onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...v, reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />}
