@@ -286,7 +286,8 @@ END $$;
 -- 4b. The security_log and system_log purge doors (044) gain the same legal-hold guard and the
 --     same signed-job door rule as the audit purge above, redefined here so every scope in
 --     logs.legal_hold is enforced by this carrier. Bodies are the 044 bodies unchanged apart
---     from the two guards; ownership and grants are re-asserted exactly as 044 set them
+--     from the two guards and the security delete's lower bound (purged_through, as in
+--     section 4); ownership and grants are re-asserted exactly as 044 set them
 --     (system: pmis_definer; security: pmis_identity_owner), and the identity owner gains
 --     EXECUTE on log_legal_hold_active, which its definer purge now calls.
 -- ---------------------------------------------------------------------------------------------------------------------
@@ -308,7 +309,7 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.log_purge_security_log() RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'security_log_days')::int, 730), 365); upto bigint; n bigint := 0; h bigint;
+DECLARE days int := greatest(coalesce((public.log_setting('logs.retention', '{}'::jsonb) ->> 'security_log_days')::int, 730), 365); upto bigint; n bigint := 0; h bigint; purged0 bigint;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'log_purge' THEN
     RAISE EXCEPTION 'permission denied: this door runs only as the signed log_purge job'
@@ -316,12 +317,14 @@ BEGIN
   END IF;
   IF public.log_legal_hold_active('security_log') THEN RETURN 0; END IF;
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.security'));
-  SELECT seq, purged_through INTO h, upto FROM public.log_chain_heads WHERE log = 'security' FOR UPDATE;
+  SELECT seq, purged_through INTO h, purged0 FROM public.log_chain_heads WHERE log = 'security' FOR UPDATE;
   SELECT coalesce(min(c.seq) - 1, h) INTO upto FROM public.security_log_chain c JOIN public.security_log s ON s.id = c.security_id
-  WHERE c.seq > (SELECT purged_through FROM public.log_chain_heads WHERE log = 'security') AND s.at >= now() - make_interval(days => days);
-  IF upto <= (SELECT purged_through FROM public.log_chain_heads WHERE log = 'security') THEN RETURN 0; END IF;
+  WHERE c.seq > purged0 AND s.at >= now() - make_interval(days => days);
+  IF upto <= purged0 THEN RETURN 0; END IF;
   PERFORM set_config('pmis.log_purge', 'security_log', true);
-  DELETE FROM public.security_log s USING public.security_log_chain c WHERE c.security_id = s.id AND c.seq <= upto;
+  -- Only the newly expired prefix (purged0, upto]: rows at or below purged0 are already accounted
+  -- as purged and must not be re-deleted (the append-only guard rightly refuses the young ones).
+  DELETE FROM public.security_log s USING public.security_log_chain c WHERE c.security_id = s.id AND c.seq > purged0 AND c.seq <= upto;
   GET DIAGNOSTICS n = ROW_COUNT;
   PERFORM set_config('pmis.log_purge', '', true);
   UPDATE public.log_chain_heads SET purged_through = upto, updated_at = clock_timestamp() WHERE log = 'security';
