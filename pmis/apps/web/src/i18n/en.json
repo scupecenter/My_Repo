@@ -11267,6 +11267,7 @@
     "ff_pull_refresh": "Pull down to refresh the page",
     "ff_one_hand": "Put the + shortcuts in the middle of the bar (needs the tab bar)",
     "my_day_change_days": "Followed sites changed within (days)",
+    "my_day_bulk_max_items": "Most items in one bulk action (1–200)",
     "cf_title": "Calendar feed: more kinds of lines",
     "cf_note": "What else the personal calendar feed (ICS) carries besides planned work and permit expiry. Every kind is off by default and shows only your own rows. Saved with a reason and recorded in the settings history.",
     "cf_dlp_end": "End of the defect liability period",
@@ -12660,7 +12661,17 @@
     "late": "Late",
     "due_today": "Due today",
     "awaiting": "Awaiting my approval",
-    "followed": "Followed sites changed ({{count}}d)"
+    "followed": "Followed sites changed ({{count}}d)",
+    "bulk_bar": "Bulk actions",
+    "bulk_preview": "Will apply to {{count}} items",
+    "bulk_action": "Action",
+    "bulk_mark_read": "Mark as read",
+    "bulk_snooze": "Snooze",
+    "bulk_postpone": "Postpone",
+    "bulk_until": "Until",
+    "bulk_apply": "Apply",
+    "bulk_done": "Applied to {{applied}} items, {{skipped}} skipped",
+    "bulk_result": "Applied to {{applied}}, skipped {{skipped}}"
 },
   "tt": {
     "title": "Timesheet",
