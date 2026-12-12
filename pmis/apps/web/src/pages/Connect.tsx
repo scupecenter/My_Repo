@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { NavLink, useMatch, useParams } from 'react-router-dom';
 import { useMe } from '@/api/hooks';
 import { useMeetingsFeatures, usePresenceOf, useSetMyPresence } from '@/api/mt';
+import { usePresenceFeatures } from '@/api/msg';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { Messages } from './Messages';
 import { Meetings } from './Meetings';
@@ -11,12 +12,13 @@ import { Meetings } from './Meetings';
 const PRESENCE_DOT: Record<string, string> = { available: 'bg-ok', busy: 'bg-warn', away: 'bg-mute', dnd: 'bg-late' };
 
 /**
- * The availability status picker (the M7 ruling, shipped with M3, migration 8059): available, busy, away or DND, an optional message
+ * The availability status picker (the M7 ruling, shipped with M3, migration 2120): available, busy, away or DND, an optional message
  * and an optional duration. DND acts as quiet hours (wired in M7). The status shows beside the name in the pickers of Connect.
  */
 function PresencePicker() {
   const { t } = useTranslation();
   const me = useMe(true);
+  const master = usePresenceFeatures();
   const set = useSetMyPresence();
   const [open, setOpen] = useState(false);
   const [status, setStatus] = useState<'available' | 'busy' | 'away' | 'dnd'>('available');
@@ -25,6 +27,8 @@ function PresencePicker() {
   const myId = me.data?.user.id;
   const presence = usePresenceOf(myId ? [myId] : []);
   const cur = (myId ? presence.data?.[myId]?.status : undefined) ?? 'available';
+  // 8072: the picker serves the same doors, which the connect presence master now gates; hidden while it is off.
+  if (master.data?.enabled !== true) return null;
   return (
     <>
       <button type="button" className="btn-ghost inline-flex items-center gap-1.5 text-sm" data-testid="presence-open" onClick={() => { setStatus(cur); setOpen(true); }}>

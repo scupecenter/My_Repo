@@ -3,8 +3,8 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
 
-// M3 (migration 8059, contract 0.15.8059): meetings in Connect behind the meetings.features switch - create, RSVP, update,
-// cancel, minutes, decisions, link-task, the settings door, availability status. OFF by default. Stacked on M2 (8057).
+// M3 (migration 2120, contract 0.15.2120): meetings in Connect behind the meetings.features switch - create, RSVP, update,
+// cancel, minutes, decisions, link-task, the settings door, availability status. OFF by default. Stacked on M2 (2110).
 
 let app: NestExpressApplication;
 let db: Pg;
