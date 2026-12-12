@@ -11632,6 +11632,8 @@
   "alertRules": {
     "title": "Alert rules",
     "note": "General if/then rules, notifications only. The daily job checks each enabled rule and sends one in-app notification per recipient, in their language. A rule never changes a record, a state or a holder.",
+    "awaiting_source": "Awaiting source",
+    "awaiting_source_note": "Waiting for its source data to land: {{kinds}}. These rules are shown waiting and every skipped run is logged; they start firing when the source arrives.",
     "col_code": "Code",
     "col_kind": "Condition",
     "col_title": "Title",

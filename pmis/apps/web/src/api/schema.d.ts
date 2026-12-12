@@ -26388,6 +26388,12 @@ export interface components {
         };
         AlertRulesResponse: {
             rules: components["schemas"]["AlertRule"][];
+            /** @description Per report/PMO kind, whether its source has landed: ready, or awaiting_source while the PMO dictionary/gates/benefit reviews are absent (the rule is shown waiting and each skipped run is logged, never silent). */
+            source_states: {
+                kind: string;
+                /** @enum {string} */
+                state: "ready" | "awaiting_source";
+            }[];
             catalogue: {
                 kinds: {
                     kind: string;

@@ -24,10 +24,12 @@
 --     `count` returns NULL and never fires — never a wrong number. A column metric is evaluated only by a caller that
 --     hands the measured value in (`report_schedule_alert_evaluate`).
 --   * PMO metric kinds evaluate through `pmo_metrics_get(scope, metric, today)` only when the dictionary exists and a
---     value exists for today; otherwise they skip silently. Gate-due reads `pmo_gates` only when the table exists, using
+--     value exists for today; otherwise the rule is in the visible `awaiting_source` state and the skip is logged
+--     (audit `alert_rule_skip`, once per rule, day and reason). Gate-due reads `pmo_gates` only when the table exists, using
 --     the first due-date column it finds (due_date, gate_date, planned_date, target_date) and excluding completed gates
 --     when a status column exists. Benefits-review-due reads `pmo_benefit_reviews.next_review_date` (J-1) when the table
---     exists. Until the J-1/J-3 objects land, every PMO kind skips silently — the rules can be created now and start
+--     exists. Until the J-1/J-3 objects land, every PMO kind is visibly `awaiting_source` (Settings > Alert rules,
+--     `report_alert_source_state`) and each skipped run is logged — the rules can be created now and start
 --     firing the day the content lands.
 --   * the schedule alert slot (0896, m-19 fallback): `report_schedule_alert_evaluate(schedule_id, row_count)` evaluates
 --     the slot stored on the schedule after a run and notifies the schedule owner; the notification kind is the
@@ -163,7 +165,10 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE measured numeric; tgt text; fired int := 0; t_en text; t_ar text; b_en text; b_ar text; ch text;
 BEGIN
   measured := public.report_threshold_measure(p_rule.params ->> 'source', coalesce(p_rule.params ->> 'metric', 'count'));
-  IF measured IS NULL THEN RETURN 0; END IF;
+  IF measured IS NULL THEN
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'awaiting_source');
+    RETURN 0;
+  END IF;
   tgt := coalesce(p_rule.params ->> 'source', 'report');
   IF NOT public.report_alert_compare(p_rule.params ->> 'op', measured, (p_rule.params ->> 'value')::numeric) THEN
     DELETE FROM public.report_alert_pending WHERE rule = p_rule.id AND target = tgt;
@@ -183,20 +188,27 @@ BEGIN
 END $$;
 
 -- One PMO metric rule (EVM variance, risk threshold, budget overrun, capacity crisis): the value comes from the
--- dictionary for today; no dictionary or no value today means skip silently.
+-- dictionary for today; no dictionary or no value today means the visible awaiting_source state plus a skip log row.
 CREATE OR REPLACE FUNCTION report_pmo_metric_run(p_rule public.alert_rules, p_day date) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE measured numeric; tgt text; fired int := 0; t_en text; t_ar text; b_en text; b_ar text; ch text;
 BEGIN
-  IF to_regclass('public.pmo_metric_definitions') IS NULL THEN RETURN 0; END IF;
+  IF to_regclass('public.pmo_metric_definitions') IS NULL THEN
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'awaiting_source');
+    RETURN 0;
+  END IF;
   BEGIN
     EXECUTE 'SELECT public.pmo_metrics_get($1, $2, $3)'
       INTO measured USING p_rule.params ->> 'scope', p_rule.params ->> 'metric', p_day;
   EXCEPTION WHEN OTHERS THEN
-    -- the dictionary or the metric is absent or mismatched: skip silently, never abort the daily job
+    -- the dictionary or the metric is absent or mismatched: log the skip, never abort the daily job
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'awaiting_source');
     RETURN 0;
   END;
-  IF measured IS NULL THEN RETURN 0; END IF;
+  IF measured IS NULL THEN
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'no_value_today');
+    RETURN 0;
+  END IF;
   tgt := coalesce(p_rule.params ->> 'scope', p_rule.params ->> 'metric');
   IF NOT public.report_alert_compare(p_rule.params ->> 'op', measured, (p_rule.params ->> 'value')::numeric) THEN
     DELETE FROM public.report_alert_pending WHERE rule = p_rule.id AND target = tgt;
@@ -215,18 +227,24 @@ BEGIN
   RETURN fired;
 END $$;
 
--- One gate-due rule: the count of gates due inside window_days (default 7). Skips silently until pmo_gates lands
+-- One gate-due rule: the count of gates due inside window_days (default 7). Awaiting_source (logged) until pmo_gates lands
 -- with a due-date column; the value is the count that fires.
 CREATE OR REPLACE FUNCTION report_pmo_gate_run(p_rule public.alert_rules, p_day date) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE due_col text; cnt bigint := 0; win int; fired int := 0; t_en text; t_ar text; b_en text; b_ar text; ch text;
 BEGIN
-  IF to_regclass('public.pmo_gates') IS NULL THEN RETURN 0; END IF;
+  IF to_regclass('public.pmo_gates') IS NULL THEN
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'awaiting_source');
+    RETURN 0;
+  END IF;
   SELECT c.column_name INTO due_col FROM information_schema.columns c
     WHERE c.table_schema = 'public' AND c.table_name = 'pmo_gates'
       AND c.column_name IN ('due_date', 'gate_date', 'planned_date', 'target_date')
     ORDER BY array_position(ARRAY['due_date', 'gate_date', 'planned_date', 'target_date'], c.column_name) LIMIT 1;
-  IF due_col IS NULL THEN RETURN 0; END IF;
+  IF due_col IS NULL THEN
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'awaiting_source');
+    RETURN 0;
+  END IF;
   win := coalesce((p_rule.params ->> 'window_days')::int, 7);
   BEGIN
     EXECUTE format('SELECT count(*) FROM public.pmo_gates WHERE %I <= $1 AND %I IS NOT NULL'
@@ -234,6 +252,7 @@ BEGIN
               THEN ' AND (status IS NULL OR status NOT IN (''completed'', ''passed'', ''done'', ''closed''))' ELSE '' END,
       due_col, due_col) INTO cnt USING p_day + make_interval(days => win);
   EXCEPTION WHEN OTHERS THEN
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'awaiting_source');
     RETURN 0;
   END;
   IF NOT public.report_alert_compare(p_rule.params ->> 'op', cnt, (p_rule.params ->> 'value')::numeric) THEN
@@ -258,14 +277,21 @@ CREATE OR REPLACE FUNCTION report_pmo_benefits_run(p_rule public.alert_rules, p_
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cnt bigint := 0; win int; fired int := 0; t_en text; t_ar text; b_en text; b_ar text; ch text;
 BEGIN
-  IF to_regclass('public.pmo_benefit_reviews') IS NULL THEN RETURN 0; END IF;
-  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'pmo_benefit_reviews' AND column_name = 'next_review_date') THEN RETURN 0; END IF;
+  IF to_regclass('public.pmo_benefit_reviews') IS NULL THEN
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'awaiting_source');
+    RETURN 0;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'pmo_benefit_reviews' AND column_name = 'next_review_date') THEN
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'awaiting_source');
+    RETURN 0;
+  END IF;
   win := coalesce((p_rule.params ->> 'window_days')::int, 7);
   BEGIN
     SELECT count(*) INTO cnt FROM public.pmo_benefit_reviews
       WHERE next_review_date IS NOT NULL AND next_review_date <= p_day + make_interval(days => win)
         AND (outcome IS NULL OR outcome NOT IN ('completed', 'closed'));
   EXCEPTION WHEN OTHERS THEN
+    PERFORM public.report_alert_skip_log(p_rule.id, p_day, p_rule.kind, 'awaiting_source');
     RETURN 0;
   END;
   IF NOT public.report_alert_compare(p_rule.params ->> 'op', cnt, (p_rule.params ->> 'value')::numeric) THEN
@@ -455,3 +481,26 @@ DO $$ BEGIN
   END IF;
 END $$;
 
+
+-- ISO-DEEP-E-PROB-03 (skip log): every skipped evaluation of a rule whose source has not
+-- landed (or has no value today) leaves one audit row per rule, day and reason — the
+-- awaiting_source state is visible in Settings and provable in the audit log, never silent.
+CREATE OR REPLACE FUNCTION report_alert_skip_log(p_rule uuid, p_day date, p_kind text, p_reason text) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  INSERT INTO public.audit_log (action, entity_type, entity_id, after, actor_id)
+  SELECT 'alert_rule_skip', 'alert_rule', p_rule::text,
+         jsonb_build_object('kind', p_kind, 'state', 'awaiting_source', 'reason', p_reason, 'day', p_day::text),
+         NULL
+   WHERE NOT EXISTS (SELECT 1 FROM public.audit_log a
+                      WHERE a.action = 'alert_rule_skip' AND a.entity_id = p_rule::text
+                        AND a.after ->> 'day' = p_day::text AND a.after ->> 'reason' = p_reason);
+END $$;
+ALTER FUNCTION report_alert_skip_log(uuid, date, text, text) OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION report_alert_skip_log(uuid, date, text, text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION report_alert_skip_log(uuid, date, text, text) TO pmis_definer;
+DO $$ BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    GRANT EXECUTE ON FUNCTION report_alert_skip_log(uuid, date, text, text) TO pmis_app;
+  END IF;
+END $$;

@@ -207,14 +207,27 @@ describe('report and PMO alerts (0900)', () => {
     expect((await a.api.call('post', '/settings/alert-rules', rule('r13-bad-channel', 'report_threshold', { metric: 'count', op: 'gt', value: 1, channels: 'sms' }))).status).toBe(422);
   });
 
-  it('a PMO metric rule skips silently until its dictionary lands, and the measure never invents a number', async () => {
+  it('a PMO metric rule is visibly awaiting_source with a skip log until its dictionary lands, and the measure never invents a number', async () => {
     const a = await plainAdmin(app, db);
     const created = await a.api.call('post', '/settings/alert-rules', rule('r13-pmo', 'pmo_evm_variance', { metric: 'spi', op: 'lt', value: 0.9, pending_minutes: 0, cooldown_hours: 24, channels: 'in_app' }));
     expect(created.status).toBe(200);
+    // the visible state: the alert-rules read names the kind awaiting_source while the dictionary is absent
+    const dict = await db.query(`SELECT to_regclass('public.pmo_metric_definitions') AS t`);
+    const list = await a.api.call('get', '/settings/alert-rules');
+    expect(list.status).toBe(200);
+    const states = (list.body as { source_states: { kind: string; state: string }[] }).source_states;
+    expect(states.find((s) => s.kind === 'pmo_evm_variance')?.state).toBe(dict.rows[0].t ? 'ready' : 'awaiting_source');
     const run = await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
     expect(typeof run.rows[0].n).toBe('number'); // the run completes; the PMO rule contributes nothing
     const hit = await db.query(`SELECT count(*)::int AS n FROM report_alert_hits WHERE rule = $1`, [(created.body as { id: string }).id]);
     expect(hit.rows[0].n).toBe(0);
+    if (!dict.rows[0].t) {
+      // the skip is logged once per rule/day/reason, never silent, and a second run the same day adds no duplicate
+      const skips = () => db.query(`SELECT count(*)::int AS n FROM audit_log WHERE action = 'alert_rule_skip' AND entity_id = $1 AND after ->> 'reason' = 'awaiting_source'`, [(created.body as { id: string }).id]);
+      expect((await skips()).rows[0].n).toBe(1);
+      await db.query(`SELECT alert_rules_run(CURRENT_DATE) AS n`);
+      expect((await skips()).rows[0].n).toBe(1);
+    }
     const m = await db.query(`SELECT report_threshold_measure('sites', 'count') AS a, report_threshold_measure('no_such_register', 'count') AS b, report_threshold_measure('sites', 'revenue') AS c`);
     expect(Number(m.rows[0].a)).toBeGreaterThanOrEqual(0);
     expect(m.rows[0].b).toBeNull();

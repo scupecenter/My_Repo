@@ -144,6 +144,9 @@ export function AlertRules() {
   if (!q.data) return <section className="card p-4" data-testid="page-alert-rules"><QueryFallback queries={[q]} testid="ar-loading" /></section>;
 
   const { rules, catalogue } = q.data;
+  // a report/PMO kind whose source has not landed is visibly awaiting its source, never a silent skip
+  const sourceState = new Map((q.data.source_states ?? []).map((s) => [s.kind, s.state]));
+  const awaitingKinds = [...sourceState.entries()].filter(([, st]) => st === 'awaiting_source').map(([k]) => k);
   // the runs endpoint returns the last 50 runs across all rules, newest first: the first row of a rule is its last run
   const lastRun = (id: string) => runs.data?.runs.find((x) => x.rule_id === id);
   const errs = fieldErrors(create.error ?? update.error);
@@ -176,6 +179,11 @@ export function AlertRules() {
     <section className="card space-y-3 p-4" data-testid="page-alert-rules">
       <h2 className="font-bold">{t('alertRules.title')}</h2>
       <p className="text-sm text-mute">{t('alertRules.note')}</p>
+      {awaitingKinds.length > 0 && (
+        <p className="text-sm text-lateInk" data-testid="ar-awaiting-source">
+          {t('alertRules.awaiting_source_note', { kinds: awaitingKinds.map((k) => t(`alertRules.kind_${k}`, { defaultValue: k })).join(', ') })}
+        </p>
+      )}
       <table className="w-full text-sm">
         <thead><tr className="text-start text-mute">
           <th className="p-1 text-start">{t('alertRules.col_code')}</th>
@@ -193,7 +201,12 @@ export function AlertRules() {
               <Fragment key={r.id}>
                 <tr className="border-t border-line" data-testid={`ar-row-${r.code}`}>
                   <td className="p-1 font-mono text-xs">{r.code}</td>
-                  <td className="p-1">{t(`alertRules.kind_${r.kind}`)}</td>
+                  <td className="p-1">
+                    {t(`alertRules.kind_${r.kind}`)}
+                    {sourceState.get(r.kind) === 'awaiting_source' && (
+                      <span className="chip ms-2" data-testid={`ar-awaiting-${r.code}`}>{t('alertRules.awaiting_source')}</span>
+                    )}
+                  </td>
                   <td className="p-1">{i18n.language === 'ar' ? r.title_ar : r.title_en}</td>
                   <td className="p-1">{r.enabled ? t('common.yes') : t('common.no')}</td>
                   <td className="p-1">{r.locked ? t('common.yes') : t('common.no')}</td>
