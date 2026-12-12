@@ -17,12 +17,18 @@ import { applyContext, jobContext, UA_MAX } from '../logs/context';
 import { checkDiscovery, fetchDiscovery, newNonce, newPkce, newState, verifyIdToken } from './oidc';
 import type { OidcDiscovery } from './oidc';
 import { ldapAuthenticate, ldapBindTest } from './ldap';
+import { buildAuthnRedirectUrl, buildSpMetadata, mapSamlGroups, newSamlRequestId, parseIdpMetadata, verifySamlResponse } from './saml';
+import type { SamlGroupMapping } from './saml';
+import { X509Certificate } from 'node:crypto';
+import { lookup } from 'node:dns/promises';
 import { loginLimits } from '../ops/ops-limits';
 
 type Json = Record<string, unknown>;
 
 const SSO_PUBLIC_LIMIT = 120;
 export const SSO_STATE_COOKIE = 'sham_sso_state';
+/** The SAML AuthnRequest cookie: the ACS is a cross-site form post from the IdP, so it needs SameSite=None (with Secure) in production. */
+export const SAML_STATE_COOKIE = 'sham_saml_state';
 /** One integration engine: SSO registers in the connector registry (#3862, kind sso, identity-owned);
  *  SCIM provisioning stays the ext-integrations kind scim (ext_enabled/ext_require_enabled), and this
  *  carrier only adds the group side over the same doors — no second SCIM config or token store. */
@@ -35,8 +41,10 @@ const httpsUrl = z.string().trim().max(500);
 const nameidFormat = z.enum([
   'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
   'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+  'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
   'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified',
 ]);
+const samlAttrName = z.string().trim().regex(/^[A-Za-z][A-Za-z0-9_.:/-]{0,199}$/);
 const domain = z.string().trim().max(253);
 
 const putBody = z.object({
@@ -56,6 +64,24 @@ const putBody = z.object({
   saml_nameid_format: nameidFormat,
   saml_idp_cert: z.string().min(100).max(8000).optional(),
   clear_saml_cert: z.boolean().optional(),
+  // SAML full settings (optional so older clients keep saving; stored values are kept when absent)
+  saml_idp_metadata_url: httpsUrl.optional(),
+  saml_idp_metadata_xml: z.string().max(200_000).optional(),
+  saml_import_from_metadata_url: z.boolean().optional(),
+  saml_acs_url: httpsUrl.optional(),
+  saml_require_signed_assertions: z.boolean().optional(),
+  saml_clock_skew_seconds: z.number().int().min(0).max(900).optional(),
+  saml_email_attribute: samlAttrName.optional(),
+  saml_display_name_attribute: samlAttrName.optional(),
+  saml_groups_attribute: samlAttrName.optional(),
+  saml_group_sync_enabled: z.boolean().optional(),
+  saml_group_mapping: z.array(z.object({
+    idp_group: z.string().trim().min(1).max(200), local_group: z.string().trim().min(1).max(200),
+  }).strict()).max(100).optional(),
+  saml_jit_enabled: z.boolean().optional(),
+  saml_jit_require_allowed_domain: z.boolean().optional(),
+  saml_button_text_en: z.string().trim().min(1).max(100).optional(),
+  saml_button_text_ar: z.string().trim().min(1).max(100).optional(),
   // LDAP (off by default; optional here so older clients keep saving, the stored values are kept when absent)
   ldap_enabled: z.boolean().optional(),
   ldap_url: z.string().trim().max(500).optional(),
@@ -101,6 +127,20 @@ export interface SsoStored {
   saml_idp_entity_id: string;
   saml_idp_cert_enc: string | null;
   saml_nameid_format: string;
+  saml_idp_metadata_url: string;
+  saml_idp_metadata_xml: string;
+  saml_acs_url: string;
+  saml_require_signed_assertions: boolean;
+  saml_clock_skew_seconds: number;
+  saml_email_attribute: string;
+  saml_display_name_attribute: string;
+  saml_groups_attribute: string;
+  saml_group_sync_enabled: boolean;
+  saml_group_mapping: SamlGroupMapping[];
+  saml_jit_enabled: boolean;
+  saml_jit_require_allowed_domain: boolean;
+  saml_button_text_en: string;
+  saml_button_text_ar: string;
   ldap_enabled: boolean;
   ldap_url: string;
   ldap_start_tls: boolean;
@@ -130,9 +170,9 @@ const SSO_ERRORS = ['invalid_state', 'access_denied', 'provider_error', 'token_f
 /**
  * SSO / SCIM for Microsoft 365 / Entra ID (migration 9632, audit gap #8): the settings doors (Settings > Security >
  * SSO, off by default), the OIDC carrier (PKCE, tenant-specific issuer, verified email, allowed domains, JIT
- * provisioning off by default, local sign-in stays the fallback), the SAML settings surface with its SP metadata
- * (sign-in NOT available yet: no SAML response validation exists, so the door refuses saml_enabled=true and the ACS
- * answers 403), and the test-connection checks. Secrets are stored only as the AES-256-GCM envelopes made with the
+ * provisioning off by default, local sign-in stays the fallback), the SAML 2.0 carrier (SP-initiated redirect,
+ * signed-assertion ACS validation, metadata URL/XML import, attribute + group mapping, SAML JIT provisioning,
+ * replay refusal), and the test-connection checks. Secrets are stored only as the AES-256-GCM envelopes made with the
  * TOTP key, and no read returns them.
  */
 @Injectable()
@@ -224,8 +264,40 @@ export class SsoService {
     await this.access.requireAdmin('settings', 'edit');
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    const { reason, client_secret, saml_idp_cert, clear_client_secret, clear_saml_cert, ldap_bind_password, clear_ldap_bind_password, ...rest } = b;
+    const { reason, client_secret, saml_idp_cert, clear_client_secret, clear_saml_cert, ldap_bind_password, clear_ldap_bind_password,
+      saml_idp_metadata_xml, saml_import_from_metadata_url, ...rest } = b;
     const body: Json = { ...rest };
+    // IdP metadata import: pasted XML, or fetched from the metadata URL on request. The imported entity id,
+    // SSO URL and signing certificate fill the SAML fields; the XML itself is stored for the test connection.
+    let metadataXml = saml_idp_metadata_xml;
+    if (saml_import_from_metadata_url === true) {
+      const url = (b.saml_idp_metadata_url ?? '').trim();
+      if (!url) throw new ProblemException(422, 'validation_failed', { detail: 'Enter the IdP metadata URL first, then import from it.' });
+      metadataXml = await fetchIdpMetadata(url);
+      body.saml_idp_metadata_url = url;
+    }
+    if (metadataXml !== undefined && metadataXml.trim() !== '') {
+      let meta;
+      try { meta = parseIdpMetadata(metadataXml); } catch {
+        throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata XML cannot be read: an EntityDescriptor with an IDPSSODescriptor, a SingleSignOnService and a signing certificate is needed.' });
+      }
+      body.saml_idp_metadata_xml = metadataXml.trim();
+      body.saml_idp_entity_id = meta.entityId;
+      body.saml_idp_sso_url = meta.ssoUrl;
+      body.saml_idp_cert_enc = encryptSecret(this.encKey(), 'sso:saml', Buffer.from(meta.certificatePem, 'utf8'));
+      if (meta.nameIdFormats.length > 0 && b.saml_nameid_format
+        && !meta.nameIdFormats.includes(b.saml_nameid_format)
+        && meta.nameIdFormats.some((f) => (nameidFormat.options as readonly string[]).includes(f))) {
+        body.saml_nameid_format = meta.nameIdFormats.find((f) => (nameidFormat.options as readonly string[]).includes(f));
+      }
+    } else if (metadataXml !== undefined) {
+      body.saml_idp_metadata_xml = '';
+    }
+    if (saml_idp_cert !== undefined) {
+      try { new X509Certificate(saml_idp_cert); } catch {
+        throw new ProblemException(422, 'validation_failed', { detail: 'The IdP signing certificate is not a readable X.509 certificate (PEM).' });
+      }
+    }
     if (client_secret !== undefined) body.oidc_client_secret_enc = encryptSecret(this.encKey(), 'sso:oidc', Buffer.from(client_secret, 'utf8'));
     if (saml_idp_cert !== undefined) body.saml_idp_cert_enc = encryptSecret(this.encKey(), 'sso:saml', Buffer.from(saml_idp_cert, 'utf8'));
     if (clear_client_secret !== undefined) body.clear_client_secret = clear_client_secret;
@@ -246,7 +318,10 @@ export class SsoService {
       oidc_enabled: on && cfg.oidc_enabled === true,
       saml_enabled: on && cfg.saml_enabled === true,
       ldap_enabled: on && cfg.ldap_enabled === true,
-      saml_available: false,
+      saml_available: true,
+      saml_login_url: on && cfg.saml_enabled === true ? '/api/v1/auth/sso/saml/login' : null,
+      saml_button_text_en: cfg.saml_button_text_en || 'Sign in with SAML',
+      saml_button_text_ar: cfg.saml_button_text_ar || 'تسجيل الدخول عبر SAML',
       oidc_login_url: on && cfg.oidc_enabled === true ? '/api/v1/auth/sso/oidc/login' : null,
       ldap_login_url: on && cfg.ldap_enabled === true ? '/api/v1/auth/sso/ldap/login' : null,
     };
@@ -275,12 +350,44 @@ export class SsoService {
     }
     if (b.provider === 'saml') {
       const cfg = await this.settingsForActor();
-      const complete = !!(cfg.saml_idp_sso_url && cfg.saml_idp_entity_id && cfg.saml_idp_cert_enc);
-      return {
-        provider: 'saml', ok: complete, metadata_url: this.redirectUris()?.saml_metadata ?? null,
-        detail: 'SAML sign-in is not available yet (migration 9632 boundary): the settings and the metadata are ready for the Entra app registration, but turning SAML on needs a SAML response-validation library first.'
-          + (complete ? ' The IdP settings are complete.' : ' Fill in the IdP SSO URL, entity id and certificate first.'),
-      };
+      const missing = [
+        ...(cfg.saml_idp_sso_url ? [] : ['IdP SSO URL']),
+        ...(cfg.saml_idp_entity_id ? [] : ['IdP entity id']),
+        ...(cfg.saml_idp_cert_enc ? [] : ['IdP signing certificate']),
+      ];
+      if (missing.length > 0) {
+        return { provider: 'saml', ok: false, metadata_url: this.redirectUris()?.saml_metadata ?? null,
+          detail: `SAML is not fully configured: missing ${missing.join(', ')}. Paste the IdP metadata XML or import it from the metadata URL.` };
+      }
+      const certPem = this.secret(cfg.saml_idp_cert_enc, 'sso:saml') ?? '';
+      let certDetail: string;
+      try {
+        const cert = new X509Certificate(certPem);
+        const expires = new Date(cert.validTo);
+        if (expires.getTime() <= Date.now()) {
+          return { provider: 'saml', ok: false, metadata_url: this.redirectUris()?.saml_metadata ?? null,
+            detail: `The IdP signing certificate expired on ${cert.validTo}. Import the current IdP metadata.` };
+        }
+        certDetail = `certificate valid until ${cert.validTo}`;
+      } catch {
+        return { provider: 'saml', ok: false, metadata_url: this.redirectUris()?.saml_metadata ?? null,
+          detail: 'The stored IdP signing certificate cannot be read. Import the IdP metadata again.' };
+      }
+      if (cfg.saml_idp_metadata_url) {
+        try {
+          const meta = parseIdpMetadata(await fetchIdpMetadata(cfg.saml_idp_metadata_url));
+          const drift = meta.entityId !== cfg.saml_idp_entity_id || meta.ssoUrl !== cfg.saml_idp_sso_url;
+          return { provider: 'saml', ok: !drift, metadata_url: this.redirectUris()?.saml_metadata ?? null,
+            detail: drift
+              ? 'The IdP metadata URL answers, but its entity id or SSO URL differs from the saved settings. Import from the metadata URL to refresh them.'
+              : `The IdP metadata URL answers and matches the saved settings; ${certDetail}.` };
+        } catch (e) {
+          return { provider: 'saml', ok: false, metadata_url: this.redirectUris()?.saml_metadata ?? null,
+            detail: e instanceof Error ? e.message : 'The IdP metadata URL cannot be reached.' };
+        }
+      }
+      return { provider: 'saml', ok: true, metadata_url: this.redirectUris()?.saml_metadata ?? null,
+        detail: `The SAML settings are complete; ${certDetail}.` };
     }
     if (b.provider === 'ldap') {
       const cfg = await this.settingsForActor();
@@ -616,31 +723,241 @@ export class SsoService {
     }
   }
 
-  // ---- SAML (boundary: settings + metadata only) ----
-  /** GET /auth/sso/saml/metadata: the SP metadata Entra needs for the app registration (public, no secrets in it). */
+  // ---- SAML 2.0 (SP-initiated) ----
+  private samlEntityId(cfg: SsoStored): string {
+    if (cfg.saml_entity_id) return cfg.saml_entity_id;
+    const base = this.config.appBaseUrl?.replace(/\/$/, '');
+    return base ? `${base}/api/v1/auth/sso/saml` : 'sham-pmis';
+  }
+
+  private samlAcsUrl(cfg: SsoStored): string {
+    if (cfg.saml_acs_url) return cfg.saml_acs_url;
+    return `${this.appBaseUrl()}/api/v1/auth/sso/saml/acs`;
+  }
+
+  private samlReady(cfg: SsoStored): boolean {
+    return cfg.enabled === true && cfg.saml_enabled === true
+      && !!cfg.saml_idp_sso_url && !!cfg.saml_idp_entity_id && !!cfg.saml_idp_cert_enc;
+  }
+
+  /** GET /auth/sso/saml/metadata: the SP metadata the IdP needs for the app registration (public, no secrets in it). */
   async samlMetadata(ip: string | null): Promise<string> {
     const wait = await this.limiter.hit(`sso:saml:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const cfg = await this.settingsForJob('sso_verify');
     const base = this.config.appBaseUrl?.replace(/\/$/, '') ?? '';
-    const entityId = cfg.saml_entity_id || (base ? `${base}/api/v1/auth/sso/saml` : 'sham-pmis');
-    const acs = base ? `${base}/api/v1/auth/sso/saml/acs` : '/api/v1/auth/sso/saml/acs';
-    const esc = (v: string): string => v.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-    return `<?xml version="1.0" encoding="UTF-8"?>\n<md:EntityDescriptor xmlns:md="urn:oasis:names:tc:SAML:2.0:metadata" entityID="${esc(entityId)}">\n`
-      + `  <md:SPSSODescriptor AuthnRequestsSigned="false" WantAssertionsSigned="true" protocolSupportEnumeration="urn:oasis:names:tc:SAML:2.0:protocol">\n`
-      + `    <md:NameIDFormat>${esc(cfg.saml_nameid_format || 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress')}</md:NameIDFormat>\n`
-      + `    <md:AssertionConsumerService Binding="urn:oasis:names:tc:SAML:2.0:bindings:HTTP-POST" Location="${esc(acs)}" index="0" isDefault="true" />\n`
-      + `  </md:SPSSODescriptor>\n</md:EntityDescriptor>\n`;
+    const acs = cfg.saml_acs_url || (base ? `${base}/api/v1/auth/sso/saml/acs` : '/api/v1/auth/sso/saml/acs');
+    return buildSpMetadata(this.samlEntityId(cfg), acs,
+      cfg.saml_nameid_format || 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
+      cfg.saml_require_signed_assertions !== false);
   }
 
-  /** POST /auth/sso/saml/acs: SAML sign-in is not available yet (migration 9632 boundary), so this always refuses. */
-  async samlAcs(ip: string | null): Promise<void> {
+  /** GET /auth/sso/saml/login: starts SP-initiated sign-in; the AuthnRequest id is the single-use state (10 minutes, cookie-bound). */
+  async samlLogin(ip: string | null, redirectAfter: string): Promise<{ url: string; state: string }> {
     const wait = await this.limiter.hit(`sso:saml:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
-    const cfg = await this.settingsForJob('sso_verify');
+    const cfg = await this.settingsForJob('sso_login');
     if (!cfg.enabled || !cfg.saml_enabled) {
       throw problems.forbidden('action_forbidden', 'SAML sign-in is off. A System Admin turns it on in Settings first.');
     }
-    throw problems.forbidden('action_forbidden', 'SAML sign-in is not available yet (migration 9632 boundary): no SAML response validation exists. Save the SAML configuration with SAML off and register the app from the metadata.');
+    if (!this.samlReady(cfg)) {
+      throw new ProblemException(500, 'internal_error', { detail: 'SAML sign-in is not fully configured.' });
+    }
+    const requestId = newSamlRequestId();
+    await this.doorJob(
+      Prisma.sql`SELECT sso_state_create(${sha256Hex(requestId)}::text, ${'saml'}::text, ${requestId}::text, ${'saml'}::text, ${redirectAfter}::text)`,
+      'sso_login',
+    );
+    return {
+      state: requestId,
+      url: buildAuthnRedirectUrl({
+        idpSsoUrl: cfg.saml_idp_sso_url, requestId, spEntityId: this.samlEntityId(cfg),
+        acsUrl: this.samlAcsUrl(cfg),
+        nameIdFormat: cfg.saml_nameid_format || 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
+        relayState: redirectAfter,
+      }),
+    };
   }
+
+  /**
+   * POST /auth/sso/saml/acs: the IdP answer (HTTP-POST binding). Every failure redirects to the sign-in page
+   * with the same generic sso_error and writes an audit row (sso_signin_failure, hashed identifier); the detail
+   * reason stays in the audit log only. Validation: single-use AuthnRequest state bound to the browser cookie,
+   * signature (signed assertion by default), issuer, audience, destination/recipient, conditions window with the
+   * configured clock skew, assertion replay, allowed domains, then the shared identity link / JIT provisioning,
+   * group mapping and proof-checked session exactly like OIDC and LDAP.
+   */
+  async samlAcs(ip: string | null, userAgent: string | undefined, requestId: string,
+    body: { SAMLResponse?: unknown; RelayState?: unknown }, stateCookie: string | undefined,
+  ): Promise<{ token: string | null; redirect: string }> {
+    const wait = await this.limiter.hit(`sso:saml:ip:${ip ?? 'unknown'}`, SSO_PUBLIC_LIMIT);
+    if (wait) throw problems.rateLimited(wait);
+    const fail = (code: (typeof SSO_ERRORS)[number]): { token: null; redirect: string } =>
+      ({ token: null, redirect: `/login?sso_error=${code}` });
+    const auditFailure = async (reason: string, identifier: string): Promise<void> => {
+      await this.doorJob(
+        Prisma.sql`SELECT sso_signin_audit(NULL::uuid, ${'saml'}::text, ${sha256Hex(identifier.toLowerCase())}::text, ${'failure'}::text, ${reason}::text)`,
+        'sso_callback',
+      ).catch(() => undefined);
+    };
+    const cfg = await this.settingsForJob('sso_callback');
+    if (!cfg.enabled || !cfg.saml_enabled) return fail('sso_off');
+    if (!this.samlReady(cfg)) return fail('token_failed');
+    const encoded = typeof body.SAMLResponse === 'string' ? body.SAMLResponse : '';
+    if (!encoded || encoded.length > 512_000) { await auditFailure('missing_response', ip ?? 'unknown'); return fail('token_failed'); }
+    const xml = Buffer.from(encoded, 'base64').toString('utf8');
+    const certPem = this.secret(cfg.saml_idp_cert_enc, 'sso:saml');
+    if (!certPem) return fail('token_failed');
+    let assertion;
+    try {
+      assertion = verifySamlResponse({
+        xml, expectedIssuer: cfg.saml_idp_entity_id, expectedAudience: this.samlEntityId(cfg),
+        acsUrl: this.samlAcsUrl(cfg), certificatePem: certPem,
+        requireSignedAssertion: cfg.saml_require_signed_assertions !== false,
+        clockSkewMs: (cfg.saml_clock_skew_seconds ?? 300) * 1000,
+      });
+    } catch (e) {
+      await auditFailure(e instanceof Error ? e.message.slice(0, 200) : 'invalid_response', ip ?? 'unknown');
+      return fail('token_failed');
+    }
+    // The response must answer the request this browser started (cookie) and that request is single-use.
+    if (!stateCookie || stateCookie !== assertion.inResponseTo) {
+      await auditFailure('state_cookie_mismatch', assertion.nameId);
+      return fail('invalid_state');
+    }
+    const consumed = (await this.doorJob(
+      Prisma.sql`SELECT sso_state_consume(${sha256Hex(assertion.inResponseTo)}::text) AS r`, 'sso_callback')) as Json;
+    if (consumed.provider !== 'saml' || typeof consumed.redirect_after !== 'string') {
+      await auditFailure('state_replayed_or_expired', assertion.nameId);
+      return fail('invalid_state');
+    }
+    const redirectAfter = consumed.redirect_after;
+    const fresh = await this.doorJob(
+      Prisma.sql`SELECT sso_saml_assertion_consume(${sha256Hex(assertion.assertionId)}::text, ${assertion.notOnOrAfter.toISOString()}::timestamptz) AS r`,
+      'sso_callback');
+    if ((fresh as unknown) !== true) {
+      await auditFailure('assertion_replayed', assertion.nameId);
+      return fail('token_failed');
+    }
+    const attr = (name: string): string => (assertion.attributes[name] ?? '').trim();
+    const email = (attr(cfg.saml_email_attribute || 'email')
+      || (assertion.nameId.includes('@') ? assertion.nameId : '')).toLowerCase();
+    const displayName = attr(cfg.saml_display_name_attribute || 'displayName') || email.split('@')[0] || assertion.nameId;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      await auditFailure('no_email', assertion.nameId);
+      return fail('not_linked');
+    }
+    const domains = (cfg.allowed_domains ?? []) as string[];
+    const domainOk = domains.length === 0 || domains.includes(email.split('@')[1] ?? '');
+    if (!domainOk && cfg.saml_jit_require_allowed_domain !== false) {
+      await auditFailure('domain_refused', assertion.nameId);
+      return fail('domain_refused');
+    }
+    const jit = cfg.saml_jit_enabled === true || cfg.jit_provision === true;
+    let linked: Json;
+    try {
+      linked = await this.doorJob(
+        Prisma.sql`SELECT sso_identity_provision(${'saml'}::text, ${assertion.nameId}::text, ${email}::text, ${displayName}::text, ${jit && domainOk}::boolean) AS r`,
+        'sso_callback',
+      );
+    } catch (e) {
+      await auditFailure(e instanceof ProblemException && e.code === 'conflict' ? 'already_linked' : 'provision_failed', assertion.nameId);
+      return fail(e instanceof ProblemException && e.code === 'conflict' ? 'already_linked' : 'token_failed');
+    }
+    if (typeof linked.user_id !== 'string' || typeof linked.status !== 'string') {
+      await auditFailure('not_linked', assertion.nameId);
+      return fail('not_linked');
+    }
+    if (linked.status === 'disabled') { await auditFailure('account_disabled', assertion.nameId); return fail('account_disabled'); }
+    const userId = linked.user_id;
+    if (cfg.saml_group_sync_enabled === true) {
+      const groups = mapSamlGroups(
+        assertion.attributesAll[cfg.saml_groups_attribute || 'groups'] ?? [],
+        Array.isArray(cfg.saml_group_mapping) ? cfg.saml_group_mapping : []);
+      try {
+        await this.doorJob(
+          Prisma.sql`SELECT sso_saml_groups_sync(${userId}::uuid, ARRAY(SELECT jsonb_array_elements_text(${JSON.stringify(groups)}::jsonb))) AS r`,
+          'sso_callback',
+        );
+      } catch {
+        await auditFailure('group_sync_failed', assertion.nameId);
+        return fail('token_failed');
+      }
+    }
+    const ctx = {
+      ip, userAgent: userAgent ? userAgent.slice(0, UA_MAX) : null, requestId: requestId ?? null,
+      sessionId: null, authMethod: 'oidc' as const, via: 'manual' as const,
+    };
+    try {
+      const created = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, { ...ctx, userId });
+        await tx.$executeRaw`SELECT auth_sso_result(${userId}::uuid, ${'saml'}::text, ${assertion.nameId}::text)`;
+        return this.db.runIn(tx, async () => {
+          const blocked = await tx.$queryRaw<{ b: boolean }[]>`SELECT signin_block_refused() AS b`;
+          if (blocked[0]?.b === true) {
+            throw problems.forbidden('sign_in_paused', 'Sign-ins are paused for maintenance. A System Admin can still sign in.');
+          }
+          const session = await this.sessions.createSso(userId, ip, userAgent);
+          await tx.$executeRaw`SELECT sso_signin_audit(${userId}::uuid, ${'saml'}::text, ${assertion.nameId}::text, ${'success'}::text, ${''}::text)`;
+          return session;
+        });
+      });
+      return { token: created.token, redirect: redirectAfter };
+    } catch (e) {
+      if (e instanceof ProblemException && e.code === 'sign_in_paused') {
+        await auditFailure('sign_in_paused', assertion.nameId);
+        return fail('sign_in_paused');
+      }
+      await auditFailure('session_failed', assertion.nameId);
+      return fail('token_failed');
+    }
+  }
+
+}
+
+/** True for loopback/private/link-local/reserved addresses (the metadata URL must never reach the inside network). */
+function isPrivateAddress(address: string): boolean {
+  const a = address.toLowerCase();
+  if (a === '::1' || a.startsWith('fe80:') || a.startsWith('fc') || a.startsWith('fd') || a === '::') return true;
+  const parts = a.replace(/^::ffff:/, '').split('.').map(Number);
+  if (parts.length !== 4 || parts.some((n) => Number.isNaN(n))) return true;
+  const [x, y] = parts as [number, number, number, number];
+  return x === 0 || x === 10 || x === 127 || (x === 169 && y === 254) || (x === 172 && y >= 16 && y <= 31)
+    || (x === 192 && y === 168) || (x === 100 && y >= 64 && y <= 127) || x >= 224;
+}
+
+/**
+ * Fetches IdP metadata from the admin-configured URL: https only, the host must resolve only to public
+ * addresses, no redirects, 10 seconds, 512 KB. (DNS is checked before the fetch; a rebinding race between the
+ * check and the connect remains a known residual, so the URL stays an admin-only, step-up-guarded setting.)
+ */
+export async function fetchIdpMetadata(url: string): Promise<string> {
+  let parsed: URL;
+  try { parsed = new URL(url); } catch {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL is not a valid URL.' });
+  }
+  if (parsed.protocol !== 'https:' || parsed.username || parsed.password) {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL must be an https URL without a user name or password.' });
+  }
+  const host = parsed.hostname.toLowerCase();
+  if (host === 'localhost' || host.endsWith('.local') || host.endsWith('.internal')) {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL must be a public https address.' });
+  }
+  let addresses: Array<{ address: string }>;
+  try { addresses = await lookup(host, { all: true }); } catch {
+    throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata host cannot be resolved.' });
+  }
+  if (addresses.length === 0 || addresses.some((a) => isPrivateAddress(a.address))) {
+    throw new ProblemException(422, 'validation_failed', { detail: 'The IdP metadata URL resolves to a private address and is refused.' });
+  }
+  let res: Response;
+  try {
+    res = await fetch(parsed, { signal: AbortSignal.timeout(10_000), redirect: 'error', headers: { Accept: 'application/xml, text/xml' } });
+  } catch {
+    throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata URL cannot be reached.' });
+  }
+  if (!res.ok) throw new ProblemException(502, 'internal_error', { detail: `The IdP metadata URL answered ${res.status}.` });
+  const text = await res.text();
+  if (text.length > 512_000) throw new ProblemException(502, 'internal_error', { detail: 'The IdP metadata is too large.' });
+  return text;
 }

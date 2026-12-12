@@ -12,11 +12,16 @@
 --      auth_session_create of migration 0014 is NOT touched: it still refuses 'm365' ("not built yet"); the SSO path
 --      has its own proof-checked creator with the same guards (signed context names the user, account may sign in,
 --      proof from the same minute, 12-hour limit). Local sign-in stays the fallback.
---   2. SAML 2.0 sign-in: BOUNDARY (not implemented in this migration). The settings surface exists (entity id, IdP
---      SSO URL, IdP entity id, IdP certificate write-only, NameID format) and the SP metadata endpoint is served from
---      those settings, but the write door REFUSES saml_enabled=true: no SAML response validation exists (no XML
---      signature library in the API dependencies), so the carrier cannot be turned on. The ACS endpoint answers 403
---      while SAML is off. Turning SAML on is a follow-up once a SAML library is chosen.
+--   2. SAML 2.0 sign-in (SP-initiated, HTTP-Redirect request + HTTP-POST ACS): full settings (SP entity id, ACS URL
+--      override, IdP metadata URL/XML import, IdP SSO URL, IdP entity id, IdP certificate write-only, NameID format,
+--      signed-assertion requirement, clock skew, email/display-name/groups attribute names, group mapping, SAML JIT
+--      provisioning), the SP metadata endpoint, the login-state door shared with OIDC (provider 'saml', the
+--      AuthnRequest id is the single-use state), the assertion replay door (sso_saml_assertion_consume over
+--      sso_used_assertions), the group mapping door (sso_saml_groups_sync over sso_saml_group_links, the LDAP
+--      same-name rule) and the shared identity link / proof / session creator with provider 'saml'. A signature is
+--      always required and by default the Assertion itself must be signed. Off by default; enabling needs the IdP
+--      SSO URL, entity id and certificate. Settings changes notify the System Admins through the central
+--      notifications (notify_admins) in addition to the audit row.
 --   3. SCIM group provisioning: the /scim/v2/Users routes of migration 4296 already exist; this adds the missing
 --      group side (scim_group_upsert / scim_group_get / scim_group_patch / scim_group_deactivate) on top of the
 --      local groups, linked by sso_scim_group_links (external_id <-> group). Membership is Entra-owned for a
@@ -52,7 +57,7 @@ CREATE TABLE IF NOT EXISTS public.sso_identities (
 );
 CREATE TABLE IF NOT EXISTS public.sso_auth_states (
   state_hash     text PRIMARY KEY CHECK (state_hash ~ '^[0-9a-f]{64}$'),
-  provider       text NOT NULL CHECK (provider IN ('oidc')),
+  provider       text NOT NULL CHECK (provider IN ('oidc', 'saml')),
   nonce          text NOT NULL CHECK (char_length(nonce) BETWEEN 1 AND 200),
   code_verifier  text NOT NULL CHECK (char_length(code_verifier) BETWEEN 1 AND 200),
   redirect_after text NOT NULL DEFAULT '/' CHECK (redirect_after = '/' OR redirect_after ~ '^/[^/\s]'),
@@ -74,6 +79,19 @@ CREATE TABLE IF NOT EXISTS public.sso_scim_group_links (
   updated_at   timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE IF NOT EXISTS public.sso_saml_group_links (
+  saml_name   text PRIMARY KEY CHECK (char_length(btrim(saml_name)) BETWEEN 1 AND 200),
+  group_id    uuid NOT NULL UNIQUE REFERENCES public.groups (id) ON DELETE CASCADE,
+  created_at  timestamptz NOT NULL DEFAULT now(),
+  updated_at  timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE IF NOT EXISTS public.sso_used_assertions (
+  assertion_hash text PRIMARY KEY CHECK (assertion_hash ~ '^[0-9a-f]{64}$'),
+  expires_at     timestamptz NOT NULL,
+  used_at        timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE IF NOT EXISTS public.sso_ldap_group_links (
   ldap_name   text PRIMARY KEY CHECK (char_length(btrim(ldap_name)) BETWEEN 1 AND 200),
   group_id    uuid NOT NULL UNIQUE REFERENCES public.groups (id) ON DELETE CASCADE,
@@ -85,7 +103,7 @@ CREATE TABLE IF NOT EXISTS public.sso_ldap_group_links (
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links'] LOOP
+  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links', 'sso_saml_group_links', 'sso_used_assertions'] LOOP
     EXECUTE format('DROP TRIGGER IF EXISTS b_%s_guarded ON public.%I', t, t);
     EXECUTE format('CREATE TRIGGER b_%s_guarded BEFORE INSERT OR UPDATE OR DELETE ON public.%I '
       'FOR EACH ROW EXECUTE FUNCTION public.ext_guarded()', t, t);
@@ -105,7 +123,7 @@ GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links'] LOOP
+  FOREACH t IN ARRAY ARRAY['sso_identities', 'sso_auth_states', 'sso_signin_proofs', 'sso_scim_group_links', 'sso_ldap_group_links', 'sso_saml_group_links', 'sso_used_assertions'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_definer ON public.%I', t);
@@ -125,6 +143,12 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
     'oidc_client_id', '', 'oidc_client_secret_enc', NULL, 'oidc_scopes', 'openid profile email',
     'saml_entity_id', '', 'saml_idp_sso_url', '', 'saml_idp_entity_id', '', 'saml_idp_cert_enc', NULL,
     'saml_nameid_format', 'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
+    'saml_idp_metadata_url', '', 'saml_idp_metadata_xml', '', 'saml_acs_url', '',
+    'saml_require_signed_assertions', true, 'saml_clock_skew_seconds', 300,
+    'saml_email_attribute', 'email', 'saml_display_name_attribute', 'displayName',
+    'saml_groups_attribute', 'groups', 'saml_group_sync_enabled', false, 'saml_group_mapping', '[]'::jsonb,
+    'saml_jit_enabled', false, 'saml_jit_require_allowed_domain', true,
+    'saml_button_text_en', 'Sign in with SAML', 'saml_button_text_ar', 'تسجيل الدخول عبر SAML',
     'ldap_enabled', false, 'ldap_url', '', 'ldap_start_tls', true, 'ldap_bind_dn', '',
     'ldap_bind_password_enc', NULL, 'ldap_base_dn', '',
     'ldap_user_filter', '(sAMAccountName={username})', 'ldap_username_attribute', 'sAMAccountName',
@@ -170,7 +194,21 @@ BEGIN
     'saml_idp_entity_id', c ->> 'saml_idp_entity_id',
     'saml_nameid_format', c ->> 'saml_nameid_format',
     'saml_idp_cert_set', c ->> 'saml_idp_cert_enc' IS NOT NULL,
-    'saml_available', false,
+    'saml_available', true,
+    'saml_idp_metadata_url', coalesce(c ->> 'saml_idp_metadata_url', ''),
+    'saml_idp_metadata_xml_set', coalesce(c ->> 'saml_idp_metadata_xml', '') <> '',
+    'saml_acs_url', coalesce(c ->> 'saml_acs_url', ''),
+    'saml_require_signed_assertions', coalesce((c ->> 'saml_require_signed_assertions')::boolean, true),
+    'saml_clock_skew_seconds', coalesce((c ->> 'saml_clock_skew_seconds')::int, 300),
+    'saml_email_attribute', coalesce(c ->> 'saml_email_attribute', 'email'),
+    'saml_display_name_attribute', coalesce(c ->> 'saml_display_name_attribute', 'displayName'),
+    'saml_groups_attribute', coalesce(c ->> 'saml_groups_attribute', 'groups'),
+    'saml_group_sync_enabled', coalesce((c ->> 'saml_group_sync_enabled')::boolean, false),
+    'saml_group_mapping', coalesce(c -> 'saml_group_mapping', '[]'::jsonb),
+    'saml_jit_enabled', coalesce((c ->> 'saml_jit_enabled')::boolean, false),
+    'saml_jit_require_allowed_domain', coalesce((c ->> 'saml_jit_require_allowed_domain')::boolean, true),
+    'saml_button_text_en', coalesce(c ->> 'saml_button_text_en', 'Sign in with SAML'),
+    'saml_button_text_ar', coalesce(c ->> 'saml_button_text_ar', 'تسجيل الدخول عبر SAML'),
     'ldap_enabled', coalesce((c ->> 'ldap_enabled')::boolean, false),
     'ldap_url', coalesce(c ->> 'ldap_url', ''),
     'ldap_start_tls', coalesce((c ->> 'ldap_start_tls')::boolean, true),
@@ -193,6 +231,7 @@ BEGIN
       'oidc', '/api/v1/auth/sso/oidc/callback',
       'saml_acs', '/api/v1/auth/sso/saml/acs',
       'saml_metadata', '/api/v1/auth/sso/saml/metadata',
+      'saml_login', '/api/v1/auth/sso/saml/login',
       'scim_users', '/api/v1/scim/v2/Users',
       'scim_groups', '/api/v1/scim/v2/Groups',
       'ldap_login', '/api/v1/auth/sso/ldap/login'),
@@ -223,7 +262,7 @@ END $$;
 
 -- The write door (Settings > Security > SSO). System Admin or a delegate of `settings` edit for all regions, a reason,
 -- a step-up (enforced by the API) and If-Match; the database checks the right again, the version, and writes the audit
--- row (sso_settings_update, before and after, secrets masked). SAML stays off: see the boundary note above.
+-- row (sso_settings_update, before and after, secrets masked). SAML enabling needs the complete IdP configuration.
 CREATE OR REPLACE FUNCTION public.admin_set_sso_settings(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE cur jsonb := public.sso_settings_cfg(); nxt jsonb; res jsonb; bad text; d text; v_tenant text;
@@ -239,7 +278,11 @@ BEGIN
    WHERE key NOT IN ('enabled', 'tenant_id', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'allowed_domains',
                      'oidc_client_id', 'oidc_scopes', 'oidc_client_secret_enc', 'clear_client_secret',
                      'saml_entity_id', 'saml_idp_sso_url', 'saml_idp_entity_id', 'saml_nameid_format',
-                     'saml_idp_cert_enc', 'clear_saml_cert',
+                     'saml_idp_cert_enc', 'clear_saml_cert', 'saml_idp_metadata_url', 'saml_idp_metadata_xml',
+                     'saml_acs_url', 'saml_require_signed_assertions', 'saml_clock_skew_seconds',
+                     'saml_email_attribute', 'saml_display_name_attribute', 'saml_groups_attribute',
+                     'saml_group_sync_enabled', 'saml_group_mapping', 'saml_jit_enabled',
+                     'saml_jit_require_allowed_domain', 'saml_button_text_en', 'saml_button_text_ar',
                      'ldap_enabled', 'ldap_url', 'ldap_start_tls', 'ldap_bind_dn', 'ldap_bind_password_enc',
                      'clear_ldap_bind_password', 'ldap_base_dn', 'ldap_user_filter', 'ldap_username_attribute',
                      'ldap_email_attribute', 'ldap_display_name_attribute', 'ldap_group_base_dn',
@@ -251,7 +294,7 @@ BEGIN
   END IF;
   nxt := cur;
   FOR d IN SELECT key FROM jsonb_object_keys(p_body) key LOOP
-    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert', 'ldap_enabled', 'ldap_start_tls', 'clear_ldap_bind_password', 'ldap_tls_reject_unauthorized', 'ldap_group_sync_enabled') THEN
+    IF d IN ('enabled', 'oidc_enabled', 'saml_enabled', 'jit_provision', 'clear_client_secret', 'clear_saml_cert', 'ldap_enabled', 'ldap_start_tls', 'clear_ldap_bind_password', 'ldap_tls_reject_unauthorized', 'ldap_group_sync_enabled', 'saml_require_signed_assertions', 'saml_group_sync_enabled', 'saml_jit_enabled', 'saml_jit_require_allowed_domain') THEN
       IF jsonb_typeof(p_body -> d) <> 'boolean' THEN PERFORM public.wfe_err1('/' || d, 'invalid', 'Say yes or no.'); END IF;
       nxt := jsonb_set(nxt, ARRAY[d], p_body -> d);
     END IF;
@@ -281,7 +324,7 @@ BEGIN
     END IF;
     nxt := jsonb_set(nxt, '{oidc_scopes}', to_jsonb(btrim(v_scopes)));
   END IF;
-  FOR d IN SELECT k FROM (VALUES ('saml_entity_id'), ('saml_idp_sso_url')) AS t(k) LOOP
+  FOR d IN SELECT k FROM (VALUES ('saml_entity_id'), ('saml_idp_sso_url'), ('saml_idp_metadata_url'), ('saml_acs_url')) AS t(k) LOOP
     IF p_body ? d THEN
       v_url := p_body ->> d;
       IF jsonb_typeof(p_body -> d) <> 'string' OR char_length(btrim(v_url)) > 500
@@ -301,11 +344,56 @@ BEGIN
     IF (p_body ->> 'saml_nameid_format') NOT IN (
         'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
         'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+        'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
         'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified') THEN
-      PERFORM public.wfe_err1('/saml_nameid_format', 'invalid', 'The NameID format is emailAddress, persistent or unspecified.');
+      PERFORM public.wfe_err1('/saml_nameid_format', 'invalid', 'The NameID format is emailAddress, persistent, transient or unspecified.');
     END IF;
     nxt := jsonb_set(nxt, '{saml_nameid_format}', p_body -> 'saml_nameid_format');
   END IF;
+  IF p_body ? 'saml_idp_metadata_xml' THEN
+    IF jsonb_typeof(p_body -> 'saml_idp_metadata_xml') <> 'string'
+       OR char_length(p_body ->> 'saml_idp_metadata_xml') > 200000 THEN
+      PERFORM public.wfe_err1('/saml_idp_metadata_xml', 'invalid', 'The IdP metadata XML is a text of at most 200000 characters (empty clears it).');
+    END IF;
+    nxt := jsonb_set(nxt, '{saml_idp_metadata_xml}', to_jsonb(btrim(p_body ->> 'saml_idp_metadata_xml')));
+  END IF;
+  IF p_body ? 'saml_clock_skew_seconds' THEN
+    IF jsonb_typeof(p_body -> 'saml_clock_skew_seconds') <> 'number'
+       OR (p_body ->> 'saml_clock_skew_seconds')::numeric <> trunc((p_body ->> 'saml_clock_skew_seconds')::numeric)
+       OR (p_body ->> 'saml_clock_skew_seconds')::numeric NOT BETWEEN 0 AND 900 THEN
+      PERFORM public.wfe_err1('/saml_clock_skew_seconds', 'invalid', 'The SAML clock skew is a whole number of seconds from 0 to 900.');
+    END IF;
+    nxt := jsonb_set(nxt, '{saml_clock_skew_seconds}', p_body -> 'saml_clock_skew_seconds');
+  END IF;
+  FOR d IN SELECT k FROM (VALUES ('saml_email_attribute'), ('saml_display_name_attribute'), ('saml_groups_attribute')) AS t(k) LOOP
+    IF p_body ? d THEN
+      IF jsonb_typeof(p_body -> d) <> 'string' OR btrim(p_body ->> d) !~ '^[A-Za-z][A-Za-z0-9_.:/-]{0,199}$' THEN
+        PERFORM public.wfe_err1('/' || d, 'invalid', 'A SAML attribute name, for example email, displayName or groups.');
+      END IF;
+      nxt := jsonb_set(nxt, ARRAY[d], to_jsonb(btrim(p_body ->> d)));
+    END IF;
+  END LOOP;
+  IF p_body ? 'saml_group_mapping' THEN
+    IF jsonb_typeof(p_body -> 'saml_group_mapping') <> 'array'
+       OR jsonb_array_length(p_body -> 'saml_group_mapping') > 100
+       OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_body -> 'saml_group_mapping') m
+                   WHERE jsonb_typeof(m) <> 'object'
+                      OR coalesce(btrim(m ->> 'idp_group'), '') = '' OR char_length(btrim(m ->> 'idp_group')) > 200
+                      OR coalesce(btrim(m ->> 'local_group'), '') = '' OR char_length(btrim(m ->> 'local_group')) > 200) THEN
+      PERFORM public.wfe_err1('/saml_group_mapping', 'invalid', 'The SAML group mapping is a list of at most 100 rows, each with an IdP group and a local group name.');
+    END IF;
+    nxt := jsonb_set(nxt, '{saml_group_mapping}',
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('idp_group', btrim(m ->> 'idp_group'), 'local_group', btrim(m ->> 'local_group')))
+                  FROM jsonb_array_elements(p_body -> 'saml_group_mapping') m), '[]'::jsonb));
+  END IF;
+  FOR d IN SELECT k FROM (VALUES ('saml_button_text_en'), ('saml_button_text_ar')) AS t(k) LOOP
+    IF p_body ? d THEN
+      IF jsonb_typeof(p_body -> d) <> 'string' OR char_length(btrim(p_body ->> d)) NOT BETWEEN 1 AND 100 THEN
+        PERFORM public.wfe_err1('/' || d, 'invalid', 'The SAML button text is a text of 1 to 100 characters.');
+      END IF;
+      nxt := jsonb_set(nxt, ARRAY[d], to_jsonb(btrim(p_body ->> d)));
+    END IF;
+  END LOOP;
   IF p_body ? 'allowed_domains' THEN
     v_dom := p_body -> 'allowed_domains';
     IF jsonb_typeof(v_dom) <> 'array' OR jsonb_array_length(v_dom) > 20 THEN
@@ -418,8 +506,10 @@ BEGIN
      AND ((nxt ->> 'tenant_id') = '' OR (nxt ->> 'oidc_client_id') = '' OR (nxt ->> 'oidc_client_secret_enc') IS NULL) THEN
     PERFORM public.wfe_err1('/oidc_enabled', 'invalid', 'OIDC needs a tenant id, a client id and a client secret first.');
   END IF;
-  IF (nxt ->> 'saml_enabled')::boolean THEN
-    PERFORM public.wfe_err1('/saml_enabled', 'invalid', 'SAML sign-in is not available yet (migration 9632 boundary): save the SAML configuration with SAML off; the metadata endpoint stays available for the Entra app registration.');
+  IF (nxt ->> 'saml_enabled')::boolean
+     AND (coalesce(nxt ->> 'saml_idp_sso_url', '') = '' OR coalesce(nxt ->> 'saml_idp_entity_id', '') = ''
+          OR nxt ->> 'saml_idp_cert_enc' IS NULL) THEN
+    PERFORM public.wfe_err1('/saml_enabled', 'invalid', 'SAML needs the IdP SSO URL, the IdP entity id and the IdP signing certificate first (paste the IdP metadata XML or fill them in).');
   END IF;
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('security.m365_sso', public.sso_settings_cfg(),
@@ -434,13 +524,21 @@ BEGIN
    WHERE key = 'security.m365_sso';
   res := public.sso_settings_state();
   PERFORM public.log_audit_write('sso_settings_update', 'setting', 'security.m365_sso',
-    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc')
+    (cur - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'saml_idp_metadata_xml')
       || jsonb_build_object('client_secret_set', cur ->> 'oidc_client_secret_enc' IS NOT NULL,
                             'saml_idp_cert_set', cur ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', cur ->> 'ldap_bind_password_enc' IS NOT NULL),
-    (nxt - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc')
+    (nxt - 'oidc_client_secret_enc' - 'saml_idp_cert_enc' - 'ldap_bind_password_enc' - 'saml_idp_metadata_xml')
       || jsonb_build_object('client_secret_set', nxt ->> 'oidc_client_secret_enc' IS NOT NULL,
                             'saml_idp_cert_set', nxt ->> 'saml_idp_cert_enc' IS NOT NULL, 'ldap_bind_password_set', nxt ->> 'ldap_bind_password_enc' IS NOT NULL),
     btrim(p_reason));
+  -- Central notifications: the System Admins hear about an SSO configuration change (never blocks the save).
+  BEGIN
+    PERFORM public.notify_admins('sso_settings_changed', 'setting', public.app_actor(),
+      'SSO settings changed / تغيّرت إعدادات تسجيل الدخول الموحّد',
+      'A System Admin changed the single sign-on settings. / غيّر مسؤول النظام إعدادات تسجيل الدخول الموحّد.',
+      '/admin/settings/security/sso');
+  EXCEPTION WHEN OTHERS THEN NULL;
+  END;
   RETURN res;
 END $$;
 
@@ -457,8 +555,8 @@ BEGIN
   IF p_state_hash IS NULL OR p_state_hash !~ '^[0-9a-f]{64}$' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The login state is a SHA-256 hash.'));
   END IF;
-  IF p_provider <> 'oidc' THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The login state is for OIDC.'));
+  IF p_provider NOT IN ('oidc', 'saml') THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The login state is for OIDC or SAML.'));
   END IF;
   IF p_redirect_after IS NULL OR (p_redirect_after <> '/' AND p_redirect_after !~ '^/[^/\s]') THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The return address is a path inside this app.'));
@@ -666,6 +764,73 @@ BEGIN
   RETURN jsonb_build_object('groups', to_jsonb(v_synced), 'skipped', to_jsonb(v_skipped));
 END $$;
 
+-- SAML assertion replay: one assertion id signs in once. The API passes the SHA-256 of the assertion id and its
+-- NotOnOrAfter; a second presentation of the same assertion is refused (returns false).
+CREATE OR REPLACE FUNCTION public.sso_saml_assertion_consume(p_assertion_hash text, p_expires_at timestamptz) RETURNS boolean
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'sso_callback' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed sso_callback job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF p_assertion_hash IS NULL OR p_assertion_hash !~ '^[0-9a-f]{64}$' THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'The assertion id is a SHA-256 hash.'));
+  END IF;
+  DELETE FROM public.sso_used_assertions WHERE expires_at < now() - interval '1 day';
+  INSERT INTO public.sso_used_assertions (assertion_hash, expires_at)
+  VALUES (p_assertion_hash, greatest(coalesce(p_expires_at, now() + interval '10 minutes'), now() + interval '1 minute'))
+  ON CONFLICT (assertion_hash) DO NOTHING;
+  RETURN FOUND;
+END $$;
+
+-- Maps the SAML groups of one sign-in (already mapped to local names by the API from the configured mapping) to
+-- local groups: the LDAP rule — a linked group is adopted or created (never a group SCIM owns), membership is
+-- replaced, manual memberships of unlinked groups are never touched, a mapped group grants nothing by itself.
+CREATE OR REPLACE FUNCTION public.sso_saml_groups_sync(p_user uuid, p_groups text[]) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  v_name text; g public.groups%ROWTYPE; l public.sso_saml_group_links%ROWTYPE;
+  v_synced text[] := ARRAY[]::text[]; v_skipped text[] := ARRAY[]::text[];
+BEGIN
+  IF public.app_ctx_get('job_name') IS DISTINCT FROM 'sso_callback' THEN
+    RAISE EXCEPTION 'permission denied: this door runs only as the signed sso_callback job' USING ERRCODE = 'insufficient_privilege';
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.users WHERE id = p_user) THEN
+    PERFORM public.wf_err('not_found');
+  END IF;
+  FOR v_name IN
+    SELECT DISTINCT btrim(x) FROM unnest(coalesce(p_groups, ARRAY[]::text[])) AS x
+     WHERE btrim(x) <> '' AND char_length(btrim(x)) <= 200
+     ORDER BY 1 LIMIT 100
+  LOOP
+    SELECT * INTO l FROM public.sso_saml_group_links WHERE saml_name = v_name FOR UPDATE;
+    IF FOUND THEN
+      SELECT * INTO g FROM public.groups WHERE id = l.group_id FOR UPDATE;
+    ELSE
+      SELECT * INTO g FROM public.groups WHERE name = v_name FOR UPDATE;
+      IF FOUND AND EXISTS (SELECT 1 FROM public.sso_scim_group_links WHERE group_id = g.id) THEN
+        v_skipped := v_skipped || v_name;
+        CONTINUE;
+      END IF;
+      IF NOT FOUND THEN
+        INSERT INTO public.groups (name, is_active) VALUES (v_name, true) RETURNING * INTO g;
+      END IF;
+      INSERT INTO public.sso_saml_group_links (saml_name, group_id) VALUES (v_name, g.id)
+      ON CONFLICT (saml_name) DO NOTHING;
+      IF NOT EXISTS (SELECT 1 FROM public.sso_saml_group_links WHERE saml_name = v_name AND group_id = g.id) THEN
+        v_skipped := v_skipped || v_name;
+        CONTINUE;
+      END IF;
+    END IF;
+    INSERT INTO public.group_members (group_id, user_id) VALUES (g.id, p_user) ON CONFLICT DO NOTHING;
+    v_synced := v_synced || v_name;
+  END LOOP;
+  DELETE FROM public.group_members gm USING public.sso_saml_group_links lk
+   WHERE gm.group_id = lk.group_id AND gm.user_id = p_user AND NOT (lk.saml_name = ANY (v_synced));
+  PERFORM public.sso_audit('sso_saml_group_sync', 'user', p_user::text, NULL,
+    jsonb_build_object('groups', to_jsonb(v_synced), 'skipped', to_jsonb(v_skipped)), 'SAML sign-in group mapping.');
+  RETURN jsonb_build_object('groups', to_jsonb(v_synced), 'skipped', to_jsonb(v_skipped));
+END $$;
+
 -- ---------------------------------------------------------------------------------------------------------------------
 -- SCIM groups (the group side 4296 left out): provisioned on top of the local groups, linked by external_id.
 -- Membership is Entra-owned for a provisioned group: a member list replaces the membership.
@@ -853,7 +1018,8 @@ BEGIN
     'sso_settings_cfg()', 'sso_audit(text,text,text,jsonb,jsonb,text)', 'sso_settings_state()', 'sso_settings_for()',
     'admin_set_sso_settings(jsonb,text,integer)', 'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)',
     'auth_sso_result(uuid,text,text)', 'sso_signin_audit(uuid,text,text,text,text)',
-    'sso_ldap_groups_sync(uuid,text[])',
+    'sso_ldap_groups_sync(uuid,text[])', 'sso_saml_groups_sync(uuid,text[])',
+    'sso_saml_assertion_consume(text,timestamptz)',
     'scim_group_json(uuid)', 'scim_group_set_members(uuid,text[])', 'scim_group_upsert(jsonb)', 'scim_group_get(text)',
     'scim_group_patch(jsonb)', 'scim_group_deactivate(text)', 'scim_groups_json()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
@@ -879,6 +1045,7 @@ BEGIN
       'sso_state_create(text,text,text,text,text)', 'sso_state_consume(text)', 'sso_identity_lookup(text,text)',
       'sso_identity_provision(text,text,text,text,boolean)', 'auth_sso_result(uuid,text,text)',
       'sso_signin_audit(uuid,text,text,text,text)', 'sso_ldap_groups_sync(uuid,text[])',
+      'sso_saml_groups_sync(uuid,text[])', 'sso_saml_assertion_consume(text,timestamptz)',
       'auth_session_create_sso(uuid,text,text,inet,text)',
       'scim_group_upsert(jsonb)', 'scim_group_get(text)', 'scim_group_patch(jsonb)', 'scim_group_deactivate(text)',
       'scim_groups_json()'] LOOP
@@ -895,9 +1062,9 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('sso_carriers_applied', 'workflow', NULL,
         jsonb_build_object('setting', 'security.m365_sso', 'enabled', false,
           'oidc', jsonb_build_object('login', '/auth/sso/oidc/login', 'callback', '/auth/sso/oidc/callback'),
-          'saml', jsonb_build_object('available', false, 'metadata', '/auth/sso/saml/metadata', 'acs', '/auth/sso/saml/acs'),
+          'saml', jsonb_build_object('available', true, 'login', '/auth/sso/saml/login', 'metadata', '/auth/sso/saml/metadata', 'acs', '/auth/sso/saml/acs'),
           'scim_groups', jsonb_build_object('list', '/scim/v2/Groups', 'create', '/scim/v2/Groups', 'patch', '/scim/v2/Groups/:id'),
           'ldap', jsonb_build_object('login', '/auth/sso/ldap/login', 'bind_modes', jsonb_build_array('search', 'direct'),
             'group_sync', 'sso_ldap_groups_sync'),
           'read', 'sso_settings_state', 'write', 'admin_set_sso_settings', 'audit', jsonb_build_array('sso_settings_update')),
-        'Migration 9632: OIDC carrier (Entra ID, PKCE) + LDAP sign-in (search or direct bind, group mapping) + SCIM group provisioning + SSO settings doors; SAML settings surface and metadata only, sign-in not available yet (boundary).');
+        'Migration 9632: OIDC carrier (Entra ID, PKCE) + SAML 2.0 sign-in (SP-initiated, signed assertions, group mapping, JIT) + LDAP sign-in (search or direct bind, group mapping) + SCIM group provisioning + SSO settings doors. All carriers off by default.');

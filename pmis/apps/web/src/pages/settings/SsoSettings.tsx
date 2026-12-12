@@ -14,6 +14,11 @@ type Draft = {
   allowed_domains: string; oidc_client_id: string; oidc_scopes: string; client_secret: string; clear_client_secret: boolean;
   saml_entity_id: string; saml_idp_sso_url: string; saml_idp_entity_id: string; saml_nameid_format: string;
   saml_idp_cert: string; clear_saml_cert: boolean;
+  saml_idp_metadata_url: string; saml_idp_metadata_xml: string; saml_import_from_metadata_url: boolean;
+  saml_acs_url: string; saml_require_signed_assertions: boolean; saml_clock_skew_seconds: number;
+  saml_email_attribute: string; saml_display_name_attribute: string; saml_groups_attribute: string;
+  saml_group_sync_enabled: boolean; saml_group_mapping: string; saml_jit_enabled: boolean;
+  saml_jit_require_allowed_domain: boolean; saml_button_text_en: string; saml_button_text_ar: string;
   ldap_enabled: boolean; ldap_url: string; ldap_start_tls: boolean; ldap_bind_dn: string;
   ldap_bind_password: string; clear_ldap_bind_password: boolean; ldap_base_dn: string; ldap_user_filter: string;
   ldap_username_attribute: string; ldap_email_attribute: string; ldap_display_name_attribute: string;
@@ -25,14 +30,14 @@ type Draft = {
 const NAMEID_FORMATS = [
   'urn:oasis:names:tc:SAML:1.1:nameid-format:emailAddress',
   'urn:oasis:names:tc:SAML:2.0:nameid-format:persistent',
+  'urn:oasis:names:tc:SAML:2.0:nameid-format:transient',
   'urn:oasis:names:tc:SAML:1.1:nameid-format:unspecified',
 ] as const;
 
 /**
  * Settings > Security > SSO (migration 9632, audit gap #8): single sign-on with Microsoft 365 / Entra ID (OIDC),
- * SCIM provisioning, and the SAML settings surface. Everything is off by default; local sign-in stays the fallback.
- * SAML sign-in is not available yet (9632 boundary): the toggle stays off and the metadata is there for the Entra app
- * registration. Secrets are write-only: they are stored encrypted and never shown again. A System Admin changes this
+ * SCIM provisioning, and SAML 2.0 sign-in against any IdP. Everything is off by default; local sign-in stays the
+ * fallback. Secrets are write-only: they are stored encrypted and never shown again. A System Admin changes this
  * with a reason and a step-up (audited).
  */
 export function SsoSettings() {
@@ -50,6 +55,14 @@ export function SsoSettings() {
     oidc_scopes: cur.oidc_scopes, client_secret: '', clear_client_secret: false,
     saml_entity_id: cur.saml_entity_id, saml_idp_sso_url: cur.saml_idp_sso_url, saml_idp_entity_id: cur.saml_idp_entity_id,
     saml_nameid_format: cur.saml_nameid_format, saml_idp_cert: '', clear_saml_cert: false,
+    saml_idp_metadata_url: cur.saml_idp_metadata_url, saml_idp_metadata_xml: '', saml_import_from_metadata_url: false,
+    saml_acs_url: cur.saml_acs_url, saml_require_signed_assertions: cur.saml_require_signed_assertions,
+    saml_clock_skew_seconds: cur.saml_clock_skew_seconds, saml_email_attribute: cur.saml_email_attribute,
+    saml_display_name_attribute: cur.saml_display_name_attribute, saml_groups_attribute: cur.saml_groups_attribute,
+    saml_group_sync_enabled: cur.saml_group_sync_enabled,
+    saml_group_mapping: cur.saml_group_mapping.map((m) => `${m.idp_group} = ${m.local_group}`).join('\n'),
+    saml_jit_enabled: cur.saml_jit_enabled, saml_jit_require_allowed_domain: cur.saml_jit_require_allowed_domain,
+    saml_button_text_en: cur.saml_button_text_en, saml_button_text_ar: cur.saml_button_text_ar,
     ldap_enabled: cur.ldap_enabled, ldap_url: cur.ldap_url, ldap_start_tls: cur.ldap_start_tls, ldap_bind_dn: cur.ldap_bind_dn,
     ldap_bind_password: '', clear_ldap_bind_password: false, ldap_base_dn: cur.ldap_base_dn, ldap_user_filter: cur.ldap_user_filter,
     ldap_username_attribute: cur.ldap_username_attribute, ldap_email_attribute: cur.ldap_email_attribute,
@@ -70,6 +83,19 @@ export function SsoSettings() {
     || clean.saml_entity_id !== cur.saml_entity_id || clean.saml_idp_sso_url !== cur.saml_idp_sso_url
     || clean.saml_idp_entity_id !== cur.saml_idp_entity_id || clean.saml_nameid_format !== cur.saml_nameid_format
     || clean.saml_idp_cert !== '' || clean.clear_saml_cert
+    || clean.saml_idp_metadata_url.trim() !== cur.saml_idp_metadata_url || clean.saml_idp_metadata_xml.trim() !== ''
+    || clean.saml_import_from_metadata_url || clean.saml_acs_url.trim() !== cur.saml_acs_url
+    || clean.saml_require_signed_assertions !== cur.saml_require_signed_assertions
+    || clean.saml_clock_skew_seconds !== cur.saml_clock_skew_seconds
+    || clean.saml_email_attribute.trim() !== cur.saml_email_attribute
+    || clean.saml_display_name_attribute.trim() !== cur.saml_display_name_attribute
+    || clean.saml_groups_attribute.trim() !== cur.saml_groups_attribute
+    || clean.saml_group_sync_enabled !== cur.saml_group_sync_enabled
+    || clean.saml_group_mapping.trim() !== cur.saml_group_mapping.map((m) => `${m.idp_group} = ${m.local_group}`).join('\n')
+    || clean.saml_jit_enabled !== cur.saml_jit_enabled
+    || clean.saml_jit_require_allowed_domain !== cur.saml_jit_require_allowed_domain
+    || clean.saml_button_text_en.trim() !== cur.saml_button_text_en
+    || clean.saml_button_text_ar.trim() !== cur.saml_button_text_ar
     || clean.ldap_enabled !== cur.ldap_enabled || clean.ldap_url.trim() !== cur.ldap_url
     || clean.ldap_start_tls !== cur.ldap_start_tls || clean.ldap_bind_dn.trim() !== cur.ldap_bind_dn
     || clean.ldap_bind_password !== '' || clean.clear_ldap_bind_password
@@ -100,6 +126,18 @@ export function SsoSettings() {
       saml_nameid_format: c.saml_nameid_format,
       ...(c.saml_idp_cert ? { saml_idp_cert: c.saml_idp_cert } : {}),
       ...(c.clear_saml_cert ? { clear_saml_cert: true } : {}),
+      saml_idp_metadata_url: c.saml_idp_metadata_url.trim(),
+      ...(c.saml_idp_metadata_xml.trim() ? { saml_idp_metadata_xml: c.saml_idp_metadata_xml.trim() } : {}),
+      ...(c.saml_import_from_metadata_url ? { saml_import_from_metadata_url: true } : {}),
+      saml_acs_url: c.saml_acs_url.trim(), saml_require_signed_assertions: c.saml_require_signed_assertions,
+      saml_clock_skew_seconds: c.saml_clock_skew_seconds, saml_email_attribute: c.saml_email_attribute.trim(),
+      saml_display_name_attribute: c.saml_display_name_attribute.trim(),
+      saml_groups_attribute: c.saml_groups_attribute.trim(), saml_group_sync_enabled: c.saml_group_sync_enabled,
+      saml_group_mapping: c.saml_group_mapping.split('\n').map((line) => line.split('='))
+        .filter((parts) => parts.length >= 2 && parts[0]!.trim() && parts.slice(1).join('=').trim())
+        .map((parts) => ({ idp_group: parts[0]!.trim(), local_group: parts.slice(1).join('=').trim() })),
+      saml_jit_enabled: c.saml_jit_enabled, saml_jit_require_allowed_domain: c.saml_jit_require_allowed_domain,
+      saml_button_text_en: c.saml_button_text_en.trim(), saml_button_text_ar: c.saml_button_text_ar.trim(),
       ldap_enabled: c.ldap_enabled, ldap_url: c.ldap_url.trim(), ldap_start_tls: c.ldap_start_tls,
       ldap_bind_dn: c.ldap_bind_dn.trim(),
       ...(c.ldap_bind_password ? { ldap_bind_password: c.ldap_bind_password } : {}),
@@ -221,7 +259,7 @@ export function SsoSettings() {
       <fieldset>
         <legend className="mb-1 text-sm font-semibold">{t('sso.saml_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('sso.saml_note')}</p>
-        <p className="mb-2 rounded-md bg-card2 p-3 text-sm" data-testid="sso-saml-boundary">{t('sso.saml_boundary')}</p>
+        <p className="mb-2 rounded-md bg-card2 p-3 text-sm" data-testid="sso-saml-note2">{t('sso.saml_ready_note')}</p>
         <div className="grid gap-3 sm:grid-cols-2">
           <div>
             <label className="block text-sm font-semibold" htmlFor="sso-saml-entity">{t('sso.saml_entity_id')}</label>
@@ -253,6 +291,48 @@ export function SsoSettings() {
               </label>
             )}
           </div>
+          {([
+            ['saml_idp_metadata_url', 'saml_idp_metadata_url', 'https://idp.example.com/metadata.xml'],
+            ['saml_acs_url', 'saml_acs_url', 'https://example.com/api/v1/auth/sso/saml/acs'],
+            ['saml_email_attribute', 'saml_email_attribute', 'email'],
+            ['saml_display_name_attribute', 'saml_display_name_attribute', 'displayName'],
+            ['saml_groups_attribute', 'saml_groups_attribute', 'groups'],
+            ['saml_button_text_en', 'saml_button_text_en', 'Sign in with SAML'],
+            ['saml_button_text_ar', 'saml_button_text_ar', 'تسجيل الدخول عبر SAML'],
+          ] as const).map(([field, key, ph]) => (
+            <div key={field}>
+              <label className="block text-sm font-semibold" htmlFor={`sso-${field}`}>{t(`sso.${key}`)}</label>
+              <input id={`sso-${field}`} dir={field === 'saml_button_text_ar' ? 'rtl' : 'ltr'} maxLength={500} className="input mt-1 w-full"
+                data-testid={`sso-${field}`} value={v[field]} disabled={ro} placeholder={ph}
+                onChange={(e) => patch({ [field]: e.target.value } as Partial<Draft>)} />
+            </div>
+          ))}
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-saml-metadata-xml">{t('sso.saml_idp_metadata_xml')}</label>
+            <textarea id="sso-saml-metadata-xml" dir="ltr" rows={3} maxLength={200000} className="input mt-1 w-full"
+              data-testid="sso-saml-metadata-xml" value={v.saml_idp_metadata_xml} disabled={ro}
+              placeholder={t(cur.saml_idp_metadata_xml_set ? 'sso.saml_idp_metadata_xml_set' : 'sso.saml_idp_metadata_xml_empty')}
+              onChange={(e) => patch({ saml_idp_metadata_xml: e.target.value })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.saml_idp_metadata_xml_note')}</p>
+            <label className="mt-1 flex items-center gap-2 text-xs">
+              <input type="checkbox" data-testid="sso-saml-import-url" checked={v.saml_import_from_metadata_url} disabled={ro}
+                onChange={(e) => patch({ saml_import_from_metadata_url: e.target.checked })} />
+              {t('sso.saml_import_from_metadata_url')}
+            </label>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-saml-group-mapping">{t('sso.saml_group_mapping')}</label>
+            <textarea id="sso-saml-group-mapping" dir="ltr" rows={3} maxLength={10000} className="input mt-1 w-full"
+              data-testid="sso-saml-group-mapping" value={v.saml_group_mapping} disabled={ro}
+              placeholder={'Engineering = Site Engineers'} onChange={(e) => patch({ saml_group_mapping: e.target.value })} />
+            <p className="mt-1 text-xs text-mute">{t('sso.saml_group_mapping_note')}</p>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold" htmlFor="sso-saml-clock-skew">{t('sso.saml_clock_skew')}</label>
+            <input id="sso-saml-clock-skew" type="number" min={0} max={900} step={30} className="input mt-1 w-full"
+              data-testid="sso-saml-clock-skew" value={v.saml_clock_skew_seconds} disabled={ro}
+              onChange={(e) => patch({ saml_clock_skew_seconds: Number(e.target.value) })} />
+          </div>
           <div>
             <label className="block text-sm font-semibold" htmlFor="sso-saml-nameid">{t('sso.saml_nameid')}</label>
             <select id="sso-saml-nameid" className="input mt-1 w-full" data-testid="sso-saml-nameid" value={v.saml_nameid_format}
@@ -263,10 +343,23 @@ export function SsoSettings() {
         </div>
         <div className="mt-3 space-y-2">
           <label className="flex items-start gap-2 text-sm">
-            <input type="checkbox" className="mt-1" data-testid="sso-saml-enabled" checked={v.saml_enabled} disabled
-              onChange={() => undefined} aria-describedby="sso-saml-boundary" />
+            <input type="checkbox" className="mt-1" data-testid="sso-saml-enabled" checked={v.saml_enabled} disabled={ro}
+              onChange={(e) => patch({ saml_enabled: e.target.checked })} />
             <span><span className="font-semibold">{t('sso.saml_enabled')}</span><span className="block text-xs text-mute">{t('sso.saml_enabled_note')}</span></span>
           </label>
+          {([
+            ['saml_require_signed_assertions', 'saml_require_signed'],
+            ['saml_group_sync_enabled', 'saml_group_sync'],
+            ['saml_jit_enabled', 'saml_jit'],
+            ['saml_jit_require_allowed_domain', 'saml_jit_domain'],
+          ] as const).map(([field, key]) => (
+            <label key={field} className="flex items-start gap-2 text-sm">
+              <input type="checkbox" className="mt-1" data-testid={`sso-${field}`} checked={v[field]} disabled={ro}
+                onChange={(e) => patch({ [field]: e.target.checked } as Partial<Draft>)} />
+              <span><span className="font-semibold">{t(`sso.${key}`)}</span>
+                <span className="block text-xs text-mute">{t(`sso.${key}_note`)}</span></span>
+            </label>
+          ))}
           {testRow('saml', t('sso.test_saml'))}
           {uris && (
             <p className="text-sm"><span className="font-semibold">{t('sso.saml_metadata')}: </span>

@@ -123,6 +123,13 @@ export function Login() {
         {showHelp && <p className="flex items-start gap-2 border-t border-line pt-3 text-xs text-faint" data-testid="login-help"><LifeBuoy size={14} className="mt-0.5 shrink-0" aria-hidden />{t('login.note')}</p>}
         <p className="text-xs text-faint">{t('login.need_access')}</p>
       </form>
+      {ssoPublic?.saml_enabled && ssoPublic.saml_login_url && (
+        <div className="card auth-card auth-enter mt-4 p-6 sm:p-8" data-testid="saml-login">
+          <a className="btn w-full gap-2" data-testid="saml-login-button" href={ssoPublic.saml_login_url}>
+            <LogIn size={16} aria-hidden />{arLang ? ssoPublic.saml_button_text_ar : ssoPublic.saml_button_text_en}
+          </a>
+        </div>
+      )}
       {ssoPublic?.ldap_enabled && (
         <form onSubmit={submitLdap} className="card auth-card auth-enter mt-4 space-y-4 p-6 sm:p-8" data-testid="ldap-login-form" aria-busy={ldapLogin.isPending}>
           <div>

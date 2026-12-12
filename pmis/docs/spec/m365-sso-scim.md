@@ -4,20 +4,36 @@ Status: OIDC sign-in and SCIM provisioning are implemented (migration
 9632) and **off by default**; activation is on hold until the Entra
 app-registration data (tenant id, client id, client secret, SCIM secret
 token) is provided and an admin turns it on. Local sign-in stays the
-fallback. SAML sign-in is NOT implemented yet (9632 boundary): only its
-settings surface and the SP metadata exist; the ACS always refuses.
+fallback. SAML 2.0 sign-in is implemented in the same carrier and also
+off by default.
 
 ## Carriers (no duplicates)
 
 - OIDC sign-in (Entra is a tenant-specific OIDC issuer): the SSO carrier
   with PKCE, verified-email and allowed-domain rules, Settings > Security
   > SSO, off by default.
-- SAML 2.0 sign-in: boundary — the settings surface and the SP metadata
-  (`GET /auth/sso/saml/metadata`) exist so the app can be registered in
-  Entra; the ACS (`POST /auth/sso/saml/acs`) always refuses and
-  `saml_enabled` cannot be turned on, because no SAML response validation
-  exists yet. Follow-up: choose a SAML library, then lift the door guard
-  and implement the ACS.
+- SAML 2.0 sign-in (any IdP): SP-initiated HTTP-Redirect AuthnRequest
+  (`GET /auth/sso/saml/login`), SP metadata (`GET /auth/sso/saml/metadata`)
+  and the HTTP-POST ACS (`POST /auth/sso/saml/acs`). Full bilingual
+  settings, off by default: SP entity id, ACS URL override, IdP metadata
+  URL/XML import (entity id, SSO URL and signing certificate are filled
+  from the metadata), IdP SSO URL, IdP entity id, write-only IdP
+  certificate, NameID format, signed-assertion requirement (on by
+  default; an unsigned answer is always refused), clock skew,
+  email/display-name/groups attribute names, group mapping rows, SAML JIT
+  provisioning with its allowed-domain rule, and the sign-in button texts
+  (English/Arabic). The ACS validates the signature (exclusive
+  canonicalization, RSA-SHA256 against the configured certificate),
+  issuer, audience, destination/recipient, the conditions window, the
+  single-use AuthnRequest state bound to the browser cookie and assertion
+  replay; then the shared identity link / JIT provisioning, group mapping
+  (`sso_saml_groups_sync`) and proof-checked session. Every attempt is
+  audited (`sso_signin_success` / `sso_signin_failure`); a settings change
+  also notifies the System Admins through the central notifications
+  (`notify_admins`) and needs a reason, step-up and If-Match. Test
+  connection checks completeness, certificate validity and, when a
+  metadata URL is set, that it answers and still matches (https only,
+  public addresses only, no redirects).
 - SCIM 2.0 provisioning/deprovisioning: the external-integrations carrier
   (`/scim/v2/Users`, `/scim/v2/Groups`), off by default, bearer secret
   stored encrypted and never returned. Provisioned accounts land as
@@ -26,7 +42,7 @@ settings surface and the SP metadata exist; the ACS always refuses.
 ## Migration 9632
 
 - Tables `sso_identities`, `sso_auth_states`, `sso_signin_proofs`,
-  `sso_scim_group_links`, `sso_ldap_group_links`: closed by grants and by row-level security
+  `sso_scim_group_links`, `sso_ldap_group_links`, `sso_saml_group_links`, `sso_used_assertions`: closed by grants and by row-level security
   (9178 pattern), written and read only through the `sso_*` /
   `scim_group_*` SECURITY DEFINER doors.
 - Settings `security.sso` (the live settings; the 8109 preset below is
@@ -38,10 +54,10 @@ settings surface and the SP metadata exist; the ACS always refuses.
   PKCE, state/nonce), `SsoService`, `SsoSettingsController`
   (`settings/sso`) and `SsoAuthController` (`auth/sso`).
 - Web `Settings > Security > SSO` (`SsoSettings.tsx`): OIDC, redirect
-  URIs, SAML surface, SCIM status, test connection.
-- Tests: `apps/api/test/sso-settings.test.ts` (settings, SAML boundary,
+  URIs, SAML, SCIM status, test connection.
+- Tests: `apps/api/test/sso-settings.test.ts` (settings, SAML metadata import + enable + login redirect,
   SCIM Groups flow, LDAP off/incomplete refusals),
-  `apps/api/test/ldap-signin.test.ts` (BER encoding, escaping, fake-safe
+  `apps/api/test/saml-sso.test.ts` (valid signed assertion, unsigned/bad-signature/expired/wrong-audience refusals, group mapping, metadata parsing, AuthnRequest), `apps/api/test/ldap-signin.test.ts` (BER encoding, escaping, fake-safe
   refusals, search + bind and direct bind against a fake directory) and
   `apps/web/src/pages/settings/SsoSettings.test.tsx`.
 
@@ -62,7 +78,7 @@ revokes its live sessions (migration 8109).
 ## Activation checklist (admin, later)
 
 1. Register the app in Entra ID; record tenant id and client id.
-2. Configure OIDC (issuer from the template) in Settings > Security > SSO, with the client secret. SAML stays off until its follow-up lands.
+2. Configure OIDC (issuer from the template) in Settings > Security > SSO, with the client secret; for SAML, import the IdP metadata XML/URL there and register the SP metadata at the IdP.
 3. Enable SCIM in Settings > Integrations with a secret token; enter
    the SCIM endpoint and token in Entra provisioning.
 4. Set allowed domains, test with one account, then enable.

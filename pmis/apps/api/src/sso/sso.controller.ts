@@ -6,12 +6,12 @@ import { parseCookie } from '../auth/session.service';
 import { SessionService } from '../auth/session.service';
 import { etagHeader } from '../common/etag';
 import { APP_CONFIG, AppConfig } from '../config/config';
-import { SSO_STATE_COOKIE, SsoService, SsoSettingsDto } from './sso.service';
+import { SAML_STATE_COOKIE, SSO_STATE_COOKIE, SsoService, SsoSettingsDto } from './sso.service';
 
 /**
  * Contract `settings` (migration 9632): GET and PUT /settings/sso, the SSO settings, POST /settings/sso/test-connection,
  * and GET /settings/sso/public, the public read of only which carriers are on. Secrets are write-only and never
- * returned. The OIDC carrier is Microsoft Entra ID; SAML sign-in is not available yet (9632 boundary).
+ * returned. The OIDC carrier is Microsoft Entra ID; the SAML 2.0 carrier works against any IdP.
  */
 @Controller('settings/sso')
 export class SsoSettingsController {
@@ -47,7 +47,7 @@ export class SsoSettingsController {
 
 /**
  * The SSO sign-in flow: OIDC login start + callback (Entra ID, PKCE), the LDAP login (search + bind or direct bind),
- * the SAML metadata (public, for the Entra app registration) and the SAML ACS, which always refuses until SAML sign-in is built (9632 boundary).
+ * and SAML 2.0: login start (HTTP-Redirect AuthnRequest), SP metadata (public) and the ACS (HTTP-POST).
  */
 @Controller('auth/sso')
 export class SsoAuthController {
@@ -89,7 +89,20 @@ export class SsoAuthController {
     return r.body;
   }
 
-  /** GET /auth/sso/saml/metadata: the SP metadata Entra needs for the app registration. */
+  /** GET /auth/sso/saml/login: starts SAML sign-in (the AuthnRequest id lives in a 10-minute HttpOnly cookie). */
+  @Public()
+  @Get('saml/login')
+  async samlLogin(@Req() req: Request, @Query('redirect_after') redirectAfter: string | undefined, @Res() res: Response): Promise<void> {
+    const after = redirectAfter && (redirectAfter === '/' || /^\/[^/\s]/.test(redirectAfter)) ? redirectAfter : '/';
+    const { url, state } = await this.svc.samlLogin(req.ip ?? null, after);
+    res.cookie(SAML_STATE_COOKIE, state, {
+      httpOnly: true, secure: this.config.cookieSecure,
+      sameSite: this.config.cookieSecure ? 'none' : 'lax', path: '/api', maxAge: 600_000,
+    });
+    res.redirect(url);
+  }
+
+  /** GET /auth/sso/saml/metadata: the SP metadata the IdP needs for the app registration. */
   @Public()
   @Get('saml/metadata')
   @Header('Content-Type', 'application/xml')
@@ -98,10 +111,14 @@ export class SsoAuthController {
     return this.svc.samlMetadata(req.ip ?? null);
   }
 
-  /** POST /auth/sso/saml/acs: SAML sign-in is not available yet (9632 boundary). */
+  /** POST /auth/sso/saml/acs: the IdP answer (form post); signs the user in and returns them to the app. */
   @Public()
   @Post('saml/acs')
-  async samlAcs(@Req() req: Request): Promise<void> {
-    await this.svc.samlAcs(req.ip ?? null);
+  async samlAcs(@Req() req: Request, @Body() body: Record<string, unknown>, @Res() res: Response): Promise<void> {
+    const r = await this.svc.samlAcs(req.ip ?? null, req.header('user-agent'), req.id ?? '',
+      { SAMLResponse: body?.SAMLResponse, RelayState: body?.RelayState }, parseCookie(req.headers.cookie, SAML_STATE_COOKIE));
+    res.clearCookie(SAML_STATE_COOKIE, { httpOnly: true, secure: this.config.cookieSecure, sameSite: this.config.cookieSecure ? 'none' : 'lax', path: '/api' });
+    if (r.token) this.sessions.setCookie(res, r.token);
+    res.redirect(r.redirect);
   }
 }
