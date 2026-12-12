@@ -557,7 +557,7 @@ describe('Q146: a GECOL record is approved only with its party, an active contra
     return { id: res.body.id as string, approve: await post(g.approve.api, 'gecol', res.body.id, 'approve', sub.body.version) };
   }
 
-  it('refuses the approval without a party, and with a party that has no contract for GECOL; accepts with one, found by its unique name', async () => {
+  it('refuses the approval without a party, and with a party that has no contract for GECOL; accepts with one chosen by id; a typed GECOL contractor is refused (derived, 1090)', async () => {
     const a = await toApproval(GECOL);
     expect(a.approve.status).toBe(422);
     expect(a.approve.body.errors[0]).toMatchObject({ path: '/external_party_id', code: 'gecol_party_required' });
@@ -566,7 +566,10 @@ describe('Q146: a GECOL record is approved only with its party, an active contra
     expect((await toApproval(GECOL, { external_party_id: cwOnly })).approve.body.errors[0]).toMatchObject({ code: 'no_active_contract' });
     const name = `GECOL Unit ${Date.now()}`;
     const gp = await partyWithContract(db, { name, type: 'gecol', scopes: ['GECOL'] });
-    const ok = await toApproval({ ...GECOL, contractor: name });
+    const typed = await g.entry.api.call('post', recPath('gecol'), { site_id: (await newSite()).id, data: { ...GECOL, contractor: name } });
+    expect(typed.status).toBe(422);   // the GECOL contractor is derived from the order (migration 1090): a typed value is refused
+    expect(typed.body.errors).toEqual(expect.arrayContaining([expect.objectContaining({ path: '/data/contractor', code: 'field_read_only' })]));
+    const ok = await toApproval(GECOL, { external_party_id: gp });
     expect(ok.approve.status).toBe(200);
     expect(ok.approve.body.state).toBe('approved');
     expect((await q<{ p: string }>(db, 'SELECT external_party_id AS p FROM register_records WHERE id = $1', [ok.id]))[0]!.p).toBe(gp);   // linked by id from now on
