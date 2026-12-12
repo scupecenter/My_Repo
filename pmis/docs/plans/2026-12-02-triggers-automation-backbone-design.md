@@ -20,7 +20,7 @@ There is a read-only inventory script (`scripts/trigger-inventory.mjs`) and `job
 | Procurement with field work to mobilization | Procurement approved at L2 (scope with field work) | one DRAFT booking (if vehicle required) and one DRAFT advance per member, notice to the entry holders; MOB-1, MOB-2, MOB-5 dates from ready_date | 075 `fa_new_draft`, hard-coded |
 | Field-trip request | request letter approved | draft booking and draft advance in one transaction | 824 |
 | Booking or advance approved | approval | vehicle reservation (overlap refused), advance state, field-trip notices | `z_fa_after` |
-| Procurement HLC approved | approval | HLC entry holders told; HLC row derives pr_no and approval date from the order | 173, folded in 1369 |
+| Procurement optical_fiber approved | approval | optical_fiber entry holders told; optical_fiber row derives pr_no and approval date from the order | 173, folded in 1369 |
 | Record submitted or task opened | insert in entry or state to open | the document slots of that record or task (mandatory flag per document type) | `doc_record_opened` (046), `doc_task_opened` (037) |
 | Task approved | approval | next tasks open through predecessors and gates; milestones recalculate | calc and `z_site_ms_*`, gates |
 | Approved change control, issue, risk, readiness, acquisition, RF design, as-built | final approval | typed feed rows; closes A3, D17, Z1 task sources | `zz_p4a_feed` (061) |
@@ -35,7 +35,7 @@ Plan, assignment, vehicle, handover: Procurement (assignment) to booking (vehicl
 4. A notice never carries an action: link triggers and alert rules only tell; the person must start the work.
 5. No event from a daily plan row, an assignment, a handover step or a document approval.
 6. No absence, capacity or slot-expiry event.
-7. No inbound event (GECOL, HLC, ERP, email).
+7. No inbound event (grid_power, optical_fiber, ERP, email).
 8. Rules cannot read through a link (no lookup column).
 9. No static view of a chain: nobody can see "if A is approved, then B opens, then C" before enabling a rule.
 10. No settings-reference check: a rule naming a hidden field fails silently.
