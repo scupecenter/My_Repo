@@ -33,6 +33,7 @@ export interface ReportRun {
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
+  warnings?: string[];
 }
 
 const BUILT_IN: Col[] = [
