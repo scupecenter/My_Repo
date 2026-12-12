@@ -5,7 +5,7 @@ import { startApp, superDb } from './helpers';
 import { ScheduledReportsService } from '../src/pmo-reports/scheduled-reports.service';
 import { makeSite, plainAdmin } from './wf-helpers';
 
-/** Contract 0.15.9649 (migration 9649): the PMO metrics dictionary, the portfolio aggregation, the OData v4 datasets and the scheduled reports. */
+/** Contract 0.15.9649 (migration 9649): the PMO metrics dictionary, the portfolio aggregation, the PMO BI datasets (served by the one OData door of the BI carrier) and the scheduled reports. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -202,8 +202,8 @@ describe('scheduled PMO reports', () => {
   });
 });
 
-describe('PMO OData datasets', () => {
-  it('lists the three datasets, serves the service document and $metadata, pages one set and refuses what it does not support', async () => {
+describe('PMO BI datasets (one OData door)', () => {
+  it('lists the three PMO datasets through the BI feed; the OData endpoint itself is the single BI-carrier implementation, not a second controller here', async () => {
     const a = await plainAdmin(app, db);
     await db.query(`UPDATE settings SET value = $1::jsonb WHERE key = 'integrations.bi_feed'`,
       [JSON.stringify({ enabled: true, row_cap: 1000, owner_ids: [a.user.id] })]);
@@ -213,20 +213,8 @@ describe('PMO OData datasets', () => {
     expect(keys).toContain('pmo_metrics');
     expect(keys).toContain('pmo_portfolio');
     expect(keys).toContain('pmo_report_runs');
-    const doc = await a.api.call('get', '/bi/odata');
-    expect(doc.status).toBe(200);
-    expect((doc.body.value as { name: string }[]).map((v) => v.name)).toContain('pmo_metrics');
-    const meta = await a.api.call('get', '/bi/odata/$metadata');
-    expect(meta.status).toBe(200);
-    expect(meta.headers['content-type']).toMatch(/application\/xml/);
-    expect(meta.text).toContain('<EntitySet Name="pmo_metrics"');
-    const page = await a.api.call('get', '/bi/odata/pmo_metrics?$top=2&$select=key,value&$count=true');
-    expect(page.status).toBe(200);
-    expect(page.body['@odata.count']).toBe(8);
-    expect((page.body.value as unknown[])).toHaveLength(2);
-    expect(Object.keys((page.body.value as Record<string, unknown>[])[0] ?? {}).sort()).toEqual(['key', 'value']);
-    expect((await a.api.call('get', '/bi/odata/pmo_metrics?$expand=x')).status).toBe(400);
-    expect((await a.api.call('get', '/bi/odata/no_such')).status).toBe(404);
+    const rows = await a.api.call('get', '/bi/datasets/pmo_metrics?page=1&page_size=2');
+    expect(rows.status).toBe(200);
     await db.query(`UPDATE settings SET value = '{"enabled": false, "row_cap": 1000, "owner_ids": []}'::jsonb WHERE key = 'integrations.bi_feed'`);
   });
 });

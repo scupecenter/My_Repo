@@ -6,7 +6,6 @@ import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { BI_DATASET_SOURCE, type BiColumn, type BiDatasetInfo, type BiDatasetSource } from './bi-dataset-source';
-import { ODataError, applyQuery, metadataXml, parseQuery, serviceDocument } from './odata';
 
 const rowsQuery = z.object({
   page: z.coerce.number().int().min(1).max(100000).default(1),
@@ -38,52 +37,6 @@ export class BiFeedService {
   /** The token id (null for a call that has none) goes into the audit row so a read can be traced to the token, and so to the report, that made it. */
   private async audit(auth: AuthContext, dataset: string, rows: number, page: number): Promise<void> {
     await this.db.tx.$executeRaw(Prisma.sql`SELECT bi_feed_audit_read(${dataset}::text, ${rows}::integer, ${page}::integer, ${auth.apiToken?.id ?? null}::uuid)`);
-  }
-
-  /** The OData service document: one entity set per dataset the caller may read, over the same gate as the JSON feed. */
-  async odataDocument(auth: AuthContext) {
-    await this.gate();
-    const datasets = await this.source.list(auth);
-    await this.audit(auth, 'odata', datasets.length, 1);
-    return serviceDocument('/api/v1/bi/odata', datasets.map((d) => d.key));
-  }
-
-  /** The OData $metadata document (CSDL XML): one entity set per dataset, with the columns of each. */
-  async odataMetadata(auth: AuthContext): Promise<string> {
-    await this.gate();
-    const datasets = await this.source.list(auth);
-    const sets: { key: string; columns: BiColumn[] }[] = [];
-    for (const d of datasets) sets.push({ key: d.key, columns: (await this.source.describe?.(auth, d.key)) ?? [] });
-    await this.audit(auth, 'odata', sets.length, 1);
-    return metadataXml(sets);
-  }
-
-  /**
-   * One OData entity set: the dataset read under the caller's own rights and regions, then $filter, $orderby, $skip, $top,
-   * $select and $count applied to it. An unknown dataset, or one the allowlist does not serve, answers 404; an option the
-   * helpers do not support answers 400 with the option named. A next page is linked with @odata.nextLink.
-   */
-  async odataRows(auth: AuthContext, key: string, rawQuery: unknown) {
-    const cap = await this.gate();
-    const allowed = this.source.allowed ? await this.source.allowed(auth, key) : true;
-    if (!allowed) throw problems.notFound('Dataset');
-    const q0 = parse(z.object({ region_id: z.coerce.number().int().min(1).max(99).optional(), from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(), to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional() }).passthrough(), rawQuery ?? {});
-    const run = await this.source.read(auth, key, { ...(q0.region_id !== undefined ? { region_id: q0.region_id } : {}), ...(q0.from ? { from: q0.from } : {}), ...(q0.to ? { to: q0.to } : {}) });
-    if (!run) throw problems.notFound('Dataset');
-    let q;
-    try { q = parseQuery((rawQuery ?? {}) as Record<string, unknown>, run.columns, cap); } catch (e) {
-      if (e instanceof ODataError) throw problems.badRequest(e.message);
-      throw e;
-    }
-    const withIds = run.rows.map((r, i) => ({ row_id: i, ...r }));
-    const out = applyQuery(withIds, q);
-    await this.audit(auth, key, out.rows.length, 1);
-    return {
-      '@odata.context': `/api/v1/bi/odata/$metadata#${key}`,
-      ...(q.count ? { '@odata.count': out.total } : {}),
-      value: out.rows,
-      ...(out.more ? { '@odata.nextLink': `/api/v1/bi/odata/${key}?$skip=${q.skip + out.rows.length}${q.top !== undefined ? `&$top=${q.top}` : ''}` } : {}),
-    };
   }
 
   async datasets(auth: AuthContext): Promise<{ datasets: BiDatasetInfo[]; row_cap: number }> {
