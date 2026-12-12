@@ -58,7 +58,8 @@ CREATE INDEX IF NOT EXISTS integration_runs_link ON integration_runs (link_id, c
 CREATE INDEX IF NOT EXISTS integration_runs_due ON integration_runs (status) WHERE status = 'queued';
 ALTER TABLE integration_runs ENABLE ROW LEVEL SECURITY;   -- no policy: only the doors below
 
-GRANT SELECT, INSERT, UPDATE ON integration_value_maps, integration_conflicts, integration_runs TO pmis_definer;
+GRANT SELECT, INSERT, UPDATE, DELETE ON integration_value_maps TO pmis_definer;  -- the whole-set save replaces the link's rows
+GRANT SELECT, INSERT, UPDATE ON integration_conflicts, integration_runs TO pmis_definer;
 GRANT SELECT, UPDATE ON integration_value_maps, integration_conflicts, integration_runs TO pmis_reset_owner;
 REVOKE ALL ON integration_value_maps, integration_conflicts, integration_runs FROM PUBLIC;
 DO $$ BEGIN
@@ -98,8 +99,8 @@ BEGIN
   before := coalesce((SELECT jsonb_agg(to_jsonb(m)) FROM public.integration_value_maps m WHERE m.link_id = p_link), '[]');
   DELETE FROM public.integration_value_maps WHERE link_id = p_link;
   INSERT INTO public.integration_value_maps (link_id, field_code, map_kind, from_value, to_value, precision, sort)
-  SELECT p_link, r ->> 'field_code', coalesce(r ->> 'map_kind', 'value'), r ->> 'from_value', r ->> 'to_value',
-         (r ->> 'precision')::int, ord - 1
+  SELECT p_link, x.r ->> 'field_code', coalesce(x.r ->> 'map_kind', 'value'), x.r ->> 'from_value', x.r ->> 'to_value',
+         (x.r ->> 'precision')::int, x.ord - 1
   FROM jsonb_array_elements(p_rows) WITH ORDINALITY AS x(r, ord);
   UPDATE public.integration_links SET row_version = row_version + 1, updated_at = now() WHERE id = p_link;
   PERFORM public.log_audit_write('integration_value_maps_update', 'integration_link', p_link::text, before,
