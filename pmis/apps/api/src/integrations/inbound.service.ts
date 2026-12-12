@@ -269,8 +269,8 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
   }
 
   /**
-   * POST /inbound/:code/files (migration 4086). One file as raw bytes (at most 8 MB, application/octet-stream). Headers: X-GSDN-Key, X-GSDN-Timestamp, X-GSDN-Nonce,
-   * X-GSDN-Signature = sha256= + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex of the bytes>`, X-Inbound-Request (the nonce of an accepted push of
+   * POST /inbound/:code/files (migration 4086). One file as raw bytes (at most 8 MB, application/octet-stream). Headers: X-Sham-Key, X-Sham-Timestamp, X-Sham-Nonce,
+   * X-Sham-Signature = sha256= + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex of the bytes>`, X-Inbound-Request (the nonce of an accepted push of
    * this source, at most a day old), X-Inbound-Filename, X-Inbound-Sha256 (must equal the hash of the bytes). The file is only HELD; a person attaches or discards it.
    */
   async receiveFile(code: string, ip: string | null, headers: Record<string, string | string[] | undefined>, bytes: Buffer | undefined): Promise<InboundResult> {
