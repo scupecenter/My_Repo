@@ -6,6 +6,8 @@
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'client-setup/import': { en: 'Client Setup migration/import: bringing the starting data of a new client (sites, users, companies, document types) from the old system with mapping, preview, report and undo. Off by default.', ar: 'الترحيل والاستيراد في إعداد العميل: نقل بيانات بدء العميل الجديد (المواقع والمستخدمون والشركات وأنواع المستندات) من النظام القديم مع المطابقة والمعاينة والتقرير والتراجع. معطّل افتراضيًا.' },
+  'client-setup/checklist': { en: 'Client Setup commercial checklist: the sale-to-operation steps for a new client, with status, owner, due date, evidence and live verification. Off by default.', ar: 'قائمة التحقق التجارية في إعداد العميل: خطوات العميل الجديد من البيع إلى التشغيل، بالحالة والمسؤول وتاريخ الاستحقاق والدليل والتحقق الحي. معطّلة افتراضيًا.' },
   'mail/mailbox': { en: 'The personal company mailbox on the Mail screen: its address, provider and sync state.', ar: 'البريد الشخصي للموظف في شاشة البريد: العنوان والمزود وحالة المزامنة.', to: '/mail' },
   'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
   'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },

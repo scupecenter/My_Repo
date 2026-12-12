@@ -374,6 +374,8 @@ import { StaffRegistryController } from './staff-registry/staff-registry.control
 import { StaffRegistryService } from './staff-registry/staff-registry.service';
 import { DuplicateRowsSettingsController } from './settings/duplicate-rows-settings.controller';
 import { DuplicateRowsSettingsService } from './settings/duplicate-rows-settings.service';
+import { ClientSetupOnboardingController } from './settings/client-setup-onboarding.controller'; // 0.15.10870 (own line)
+import { ClientSetupOnboardingService } from './settings/client-setup-onboarding.service'; // 0.15.10870 (own line)
 import { EntityLocksController } from './entity-locks/entity-locks.controller';
 import { EntityLocksService } from './entity-locks/entity-locks.service';
 
@@ -449,6 +451,7 @@ GuestAccessController,
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
       DuplicateRowsSettingsController,
+      ClientSetupOnboardingController, // 0.15.10870 (own line)
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
       MailController, HealthController,
       ListCataloguesController,
@@ -534,6 +537,7 @@ GuestAccessService,
       MeetingCarryService, // 0.15.6021 (own line)
       PasskeyService, // S4
       DuplicateRowsSettingsService,
+      ClientSetupOnboardingService, // 0.15.10870 (own line)
       TemplateNoticeSettingsService,
       ScenarioService, // P1 (0052)
       ListCataloguesService,

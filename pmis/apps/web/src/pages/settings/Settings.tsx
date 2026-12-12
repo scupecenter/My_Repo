@@ -132,6 +132,8 @@ import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
+import { ClientSetupMigrationImport } from './ClientSetupMigrationImport';
+import { ClientSetupChecklist } from './ClientSetupChecklist';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -139,6 +141,8 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 
 /** The tabs of Administration > Settings (F19, and the dashboard tab of F20). Tabs with sections show a sub-navigation inside the tab. */
 export const SETTINGS_TABS: readonly SettingsTab[] = [
+  // Client Setup comes first, so setting up a new client is easy to find; the branding and trial sections join this same tab
+  { key: 'client-setup', sections: [{ key: 'import', adminOnly: true }, { key: 'checklist', adminOnly: true }] },
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
   { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }] },
@@ -332,6 +336,11 @@ export function SettingsRoutes() {
         <Route index element={<Navigate to="sla" replace />} />
         <Route path="all" element={<SettingsIndex />} />
         <Route path="access" element={<AccessHub />} />
+        <Route path="client-setup" element={<TabFrame tab="client-setup" />}>
+          <Route index element={<Navigate to="import" replace />} />
+          <Route path="import" element={<ClientSetupMigrationImport />} />
+          <Route path="checklist" element={<ClientSetupChecklist />} />
+        </Route>
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />

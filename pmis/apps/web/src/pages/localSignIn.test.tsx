@@ -500,6 +500,21 @@ describe('hybrid mode list', () => {
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
       'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
       'PUT /settings/bi-feed',
+      'GET /settings/client-setup/migration-import',
+      'PUT /settings/client-setup/migration-import',
+      'GET /settings/client-setup/migration-import/entities',
+      'POST /settings/client-setup/migration-import/runs',
+      'GET /settings/client-setup/migration-import/runs',
+      'GET /settings/client-setup/migration-import/runs/:id',
+      'POST /settings/client-setup/migration-import/runs/:id/apply',
+      'POST /settings/client-setup/migration-import/runs/:id/undo',
+      'GET /settings/client-setup/migration-import/runs/:id/report.csv',
+      'GET /settings/client-setup/commercial-checklist',
+      'PUT /settings/client-setup/commercial-checklist',
+      'GET /settings/client-setup/commercial-checklist/items',
+      'POST /settings/client-setup/commercial-checklist/items',
+      'PATCH /settings/client-setup/commercial-checklist/items/:id',
+      'POST /settings/client-setup/commercial-checklist/reset',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
