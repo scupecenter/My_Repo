@@ -143,6 +143,31 @@ export class PmoRiskController {
     const b = parse(snapshotBody, raw);
     return this.service.captureSnapshot(auth, b);
   }
+
+  // --- Risk appetite and reserve (9924) ---
+  @Get("appetite/settings")
+  async appetiteSettings() { return this.service.appetiteSettings(); }
+
+  @Put("appetite/settings")
+  async saveAppetiteSettings(@Auth() auth: AuthContext, @Body() raw: unknown) {
+    const b = parse(z.object({ settings: z.record(z.string(), z.unknown()),
+      reason: z.string().trim().min(3).max(1000), version: z.number().int().optional() }).strict(), raw);
+    return this.service.saveAppetiteSettings(auth, b);
+  }
+
+  @Get("appetite")
+  async appetite() { return this.service.appetite(); }
+
+  @Post("appetite/:kind")
+  async saveAppetite(@Auth() auth: AuthContext, @Param("kind") kind: string, @Body() raw: unknown) {
+    const b = parse(z.object({ record: z.record(z.string(), z.unknown()),
+      reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    return this.service.saveAppetite(auth, kind, b);
+  }
+
+  @Get("appetite/check")
+  async appetiteCheck(@Query() q: Record<string, unknown>) { return this.service.appetiteCheck(q); }
+
 }
 
 /** The response update lives at /pmo/risk-responses, not under /pmo/risks: a method path is relative to its controller prefix, so a second

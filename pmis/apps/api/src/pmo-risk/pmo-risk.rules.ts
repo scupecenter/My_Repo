@@ -161,3 +161,29 @@ export function clampTopRisks(n: number): number {
   if (!Number.isFinite(n)) return PMO_RISK_SETTINGS_DEFAULTS.top_risks;
   return Math.min(25, Math.max(1, Math.trunc(n)));
 }
+
+// --- Risk appetite and reserve (9924) ---
+export const APPETITE_LEVELS = ['averse', 'minimal', 'cautious', 'moderate', 'open', 'hungry'] as const;
+export type AppetiteLevel = (typeof APPETITE_LEVELS)[number];
+
+export interface EmvRisk { probability_pct: number; impact_amount: number }
+export function expectedMonetaryValue(risks: EmvRisk[]): number {
+  const v = risks.reduce((s, r) => s + (r.probability_pct / 100) * r.impact_amount, 0);
+  return Math.round(v * 100) / 100;
+}
+
+export function appetiteCheck(input: {
+  exposure: number; maxExposure: number | null;
+  criticalRisks: number; maxCriticalRisks: number | null;
+  reserveRemaining: number; risks: EmvRisk[];
+}) {
+  const emv = expectedMonetaryValue(input.risks);
+  return {
+    within_appetite:
+      (input.maxExposure === null || input.exposure <= input.maxExposure) &&
+      (input.maxCriticalRisks === null || input.criticalRisks <= input.maxCriticalRisks),
+    expected_monetary_value: emv,
+    reserve_adequate: input.reserveRemaining >= emv,
+    reserve_shortfall: Math.max(Math.round((emv - input.reserveRemaining) * 100) / 100, 0),
+  };
+}

@@ -160,4 +160,39 @@ export class PmoRiskService {
     `;
     return effectivePmoRiskSettings(row!.result);
   }
+
+  // --- Risk appetite and reserve (9924) ---
+  async appetiteSettings() {
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_appetite_settings_state() AS result`;
+    return row!.result;
+  }
+  async saveAppetiteSettings(auth: AuthContext, body: { settings: Record<string, unknown>; reason: string; version?: number }) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    void auth;
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.admin_set_pmo_risk_appetite_settings(${JSON.stringify(body.settings)}::jsonb, ${body.reason}, ${body.version ?? null}) AS result`;
+    return row!.result;
+  }
+  async appetite() {
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_appetite_json() AS result`;
+    return row!.result;
+  }
+  async saveAppetite(auth: AuthContext, kind: string, body: { record: Record<string, unknown>; reason: string }) {
+    await this.access.requireAdmin("admin.settings", "edit");
+    void auth;
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_appetite_save(${kind}, ${JSON.stringify(body.record)}::jsonb, ${body.reason}) AS result`;
+    return row!.result;
+  }
+  async appetiteCheck(q: Record<string, unknown>) {
+    const [row] = await this.db.tx.$queryRaw<{ result: unknown }[]>`
+      SELECT public.pmo_risk_appetite_check(${String(q.scope_kind ?? 'project')}, ${String(q.scope_ref ?? '')},
+        ${q.exposure_amount === undefined ? null : Number(q.exposure_amount)},
+        ${q.critical_risks === undefined ? null : Number(q.critical_risks)},
+        ${JSON.stringify(typeof q.risks === 'string' ? JSON.parse(q.risks) : [])}::jsonb) AS result`;
+    return row!.result;
+  }
+
 }
