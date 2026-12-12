@@ -687,6 +687,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/media/exports'],
   ['get', '/media/exports/:id'],
   ['get', '/media/exports/:id/download'],
+  // Contract 0.15.4266: image/PDF proofing pins (FT-13; apps/api: media; migration 4266).
+  ['get', '/media/annotations'],
+  ['get', '/media/annotations/:id'],
+  ['post', '/media/annotations'],
+  ['post', '/media/annotations/:id/decide'],
+  ['post', '/media/annotations/:id/resolve'],
+  ['post', '/media/annotations/:id/link-task'],
   // Contract 0.15.190 (migration 0290; apps/api: settings): the admin lock keys (Settings, Security, Lock keys).
   ['get', '/settings/dashboard-target-policy'],
   ['put', '/settings/dashboard-target-policy'],
@@ -939,6 +946,11 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/integrations/outbound/destinations/:id'],
   ['post', '/settings/integrations/outbound/destinations/:id/archive'],
   ['get', '/settings/integrations/outbound/deliveries'],
+  ['get', '/settings/integrations/github/repos'],
+  ['post', '/settings/integrations/github/repos'],
+  ['delete', '/settings/integrations/github/repos/:id'],
+  ['get', '/integrations/github/links'],
+  ['post', '/integrations/github/webhook'],
   ['get', '/settings/integrations/inbound'],
   ['put', '/settings/integrations/inbound/sources/:id'],
   ['post', '/settings/integrations/inbound/sources'],
@@ -1254,6 +1266,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/bi/odata'],
   ['get', '/bi/odata/:x'],
   ['get', '/bi/odata/:x/$count'],
+  ['get', '/settings/due-date-escalation'],
+  ['put', '/settings/due-date-escalation'],
 ] as const;
 
 /** `GET /users/deleted` and `GET /users/picker` are other operations that the `:id` pattern would swallow; they stay mocked. */

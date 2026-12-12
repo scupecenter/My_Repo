@@ -494,8 +494,8 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     const aud = await q<{ action: string; after: { via?: string; batch_id?: string } }>(db, `SELECT action, after FROM audit_log WHERE entity_type = 'register_record' AND entity_id = $1 ORDER BY id`, [upd.id]);
     expect(aud.map((a) => a.action)).toEqual(['register_record_new_version', 'register_record_update', 'register_record_submit']);
     expect(aud.every((a) => a.after.via === 'batch' && a.after.batch_id === id)).toBe(true);
-    // the typed (approved) table keeps the approved value until the approval
-    expect((await q<{ remark: string }>(db, `SELECT remark FROM gecol_records WHERE id = $1`, [base.entity_id]))[0]!.remark).toBe('old');
+    // the approved version keeps the approved value until the approval
+    expect((await q<{ remark: string }>(db, `SELECT data ->> 'remark' AS remark FROM register_records WHERE register_key = 'gecol' AND state = 'approved' AND is_current AND entity_id = $1`, [base.entity_id]))[0]!.remark).toBe('old');
     // the record history of the API shows the batch row
     const hist = await t.entry.api.call('get', recPath('gecol', upd.id, '/history'));
     expect(hist.body.items.map((s: { batch_row_id: string | null }) => s.batch_row_id).filter(Boolean)).toHaveLength(3);
@@ -517,7 +517,7 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(one.body).toMatchObject({ status: 'partially_approved', version: 3 });
     expect(one.body.counts).toMatchObject({ approved: 1, pending: 2 });
     expect(one.body.outcome).toMatchObject({ decided: 1, approved: 1, rejected: 0 });
-    expect((await q<{ remark: string; record_version: number }>(db, `SELECT remark, record_version FROM gecol_records WHERE id = $1`, [base.entity_id]))[0]).toMatchObject({ remark: 'changed by file', record_version: 2 });
+    expect((await q<{ remark: string; record_version: number }>(db, `SELECT data ->> 'remark' AS remark, version_no AS record_version FROM register_records WHERE register_key = 'gecol' AND state = 'approved' AND is_current AND entity_id = $1`, [base.entity_id]))[0]).toMatchObject({ remark: 'changed by file', record_version: 2 });
     const after = await q<{ state: string; is_current: boolean; approved_by: string }>(db, `SELECT state, is_current, approved_by FROM register_records WHERE id = $1`, [upd.id]);
     expect(after[0]).toMatchObject({ state: 'approved', is_current: true, approved_by: t.approve.user.id });
     expect((await rowsOf(t.entry.api, id, '?decision=approved')).map((r) => r.id)).toEqual([updRow.id]);
@@ -538,8 +538,8 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(all.status).toBe(200);
     expect(all.body).toMatchObject({ status: 'approved' });
     expect(all.body.counts).toMatchObject({ approved: 2, rejected: 1, pending: 0 });
-    expect((await q<{ pr_no: string }>(db, `SELECT pr_no FROM gecol_records WHERE site_id = $1`, [s2.id]))[0]!.pr_no).toBe('GP-2');
-    expect((await q(db, `SELECT 1 FROM gecol_records WHERE site_id = $1`, [s3.id])).length).toBe(0);          // the returned row is not in force
+    expect((await q<{ pr_no: string }>(db, `SELECT data ->> 'pr_no' AS pr_no FROM register_records WHERE register_key = 'gecol' AND state = 'approved' AND is_current AND site_id = $1`, [s2.id]))[0]!.pr_no).toBe('GP-2');
+    expect((await q(db, `SELECT 1 FROM register_records WHERE register_key = 'gecol' AND state = 'approved' AND is_current AND site_id = $1`, [s3.id])).length).toBe(0);          // the returned row is not in force
     // decisions on a finished batch
     expect((await t.approve.api.call('post', `/import-batches/${id}/decisions`, { action: 'approve', scope: 'all' }, { 'If-Match': `"${all.body.version}"` })).status).toBe(409);
     // the audit of the decision
@@ -587,8 +587,8 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(all.body.outcome.held).toEqual([expect.objectContaining({ row_id: held.id, key: s1.code, reason: 'open_version' })]);
     expect(all.body.status).toBe('partially_approved');                          // the held row keeps the batch open
     expect(all.body.counts).toMatchObject({ approved: 1, held: 1, pending: 0 });
-    expect((await q<{ remark: string }>(db, `SELECT remark FROM gecol_records WHERE site_id = $1`, [s1.id]))[0]!.remark).toBe('v1');   // untouched
-    expect((await q<{ remark: string }>(db, `SELECT remark FROM gecol_records WHERE site_id = $1`, [s2.id]))[0]!.remark).toBe('second');
+    expect((await q<{ remark: string }>(db, `SELECT data ->> 'remark' AS remark FROM register_records WHERE register_key = 'gecol' AND state = 'approved' AND is_current AND site_id = $1`, [s1.id]))[0]!.remark).toBe('v1');   // untouched
+    expect((await q<{ remark: string }>(db, `SELECT data ->> 'remark' AS remark FROM register_records WHERE register_key = 'gecol' AND state = 'approved' AND is_current AND site_id = $1`, [s2.id]))[0]!.remark).toBe('second');
 
     // a held row is returned only by the uploader or an L2 holder: a stranger with the module rights is refused and nothing changes
     const stranger = await actor(app, db, { level: 'approve', regions: [R], modules: null, grants: G('gecol', 'view', 'approve') });
@@ -605,7 +605,7 @@ describe('batch: into the normal flow, row by row and all at once', () => {
     expect(again.body.outcome).toMatchObject({ submitted: 1, held: [] });
     const fin = await t.approve.api.call('post', `/import-batches/${id}/decisions`, { action: 'approve', scope: 'all' }, { 'If-Match': `"${again.body.version}"` });
     expect(fin.body.status).toBe('approved');
-    expect((await q<{ remark: string }>(db, `SELECT remark FROM gecol_records WHERE site_id = $1`, [s1.id]))[0]!.remark).toBe('from file');
+    expect((await q<{ remark: string }>(db, `SELECT data ->> 'remark' AS remark FROM register_records WHERE register_key = 'gecol' AND state = 'approved' AND is_current AND site_id = $1`, [s1.id]))[0]!.remark).toBe('from file');
   });
 
   it('returns every open row with one note, discards an unsent batch, and refuses to discard a sent one', async () => {
