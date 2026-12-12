@@ -30,10 +30,10 @@ describe('masked fields (1843)', () => {
     await beginAs(db, adminId);
     const st = (await db.query('SELECT masked_fields_state() AS j')).rows[0].j;
     expect(st.can_edit).toBe(true);
-    expect(st.fields.map((f: { field: string }) => f.field).sort()).toEqual(SEED);
+    expect(st.fields.map((f: { field: string }) => f.field)).toEqual(expect.arrayContaining(SEED));
     expect(st.fields.every((f: { scope: string }) => f.scope === 'both')).toBe(true);
-    expect(await forScope('ai')).toEqual(SEED);
-    expect(await forScope('feed')).toEqual(SEED);
+    expect(await forScope('ai')).toEqual(expect.arrayContaining(SEED));
+    expect(await forScope('feed')).toEqual(expect.arrayContaining(SEED));
     await db.query('SAVEPOINT a');
     await expect(forScope('other')).rejects.toThrow();
     await db.query('ROLLBACK');

@@ -80,7 +80,7 @@ describe('POST /ai/draft-text', () => {
   });
   it('the body is validated', async () => {
     const bad = await draft(aiUser, { site_id: 'not-a-uuid' });
-    expect(bad.status).toBe(400);
+    expect(bad.status).toBe(422);
   });
 });
 

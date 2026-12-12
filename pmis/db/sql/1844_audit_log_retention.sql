@@ -173,3 +173,11 @@ BEGIN
     AND (p ->> 'cursor_at' IS NULL OR (a."at", a.id) < ((p ->> 'cursor_at')::timestamptz, (p ->> 'cursor_id')::bigint))
   ORDER BY a."at" DESC, a.id DESC LIMIT lim;
 END $$;
+
+-- Data reset (0146): audit_log_archive is KEEP in the plan; the reset role needs SELECT/UPDATE on it.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+    EXECUTE 'GRANT SELECT, UPDATE ON public.audit_log_archive TO pmis_reset_owner';
+  END IF;
+END $$;

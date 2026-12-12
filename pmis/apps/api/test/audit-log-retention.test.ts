@@ -3,6 +3,7 @@ import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, loggedIn, makeUser, startApp, superDb } from './helpers';
 import { LogsService } from '../src/logs/logs.service';
+import { JobRunsService } from '../src/logs/job-runs.service';
 import { plainAdmin } from './wf-helpers';
 
 /**
@@ -48,10 +49,14 @@ describe('migration 1844: audit_log retention', () => {
   });
 
   it('the purge archives the expired prefix, deletes it and the chain verifies past it; the reader doors the archive', async () => {
+    // The purge takes the expired chain prefix only: rows already in the log are younger, so mark that prefix as
+    // already purged (as a log that has run past its retention would be) before the expired row is sealed.
+    await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'audit'`);
     const oldId = await oldRow(400, 'retention_old');
     const newId = await oldRow(10, 'retention_new');
 
-    const n = Number((await db.query('SELECT log_purge_audit_log() AS n')).rows[0].n);
+    // The purge runs only as the signed log_purge job (migration 1844 door); the direct SQL call is refused.
+    const n = await app.get(JobRunsService).purge();
     expect(n).toBeGreaterThanOrEqual(1);
     expect((await db.query('SELECT 1 FROM audit_log WHERE id = $1', [oldId])).rowCount).toBe(0);
     expect((await db.query('SELECT 1 FROM audit_log_archive WHERE id = $1', [oldId])).rowCount).toBe(1);
@@ -76,8 +81,9 @@ describe('migration 1844: audit_log retention', () => {
   });
 
   it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 1845)', async () => {
+    await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'audit'`);
     await oldRow(390, 'retention_export_old');
-    await db.query('SELECT log_purge_audit_log() AS n');
+    await app.get(JobRunsService).purge();
 
     const adm = await plainAdmin(app, db);
     const start = await adm.api.call('post', '/audit-log/archive/exports', {}, { 'Idempotency-Key': `k-${Date.now()}` });
