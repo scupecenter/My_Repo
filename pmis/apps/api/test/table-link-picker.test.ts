@@ -17,9 +17,9 @@ describe('table link picker (migration 1088)', () => {
     expect(items.find((x) => x.field === 'site_owner_contact_id')).toMatchObject({ target_source: 'company_contact', target_register: 'contractors' });
   });
 
-  it('declares the vehicle link of a booking as a register link', async () => {
+  it('declares the vehicle link of a booking as a register link, with the check on (4163)', async () => {
     const r = await db.query(`SELECT target_register, target_record_type, enforce FROM register_links WHERE register_key = 'car_dispatcher' AND field_code = 'vehicle_id'`);
-    expect(r.rows).toEqual([{ target_register: 'car_dispatcher', target_record_type: 'vehicle', enforce: false }]);
+    expect(r.rows).toEqual([{ target_register: 'car_dispatcher', target_record_type: 'vehicle', enforce: true }]);
   });
 
   it('the picker needs a signed-in actor and an unknown source is empty', async () => {

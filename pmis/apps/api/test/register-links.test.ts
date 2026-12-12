@@ -31,9 +31,9 @@ const insert = (key: string, siteId: string, state: string, data: Record<string,
   [key, type, siteId, REGION, state, adminId, JSON.stringify(data)]);
 
 describe('register links (migration 0409)', () => {
-  it('declares the existing links, with the check off', async () => {
+  it('declares the existing links, with the check on (4163)', async () => {
     const r = await db.query(`SELECT field_code, enforce FROM register_links WHERE register_key = 'invoices' AND field_code = 'procurement_record_id'`);
-    expect(r.rows).toEqual([{ field_code: 'procurement_record_id', enforce: false }]);
+    expect(r.rows).toEqual([{ field_code: 'procurement_record_id', enforce: true }]);
     const l = await db.query(`SELECT register_links_of('financial_advances') AS j`);
     expect((l.rows[0].j as { field: string }[]).map((x) => x.field)).toEqual(expect.arrayContaining(['procurement_record_id', 'advance_id']));
   });
@@ -160,7 +160,7 @@ describe('orphan report of the links (migration 0660)', () => {
 });
 
 describe('extra register links (migration 0596, L10)', () => {
-  it('declares the lesson and permit links with their optional fields, no check yet, and the migration runs again without error', async () => {
+  it('declares the lesson and permit links with their optional fields, with the check on (4163), and the migration runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '595_extra_register_links.sql'), 'utf8');
     await db.query('BEGIN');
     await db.query(sql);
@@ -169,11 +169,11 @@ describe('extra register links (migration 0596, L10)', () => {
       `SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links
         WHERE (register_key, field_code) IN (('lessons_learned', 'incident_id'), ('lessons_learned', 'issue_id'), ('incidents', 'permit_id'), ('car_dispatcher', 'parent_booking_id'), ('financial_advances', 'parent_advance_id')) ORDER BY 1`);
     expect(links.rows).toEqual([
-      { k: 'car_dispatcher.parent_booking_id', target_register: 'car_dispatcher', same_site: true, enforce: false },
-      { k: 'financial_advances.parent_advance_id', target_register: 'financial_advances', same_site: true, enforce: false },
-      { k: 'incidents.permit_id', target_register: 'permits_hse', same_site: true, enforce: false },
-      { k: 'lessons_learned.incident_id', target_register: 'incidents', same_site: true, enforce: false },
-      { k: 'lessons_learned.issue_id', target_register: 'issues', same_site: true, enforce: false },
+      { k: 'car_dispatcher.parent_booking_id', target_register: 'car_dispatcher', same_site: true, enforce: true },
+      { k: 'financial_advances.parent_advance_id', target_register: 'financial_advances', same_site: true, enforce: true },
+      { k: 'incidents.permit_id', target_register: 'permits_hse', same_site: true, enforce: true },
+      { k: 'lessons_learned.incident_id', target_register: 'incidents', same_site: true, enforce: true },
+      { k: 'lessons_learned.issue_id', target_register: 'issues', same_site: true, enforce: true },
     ]);
     const fields = await db.query(
       `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('lessons_learned', 'incident_id'), ('lessons_learned', 'issue_id'), ('incidents', 'permit_id')) AND required = false`);
@@ -183,13 +183,13 @@ describe('extra register links (migration 0596, L10)', () => {
 });
 
 describe('GECOL procurement link (migration 1080)', () => {
-  it('declares the link with its optional field, no check yet, and runs again without error', async () => {
+  it('declares the link with its optional field, with the check on (4163), and runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1080_gecol_procurement_link.sql'), 'utf8');
     await db.query('BEGIN');
     await db.query(sql);
     await db.query(sql);
     const r = await db.query(`SELECT target_register, enforce FROM register_links WHERE register_key = 'gecol' AND field_code = 'procurement_record_id'`);
-    expect(r.rows).toEqual([{ target_register: 'procurement', enforce: false }]);
+    expect(r.rows).toEqual([{ target_register: 'procurement', enforce: true }]);
     await db.query('ROLLBACK');
   });
 });
@@ -208,20 +208,20 @@ describe('audit entity modules (migration 1085)', () => {
 });
 
 describe('contractor links (migration 1082)', () => {
-  it('declares the six links, no check yet, and runs again without error', async () => {
+  it('declares the six links, with the check on (4163), and runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1082_contractor_links.sql'), 'utf8');
     await db.query('BEGIN');
     await db.query(sql);
     await db.query(sql);
     const r = await db.query(`SELECT register_key || '.' || field_code AS k, enforce FROM register_links WHERE sort_order BETWEEN 1260 AND 1310 ORDER BY sort_order`);
     expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['deliverables.contractor_id', 'tools_equipment.contractor_id', 'tools_equipment.warehouse_record_id', 'daily_plan.contractor_id', 'risks.contractor_id', 'risks.meeting_id']);
-    expect(r.rows.every((x: { enforce: boolean }) => !x.enforce)).toBe(true);
+    expect(r.rows.every((x: { enforce: boolean }) => x.enforce)).toBe(true);
     await db.query('ROLLBACK');
   });
 });
 
 describe('remaining register links (migration 0888, L10)', () => {
-  it('declares the as-built and meeting links with optional fields, no check yet, and the migration runs again without error', async () => {
+  it('declares the as-built and meeting links with optional fields, with the check on (4163), and the migration runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '888_remaining_register_links.sql'), 'utf8');
     await db.query('BEGIN');
     await db.query(sql);
@@ -230,11 +230,11 @@ describe('remaining register links (migration 0888, L10)', () => {
       `SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links
         WHERE (register_key, field_code) IN (('as_built', 'warehouse_record_id'), ('meetings', 'issue_id'), ('meetings', 'risk_id'), ('meetings', 'change_id'), ('meetings', 'procurement_record_id')) ORDER BY 1`);
     expect(links.rows).toEqual([
-      { k: 'as_built.warehouse_record_id', target_register: 'warehouse', same_site: true, enforce: false },
-      { k: 'meetings.change_id', target_register: 'change_control', same_site: false, enforce: false },
-      { k: 'meetings.issue_id', target_register: 'issues', same_site: false, enforce: false },
-      { k: 'meetings.procurement_record_id', target_register: 'procurement', same_site: true, enforce: false }, // 4146 (G-B08) made this link same-site
-      { k: 'meetings.risk_id', target_register: 'risks', same_site: false, enforce: false },
+      { k: 'as_built.warehouse_record_id', target_register: 'warehouse', same_site: true, enforce: true },
+      { k: 'meetings.change_id', target_register: 'change_control', same_site: false, enforce: true },
+      { k: 'meetings.issue_id', target_register: 'issues', same_site: false, enforce: true },
+      { k: 'meetings.procurement_record_id', target_register: 'procurement', same_site: true, enforce: true }, // 4146 (G-B08) made this link same-site
+      { k: 'meetings.risk_id', target_register: 'risks', same_site: false, enforce: true },
     ]);
     const fields = await db.query(
       `SELECT count(*)::int AS c FROM register_fields WHERE (register_key, code) IN (('as_built', 'warehouse_record_id'), ('meetings', 'issue_id'), ('meetings', 'risk_id'), ('meetings', 'change_id'), ('meetings', 'procurement_record_id')) AND required = false AND derived = false`);
@@ -260,14 +260,14 @@ describe('save warnings (migration 1626, L7)', () => {
 });
 
 describe('site chain links (migration 1081)', () => {
-  it('declares the five links, same site, no check yet, and runs again without error', async () => {
+  it('declares the five links, same site, with the check on (4163), and runs again without error', async () => {
     const sql = readFileSync(join(__dirname, '..', '..', '..', 'db', 'sql', '1081_site_chain_links.sql'), 'utf8');
     await db.query('BEGIN');
     await db.query(sql);
     await db.query(sql);
     const r = await db.query(`SELECT register_key || '.' || field_code AS k, target_register, same_site, enforce FROM register_links WHERE sort_order BETWEEN 1210 AND 1250 ORDER BY sort_order`);
     expect(r.rows.map((x: { k: string }) => x.k)).toEqual(['acquisition.permit_id', 'acquisition.rf_design_id', 'rf_design.acquisition_id', 'readiness_handover.as_built_id', 'readiness_handover.snag_record_id']);
-    expect(r.rows.every((x: { same_site: boolean; enforce: boolean }) => x.same_site && !x.enforce)).toBe(true);
+    expect(r.rows.every((x: { same_site: boolean; enforce: boolean }) => x.same_site && x.enforce)).toBe(true);
     await db.query('ROLLBACK');
   });
 });
