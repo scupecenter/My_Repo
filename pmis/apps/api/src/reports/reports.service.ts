@@ -15,6 +15,20 @@ import { joinRuns, joinSchema } from './report-join';
 export const MAX_ROWS = 5000;
 const PAGE = 200;
 
+const catalogueBody = z.object({
+  key: z.string().regex(/^[a-z][a-z0-9_]{1,59}$/),
+  register: z.string().trim().min(1).max(60),
+  group: z.enum(['projects', 'procurement', 'quality', 'risk', 'warehouse', 'finance', 'equipment']),
+  title_en: z.string().trim().min(1).max(120),
+  title_ar: z.string().trim().max(120).default(''),
+  group_by: z.enum(['state', 'region', 'record_type', 'site_code']).default('state'),
+  default_view: z.enum(['table', 'grouped', 'chart', 'cards']).default('table'),
+  enabled: z.boolean().default(false),
+  sort_order: z.number().int().min(0).max(10000).default(100),
+  reason: z.string().trim().min(3).max(1000),
+}).strict();
+export interface CatalogueEntry { key: string; register: string; group: ReportDef['group']; title_en: string; title_ar: string; group_by: ReportBy; default_view: ReportDef['default_view']; enabled: boolean; sort_order: number }
+
 const runBody = z.object({
   region_id: z.number().int().min(1).max(99).optional(),
   from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
@@ -68,12 +82,23 @@ export class ReportsService {
       void _register; void _source;
       items.push({ ...pub, definition_kind: 'ready', source_kind: sourceKindOf(r) });
     }
+    for (const e of await this.catalogueEntries()) {
+      if (!e.enabled || reportByKey(e.key)) continue;
+      const mod = (await this.moduleOf([e.register])).get(e.register);
+      if (!mod) continue;
+      const regs = await this.access.regions(mod, 'view');
+      if (regs !== null && regs.length === 0) continue;
+      const { register: _r, enabled: _e, sort_order: _s, ...pub } = e;
+      void _r; void _e; void _s;
+      items.push({ ...pub, definition_kind: 'ready', source_kind: 'register' });
+    }
     const groups = Object.entries(REPORT_GROUPS).map(([key, [label_en, label_ar]]) => ({ key, label_en, label_ar }));
     return { groups, items };
   }
 
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
-    const def = reportByKey(key);
+    const entry = reportByKey(key) ? undefined : (await this.catalogueEntries()).find((e) => e.key === key && e.enabled);
+    const def: ReportDef | undefined = reportByKey(key) ?? (entry ? { key: entry.key, register: entry.register, group: entry.group, title_en: entry.title_en, title_ar: entry.title_ar, group_by: entry.group_by, default_view: entry.default_view } : undefined);
     if (!def) throw problems.notFound();
     const p = parse(runBody, raw ?? {});
     const by: ReportBy = p.group_by ?? def.group_by;
@@ -315,5 +340,26 @@ export class ReportsService {
     const rows = await this.db.tx.$queryRaw<{ register_key: string; module_key: string }[]>(Prisma.sql`
       SELECT register_key, module_key FROM register_definitions WHERE register_key = ANY(${keys}::text[])`);
     return new Map(rows.map((r) => [r.register_key, r.module_key]));
+  }
+
+  /** Admin catalogue (11010): entries over the same report_key, off by default. */
+  async catalogueEntries(): Promise<CatalogueEntry[]> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: { items: CatalogueEntry[] } }[]>(Prisma.sql`SELECT report_catalogue_list() AS r`);
+      return rows[0]?.r.items ?? [];
+    } catch { return []; }
+  }
+  async catalogueList() { return { items: await this.catalogueEntries() }; }
+  async catalogueSave(auth: AuthContext, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const { reason, ...item } = parse(catalogueBody, raw);
+    if (reportByKey(item.key)) throw problems.validation([{ path: '/key', code: 'invalid', message: 'That key is a built-in report.' }]);
+    const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT admin_save_report_catalogue_entry(${JSON.stringify(item)}::jsonb, ${reason}::text) AS r`);
+    return rows[0]!.r;
+  }
+  async catalogueRemove(auth: AuthContext, key: string, raw: unknown) {
+    await this.access.requireAdmin('settings', 'edit');
+    const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw ?? {});
+    await this.db.tx.$executeRaw(Prisma.sql`SELECT admin_remove_report_catalogue_entry(${key}::text, ${b.reason}::text)`);
   }
 }

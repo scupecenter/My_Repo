@@ -1737,6 +1737,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_report-catalogue": "Report catalogue",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12852,5 +12853,38 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "reportCatalogueSet": {
+    "title": "Report catalogue settings",
+    "note": "Add ready reports to the catalogue, enable or disable them, and manage saved-design sharing, in one clear place.",
+    "off_by_default": "New entries are off by default. An admin only chooses, activates and adds data; no coding is needed.",
+    "empty": "No admin catalogue entries yet. Add the first one below.",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "edit": "Edit",
+    "key": "Report key",
+    "register": "Register it reads",
+    "group": "Group",
+    "group_projects": "Projects",
+    "group_procurement": "Procurement",
+    "group_quality": "Quality and issues",
+    "group_risk": "Risks and permits",
+    "group_warehouse": "Warehouse",
+    "group_finance": "Finance",
+    "group_equipment": "Tools and equipment",
+    "title_en": "Title (English)",
+    "title_ar": "Title (Arabic)",
+    "group_by": "Group by",
+    "default_view": "Default view",
+    "view_table": "Table",
+    "view_grouped": "Grouped",
+    "view_chart": "Chart",
+    "view_cards": "Cards",
+    "designs": "Saved designs sharing",
+    "designs_note": "Designs are private by default. Shared designs are read-only for others and never widen what anyone sees.",
+    "shared": "Shared",
+    "private": "Private",
+    "make_private": "Make private",
+    "make_shared": "Share read-only"
   }
 }

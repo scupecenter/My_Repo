@@ -19,6 +19,19 @@ export class ReportsController {
     return this.svc.library();
   }
 
+  /** Admin catalogue (11010): add, enable, disable and remove catalogue entries over the same report_key. Off by default. */
+  @Get('reports/catalogue')
+  catalogue() { return this.svc.catalogueList(); }
+
+  @Put('reports/catalogue')
+  catalogueSave(@Auth() auth: AuthContext, @Body() body: unknown) { return this.svc.catalogueSave(auth, body); }
+
+  @Delete('reports/catalogue/:key')
+  @HttpCode(204)
+  async catalogueRemove(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown): Promise<void> {
+    await this.svc.catalogueRemove(auth, key, body);
+  }
+
   @Post('reports/ready/:key/run')
   run(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
     return this.svc.run(auth, key, body);
