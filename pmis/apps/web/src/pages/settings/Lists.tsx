@@ -80,6 +80,38 @@ export function Lists() {
         .includes(filter.trim().toLowerCase()),
   );
   const cur = all.find((c) => c.code === sel) ?? null;
+  /** The dependency tree of the lists: a list that depends on another (parent_catalogue) sits under it, indented; a list whose parent is not in view is a root. */
+  const tree = (() => {
+    const codes = new Set(items.map((c) => c.code));
+    const kids = new Map<string, ListCatalogue[]>();
+    const roots: ListCatalogue[] = [];
+    for (const c of items) {
+      if (c.parent_catalogue && codes.has(c.parent_catalogue) && c.parent_catalogue !== c.code) kids.set(c.parent_catalogue, [...(kids.get(c.parent_catalogue) ?? []), c]);
+      else roots.push(c);
+    }
+    const out: { c: ListCatalogue; depth: number }[] = [];
+    const seen = new Set<string>();
+    const walk = (c: ListCatalogue, depth: number) => {
+      if (seen.has(c.code)) return;
+      seen.add(c.code);
+      out.push({ c, depth });
+      for (const k of kids.get(c.code) ?? []) walk(k, depth + 1);
+    };
+    for (const r of roots) walk(r, 0);
+    for (const c of items) walk(c, 0); // a dependency loop still shows every list once
+    return out;
+  })();
+  /** In-place rename of a list's name (EN and AR) from the table: the same PATCH and the same reason rule as the full edit. */
+  const [nameEd, setNameEd] = useState<{ code: string; version: number; name_en: string; name_ar: string; reason: string } | null>(null);
+  const renameList = useUpdateList();
+  const saveName = async () => {
+    if (!nameEd) return;
+    try {
+      await renameList.mutateAsync({ code: nameEd.code, version: nameEd.version, body: { name_en: nameEd.name_en.trim(), name_ar: nameEd.name_ar.trim() || null, reason: nameEd.reason.trim() } });
+      setNameEd(null);
+      toast(t("settings.audited"));
+    } catch (e) { toast(errText(e, t), "err"); }
+  };
   /** Moves a value to the place of another (drag and drop) or one step (the arrows). Only the values whose position changes are written, each with its own version and reason, so the audit shows every change. */
   const placeValue = async (id: string, targetIndex: number) => {
     if (!cur) return;
@@ -138,7 +170,7 @@ export function Lists() {
               </tr>
             </thead>
             <tbody>
-              {items.map((c) => (
+              {tree.map(({ c, depth }) => (
                 <tr
                   key={c.code}
                   className={`cursor-pointer border-t border-line hover:bg-hover ${sel === c.code ? "bg-accentSoft" : ""} ${c.is_active ? "" : "opacity-60"}`}
@@ -146,7 +178,22 @@ export function Lists() {
                   onClick={() => setSel(c.code)}
                 >
                   <td className="p-2 mono">{c.code}</td>
-                  <td className="p-2">{nameOf(c, lang)}</td>
+                  <td className="p-2" data-testid={`lists-name-${c.code}`} data-depth={depth} style={{ paddingInlineStart: `${0.5 + depth * 1.25}rem` }}>
+                    {nameEd?.code === c.code ? (
+                      <span className="flex flex-wrap items-center gap-1" onClick={(e) => e.stopPropagation()}>
+                        <input className="input max-w-44" data-testid="lists-rename-en" aria-label={t("lists.name_en")} value={nameEd.name_en} onChange={(e) => setNameEd({ ...nameEd, name_en: e.target.value })} />
+                        <input className="input max-w-44" dir="rtl" data-testid="lists-rename-ar" aria-label={t("lists.name_ar")} value={nameEd.name_ar} onChange={(e) => setNameEd({ ...nameEd, name_ar: e.target.value })} />
+                        <input className="input max-w-44" data-testid="lists-rename-reason" aria-label={t("lists.reason_short")} placeholder={t("lists.reason_short")} value={nameEd.reason} onChange={(e) => setNameEd({ ...nameEd, reason: e.target.value })} />
+                        <button type="button" className="btn btn-accent" data-testid="lists-rename-save" disabled={!nameEd.name_en.trim() || nameEd.reason.trim().length < 3 || renameList.isPending} onClick={() => void saveName()}>{t("common.save")}</button>
+                        <button type="button" className="btn" data-testid="lists-rename-cancel" onClick={() => setNameEd(null)}>{t("common.cancel")}</button>
+                      </span>
+                    ) : (
+                      <span className="inline-flex items-center gap-1">
+                        {nameOf(c, lang)}
+                        <button type="button" className="btn px-1 py-0" data-testid={`lists-rename-${c.code}`} aria-label={t("lists.rename")} title={t("lists.rename")} onClick={(e) => { e.stopPropagation(); setNameEd({ code: c.code, version: c.version, name_en: c.name_en, name_ar: c.name_ar ?? "", reason: "" }); }}><Pencil size={12} /></button>
+                      </span>
+                    )}
+                  </td>
                   <td className="p-2">
                     <span
                       className={`chip ${c.status === "confirmed" ? "bg-doneBg text-doneInk" : "bg-waitBg text-waitInk"}`}
