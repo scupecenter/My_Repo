@@ -189,6 +189,7 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_participants FROM sha
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_meeting_decisions FROM sham_app, pmis_app;  -- 2120: only through the meeting_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON user_presence FROM sham_app, pmis_app;  -- 2120: only through presence_set
 REVOKE ALL ON marketplace_releases, marketplace_requests FROM sham_app, pmis_app;  -- 9401/9402: only through the marketplace doors
-REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions (owner pmis_definer)
+REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, pmis_app;  -- 4245: goals, their key results and links, and record pages only through the goal_* / record_page definer functions
+REVOKE ALL ON message_task_proposals FROM sham_app, pmis_app;  -- 2895: the task proposals of a message thread only through the msg_task_* doors (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON external_channel_invites FROM sham_app, pmis_app;  -- 8078: only through the msg_external_* doors
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON ask_threads, ask_messages FROM sham_app, pmis_app;  -- 8080: only through the ask_* doors

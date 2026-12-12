@@ -38,6 +38,34 @@ describe('connect chat (M1)', () => {
     expect(screen.queryByTestId('reply-voice')).toBeNull();
   });
 
+  it('proposes a task from a message, links an existing task and withdraws another (GAP-3)', async () => {
+    featuresOn();
+    await signIn('reviewer');
+    const u = userEvent.setup();
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    await u.click(screen.getByTestId('msg-original-propose-task'));
+    const title = (await screen.findByTestId('msg-original-propose-title')) as HTMLInputElement;
+    expect(title.value).not.toBe('');
+    await u.clear(title);
+    await u.type(title, 'Chase the permit owner');
+    await u.click(screen.getByTestId('msg-original-propose-save'));
+    await u.click(screen.getByTestId('task-proposals-toggle'));
+    const row = await screen.findByTestId(/^task-proposal-(?!s)/);
+    expect(row).toHaveTextContent('Chase the permit owner');
+    const id = row.getAttribute('data-testid')!.replace('task-proposal-', '');
+    await u.type(screen.getByTestId(`proposal-task-input-${id}`), '12345678-1234-4234-8234-123456789012');
+    await u.click(screen.getByTestId(`proposal-link-${id}`));
+    await waitFor(() => expect(screen.getByTestId(`task-proposal-status-${id}`)).toHaveTextContent('linked'));
+    await u.click(screen.getByTestId('msg-original-propose-task'));
+    await u.click(screen.getByTestId('msg-original-propose-save'));
+    await waitFor(() => expect(screen.getAllByTestId(/^task-proposal-(?!s)/)).toHaveLength(2));
+    const rows = screen.getAllByTestId(/^task-proposal-(?!s)/);
+    const other = rows.map((r) => r.getAttribute('data-testid')!.replace('task-proposal-', '')).find((x) => x !== id)!;
+    await u.click(screen.getByTestId(`proposal-withdraw-${other}`));
+    await waitFor(() => expect(screen.getByTestId(`task-proposal-status-${other}`)).toHaveTextContent('withdrawn'));
+  });
+
   const sendReply = async (u: ReturnType<typeof userEvent.setup>, text: string) => {
     await u.type(await screen.findByTestId('reply-body'), text);
     await u.click(screen.getByTestId('reply-send'));

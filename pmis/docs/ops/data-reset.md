@@ -495,6 +495,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
 | connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |
 | user_presence | KEEP | Per-user status and status message (2120, personal). |
+| message_task_proposals | KEEP | Task proposals made from a message thread (2895): conversation records, kept with the messages. |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |

@@ -5,7 +5,7 @@ import type { AnnouncementAudience, MessageThread } from '@/api/types';
 import { accountKeyOf, db, save, stepUpValid, viewer } from './db';
 import { detail, uref, userBy } from './handlers.admin';
 import { guard, page, problem, stepUp } from './handlers';
-import type { MockAnnRow, MockMeetingRow, MockMsg, MockThreadRow } from './orgData';
+import type { MockAnnRow, MockMeetingRow, MockMsg, MockTaskProposal, MockThreadRow } from './orgData';
 import { O } from './orgState';
 import { uid } from './ids';
 
@@ -299,6 +299,48 @@ export const orgHandlers = [
     };
     O().threads.push(t); save();
     return HttpResponse.json(threadBody(t, me), { status: 201 });
+  }),
+  // ---- MSG-1 GAP-3 (2895): task proposals
+  http.post(`${B}/messages/:id/task-proposals`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), hit = findMsg(me, params.id as string);
+    if (!hit || hit.x.deleted_at) return problem(404, 'not_found', 'Message not found');
+    const b = (await request.json()) as { title?: string };
+    const title = (b.title ?? '').trim() || hit.x.body.trim().slice(0, 200);
+    if (!lenOk(title, 200)) return bad('/title', 'required');
+    const r: MockTaskProposal = { id: crypto.randomUUID(), thread_id: hit.t.id, message_id: hit.x.id, proposed_by: me, title, status: 'pending', task_id: null, linked_by: null, linked_at: null, created_at: now() };
+    O().taskProposals.push(r); save();
+    return HttpResponse.json(r, { status: 201 });
+  }),
+  http.get(`${B}/messages/threads/:id/task-proposals`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), t = thread(params.id as string, me);
+    if (!t) return problem(404, 'not_found', 'Thread not found');
+    return HttpResponse.json(O().taskProposals.filter((r) => r.thread_id === t.id).sort((a, b) => b.created_at.localeCompare(a.created_at)));
+  }),
+  http.post(`${B}/messages/task-proposals/:id/withdraw`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), r = O().taskProposals.find((x) => x.id === params.id);
+    if (!r || !thread(r.thread_id, me)) return problem(404, 'not_found', 'Proposal not found');
+    if (r.proposed_by !== me) return problem(403, 'action_forbidden', 'Only the proposer withdraws');
+    if (r.status !== 'pending') return bad('/status', 'invalid');
+    r.status = 'withdrawn'; save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/messages/task-proposals/:id/link-task`, async ({ params, request }) => {
+    const g = guard(); if (g) return g;
+    const me = meId(), r = O().taskProposals.find((x) => x.id === params.id);
+    if (!r || !thread(r.thread_id, me)) return problem(404, 'not_found', 'Proposal not found');
+    if (r.status !== 'pending') return bad('/status', 'invalid');
+    const b = (await request.json()) as { task_id?: string };
+    if (!b.task_id) return bad('/task_id', 'required');
+    r.status = 'linked'; r.task_id = b.task_id; r.linked_by = me; r.linked_at = now(); save();
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get(`${B}/messages/task-proposals/for-task/:task_id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const me = meId();
+    return HttpResponse.json(O().taskProposals.filter((r) => r.task_id === params.task_id && r.status === 'linked' && !!thread(r.thread_id, me)));
   }),
   http.get(`${B}/messages/threads/:id`, ({ params }) => {
     const g = guard(); if (g) return g;

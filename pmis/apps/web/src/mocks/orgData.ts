@@ -19,6 +19,7 @@ export type MockMeetingRow = {
   decisions: { id: string; position: number; body: string; task_id: string | null; created_by: string; created_at: string; linked_by: string | null; linked_at: string | null }[];
 };
 export type MockThreadRow = { id: string; subject: string; a: string; b: string; started_by: string; original: MockMsg; replies: MockMsg[]; read: Record<string, string | null>; kind?: 'direct' | 'channel'; is_external?: boolean; /* 8078 */ members?: string[]; archived?: boolean; mutedBy?: string[]; parent_channel_id?: string | null; root_message_id?: string | null };
+export type MockTaskProposal = { id: string; thread_id: string; message_id: string; proposed_by: string; title: string; status: 'pending' | 'linked' | 'withdrawn'; task_id: string | null; linked_by: string | null; linked_at: string | null; created_at: string };
 export type MockAnnRow = {
   id: string; title: string; body: string; created_at: string; created_by: string; audience: AnnouncementAudience; recipients: string[];
   answers: Record<string, { decision: 'agree' | 'disagree'; note: string | null; at: string }>;
@@ -91,6 +92,7 @@ export function initOrg() {
     channelThreadsFeaturesUpdated: undefined as { by: string; at: string } | undefined, threadFollows: {} as Record<string, string[]>,
     messagePins: [] as MockPin[], threadPins: {} as Record<string, string[]>,
     msgFeaturesUpdated: undefined as { by: string; at: string } | undefined, pendingAtts: [] as MockAtt[],
+    taskProposals: [] as MockTaskProposal[],
     channelsFeatures: undefined as Record<string, unknown> | undefined, channelsFeaturesVersion: undefined as number | undefined,
     channelsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     meetingsFeatures: undefined as Record<string, unknown> | undefined, meetingsFeaturesVersion: undefined as number | undefined,

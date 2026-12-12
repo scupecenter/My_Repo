@@ -49,6 +49,8 @@ const startSchema = z.object({
 }).strict();
 const replySchema = z.object({ body: z.string().trim().min(1).max(5000), ...extrasSchema }).strict();
 const editSchema = z.object({ body: z.string().trim().min(1).max(5000) }).strict();
+const proposeTaskSchema = z.object({ title: z.string().trim().min(1).max(200).optional() }).strict();
+const linkTaskSchema = z.object({ task_id: z.guid() }).strict();
 const forwardSchema = z.object({ to_user_id: z.guid() }).strict();
 const channelStartSchema = z.object({
   member_ids: z.array(z.guid()).min(2).max(500),
@@ -225,6 +227,11 @@ export interface MessageThreadDto {
   root_message_id: string | null;
   my_draft: MessageDraftDto | null;
   is_external: boolean;
+}
+
+export interface MessageTaskProposalDto {
+  id: string; thread_id: string; message_id: string; title: string; status: 'pending' | 'linked' | 'withdrawn';
+  task_id: string | null; proposed_by: string; linked_by: string | null; linked_at: Date | null; created_at: Date;
 }
 export interface MessageThreadSummaryDto {
   id: string;
@@ -1540,6 +1547,62 @@ export class MessagesService {
       file: new StreamableFile(await this.storage.store.get(a.key), { type: a.mime, disposition: attachmentHeader(a.name), length: Number(a.size) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },
     };
+  }
+
+  // ---------------------------------------------------------------- MSG-1 GAP-3 (2895): propose a task from a message
+
+  /** POST /messages/{id}/task-proposals: any member proposes; never creates a task (no ad-hoc creation exists). */
+  async proposeTask(auth: AuthContext, id: string, raw: unknown): Promise<MessageTaskProposalDto> {
+    const b = parse(proposeTaskSchema, raw);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: MessageTaskProposalDto }[]>(
+        Prisma.sql`SELECT msg_task_propose(${id}::uuid, ${b.title ?? null}::text) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** GET /messages/threads/{id}/task-proposals: members only. */
+  async taskProposals(auth: AuthContext, id: string): Promise<MessageTaskProposalDto[]> {
+    if (!(await this.thread(auth, id))) throw problems.notFound();
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: MessageTaskProposalDto[] }[]>(
+        Prisma.sql`SELECT msg_task_proposal_list(${id}::uuid) AS r`);
+      return rows[0]!.r ?? [];
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** POST /messages/task-proposals/{id}/withdraw: the proposer, while pending. */
+  async withdrawTaskProposal(auth: AuthContext, id: string): Promise<void> {
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_task_proposal_withdraw(${id}::uuid)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** POST /messages/task-proposals/{id}/link-task: a member names an existing task (the 2120 decision pattern). */
+  async linkTaskProposal(auth: AuthContext, id: string, raw: unknown): Promise<void> {
+    const b = parse(linkTaskSchema, raw);
+    if (!uuidSchema.safeParse(id).success) throw problems.notFound();
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_task_proposal_link_task(${id}::uuid, ${b.task_id}::uuid)`);
+    } catch (e) {
+      throw mapDbError(e) ?? e;
+    }
+  }
+
+  /** GET /messages/task-proposals/for-task/{task_id}: the source messages of a task, for the thread members. */
+  async taskProposalSources(auth: AuthContext, taskId: string): Promise<MessageTaskProposalDto[]> {
+    if (!uuidSchema.safeParse(taskId).success) throw problems.notFound();
+    const rows = await this.db.tx.$queryRaw<{ r: MessageTaskProposalDto[] }[]>(
+      Prisma.sql`SELECT msg_task_proposal_for_task(${taskId}::uuid) AS r`);
+    return rows[0]!.r ?? [];
   }
 }
 

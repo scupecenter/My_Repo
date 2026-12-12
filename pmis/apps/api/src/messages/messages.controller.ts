@@ -7,7 +7,7 @@ import { Auth, Public } from '../auth/decorators';
 import { RateLimiter } from '../auth/rate-limiter';
 import { problems } from '../common/problem';
 import { ExportAction } from '../security/export-lock';
-import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
+import { CHAT_MAX_FILE_BYTES, MessageAttachmentDto, MessageContactsDto, MessageTaskProposalDto, MessageThreadDto, MessageThreadSummaryDto, MessagesService } from './messages.service';
 import type { Query as QueryParams } from '../common/query';
 
 const attachmentUpload = () => FileInterceptor('file', { storage: memoryStorage(), limits: { fileSize: 100 * 1024 * 1024 + 1024, files: 1, fields: 2, parts: 4 } });

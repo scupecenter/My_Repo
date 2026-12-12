@@ -237,6 +237,7 @@ export type MessageReactionSummary = S['MessageReactionSummary'];
 export type MessagingReactions = S['MessagingReactions'];
 export type MessagingReactionsState = S['MessagingReactionsState'];
 export type MessageThread = S['MessageThread'];
+export type TaskProposal = S['MessageTaskProposal'];
 export type MessageAttachment = S['MessageAttachment'];
 export type MessageLink = S['MessageLink'];
 export type MessageLinkInput = S['MessageLinkInput'];

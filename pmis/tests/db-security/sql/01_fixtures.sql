@@ -116,6 +116,13 @@ INSERT INTO secsuite_ids SELECT 'MTG_SITE',
     'none', NULL, NULL, jsonb_build_array(jsonb_build_object('user_id', '00000000-0000-4000-8000-00000000a003')))::text;
 SELECT meeting_minutes_set((SELECT value::uuid FROM secsuite_ids WHERE name = 'MTG_SITE'), 'Synthetic site minutes', NULL);
 
+-- MSG-1 GAP-3: Alice proposed a task from the opening message of her thread; Carol is not part of the thread.
+INSERT INTO secsuite_ids SELECT 'MSG_ORIG', id::text FROM messages
+  WHERE thread_id = (SELECT value::uuid FROM secsuite_ids WHERE name = 'T_ALICE_BOB') AND is_original;
+SET app.user_id = '00000000-0000-4000-8000-00000000a002';
+INSERT INTO secsuite_ids SELECT 'TP_ALICE',
+  msg_task_propose((SELECT value::uuid FROM secsuite_ids WHERE name = 'MSG_ORIG'), 'Synthetic proposal') ->> 'id';
+
 -- Announcements: A goes to Alice and Carol, B to Carol only, C to Alice and Carol (nobody has answered C).
 SET app.user_id = '00000000-0000-4000-8000-00000000a001';
 INSERT INTO secsuite_ids SELECT 'ANN_A', ann_send('Synthetic notice A', 'Synthetic body A', false,

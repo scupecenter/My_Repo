@@ -527,3 +527,17 @@ BEGIN
     GRANT SELECT, UPDATE ON public.message_attachments, public.message_links, public.message_versions, public.message_reads TO pmis_reset_owner;
   END IF;
 END $$;
+
+-- Data reset coverage (0152): the attachments, links, versions and read marks belong to the messages (KEEP). data_reset_plan() is patched in place, once, and raises when the anchor is gone.
+DO $$
+DECLARE def text; anchor text := '''ui_assets'''; hits int;
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''message_attachments''' IN def) = 0 THEN
+    hits := (length(def) - length(replace(def, anchor, ''))) / length(anchor);
+    IF hits <> 1 THEN RAISE EXCEPTION 'data_reset_plan: expected one ui_assets row to patch, found %', hits; END IF;
+    def := replace(def, anchor, anchor || ', ''message_attachments'', ''message_links'', ''message_versions'', ''message_reads''');
+    EXECUTE def;
+  END IF;
+END $$;
+GRANT SELECT, UPDATE ON public.message_attachments, public.message_links, public.message_versions, public.message_reads TO pmis_reset_owner;
