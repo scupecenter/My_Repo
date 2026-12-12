@@ -63,6 +63,26 @@ const patchSchema = z
   })
   .strict()
   .refine((v) => Object.keys(v).length > 0, 'send at least one field');
+/** C3-3 (migration 10424): one row per client-side bulk operation (a header-matched paste, a fill down or a cut).
+ *  The per-record PATCHes carry the writes and their own audit rows; this row is the single auditable unit of the
+ *  operation, keyed by the caller's bulk_action_id. rows_created counts the cells written for these kinds. */
+const bulkOperationSchema = z
+  .object({
+    bulk_action_id: uuidSchema,
+    kind: z.enum(['paste_headers', 'fill_down', 'cut']),
+    rows_created: z.number().int().min(0).max(5000).optional(),
+    rows_rejected: z.number().int().min(0).max(5000),
+    status: z.enum(['done', 'partial', 'failed']),
+  })
+  .strict();
+/** C3-3: a person's saved paste mapping for one register and source: source header -> field code, or null to skip. */
+const pasteMappingSchema = z
+  .object({
+    source: z.string().trim().max(120).default(''),
+    mapping: z.record(z.string().trim().min(1).max(200), z.union([z.string().trim().min(1).max(80), z.null()])),
+  })
+  .strict()
+  .refine((v) => Object.keys(v.mapping).length <= 200, 'at most 200 mapped columns');
 const noteSchema = z
   .object({
     note: z.string().max(2000).optional(),
@@ -966,6 +986,77 @@ export class RegistersService {
     await this.acceptanceFollowUps(auth, key, id);
     await this.acceptanceRefresh(auth, key, id);
     return this.get(auth, key, id);
+  }
+
+  /** C3-3 (migration 10424): record one client-side bulk operation as one row in `register_bulk_operations`, the
+   *  single auditable unit of the operation. The register must exist and the caller must hold `edit` on its module;
+   *  the per-record PATCHes re-check every record again. The same bulk_action_id twice records once. */
+  async recordBulkOperation(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const def = await this.definition(key);
+    if (!(await this.access.hasGrant(auth, def.module_key, 'edit'))) {
+      throw problems.forbidden('action_forbidden', 'You need edit on this register to record a bulk operation.');
+    }
+    const body = parse(bulkOperationSchema, rawBody);
+    const rows = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+      INSERT INTO register_bulk_operations (bulk_action_id, register_key, kind, actor_id, rows_created, rows_rejected, status)
+      VALUES (${body.bulk_action_id}::uuid, ${key}::text, ${body.kind}::text, ${auth.user.id}::uuid,
+        ${body.rows_created ?? 0}::int, ${body.rows_rejected}::int, ${body.status}::text)
+      ON CONFLICT (bulk_action_id) DO NOTHING
+      RETURNING bulk_action_id::text AS bulk_action_id, register_key, kind, rows_created, rows_rejected, status, created_at`);
+    if (rows.length === 0) {
+      const again = await this.db.tx.$queryRaw<Record<string, unknown>[]>(Prisma.sql`
+        SELECT bulk_action_id::text AS bulk_action_id, register_key, kind, rows_created, rows_rejected, status, created_at
+        FROM register_bulk_operations WHERE bulk_action_id = ${body.bulk_action_id}::uuid`);
+      return { ...(again[0] ?? {}), duplicate: true };
+    }
+    return rows[0]!;
+  }
+
+  /** C3-3: the caller's own saved paste mapping for this register and source (empty when none is saved).
+   *  Copy and mapping are reads: `view` on the register's module is enough; the paste writes re-check `edit`. */
+  async pasteMapping(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const def = await this.definition(key);
+    if (!(await this.access.hasGrant(auth, def.module_key, 'view'))) {
+      throw problems.forbidden('action_forbidden', 'You need view on this register to read a paste mapping.');
+    }
+    const source = typeof q.source === 'string' ? q.source.slice(0, 120) : '';
+    const rows = await this.db.tx.$queryRaw<{ mapping: Record<string, string | null>; updated_at: Date }[]>(Prisma.sql`
+      SELECT mapping, updated_at FROM register_paste_mappings
+      WHERE user_id = ${auth.user.id}::uuid AND register_key = ${key}::text AND source_label = ${source}::text`);
+    return { register_key: key, source, mapping: rows[0]?.mapping ?? {}, updated_at: rows[0]?.updated_at ?? null };
+  }
+
+  /** C3-3: save (replace) the caller's paste mapping for this register and source. Only field codes the register
+   *  actually has are kept; a code the register does not have is dropped, never stored as a promise. */
+  async savePasteMapping(auth: AuthContext, key: string, rawBody: unknown): Promise<Record<string, unknown>> {
+    const def = await this.definition(key);
+    if (!(await this.access.hasGrant(auth, def.module_key, 'view'))) {
+      throw problems.forbidden('action_forbidden', 'You need view on this register to save a paste mapping.');
+    }
+    const body = parse(pasteMappingSchema, rawBody);
+    const known = new Set((await this.db.tx.$queryRaw<{ code: string }[]>(Prisma.sql`
+      SELECT code FROM register_fields WHERE register_key = ${key}::text AND is_active`)).map((r) => r.code));
+    const mapping = Object.fromEntries(Object.entries(body.mapping).filter(([, v]) => v === null || known.has(v)));
+    const rows = await this.db.tx.$queryRaw<{ mapping: Record<string, string | null>; updated_at: Date }[]>(Prisma.sql`
+      INSERT INTO register_paste_mappings (user_id, register_key, source_label, mapping)
+      VALUES (${auth.user.id}::uuid, ${key}::text, ${body.source}::text, ${JSON.stringify(mapping)}::jsonb)
+      ON CONFLICT (user_id, register_key, source_label)
+      DO UPDATE SET mapping = EXCLUDED.mapping, updated_at = now()
+      RETURNING mapping, updated_at`);
+    return { register_key: key, source: body.source, mapping: rows[0]?.mapping ?? mapping, updated_at: rows[0]?.updated_at ?? null };
+  }
+
+  /** C3-3: forget the caller's saved paste mapping for this register and source. */
+  async deletePasteMapping(auth: AuthContext, key: string, q: Record<string, unknown>): Promise<Record<string, unknown>> {
+    const def = await this.definition(key);
+    if (!(await this.access.hasGrant(auth, def.module_key, 'view'))) {
+      throw problems.forbidden('action_forbidden', 'You need view on this register to delete a paste mapping.');
+    }
+    const source = typeof q.source === 'string' ? q.source.slice(0, 120) : '';
+    await this.db.tx.$executeRaw(Prisma.sql`
+      DELETE FROM register_paste_mappings
+      WHERE user_id = ${auth.user.id}::uuid AND register_key = ${key}::text AND source_label = ${source}::text`);
+    return { register_key: key, source, mapping: {}, updated_at: null };
   }
 
   async update(auth: AuthContext, key: string, id: string, ifMatch: string | undefined, rawBody: unknown): Promise<Record<string, unknown>> {
