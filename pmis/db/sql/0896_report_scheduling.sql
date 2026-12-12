@@ -343,3 +343,14 @@ BEGIN
       export_schedule_autopause_inactive() TO pmis_app;
   END IF;
 END $$;
+
+-- The kind joins the governed catalogue, so the type x method matrix governs it like every other type.
+DO $$
+DECLARE def text; anchor text := E'\n  ) AS t(ord, code, category, label_en, label_ar, kind, recipients, admins_only, mandatory, immediate, email)';
+BEGIN
+  def := pg_get_functiondef('public.notif_catalogue()'::regprocedure);
+  IF position('''report_schedule_failed''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'notif_catalogue(): the end of the type list was not found'; END IF;
+    EXECUTE replace(def, anchor, E',\n    (92, ''report_schedule_failed'', ''reports'', ''Scheduled report failed'', ''فشل التقرير المجدول'', ''report_schedule_failed'', ARRAY[''holder''], false, false, true, false)' || anchor);
+  END IF;
+END $$;
