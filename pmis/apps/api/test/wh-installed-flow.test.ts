@@ -17,7 +17,9 @@ describe('materials flow, installed column (G-10)', () => {
     if (reg) return; // with the register present its own figure stays the one shown
     const site = await makeSite(db, 5);
     const item = (await db.query(`SELECT id FROM warehouse_items WHERE item_code = 'CW-01'`)).rows[0].id as string;
-    await db.query(`INSERT INTO as_built_records (site_id, region_id, quantities) VALUES ($1, 5, '{"TOWER": 21}'::jsonb)`, [site.id]);
+    await db.query(
+      `INSERT INTO register_records (entity_id, version_no, register_key, record_type, site_id, region_id, state, is_current, data, approved_at, current_level)
+       VALUES (gen_random_uuid(), 1, 'as_built', 'cw_part', $1, 5, 'approved', true, '{"q_tower": 21}'::jsonb, now(), 3)`, [site.id]);
     const ent = (await db.query(
       `INSERT INTO register_records (entity_id, register_key, record_type, site_id, region_id, levels_required, data, custom, created_by, level_opened_at)
        VALUES (gen_random_uuid(), 'warehouse', 'cw_dn', $1, 5, 1, '{}'::jsonb, '{}'::jsonb, $2, now()) RETURNING id, entity_id`, [site.id, admin.user.id])).rows[0];

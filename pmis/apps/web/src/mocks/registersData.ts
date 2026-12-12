@@ -216,6 +216,33 @@ export const toolsEquipment: RegisterDefinition = {
     F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
   ],
 };
+// N-094 (migration 3830): SMS gateway connectors.
+export const smsConnectors: RegisterDefinition = {
+  register_key: 'sms_connectors', name_en: 'SMS Connectors', name_ar: 'موصلات الرسائل النصية', module_key: 'sms_connectors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('provider', 'Provider', 'المزود', 'list', 'Gateway', { required: true, in_list: true, options: ['twilio', 'infobip', 'generic_http'] }),
+    F('display_name', 'Display Name', 'الاسم الظاهر', 'text', 'Gateway', { required: true, in_list: true }),
+    F('endpoint_url', 'Endpoint URL', 'رابط الخدمة', 'text', 'Gateway', { required: true }),
+    F('sender_id', 'Sender ID', 'هوية المرسل', 'text', 'Gateway'),
+    F('auth_env', 'Token env var', 'متغير بيئة الرمز', 'text', 'Secret reference'),
+    F('enabled', 'Enabled', 'مفعّل', 'yes_no', 'Gateway', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
+// N-094 (migration 3830): Google/Outlook calendar connectors.
+export const calendarConnectors: RegisterDefinition = {
+  register_key: 'calendar_connectors', name_en: 'Calendar Connectors', name_ar: 'موصلات التقويم', module_key: 'calendar_connectors', site_scoped: false, multiple_per_site: true, approval_levels: 2,
+  fields: [
+    F('provider', 'Provider', 'المزود', 'list', 'Calendar', { required: true, in_list: true, options: ['google', 'outlook'] }),
+    F('account_email', 'Account Email', 'بريد الحساب', 'text', 'Calendar', { required: true }),
+    F('calendar_id', 'Calendar ID', 'معرف التقويم', 'text', 'Calendar', { required: true, in_list: true }),
+    F('direction', 'Direction', 'الاتجاه', 'list', 'Calendar', { required: true, options: ['export', 'import', 'two_way'] }),
+    F('content', 'Content', 'المحتوى', 'list', 'Calendar', { options: ['planned_work', 'leave', 'milestones'] }),
+    F('auth_env', 'Token env var', 'متغير بيئة الرمز', 'text', 'Secret reference'),
+    F('enabled', 'Enabled', 'مفعّل', 'yes_no', 'Calendar', { in_list: true }),
+    F('remark', 'Remark', 'ملاحظات', 'text', 'Remark'),
+  ],
+};
 // G-1 (migration 1130): Contract Quantities (BOQ).
 export const contractBoq: RegisterDefinition = {
   register_key: 'contract_boq', name_en: 'Contract Quantities (BOQ)', name_ar: 'كميات العقد (BOQ)', module_key: 'contract_boq', site_scoped: false, multiple_per_site: true, approval_levels: 2,
@@ -359,7 +386,7 @@ export const REGISTER_DEFS: RegisterDefinition[] = [
   more('quality', 'Quality', 'الجودة', 'quality', true, ['qc', 'snag', 'itp', 'ncr']), more('issues', 'Issue Log', 'سجل المشاكل', 'issues', true), more('risks', 'Risk Register', 'سجل المخاطر', 'risks', false),
   more('change_control', 'Change Control', 'ضبط التغيير', 'change_control', true), more('readiness_handover', 'Readiness & Handover', 'الجاهزية والتسليم', 'readiness', true),
   more('as_built', 'As-Built', 'كما نُفّذ', 'as_built', true, ['cw_part', 'te_part']), meetings,
-  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment,
+  more('rf_design', 'RF Design', 'تصميم RF', 'rf_design', true), more('acquisition', 'Acquisition', 'الاستحواذ', 'acquisition', true), dismantle, carDispatcher, financialAdvances, incidents, lessonsLearned, acceptanceTests, contractBoq, warrantyDlp, tenders, invoices, deliverables, toolsEquipment, smsConnectors, calendarConnectors,
 ];
 /** The template of each register (contract 0.7.0: one `TPL-*` per register, issued by the database). Only these four have a sample upload in the mock. */
 // 0.15.240: intake triage on the Issue Log and the Change Control Log (RegisterDefinition.triage_enabled)
@@ -380,6 +407,8 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
   deliverables: 'TPL-DELIVERABLES',
   incidents: 'TPL-INCIDENTS',
   tools_equipment: 'TPL-TOOLS-EQUIPMENT',
+  sms_connectors: 'TPL-SMS-CONNECTORS',
+  calendar_connectors: 'TPL-CAL-CONNECTORS',
   contract_boq: 'TPL-CONTRACT-BOQ',
   warranty_dlp: 'TPL-WARRANTY-DLP',
   tenders: 'TPL-TENDERS',
