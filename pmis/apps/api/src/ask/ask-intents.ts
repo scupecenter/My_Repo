@@ -19,7 +19,6 @@ const KPI = /\b(kpi|kpis|sla|dashboard|indicator|indicators|performance|progress
 const VIEW = /\b(view|views)\b|عرض محفوظ|عروض محفوظة|طريقة عرض|العروض/i;
 const REPORT = /\b(report|reports|pack|export|weekly)\b|تقرير|تقارير|تصدير|الأسبوعي/i;
 const SITE_TOKEN = /\b([A-Za-z]{2,4}-?\d{2,6})\b/;
-const QUESTION_WORDS = /^(what|whats|show|find|get|list|tell|give|display|where|which|how many|is|are|the|me|about|on|of|for|please|\?)+/i;
 const AR_PREFIX = /^(وش|شنو|ايش|شني|اعرض|أعرض|طلعلي|طلع|دور|دوّر|ابحث|فين|وين|كم|هل|عن|لي|من فضلك)+\s*/i;
 const COUNT_WORD = /\b(how many|number of|count of)\b|كم عدد|كم موقع|عدد المواقع|عدد/i;
 const SITE_WORD = /\bsite(s)?\b|موقع|مواقع/i;
@@ -37,8 +36,12 @@ const STATUSES: [RegExp, string][] = [
 /** Strips the engine keywords and question words; what is left is the name or term the asker means. */
 function remainder(q: string, ...res: RegExp[]): string {
   let s = ` ${q.trim()} `;
-  for (const re of res) s = s.replace(re, ' ');
-  s = s.replace(AR_PREFIX, '').replace(QUESTION_WORDS, ' ').replace(/["'؟?.,!]/g, ' ').replace(/\s+/g, ' ').trim();
+  // ISO-DEEP-E-PROB-14 (carried from stage A): strip every occurrence of every engine keyword, not only the first;
+  // DIGEST joins the strip set so a digest phrase never leaks into a search term.
+  for (const re of [...res, REPORT, VIEW, KPI, DIGEST, CHECK]) s = s.replace(new RegExp(re.source, 'gi'), ' ');
+  s = s.replace(AR_PREFIX, '')
+    .replace(/\b(what|whats|show|find|get|list|tell|give|display|where|which|how many|is|are|the|me|about|on|of|for|please)\b/gi, ' ')
+    .replace(/["'؟?.,!]/g, ' ').replace(/\s+/g, ' ').trim();
   return s;
 }
 

@@ -1,0 +1,27 @@
+import { describe, expect, it } from 'vitest';
+import { resolveAsk } from '../src/ask/ask-intents';
+import { citationsOf, loadAiInterface, recordHref, verifyCitations } from '../src/ask/ai-interface';
+
+describe('Ask unification (AI/Ask independence)', () => {
+  it('remainder strips every engine keyword occurrence, including digest (ISO-DEEP-E-PROB-14 carry)', () => {
+    expect(resolveAsk('find report report weekly GM117')).toEqual({ engine: 'report', term: 'GM117' });
+    expect(resolveAsk('view view overdue sites')).toEqual({ engine: 'view', name: 'overdue sites' });
+    const r = resolveAsk('digest digest overdue');
+    expect(r.engine).toBe('digest');
+  });
+  it('citation hrefs are real record screens, never generic search', () => {
+    expect(recordHref('company', 'c1')).toBe('/companies/c1');
+    expect(recordHref('register-record', 'r1', [{ code: 'register_key', value: 'procurement' }])).toBe('/registers/procurement/records/r1');
+    expect(citationsOf([{ entity: 'company', id: 'c1', display: 'Acme', href: '/companies/c1' }])).toEqual([{ href: '/companies/c1', label: 'Acme' }]);
+  });
+  it('citations are verified server-side against records actually read', () => {
+    const v = verifyCitations('See [company:c1] and [company:secret].', [{ entity: 'company', id: 'c1' }]);
+    expect(v.text).toContain('[company:c1]');
+    expect(v.text).not.toContain('secret');
+    expect(v.removed).toEqual(['[company:secret]']);
+  });
+  it('the AiInterface is graceful while the AI carrier is absent', async () => {
+    await expect(loadAiInterface(null)).resolves.toBeNull();
+    await expect(loadAiInterface({ get: () => { throw new Error('absent'); } })).resolves.toBeNull();
+  });
+});

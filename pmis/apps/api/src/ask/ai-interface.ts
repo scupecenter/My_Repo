@@ -1,0 +1,122 @@
+/**
+ * The ONE interface between the Ask module and the AI system (AI/Ask independence, 2026-12-12).
+ *
+ * Ask is an independent module with its own switch, settings, caps and audit (`ask.features`, 3210);
+ * AI is an independent system/engine with its own governance and settings (`ai.config`, 1661/9937).
+ * Ask consumes AI only through this file: a guarded dynamic import of the AI carrier's services
+ * (`AiService.runFeature` / `AiService.askSettings` and the record reader), resolved through the
+ * Nest module registry so Ask compiles and runs unchanged while the AI carrier is absent or off.
+ * No other Ask file imports from `../ai/`, and no AI file implements Ask logic: the AI carrier's
+ * `/ai/ask` surface delegates back to this module's `AskService.answerQuestion`.
+ */
+
+export interface AiAskSettingsLike {
+  max_records: number;
+  max_answer_chars: number;
+  require_citations: boolean;
+  answer_language: 'auto' | 'ar' | 'en';
+  allow_unanchored: boolean;
+  scope_kinds: string[];
+  temperature: number;
+  system_prompt_extra: string;
+}
+
+export interface AiRecordLike {
+  kind: string;
+  id: string;
+  display: string;
+  fields: { code: string; value: string | number | boolean | null }[];
+}
+
+export interface AiInterface {
+  askSettings(): Promise<AiAskSettingsLike>;
+  runFeature(feature: 'ask', prompt: string): Promise<{ id: string; text: string }>;
+  readRecords(
+    anchors: { kind: string; id: string }[] | undefined,
+    question: string,
+    capOverride?: number,
+  ): Promise<{ records: AiRecordLike[]; max_records: number }>;
+}
+
+interface ModuleRefLike {
+  get(token: unknown, opts?: { strict?: boolean }): unknown;
+}
+
+/** The AI interface when the AI carrier has merged and its services are registered; null otherwise (graceful). */
+export async function loadAiInterface(moduleRef?: ModuleRefLike | null): Promise<AiInterface | null> {
+  if (!moduleRef) return null;
+  try {
+    const aiSpec = '../ai/ai.service';
+    const readerSpec = '../ai/ai-reader.service';
+    const aiMod = (await import(aiSpec).catch(() => null)) as { AiService?: unknown } | null;
+    const readerMod = (await import(readerSpec).catch(() => null)) as { AiReaderService?: unknown } | null;
+    if (!aiMod?.AiService || !readerMod?.AiReaderService) return null;
+    const ai = moduleRef.get(aiMod.AiService, { strict: false }) as
+      | { askSettings?: AiInterface['askSettings']; runFeature?: AiInterface['runFeature'] }
+      | undefined;
+    const reader = moduleRef.get(readerMod.AiReaderService, { strict: false }) as
+      | { askRecords?: AiInterface['readRecords'] }
+      | undefined;
+    if (!ai?.askSettings || !ai?.runFeature || !reader?.askRecords) return null;
+    return {
+      askSettings: ai.askSettings.bind(ai),
+      runFeature: ai.runFeature.bind(ai),
+      readRecords: reader.askRecords.bind(reader),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export interface AskSource {
+  entity: string;
+  id: string;
+  display: string;
+  href: string;
+}
+
+/** The real record screen for a citation (never a generic search link). */
+export function recordHref(kind: string, id: string, fields?: { code: string; value: unknown }[]): string {
+  const enc = encodeURIComponent(id);
+  if (kind === 'company') return `/companies/${enc}`;
+  if (kind === 'register-record') {
+    const key = fields?.find((f) => f.code === 'register_key')?.value;
+    return typeof key === 'string' && key ? `/registers/${encodeURIComponent(key)}/records/${enc}` : `/registers`;
+  }
+  if (kind === 'task') return `/my-work?task=${enc}`;
+  if (kind === 'document') return `/library/archive?document=${enc}`;
+  if (kind === 'warehouse-item') return `/warehouse?item=${enc}`;
+  return `/ask`;
+}
+
+export function sourcesOf(records: AiRecordLike[]): AskSource[] {
+  return records.map((r) => ({ entity: r.kind, id: r.id, display: r.display, href: recordHref(r.kind, r.id, r.fields) }));
+}
+
+/** Labelled citation chips for surfaces (Connect Ask panel): real record screens, one per record read. */
+export function citationsOf(sources: AskSource[]): { href: string; label: string }[] {
+  return sources.map((s) => ({ href: s.href, label: s.display || `${s.entity} ${s.id}` }));
+}
+
+/**
+ * Server-side citation verification: citations are written [kind:id]; any citation that does not
+ * name a record actually read (as the caller, under row security) is stripped, so an answer can
+ * never cite what was not read. Returns the cleaned text and what was removed.
+ */
+export function verifyCitations(
+  text: string,
+  sources: { entity: string; id: string }[],
+): { text: string; removed: string[] } {
+  const allowed = new Set(sources.map((s) => `${s.entity}:${s.id}`));
+  const removed: string[] = [];
+  const cleaned = text
+    .replace(/\[([a-z][a-z0-9_-]*):([^\]\s]+)\]/gi, (whole, kind: string, id: string) => {
+      if (allowed.has(`${kind}:${id}`)) return whole;
+      removed.push(whole);
+      return '';
+    })
+    .replace(/[ \t]+\n/g, '\n')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim();
+  return { text: cleaned, removed };
+}

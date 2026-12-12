@@ -10,7 +10,7 @@ const TIERS = ['deterministic', 'local_model'] as const;
 type Tier = (typeof TIERS)[number];
 const asTier = (v: string | undefined): Tier => (v === 'local_model' ? 'local_model' : 'deterministic');
 
-type Draft = { enabled: boolean; tier: Tier; audit_all: boolean; confirm_query: boolean; model_endpoint: string };
+type Draft = { enabled: boolean; tier: Tier; audit_all: boolean; confirm_query: boolean; model_endpoint: string; max_question_chars: number; daily_questions_per_user: number; require_citations: boolean; answer_language: 'auto' | 'ar' | 'en' };
 
 /**
  * Settings > Screens > Ask (N-140 stage A, migration 3210, contract 0.15.3210): the guarded setting `ask.features`, off by
@@ -38,16 +38,24 @@ export function AskSettings() {
     audit_all: s.audit_all,
     confirm_query: s.confirm_query,
     model_endpoint: s.model_endpoint ?? '',
+    max_question_chars: s.max_question_chars ?? 2000,
+    daily_questions_per_user: s.daily_questions_per_user ?? 100,
+    require_citations: s.require_citations !== false,
+    answer_language: s.answer_language ?? 'auto',
   };
   const can = s.can_edit;
   const changed =
-    cur.enabled !== s.enabled || cur.tier !== asTier(s.tier) || cur.audit_all !== s.audit_all || cur.confirm_query !== s.confirm_query || cur.model_endpoint !== (s.model_endpoint ?? '');
+    cur.enabled !== s.enabled || cur.tier !== asTier(s.tier) || cur.audit_all !== s.audit_all || cur.confirm_query !== s.confirm_query || cur.model_endpoint !== (s.model_endpoint ?? '') || cur.max_question_chars !== (s.max_question_chars ?? 2000) || cur.daily_questions_per_user !== (s.daily_questions_per_user ?? 100) || cur.require_citations !== (s.require_citations !== false) || cur.answer_language !== (s.answer_language ?? 'auto');
   const body = (reason: string) => ({
     enabled: cur.enabled,
     tier: cur.tier,
     audit_all: cur.audit_all,
     confirm_query: cur.confirm_query,
     model_endpoint: cur.model_endpoint.trim() === '' ? null : cur.model_endpoint.trim(),
+    max_question_chars: cur.max_question_chars,
+    daily_questions_per_user: cur.daily_questions_per_user,
+    require_citations: cur.require_citations,
+    answer_language: cur.answer_language,
     reason,
   });
   return (
@@ -78,6 +86,26 @@ export function AskSettings() {
       <label className="block text-sm">
         {t('ask.model_endpoint')}
         <input className="input mt-1 w-full max-w-md" dir="ltr" disabled={!can} data-testid="ask-settings-endpoint" value={cur.model_endpoint} placeholder="https://…" onChange={(e) => setDraft({ ...cur, model_endpoint: e.target.value })} />
+      </label>
+      <label className="block text-sm">
+        {t('ask.max_question_chars')}
+        <input type="number" min={50} max={2000} className="input mt-1 w-32" disabled={!can} data-testid="ask-settings-max-question" value={cur.max_question_chars} onChange={(e) => setDraft({ ...cur, max_question_chars: Number(e.target.value) })} />
+      </label>
+      <label className="block text-sm">
+        {t('ask.daily_questions_per_user')}
+        <input type="number" min={0} max={1000} className="input mt-1 w-32" disabled={!can} data-testid="ask-settings-daily-cap" value={cur.daily_questions_per_user} onChange={(e) => setDraft({ ...cur, daily_questions_per_user: Number(e.target.value) })} />
+      </label>
+      <label className="flex items-center gap-2 text-sm">
+        <input type="checkbox" disabled={!can} data-testid="ask-settings-require-citations" checked={cur.require_citations} onChange={(e) => setDraft({ ...cur, require_citations: e.target.checked })} />
+        {t('ask.require_citations')}
+      </label>
+      <label className="block text-sm">
+        {t('ask.answer_language')}
+        <select className="input mt-1 w-56" disabled={!can} data-testid="ask-settings-language" value={cur.answer_language} onChange={(e) => setDraft({ ...cur, answer_language: e.target.value as Draft['answer_language'] })}>
+          <option value="auto">{t('ask.language_auto')}</option>
+          <option value="ar">{t('ask.language_ar')}</option>
+          <option value="en">{t('ask.language_en')}</option>
+        </select>
       </label>
       {!can && <p className="text-sm text-mute" data-testid="ask-settings-read-only">{t('tstd.settings_read_only')}</p>}
       {can && (

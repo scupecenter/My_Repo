@@ -67,6 +67,14 @@ describe('Mail delivery screen', () => {
     expect(screen.getByTestId('mail-row-9c000000-0000-4000-8000-000000000001')).toBeInTheDocument();
   });
 
+  it('shows the typed record context on an outbox row (0.15.4285, links and relations gap 27)', async () => {
+    await signIn('pm');
+    renderApp(<MailDelivery />);
+    const link = (await screen.findByTestId('mail-record-9c000000-0000-4000-8000-000000000004'));
+    expect(link).toHaveAttribute('href', '/registers/issues/records/9e000000-0000-4000-8000-000000000004');
+    expect(screen.getByTestId('mail-task-9c000000-0000-4000-8000-000000000002')).toHaveTextContent(en.mail.ctx_task);
+  });
+
   it('explains a missing SMTP configuration and disables the test', async () => {
     server.use(http.get(`${API_BASE}/admin/mail/status`, () => HttpResponse.json({ enabled: false, state: 'disabled', settings: null, verified_at: null, counts: {}, last_sent_at: null, last_error: null })));
     await signIn('pm');

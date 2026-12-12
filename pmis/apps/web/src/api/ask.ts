@@ -38,7 +38,7 @@ export function useSetAskSettings() {
 
 /** Ask a question (`POST /ask`). */
 export function useAsk() {
-  return useMutation<AskAnswer, ApiError, { question: string; confirmed?: AskGenerated }>({
+  return useMutation<AskAnswer, ApiError, { question: string; confirmed?: AskGenerated; records?: { kind: string; id: string }[] }>({
     mutationFn: (body) => api.post('/ask', { body }),
   });
 }

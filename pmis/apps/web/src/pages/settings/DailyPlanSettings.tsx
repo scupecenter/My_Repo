@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@/components/States';
 import { ArrowDown, ArrowUp } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useState } from 'react';
@@ -62,7 +63,7 @@ export function DailyPlanSettings() {
   const q = useDailyPlanSettings(), set = useSetDailyPlanSettings();
   const [form, setForm] = useState<Form | null>(null);
   const [open, setOpen] = useState(false);
-  if (!q.data) return <p className="text-mute" data-testid="dps-loading">{q.isError ? errText(q.error, t) : t('common.loading')}</p>;
+  if (!q.data) return q.isError ? <p className="text-mute" data-testid="dps-loading">{errText(q.error, t)}</p> : <LoadingSkeleton rows={3} testid="dps-loading" />;
   const f = form ?? toForm(q.data);
   const errs = fieldErrors(set.error);
   const known = q.data.known_columns;

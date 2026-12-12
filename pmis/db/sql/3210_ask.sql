@@ -33,7 +33,12 @@ BEGIN
     'tier', coalesce(NULLIF(v ->> 'tier', ''), 'deterministic'),
     'audit_all', coalesce((v ->> 'audit_all')::boolean, true),
     'confirm_query', coalesce((v ->> 'confirm_query')::boolean, true),
-    'model_endpoint', CASE WHEN v ->> 'model_endpoint' ~ '^https://' THEN v ->> 'model_endpoint' ELSE NULL END
+    'model_endpoint', CASE WHEN v ->> 'model_endpoint' ~ '^https://' THEN v ->> 'model_endpoint' ELSE NULL END,
+    -- AI/Ask independence (2026-12-12): the single Ask cap/settings set lives here, not in AI or Connect.
+    'max_question_chars', least(2000, greatest(50, coalesce((v ->> 'max_question_chars')::integer, 2000))),
+    'daily_questions_per_user', least(1000, greatest(0, coalesce((v ->> 'daily_questions_per_user')::integer, 100))),
+    'require_citations', coalesce((v ->> 'require_citations')::boolean, true),
+    'answer_language', CASE WHEN v ->> 'answer_language' IN ('auto', 'ar', 'en') THEN v ->> 'answer_language' ELSE 'auto' END
   );
 END $$;
 
@@ -92,6 +97,25 @@ BEGIN
     END IF;
     clean := jsonb_set(clean, '{model_endpoint}', to_jsonb(p_value ->> 'model_endpoint'));
   END IF;
+  IF p_value ? 'max_question_chars' THEN
+    IF coalesce((p_value ->> 'max_question_chars')::integer, 0) NOT BETWEEN 50 AND 2000 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'max_question_chars is 50 to 2000 (the one Ask question cap).'));
+    END IF;
+    clean := jsonb_set(clean, '{max_question_chars}', to_jsonb((p_value ->> 'max_question_chars')::integer));
+  END IF;
+  IF p_value ? 'daily_questions_per_user' THEN
+    IF coalesce((p_value ->> 'daily_questions_per_user')::integer, -1) NOT BETWEEN 0 AND 1000 THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'daily_questions_per_user is 0 (unlimited) to 1000.'));
+    END IF;
+    clean := jsonb_set(clean, '{daily_questions_per_user}', to_jsonb((p_value ->> 'daily_questions_per_user')::integer));
+  END IF;
+  IF p_value ? 'require_citations' THEN clean := jsonb_set(clean, '{require_citations}', to_jsonb(coalesce((p_value ->> 'require_citations')::boolean, true))); END IF;
+  IF p_value ? 'answer_language' THEN
+    IF coalesce(p_value ->> 'answer_language', '') NOT IN ('auto', 'ar', 'en') THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('detail', 'answer_language is auto, ar or en.'));
+    END IF;
+    clean := jsonb_set(clean, '{answer_language}', to_jsonb(p_value ->> 'answer_language'));
+  END IF;
   UPDATE public.settings SET value = clean, updated_by = public.app_actor(), updated_at = clock_timestamp() WHERE key = 'ask.features';
   PERFORM public.log_audit_write('ask_features_update', 'setting', 'ask.features', before, clean, btrim(p_reason));
   RETURN public.ask_features_state();
@@ -122,6 +146,21 @@ CREATE TRIGGER b_settings_ask_update BEFORE UPDATE ON settings FOR EACH ROW
   WHEN (OLD.key = 'ask.features' OR NEW.key = 'ask.features') EXECUTE FUNCTION settings_guarded_keys();
 CREATE TRIGGER b_settings_ask_delete BEFORE DELETE ON settings FOR EACH ROW
   WHEN (OLD.key = 'ask.features') EXECUTE FUNCTION settings_guarded_keys();
+
+-- The one Ask daily cap counter: today's answered questions of the caller (the ask_query system-log
+-- audit rows; pmis_app reads no log table directly, so the count is a definer door like the others).
+CREATE OR REPLACE FUNCTION public.ask_questions_today() RETURNS integer
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN (SELECT count(*)::integer FROM public.system_log
+          WHERE user_id = public.app_actor() AND message = 'ask_query'
+            AND created_at >= date_trunc('day', now()));
+END $$;
+ALTER FUNCTION public.ask_questions_today() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.ask_questions_today() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.ask_questions_today() TO pmis_definer;
+GRANT EXECUTE ON FUNCTION public.ask_questions_today() TO pmis_app;
 
 -- the Ask page in the menu catalogue (drawn while ask.features is on; the shell reads the public flags)
 INSERT INTO nav_item_catalogue (key, default_group, ord, added_in) VALUES

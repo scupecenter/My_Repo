@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import type { AuthContext } from '../auth/auth.types';
@@ -15,13 +16,16 @@ import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
 import { callModel, modelPayload, type GeneratedQuery } from './ask-model';
+import { citationsOf, loadAiInterface, sourcesOf, verifyCitations, type AskSource } from './ai-interface';
 
 type Json = Record<string, unknown>;
 type Query = Record<string, unknown>;
 
+export const ASK_MAX_QUESTION_CHARS = 2000;
 const askSchema = z
   .object({
-    question: z.string().trim().min(2).max(500),
+    question: z.string().trim().min(2).max(ASK_MAX_QUESTION_CHARS),
+    records: z.array(z.object({ kind: z.string().min(1).max(60), id: z.string().min(1).max(64) }).strict()).min(1).max(10000).optional(),
     confirmed: z.object({ screen: z.enum(['sites']), filter: z.object({ op: z.enum(['and', 'or']), items: z.array(z.unknown()).min(1).max(10) }).strict(), note: z.string().max(300).optional() }).strict().optional(),
   })
   .strict();
@@ -32,6 +36,10 @@ const saveSchema = z
     audit_all: z.boolean().optional(),
     confirm_query: z.boolean().optional(),
     model_endpoint: z.string().max(500).nullable().optional(),
+    max_question_chars: z.number().int().min(50).max(ASK_MAX_QUESTION_CHARS).optional(),
+    daily_questions_per_user: z.number().int().min(0).max(1000).optional(),
+    require_citations: z.boolean().optional(),
+    answer_language: z.enum(['auto', 'ar', 'en']).optional(),
     reason: z.string().min(3).max(500),
   })
   .strict();
@@ -57,6 +65,7 @@ export class AskService {
     private readonly filters: FilterCatalogService,
     private readonly search: SearchService,
     private readonly syslog: SyslogService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
 
   private async run<T>(sql: Prisma.Sql): Promise<T> {
@@ -73,9 +82,17 @@ export class AskService {
   }
 
   /** The public feature flags any signed-in user may read (the tab gate). */
-  async features(): Promise<{ enabled: boolean; tier: string; confirm_query: boolean }> {
+  async features(): Promise<Json> {
     const f = await this.run<Json>(Prisma.sql`SELECT ask_features() AS r`);
-    return { enabled: f.enabled === true, tier: String(f.tier ?? 'deterministic'), confirm_query: f.confirm_query !== false };
+    return {
+      enabled: f.enabled === true,
+      tier: String(f.tier ?? 'deterministic'),
+      confirm_query: f.confirm_query !== false,
+      max_question_chars: Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS),
+      daily_questions_per_user: Number(f.daily_questions_per_user ?? 100),
+      require_citations: f.require_citations !== false,
+      answer_language: String(f.answer_language ?? 'auto'),
+    };
   }
 
   state(): Promise<Json> {
@@ -94,9 +111,30 @@ export class AskService {
     return f;
   }
 
+  /** The one Ask daily cap (ask.features.daily_questions_per_user; 0 = unlimited), counted on the audit rows. */
+  private async checkDailyCap(f: Json): Promise<void> {
+    const cap = Number(f.daily_questions_per_user ?? 100);
+    if (!cap || cap <= 0) return;
+    const used = await this.run<number>(Prisma.sql`SELECT ask_questions_today() AS r`);
+    if (Number(used) >= cap) {
+      throw new ProblemException(429, 'rate_limited', { detail: `The daily Ask limit (${cap} questions) is reached. Try again tomorrow.` });
+    }
+  }
+
+  private checkQuestionCap(f: Json, question: string): void {
+    const cap = Math.min(ASK_MAX_QUESTION_CHARS, Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS));
+    if (question.length > cap) {
+      throw new ProblemException(422, 'validation_failed', { detail: `The question is at most ${cap} characters.` });
+    }
+  }
+
   async ask(auth: AuthContext, raw: unknown): Promise<Json> {
     const f = await this.open();
-    const { question, confirmed } = parse(askSchema, raw);
+    const { question, confirmed, records } = parse(askSchema, raw);
+    this.checkQuestionCap(f, question);
+    await this.checkDailyCap(f);
+    // Anchored ("Ask about this record") and surface questions take the one answer path below.
+    if (records?.length) return this.answerQuestion(auth, { question, records }, f);
     const intent = resolveAsk(question);
     // 3220: with the local-model tier on, an unrecognised question (and any `confirmed` echo) takes the model path.
     if (f.tier === 'local_model' && (confirmed !== undefined || intent.engine === 'none')) {
@@ -110,9 +148,9 @@ export class AskService {
       checks: (out.checks as unknown[] | undefined)?.length ?? 0,
       count: (out.count as { total?: number } | undefined)?.total ?? null,
     };
-    if (f.audit_all !== false) {
-      await this.syslog.write('info', 'ask_query', { engine: intent.engine, params: this.paramsOf(intent), question, ...counts }, auth.user.id);
-    }
+    // One ask_query audit row per answered question (the daily-cap counter); the question text and
+    // resolved params are recorded only while audit_all is on.
+    await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: intent.engine, params: this.paramsOf(intent), question, ...counts } : { engine: intent.engine }, auth.user.id);
     return { engine: intent.engine, resolved: { engine: intent.engine, ...this.paramsOf(intent) }, confirm_query: f.confirm_query !== false, ...out };
   }
 
@@ -238,5 +276,139 @@ export class AskService {
       return { report: { term: intent.term, href: '/templates', matched: null } };
     }
     return { hints: ['kpi', 'count', 'check', 'view', 'search', 'report', 'digest'] };
+  }
+
+  /**
+   * The one Ask answer path for surfaces (Connect Ask panel, `/ai/ask`, "Ask about this record"):
+   * deterministic intents answer from the existing engines as the caller; free-form and anchored
+   * questions consume the AI system through the one AiInterface (guarded: while AI is absent or
+   * off, the answer is a plain no-records/no-model sentence, never a hang). Citations name only
+   * records actually read and are verified server-side; they link to the real record screens.
+   */
+  async answerQuestion(
+    auth: AuthContext,
+    input: { question: string; records?: { kind: string; id: string }[] },
+    knownFeatures?: Json,
+  ): Promise<{ id: string; text: string; sources: AskSource[]; citations: { href: string; label: string }[]; engine: string; caps: { max_question_chars: number; daily_questions_per_user: number } }> {
+    const f = knownFeatures ?? (await this.open());
+    const question = input.question.trim();
+    this.checkQuestionCap(f, question);
+    if (!knownFeatures) await this.checkDailyCap(f);
+    const caps = {
+      max_question_chars: Math.min(ASK_MAX_QUESTION_CHARS, Number(f.max_question_chars ?? ASK_MAX_QUESTION_CHARS)),
+      daily_questions_per_user: Number(f.daily_questions_per_user ?? 100),
+    };
+    const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(question)) ? 'ar' : 'en';
+    const audit = async (engine: string, sources: number) => {
+      await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine, question, sources } : { engine }, auth.user.id);
+    };
+    const intent = resolveAsk(question);
+    if (!input.records?.length && intent.engine !== 'none' && intent.engine !== 'search') {
+      const out = await this.execute(auth, intent);
+      const links = ((out.links as { href: string }[] | undefined) ?? []).map((l) => ({ entity: 'screen', id: l.href, display: l.href, href: l.href }));
+      const sample = ((out.count as { sample?: { title: string; href: string }[] } | undefined)?.sample ?? []).map((s) => ({ entity: 'site', id: s.href, display: s.title, href: s.href }));
+      const sources = [...sample, ...links];
+      const text = this.renderDeterministic(intent.engine, out, lang);
+      await audit(intent.engine, sources.length);
+      return { id: `ask-${intent.engine}`, text, sources, citations: citationsOf(sources), engine: intent.engine, caps };
+    }
+    const ai = await loadAiInterface(this.moduleRef);
+    if (!ai) {
+      const text = lang === 'ar'
+        ? 'لا توجد إجابة موثقة: محرك الذكاء الاصطناعي غير متاح حالياً، ولم تُقرأ سجلات لهذا السؤال.'
+        : 'No sourced answer: the AI engine is not available, and no records were read for this question.';
+      await audit('none', 0);
+      return { id: 'ask-none', text, sources: [], citations: [], engine: 'none', caps };
+    }
+    const cfg = await ai.askSettings();
+    if (!cfg.allow_unanchored && !input.records?.length) {
+      throw new ProblemException(422, 'validation_failed', { detail: 'Ask is set to anchored questions only.' });
+    }
+    const anchors = cfg.scope_kinds.length ? (input.records ?? []).filter((r) => cfg.scope_kinds.includes(r.kind)) : input.records;
+    const read = await ai.readRecords(anchors, question, cfg.max_records > 0 ? cfg.max_records : undefined);
+    const sources = sourcesOf(read.records);
+    if (read.records.length === 0) {
+      const text = lang === 'ar'
+        ? 'لم تُقرأ سجلات مطابقة لهذا السؤال ضمن صلاحياتك، فلا توجد إجابة موثقة.'
+        : 'No matching records were read within your permissions, so there is no sourced answer.';
+      await audit('ai', 0);
+      return { id: 'ask-none', text, sources: [], citations: [], engine: 'ai', caps };
+    }
+    const lines = [
+      'You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.',
+    ];
+    const requireCitations = f.require_citations !== false && cfg.require_citations;
+    if (requireCitations) lines.push('Cite every record you use exactly as [kind:id]; citations that do not name a record below are removed.');
+    if (cfg.answer_language === 'ar' || lang === 'ar') lines.push('Answer in Arabic.');
+    if (cfg.answer_language === 'en') lines.push('Answer in English.');
+    if (cfg.system_prompt_extra.trim()) lines.push(cfg.system_prompt_extra.trim());
+    for (const r of read.records) {
+      lines.push(`Record ${r.kind} "${r.display}" (id ${r.id}):`);
+      for (const field of r.fields) lines.push(`- ${field.code}: ${field.value ?? ''}`);
+    }
+    lines.push(`Question: ${question}`);
+    const reply = await ai.runFeature('ask', lines.join('\n'));
+    const verified = requireCitations ? verifyCitations(reply.text, sources).text : reply.text;
+    await audit('ai', sources.length);
+    return { id: reply.id, text: verified.slice(0, cfg.max_answer_chars), sources, citations: citationsOf(sources), engine: 'ai', caps };
+  }
+
+  private renderDeterministic(engine: string, out: Json, lang: 'ar' | 'en'): string {
+    const ar = lang === 'ar';
+    if (engine === 'count') {
+      const c = out.count as { total?: number; sample?: { title: string }[] } | undefined;
+      const names = (c?.sample ?? []).map((s) => `- ${s.title}`).join('\n');
+      return `${ar ? `عدد المواقع المطابقة: ${c?.total ?? 0}.` : `Matching sites: ${c?.total ?? 0}.`}${names ? `\n${names}` : ''}`;
+    }
+    if (engine === 'kpi') {
+      const kpis = (out.kpis as { code: string; value: number | null; unit: string }[] | undefined) ?? [];
+      return kpis.length ? kpis.map((k) => `- ${k.code}: ${k.value ?? '—'} ${k.unit}`).join('\n') : (ar ? 'لا مؤشرات متاحة.' : 'No indicators available.');
+    }
+    if (engine === 'check' || engine === 'digest') {
+      const checks = (out.checks as Json[] | undefined) ?? [];
+      const digest = out.digest as { total?: number; items?: { title: string; fires: number }[] } | undefined;
+      const lines: string[] = [];
+      if (digest) lines.push(ar ? `تنبيهات آخر ٧ أيام: ${digest.total ?? 0}.` : `Alerts in the last 7 days: ${digest.total ?? 0}.`);
+      for (const i of digest?.items ?? []) lines.push(`- ${i.title}: ${i.fires}`);
+      if (checks.length === 0 && !digest) lines.push(ar ? 'لا مشاكل ظاهرة ضمن صلاحياتك.' : 'Nothing looks wrong within your permissions.');
+      for (const c of checks) lines.push(`- ${String(c.kind ?? 'check')}: ${String(c.name_en ?? c.name_ar ?? '')}`);
+      return lines.join('\n');
+    }
+    if (engine === 'view') {
+      const views = (out.views as { name: string }[] | undefined) ?? [];
+      return views.length ? views.map((v) => `- ${v.name}`).join('\n') : (ar ? 'لا عروض محفوظة مطابقة.' : 'No matching saved views.');
+    }
+    if (engine === 'report') {
+      const r = out.report as { matched?: string | null; href?: string } | undefined;
+      return r?.matched ? `${r.matched}: ${r.href ?? ''}` : (ar ? 'افتح قوالب التقارير لاختيار تقرير.' : 'Open the report templates to choose a report.');
+    }
+    return ar ? 'لا توجد إجابة موثقة لهذا السؤال.' : 'No sourced answer for this question.';
+  }
+
+  /**
+   * Connect Ask surface consumer path: answer a queued thread through the one Ask answer path and
+   * write it through the surface's answer door (`ask_answer_write`). A plain no-records answer is
+   * written too (empty citations), so a question never waits forever; while the Connect carrier is
+   * absent this reports written:false instead of failing.
+   */
+  async answerConnectThread(
+    auth: AuthContext,
+    body: { thread_id: string; question: string },
+  ): Promise<{ written: boolean; reason?: string; id?: string }> {
+    const threadId = z.string().uuid().parse(body.thread_id);
+    const question = z.string().trim().min(1).max(ASK_MAX_QUESTION_CHARS).parse(body.question);
+    const answer = await this.answerQuestion(auth, { question });
+    const rows = await this.db.tx.$queryRaw<{ present: boolean }[]>(
+      Prisma.sql`SELECT to_regprocedure('public.ask_answer_write(uuid,text,jsonb)') IS NOT NULL AS present`);
+    if (!rows[0]?.present) return { written: false, reason: 'connect_ask_surface_not_merged' };
+    try {
+      const written = await this.db.tx.$queryRaw<{ id: string }[]>(
+        Prisma.sql`SELECT public.ask_answer_write(${threadId}::uuid, ${answer.text}::text, ${JSON.stringify(answer.citations)}::jsonb) AS id`);
+      return { written: true, id: written[0]!.id };
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      if (/citation/i.test(msg) && answer.citations.length === 0) return { written: false, reason: 'no_citations' };
+      throw e;
+    }
   }
 }
