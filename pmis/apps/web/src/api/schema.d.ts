@@ -10624,6 +10624,172 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/connect-mobile-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Connect Mobile settings and full contract (0.15.9732)
+         * @description 0.15.9732. The setting `mobile.features`: `enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true) and `settings`, the full Connect Mobile contract edited from the one Settings > Connect > Mobile screen. `version` moves on every save (the ETag).
+         */
+        get: operations["getConnectMobileFeatures"];
+        /**
+         * Save the Connect Mobile settings contract (reason, step-up, If-Match, audited)
+         * @description 0.15.9732. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `mobile_features_update` with before and after values and the reason. The PUT merges the sent keys; `settings` (the full contract) replaces whole and the mirror keys are derived from it. Unknown keys are refused.
+         */
+        put: operations["setConnectMobileFeatures"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/push/register": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Register this device for Connect Mobile push (0.15.9732)
+         * @description 0.15.9732. Registers (or refreshes) the caller's own device in the token registry for APNs (iOS) or FCM
+         *     (Android). Refused while Connect Mobile is off or the kill switch is on, and past the per-person device
+         *     limit of the settings contract. A bearer token needs the `connect-mobile.write` scope and the contract
+         *     bearer write switch. The push token is never returned. Audited `connect_mobile_device_register`.
+         */
+        post: operations["registerConnectMobileDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/push/unregister": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Unregister this device from Connect Mobile push (0.15.9732)
+         * @description 0.15.9732. Revokes the caller's own device row; another person's device is untouched (`removed: 0`).
+         *     Audited `connect_mobile_device_unregister` when a row was removed.
+         */
+        post: operations["unregisterConnectMobileDevice"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/devices": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My registered Connect Mobile devices (0.15.9732)
+         * @description 0.15.9732. The caller's active devices. Push tokens are never returned.
+         */
+        get: operations["listConnectMobileDevices"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/app-releases": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Enabled Connect Mobile app releases for download (0.15.9732)
+         * @description 0.15.9732. The latest enabled, scan-passed marketplace release of each Connect Mobile card
+         *     (mobile:connect-mobile-android APK/AAB, mobile:connect-mobile-ios IPA) for every signed-in user while
+         *     Connect Mobile is open; Android also needs the direct-download setting. A settings admin previews the
+         *     releases before the switches are on. The admin records and enables releases from Settings > Screens >
+         *     Marketplace approvals (card, version, SHA-256 fingerprint, download/App Store link, scan result) and
+         *     turns the module on in Settings > Connect > Mobile; no coding or SQL. The download link rides the
+         *     first line of the release changelog.
+         */
+        get: operations["listConnectMobileAppReleases"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect-mobile/sync/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Send queued offline actions (0.15.9732)
+         * @description 0.15.9732. The offline queue of the mobile client, in order. Each action id is the idempotency key: a
+         *     replay returns the first answer (`replayed: true`) and does nothing twice. Approvals and security changes
+         *     answer `attention`/`online_only` and are never executed from the queue; an unknown kind answers
+         *     `attention`/`unknown_kind`, never a silent drop. Refused while Connect Mobile is off, the kill switch is
+         *     on, or offline work is switched off in the contract. Audited `connect_mobile_sync_action` per new action.
+         */
+        post: operations["sendConnectMobileSyncActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-mobile-push-keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Which Connect Mobile push provider keys are entered (0.15.9732)
+         * @description 0.15.9732. Booleans only: whether the APNs and FCM keys are entered (sealed in the database) or present
+         *     in the server environment. A key is never returned. System Admin, or a delegation of `admin.settings`
+         *     edit for all regions.
+         */
+        get: operations["getConnectMobilePushKeys"];
+        /**
+         * Enter or clear a Connect Mobile push provider key (0.15.9732)
+         * @description 0.15.9732. The APNs `.p8` private key or the FCM service-account JSON, entered by an admin, sealed with
+         *     AES-256-GCM before storage and never returned; `key: null` clears it. Reason and step-up required.
+         *     Audited `connect_mobile_push_key_update` with configured before/after only, never any part of the key.
+         */
+        put: operations["setConnectMobilePushKey"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/meeting-carry-over": {
         parameters: {
             query?: never;
@@ -30067,6 +30233,211 @@ export interface components {
             defaults: components["schemas"]["SchedulesInput"];
             run_now: string[];
             enabled: boolean;
+        };
+        ConnectMobileSettingsContract: {
+            enabled: boolean;
+            killSwitch: boolean;
+            installPrompt: boolean;
+            distribution: {
+                wrapper: "capacitor";
+                androidCapacitor: boolean;
+                iosCapacitor: boolean;
+                androidCardKey: string;
+                iosCardKey: string;
+                androidPackageTypes: ("apk" | "aab")[];
+                iosPackageTypes: ("ipa")[];
+                bundleId: string;
+                directDownloadEnabled: boolean;
+                mdmEnabled: boolean;
+                updateChannel: "stable" | "beta";
+            };
+            auth: {
+                biometricRequired: boolean;
+                twoFactorRequired: boolean;
+                pinFallbackAllowed: boolean;
+                maxDevicesPerUser: number;
+                sessionIdleLockMinutes: number;
+                deviceAttestationRequired: boolean;
+                jailbreakResponse: "block" | "warn" | "allow";
+            };
+            offline: {
+                enabled: boolean;
+                briefcaseHorizonDays: number;
+                attachmentPolicy: "none" | "thumbnails" | "full";
+                maxBriefcaseMb: number;
+                wifiOnlySync: boolean;
+                approvalsOnlineOnly: boolean;
+                conflictRule: {
+                    rule: "manual_review" | "server_wins" | "client_wins" | "last_write_wins";
+                    autoResolve: boolean;
+                    keepBothVersions: boolean;
+                    notifyOnConflict: boolean;
+                };
+            };
+            connect: {
+                chatEnabled: boolean;
+                channelsEnabled: boolean;
+                voiceNotesEnabled: boolean;
+                callsEnabled: boolean;
+                videoCallsEnabled: boolean;
+                meetingsEnabled: boolean;
+                screenShareEnabled: boolean;
+                presenceEnabled: boolean;
+                readReceiptsEnabled: boolean;
+                calendarEnabled: boolean;
+                emailInEnabled: boolean;
+                emailOutEnabled: boolean;
+                whatsappEnabled: boolean;
+                smsEnabled: boolean;
+                telegramEnabled: boolean;
+                callRecordingEnabled: boolean;
+                messageEditWindowMinutes: number;
+            };
+            employee: {
+                tasksEnabled: boolean;
+                taskCreateEnabled: boolean;
+                approvalsEnabled: boolean;
+                notificationsInboxEnabled: boolean;
+                calendarEnabled: boolean;
+                announcementsEnabled: boolean;
+                documentsEnabled: boolean;
+                documentUploadEnabled: boolean;
+                searchEnabled: boolean;
+                dashboardEnabled: boolean;
+                myDayEnabled: boolean;
+                delegationsEnabled: boolean;
+                absenceRequestsEnabled: boolean;
+                dailyPlanEnabled: boolean;
+                issuesEnabled: boolean;
+                fieldFormsEnabled: boolean;
+                sitesEnabled: boolean;
+                registersEnabled: boolean;
+                knowledgeEnabled: boolean;
+                weatherEnabled: boolean;
+            };
+            notifications: {
+                pushEnabled: boolean;
+                pushPayloadIdsOnly: boolean;
+                centralUnitTopics: boolean;
+                quietHoursEnabled: boolean;
+                dndEscalationBypass: boolean;
+            };
+            capture: {
+                gpsStampRequired: boolean;
+                inAppCameraRequiredForProof: boolean;
+                photoMaxMb: number;
+                signatureRequired: boolean;
+            };
+            location: {
+                trackingMode: "off" | "check_in" | "shift" | "live";
+                geofenceEnabled: boolean;
+                retentionDays: number;
+            };
+            accessibility: {
+                arabicEnabled: boolean;
+                englishEnabled: boolean;
+                rtlEnabled: boolean;
+                darkModeEnabled: boolean;
+                fontScaleMaxPercent: number;
+            };
+            lifecycle: {
+                minAppVersion: string;
+                forcedUpgrade: boolean;
+                maintenanceMode: boolean;
+            };
+            bearer: {
+                writeScopeEnabled: boolean;
+            };
+            attendance: {
+                enabled: boolean;
+                clockInEnabled: boolean;
+                clockOutEnabled: boolean;
+                geofenceCheckEnabled: boolean;
+                radiusM: number;
+                perSiteRadiusEnabled: boolean;
+                accuracyThresholdM: number;
+                offSiteClockEnabled: boolean;
+                offSiteReasonRequired: boolean;
+                offSiteApprovalRequired: boolean;
+                offlineQueueEnabled: boolean;
+                maxOfflineQueueAgeHours: number;
+                syncOnReconnect: boolean;
+                notificationsEnabled: boolean;
+                notifyApproverOnOffSite: boolean;
+                notifyEmployeeOnDecision: boolean;
+                centralUnitTopics: boolean;
+                auditTrailEnabled: boolean;
+                readPermissionKey: "attendance.read";
+                managePermissionKey: "admin.settings";
+                historyEnabled: boolean;
+            };
+        };
+        ConnectMobileFeatures: {
+            enabled: boolean;
+            install_prompt: boolean;
+            android_capacitor: boolean;
+            ios_capacitor: boolean;
+            settings: components["schemas"]["ConnectMobileSettingsContract"];
+            kill_switch: boolean;
+            offline_enabled: boolean;
+            offline_conflict_rule: {
+                rule: "manual_review" | "server_wins" | "client_wins" | "last_write_wins";
+                autoResolve: boolean;
+                keepBothVersions: boolean;
+                notifyOnConflict: boolean;
+            };
+            bearer_write_enabled: boolean;
+            max_devices_per_user: number;
+            push_enabled: boolean;
+            push_bundle_id: string;
+            push_apns_enabled: boolean;
+            push_fcm_enabled: boolean;
+            push_apns_sandbox: boolean;
+            push_apns_team_id: string;
+            push_apns_key_id: string;
+            push_fcm_project_id: string;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"] | null;
+        };
+        ConnectMobileDeviceRegistration: {
+            /** Format: uuid */
+            id: string;
+            device_id: string;
+            /** @enum {string} */
+            platform: "ios" | "android";
+            count: number;
+        };
+        ConnectMobileDevice: {
+            /** Format: uuid */
+            id: string;
+            device_id: string;
+            /** @enum {string} */
+            platform: "ios" | "android";
+            app_version: string | null;
+            locale: string | null;
+            /** Format: date-time */
+            last_seen_at: string;
+            /** Format: date-time */
+            last_pushed_at: string | null;
+        };
+        ConnectMobileSyncAnswer: {
+            id: string;
+            kind: string;
+            /** @enum {string} */
+            state: "done" | "attention";
+            reason: string | null;
+            replayed: boolean;
+        };
+        ConnectMobilePushKeys: {
+            apns_configured: boolean;
+            fcm_configured: boolean;
+            apns_env_configured: boolean;
+            fcm_env_configured: boolean;
+            /** Format: date-time */
+            updated_at: string | null;
+            can_edit: boolean;
         };
         MeetingCarryOver: {
             enabled: boolean;
@@ -54979,6 +55350,292 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectMobileFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobileFeatures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setConnectMobileFeatures: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: {
+                        enabled?: boolean;
+                        install_prompt?: boolean;
+                        android_capacitor?: boolean;
+                        ios_capacitor?: boolean;
+                        settings?: components["schemas"]["ConnectMobileSettingsContract"];
+                        push_apns_enabled?: boolean;
+                        push_fcm_enabled?: boolean;
+                        push_apns_sandbox?: boolean;
+                        push_apns_team_id?: string;
+                        push_apns_key_id?: string;
+                        push_fcm_project_id?: string;
+                    };
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobileFeatures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    registerConnectMobileDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    device_id: string;
+                    /** @enum {string} */
+                    platform: "ios" | "android";
+                    push_token: string;
+                    app_version?: string;
+                    locale?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobileDeviceRegistration"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    unregisterConnectMobileDevice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    device_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Unregistered. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        removed: number;
+                        count: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listConnectMobileDevices: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The devices. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConnectMobileDevice"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    listConnectMobileAppReleases: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The enabled app releases. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            card_key: string;
+                            version: string;
+                            fingerprint?: string | null;
+                            changelog_en?: string | null;
+                            changelog_ar?: string | null;
+                            scan_status: string;
+                            enabled: boolean;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    sendConnectMobileSyncActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    actions: {
+                        id: string;
+                        kind: string;
+                        group_id?: string;
+                        payload?: {
+                            [key: string]: unknown;
+                        };
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description One answer per action, in order. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ConnectMobileSyncAnswer"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectMobilePushKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The key state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobilePushKeys"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setConnectMobilePushKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "apns" | "fcm";
+                    key: string | null;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved; the key state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectMobilePushKeys"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getMeetingCarryOver: {

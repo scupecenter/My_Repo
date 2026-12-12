@@ -19,6 +19,7 @@ import { STAFF } from './staff';
 import { mapItem, SITE_COUNT } from './sites';
 import type { TableDisplaySetting } from '@/api/display';
 import { UI_FEATURES_SEED, type UiFeaturesSetting } from '@/api/uiFeatures';
+import { CONNECT_MOBILE_SEED, connectMobileValue, resolveConnectMobileSettings } from '@/api/connectMobile';
 import { CALENDAR_CODES, CATALOGUE, COMPLETENESS, MAIL_KIND_CATALOGUE, MISMATCH, initCfg, GATES, MILESTONES, OPEN_TASKS, SCENARIOS, START_EVENT_CODES, TASK_DEFS, type SlaSetRec, type WeightRec } from './settingsData';
 import { newDeviceState } from './newDevice';
 import { passkeyDto, passkeyState, type MockPasskey } from './passkeys';
@@ -80,6 +81,8 @@ const scoreOf = () => {
 /** The files and exports limits (contract 0.15.2771): the setting files.limits; the defaults are the former code values. */
 const FL_RANGES = { company_file_max_mb: { default: 25, min: 1, max: 200 }, media_export_max_items: { default: 1000, min: 10, max: 5000 }, presence_minutes: { default: 5, min: 1, max: 60 }, finance_scan_max_rows: { default: 200, min: 50, max: 5000 } };
 let flState = { company_file_max_mb: 25, media_export_max_items: 1000, presence_minutes: 5, finance_scan_max_rows: 200, version: 0, updated_at: null as string | null, updated_by: null };
+let cmPushKeys = { apns_configured: false, fcm_configured: false, apns_env_configured: false, fcm_env_configured: false, updated_at: null as string | null, can_edit: true }; // 9732 push keys, write-only
+let cmState = { ...structuredClone(CONNECT_MOBILE_SEED), kill_switch: false, offline_enabled: true, offline_conflict_rule: { rule: 'manual_review', autoResolve: false, keepBothVersions: true, notifyOnConflict: true }, bearer_write_enabled: false, max_devices_per_user: 3, push_enabled: true, push_bundle_id: 'app.sham.connect', push_apns_enabled: false, push_fcm_enabled: false, push_apns_sandbox: false, push_apns_team_id: '', push_apns_key_id: '', push_fcm_project_id: '', version: 0, updated_at: null as string | null, updated_by: null as { id: string; display_name: string; employee_id: string | null } | null }; // 9732 Connect Mobile full contract
 let mcState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as unknown };
 const flEnv = [{ key: 'SHAM_IMPORT_MAX_BYTES', value: 5242880, source: 'default' }, { key: 'SHAM_IMPORT_MAX_UNCOMPRESSED_BYTES', value: 52428800, source: 'default' }, { key: 'SHAM_IMPORT_MAX_ROWS', value: 2000, source: 'default' }];
 
@@ -2371,6 +2374,51 @@ export const settingsHandlers = [
     return HttpResponse.json(hit ? { key, found: true, value: hit.value, scope: hit.scope } : { key, found: false, value: null, scope: null });
   }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
+  // ------------------------------------------------------------------ Connect Mobile full settings contract (contract 0.15.9732)
+  http.get(`${B}/settings/connect-mobile-features`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...cmState, can_edit: isAdmin() }, tag(cmState.version)); }),
+  http.get(`${B}/connect-mobile/app-releases`, () => { const g = guard(); if (g) return g; const open = cmState.enabled === true && cmState.kill_switch !== true; const direct = (cmState.settings as { distribution?: { directDownloadEnabled?: boolean } }).distribution?.directDownloadEnabled === true; const items = mpaRels.filter((r) => r.enabled && r.scan_status === 'scan_pass' && ['mobile:connect-mobile-android', 'mobile:connect-mobile-ios'].includes(r.card_key) && (isAdmin() || (open && (r.card_key !== 'mobile:connect-mobile-android' || direct)))).map((r) => ({ card_key: r.card_key, version: r.version, fingerprint: r.fingerprint, changelog_en: r.changelog_en, changelog_ar: r.changelog_ar, scan_status: r.scan_status, enabled: r.enabled })); return HttpResponse.json({ items }); }),
+  http.put(`${B}/settings/connect-mobile-features`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, cmState.version); if (p) return p;
+    const b = (await request.json()) as { value?: Record<string, unknown>; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    const value = b.value ?? {};
+    for (const k of Object.keys(value)) {
+      const cmText = ['push_apns_team_id', 'push_apns_key_id', 'push_fcm_project_id'];
+      if (!['enabled', 'install_prompt', 'android_capacitor', 'ios_capacitor', 'settings', 'push_apns_enabled', 'push_fcm_enabled', 'push_apns_sandbox', ...cmText].includes(k)) errs.push({ path: `/value/${k}`, code: 'unknown_field' });
+      else if (k === 'settings' ? (typeof value[k] !== 'object' || value[k] === null) : cmText.includes(k) ? typeof value[k] !== 'string' : typeof value[k] !== 'boolean') errs.push({ path: `/value/${k}`, code: 'invalid' });
+    }
+    if (errs.length) return fields(...errs);
+    const v = viewer()!;
+    const inc = (value.settings ?? {}) as Record<string, unknown>;
+    const deep: Record<string, unknown> = { ...cmState.settings, ...inc };
+    for (const sec of ['distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer']) {
+      deep[sec] = { ...(cmState.settings as unknown as Record<string, object>)[sec], ...((inc[sec] as object) ?? {}) };
+    }
+    const merged = resolveConnectMobileSettings(deep);
+    cmState = { ...cmState, ...connectMobileValue(merged),
+      kill_switch: merged.killSwitch, offline_enabled: merged.offline.enabled, offline_conflict_rule: merged.offline.conflictRule, bearer_write_enabled: merged.bearer.writeScopeEnabled,
+      max_devices_per_user: merged.auth.maxDevicesPerUser, push_enabled: merged.notifications.pushEnabled, push_bundle_id: merged.distribution.bundleId,
+      push_apns_enabled: (value.push_apns_enabled as boolean) ?? cmState.push_apns_enabled,
+      push_fcm_enabled: (value.push_fcm_enabled as boolean) ?? cmState.push_fcm_enabled,
+      push_apns_sandbox: (value.push_apns_sandbox as boolean) ?? cmState.push_apns_sandbox,
+      push_apns_team_id: (value.push_apns_team_id as string) ?? cmState.push_apns_team_id,
+      push_apns_key_id: (value.push_apns_key_id as string) ?? cmState.push_apns_key_id,
+      push_fcm_project_id: (value.push_fcm_project_id as string) ?? cmState.push_fcm_project_id,
+      version: cmState.version + 1, updated_at: new Date().toISOString(), updated_by: { id: uid(v.employee_id ?? '9999'), display_name: v.name, employee_id: v.employee_id } };
+    return HttpResponse.json(cmState, tag(cmState.version));
+  }),
+  http.get(`${B}/settings/connect-mobile-push-keys`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(cmPushKeys); }),
+  http.put(`${B}/settings/connect-mobile-push-keys`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    const b = (await request.json()) as { provider?: string; key?: string | null; reason?: string };
+    if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
+    if (b.provider !== 'apns' && b.provider !== 'fcm') return fields({ path: '/provider', code: 'invalid' });
+    cmPushKeys = { ...cmPushKeys, [`${b.provider}_configured`]: b.key !== null, updated_at: new Date().toISOString() };
+    return HttpResponse.json(cmPushKeys);
+  }),
   http.get(`${B}/settings/meeting-carry-over`, () => { const g = needAdmin(); if (g) return g; return HttpResponse.json(mcState, tag(mcState.version)); }),
   http.put(`${B}/settings/meeting-carry-over`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;

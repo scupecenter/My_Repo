@@ -1,0 +1,76 @@
+import { Body, Controller, Get, Headers, Post, Put, Res } from '@nestjs/common';
+import type { Response } from 'express';
+import { Auth } from '../auth/decorators';
+import type { AuthContext } from '../auth/auth.types';
+import { etagHeader } from '../common/etag';
+import { ConnectMobileService } from './connect-mobile.service';
+
+/** Settings > Connect > Mobile (9732): the one Connect Mobile settings screen — the full contract under mobile.features. */
+@Controller()
+export class ConnectMobileSettingsController {
+  constructor(private readonly mobile: ConnectMobileService) {}
+
+  @Get('settings/connect-mobile-features')
+  async mobileSettings(@Res({ passthrough: true }) res: Response) {
+    const r = (await this.mobile.featuresState()) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  @Put('settings/connect-mobile-features')
+  async setMobileSettings(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    const r = (await this.mobile.setFeatures(auth, ifMatch, body)) as { version?: number };
+    if (typeof r.version === 'number') res.setHeader('ETag', etagHeader(r.version));
+    return r;
+  }
+
+  /**
+   * Generate the Android release signing keystore, persist it sealed as the one signing key, and download it
+   * (PKCS#12). The response is the file itself, never cached; the certificate fingerprint and serial ride in
+   * headers so the screen can show what was recorded. Replacing a different persisted key needs the body's
+   * confirmChange, after the breaks-updates warning.
+   */
+  @Post('settings/connect-mobile-signing-key/generate')
+  async generateSigningKey(@Auth() auth: AuthContext, @Body() body: unknown, @Res() res: Response) {
+    const r = await this.mobile.generateSigningKey(auth, body);
+    res.setHeader('Content-Type', r.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${r.fileName}"`);
+    res.setHeader('Content-Length', String(r.buffer.length));
+    res.setHeader('X-Signing-Cert-Sha256', r.fingerprint);
+    res.setHeader('X-Signing-Cert-Serial', r.serialNumber);
+    res.setHeader('X-Signing-Key-Alias', r.alias);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(r.buffer);
+  }
+
+  /** Import an existing PKCS#12 keystore as the one persisted signing key; answers its public state. */
+  @Post('settings/connect-mobile-signing-key/import')
+  async importSigningKey(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.mobile.importSigningKey(auth, body);
+  }
+
+  /** The persisted signing key's public state: alias, fingerprint, serial, source. Never the key itself. */
+  @Get('settings/connect-mobile-signing-key/state')
+  async signingKeyState() {
+    return this.mobile.signingKeyState();
+  }
+
+  /**
+   * Re-download the persisted keystore exactly as entered, for export to the build secrets. Never cached;
+   * fingerprint, serial, alias and the keystore password ride in headers so the build secrets can be sealed
+   * from this one export.
+   */
+  @Post('settings/connect-mobile-signing-key/export')
+  async exportSigningKey(@Auth() auth: AuthContext, @Body() body: unknown, @Res() res: Response) {
+    const r = await this.mobile.exportSigningKey(auth, body);
+    res.setHeader('Content-Type', r.contentType);
+    res.setHeader('Content-Disposition', `attachment; filename="${r.fileName}"`);
+    res.setHeader('Content-Length', String(r.buffer.length));
+    res.setHeader('X-Signing-Cert-Sha256', r.fingerprint);
+    res.setHeader('X-Signing-Cert-Serial', r.serialNumber);
+    res.setHeader('X-Signing-Key-Alias', r.alias);
+    res.setHeader('X-Signing-Key-Password', r.password);
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(200).send(r.buffer);
+  }
+}

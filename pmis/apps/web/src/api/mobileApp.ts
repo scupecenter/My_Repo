@@ -1,0 +1,66 @@
+import { useQuery } from '@tanstack/react-query';
+import { api } from './client';
+
+/**
+ * The two Connect Mobile native app files as App Marketplace releases.
+ * A System Admin records and enables each release entirely from the
+ * settings screens (Settings > Screens > Marketplace approvals > Record a
+ * release: card, version, SHA-256 fingerprint, download/App Store link,
+ * scan result; then Enable) and turns Connect Mobile on in
+ * Settings > Connect > Mobile. No coding or SQL is needed. The download
+ * link the admin enters rides the first line of the release changelog.
+ *
+ * - Android app file (APK/AAB): card `mobile:connect-mobile-android`
+ * - iOS app file (IPA):         card `mobile:connect-mobile-ios`
+ *
+ * iOS installs from the App Store; an APK does not work on iPhone.
+ * Every signed-in user reads the enabled releases from
+ * GET /connect-mobile/app-releases (admins also preview them before the
+ * module switch is on); only enabled, scan-passed releases are returned.
+ */
+export const MOBILE_ANDROID_CARD_KEY = 'mobile:connect-mobile-android';
+export const MOBILE_IOS_CARD_KEY = 'mobile:connect-mobile-ios';
+
+export type MobileAppFile = 'android' | 'ios';
+
+export function mobileCardKey(file: MobileAppFile): string {
+  return file === 'android' ? MOBILE_ANDROID_CARD_KEY : MOBILE_IOS_CARD_KEY;
+}
+
+export interface MobileAppRelease {
+  card_key: string;
+  version: string;
+  fingerprint: string | null;
+  changelog_en: string | null;
+  changelog_ar: string | null;
+  scan_status: string;
+  enabled: boolean;
+}
+
+const URL_RE = /https?:\/\/[^\s"'<>]+/;
+
+/** The download link for a release, taken from the first URL in its
+ *  English changelog (the release record carries the link). */
+export function downloadUrl(release: MobileAppRelease | undefined): string | null {
+  if (!release) return null;
+  const m = URL_RE.exec(release.changelog_en ?? '');
+  return m ? m[0] : null;
+}
+
+export type MobileAppReleases = {
+  android?: MobileAppRelease;
+  ios?: MobileAppRelease;
+};
+
+/** The two app files' enabled marketplace releases (undefined until a
+ *  System Admin records and enables a release for that file). */
+export function useMobileAppReleases(): MobileAppReleases {
+  const q = useQuery({
+    queryKey: ['connect-mobile-app-releases'],
+    retry: false,
+    queryFn: () => api.get<{ items: MobileAppRelease[] }>('/connect-mobile/app-releases'),
+  });
+  const list = q.data?.items ?? [];
+  const byKey = (key: string) => list.find((r) => r.card_key === key && r.enabled !== false);
+  return { android: byKey(MOBILE_ANDROID_CARD_KEY), ios: byKey(MOBILE_IOS_CARD_KEY) };
+}

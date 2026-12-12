@@ -181,4 +181,6 @@ REVOKE ALL ON goals, goal_key_results, goal_links, record_pages FROM sham_app, p
 
 -- branch narrowing (kept from the branch on top of main, P-M1 dual form)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON register_records, register_steps, register_level_actors, register_level_voters, register_definitions, register_fields, register_sections, register_task_sources FROM sham_app, pmis_app; -- 0019: register records and their approved projections only through reg_* functions
+REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON connect_mobile_devices, connect_mobile_sync_actions FROM sham_app, pmis_app; -- 9732: Connect Mobile devices and the sync ledger only through the mobile_* definer doors; SELECT stays (RLS own rows)
+REVOKE ALL ON connect_mobile_push_secrets FROM sham_app, pmis_app; -- 9732: the sealed APNs/FCM provider keys only through mobile_push_key_set / mobile_push_keys_state / mobile_push_secrets_for_sender (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON change_requests, as_built_type_sources FROM sham_app, pmis_app; -- 0062: the typed projections of Change Control, RF & Design, Acquisition, Readiness & Handover and As-Built are written only by the approval feeds (p4a_feed_*, owner pmis_definer); the item-type sources of As-Built are configuration

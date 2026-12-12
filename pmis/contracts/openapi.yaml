@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9732 (2026-12-10): Connect Mobile (migration 9732, mirror `db/sql/9732_connect_mobile.sql`). Additive, off by default. `mobile.features` {`enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true), `settings` (the full Connect Mobile contract: communication, employee services, auth/device, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope, distribution)} with `GET`/`PUT /settings/connect-mobile-features` (System Admin or an all-regions delegate of `admin.settings`; reason, step-up, If-Match, audited `mobile_features_update`; the PUT merges the sent keys and the contract replaces whole). Capacitor is the one native wrapper (Android APK/AAB, iOS IPA, bundle id `app.sham.connect`, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`); external channels, location tracking and the bearer-token write scope are off by default and locked invariants cannot be weakened. While off, the Connect manifest is not served to the app. Server doors: the device token registry (`POST /connect-mobile/push/register`, `POST /connect-mobile/push/unregister`, `GET /connect-mobile/devices`; own devices only, tokens never returned), admin-entered APNs/FCM provider keys (`GET`/`PUT /settings/connect-mobile-push-keys`; sealed AES-256-GCM, write-only, reason + step-up, audited `connect_mobile_push_key_update`, environment fallback; provider switches `push_apns_enabled`/`push_fcm_enabled`/`push_apns_sandbox` and identifiers `push_apns_team_id`/`push_apns_key_id`/`push_fcm_project_id` merge beside the contract, all off/empty by default), the APNs/FCM sender over the central notifications unit with IDs-and-type-only payloads and quiet-hours holding, and the offline sync ledger (`POST /connect-mobile/sync/actions`; idempotent, approvals online-only). The bearer scope `connect-mobile.write` may write only the sync and push-registration paths while the contract bearer switch is on.
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
@@ -16682,6 +16683,295 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-mobile-features:
+    get:
+      tags: [settings]
+      operationId: getConnectMobileFeatures
+      summary: The Connect Mobile settings and full contract (0.15.9732)
+      description: |
+        0.15.9732. The setting `mobile.features`: `enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true) and `settings`, the full Connect Mobile contract edited from the one Settings > Connect > Mobile screen. `version` moves on every save (the ETag).
+      responses:
+        '200':
+          description: The setting.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobileFeatures'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setConnectMobileFeatures
+      summary: Save the Connect Mobile settings contract (reason, step-up, If-Match, audited)
+      description: |
+        0.15.9732. System Admin, or a delegation of `admin.settings` edit for all regions. One audit row `mobile_features_update` with before and after values and the reason. The PUT merges the sent keys; `settings` (the full contract) replaces whole and the mirror keys are derived from it. Unknown keys are refused.
+      x-db-path: admin_set_mobile_features
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [value, reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+                value:
+                  type: object
+                  additionalProperties: false
+                  properties:
+                    enabled: {type: boolean}
+                    install_prompt: {type: boolean}
+                    android_capacitor: {type: boolean}
+                    ios_capacitor: {type: boolean}
+                    settings: {$ref: '#/components/schemas/ConnectMobileSettingsContract'}
+                    push_apns_enabled: {type: boolean}
+                    push_fcm_enabled: {type: boolean}
+                    push_apns_sandbox: {type: boolean}
+                    push_apns_team_id: {type: string, maxLength: 32}
+                    push_apns_key_id: {type: string, maxLength: 32}
+                    push_fcm_project_id: {type: string, maxLength: 64}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobileFeatures'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /connect-mobile/push/register:
+    post:
+      tags: [notifications]
+      operationId: registerConnectMobileDevice
+      summary: Register this device for Connect Mobile push (0.15.9732)
+      description: |
+        0.15.9732. Registers (or refreshes) the caller's own device in the token registry for APNs (iOS) or FCM
+        (Android). Refused while Connect Mobile is off or the kill switch is on, and past the per-person device
+        limit of the settings contract. A bearer token needs the `connect-mobile.write` scope and the contract
+        bearer write switch. The push token is never returned. Audited `connect_mobile_device_register`.
+      x-db-path: mobile_device_register
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [device_id, platform, push_token]
+              properties:
+                device_id: {type: string, minLength: 1, maxLength: 128}
+                platform: {type: string, enum: [ios, android]}
+                push_token: {type: string, minLength: 16, maxLength: 512}
+                app_version: {type: string, maxLength: 32}
+                locale: {type: string, maxLength: 16}
+      responses:
+        '200':
+          description: Registered.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobileDeviceRegistration'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /connect-mobile/push/unregister:
+    post:
+      tags: [notifications]
+      operationId: unregisterConnectMobileDevice
+      summary: Unregister this device from Connect Mobile push (0.15.9732)
+      description: |
+        0.15.9732. Revokes the caller's own device row; another person's device is untouched (`removed: 0`).
+        Audited `connect_mobile_device_unregister` when a row was removed.
+      x-db-path: mobile_device_unregister
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [device_id]
+              properties:
+                device_id: {type: string, minLength: 1, maxLength: 128}
+      responses:
+        '200':
+          description: Unregistered.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [removed, count]
+                properties:
+                  removed: {type: integer, minimum: 0}
+                  count: {type: integer, minimum: 0}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /connect-mobile/devices:
+    get:
+      tags: [notifications]
+      operationId: listConnectMobileDevices
+      summary: My registered Connect Mobile devices (0.15.9732)
+      description: |
+        0.15.9732. The caller's active devices. Push tokens are never returned.
+      x-db-path: mobile_my_devices
+      responses:
+        '200':
+          description: The devices.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ConnectMobileDevice'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/app-releases:
+    get:
+      tags: [notifications]
+      operationId: listConnectMobileAppReleases
+      summary: Enabled Connect Mobile app releases for download (0.15.9732)
+      description: |
+        0.15.9732. The latest enabled, scan-passed marketplace release of each Connect Mobile card
+        (mobile:connect-mobile-android APK/AAB, mobile:connect-mobile-ios IPA) for every signed-in user while
+        Connect Mobile is open; Android also needs the direct-download setting. A settings admin previews the
+        releases before the switches are on. The admin records and enables releases from Settings > Screens >
+        Marketplace approvals (card, version, SHA-256 fingerprint, download/App Store link, scan result) and
+        turns the module on in Settings > Connect > Mobile; no coding or SQL. The download link rides the
+        first line of the release changelog.
+      x-db-path: mobile_app_releases
+      responses:
+        '200':
+          description: The enabled app releases.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [card_key, version, scan_status, enabled]
+                      properties:
+                        card_key: {type: string}
+                        version: {type: string}
+                        fingerprint: {type: [string, 'null']}
+                        changelog_en: {type: [string, 'null']}
+                        changelog_ar: {type: [string, 'null']}
+                        scan_status: {type: string}
+                        enabled: {type: boolean}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /connect-mobile/sync/actions:
+    post:
+      tags: [me]
+      operationId: sendConnectMobileSyncActions
+      summary: Send queued offline actions (0.15.9732)
+      description: |
+        0.15.9732. The offline queue of the mobile client, in order. Each action id is the idempotency key: a
+        replay returns the first answer (`replayed: true`) and does nothing twice. Approvals and security changes
+        answer `attention`/`online_only` and are never executed from the queue; an unknown kind answers
+        `attention`/`unknown_kind`, never a silent drop. Refused while Connect Mobile is off, the kill switch is
+        on, or offline work is switched off in the contract. Audited `connect_mobile_sync_action` per new action.
+      x-db-path: mobile_sync_action
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [actions]
+              properties:
+                actions:
+                  type: array
+                  minItems: 1
+                  maxItems: 50
+                  items:
+                    type: object
+                    additionalProperties: false
+                    required: [id, kind]
+                    properties:
+                      id: {type: string, minLength: 1, maxLength: 128}
+                      kind: {type: string, minLength: 1, maxLength: 80}
+                      group_id: {type: string, maxLength: 128}
+                      payload: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: One answer per action, in order.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ConnectMobileSyncAnswer'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/connect-mobile-push-keys:
+    get:
+      tags: [settings]
+      operationId: getConnectMobilePushKeys
+      summary: Which Connect Mobile push provider keys are entered (0.15.9732)
+      description: |
+        0.15.9732. Booleans only: whether the APNs and FCM keys are entered (sealed in the database) or present
+        in the server environment. A key is never returned. System Admin, or a delegation of `admin.settings`
+        edit for all regions.
+      x-db-path: mobile_push_keys_state
+      responses:
+        '200':
+          description: The key state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobilePushKeys'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setConnectMobilePushKey
+      summary: Enter or clear a Connect Mobile push provider key (0.15.9732)
+      description: |
+        0.15.9732. The APNs `.p8` private key or the FCM service-account JSON, entered by an admin, sealed with
+        AES-256-GCM before storage and never returned; `key: null` clears it. Reason and step-up required.
+        Audited `connect_mobile_push_key_update` with configured before/after only, never any part of the key.
+      x-db-path: mobile_push_key_set
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [provider, key, reason]
+              properties:
+                provider: {type: string, enum: [apns, fcm]}
+                key: {type: [string, 'null'], maxLength: 20000}
+                reason: {type: string, minLength: 3, maxLength: 500}
+      responses:
+        '200':
+          description: Saved; the key state.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ConnectMobilePushKeys'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/meeting-carry-over:
     get:
       tags: [settings]
@@ -40287,6 +40577,257 @@ components:
             type: array
             items: {type: string}
           enabled: {type: boolean}
+    ConnectMobileSettingsContract:
+      type: object
+      additionalProperties: false
+      required: [enabled, killSwitch, installPrompt, distribution, auth, offline, connect, employee, notifications, capture, location, accessibility, lifecycle, bearer, attendance]
+      properties:
+        enabled: {type: boolean}
+        killSwitch: {type: boolean}
+        installPrompt: {type: boolean}
+        distribution:
+          type: object
+          additionalProperties: false
+          required: [wrapper, androidCapacitor, iosCapacitor, androidCardKey, iosCardKey, androidPackageTypes, iosPackageTypes, bundleId, directDownloadEnabled, mdmEnabled, updateChannel]
+          properties:
+            wrapper: {type: string, enum: [capacitor]}
+            androidCapacitor: {type: boolean}
+            iosCapacitor: {type: boolean}
+            androidCardKey: {type: string, minLength: 1, maxLength: 200}
+            iosCardKey: {type: string, minLength: 1, maxLength: 200}
+            androidPackageTypes: {type: array, items: {type: string, enum: [apk, aab]}, minItems: 1}
+            iosPackageTypes: {type: array, items: {type: string, enum: [ipa]}, minItems: 1, maxItems: 1}
+            bundleId: {type: string, minLength: 1, maxLength: 200}
+            directDownloadEnabled: {type: boolean}
+            mdmEnabled: {type: boolean}
+            updateChannel: {type: string, enum: [stable, beta]}
+        auth:
+          type: object
+          additionalProperties: false
+          required: [biometricRequired, twoFactorRequired, pinFallbackAllowed, maxDevicesPerUser, sessionIdleLockMinutes, deviceAttestationRequired, jailbreakResponse]
+          properties:
+            biometricRequired: {type: boolean}
+            twoFactorRequired: {type: boolean}
+            pinFallbackAllowed: {type: boolean}
+            maxDevicesPerUser: {type: integer, minimum: 1, maximum: 10}
+            sessionIdleLockMinutes: {type: integer, minimum: 1, maximum: 240}
+            deviceAttestationRequired: {type: boolean}
+            jailbreakResponse: {type: string, enum: [block, warn, allow]}
+        offline:
+          type: object
+          additionalProperties: false
+          required: [enabled, briefcaseHorizonDays, attachmentPolicy, maxBriefcaseMb, wifiOnlySync, approvalsOnlineOnly, conflictRule]
+          properties:
+            enabled: {type: boolean}
+            briefcaseHorizonDays: {type: integer, minimum: 1, maximum: 90}
+            attachmentPolicy: {type: string, enum: [none, thumbnails, full]}
+            maxBriefcaseMb: {type: integer, minimum: 16, maximum: 4096}
+            wifiOnlySync: {type: boolean}
+            approvalsOnlineOnly: {type: boolean, enum: [true]}
+            conflictRule:
+              type: object
+              additionalProperties: false
+              required: [rule, autoResolve, keepBothVersions, notifyOnConflict]
+              properties:
+                rule: {type: string, enum: [manual_review, server_wins, client_wins, last_write_wins], default: manual_review}
+                autoResolve: {type: boolean, default: false}
+                keepBothVersions: {type: boolean, default: true}
+                notifyOnConflict: {type: boolean, default: true}
+        connect:
+          type: object
+          additionalProperties: false
+          required: [chatEnabled, channelsEnabled, voiceNotesEnabled, callsEnabled, videoCallsEnabled, meetingsEnabled, screenShareEnabled, presenceEnabled, readReceiptsEnabled, calendarEnabled, emailInEnabled, emailOutEnabled, whatsappEnabled, smsEnabled, telegramEnabled, callRecordingEnabled, messageEditWindowMinutes]
+          properties:
+            chatEnabled: {type: boolean}
+            channelsEnabled: {type: boolean}
+            voiceNotesEnabled: {type: boolean}
+            callsEnabled: {type: boolean}
+            videoCallsEnabled: {type: boolean}
+            meetingsEnabled: {type: boolean}
+            screenShareEnabled: {type: boolean}
+            presenceEnabled: {type: boolean}
+            readReceiptsEnabled: {type: boolean}
+            calendarEnabled: {type: boolean}
+            emailInEnabled: {type: boolean}
+            emailOutEnabled: {type: boolean}
+            whatsappEnabled: {type: boolean}
+            smsEnabled: {type: boolean}
+            telegramEnabled: {type: boolean}
+            callRecordingEnabled: {type: boolean}
+            messageEditWindowMinutes: {type: integer, minimum: 0, maximum: 1440}
+        employee:
+          type: object
+          additionalProperties: false
+          required: [tasksEnabled, taskCreateEnabled, approvalsEnabled, notificationsInboxEnabled, calendarEnabled, announcementsEnabled, documentsEnabled, documentUploadEnabled, searchEnabled, dashboardEnabled, myDayEnabled, delegationsEnabled, absenceRequestsEnabled, dailyPlanEnabled, issuesEnabled, fieldFormsEnabled, sitesEnabled, registersEnabled, knowledgeEnabled, weatherEnabled]
+          properties:
+            tasksEnabled: {type: boolean}
+            taskCreateEnabled: {type: boolean}
+            approvalsEnabled: {type: boolean}
+            notificationsInboxEnabled: {type: boolean}
+            calendarEnabled: {type: boolean}
+            announcementsEnabled: {type: boolean}
+            documentsEnabled: {type: boolean}
+            documentUploadEnabled: {type: boolean}
+            searchEnabled: {type: boolean}
+            dashboardEnabled: {type: boolean}
+            myDayEnabled: {type: boolean}
+            delegationsEnabled: {type: boolean}
+            absenceRequestsEnabled: {type: boolean}
+            dailyPlanEnabled: {type: boolean}
+            issuesEnabled: {type: boolean}
+            fieldFormsEnabled: {type: boolean}
+            sitesEnabled: {type: boolean}
+            registersEnabled: {type: boolean}
+            knowledgeEnabled: {type: boolean}
+            weatherEnabled: {type: boolean}
+        notifications:
+          type: object
+          additionalProperties: false
+          required: [pushEnabled, pushPayloadIdsOnly, centralUnitTopics, quietHoursEnabled, dndEscalationBypass]
+          properties:
+            pushEnabled: {type: boolean}
+            pushPayloadIdsOnly: {type: boolean, enum: [true]}
+            centralUnitTopics: {type: boolean, enum: [true]}
+            quietHoursEnabled: {type: boolean}
+            dndEscalationBypass: {type: boolean}
+        capture:
+          type: object
+          additionalProperties: false
+          required: [gpsStampRequired, inAppCameraRequiredForProof, photoMaxMb, signatureRequired]
+          properties:
+            gpsStampRequired: {type: boolean}
+            inAppCameraRequiredForProof: {type: boolean}
+            photoMaxMb: {type: integer, minimum: 1, maximum: 100}
+            signatureRequired: {type: boolean}
+        location:
+          type: object
+          additionalProperties: false
+          required: [trackingMode, geofenceEnabled, retentionDays]
+          properties:
+            trackingMode: {type: string, enum: [off, check_in, shift, live]}
+            geofenceEnabled: {type: boolean}
+            retentionDays: {type: integer, minimum: 1, maximum: 3650}
+        accessibility:
+          type: object
+          additionalProperties: false
+          required: [arabicEnabled, englishEnabled, rtlEnabled, darkModeEnabled, fontScaleMaxPercent]
+          properties:
+            arabicEnabled: {type: boolean}
+            englishEnabled: {type: boolean}
+            rtlEnabled: {type: boolean}
+            darkModeEnabled: {type: boolean}
+            fontScaleMaxPercent: {type: integer, minimum: 100, maximum: 300}
+        lifecycle:
+          type: object
+          additionalProperties: false
+          required: [minAppVersion, forcedUpgrade, maintenanceMode]
+          properties:
+            minAppVersion: {type: string, minLength: 1, maxLength: 200}
+            forcedUpgrade: {type: boolean}
+            maintenanceMode: {type: boolean}
+        bearer:
+          type: object
+          additionalProperties: false
+          required: [writeScopeEnabled]
+          properties:
+            writeScopeEnabled: {type: boolean}
+        attendance:
+          type: object
+          additionalProperties: false
+          required: [enabled, clockInEnabled, clockOutEnabled, geofenceCheckEnabled, radiusM, perSiteRadiusEnabled, accuracyThresholdM, offSiteClockEnabled, offSiteReasonRequired, offSiteApprovalRequired, offlineQueueEnabled, maxOfflineQueueAgeHours, syncOnReconnect, notificationsEnabled, notifyApproverOnOffSite, notifyEmployeeOnDecision, centralUnitTopics, auditTrailEnabled, readPermissionKey, managePermissionKey, historyEnabled]
+          properties:
+            enabled: {type: boolean}
+            clockInEnabled: {type: boolean}
+            clockOutEnabled: {type: boolean}
+            geofenceCheckEnabled: {type: boolean}
+            radiusM: {type: integer, minimum: 5, maximum: 5000}
+            perSiteRadiusEnabled: {type: boolean}
+            accuracyThresholdM: {type: integer, minimum: 5, maximum: 1000}
+            offSiteClockEnabled: {type: boolean}
+            offSiteReasonRequired: {type: boolean}
+            offSiteApprovalRequired: {type: boolean}
+            offlineQueueEnabled: {type: boolean}
+            maxOfflineQueueAgeHours: {type: integer, minimum: 1, maximum: 720}
+            syncOnReconnect: {type: boolean}
+            notificationsEnabled: {type: boolean}
+            notifyApproverOnOffSite: {type: boolean}
+            notifyEmployeeOnDecision: {type: boolean}
+            centralUnitTopics: {type: boolean, enum: [true]}
+            auditTrailEnabled: {type: boolean, enum: [true]}
+            readPermissionKey: {type: string, enum: ['attendance.read']}
+            managePermissionKey: {type: string, enum: ['admin.settings']}
+            historyEnabled: {type: boolean}
+    ConnectMobileFeatures:
+      type: object
+      required: [enabled, install_prompt, android_capacitor, ios_capacitor, settings, kill_switch, offline_enabled, offline_conflict_rule, bearer_write_enabled, max_devices_per_user, push_enabled, push_bundle_id, push_apns_enabled, push_fcm_enabled, push_apns_sandbox, push_apns_team_id, push_apns_key_id, push_fcm_project_id, version, updated_at, updated_by]
+      properties:
+        enabled: {type: boolean}
+        install_prompt: {type: boolean}
+        android_capacitor: {type: boolean}
+        ios_capacitor: {type: boolean}
+        settings: {$ref: '#/components/schemas/ConnectMobileSettingsContract'}
+        kill_switch: {type: boolean}
+        offline_enabled: {type: boolean}
+        offline_conflict_rule:
+          type: object
+          additionalProperties: false
+          required: [rule, autoResolve, keepBothVersions, notifyOnConflict]
+          properties:
+            rule: {type: string, enum: [manual_review, server_wins, client_wins, last_write_wins]}
+            autoResolve: {type: boolean}
+            keepBothVersions: {type: boolean}
+            notifyOnConflict: {type: boolean}
+        bearer_write_enabled: {type: boolean}
+        max_devices_per_user: {type: integer, minimum: 1, maximum: 10}
+        push_enabled: {type: boolean}
+        push_bundle_id: {type: string}
+        push_apns_enabled: {type: boolean}
+        push_fcm_enabled: {type: boolean}
+        push_apns_sandbox: {type: boolean}
+        push_apns_team_id: {type: string}
+        push_apns_key_id: {type: string}
+        push_fcm_project_id: {type: string}
+        version: {type: integer, minimum: 0}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {oneOf: [{$ref: '#/components/schemas/UserRef'}, {type: 'null'}]}
+    ConnectMobileDeviceRegistration:
+      type: object
+      required: [id, device_id, platform, count]
+      properties:
+        id: {type: string, format: uuid}
+        device_id: {type: string}
+        platform: {type: string, enum: [ios, android]}
+        count: {type: integer, minimum: 0}
+    ConnectMobileDevice:
+      type: object
+      required: [id, device_id, platform, app_version, locale, last_seen_at, last_pushed_at]
+      properties:
+        id: {type: string, format: uuid}
+        device_id: {type: string}
+        platform: {type: string, enum: [ios, android]}
+        app_version: {type: [string, 'null']}
+        locale: {type: [string, 'null']}
+        last_seen_at: {type: string, format: date-time}
+        last_pushed_at: {type: [string, 'null'], format: date-time}
+    ConnectMobileSyncAnswer:
+      type: object
+      required: [id, kind, state, reason, replayed]
+      properties:
+        id: {type: string}
+        kind: {type: string}
+        state: {type: string, enum: [done, attention]}
+        reason: {type: [string, 'null']}
+        replayed: {type: boolean}
+    ConnectMobilePushKeys:
+      type: object
+      required: [apns_configured, fcm_configured, apns_env_configured, fcm_env_configured, updated_at, can_edit]
+      properties:
+        apns_configured: {type: boolean}
+        fcm_configured: {type: boolean}
+        apns_env_configured: {type: boolean}
+        fcm_env_configured: {type: boolean}
+        updated_at: {type: [string, 'null'], format: date-time}
+        can_edit: {type: boolean}
     MeetingCarryOver:
       type: object
       required: [enabled, version, updated_at, updated_by]

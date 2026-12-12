@@ -1,0 +1,10 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Connect Mobile</string>
+    <string name="title_activity_main">Connect Mobile</string>
+    <string name="package_name">app.sham.connect</string>
+    <string name="custom_url_scheme">app.sham.connect</string>
+    <!-- Production origin host for App Links; replace before the first store build. -->
+    <string name="host">pmis.example.com</string>
+    <string name="asset_statements">[{\"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": {\"namespace\": \"web\", \"site\": \"https://pmis.example.com\"}}]</string>
+</resources>

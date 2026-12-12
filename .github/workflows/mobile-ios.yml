@@ -1,0 +1,166 @@
+# Connect Mobile iOS build (unsigned).
+# Builds the Capacitor iOS app from pmis/apps/web on a macOS runner and
+# uploads the unsigned .app packaged as an unsigned IPA artifact, listed
+# for the in-system App Marketplace card (mobile:connect-mobile-ios).
+# A signed, installable IPA and App Store submission require an Apple
+# Developer account, distribution certificate and provisioning profile;
+# none of those secrets live in this repository. When the admin seals the
+# CI secrets IOS_CERTIFICATE_BASE64, IOS_CERTIFICATE_PASSWORD,
+# IOS_PROVISIONING_PROFILE_BASE64, IOS_TEAM_ID and IOS_PROFILE_NAME, this
+# workflow archives and exports the official signed IPA; without them it
+# packages the unsigned IPA, which proves the iOS build only and does not
+# install on a stock iPhone. The mobile.features release settings hold only
+# the non-secret state/metadata.
+name: Connect Mobile iOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_url:
+        description: 'Production server origin, e.g. https://pmis.example.com (blank = CONNECT_SERVER_URL variable)'
+        required: false
+        type: string
+  push:
+    branches: [main, build/siteconnect-foundation]
+    paths:
+      - '.github/workflows/mobile-ios.yml'
+      - 'pmis/apps/web/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Connect Mobile iOS unsigned build
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: pmis/apps/web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: pmis/apps/web
+        run: npm ci
+
+      - name: Resolve production server address (admin setting, never coded)
+        env:
+          INPUT_SERVER_URL: ${{ inputs.server_url }}
+          VAR_SERVER_URL: ${{ vars.CONNECT_SERVER_URL }}
+        run: |
+          SERVER_URL="${INPUT_SERVER_URL:-$VAR_SERVER_URL}"
+          if [ -n "$SERVER_URL" ]; then
+            case "$SERVER_URL" in https://*) ;; *) echo "server_url must be https"; exit 1;; esac
+            echo "VITE_API_BASE_URL=${SERVER_URL%/}/api/v1" >> "$GITHUB_ENV"
+            echo "production server: ${SERVER_URL%/}"
+          else
+            echo "production server: unset, app uses on-device runtime override / same-origin"
+          fi
+
+      - name: Build web assets and sync Capacitor iOS
+        working-directory: pmis/apps/web
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Install CocoaPods dependencies
+        working-directory: pmis/apps/web/ios/App
+        run: pod install
+
+      - name: Import signing certificate and profile (only when sealed secrets exist)
+        env:
+          IOS_CERTIFICATE_BASE64: ${{ secrets.IOS_CERTIFICATE_BASE64 }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_PROVISIONING_PROFILE_BASE64: ${{ secrets.IOS_PROVISIONING_PROFILE_BASE64 }}
+        run: |
+          if { [ -n "$IOS_CERTIFICATE_BASE64" ] && [ -z "$IOS_PROVISIONING_PROFILE_BASE64" ]; } || { [ -z "$IOS_CERTIFICATE_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ]; }; then
+            echo "iOS signing: seal both IOS_CERTIFICATE_BASE64 and IOS_PROVISIONING_PROFILE_BASE64, or neither"; exit 1
+          fi
+          if [ -n "$IOS_CERTIFICATE_BASE64" ] && [ -n "$IOS_PROVISIONING_PROFILE_BASE64" ]; then
+            KEYCHAIN="$RUNNER_TEMP/connect-signing.keychain-db"
+            security create-keychain -p actions "$KEYCHAIN"
+            security set-keychain-settings -lut 21600 "$KEYCHAIN"
+            security unlock-keychain -p actions "$KEYCHAIN"
+            echo "$IOS_CERTIFICATE_BASE64" | base64 -d > "$RUNNER_TEMP/distribution.p12"
+            security import "$RUNNER_TEMP/distribution.p12" -P "$IOS_CERTIFICATE_PASSWORD" -A -t cert -f pkcs12 -k "$KEYCHAIN"
+            security list-keychain -d user -s "$KEYCHAIN"
+            mkdir -p "$HOME/Library/MobileDevice/Provisioning Profiles"
+            echo "$IOS_PROVISIONING_PROFILE_BASE64" | base64 -d > "$HOME/Library/MobileDevice/Provisioning Profiles/connect.mobileprovision"
+            echo "CONNECT_IOS_SIGNED=1" >> "$GITHUB_ENV"
+            echo "iOS signing: distribution certificate present"
+          else
+            echo "iOS signing: no certificate secret, unsigned build"
+          fi
+
+      - name: Build iOS app unsigned
+        working-directory: pmis/apps/web/ios/App
+        run: |
+          if [ -n "$CONNECT_IOS_SIGNED" ]; then echo "signed path: archive step below"; exit 0; fi
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Archive and export signed IPA (only with certificate)
+        if: env.CONNECT_IOS_SIGNED == '1'
+        working-directory: pmis/apps/web/ios/App
+        env:
+          IOS_TEAM_ID: ${{ secrets.IOS_TEAM_ID }}
+          IOS_PROFILE_NAME: ${{ secrets.IOS_PROFILE_NAME }}
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            DEVELOPMENT_TEAM="$IOS_TEAM_ID" CODE_SIGN_STYLE=Manual \
+            PROVISIONING_PROFILE_SPECIFIER="$IOS_PROFILE_NAME" archive
+          cat > "$RUNNER_TEMP/ExportOptions.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+          <key>method</key><string>app-store-connect</string>
+          <key>teamID</key><string>$IOS_TEAM_ID</string>
+          <key>signingStyle</key><string>manual</string>
+          <key>provisioningProfiles</key><dict><key>app.sham.connect</key><string>$IOS_PROFILE_NAME</string></dict>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" \
+            -exportOptionsPlist "$RUNNER_TEMP/ExportOptions.plist" \
+            -exportPath "$RUNNER_TEMP/export"
+          cp "$RUNNER_TEMP"/export/*.ipa "$RUNNER_TEMP/connect-mobile-ios-signed.ipa"
+          ls -l "$RUNNER_TEMP/connect-mobile-ios-signed.ipa"
+
+      - name: Package unsigned IPA
+        if: env.CONNECT_IOS_SIGNED != '1'
+        run: |
+          APP_PATH="$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          echo "app: $APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry connect-mobile-ios-unsigned.ipa Payload
+          ls -l connect-mobile-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: connect-mobile-ios
+          path: |
+            ${{ runner.temp }}/connect-mobile-ios-unsigned.ipa
+            ${{ runner.temp }}/connect-mobile-ios-signed.ipa
+          if-no-files-found: error
+          retention-days: 30

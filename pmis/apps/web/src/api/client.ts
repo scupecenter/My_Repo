@@ -1,7 +1,27 @@
 import { diffLeaves, type Change } from '@/lib/changeDiff';
 import type { Problem } from './types';
 
-export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? '/api/v1';
+const RUNTIME_SERVER_KEY = 'connect-mobile.serverUrl';
+/** On-device runtime server override (native first launch / deep link): https origin only, stored locally. */
+export function setRuntimeServerUrl(url: string | null): boolean {
+  try {
+    if (!url) { localStorage.removeItem(RUNTIME_SERVER_KEY); return true; }
+    const u = new URL(url.trim());
+    if (u.protocol !== 'https:') return false;
+    localStorage.setItem(RUNTIME_SERVER_KEY, u.origin);
+    return true;
+  } catch { return false; }
+}
+function runtimeApiBase(): string | null {
+  try {
+    const v = localStorage.getItem(RUNTIME_SERVER_KEY);
+    if (!v) return null;
+    const u = new URL(v);
+    return u.protocol === 'https:' ? `${u.origin}/api/v1` : null;
+  } catch { return null; }
+}
+/** Build-time CONNECT_SERVER_URL (VITE_API_BASE_URL) wins, then the on-device runtime override, then same-origin. */
+export const API_BASE: string = import.meta.env.VITE_API_BASE_URL ?? runtimeApiBase() ?? '/api/v1';
 
 export class ApiError extends Error {
   constructor(public status: number, public problem: Problem) {
@@ -165,6 +185,52 @@ export async function viewFile(path: string, mime: string | null | undefined): P
   window.open(url, '_blank', 'noopener');
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
   return parseFilename(res.headers.get('Content-Disposition'));
+}
+
+/** POST a JSON body and hand the file answer to the browser as a download (for example a one-time
+ * generated keystore). Same session cookie, CSRF token and step-up retry as `request`; returns the
+ * file name and the response headers so the caller can read metadata such as a certificate fingerprint. */
+export async function postBlobDownload(
+  path: string,
+  opts: RequestOptions & { fallbackFilename?: string } = {},
+  retried = false,
+): Promise<{ filename: string; headers: Headers }> {
+  const headers: Record<string, string> = { Accept: 'application/octet-stream' };
+  const isForm = typeof FormData !== 'undefined' && opts.body instanceof FormData;
+  if (opts.body !== undefined && !isForm) headers['Content-Type'] = 'application/json';
+  if (opts.version !== undefined) headers['If-Match'] = `"${opts.version}"`;
+  if (opts.idempotencyKey) headers['Idempotency-Key'] = opts.idempotencyKey;
+  Object.assign(headers, opts.headers);
+  if (csrf) headers['X-CSRF-Token'] = csrf;
+  const res = await fetch(buildUrl(path, opts.query), {
+    method: 'POST',
+    headers,
+    credentials: 'include',
+    body: opts.body === undefined ? undefined : isForm ? (opts.body as FormData) : JSON.stringify(opts.body),
+    signal: opts.signal,
+  });
+  if (!res.ok) {
+    const problem = await toProblem(res);
+    if (res.status === 401 && problem.code === 'step_up_required' && stepUpHandler && !retried) {
+      pendingStepUp ??= stepUpHandler(problem).finally(() => { pendingStepUp = null; });
+      if (await pendingStepUp) return postBlobDownload(path, opts, true);
+    }
+    if (res.status === 403 && problem.code === 'password_change_required') passwordChangeHandler?.();
+    throw new ApiError(res.status, problem);
+  }
+  const parsed = parseFilename(res.headers.get('Content-Disposition'));
+  const filename = parsed === 'download' && opts.fallbackFilename ? opts.fallbackFilename : parsed;
+  const blob = await res.blob();
+  if (typeof URL.createObjectURL === 'function') {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = filename;
+    document.body.append(a);
+    a.click();
+    a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10_000);
+  }
+  return { filename, headers: res.headers };
 }
 
 export async function downloadFile(path: string, query?: RequestOptions['query'], retried = false): Promise<string> {

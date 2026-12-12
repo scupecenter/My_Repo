@@ -1,0 +1,107 @@
+import { screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { Route, Routes } from 'react-router-dom';
+import { describe, expect, it } from 'vitest';
+import { renderApp, signIn } from '@/test/utils';
+import { SettingsRoutes } from './Settings';
+
+const render = () =>
+  renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>,
+    { route: '/admin/settings/connect/mobile' });
+
+/** Connect Mobile (9732): the one settings screen carries the full contract, off by default. */
+describe('Connect Mobile settings', () => {
+  it('shows every contract section with safe defaults and saves edits with a reason', async () => {
+    const user = userEvent.setup();
+    await signIn('pm');
+    render();
+    expect(await screen.findByTestId('page-connect-mobile-settings')).toBeInTheDocument();
+    for (const section of ['general', 'distribution', 'auth', 'offline', 'connect', 'employee', 'notifications', 'capture', 'location', 'accessibility', 'lifecycle', 'bearer', 'attendance', 'release']) {
+      expect(screen.getByTestId(`cmset-section-${section}`)).toBeInTheDocument();
+    }
+    // Off by default: the app, external channels, location tracking, bearer scope.
+    expect(screen.getByTestId('cmset-f-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-killSwitch')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-connect-whatsappEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-connect-smsEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-connect-telegramEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-bearer-writeScopeEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-android-signingEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-ios-signingEnabled')).not.toBeChecked();
+    // Signing-key generation is off by default and its panel stays hidden until saved on.
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-keySizeBits')).toHaveValue('4096');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-validityYears')).toHaveValue(25);
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-notifyOnGenerate')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastGeneratedAt')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastGeneratedAt')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastFingerprint')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastFingerprint')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastSerial')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-lastSerial')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-source')).toHaveValue('');
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-source')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-persisted')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-persisted')).toBeDisabled();
+    expect(screen.queryByTestId('cmset-keygen')).not.toBeInTheDocument();
+    expect(screen.getByTestId('cmset-f-release-marketplace-androidState')).toHaveValue('test');
+    expect(screen.getByTestId('cmset-f-release-marketplace-iosState')).toHaveValue('built');
+    expect(screen.getByTestId('cmset-f-location-trackingMode')).toHaveValue('off');
+    expect(screen.getByTestId('cmset-f-attendance-enabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-attendance-offSiteClockEnabled')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-attendance-radiusM')).toHaveValue(50);
+    expect(screen.getByTestId('cmset-f-attendance-accuracyThresholdM')).toHaveValue(100);
+    expect(screen.getByTestId('cmset-f-attendance-auditTrailEnabled')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-attendance-auditTrailEnabled')).toBeDisabled();
+    // One Capacitor wrapper, both platforms, marketplace cards and bundle id.
+    expect(screen.getByTestId('cmset-f-distribution-wrapper')).toHaveValue('capacitor');
+    expect(screen.getByTestId('cmset-f-distribution-wrapper')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-distribution-androidCapacitor')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-distribution-iosCapacitor')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-distribution-androidCardKey')).toHaveValue('mobile:connect-mobile-android');
+    expect(screen.getByTestId('cmset-f-distribution-iosCardKey')).toHaveValue('mobile:connect-mobile-ios');
+    expect(screen.getByTestId('cmset-f-distribution-bundleId')).toHaveValue('app.sham.connect');
+    expect(screen.getByTestId('mobile-app-android')).toHaveTextContent('mobile:connect-mobile-android');
+    expect(screen.getByTestId('mobile-app-ios')).toHaveTextContent('mobile:connect-mobile-ios');
+    // Locked invariants.
+    expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-offline-approvalsOnlineOnly')).toBeDisabled();
+    // Offline conflict rule defaults: manual review, no auto-resolve, both kept, notified.
+    expect(screen.getByTestId('cmset-f-offline-conflictRule-rule')).toHaveValue('manual_review');
+    expect(screen.getByTestId('cmset-f-offline-conflictRule-autoResolve')).not.toBeChecked();
+    expect(screen.getByTestId('cmset-f-offline-conflictRule-keepBothVersions')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-offline-conflictRule-notifyOnConflict')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-notifications-pushPayloadIdsOnly')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-notifications-centralUnitTopics')).toBeDisabled();
+    // Links to the owning units, not duplicates.
+    expect(screen.getByTestId('cmset-link-marketplace')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-link-notifications')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-link-push')).toBeInTheDocument();
+
+    await user.click(screen.getByTestId('cmset-f-enabled'));
+    await user.click(screen.getByTestId('cmset-f-connect-whatsappEnabled'));
+    await user.selectOptions(screen.getByTestId('cmset-f-location-trackingMode'), 'check_in');
+    expect(screen.getByTestId('cmset-save')).toBeEnabled();
+    await user.click(screen.getByTestId('cmset-save'));
+    expect(await screen.findByTestId('cmset-dialog')).toBeInTheDocument();
+    await user.type(screen.getByTestId('cmset-dialog-reason'), 'Enable Connect Mobile with WhatsApp');
+    await user.click(screen.getByTestId('cmset-dialog-submit'));
+    await waitFor(() => expect(screen.queryByTestId('cmset-dialog')).not.toBeInTheDocument());
+    expect(screen.getByTestId('cmset-f-enabled')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-connect-whatsappEnabled')).toBeChecked();
+    expect(screen.getByTestId('cmset-f-location-trackingMode')).toHaveValue('check_in');
+    expect(screen.getByTestId('cmset-updated')).not.toHaveTextContent('Never changed');
+  });
+
+  it('read-only for a caller without the admin.settings right', async () => {
+    await signIn('engineer');
+    render();
+    expect(await screen.findByTestId('page-connect-mobile-settings')).toBeInTheDocument();
+    expect(screen.getByTestId('cmset-f-enabled')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-connect-chatEnabled')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-auth-maxDevicesPerUser')).toBeDisabled();
+    expect(screen.getByTestId('cmset-f-release-android-keyGeneration-enabled')).toBeDisabled();
+    expect(screen.queryByTestId('cmset-keygen')).not.toBeInTheDocument();
+    expect(screen.getByTestId('cmset-readonly')).toBeInTheDocument();
+  });
+});

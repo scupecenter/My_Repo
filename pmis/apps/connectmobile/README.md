@@ -1,0 +1,86 @@
+# Connect Mobile
+
+Connect Mobile is the mobile application (iOS/Android). It is listed,
+installed and enabled from the App Marketplace (سوق الإضافات) with one card
+per platform package file — Android APK/AAB (`mobile:connect-mobile-android`)
+and iOS IPA (`mobile:connect-mobile-ios`), bundle id `app.sham.connect` — and
+is governed by the full settings contract in `src/settings.ts`: communication
+(chat, channels, voice notes, voice and video calls, meetings), employee
+services (tasks, approvals, notifications inbox, calendar, announcements,
+documents, search, dashboard, delegations, absence requests, daily plan,
+issues, field forms, sites, registers, knowledge, weather), GPS
+clock-in/clock-out attendance (below), the central
+notifications unit topics, external channels off by default, approvals
+online-only, push payloads carry IDs only, and an emergency kill switch that
+preserves data and pending work. PMO is not part of the mobile application.
+
+This package is the platform-neutral core: the settings contract, the App
+Marketplace card registration (`src/marketplace.ts`) and the sync contract
+aligned with the existing field queue (`apps/web/src/lib/fieldOutbox.ts`,
+`fieldSync.ts`) — ordered groups, idempotency key = client action id,
+attention instead of silent drops. The store entry itself (manifest and icons) is prepared behind the
+`mobile.features` switch, off by default; publishing happens from the store
+accounts. The full contract is stored under `mobile.features.settings` and
+every field is editable from the one Settings > Connect > Mobile screen
+(reason + step-up + If-Match, audited `mobile_features_update`, System Admin
+or all-regions `admin.settings` only).
+
+Capacitor is the one native wrapper for both platforms
+(`distribution.wrapper` is locked to `'capacitor'` in the contract). It lives
+with the web app it packages (`apps/web/capacitor.config.ts`,
+`apps/web/android/`, `apps/web/ios/`, capability wrapper
+`apps/web/src/lib/mobile.ts`: camera, geolocation, preferences, push
+registration, external links to the system browser), under the same bundle
+id and marketplace cards. There is no second wrapper; the carry proof for
+everything the retired wrappers held is in `apps/web/mobile/README.md`. The shell, offline briefcase, push and bearer-token scope contracts
+are in `src/shell.ts`, `src/offline.ts`, `src/push.ts` and `src/bearer.ts`
+(bearer write scope off by default, ADR 0002 item 8).
+
+GPS clock-in / clock-out (`src/attendance.ts`, settings section
+`attendance`, OFF by default, off-site clocking off by default): the mobile
+surface of the one attendance engine — clock in/out at a site inside its
+geofence radius (default 50 m, per-site override) with a GPS accuracy
+threshold (default 100 m; clock-out is never trapped), or elsewhere with a
+reason and the admin approval flow. The server `attendance.config` is the
+authority for radius/accuracy/approval and re-checks every punch
+(`POST /me/attendance/clock-in|clock-out`); punches queue offline and sync in
+order (idempotency key = client action id, approvals stay online-only),
+notifications go through the central notifications unit (`approval_due` to
+approvers, `system` to the person), every punch/decision/adjustment is
+audited, reports read under `attendance.read` and settings/decisions under
+`admin.settings`, labels in Arabic and English. Punch events only, no
+continuous tracking.
+
+Next slices, in dependency order: native shell auth/device registration,
+offline briefcase on encrypted SQLite, Connect surfaces on the single chosen
+server carriers, push (APNs/FCM) server transport, store/MDM distribution.
+
+The server side (migration 9732, contract 0.15.9732) is implemented in the
+API: the device token registry (`POST /connect-mobile/push/register`,
+`POST /connect-mobile/push/unregister`, `GET /connect-mobile/devices`), the
+APNs/FCM sender over the central notifications unit with IDs-only payloads
+and quiet-hours holding, admin-entered provider keys sealed with AES-256-GCM
+(`GET`/`PUT /settings/connect-mobile-push-keys`, write-only, off by default
+at every switch), and the offline sync ledger
+(`POST /connect-mobile/sync/actions`, idempotent, approvals online-only).
+The encrypted offline store is `src/offline-store.ts`: AES-256-GCM sealed
+briefcase entries and queued actions over a shell-supplied key/value backend,
+the device key in the platform keystore, no plaintext fallback.
+
+Release signing, store listing and version governance live in the
+`release` section of the settings contract (off by default): Android
+keystore alias/fingerprint, Play track and listing switch; iOS team id,
+distribution certificate and provisioning profile names, TestFlight and
+App Store switches; version name/code, update check/prompt and release
+notes (Arabic/English); marketplace card states (built/test/official);
+and store metadata (name, descriptions, category, keywords, privacy /
+support / marketing URLs, screenshot slots) in Arabic and English.
+Secret material is never in settings or the repository: the admin seals
+CI secrets `CONNECT_KEYSTORE_BASE64`, `CONNECT_STORE_PASSWORD`,
+`CONNECT_KEY_ALIAS`, `CONNECT_KEY_PASSWORD` (Android) and
+`IOS_CERTIFICATE_BASE64`, `IOS_CERTIFICATE_PASSWORD`,
+`IOS_PROVISIONING_PROFILE_BASE64`, `IOS_TEAM_ID`, `IOS_PROFILE_NAME`
+(iOS); the workflows then build the official signed APK/AAB and IPA,
+and without them the debug-signed test APK/AAB and unsigned IPA.
+Remaining external items only: the Play Console and Apple Developer
+accounts, the official keystore/certificate themselves, and store review.
