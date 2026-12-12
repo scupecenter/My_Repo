@@ -1,0 +1,1 @@
+- Car and advances P1 fields (migration 4145): driver licence, seats, booking approver, odometer/fuel/cost, cancellation; advance approver, budget ref, settlement, write-off, receipt verification.
