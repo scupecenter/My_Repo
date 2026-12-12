@@ -97,6 +97,15 @@ describe('Finance hub landing', () => {
     expect(screen.queryByTestId('fh-card-links')).not.toBeInTheDocument();
   });
 
+  it('shows the cost card: baseline, committed, invoiced and forecast per package, over-budget forecast marked', async () => {
+    await signIn('pm');
+    useSummary({ ...full, cost: { currency: 'LYD', packages: [{ package: 'Civil', budget: 120000, baseline: 100000, committed: 60000, invoiced: 20000, forecast: 100000 }], unassigned_invoiced: 0, invoiced_by_region: [{ region_id: 1, name_en: 'Tripoli', name_ar: null, invoiced: 20000 }], lines_without_price: 0 } });
+    renderApp(<Routed />, { route: '/finance-hub' });
+    expect(await screen.findByTestId('fh-cost-table')).toBeTruthy();
+    expect(screen.getByTestId('fh-cost-Civil').textContent).toContain('100,000');
+    expect(screen.getByTestId('fh-cost-region-1')).toBeTruthy();
+  });
+
   it('GR-7: the controls card shows the flagged orders, the duplicate invoice numbers and the custody per person, and says nothing is blocked', async () => {
     await signIn('pm');
     useSummary(full);

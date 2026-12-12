@@ -212,6 +212,9 @@
     "strokes": "{{count}} stroke(s)"
   },
   "fhs": {
+    "widget_cost": "Cost by package",
+    "cost_budget_title": "Budget per package",
+    "cost_budget_note": "The budget the cost card compares with. Leave empty for no budget.",
     "widget_controls": "Finance controls",
     "match_tolerance": "3-way match tolerance (%)",
     "block_payment": "Block saving an invoice as Paid while its 3-way match is flagged",
@@ -350,6 +353,19 @@
     "add_party": "Add a contractor"
   },
   "fhub": {
+    "cost_title": "Cost by package",
+    "cost_package": "Package",
+    "cost_budget": "Budget",
+    "cost_baseline": "Baseline",
+    "cost_committed": "Committed",
+    "cost_invoiced": "Invoiced",
+    "cost_forecast": "Forecast",
+    "cost_over": "Forecast is over the budget",
+    "cost_unassigned": "Invoiced, not on one package",
+    "cost_no_price": "BOQ lines without a unit price: {{count}}",
+    "cost_regions": "Invoiced by region",
+    "cost_note": "Derived from the BOQ and invoices registers. Forecast is the largest of baseline, committed and invoiced.",
+    "cost_none": "No BOQ lines yet.",
     "ev_progress": "Progress",
     "ev_ev": "Earned",
     "ev_cpi": "CPI",
