@@ -875,6 +875,15 @@ export class RegistersService {
       }
       d.warnings = warnings;
     }
+    // LH-4 (migration 1003): a link value that no longer matches its catalogue entry is a warning, never a block (the `enforce` switch is unchanged)
+    const linkable = out.filter((d) => d.data && typeof d.data === 'object');
+    if (linkable.length) {
+      const rows = await this.db.tx.$queryRaw<{ i: number; w: unknown }[]>(Prisma.sql`
+        SELECT (u.ord - 1)::int AS i, register_link_warnings(u.k, u.d::jsonb, u.s::uuid) AS w
+          FROM unnest(${linkable.map((d) => d.register_key as string)}::text[], ${linkable.map((d) => JSON.stringify(d.data))}::text[], ${linkable.map((d) => (d.site_id as string | null) ?? null)}::text[])
+               WITH ORDINALITY AS u(k, d, s, ord)`);
+      for (const r of rows) if (Array.isArray(r.w) && r.w.length) (linkable[r.i]!.warnings as unknown[]).push(...r.w);
+    }
     await this.attachDuplicateWarnings(out);
     const refs = {
       users: ids.users.size ? await this.view.userRefs([...ids.users]) : new Map<string, UserRefDto>(),

@@ -5258,6 +5258,8 @@
     "done": "Done"
   },
   "regWarnings": {
+    "link_not_found": "A linked record is not a record you can link here any more (not in the state the link needs, or not visible to you).",
+    "link_other_site": "The linked record belongs to another site.",
     "duplicate_number": "Another record already has this number ({{count}}). Check it is not a duplicate.",
     "no_approved_hlc_pr": "The site has no approved HLC purchase request in Procurement yet.",
     "hlc_not_approved": "The HLC purchase request has no HLC approval date yet.",
