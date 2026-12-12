@@ -106,10 +106,10 @@ describe('report intelligence core (10121)', () => {
       expect(j.health_band).toBe('unknown');
       expect(j.health_source).toBe('canonical_unavailable');
       expect(j.subscores.scope).toMatchObject({ value: 100, source: 'main_sites' });
-      expect(j.subscores.schedule.value).toBeNull();
-      expect(j.subscores.finance.value).toBeNull();
-      expect(j.subscores.risks.source).toBe('pending_r1_7');
-      expect(j.subscores.benefits.source).toBe('pending_r1_7');
+      expect(j.subscores.schedule?.value).toBeNull();
+      expect(j.subscores.finance?.value).toBeNull();
+      expect(j.subscores.risks?.source).toBe('pending_r1_7');
+      expect(j.subscores.benefits?.source).toBe('pending_r1_7');
     } finally {
       await db.query('ROLLBACK');
     }
@@ -124,7 +124,7 @@ describe('report intelligence core (10121)', () => {
       const j = r.rows[0].j as { health_score: number | null; health_band: string; subscores: Record<string, { value: number | null }> };
       expect(j.health_score).toBeNull();
       expect(j.health_band).toBe('unknown');
-      expect(j.subscores.scope.value).toBe(0);
+      expect(j.subscores.scope?.value).toBe(0);
       const got = await db.query(`SELECT report_intelligence_get($1::text, CURRENT_DATE) AS j`, [`site:${openSiteId}`]);
       expect((got.rows[0].j as { health_score: number | null }).health_score).toBeNull();
       const audit = await db.query(

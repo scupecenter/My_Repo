@@ -227,6 +227,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
   ['get', '/reports/workload'],
+  // Report intelligence core (10121): computed health, EVM and forecasting.
+  ['get', '/reports/intelligence/portfolio/:id'],
+  ['get', '/reports/intelligence/settings'],
+  ['put', '/reports/intelligence/settings'],
+  ['get', '/reports/intelligence/snapshot'],
+  ['post', '/reports/intelligence/compute'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],
