@@ -11,7 +11,7 @@ import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
 import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
-import { DASH_DENSITIES, useDashPrefs, type DashDensity } from "@/lib/dashPrefs";
+import { DASH_DENSITIES, DASH_NUMBER_SIZES, useDashPrefs, type DashDensity, type DashNumberSize } from "@/lib/dashPrefs";
 import { LayoutPanel } from "@/components/LayoutPanel";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashPrintSettings } from "@/api/dashPrint";
@@ -1168,7 +1168,7 @@ export function Dashboard() {
   ]);
 
   return (
-    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density}>
+    <div className="space-y-4" data-testid="page-dashboard" data-dash-density={dashPrefs.density} data-dash-numsize={dashPrefs.number_size}>
       {dashPrint.filter_header && (
         <p className="hidden print:block" data-print-filter="1" data-testid="dash-print-filter">{printFilter}</p>
       )}
@@ -1349,6 +1349,13 @@ export function Dashboard() {
             extra: (
               <>
                 <p className="text-xs text-mute">{t("dashView.density_hint")}</p>
+                <label className="block text-xs" htmlFor="dash-view-numsize">
+                  <span className="font-semibold text-mute">{t("dashView.number_size")}</span>
+                  <select id="dash-view-numsize" className="input mt-1 w-full" data-testid="dash-view-numsize" value={dashPrefs.number_size} onChange={(e) => setDashPrefs({ number_size: e.target.value as DashNumberSize })}>
+                    {DASH_NUMBER_SIZES.map((d) => <option key={d} value={d}>{t(`dashView.size_${d}`)}</option>)}
+                  </select>
+                  <span className="mt-1 block text-mute">{t("dashView.number_size_hint")}</span>
+                </label>
                 <p className="text-xs text-mute">{t("dashView.saved_here")}</p>
               </>
             ),

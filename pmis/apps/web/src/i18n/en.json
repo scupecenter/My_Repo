@@ -4319,6 +4319,11 @@
     "density_compact": "Compact",
     "reset": "Reset view",
     "density_hint": "Compact fits more cards on the screen. Only the spacing changes, not the numbers.",
+    "number_size": "Size of the big numbers",
+    "size_standard": "Standard",
+    "size_large": "Large",
+    "size_xlarge": "Extra large",
+    "number_size_hint": "Makes the headline figures of the cards bigger. Labels and text stay the same.",
     "saved_here": "These settings are saved in this browser and change only your own view."
   },
   "dash": {

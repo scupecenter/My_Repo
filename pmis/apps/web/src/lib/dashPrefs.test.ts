@@ -7,6 +7,8 @@ describe('dashboard view settings', () => {
     expect(sanitizeDashPrefs(null)).toEqual(DASH_PREF_DEFAULTS);
     expect(sanitizeDashPrefs({ density: 'huge' })).toEqual(DASH_PREF_DEFAULTS);
     expect(sanitizeDashPrefs({ density: 'compact' }).density).toBe('compact');
+    expect(sanitizeDashPrefs({ number_size: 'xlarge' }).number_size).toBe('xlarge');
+    expect(sanitizeDashPrefs({ number_size: 'tiny' }).number_size).toBe('standard');
   });
   it('saves a change and resets to the defaults', () => {
     setDashPrefs({ density: 'compact' });
