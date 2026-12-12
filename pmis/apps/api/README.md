@@ -47,12 +47,13 @@ npm test
 3. Handlers call the database functions (`idm_*`, `auth_local_*`); the API never writes identity tables itself.
 4. `ProblemFilter` turns every error into application/problem+json with `request_id`.
 
-## Project files
+## Unknown routes and wrong methods
 
+A path that is not in the contract answers problem+json 404 `not_found`, and so does a known path called with a method the contract does not list (the filter in `src/common/problem.filter.ts` turns a 405 into the same 404 "No such route."). This is on purpose: a caller cannot tell which routes exist from the status code. Tools that need the allowed methods read `contracts/openapi.yaml`.
+## Project files
 | File | Holds |
 |---|---|
 | `package.json`, `package-lock.json` | Dependencies and scripts. |
 | `tsconfig.json`, `tsconfig.build.json` | TypeScript settings for type-check and for the build. |
 | `eslint.config.mjs` | Lint rules. |
 | `vitest.config.mts` | The test run configuration used by `npm test`. |
-
