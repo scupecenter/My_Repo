@@ -268,19 +268,28 @@ BEGIN
   END IF;
 END $$;
 
-DO $$
-DECLARE def text; before text; k text;
-BEGIN
-  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
-  FOREACH k IN ARRAY ARRAY['due_date', 'due_date_overdue', 'due_date_escalation'] LOOP
-    IF position(quote_literal(k) IN def) = 0 THEN
-      before := def;
-      def := regexp_replace(def, E'(\\n\\s*)\\]\\) WITH ORDINALITY', E',\\1  ' || quote_literal(k) || E'\\1]) WITH ORDINALITY');
-      IF def = before THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
-    END IF;
-  END LOOP;
-  EXECUTE def;
-END $$;
+-- Full redefinition with the complete list (the 0824 list, alert_rule from 1070, and the three due-date kinds):
+-- an in-place patch of this function did not take effect in the test database, so the list is stated outright.
+CREATE OR REPLACE FUNCTION public.mail_kind_catalogue() RETURNS jsonb
+LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $f$
+  SELECT jsonb_agg(jsonb_build_object('kind', k, 'recommended', ord <= 6) ORDER BY ord)
+  FROM unnest(ARRAY[
+    'task_assigned', 'register_assigned', 'snag_review', 'task_rejected', 'register_rejected', 'snag_rejected',
+    'email_change_decided', 'email_change_requested', 'followed_change', 'gate_closed_again', 'holiday_tentative', 'import_batch', 'levels_converted', 'mention',
+    'no_eligible_holder', 'order_team_mismatch', 'party_type_review', 'permit_transferred', 'phone_change_decided', 'phone_change_requested', 'site_draft_approved',
+    'site_draft_assigned', 'site_draft_returned', 'site_region_moved', 'sla_negative_duration', 'snag_closed', 'snag_raised', 'team_safety_cert',
+    'absence_alert', 'reassigned',
+    'mfa_exemption', 'assignment_request',
+    'daily_plan_reminder',
+    'triage_decision',
+    'trip_request', 'trip_assigned', 'trip_vehicle_issued', 'trip_advance_issued', 'trip_letter_issued', 'trip_escalation',
+    'expiry_radar', 'approval_digest', 'weekly_digest',
+    'structure_proposal', 'structure_decision', 'export_ready', 'daily_digest', 'company_document',
+    'alert_rule', 'due_date', 'due_date_overdue', 'due_date_escalation'
+  ]) WITH ORDINALITY AS t(k, ord)
+$f$;
+ALTER FUNCTION public.mail_kind_catalogue() OWNER TO pmis_definer;
+REVOKE ALL ON FUNCTION public.mail_kind_catalogue() FROM PUBLIC;
 
 DO $$
 DECLARE def text; k text; extra text := '';
