@@ -12851,5 +12851,6 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
-  }
+  },
+  "engines": {"catalogue": "Engine catalogue", "graph": "Dependency graph", "relations": "Relations", "documents": "Documents", "esign": "E-signature"}
 }

@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.10460
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10460 (2026-12-12, package I engine unification; no migration): `GET /engines/catalogue` (`getEngineCatalogue`) — the ONE relations catalogue (`register_links`) through a permission-filtered read door (a link is listed only when the caller holds `view` on both registers' modules) plus the shared graph/document-slot/e-sign vocabularies; `POST /engines/graph/validate` (`validateDependencyGraph`) — the one dependency graph engine (FS/SS/FF/SF + lag, cycle path, topological order, critical path, bounded impact; at most 500 nodes / 2000 edges, 422 on shape errors). No table, grant, role, setting or permission key change; nothing writes.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
@@ -17279,6 +17280,38 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /engines/catalogue:
+    get:
+      tags: [engines]
+      operationId: getEngineCatalogue
+      summary: Unified engine catalogue (relations, graph, documents, e-sign)
+      description: '0.15.10460 (package I). Read only. The relations links come from the one catalogue table `register_links` and are permission-filtered: a link is listed only when the caller holds `view` on both registers'' modules, so the catalogue never names a register the caller cannot open. Also publishes the dependency types and limits, the document slot owner kinds, and the e-sign states/transitions/document-ref kinds.'
+      responses:
+        '200':
+          description: The engine catalogue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EngineCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /engines/graph/validate:
+    post:
+      tags: [engines]
+      operationId: validateDependencyGraph
+      summary: Validate and analyse a dependency graph
+      description: '0.15.10460 (package I). Pure compute, nothing stored. Typed edges FS/SS/FF/SF with lag; answers the cycle as a closed path, the topological order, the critical path and length, shape errors (unknown endpoint, self loop, duplicate), and bounded impact when `impact_from` is given. At most 500 nodes and 2000 edges.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GraphValidateInput'}
+      responses:
+        '200':
+          description: The graph analysis.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphValidateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /entities/{kind}/{id}/related:
     get:
       tags: [registers]
@@ -31374,6 +31407,43 @@ components:
         pasted: { type: integer, minimum: 0, maximum: 1000 }
         found: { type: integer, minimum: 0, maximum: 1000 }
         not_found: { type: array, maxItems: 1000, items: { type: string } }
+    EngineCatalogue:
+      type: object
+      additionalProperties: true
+      description: '0.15.10460 (package I). relations {catalogue, links[{from_register, field, to_register}], link_count}, graph {dependency_types, limits}, documents {slot_owner_kinds, global_owner_kinds}, esign {states, transitions, document_ref_kinds}.'
+    GraphValidateInput:
+      type: object
+      additionalProperties: false
+      required: [nodes, edges]
+      properties:
+        nodes:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id: {type: string, maxLength: 200}
+              duration: {type: number, minimum: 0, maximum: 36500}
+        edges:
+          type: array
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: false
+            required: [from, to]
+            properties:
+              from: {type: string, maxLength: 200}
+              to: {type: string, maxLength: 200}
+              type: {type: string, enum: [FS, SS, FF, SF]}
+              lag: {type: number, minimum: -3650, maximum: 3650}
+        impact_from: {type: string, maxLength: 200}
+        impact_direction: {type: string, enum: [downstream, upstream]}
+    GraphValidateResult:
+      type: object
+      additionalProperties: true
+      description: '0.15.10460 (package I). {ok, cycle (closed path or null), order, criticalPath, criticalLength, errors, impact?[{id, depth}]}.'
     PageInfo:
       type: object
       required: [limit, next_cursor]
