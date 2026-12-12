@@ -374,3 +374,11 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.
 **Assignment module keys (gap 33).** `user_role_assignment_modules.module_key` stays free text (no FK; the list is code plus custom registers). `unknownModuleKeys()` checks it at `tryAssign`/`tryUpdate`, matching on the part before the first dot like the database. `GET /assignments/unknown-modules` reports existing strays, read only.
 **Dashboard export timing diagnostic (test only, 2026-12-01).** No table, function, endpoint or setting. One logging-only test in `dashboard-perf.test.ts` reads the existing `dash_overview` and `GET /dashboard/export` and reports timings and plans. Nothing else reads or depends on it.
+
+## Lock management (C4-3, 0.15.10442)
+
+- `lock_bulk_set(kind, targets, locked, reason)` → `entity_locks` (one row per record) + audit: one audit row per record, linked by the same `bulk_action_id` in the after JSON; the right is checked per record through `ent_lock_require()`.
+- `lock_stats()` → `entity_locks` + `entity_column_locks` + `users`: open locks by kind, the oldest lock, the top lockers, the open column locks.
+- `lock_stale_list(days)` / `lock_stale_alert_tick()` → `entity_locks`: the open locks older than the review age, oldest first; the tick notifies the System Admins (kind `followed_change`, deduped by title for 7 days).
+- `lock_settings` → setting key: `locks.bulk.max_records` (default 100); `stale_review_days` is read from C4-2's `locks.records.lifecycle`, never duplicated here. Read by `lock_bulk_settings_json()`, written by `admin_set_lock_bulk_settings()` (System Admin, reason + If-Match + audit).
+- `lock_open_list()` → `ent_lock_list(NULL)`: the one read door for the export (records + columns).

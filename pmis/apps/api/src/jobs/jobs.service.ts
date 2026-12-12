@@ -231,6 +231,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
     const escalated = await this.slaEscalations();
     if (escalated > 0) result.slaEscalations = escalated;
+    // 10442 (C4-3): the stale-lock alert — System Admins, once per title per 7 days. Idempotent.
+    const lockStale = await this.lockStaleAlertTick();
+    if (lockStale > 0) result.lockStaleAlerts = lockStale;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
@@ -392,6 +395,21 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('module no-grants notice failed');
       await this.syslog.write('error', 'module no-grants notice failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 10442 (C4-3): the stale-lock alert tick (database function lock_stale_alert_tick), in the hourly policy step; a missing job row means ON. */
+  private async lockStaleAlertTick(): Promise<number> {
+    if (!(await this.jobEnabled('lock_stale_alert'))) return 0;
+    const n = await this.runs.run('lock_stale_alert', async (tx) => {
+      const r = await tx.$queryRaw<{ j: { stale: number; notified: number } }[]>`SELECT lock_stale_alert_tick() AS j`;
+      return Number(r[0]?.j?.stale ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('lock stale alert tick failed');
+      await this.syslog.write('error', 'lock stale alert tick failed', {});
       return 0;
     }
     return n;
