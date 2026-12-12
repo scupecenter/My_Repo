@@ -69,6 +69,17 @@ for (const dir of dirs) {
   }
 }
 
+// Classification (isolated test 2026-12-12, F-13): every table is exactly one of
+//   policy      RLS enabled with at least one CREATE POLICY (region/user scoped reads)
+//   deny-all    RLS enabled, no policy: closed to every non-owner role (definer doors only)
+//   allow-listed no RLS, named in tools/rls-allowlist.txt with a reason (grants-closed / reference rows)
+// A new table that is none of these fails below; --strict also fails on allow-list entries without a reason.
+const strict = process.argv.includes('--strict');
+const noReason = [...allow.entries()].filter(([, why]) => !why).map(([n]) => n);
+if (noReason.length) {
+  console.error(`RLS classification: ${noReason.length} allow-list entr(ies) without a reason: ${noReason.join(', ')}`);
+  if (strict) process.exit(1);
+}
 const offenders = [];
 for (const [name, t] of [...tables.entries()].sort()) {
   if (t.rls) continue;
@@ -89,4 +100,5 @@ if (stale.length) {
   console.error(`RLS coverage: ${stale.length} allowlist entr(ies) name a table that no longer exists: ${stale.join(', ')}`);
   process.exit(1);
 }
-console.log(`RLS coverage: ${tables.size} tables checked, ${allow.size} allow-listed, every other table has row-level security.`);
+const withRls = [...tables.values()].filter((t) => t.rls).length;
+console.log(`RLS coverage: ${tables.size} tables checked, ${withRls} with row-level security (policy or deny-all), ${allow.size} allow-listed with a reason, 0 unclassified.`);
