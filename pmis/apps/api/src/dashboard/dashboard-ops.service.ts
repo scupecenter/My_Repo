@@ -2,7 +2,8 @@ import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
-import { Query } from "../common/query";
+import { problems } from "../common/problem";
+import { isCalendarDate, Query } from "../common/query";
 import { DbService } from "../db/db.service";
 import { ContractorPerformanceService } from "../contractors/contractor-performance.service";
 import { FilterCatalogService } from "../views/filter-catalog.service";
@@ -91,7 +92,9 @@ interface ShortageRow {
  *     Officer, switched off until an admin turns it on) who also has the financial_advances view; otherwise
  *     available false with no figure. Never part of an export or a share link: it is read only here, per caller.
  */
-/** DB-P10b: the reference date of the ops sections that can be rebuilt for an earlier day (null or a future day: today, nothing changes). */
+/** DB-P10b: the reference date of the ops sections that can be rebuilt for an earlier day (absent, today or a future day: today, nothing
+ *  changes). A supplied value that is not a real calendar date (malformed, or impossible such as 2020-02-30) is 422 validation_failed,
+ *  as the contract states: it never silently falls back to today and never reaches the database as a date cast. */
 interface AsOf {
   ref: string | null;
   /** the date the ages are counted against */
@@ -100,8 +103,11 @@ interface AsOf {
   cut: Prisma.Sql;
 }
 export function asOfSql(ref: string | undefined | null): AsOf {
+  if (ref !== undefined && ref !== null && !isCalendarDate(ref)) {
+    throw problems.validation([{ path: '/ref_date', code: 'invalid', message: 'ref_date is a date, YYYY-MM-DD.' }]);
+  }
   const today = new Date().toISOString().slice(0, 10);
-  if (!ref || !/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(ref) || ref >= today) {
+  if (!ref || ref >= today) {
     return { ref: null, day: Prisma.sql`CURRENT_DATE`, cut: Prisma.empty };
   }
   return { ref, day: Prisma.sql`${ref}::date`, cut: Prisma.sql`(${ref}::date + 1)` };
