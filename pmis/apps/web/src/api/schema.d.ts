@@ -12829,6 +12829,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/time/entries/{entry_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Edit one entry by id (0.15.8310, ENG-12 follow-up)
+         * @description 0.15.8310. The caller's own entry only; a running timer answers 409 `invalid_transition` (stop it first), a submitted or approved week 409 `week_locked`, an entry older than `lock_days` 409 `invalid_transition`. 422 over the daily maximum or without a required note. Writes an audit row with before and after.
+         */
+        patch: operations["updateTimeEntry"];
+        trace?: never;
+    };
+    "/time/entries/{entry_id}/void": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Void one entry by id (0.15.8310, ENG-12 follow-up)
+         * @description 0.15.8310. Removes the caller's own entry inside the edit window; the audit row keeps the removed row. The same guards as the edit.
+         */
+        post: operations["voidTimeEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/time/week/submit": {
         parameters: {
             query?: never;
@@ -58312,6 +58352,74 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    updateTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    minutes: number;
+                    note?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            /** @description The request is not valid (problem+json with `errors`). */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+        };
+    };
+    voidTimeEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                entry_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Voided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     submitTimeWeek: {

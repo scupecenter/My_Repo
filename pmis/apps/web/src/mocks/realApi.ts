@@ -757,7 +757,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/tasks/:task_id/delay-periods/:period_id/decision'],
   ['get', '/tasks/:task_id/checklist'],
   // Contract 0.15.1452: time tracking (ENG-12)
-  ['get', '/time/week'], ['put', '/time/entries'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'], ['post', '/time/timer/start'], ['post', '/time/timer/stop'],
+  ['get', '/time/week'], ['put', '/time/entries'], ['patch', '/time/entries/:id'], ['post', '/time/entries/:id/void'], ['post', '/time/week/submit'], ['post', '/time/week/decide'], ['get', '/time/team'], ['post', '/time/timer/start'], ['post', '/time/timer/stop'],
   ['post', '/tasks/:task_id/checklist'],
   ['patch', '/tasks/:task_id/checklist/:item_id'],
   ['delete', '/tasks/:task_id/checklist/:item_id'],

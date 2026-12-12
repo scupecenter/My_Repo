@@ -310,6 +310,7 @@ info:
     - 0.15.1365 (2026-12-01): the default card width and section headings of each dashboard tab in Settings > Dashboard (DB-R; migration 1365, mirror `db/sql/1365_dash_default_widths.sql`). `DashboardTabLayout` gains optional `half` and `sections`. Additive: a tab without them behaves as before.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1239_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
     - 0.15.1239 (2026-11-30): the team safety certificates join the dashboard alerts strip (FINAL-D3 follow-up; migration 1239, mirror `db/sql/1238_dash_strip_team_certs.sql`). Additive, read only. `AlertsStrip.team_certs` (`{expired, soon, lead_days}` or null): active contractor teams whose safety certificate expired or ends within `contractor_rules.safety_cert_lead_days`, for a caller who may view the Contractors register (limited to the regions of that register for a regional caller), null otherwise. One definer function `dash_strip_team_certs()` wraps the read (external_teams is definer-only); no table, setting, grant or permission change besides EXECUTE on that function.
+    - 0.15.8310 (2026-12-06): edit and void of one time entry (ENG-12 follow-up; migration 8310, mirror `db/sql/8310_time_entry_edit_void.sql`). Additive. New `PATCH /time/entries/{entry_id}` (minutes and note of the caller's own entry) and `POST /time/entries/{entry_id}/void`, both audited; the existing `lock_days` setting now applies to add, edit and void. No permission change.
     - 0.15.9655 (2026-12-05): AU-09, a deactivated user's open claimed tasks return to the group or cell, with an audit entry (migration 5087, mirror `db/sql/5087_return_claims_on_deactivation.sql`). Additive. The system setting key `users.return_claims_on_deactivation` is added to the settings key enum and the unit `switch` to the settings unit enum. No path change, no permission change.
     - 0.15.1070 (2026-11-30): the dashboard alerts strip (FINAL-D3). Additive, no migration, read only. `GET /dashboard/alerts-strip` (`getDashboardAlertsStrip`, schema `AlertsStrip`): one strip over what the system already watches. `expiries`: for each register of the setting `expiry.radar` (Settings, Expiry radar), the approved current records whose date has passed or falls within the longest lead time, limited to the regions the caller may view in that register. `failed_jobs` (failed job runs of the last 24 hours) and `link_health` (declared register links with dangling rows) are filled for a System Admin and null for anyone else. No new table or setting; no grant, role or permission change.
     - 0.15.805 (2026-11-28): dashboard item 11, map pin clustering and colour legend at low zoom on the tile map. No API change (browser only); the contract is unchanged.
@@ -19826,6 +19827,34 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '404': {$ref: '#/components/responses/NotFound'}
         '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/entries/{entry_id}:
+    patch:
+      tags: [time]
+      operationId: updateTimeEntry
+      summary: Edit one entry by id (0.15.8310, ENG-12 follow-up)
+      description: 0.15.8310. The caller's own entry only; a running timer answers 409 `invalid_transition` (stop it first), a submitted or approved week 409 `week_locked`, an entry older than `lock_days` 409 `invalid_transition`. 422 over the daily maximum or without a required note. Writes an audit row with before and after.
+      parameters:
+        - {name: entry_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: false, required: [minutes], properties: {minutes: {type: integer, minimum: 1, maximum: 1440}, note: {type: string, maxLength: 200}}}}}}
+      responses:
+        '200': {description: The entry., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {description: The request is not valid (problem+json with `errors`).}
+  /time/entries/{entry_id}/void:
+    post:
+      tags: [time]
+      operationId: voidTimeEntry
+      summary: Void one entry by id (0.15.8310, ENG-12 follow-up)
+      description: 0.15.8310. Removes the caller's own entry inside the edit window; the audit row keeps the removed row. The same guards as the edit.
+      parameters:
+        - {name: entry_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: Voided., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /time/week/submit:
     post:
       tags: [time]

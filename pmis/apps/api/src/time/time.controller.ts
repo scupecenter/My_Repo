@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Post, Put, Query } from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, Param, Patch, Post, Put, Query } from '@nestjs/common';
 import { TimeService } from './time.service';
 
 /** Time tracking (contract tag `time`, 0.15.1452): the weekly timesheet of the signed-in person and the team view. Off until Settings > Screens > Time tracking is switched on. */
@@ -11,6 +11,13 @@ export class TimeController {
 
   @Put('entries')
   entry(@Body() body: unknown) { return this.svc.setEntry(body); }
+
+  @Patch('entries/:id')
+  updateEntry(@Param('id') id: string, @Body() body: unknown) { return this.svc.updateEntry(id, body); }
+
+  @Post('entries/:id/void')
+  @HttpCode(200)
+  voidEntry(@Param('id') id: string) { return this.svc.voidEntry(id); }
 
   @Post('timer/start')
   @HttpCode(200)

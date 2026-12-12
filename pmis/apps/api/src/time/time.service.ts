@@ -9,6 +9,7 @@ const entrySchema = z.object({ task_id: uuidSchema, day, minutes: z.number().int
 const submitSchema = z.object({ week_start: day }).strict();
 const decideSchema = z.object({ person_id: uuidSchema, week_start: day, approve: z.boolean(), note: z.string().max(500).optional() }).strict();
 const timerStartSchema = z.object({ task_id: uuidSchema, note: z.string().max(200).optional() }).strict();
+const updateSchema = z.object({ minutes: z.number().int().min(1).max(1440), note: z.string().max(200).optional() }).strict();
 
 interface EntryRow { task_id: string; day: string; minutes: number; note: string | null; billable: boolean }
 interface TaskRow { id: string; code: string; title: string }
@@ -54,6 +55,23 @@ export class TimeService {
     const b = parse(entrySchema, raw);
     await this.db.tx.$executeRaw`SELECT time_entry_set(${b.task_id}::uuid, ${b.day}::date, ${b.minutes}::int, ${b.note ?? null}::text, ${b.billable ?? false}::boolean)`;
     return { task_id: b.task_id, day: b.day, minutes: b.minutes, note: b.note?.trim() || null, billable: b.billable ?? false };
+  }
+
+  /** Edit one entry by id (migration 8310): the door time_update enforces the setting, the owner, the week lock, the edit window, the note rule and the day caps, and audits. */
+  async updateEntry(rawId: string, raw: unknown) {
+    const id = parse(uuidSchema, rawId);
+    const b = parse(updateSchema, raw);
+    await this.db.tx.$executeRaw`SELECT public.time_update(${id}::uuid, ${b.minutes}::int, ${b.note ?? null}::text)`;
+    const r = await this.db.tx.$queryRaw<{ task_id: string; day: string; minutes: number; note: string | null; billable: boolean }[]>`
+      SELECT task_id::text AS task_id, to_char(day, 'YYYY-MM-DD') AS day, minutes, note, billable FROM time_entries WHERE id = ${id}::uuid`;
+    return { id, ...r[0] };
+  }
+
+  /** Void one entry by id (migration 8310): the door time_void applies the same guards and keeps the removed row in the audit. */
+  async voidEntry(rawId: string) {
+    const id = parse(uuidSchema, rawId);
+    await this.db.tx.$executeRaw`SELECT public.time_void(${id}::uuid)`;
+    return { id, voided: true };
   }
 
   async timerStart(raw: unknown) {
