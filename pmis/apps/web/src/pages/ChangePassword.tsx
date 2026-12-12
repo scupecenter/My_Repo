@@ -2,14 +2,13 @@ import { useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { fieldErrors, useChangePassword } from '@/api/auth';
+import { usePasswordPolicyPublic } from '@/api/settings';
 import { ApiError } from '@/api/client';
 import { useLogout, useSession } from '@/api/hooks';
 import { TwoFactorCard } from '@/components/TwoFactor';
 import { ruleKey } from '@/lib/passwordRules';
 import { useToast } from '@/components/Toast';
 import { useQueryClient } from '@tanstack/react-query';
-
-const RULES = ['len', 'identity', 'common', 'current'] as const;
 
 /** Changing the password. `forced` = a temporary password is waiting: nothing else is reachable and there is no shell. */
 export function ChangePassword({ forced = false }: { forced?: boolean }) {
@@ -20,6 +19,10 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
   const logout = useLogout();
   const change = useChangePassword();
   const session = useSession();
+  const pub = usePasswordPolicyPublic();
+  // 9638: the live policy, not the hardcoded 12/128: the form shows and checks what the admin saved.
+  const min = pub.data?.min_length ?? 12;
+  const max = pub.data?.max_length ?? 128;
   const [cur, setCur] = useState('');
   const [next, setNext] = useState('');
   const [again, setAgain] = useState('');
@@ -31,8 +34,8 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
     if (change.isPending) return;
     const l: typeof local = {};
     if (!cur) l.cur = t('changePw.err_current_required');
-    if (next.length < 12) l.next = t('changePw.rule_too_short');
-    else if (next.length > 128) l.next = t('changePw.rule_too_long');
+    if (next.length < min) l.next = t('changePw.rule_too_short_n', { min });
+    else if (next.length > max) l.next = t('changePw.rule_too_long_n', { max });
     else if (next === cur) l.next = t('changePw.rule_same_as_current');
     if (again !== next) l.again = t('changePw.err_mismatch');
     setLocal(l); setServer({});
@@ -49,7 +52,13 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
       },
     });
   };
-  const nextErrors = [...(local.next ? [local.next] : []), ...(server.next ?? []).map((c) => t(`changePw.rule_${ruleKey(c)}`))];
+  const ruleText = (c: string) => {
+    const k = ruleKey(c);
+    if (k === 'too_short') return t('changePw.rule_too_short_n', { min });
+    if (k === 'too_long') return t('changePw.rule_too_long_n', { max });
+    return t(`changePw.rule_${k}`);
+  };
+  const nextErrors = [...(local.next ? [local.next] : []), ...(server.next ?? []).map(ruleText)];
   const form = (
     <form onSubmit={submit} className="card w-[min(460px,100%)] space-y-4 p-6" data-testid="change-password-form" noValidate>
       <h1 className="text-xl font-bold">{t('changePw.title')}</h1>
@@ -59,7 +68,17 @@ export function ChangePassword({ forced = false }: { forced?: boolean }) {
       <Field id="cp-confirm" label={t('changePw.confirm')} value={again} onChange={setAgain} auto="new-password" error={local.again} />
       <div className="rounded-md bg-card2 p-3 text-sm" data-testid="cp-policy">
         <b>{t('changePw.policy_title')}</b>
-        <ul className="mt-1 list-disc ps-5 text-mute">{RULES.map((r) => <li key={r}>{t(`changePw.policy_${r}`)}</li>)}</ul>
+        <ul className="mt-1 list-disc ps-5 text-mute">
+          <li>{t('changePw.policy_len_n', { min, max })}</li>
+          {pub.data?.require_uppercase && <li>{t('changePw.rule_require_uppercase')}</li>}
+          {pub.data?.require_lowercase && <li>{t('changePw.rule_require_lowercase')}</li>}
+          {pub.data?.require_digit && <li>{t('changePw.rule_require_digit')}</li>}
+          {pub.data?.require_symbol && <li>{t('changePw.rule_require_symbol')}</li>}
+          <li>{t('changePw.policy_identity')}</li>
+          <li>{t('changePw.policy_common')}</li>
+          <li>{t('changePw.policy_current')}</li>
+          {pub.data?.expiry_days ? <li>{t('changePw.policy_expiry', { days: pub.data.expiry_days })}</li> : null}
+        </ul>
       </div>
       {server.general && <p role="alert" data-testid="cp-error" className="text-lateInk">{server.general}</p>}
       <div className="flex justify-end gap-2">

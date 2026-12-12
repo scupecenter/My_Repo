@@ -332,6 +332,8 @@ const progress = (s: Pick<WeightSet, 'activities'>) => Math.round(s.activities.r
 /** Q440: the confirmation state, with what stops a confirmation (the current and the next year need holidays, none tentative). A store saved before 0.14.2 starts from the seed. */
 const CC = () => (C().calConfirm ??= initCfg().calConfirm);
 const MP = () => (C().mailPolicy ??= initCfg().mailPolicy);
+/** 9638: the password policy (today's behaviour: 12 to 128, no complexity, never expires). */
+const PP = () => (C().passwordPolicy ??= initCfg().passwordPolicy);
 const MK = () => (C().mailKinds ??= initCfg().mailKinds);
 /** 0.15.1: nav.layout (a store saved before 0.15.1 starts from the seed). */
 /** 0.15.190: the admin lock keys, kept in memory like the other small settings of the mock (both off by default). */
@@ -2504,6 +2506,35 @@ export const settingsHandlers = [
     Object.assign(MP(), { enabled: b.enabled!, mode: b.mode!, internal_domains: b.internal_domains ?? [], kinds: b.kinds ?? {}, version: MP().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
     const m = MP();
     return HttpResponse.json({ ...m, catalogue: MAIL_KIND_CATALOGUE, block_public_sharing: false, updated_by: ref(m.updated_by!) }, tag(m.version));
+  }),
+
+  // ------------------------------------------------------------------ 9638: the password policy (System Admin only)
+  http.get(`${B}/settings/password-policy`, () => {
+    const g = needAdmin(); if (g) return g;
+    const m = PP();
+    return HttpResponse.json({ ...m, updated_by: m.updated_by ? ref(m.updated_by) : null }, tag(m.version));
+  }),
+  http.get(`${B}/settings/password-policy/public`, () => {
+    const m = PP();
+    return HttpResponse.json({ min_length: m.min_length, max_length: m.max_length, require_uppercase: m.require_uppercase, require_lowercase: m.require_lowercase, require_digit: m.require_digit, require_symbol: m.require_symbol, expiry_days: m.expiry_days });
+  }),
+  http.put(`${B}/settings/password-policy`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, PP().version); if (p) return p;
+    const b = await body<{ reason?: string; min_length?: number; max_length?: number; require_uppercase?: boolean; require_lowercase?: boolean; require_digit?: boolean; require_symbol?: boolean; expiry_days?: number | null }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.min_length !== 'number' || b.min_length < 8 || b.min_length > 64) errs.push({ path: '/min_length', code: 'out_of_range' });
+    if (typeof b.max_length !== 'number' || b.max_length < 16 || b.max_length > 256) errs.push({ path: '/max_length', code: 'out_of_range' });
+    else if (typeof b.min_length === 'number' && b.max_length <= b.min_length) errs.push({ path: '/max_length', code: 'invalid' });
+    for (const k of ['require_uppercase', 'require_lowercase', 'require_digit', 'require_symbol'] as const) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
+    if (b.expiry_days !== null && b.expiry_days !== undefined && (typeof b.expiry_days !== 'number' || b.expiry_days < 1 || b.expiry_days > 3650)) errs.push({ path: '/expiry_days', code: 'out_of_range' });
+    if (errs.length) return fields(...errs);
+    Object.assign(PP(), { min_length: b.min_length!, max_length: b.max_length!, require_uppercase: b.require_uppercase!, require_lowercase: b.require_lowercase!, require_digit: b.require_digit!, require_symbol: b.require_symbol!, expiry_days: b.expiry_days ?? null, version: PP().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
+    const m = PP();
+    return HttpResponse.json({ ...m, updated_by: ref(m.updated_by!) }, tag(m.version));
   }),
 
   // ------------------------------------------------------------------ SLA rule sets (0.2.6)

@@ -3,6 +3,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router-dom';
 import { useConfirmPasswordReset } from '@/api/auth';
+import { usePasswordPolicyPublic } from '@/api/settings';
 import { ApiError } from '@/api/client';
 import { AuthShell, PasswordField } from '@/components/AuthShell';
 
@@ -19,6 +20,9 @@ export function ResetPassword() {
   const [weak, setWeak] = useState<string[]>([]);
   const [done, setDone] = useState(false);
   const confirm = useConfirmPasswordReset();
+  const pub = usePasswordPolicyPublic();
+  // 9638: the live policy, not the hardcoded 12: the form shows what the admin saved.
+  const min = pub.data?.min_length ?? 12;
   useEffect(() => { if (window.location.hash) window.history.replaceState(null, '', window.location.pathname + window.location.search); }, []);
   const mismatch = pw2.length > 0 && pw !== pw2;
   const submit = (e: FormEvent) => {
@@ -53,13 +57,13 @@ export function ResetPassword() {
           <form onSubmit={submit} className="space-y-4" data-testid="reset-form" aria-busy={confirm.isPending}>
             <div>
               <h1 className="text-2xl font-bold">{t('reset.title')}</h1>
-              <p className="mt-1 text-mute">{t('reset.subtitle')}</p>
+              <p className="mt-1 text-mute">{t('reset.subtitle_n', { min })}</p>
             </div>
             <PasswordField id="new-password" label={t('reset.new_password')} testid="reset-password" autoComplete="new-password" autoFocus value={pw} onChange={setPw} describedBy="reset-rules" />
             <PasswordField id="confirm-password" label={t('reset.confirm_password')} testid="reset-password2" autoComplete="new-password" value={pw2} onChange={setPw2} />
             <p id="reset-rules" className="text-xs text-faint">{t('reset.rules')}</p>
             {mismatch && <p role="alert" data-testid="reset-mismatch" className="text-lateInk">{t('reset.mismatch')}</p>}
-            {weak.length > 0 && <p role="alert" data-testid="reset-weak" className="text-lateInk">{t('reset.weak')}</p>}
+            {weak.length > 0 && <p role="alert" data-testid="reset-weak" className="text-lateInk">{t('reset.weak_n', { min })}</p>}
             {(err === 'rate' || err === 'other') && <p role="alert" data-testid="reset-error" className="text-lateInk">{err === 'rate' ? t('login.rate') : t('login.error')}</p>}
             <button className="btn btn-accent w-full" data-testid="reset-submit" type="submit" disabled={confirm.isPending || !pw || pw !== pw2}>{confirm.isPending ? t('login.busy') : t('reset.button')}</button>
           </form>

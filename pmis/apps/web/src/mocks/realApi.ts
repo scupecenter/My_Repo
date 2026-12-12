@@ -633,6 +633,10 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/signin-block'],
   ['put', '/settings/signin-block'],
   ['get', '/settings/signin-block/public'],
+  // 9638: the password policy (System Admin only; the public read is what a password form shows).
+  ['get', '/settings/password-policy'],
+  ['put', '/settings/password-policy'],
+  ['get', '/settings/password-policy/public'],
   // Contract 0.15.595 (migration 0666; apps/api: capacity): resource capacity planning (settings and the weekly plan).
   ['get', '/settings/capacity-plan'],
   ['put', '/settings/capacity-plan'],
