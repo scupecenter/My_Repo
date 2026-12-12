@@ -93,7 +93,16 @@ export interface BulkResultDto {
   done: { id: string; created_id?: string }[];
   skipped: Issue[];
   failed: Issue[];
+  /** Explicit outcome counts + partial flag: a caller must never read HTTP 200 alone as full success.
+   * The controller answers 207 Multi-Status whenever partial is true. */
+  counts: { done: number; skipped: number; failed: number; total: number };
+  partial: boolean;
 }
+
+export const bulkCounts = (r: Pick<BulkResultDto, 'done' | 'skipped' | 'failed'>): BulkResultDto['counts'] => ({
+  done: r.done.length, skipped: r.skipped.length, failed: r.failed.length,
+  total: r.done.length + r.skipped.length + r.failed.length,
+});
 
 /** What one idm_assign call needs. */
 interface NewRow {
@@ -253,7 +262,7 @@ export class AssignmentsService {
     const roleById = new Map(roles.map((r) => [r.id, r]));
     const hasPrimary = new Set(primaries.map((p) => p.user_id));
 
-    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [] };
+    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
     const touched = new Set<string>();
     await this.db.tx.$executeRaw`SAVEPOINT bulk_all`;
     for (const roleId of roleIds) {
@@ -326,7 +335,7 @@ export class AssignmentsService {
   private async runUpdate(auth: AuthContext, b: z.infer<typeof bulkUpdateSchema>, requestId: string | undefined): Promise<BulkResultDto> {
     await this.checkScope(b.patch, '/patch');
     const p = b.patch;
-    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [] };
+    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
     const rows = await this.load(b.items.map((i) => i.id));
     const touched = new Set<string>();
     await this.db.tx.$executeRaw`SAVEPOINT bulk_all`;
@@ -387,7 +396,7 @@ export class AssignmentsService {
 
   // --------------------------------------------------------------------------------------------------------------- bulk-end
   private async runEnd(auth: AuthContext, b: z.infer<typeof bulkEndSchema>, requestId: string | undefined): Promise<BulkResultDto> {
-    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [] };
+    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
     const rows = await this.load(b.items.map((i) => i.id));
     const until = b.valid_to ? new Date(b.valid_to) : null;
     const future = until !== null && until.getTime() > Date.now();
@@ -442,7 +451,7 @@ export class AssignmentsService {
     const targets = [...new Set(b.to_user_ids)];
     const found = await this.db.tx.user.findMany({ where: { id: { in: targets } }, select: { id: true, deleted_at: true } });
     const known = new Map(found.map((u) => [u.id, u]));
-    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [] };
+    const result: BulkResultDto = { bulk_action_id: randomUUID(), dry_run: b.dry_run, done: [], skipped: [], failed: [], counts: { done: 0, skipped: 0, failed: 0, total: 0 }, partial: false };
     const touched = new Set<string>();
     await this.db.tx.$executeRaw`SAVEPOINT bulk_all`;
 
@@ -567,6 +576,8 @@ export class AssignmentsService {
    */
   private async finish(auth: AuthContext, action: string, result: BulkResultDto, why: string, requestId: string | undefined, userIds: string[],
     extra: Record<string, unknown> = {}): Promise<void> {
+    result.counts = bulkCounts(result);
+    result.partial = result.failed.length > 0 || result.skipped.length > 0;
     if (result.dry_run) {
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT bulk_all`;
       await this.db.tx.$executeRaw`RELEASE SAVEPOINT bulk_all`;
