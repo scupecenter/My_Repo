@@ -273,10 +273,12 @@ export const dashboardHandlers = [
     const w = customWidgetItems().find((x) => x.code === params.code);
     if (!w) return problem(404, 'not_found', 'There is no such widget');
     const by_state = w.chart && w.chart !== 'none' ? [{ state: 'active', count: 12 }, { state: 'draft', count: 5 }] : [];
-    const value = w.measure === 'count' ? 17 : w.measure === 'share' ? 42.5 : 6.3;
+    const value = w.measure === 'count' ? 17 : w.measure === 'share' ? 42.5 : w.measure === 'overdue_share' ? 25 : 6.3;
     return HttpResponse.json({
       code: w.code, name_en: w.name_en, name_ar: w.name_ar ?? '', register_key: w.register_key, measure: w.measure, chart: w.chart ?? 'none',
-      available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+      available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' || w.measure === 'overdue_share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+      ...(w.chart === 'map' ? { points: [{ site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'S-001', latitude: 32.9, longitude: 13.2, count: 3 }] } : {}),
+      ...(w.chart === 'list' ? { rows: [{ entity_id: '00000000-0000-4000-8000-000000000001', site_code: 'S-001', state: 'approved', updated_at: '2026-11-29T08:00:00Z' }, { entity_id: '00000000-0000-4000-8000-000000000002', site_code: 'S-002', state: 'entry', updated_at: '2026-11-28T08:00:00Z' }] } : {}),
     });
   }),
   http.get(`${B}/dashboard/ops`, () => {
