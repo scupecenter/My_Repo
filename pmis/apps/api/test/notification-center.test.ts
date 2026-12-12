@@ -69,7 +69,7 @@ describe("the answer mapping", () => {
     const res = await postJson(fetchFn, "https://example.test/hook", { "content-type": "application/json" }, "{}");
     expect(res).toEqual({ http: 200, json: { ok: true } });
     expect(fetchFn).toHaveBeenCalledOnce();
-    const [[url, init]] = fetchFn.mock.calls as [[string, { method: string; redirect: string }]];
+    const [[url, init]] = fetchFn.mock.calls as unknown as [[string, { method: string; redirect: string }]];
     expect(url).toBe("https://example.test/hook");
     expect(init.method).toBe("POST");
     expect(init.redirect).toBe("manual");
