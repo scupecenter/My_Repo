@@ -285,6 +285,7 @@ describe('hybrid mode list', () => {
       'DELETE /plan-freezes/:id', 'GET /plan-freezes/:id/report', 'GET /tasks/:id/time-in-state', 'GET /tasks/:id/blocked-by', 'GET /reports/time-in-state',
       'GET /sites/:siteId/stage-times', 'GET /knowledge/lessons', 'GET /reports/stage-times', 'GET /reports/team-calendar', 'GET /reports/site-compare', 'GET /reports/workload', 'GET /status-updates',
       // contract 0.15.402 (0561): dashboard share links
+      'GET /import-intake/duplicates',
       'GET /status-updates/region-health', 'POST /status-updates', 'PATCH /status-updates/:id', 'GET /dashboard/share-links', 'POST /dashboard/share-links',
       'POST /dashboard/share-links/:id/revoke', 'GET /dashboard/shared/:token', 'GET /dashboard', 'GET /dashboard/export', 'GET /project-status', 'GET /project-status/snapshots',
       'GET /settings/weight-sets', 'POST /settings/weight-sets', 'GET /settings/weight-sets/:id', 'PUT /settings/weight-sets/:id', 'POST /settings/weight-sets/:id/preview',

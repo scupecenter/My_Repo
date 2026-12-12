@@ -120,6 +120,23 @@ describe('data intake review queue', () => {
     expect((await q<{ n: string }>(db, `SELECT count(*)::text AS n FROM external_teams WHERE party_id = $1`, [d2]))[0]!.n).toBe('1');
   });
 
+  it('lists look-alike sites read only, for the holders of the right', async () => {
+    const admin = await plainAdmin(app, db);
+    const a = await makeSite(db, 3, { prefix: 'DI5A' });
+    const b = await makeSite(db, 3, { prefix: 'DI5B' });
+    const nm = `Dedupe Ridge Tower ${Date.now()}`;
+    await db.query(`UPDATE sites SET name = $2 WHERE id = $1`, [a.id, nm]);
+    await db.query(`UPDATE sites SET name = $2 WHERE id = $1`, [b.id, nm.toUpperCase().replace(/ /g, '  ')]);
+    const before = (await q<{ n: string }>(db, `SELECT count(*) AS n FROM sites`))[0]!.n;
+    const r = await admin.api.call('get', '/import-intake/duplicates?kind=site&limit=500');
+    expect(r.status).toBe(200);
+    const pair = r.body.pairs.find((p: { a_id: string; b_id: string }) => [p.a_id, p.b_id].sort().join() === [a.id, b.id].sort().join());
+    expect(pair).toMatchObject({ why: 'same', score: 100 });
+    expect((await q<{ n: string }>(db, `SELECT count(*) AS n FROM sites`))[0]!.n).toBe(before);
+    expect((await admin.api.call('get', '/import-intake/duplicates?kind=contractor')).status).toBe(200);
+    expect((await admin.api.call('get', '/import-intake/duplicates?kind=nonsense')).status).toBe(422);
+    const viewer = await actor(app, db, { grants: G('templates', 'view'), regions: null, modules: null });
+    expect((await viewer.api.call('get', '/import-intake/duplicates')).status).toBe(403);
   it('lets a holder of templates edit merge duplicate sites only while the setting is on; the System Admin always may', async () => {
     const admin = await plainAdmin(app, db);
     const owner = await actor(app, db, { grants: G('templates', 'view', 'edit'), regions: null, modules: null });

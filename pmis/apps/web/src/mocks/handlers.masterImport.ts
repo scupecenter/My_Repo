@@ -304,6 +304,13 @@ export const masterImportHandlers = [
     for (const r of all) counts[r.status] = (counts[r.status] ?? 0) + 1;
     return HttpResponse.json({ items: all.filter((r) => r.status === status), counts, thresholds: { auto: 90, review: 60, gap: 10 } });
   }),
+  http.get(`${B}/import-intake/duplicates`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');
+    const kind = new URL(request.url).searchParams.get('kind') ?? 'site';
+    return HttpResponse.json({ kind, min_similarity: 60, pairs: kind === 'site'
+      ? [{ a_id: uid('site-1'), a_code: 'TR-0001', a_label: 'Tripoli Central', b_id: uid('site-9'), b_code: 'TR-0009', b_label: 'Tripoli  Central', why: 'same', score: 100 }] : [] });
+  }),
   http.post(`${B}/import-intake/stage`, async ({ request }) => {
     const g = guard(); if (g) return g;
     if (!isAdmin()) return problem(403, 'action_forbidden', 'Action not allowed');

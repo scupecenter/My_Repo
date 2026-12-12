@@ -6973,6 +6973,13 @@
     "review_decision_none": "لا مطابقة",
 
     "source_learned": "مُتعلَّم",
+    "dup_title": "سجلات تبدو واحدا",
+    "dup_show": "عرض",
+    "dup_hint": "قائمة فقط. لا يُدمج ولا يتغير شيء هنا.",
+    "dup_none": "لا أزواج متشابهة.",
+    "dup_why_same": "نفس الاسم",
+    "dup_why_same_code": "نفس رمز الموقع دون فواصل",
+    "dup_why_similar": "اسم مشابه",
     "status_mapped": "مربوط",
     "status_ambiguous": "ملتبس",
     "status_unmapped": "غير مربوط",

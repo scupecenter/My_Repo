@@ -6929,6 +6929,13 @@
     "review_decision_none": "No match",
 
     "source_learned": "Learned",
+    "dup_title": "Records that look like one",
+    "dup_show": "Show",
+    "dup_hint": "A list only. Nothing is merged or changed here.",
+    "dup_none": "No look-alike pairs found.",
+    "dup_why_same": "Same name",
+    "dup_why_same_code": "Same Site ID without separators",
+    "dup_why_similar": "Similar name",
     "status_mapped": "Mapped",
     "status_ambiguous": "Ambiguous",
     "status_unmapped": "Not mapped",

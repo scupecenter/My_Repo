@@ -138,6 +138,7 @@ info:
     - 0.15.945 (2026-11-29): Inbox triage (UX-2; migration 0945, mirror `db/sql/945_inbox_triage_options.sql`). Additive. `ui.features` gains the section `triage` {keys, later, group} (defaults true, tomorrow, none): the Inbox keys, what Later snoozes to and the default grouping. No endpoint change; Done is the existing mark-read and Later the existing snooze.
     - 0.15.896 (2026-11-29): the On-Air board of the regions (N-115; no migration, no table, read only). `GET /dashboard/on-air-board` (needs `dashboard.view`; the regions are those of the caller's sites view scope): per region the sites, the sites On-Air (approved MS6 task), the percentage, the sites that reached On-Air this month and last month, and the streak in months (months in a row up to this month with at least one site On-Air; a running month with none does not break it until it ends) with the best streak. Ranked by this month, then the total, then the streak. Nothing is written.
     - 0.15.490 (2026-11-28): the low-stock kind opens a prefilled purchase request (extras item 3; migration 0631, mirror `db/sql/630_stock_reorder_draft_pr.sql`): `stock_below_reorder` takes one optional param `draft_pr` (boolean). With it, the notification links to the new Procurement form (type PR, a remark naming the item, the available stock, the level and the suggested quantity). The link is a form: nothing is created until a person who may create Procurement records submits it, so the Matrix, the grants and the approval chain apply. Additive: no table, no reset-plan change, no grant.
+    - 0.15.1641 (2026-11-29): data intake DI-5, dedupe suggestions (migration 1641, mirror `db/sql/1641_dedupe_suggestions.sql`; builds on 0931). Additive. `GET /import-intake/duplicates` lists pairs of sites, contractors or people that look like one record (same name, same Site ID without separators, or similar from the `imports.match` review score). Read only: nothing is merged and no merge permission exists yet. `templates` edit for all regions.
     - 0.15.935 (2026-11-29): data intake DI-5, who may merge duplicate sites (migration 0935, mirror `db/sql/935_merge_gate.sql`; builds on 0823 and 0931). Additive, no new permission key. The merge of 0823 stays as it is; its gate now also admits a holder of `templates` edit while the setting `imports.merge.templates_owner` is on (default off) and that right covers all regions; the System Admin path is unchanged and cannot be switched off. `GET` and `PUT /settings/imports/merge` (read by every signed-in user, changed by System Admin, reason, If-Match, audited) and `GET /settings/site-merge/log` (who merged which duplicate into which site, and when). No automatic merge. Contractors and people have no merge step.
 
     - 0.15.1630 (2026-11-29): data intake DI-4, learned mappings (migration 5061, mirror `db/sql/5061_learned_mappings.sql`; builds on 1629). Additive. A name accepted in the review queue is kept as an entity alias with `source` `learned`, so the next file that writes it is known at once; `ImportAlias` gains the optional `source` (`manual` or `learned`). No permission change.
@@ -22763,6 +22764,25 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /import-intake/duplicates:
+    get:
+      tags: [templates]
+      operationId: getImportDuplicates
+      summary: Pairs of records that look like one (DI-5, read only)
+      description: '0.15.1641. `templates` edit for all regions (403 `action_forbidden` otherwise). Each pair is listed once with a score (same 100, same_code 95, similar up to 90) and the reason. Nothing is merged or changed.'
+      x-db-path: data_dedupe_suggestions
+      parameters:
+      - {name: kind, in: query, schema: {type: string, enum: [site, contractor, user], default: site}}
+      - {name: limit, in: query, schema: {type: integer, minimum: 1, maximum: 500, default: 100}}
+      responses:
+        '200':
+          description: The pairs, best first.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/IntakeDuplicates'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /import-intake/stage:
     post:
       tags: [templates]
@@ -38807,6 +38827,26 @@ components:
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
         can_edit: { type: boolean }
+    IntakeDuplicates:
+      type: object
+      required: [kind, pairs, min_similarity]
+      properties:
+        kind: { type: string, enum: [site, contractor, user] }
+        min_similarity: { type: integer, description: The lowest score of a similar pair. }
+        pairs:
+          type: array
+          items:
+            type: object
+            required: [a_id, a_code, a_label, b_id, b_code, b_label, why, score]
+            properties:
+              a_id: { type: string, format: uuid }
+              a_code: { type: string }
+              a_label: { type: string }
+              b_id: { type: string, format: uuid }
+              b_code: { type: string }
+              b_label: { type: string }
+              why: { type: string, enum: [same, same_code, similar] }
+              score: { type: integer }
     IntakeRow:
       type: object
       required: [id, batch, kind, value, decision, candidates, preselected, status, created_at]

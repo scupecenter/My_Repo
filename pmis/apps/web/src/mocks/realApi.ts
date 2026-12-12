@@ -196,6 +196,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/import-aliases'],
   ['get', '/import-header-aliases'], ['put', '/import-header-aliases'],
   ['get', '/import-intake'],
+  ['get', '/import-intake/duplicates'],
   ['post', '/import-intake/stage'],
   ['post', '/import-intake/decide'],
   // Contract 0.4.10 and 0.7.1, phase 4b (apps/api: notifications, follow, insights, status-updates; migrations 0031 and 0040).
