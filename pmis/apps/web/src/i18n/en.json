@@ -11651,6 +11651,8 @@
     "kind_date_approaching_help": "Fires once per record and date for every approved record of the register whose chosen date falls from today up to the days ahead (permit end, contract end, safety certificate expiry, invoice due and any other date field). Dates already past do not fire. Placeholders: {{record}}, {{due}}, {{days}}, {{field}}, {{register}}.",
     "date_field": "Date field",
     "days_before": "Days ahead",
+    "overdue_days": "Also overdue by (days)",
+    "overdue_days_hint": "0 = only upcoming dates. A number also notifies for dates that passed up to that many days ago, once per record.",
     "days_hub": "Hub value",
     "kind_record_idle_help": "Fires for every current record of the register in the state for at least the days. Placeholders: {{record}}, {{state}}, {{days}}.",
     "col_locked": "Locked",
