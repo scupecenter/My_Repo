@@ -271,4 +271,16 @@ describe('the route list', () => {
     expect(guestMayCall('GET', '/sitesx')).toBe(false);
     expect(apiPath('/api/v1/sites?x=1')).toBe('/sites');
   });
+
+  it('keeps the staff alerts strip closed to a guest, and leaves the client strip and the other dashboard reads open', () => {
+    expect(guestMayCall('GET', '/dashboard/alerts-strip')).toBe(false);
+    expect(guestMayCall('GET', apiPath('/api/v1/dashboard/alerts-strip?x=1'))).toBe(false);
+    expect(guestMayCall('GET', '/dashboard/client-alerts-strip')).toBe(true);
+    expect(guestMayCall('GET', '/dashboard/sparklines')).toBe(true);
+  });
+
+  it('answers the staff alerts strip to an admin and to an internal user, as before', async () => {
+    expect((await admin.api.call('get', '/dashboard/alerts-strip')).status).toBe(200);
+    expect((await plain.api.call('get', '/dashboard/alerts-strip')).status).toBe(200);
+  });
 });
