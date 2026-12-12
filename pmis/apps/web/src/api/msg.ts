@@ -1,6 +1,7 @@
 // Messages, announcements, departments and the direct manager (contract 0.4.0, ADR 0013).
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile } from './client';
+import { useCursorList } from './cursorList';
 import { usePollMs } from './uiFeatures';
 import type {
   AnnouncementDetail, AnnouncementInput, AnnouncementResponse, AnnouncementSummary, Department, DepartmentInput, MessageContacts, MessageItem, MessageThread, MessageThreadSummary,
@@ -83,7 +84,7 @@ export function useMarkRead() {
 }
 
 // ------------------------------------------------------------------ announcements
-export const useAnnouncements = () => useQuery({ queryKey: ['announcements'], queryFn: () => api.get<Page<AnnouncementSummary>>('/announcements', { query: { limit: 200 } }).then((r) => r.items) });
+export const useAnnouncements = () => useCursorList<AnnouncementSummary>(['announcements'], '/announcements', {});
 export const useAnnouncement = (id: string) => useQuery({ queryKey: ['announcement', id], queryFn: () => api.get<AnnouncementDetail>(`/announcements/${id}`) });
 export const useAnnouncementResponses = (id: string, decision: string) =>
   useInfiniteQuery({

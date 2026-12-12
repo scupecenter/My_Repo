@@ -3769,6 +3769,14 @@
     "filter_cluster": "Cluster: {{v}}",
     "normal": "Normal"
   },
+  "loadMore": {
+    "shown_of": "Showing {{n}} of {{total}}",
+    "shown_more": "Showing {{n}}. More are available.",
+    "button": "Load more",
+    "failed": "The next rows could not be loaded.",
+    "retry": "Try again",
+    "shown_all": "Showing all {{n}}"
+  },
   "twoFactor": {
     "badge_label": "2FA",
     "badge_on": "on",
