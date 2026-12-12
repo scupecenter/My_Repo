@@ -1191,7 +1191,16 @@
     "react_ack": "Acknowledged",
     "resolve": "Mark resolved",
     "resolved": "Resolved",
-    "reopen": "Reopen"
+    "reopen": "Reopen",
+    "edit": "Edit",
+    "edit_tip": "You can edit your comment for 15 minutes after writing it. The earlier text is kept.",
+    "edit_label": "Edit your comment",
+    "edit_save": "Save",
+    "edit_cancel": "Cancel edit",
+    "edited": "Edited",
+    "edited_tip": "Edited by the author. Click to see the earlier texts.",
+    "history": "Earlier texts",
+    "history_item": "Replaced {{when}}"
   },
   "drawer": {
     "actual_default": "Default: today. Change it if the work was finished on another day. It is saved when you submit.",

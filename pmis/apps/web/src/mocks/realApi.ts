@@ -216,6 +216,8 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/comments/:id/reactions'],
   ['put', '/comments/:id/resolved'],
   ['delete', '/comments/:id/resolved'],
+  // Contract 0.15.8032 (8032): the author edits a comment inside 15 minutes.
+  ['put', '/comments/:id'],
   // Contract 0.15.480 (0621): frozen plans and the variance report.
   ['get', '/plan-freezes'],
   ['post', '/plan-freezes'],

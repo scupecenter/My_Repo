@@ -73,6 +73,7 @@ const commentSchema = z
     cell_key: z.string().trim().min(1).max(80).optional(),
   })
   .strict();
+const commentEditSchema = z.object({ body: z.string().trim().min(1).max(4000) }).strict();
 const threadSettingsBody = z.object({ enabled: z.boolean(), notify_parent_author: z.boolean(), reason: z.string().trim().min(3).max(1000) }).strict();
 
 export interface CommentThreadSettingsDto {
@@ -102,6 +103,9 @@ export interface CommentDto {
   parent_id: string | null;
   cell_key: string | null;
   created_at: Date;
+  /** 0.15.8032 (WF-07): the time of the last edit by the author, or null; and every text the edits replaced, oldest first */
+  edited_at: Date | null;
+  edit_history: { body: string; replaced_at: string }[];
 }
 
 @Injectable()
@@ -325,11 +329,13 @@ export class WorkflowService {
   ): Promise<CommentDto[]> {
     if (rows.length === 0) return [];
     const ids = rows.map((r) => r.id);
-    const [mentions, reactions] = await Promise.all([
+    const [mentions, reactions, edits] = await Promise.all([
       this.db.tx.$queryRaw<{ comment_id: string; user_id: string }[]>(
         Prisma.sql`SELECT comment_id::text AS comment_id, user_id::text AS user_id FROM comment_mentions WHERE comment_id = ANY(${ids}::uuid[])`),
       this.db.tx.$queryRaw<{ comment_id: string; emoji: string; user_id: string }[]>(
         Prisma.sql`SELECT comment_id::text AS comment_id, emoji, user_id::text AS user_id FROM comment_reactions WHERE comment_id = ANY(${ids}::uuid[])`),
+      this.db.tx.$queryRaw<{ id: string; edited_at: Date | null; edit_history: { body: string; replaced_at: string }[] }[]>(
+        Prisma.sql`SELECT id::text AS id, edited_at, edit_history FROM comments WHERE id = ANY(${ids}::uuid[])`),
     ]);
     const refs = await this.view.userRefs([
       ...new Set([...rows.map((r) => r.author_id), ...mentions.map((m) => m.user_id), ...rows.map((r) => r.resolved_by).filter((x): x is string => !!x)]),
@@ -356,6 +362,8 @@ export class WorkflowService {
         parent_id: r.parent_id ?? null,
         cell_key: r.cell_key ?? null,
         created_at: r.created_at,
+        edited_at: edits.find((e) => e.id === r.id)?.edited_at ?? null,
+        edit_history: edits.find((e) => e.id === r.id)?.edit_history ?? [],
       };
     });
   }
@@ -383,6 +391,23 @@ export class WorkflowService {
       if (p) throw p;
       throw e;
     }
+  }
+
+  /** 0.15.8032 (WF-07): the author rewrites a comment inside 15 minutes; the replaced text is kept. Task and register comments alike. */
+  async editComment(auth: AuthContext, commentId: string, rawBody: unknown): Promise<CommentDto> {
+    const body = parse(commentEditSchema, rawBody);
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT comment_edit(${commentId}::uuid, ${body.body}::text)`);
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+    const rows = await this.db.tx.$queryRaw<{ id: string; author_id: string; body: string; is_rejection_note: boolean; created_at: Date; resolved_at: Date | null; resolved_by: string | null; parent_id: string | null; cell_key: string | null }[]>(
+      Prisma.sql`SELECT id::text AS id, author_id::text AS author_id, body, is_rejection_note, created_at, resolved_at, resolved_by::text, parent_id::text, cell_key FROM comments WHERE id = ${commentId}::uuid`);
+    const [dto] = await this.commentDtos(rows, auth.user.id);
+    if (!dto) throw new ProblemException(500, 'internal_error', {});
+    return dto;
   }
 
   async comments(auth: AuthContext, taskId: string, q: Record<string, unknown>): Promise<{ items: CommentDto[]; page: { limit: number; next_cursor: string | null } }> {

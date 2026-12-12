@@ -13,7 +13,7 @@ import { DocSlots } from './DocSlots';
 import { DraftBar, useDraft } from './DraftBar';
 import { DrawerFrame, DrawerTabs, panelProps, useReportDirty, type DrawerNav } from './DrawerFrame';
 import { EditingNotice } from './EditingNotice';
-import { useCommentReaction, useCommentResolved } from '@/api/x';
+import { useCommentEdit, useCommentReaction, useCommentResolved } from '@/api/x';
 import { CommentsPanel } from './Comments';
 import { DelayPeriodsPanel } from './DelayPeriods';
 import { TaskChecklistPanel } from './TaskChecklist';
@@ -34,13 +34,14 @@ import { LoadingSkeleton } from './States';
 function Comments({ task }: { task: TaskDetail }) {
   const { t } = useTranslation();
   const c = useComments(task.id), add = useAddComment(task.id);
-  const react = useCommentReaction(['task-comments', task.id]), resolve = useCommentResolved(['task-comments', task.id]);
+  const react = useCommentReaction(['task-comments', task.id]), resolve = useCommentResolved(['task-comments', task.id]), edit = useCommentEdit(['task-comments', task.id]);
   return (
     <CommentsPanel items={c.data?.items} loaded={c.isSuccess} pending={add.isPending} error={add.isError ? errText(add.error, t) : null}
       cells={[{ key: 'actual_date', label: t('comment.cell_actual_date') }, { key: 'due_date', label: t('comment.cell_due_date') }]}
       onSend={(body, ids, o) => add.mutate({ body, ...(ids.length ? { mention_user_ids: ids } : {}), ...o })}
       onReact={(commentId, emoji, on) => react.mutate({ commentId, emoji, on })}
-      onToggleResolved={(commentId, resolved) => resolve.mutate({ commentId, resolved })} />
+      onToggleResolved={(commentId, resolved) => resolve.mutate({ commentId, resolved })}
+      onEdit={(commentId, body) => edit.mutate({ commentId, body })} editError={edit.isError ? errText(edit.error, t) : null} />
   );
 }
 

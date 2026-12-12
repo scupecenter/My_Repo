@@ -280,6 +280,9 @@ describe('hybrid mode list', () => {
       'GET /notifications', 'POST /notifications/read-all', 'POST /notifications/:id/read',
       'POST /notifications/:id/unread', 'POST /notifications/:id/snooze', 'GET /me/follows', 'PUT /sites/:id/follow', 'DELETE /sites/:id/follow',
       // contract 0.15.247: a reaction and a resolved flag on any comment
+      'PUT /comments/:id/reactions', 'DELETE /comments/:id/reactions', 'PUT /comments/:id/resolved', 'DELETE /comments/:id/resolved', 'PUT /comments/:id', 'GET /plan-freezes', 'POST /plan-freezes', 'DELETE /plan-freezes/:id', 'GET /plan-freezes/:id/report',
+      'GET /tasks/:id/time-in-state', 'GET /tasks/:id/blocked-by',
+      'GET /reports/time-in-state', 'GET /sites/:siteId/stage-times', 'GET /reports/stage-times', 'GET /reports/team-calendar', 'GET /reports/site-compare', 'GET /reports/workload', 'GET /status-updates', 'GET /status-updates/region-health', 'POST /status-updates', 'PATCH /status-updates/:id',
       'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow', 'GET /registers/:key/records/:id/comments', 'POST /registers/:key/records/:id/comments', 'PUT /comments/:id/reactions',
       'DELETE /comments/:id/reactions', 'PUT /comments/:id/resolved', 'DELETE /comments/:id/resolved', 'GET /plan-freezes', 'POST /plan-freezes',
       'DELETE /plan-freezes/:id', 'GET /plan-freezes/:id/report', 'GET /tasks/:id/time-in-state', 'GET /tasks/:id/blocked-by', 'GET /reports/time-in-state',

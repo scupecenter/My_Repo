@@ -18267,6 +18267,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/comments/{comment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment. */
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Edit a comment you wrote, within 15 minutes (0.15.8032, WF-07)
+         * @description Only the author, and only until 15 minutes after the comment was written (403 `action_forbidden` for anyone else, 409 `invalid_transition` after the window, 404 for a comment the caller cannot read). The replaced text is kept in `edit_history` and the change is audited (before and after text). Mentions, replies, the field and reactions of the comment are unchanged. A comment is never deleted. Task and register comments alike.
+         */
+        put: operations["editComment"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/comments/{comment_id}/resolved": {
         parameters: {
             query?: never;
@@ -22982,6 +23005,17 @@ export interface components {
             cell_key?: string | null;
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: date-time
+             * @description 0.15.8032 (WF-07). The time of the last edit by the author; null when the comment was never edited.
+             */
+            edited_at?: string | null;
+            /** @description 0.15.8032 (WF-07). Every text the edits replaced, oldest first. Empty when the comment was never edited. */
+            edit_history?: {
+                body: string;
+                /** Format: date-time */
+                replaced_at: string;
+            }[];
         };
         TaskChecklistItem: {
             /** Format: uuid */
@@ -68528,6 +68562,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    editComment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description Comment. */
+                comment_id: components["parameters"]["CommentId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The comment after the edit. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Comment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     resolveComment: {
