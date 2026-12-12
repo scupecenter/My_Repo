@@ -28584,6 +28584,12 @@ export interface components {
              * @enum {string}
              */
             mode?: "pinned" | "autohide";
+            /** @description 0.15.995 (0995): a screen shown under another heading for this person (menu key to heading id). The web ignores a move of an admin-only screen and a move into an admin heading. */
+            moves?: {
+                [key: string]: string;
+            };
+            /** @description 0.15.995 (0995): this person order of the main headings. */
+            heading_order?: string[];
         };
         UiPrefsSelf: components["schemas"]["UiPrefs"] & {
             /** @description 0.15.231 (0242): the personal sidebar. Never an organization default; a `ui_prefs` body without it keeps the stored sidebar, and a body that names only `sidebar` keeps the stored appearance dimensions. While `identity.allow_user_choice` is false a sidebar-only change stays allowed. */

@@ -5460,6 +5460,10 @@
     }
   },
   "nav_side": {
+    "heading_up": "Move heading up",
+    "heading_down": "Move heading down",
+    "move_to": "Show under heading",
+    "my_menu": "My menu",
     "mode": "Menu mode",
     "mode_pinned": "Pinned (always open)",
     "mode_autohide": "Auto-hide (opens on hover)",
