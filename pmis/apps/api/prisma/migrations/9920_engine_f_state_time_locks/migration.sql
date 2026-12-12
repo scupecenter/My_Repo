@@ -545,7 +545,17 @@ BEGIN
                           AND NOT EXISTS (SELECT 1 FROM public.approval_quorum_votes v
                                            WHERE v.policy_id = p.id AND v.subject_type='workflow_task'
                                              AND v.subject_id = t.id::text AND v.round = t.level_round AND v.voter_id = actor)))
-     ORDER BY t.updated_at LIMIT lim) x;
+    UNION ALL
+    -- Site-creation drafts waiting for approval: discoverable by approvers, and by their creator as pending
+    -- (a pending site is not a site yet, so it never appears in the sites list or search).
+    SELECT d.id::text, 'site_creation'::text, d.status::text, NULL::int, d.region_id, NULL::date,
+           ('approve' = ANY (public.site_draft_actions(d.id))), false,
+           coalesce(d.submitted_at, d.created_at),
+           public.cal_workdays_between(coalesce(d.submitted_at, d.created_at)::date, public.cal_today())
+      FROM public.site_drafts d
+     WHERE d.status::text = 'in_approval'
+       AND (d.created_by = actor OR 'approve' = ANY (public.site_draft_actions(d.id)))
+     ORDER BY waiting_since LIMIT lim) x;
   RETURN jsonb_build_object('enabled', (public.approval_engine_cfg() ->> 'enabled')::boolean,
                             'items', items, 'count', jsonb_array_length(items));
 END $$;
