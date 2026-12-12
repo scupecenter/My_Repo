@@ -1,12 +1,19 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.8905
+  version: 0.15.9654
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.10940 (2026-12-12): main constants declared in the settings registry (migration 10940). Additive, override off by default. `GET /settings/engine/constants` lists the five `constants.*` groups (265 fallbacks, 31 notification types, 260 messages, RAG, timers) with bilingual labels.
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
-    - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
+    - 0.15.9654 (2026-12-12): the last unregistered settings keys registered (migration 9654, mirror `db/sql/9654_settings_registry_remaining_keys.sql`). Additive, no new path. A full re-scan of the code corpus (settings seeds, calc_setting / log_setting readers, direct settings reads in SQL and TypeScript, guarded-key triggers, system_values_catalogue(), dynamic key prefixes) found ten live keys still missing from `settings_registry`; each is declared once with its verified default, validation, global scope, Arabic/English editor labels, owner door, screen and where-used consumers: `calc.rfi_not_before_gate` (bool, true), `security_alerts` (object, owner `log_set_alert_settings`), `forms.blank_rows.DN` / `.RN` / `.PAC` (int, 3), `email_change.verify_hours` (int 1 to 168, default 24), `stepup_max_age_seconds` (int 30 to 3600, default 300, the legacy step-up window), `system.contract_version` (text `0.15.<migration>`, unrecorded by default), `logs.integrity.sync_max_rows` (int, 200000) and `library.archive` (object, owner `admin_set_library_archive`). The registry key validation (table CHECK, `admin_register_settings_key`, API schema) is widened from lowercase-only to a lowercase first letter followed by letters, digits, `.` `-` and `_`, so the live uppercase-suffix keys register; every existing key still matches. The completeness check (`GET /settings/registry/completeness`) now reports empty `in_settings_missing`, `in_scoped_missing` and `in_system_values_missing`. No default changes; admin-set values are untouched. No permission, role or grant change.
+    - 0.15.9653 (2026-12-12): the remaining seeded settings keys registered (migration 9653, mirror `db/sql/9653_settings_registry_keys.sql`). Additive, no new path. Twelve live keys the completeness check still flagged are declared once in `settings_registry` with their verified default, validation, global scope (the layer every reader reads), Arabic/English editor labels, owner door, screen and where-used consumers, so an admin sees and edits them in the Settings Registry screen through the one write door: `calc.baseline_include_d1` (bool, true), `calc.gate_lock_exempt_tasks` (array, the merged seed), `calc.milestone_ge_gate` (array, empty since Q76), `calendar.holiday_import_existing` (text `reject`|`skip`, default `reject`), `dashboard.pipeline_variant` (text `A`|`B`, default `A`, owner `dash_set_pipeline_variant`), `integrations.gate_passed_enabled` (bool, false), `logs.audit.full_reader_roles` and `logs.audit.team_lead_roles` (arrays, the seeded role codes, fallback only while no role carries the capability), `logs.retention` (object 365/730 days, owner `log_set_retention`), `qc.snag_severities_version` (int, 1, owner `admin_save_snag_severities`), `two_factor.enrol_code_hours` (int 1 to 720, default 72) and `warehouse.central_name` (text, `Central Warehouse`). No default changes; admin-set values are untouched. Two flagged names are dead and excluded with their rows removed: `calc.ptw_hse_check_keys` (removed in 0018, Q78) and `dashboard.snapshot_every_days` (unused since 0046, Q127). No permission, role or grant change.
+    - 0.15.9642 (2026-12-12): the settings registry screens and seed declarations (migration 9642, mirror `db/sql/9642_settings_registry_screens.sql`). Additive, no new path. The three keys declared `no screen` in 9639 get admin cards wired to the one write door: `require_mfa` (bool, default false, step-up + confirmation) in Settings > Security > Passkeys, `notify_admins.cooldown_minutes` (int 1 to 1440, default 60, notifications group) in Settings > Alerts > Policy, and `imports.master_order_status_derived` (object, required open/completed/completion_field) in Settings > Data > Imports; their declared scopes are global only, the layer their readers read, and the defaults are unchanged. A dedicated Settings Registry screen (Settings > Data > Registry) lists and searches every key with its scopes, default, current value, layers and where-used consumers and edits a layer through `PUT`/`DELETE /settings/engine/value` (reason, If-Match, declared validation/confirmation/step-up, sensitive values masked). `GET /settings/registry` items now also carry `scopes`, `validation`, `editor`, `audit_policy`, `consumers`, `sensitive`, `value_version` (the global row If-Match version, 0 when unset) and `layers` (scoped rows with versions); sensitive `default`/`current_value`/`value`/layer values are masked (null). The registry and completeness doors check `admin.settings` view or edit, aligned with the API. Seed completeness: verified owner doors and screens are filled in, keys with no dedicated door/screen in code are declared with the engine door and the registry screen, the phantom `sections` row is removed while nothing carries it, and the six missing `system_values_catalogue()` keys are registered with their catalogue limits. No permission, role or grant change beyond the new policy reader door.
+    - 0.15.9641 (2026-12-12): confirmation preferences as personal appearance dimensions (migration 9641, mirror `db/sql/9641_confirm_prefs.sql`). Additive. `show_confirmations` (`on`, default `on`; `off` skips the bulk-action confirmation) and `confirm_countdown` (`0`, `3`, `5`, `8`, `10`, `15`, `30` seconds, default `5`; the delay on the submit button of destructive confirmations) join `ui_pref_options()` and `ui_pref_defaults()`, so they are accepted, validated, audited, defaulted and locked like every other dimension (`PATCH /me/profile` `ui_prefs`, `PUT /settings/identity` defaults). No table, no grant change.
+    - 0.15.9640 (2026-12-12): the settings engine over the central registry (migration 9640, mirror `db/sql/9640_settings_engine.sql`). Additive. Every key is declared once in `settings_registry`: kind, default, scopes, validation, editor (control, section, labels), audit policy (reason, step-up, confirmation), consumers (dashboard, PMO, Report Center, mobile, Connect, web) and sensitivity. `settings_resolve` is the one read door and falls back to the registry default (scope `default`). New `PUT`/`DELETE /settings/engine/value` (`saveSettingValue`, `deleteSettingValue`) is the one write door for every layer including global: registered key, declared scope and value rule enforced, reason required, If-Match honoured, step-up when the declared audit policy requires it, one audit row `setting_update`/`setting_delete`; the scoped doors become wrappers over it and the global layer is writable through it. New `GET /settings/engine/where-used`, `GET /settings/engine/defaults` and `GET /settings/engine/search` are generated from the registry. No permission, role or grant change beyond the new functions.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
+    - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
+    - 0.15.9639 (2026-12-11): the central settings registry / catalogue (migration 9639, mirror `db/sql/9639_settings_registry.sql`; audit P17). Additive. New table `settings_registry` (one row per settings key: group, kind, default, owner door, screen) seeded with the 111 keys the audit found in code, including `require_mfa` and `notify_admins.cooldown_minutes` marked `no screen` until their doors land. `GET /settings/registry` (`getSettingsRegistry`, 1097, extended) now returns the catalogue rows with the value in force (`current_value`, `is_set`), the counts and the version (ETag). New `GET /settings/registry/completeness` (`getSettingsRegistryCompleteness`): the keys found in the settings table, in `system_values_catalogue()` or in `settings_scoped` but missing from the catalogue, and the rows missing an owner door or a screen. New `POST /settings/registry` (`registerSettingsKey`, 201) and `PUT /settings/registry/{key}` (`setSettingsRegistryEntry`, If-Match): register one key, or change the attribution of one registered key (System Admin, reason, audited `settings_registry_register` / `settings_registry_update`; a duplicate key is 422 `already_registered`). The value itself is never written here: values stay owned by the existing per-setting doors. No permission, role or grant change beyond the new table.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.9886 (2026-12-12): R3, the due-date escalation settings screen contract sync (migration 9886, mirror `db/sql/9886_due_date_escalation.sql`). Additive; documents what the server already answers: `GET`/`PUT /settings/due-date-escalation` (System Admin or a delegate of admin.settings; reason and If-Match on the write; ETag carries the version) edit the setting `due_dates.escalation` {enabled (default false), overdue_days, escalate_after_days, quiet_start, quiet_end, channels {in_app, email, push}}; external channels stay off, in-app only is written and the notification preferences decide further delivery. No table, grant or permission change.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
@@ -18827,6 +18834,105 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/constants:
+    get:
+      tags: [settings]
+      operationId: getMainConstants
+      summary: The main constants groups declared in the registry
+      description: |
+        0.15.10940 (migration 10940): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+      x-db-path: main_constants_json
+      responses:
+        '200':
+          description: The result.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/where-used:
+    get:
+      tags: [settings]
+      operationId: getSettingsWhereUsed
+      summary: Where each setting is used, generated from the registry (0.15.9640)
+      description: |
+        0.15.9640. One row per registered key with its declared consumers (dashboard, PMO, Report Center, mobile, Connect, web),
+        editor section and screen, generated from `settings_registry`. Needs `admin.settings` view (403 `action_forbidden`). Read only.
+      responses:
+        '200': {description: The generated where-used rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/defaults:
+    get:
+      tags: [settings]
+      operationId: getSettingsEngineDefaults
+      summary: Shipped default vs current value per key, generated from the registry (0.15.9640)
+      description: |
+        0.15.9640. One row per declared key and per audit key: shipped is the value before the earliest audit row that carries a
+        `before` (source `audit`), else the creation value (source `seed`), else the default declared once in the registry (source
+        `registry`); current is the value after the latest audit row, else the global value in force. Section, screen and group come
+        from the registry declaration only; a key with no declared section gets no Changed dot. Sensitive values are masked and the
+        shipped-basis limits are returned in `limits`. Needs `admin.settings` view. Read only.
+      responses:
+        '200': {description: The generated defaults rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/engine/search:
+    get:
+      tags: [settings]
+      operationId: searchSettingsRegistry
+      summary: Search the settings registry (0.15.9640)
+      description: |
+        0.15.9640. Matches key, group, description, editor labels and consumers in English and Arabic. Needs `admin.settings` view. Read only.
+      parameters:
+      - {name: q, in: query, required: false, schema: {type: string, maxLength: 200}}
+      responses:
+        '200': {description: The matching registry rows., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/engine/value:
+    put:
+      tags: [settings]
+      operationId: saveSettingValue
+      summary: Save one setting value through the one write door (0.15.9640)
+      description: |
+        0.15.9640. The one write door for every layer (system, global, project, user, device), global included. The key must be
+        declared in the registry, the scope must be one of its declared scopes and the value must pass its declared rule
+        (422 `validation_failed`: `unregistered`, `invalid`, `invalid_type`, `required`, `not_found`). Reason required; If-Match
+        honoured (412 `precondition_failed`); step-up required when the declared audit policy says so. One audit row `setting_update`.
+      x-db-path: admin_save_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingSaveInput'}
+      responses:
+        '200': {description: The saved value., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    delete:
+      tags: [settings]
+      operationId: deleteSettingValue
+      summary: Clear one setting layer through the one write door (0.15.9640)
+      description: |
+        0.15.9640. Clearing a layer falls back to the next layer, then the registry default. Reason required; a missing row is a
+        no-op reporting `deleted` false. One audit row `setting_delete` when a row is deleted.
+      x-db-path: admin_delete_setting
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ScopedSettingDeleteInput'}
+      responses:
+        '200': {description: The result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+
   /settings/system-values/{group}:
     parameters:
     - {name: group, in: path, required: true, schema: {type: string, pattern: '^[a-z_]{2,30}$'}}
@@ -20383,18 +20489,83 @@ paths:
     get:
       tags: [settings]
       operationId: getSettingsRegistry
-      summary: The settings registry (0.15.1097, read only)
+      summary: The settings registry (0.15.1097, extended by 0.15.9639)
       description: |
-        0.15.1097. The catalogue of every settings key (key, value, description, updated_at, updated_by_name). System Admin or an all-regions delegate of
-        admin.settings view (403 `action_forbidden` otherwise).
+        0.15.1097, extended by 0.15.9639 (migration 9639, audit P17). The central catalogue of every settings key: group, kind, default, owner door, screen, the value in force (`current_value`, `is_set`), the counts and the version. System Admin or an all-regions delegate of admin.settings view (403 `action_forbidden` otherwise). The ETag is the catalogue version.
       responses:
         '200':
           description: The catalogue.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
           content:
             application/json:
               schema: {$ref: '#/components/schemas/SettingsRegistry'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: registerSettingsKey
+      summary: Register one settings key (0.15.9639)
+      description: |
+        0.15.9639 (migration 9639, audit P17). A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise), with a reason (audited `settings_registry_register`). Registers one key in the catalogue with its group, kind, default, owner door and screen. Registering a key that is already registered is 422 `validation_failed` `already_registered`. The value itself is never written here: values stay owned by the existing per-setting doors.
+      x-db-path: admin_register_settings_key
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsRegistryRegisterInput'}
+      responses:
+        '201':
+          description: The catalogue with the registered key.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/registry/completeness:
+    get:
+      tags: [settings]
+      operationId: getSettingsRegistryCompleteness
+      summary: The settings registry completeness check (0.15.9639)
+      description: |
+        0.15.9639 (migration 9639, audit P17). The keys found in the settings table, in system_values_catalogue() or in settings_scoped but missing from the catalogue, the rows missing an owner door or a screen, and the keys marked 'no screen'. System Admin or an all-regions delegate of admin.settings view (403 `action_forbidden` otherwise). `complete` is true only when every missing list is empty.
+      responses:
+        '200':
+          description: The completeness check.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsRegistryCompleteness'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/registry/{key}:
+    put:
+      tags: [settings]
+      operationId: setSettingsRegistryEntry
+      summary: Change one settings registry entry (0.15.9639)
+      description: |
+        0.15.9639 (migration 9639, audit P17). A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise), with a reason and If-Match (audited `settings_registry_update`). Changes only the owner door, the screen and the description of one registered key: the key, group, kind and default are the facts of the code. This is how a 'no screen' row moves onto its screen when its door lands. A NULL field clears that attribution back to unverified.
+      x-db-path: admin_set_settings_registry_entry
+      parameters:
+        - {name: key, in: path, required: true, schema: {type: string}}
+        - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/SettingsRegistryEntryInput'}
+      responses:
+        '200':
+          description: The catalogue with the updated entry.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/SettingsRegistry'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/structure-policy:
     get:
       tags: [settings]
@@ -38796,6 +38967,8 @@ components:
         inbox_anchor: { type: string, enum: [end-top, end-bottom, start-top, start-bottom], description: '0.15.369 (0526): the corner of the floating panel (inline sides, so it mirrors in RTL).' }
         more_menu: { type: string, enum: [list, grid], description: '0.15.530 (0581): the More menu of the table screens as a list (default) or an icon grid with a search box.' }
         settings_mode: { type: string, enum: [basic, advanced], description: '0.15.842 (0842): Settings shows every tab (advanced, default) or hides the rarely used ones (basic).' }
+        show_confirmations: { type: string, enum: [on, off], description: '0.15.9641 (9641): confirmation dialogs shown (on, default) or skipped for bulk actions (off).' }
+        confirm_countdown: { type: string, enum: ['0', '3', '5', '8', '10', '15', '30'], description: '0.15.9641 (9641): seconds a destructive confirmation waits before its button works (0 = no wait, default 5).' }
     UiNav:
       type: object
       description: '0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored).'
@@ -40155,21 +40328,79 @@ components:
               code: { type: string, pattern: '^[a-z][a-z0-9_]{1,60}$' }
               is_active: { type: boolean }
     SettingsRegistry:
-      description: '0.15.1097. The read-only catalogue of the settings keys.'
+      description: '0.15.1097, extended by 0.15.9639. The central catalogue of every settings key.'
       type: object
-      required: [items]
+      required: [items, version, total, no_screen, unverified]
       properties:
         items:
           type: array
-          items:
-            type: object
-            required: [key, value, description, updated_at, updated_by_name]
-            properties:
-              key: { type: string }
-              value: { type: string, description: 'The stored JSON value as text.' }
-              description: { type: [string, 'null'] }
-              updated_at: { type: [string, 'null'], format: date-time }
-              updated_by_name: { type: [string, 'null'] }
+          items: { $ref: '#/components/schemas/SettingsRegistryItem' }
+        version: { type: integer, minimum: 0, description: 'The catalogue version (the ETag).' }
+        total: { type: integer, minimum: 0 }
+        no_screen: { type: integer, minimum: 0, description: 'The rows marked no screen.' }
+        unverified: { type: integer, minimum: 0, description: 'The rows missing a screen or an owner door.' }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
+    SettingsRegistryItem:
+      description: '0.15.9639. One row of the settings catalogue.'
+      type: object
+      required: [key, group, kind, default, value, current_value, is_set, owner_door, screen, description, updated_at, updated_by_name]
+      properties:
+        key: { type: string }
+        group: { type: string }
+        kind: { type: string, enum: [bool, int, text, int_list, array, object] }
+        default: { description: 'The default value of the key.' }
+        value: { type: [string, 'null'], description: 'The value in force as text (the stored value when set, else the default); null when sensitive (masked, 0.15.9642).' }
+        current_value: { description: 'The value in force (the stored value when set, else the default).' }
+        is_set: { type: boolean, description: 'True when an admin set a value for this key.' }
+        owner_door: { type: [string, 'null'], description: 'The function that owns the key; null while unverified.' }
+        screen: { type: [string, 'null'], description: 'The Settings page that edits the key, the literal no screen, or null while unverified.' }
+        description: { type: [string, 'null'] }
+        updated_at: { type: [string, 'null'], format: date-time }
+        updated_by_name: { type: [string, 'null'] }
+        scopes: { type: array, items: { type: string, enum: [system, global, project, user, device] }, description: '0.15.9642: the layers this key may be set at.' }
+        validation: { type: object, description: '0.15.9642: the declared value rule {enum, min, max, pattern, max_length, required_keys}.' }
+        editor: { type: object, description: '0.15.9642: the editor declaration {control, section, label_en, label_ar, order}.' }
+        audit_policy: { type: object, description: '0.15.9642: {reason_required, step_up, confirm} for writes of this key.' }
+        consumers: { type: array, items: { type: object }, description: '0.15.9642: where-used consumers [{surface, route, en, ar}].' }
+        sensitive: { type: boolean, description: '0.15.9642: true when default/current/layer values are masked (null).' }
+        value_version: { type: integer, minimum: 0, description: '0.15.9642: the If-Match version of the global row; 0 when unset.' }
+        layers: { type: array, items: { type: object }, description: '0.15.9642: scoped layer rows [{scope, project, user, device, value, version, updated_at}].' }
+    SettingsRegistryCompleteness:
+      description: '0.15.9639. The completeness check of the settings catalogue.'
+      type: object
+      required: [complete, total_registered, in_settings_missing, in_system_values_missing, in_scoped_missing, rows_missing_owner, rows_missing_screen, no_screen]
+      properties:
+        complete: { type: boolean }
+        total_registered: { type: integer, minimum: 0 }
+        in_settings_missing: { type: array, items: { type: string }, description: 'Keys in the settings table but missing from the catalogue.' }
+        in_system_values_missing: { type: array, items: { type: string }, description: 'Keys of system_values_catalogue() but missing from the catalogue.' }
+        in_scoped_missing: { type: array, items: { type: string }, description: 'Keys in settings_scoped but missing from the catalogue.' }
+        rows_missing_owner: { type: array, items: { type: string }, description: 'Catalogue rows missing an owner door.' }
+        rows_missing_screen: { type: array, items: { type: string }, description: 'Catalogue rows missing a screen.' }
+        no_screen: { type: array, items: { type: string }, description: 'Catalogue rows marked no screen.' }
+    SettingsRegistryRegisterInput:
+      description: '0.15.9639. Register one settings key.'
+      type: object
+      required: [key, group, kind, default, reason]
+      properties:
+        key: { type: string, pattern: '^[a-z][a-z0-9._-]*$', maxLength: 128 }
+        group: { type: string, pattern: '^[a-z][a-z0-9_]{1,30}$' }
+        kind: { type: string, enum: [bool, int, text, int_list, array, object] }
+        default: { description: 'The default value of the key; null is a default.' }
+        owner_door: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]*$', maxLength: 128 }
+        screen: { type: [string, 'null'], description: 'A Settings route, or the literal no screen.' }
+        description: { type: [string, 'null'], maxLength: 500 }
+        reason: { $ref: '#/components/schemas/Reason' }
+    SettingsRegistryEntryInput:
+      description: '0.15.9639. Change the attribution of one registered key.'
+      type: object
+      required: [owner_door, screen, description, reason]
+      properties:
+        owner_door: { type: [string, 'null'], pattern: '^[a-z][a-z0-9_]*$', maxLength: 128 }
+        screen: { type: [string, 'null'], description: 'A Settings route, or the literal no screen.' }
+        description: { type: [string, 'null'], maxLength: 500 }
+        reason: { $ref: '#/components/schemas/Reason' }
     MailPolicyInput:
       type: object
       required: [enabled, mode, internal_domains, kinds]
@@ -41318,7 +41549,7 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         key: {type: string, minLength: 1, maxLength: 128}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         project: {type: string, minLength: 2, maxLength: 32}
         user: {type: string, format: uuid}
         device: {type: string, minLength: 1, maxLength: 128}
@@ -41328,7 +41559,7 @@ components:
       required: [key, scope, value]
       properties:
         key: {type: string}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         value: {}
     ScopedSettingDeleteInput:
       type: object
@@ -41337,7 +41568,7 @@ components:
       properties:
         reason: {type: string, minLength: 3, maxLength: 1000}
         key: {type: string, minLength: 1, maxLength: 128}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         project: {type: string, minLength: 2, maxLength: 32}
         user: {type: string, format: uuid}
         device: {type: string, minLength: 1, maxLength: 128}
@@ -41346,7 +41577,7 @@ components:
       required: [key, scope, deleted]
       properties:
         key: {type: string}
-        scope: {type: string, enum: [system, project, user, device]}
+        scope: {type: string, enum: [system, global, project, user, device]}
         deleted: {type: boolean}
     SystemValuesInput:
       type: object

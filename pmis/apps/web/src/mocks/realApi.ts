@@ -451,6 +451,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/job-registry'],
   ['put', '/settings/job-registry'],
   ['get', '/settings/registry'],
+  ['get', '/settings/registry/completeness'],
+  ['post', '/settings/registry'],
+  ['put', '/settings/registry/:key'],
   ['get', '/number-sequences'],
   ['post', '/number-sequences'],
   ['patch', '/number-sequences/:id'],
@@ -1082,6 +1085,12 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.102 (migration 0196): the interface features setting
   ['get', '/settings/ui-features'],
   ['put', '/settings/ui-features'],
+  // Contract 0.15.9640 (migration 9640): the shipped defaults of the settings, generated from the registry (Changed dots)
+  ['get', '/settings/engine/defaults'],
+  ['get', '/settings/engine/where-used'],
+  ['get', '/settings/engine/search'],
+  ['put', '/settings/engine/value'],
+  ['delete', '/settings/engine/value'],
   ['get', '/mailbox/module'],
   ['put', '/mailbox/module'],
   ['get', '/mailbox/account'],

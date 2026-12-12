@@ -4,6 +4,7 @@ import { RequiredMark } from './RequiredMark';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
+import { useConfirmPrefs } from '@/lib/confirmPrefs';
 import { useFormDraft } from '@/lib/formDraft';
 import { useAskLeave, useGuardApi, useUnsavedGuard, type GuardSource } from '@/lib/unsavedGuard';
 import { InlinePanel } from './InlinePanel';
@@ -25,6 +26,18 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
   const { t } = useTranslation();
   const [reason, setReason] = useState('');
   const [touched, setTouched] = useState(false);
+  // 9641: a destructive confirmation waits the user's confirm_countdown before its button works (0 = no wait). Only danger dialogs wait; saves never do.
+  const { countdownSeconds } = useConfirmPrefs();
+  const [tick, setTick] = useState(0);
+  const [countKey, setCountKey] = useState('');
+  const nextCountKey = danger && open ? String(countdownSeconds) : '';
+  if (countKey !== nextCountKey) { setCountKey(nextCountKey); setTick(0); }
+  useEffect(() => {
+    if (!danger || !open || countdownSeconds <= 0) return;
+    const t = setInterval(() => setTick((v) => v + 1), 1000);
+    return () => clearInterval(t);
+  }, [danger, open, countdownSeconds]);
+  const left = danger && open ? Math.max(0, countdownSeconds - tick) : 0;
   const short = withReason && reason.trim().length < 3;
   // Decision 11: typed input in the dialog (any field, or the reason) is guarded; closing it by Cancel, Esc or a click outside asks first
   const [typed, setTyped] = useState(false);
@@ -61,9 +74,10 @@ export function FormDialog({ open, onClose, title, testid, children, onSubmit, s
             </div>
           )}
           {error && <p role="alert" data-testid={errorTestid ?? `${testid}-error`} className="text-lateInk">{error}</p>}
+          {danger && left > 0 && <p className="text-xs text-mute" data-testid={`${testid}-countdown`}>{t('confirmations.waiting', { n: left })}</p>}
           <div className="flex justify-end gap-2">
             <button type="button" className="btn" onClick={close}>{t('common.cancel')}</button>
-            <button type="button" className={danger ? 'btn btn-danger' : 'btn btn-accent'} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{submitLabel ?? t('common.save')}</button>
+            <button type="button" className={danger ? 'btn btn-danger' : 'btn btn-accent'} data-testid={submitTestid ?? `${testid}-submit`} disabled={busy || disabled || left > 0} onClick={() => { if (short) setTouched(true); else { sent.current = true; onSubmit(reason.trim()); } }}>{left > 0 ? `${submitLabel ?? t('common.save')} (${left})` : (submitLabel ?? t('common.save'))}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>

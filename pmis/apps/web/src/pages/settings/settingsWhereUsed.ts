@@ -2,6 +2,11 @@
  * Settings search and "where used" (spec docs/spec/settings-search-where-used.md): for each section of SETTINGS_TABS, the screens, reports and rules that
  * read it, in English and Arabic, with the screen to open when one exists. The search also matches this text, so a person can find a setting by what it does.
  * A test fails when a section has no entry.
+ *
+ * The registry (migration 9640) is the single source: each key declares its consumers and editor section there,
+ * and GET /settings/engine/where-used generates the where-used view from it. `whereUsedFromRegistry` builds the
+ * section map from that generated view; the static entries below are the section text seed the generated view
+ * overrides per section, so a new key needs a registry row and a screen only, never an edit here.
  */
 export interface WhereUsed { en: string; ar: string; to?: string }
 
@@ -112,6 +117,30 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
 
   'screens/map': { en: 'The site map: base layer, colours and pins, on the dashboard and the sites screen.', ar: 'خريطة المواقع: الطبقة الأساسية والألوان والدبابيس في لوحة المعلومات وشاشة المواقع.', to: '/dashboard' },
   'screens/weather': { en: 'The weather forecast per site on the site map and the Daily Plan: on or off, the free source, forecast days, refresh interval and the rain, wind and heat limits.', ar: 'توقعات الطقس لكل موقع على خريطة المواقع وفي الخطة اليومية: التشغيل أو الإيقاف والمصدر المجاني وأيام التوقع وفترة التحديث وحدود المطر والرياح والحرارة.', to: '/dashboard' },
+  'data/registry': { en: 'The settings registry: every declared settings key with its scopes, default, current value and where it is used; an administrator edits a layer here with a reason. System administrators only.', ar: 'سجل الإعدادات: كل مفتاح إعداد معلن مع نطاقاته وافتراضيه وقيمته الحالية وأين يُستخدم؛ يحرّر المدير طبقة هنا مع سبب. لمديري النظام فقط.' },
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
 };
+
+/** One generated where-used row of GET /settings/engine/where-used (9640). */
+export interface RegistryWhereUsedRow {
+  key: string;
+  group: string;
+  section: string | null;
+  screen: string | null;
+  consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[];
+}
+
+/** Build the section where-used map from the registry-generated rows, overriding the static seed per section. */
+export function whereUsedFromRegistry(rows: readonly RegistryWhereUsedRow[]): Readonly<Record<string, WhereUsed>> {
+  const out: Record<string, WhereUsed> = { ...WHERE_USED };
+  for (const row of rows) {
+    if (!row.section) continue;
+    const en = row.consumers.map((c) => c.en).filter(Boolean).join(' ');
+    const ar = row.consumers.map((c) => c.ar).filter(Boolean).join(' ');
+    if (!en && !ar) continue;
+    const to = row.consumers.find((c) => c.route)?.route ?? undefined;
+    out[row.section] = { en: en || out[row.section]?.en || '', ar: ar || out[row.section]?.ar || '', ...(to ? { to } : {}) };
+  }
+  return out;
+}
