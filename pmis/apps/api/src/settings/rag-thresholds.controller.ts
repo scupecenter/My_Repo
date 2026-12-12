@@ -12,7 +12,7 @@ export class RagThresholdsController {
 
   @Get()
   async get(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.get(auth);
+    const r = await this.svc.get();
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }
