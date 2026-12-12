@@ -1,6 +1,13 @@
 # FR-6: follows, tags, locks, activity log across kinds of record (draft spec, nothing built)
 
-Status: draft for the owner's review. This PR changes only this doc. #919 (FR-5, entity feature layer) is open and not on main. Locks touch permissions: anything about locks below is a proposal that returns to the owner before any code.
+Status (checked against main 2026-12-09): 0 of 4 points executed, 4 open.
+
+## Open points (checked 2026-12-09 against main 554222c87aaa)
+
+- Step 1, follows and tags from the kind catalogue: blocked on #919 (FR-5 entity layer), still open; no kind catalogue on main.
+- Step 2, the per-record activity log entity_activity: no such function on main; depends on step 1.
+- Step 3, locks on more kinds: needs the owner’s explicit yes; not started.
+- Step 4, the lock row on the entity-features settings screen: depends on step 3.
 
 ## What exists today (main)
 - Follows: X2 `follow` module (`follow/follow.service.ts`): follow a site or a register record; the database checks the caller can read it.

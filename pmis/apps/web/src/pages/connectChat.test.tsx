@@ -3,7 +3,7 @@ import userEvent from '@testing-library/user-event';
 import { http, HttpResponse } from 'msw';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
-import { API_BASE } from '@/api/client';
+import { api, API_BASE } from '@/api/client';
 import { server } from '@/mocks/server';
 import { renderApp, signIn } from '@/test/utils';
 import { Messages } from './Messages';
@@ -11,6 +11,15 @@ import { Messages } from './Messages';
 // M1 (0.15.8056): open 1:1 messaging - attachments, record links, edit/delete/forward, read state, search. The mock module is OFF by default; a test turns it on.
 const T1 = '97000000-0000-4000-8000-000000000001'; // Demo User 03 (1103) -> Demo User 02 (1102)
 const messagesAt = (route = '/messages') => renderApp(<Routes><Route path="/messages" element={<Messages />} /><Route path="/messages/:threadId" element={<Messages />} /><Route path="/connect/chat/:threadId" element={<Messages />} /></Routes>, { route });
+/** 8068: the search box renders only while the connect-search module is on; this M1-era test predates the switch. */
+const searchOn = async () => {
+  await api.post('/__mock/step-up'); // the settings door asks for a recent step-up
+  const put = await fetch(`${API_BASE}/settings/connect-search`, {
+    method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json', 'If-Match': '1' },
+    body: JSON.stringify({ reason: 'The test turns search on', value: { enabled: true } }),
+  });
+  expect(put.status).toBe(200);
+};
 const featuresOn = () => server.use(http.get(`${API_BASE}/messages/features`, () => HttpResponse.json({
   enabled: true, allow_edit: true, edit_window_minutes: 15, allow_delete: true, delete_window_minutes: 60, allow_forward: true,
   max_body_length: 5000, max_attachments_per_message: 5, max_attachment_size_mb: 10,
@@ -82,12 +91,14 @@ describe('connect chat (M1)', () => {
 
   it('finds a message with the search and opens its thread', async () => {
     featuresOn();
+    await signIn('pm');
+    await searchOn();
     await signIn('reviewer');
     const u = userEvent.setup();
     messagesAt();
     await screen.findByTestId('thread-list');
-    await u.type(screen.getByTestId('msg-search-input'), 'WM105');
-    const hit = await screen.findByTestId(/^msg-hit-/);
+    await u.type(await screen.findByTestId('msg-search-input'), 'WM105');
+    const hit = await screen.findByTestId('msg-hit-98000000-0000-4000-8000-000000000002');
     expect(hit).toHaveTextContent('Site visit schedule for Tripoli');
     await u.click(hit);
     await screen.findByTestId('thread-title');
@@ -119,6 +130,16 @@ describe('connect chat (M1)', () => {
     const dialog = await screen.findByTestId('new-message');
     expect(within(dialog).getByTestId('new-message-picker')).toBeInTheDocument();
     expect(within(dialog).queryByTestId('new-message-to')).toBeNull();
+  });
+});
+
+describe('attachment limits (Settings > Messaging)', () => {
+  it('shows the attachment limits from the messaging settings next to the attach control', async () => {
+    featuresOn();
+    await signIn('reviewer');
+    messagesAt(`/messages/${T1}`);
+    await screen.findByTestId('msg-original');
+    expect(screen.getByTestId('reply-attach-limits')).toHaveTextContent('Up to 5 files, 10 MB each.');
   });
 });
 

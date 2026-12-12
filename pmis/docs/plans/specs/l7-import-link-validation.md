@@ -1,6 +1,8 @@
 # L7: import validates link fields
 
-Status: built (migration 0642, contract 0.15.571).
+Status (checked against main 2026-12-09): 4 of 4 points executed, 0 open.
+
+## Done (verified 2026-12-09)
 
 Common rules: additive migrations; hide, never delete; no permission widening; nothing public; EN and AR; Settings for every feature; links and relations to existing registers stated; connections checked (registers, Settings, hub D55, gear and quick access, rights, templates) and listed in the PR body; one push per PR; contract history bullet after the 0.15.204 line, no edit of the version line; Arabic changelog entry in the PR body, not in CHANGELOG.md. Where #430 (register_links) is on main, links are register_links rows, not code.
 

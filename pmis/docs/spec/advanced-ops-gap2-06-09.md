@@ -41,6 +41,15 @@ uploader cannot approve-stamp their own file, minimum-reviewer state).
 Routes: `POST /document-review/compare`, `/stamps`,
 `GET /document-review/files/{file_id}/stamps`.
 
+UI (stacked on this backend): a Review button on every document file of a
+task or register-record slot while the `document_review` area is on; the
+panel lists stamps with their state (pending/approved/rejected against
+`min_reviewers`), adds a stamp per reviewer and round, and compares the
+file against another version of the slot (metadata diff, same-slot flag,
+added/removed-word redlines from the extracted text). The uploader is not
+offered the approve stamp on their own file; the server still refuses it
+(422). i18n EN+AR, mobile-wrap layout.
+
 ## B9 / GAP2-09 Incident investigation RCA, CAPA closure, safety indicators
 Existing: incidents register (0183) with root-cause/corrective-action text,
 HSE module in open PR #1946, NCR/CAPA register in open PRs #3099/#971.

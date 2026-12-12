@@ -1,3 +1,4 @@
+import { burnStamp, parseStamp, serverStamp } from '../media/photo-stamp';
 import { GeoService } from '../media/geo.service';
 import { Injectable, StreamableFile } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
@@ -40,6 +41,7 @@ export interface DocumentFileDto {
   approved_date: string | null;
   capture_date: Date | null;
   unknown_capture_date: boolean;
+  stamp?: Record<string, unknown>;
   superseded_by: string | null;
   /** 0555: this version is the signed and the stamped copy (markers set by the person who uploaded it); absent when never marked. */
   signed?: boolean;
@@ -142,6 +144,7 @@ interface FileRow {
   approved_date: string | null;
   capture_date: Date | null;
   unknown_capture_date: boolean;
+  stamp_meta: Record<string, unknown> | null;
   superseded_by: string | null;
   withdrawn_at: Date | null;
   ord?: number;
@@ -390,7 +393,7 @@ export class DocumentsService {
     return this.db.tx.$queryRaw<FileRow[]>(Prisma.sql`
       SELECT * FROM (
         SELECT f.id::text AS id, f.slot_id::text AS slot_id, f.file_group_id::text AS file_group_id, f.version, f.is_current, f.original_name, f.stored_name, f.ext, f.mime_type,
-          f.size_bytes, f.sha256, f.uploaded_by::text AS uploaded_by, f.uploaded_at, f.approved_date::text AS approved_date, f.capture_date, f.unknown_capture_date,
+          f.size_bytes, f.sha256, f.uploaded_by::text AS uploaded_by, f.uploaded_at, f.approved_date::text AS approved_date, f.capture_date, f.unknown_capture_date, f.stamp_meta,
           f.superseded_by::text AS superseded_by, f.withdrawn_at,
           ${ORD} AS ord
         FROM document_files f WHERE f.slot_id = ANY(${slotIds}::uuid[])) x ORDER BY x.uploaded_at, x.id`);
@@ -414,6 +417,7 @@ export class DocumentsService {
       unknown_capture_date: f.unknown_capture_date,
       superseded_by: f.superseded_by,
     };
+    if (f.stamp_meta) dto.stamp = f.stamp_meta;
     if (u) dto.uploaded_by = u;
     return dto;
   }
@@ -736,15 +740,28 @@ export class DocumentsService {
       throw new ProblemException(422, 'file_rejected', { detail: msg, extra: { reason: 'too_many_files' }, errors: [{ path: '/file', code: 'too_many_files', message: msg }] });
     }
     const capture = sn.image && ['jpg', 'tiff', 'heic'].includes(sn.ext) ? readExifDate(file.buffer) : null;
-    const sha256 = createHash('sha256').update(file.buffer).digest('hex');
+    // MB-02: the stamp of the in-app camera (photo slots) is stored with the file and drawn on the image; the capture date above came from the original bytes
+    const parsedStamp = parseStamp(body?.stamp);
+    if (parsedStamp.errors.length) throw problems.validation(parsedStamp.errors);
+    let bytes = file.buffer;
+    let stampMeta: Record<string, unknown> | null = null;
+    if (parsedStamp.stamp && slot.kind === 'photo') {
+      // the site fields and the engineer are written from the database, never taken from the client
+      const trusted = await serverStamp(this.db.tx, parsedStamp.stamp, owner.site_code, { taskId: owner.kind === 'task' ? owner.key : null, fallback: null });
+      const burned = sn.image ? await burnStamp(file.buffer, sn.mime, trusted) : null;
+      const usable = burned !== null && burned.length <= limit;
+      if (usable) bytes = burned;
+      stampMeta = { ...trusted, burned_in: usable };
+    }
+    const sha256 = createHash('sha256').update(bytes).digest('hex');
     const key = newObjectKey('docs');
     const storedName = displayName({ site_code: owner.site_code, task_code: owner.name_code, doc_code: slot.doc_code, candidate_label: slot.candidate_label, approved_date: null, uploaded_at: new Date(), ext: sn.ext, version: 1, is_current: true });
-    await this.storage.store.put(key, file.buffer);
+    await this.storage.store.put(key, bytes);
     let fileId: string;
     try {
       const meta = {
         storage_key: key, original_name: cleanOriginalName(file.originalname) || 'file', stored_name: storedName, mime_type: sn.mime, ext: sn.ext,
-        size_bytes: file.buffer.length, sha256, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
+        size_bytes: bytes.length, sha256, stamp: stampMeta, replaces_file_group_id: replaces, capture_date: capture ? capture.toISOString() : null,
         unknown_capture_date: slot.kind === 'photo' && sn.image && capture === null,
       };
       fileId = await this.call(async () => {
@@ -756,7 +773,7 @@ export class DocumentsService {
       throw e;
     }
     // Media geotag (0477): the point, the capture time and the media kind of an image are read from the bytes in hand (never fails the upload)
-    if (sn.image) await this.geo.record('document_file', fileId, file.buffer, sn.mime);
+    if (sn.image) await this.geo.record('document_file', fileId, bytes, sn.mime);
     // 0555: the uploader may mark this version as the signed and the stamped copy (form fields signed and stamped)
     const flag = (v: unknown) => v === true || v === 'true' || v === '1';
     if (body && (body.signed !== undefined || body.stamped !== undefined)) {
