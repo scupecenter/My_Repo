@@ -6,6 +6,8 @@ There are two places where SQL lives, and they are kept the same on purpose.
 
 - This is what a server applies. The installer (`tools/install/install-ubuntu.sh`, also used by `update.sh`) runs each folder in name order, each one in a transaction together with its row in `sham_admin.migrations`. See `docs/ops/deploy-and-migrations.md`.
 - The tests use the same folders: `apps/api/test/global-setup.ts` creates an empty database and applies every migration in order, then `db/sql/app_grants.sql`. The API job of CI therefore replays the whole history on an empty database on every pull request.
+- This is what a server applies. The installer (`tools/install/install-ubuntu.sh`, also used by `update.sh`) runs each folder in name order, each one in a transaction together with its row in `pmis_admin.migrations`. See `docs/ops/deploy-and-migrations.md`.
+- The tests use the same folders: `apps/api/test/global-setup.ts` builds one template database from empty (every migration in order, then `db/sql/app_grants.sql`) and copies it for each suite database. The API job of CI therefore still replays the whole history on an empty database on every pull request, once per run.
 - Migrations are additive. A recorded migration is never edited.
 - The number is unique across `main` and every open pull request. Check both before you take one.
 

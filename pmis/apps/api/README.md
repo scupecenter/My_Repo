@@ -29,9 +29,11 @@ Document files and zip exports (ADR 0008): `STORAGE_DIR` (local disk, the defaul
 
 ## Tests
 
-`test/global-setup.ts` creates two fresh databases (`sham_api_test` and `sham_api_test_solo`, names overridable with `TEST_DB_NAME`),
-applies `prisma/migrations/0*/migration.sql` as the superuser, then `../../db/sql/app_grants.sql`, seeds the regions, bootstraps an
-admin with `idm_bootstrap_admin`, and drops both afterwards (`TEST_KEEP_DB=1` keeps them). The API under test connects as `sham_app`.
+`test/global-setup.ts` builds one template database (`sham_api_test_tpl`: every `prisma/migrations/0*/migration.sql` as the superuser, then
+`../../db/sql/app_grants.sql`, then the region seed) and copies it with `CREATE DATABASE ... TEMPLATE` for each suite database
+(`sham_api_test`, `sham_api_test_solo` and the other `_xxx` ones; the base name is overridable with `TEST_DB_NAME`). Each copy then gets its own
+bootstrap admin (`idm_bootstrap_admin`). All of them, the template included, are dropped afterwards (`TEST_KEEP_DB=1` keeps them). The
+migrations run once per test run, not once per database. The API under test connects as `sham_app`.
 
 ```
 TEST_PG_ADMIN_URL=postgresql://postgres:<superuser password>@127.0.0.1:5432/postgres \
