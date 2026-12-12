@@ -3769,6 +3769,12 @@
     "filter_cluster": "Cluster: {{v}}",
     "normal": "Normal"
   },
+  "mfaBanner": {
+    "title": "Turn on MFA.",
+    "body": "Your admin account has no second sign-in step yet.",
+    "cta": "Set up now",
+    "dismiss": "Dismiss"
+  },
   "twoFactor": {
     "badge_label": "2FA",
     "badge_on": "on",

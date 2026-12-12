@@ -3785,6 +3785,12 @@
     "filter_cluster": "المجموعة: {{v}}",
     "normal": "عادي"
   },
+  "mfaBanner": {
+    "title": "فعّل MFA.",
+    "body": "حساب المسؤول عندك ما فيه خطوة تحقق ثانية بعد.",
+    "cta": "فعّلها الآن",
+    "dismiss": "إخفاء"
+  },
   "twoFactor": {
     "badge_label": "التحقق الثنائي",
     "badge_on": "مفعّل",
