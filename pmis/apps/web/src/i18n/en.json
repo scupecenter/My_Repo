@@ -3424,6 +3424,24 @@
     "unlock_column": "Unlock column",
     "none": "No column is locked."
   },
+    "column_locks": {
+      "title": "Locked columns",
+      "settings_title": "Column lock settings",
+      "settings_note": "Column locks of a kind stay off until enabled here. A locked column is read-only for everyone except a System Admin.",
+      "not_enabled": "Column locks are not enabled for this kind yet. Enable them in the record-locks settings.",
+      "shared_note": "A column lock covers every region: it needs administer in all regions.",
+      "column_select": "Choose a column to lock",
+      "lock_column": "Lock column",
+      "unlock_column": "Unlock column",
+      "locked_field": "Locked column: {{field}}",
+      "save": "Save settings",
+      "save_title": "Save the column lock settings",
+      "kind_site": "Site",
+      "kind_company": "Company",
+      "kind_task": "Task",
+      "kind_snag": "Snag",
+      "kind_document": "Document"
+    },
   "wh": {
     "more_rows": "Showing the first {{shown}}. There are more: narrow the search to see the rest.",
     "rc_open": "Receive stock",    "rc_title": "Receive stock",    "rc_note": "A packing list (PL) or an opening balance (OPEN). It waits for the normal review and approval, and the stock changes when it is approved. While the lots option is on, a line can name its lots with their expiry dates.",    "rc_submit": "Create receipt",    "rc_pick_item": "Choose an item",    "rc_add_line": "Add a line",    "rc_add_lot": "Add a lot",    "rc_done": "Receipt {{doc_no}} created.",

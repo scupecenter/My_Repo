@@ -374,3 +374,10 @@ Menu numbers (N-002): the Approvals and My Work totals are read on demand throug
 **On-Air pulse on the site map (DAY1-3).** `marks()` sets `airPulse` for On-Air lights; `buildMapOption` draws them as the `air-pulse` series (slow soft ring); in-progress keeps the fast ripple; reduced motion and more than 300 On-Air sites keep them steady. Web only.
 **Assignment module keys (gap 33).** `user_role_assignment_modules.module_key` stays free text (no FK; the list is code plus custom registers). `unknownModuleKeys()` checks it at `tryAssign`/`tryUpdate`, matching on the part before the first dot like the database. `GET /assignments/unknown-modules` reports existing strays, read only.
 **Dashboard export timing diagnostic (test only, 2026-12-01).** No table, function, endpoint or setting. One logging-only test in `dashboard-perf.test.ts` reads the existing `dash_overview` and `GET /dashboard/export` and reports timings and plans. Nothing else reads or depends on it.
+
+## Column locks for the five record kinds (C4-1, 0.15.10440)
+
+- `entity_column_locks` → record kind (`site` / `company` / `task` / `snag` / `document` + the 0565 kinds): one open lock per (kind, column); the column must exist in `register_fields` of the kind's mapped register.
+- `entity_lock_kind_registers` → kind + `register_definitions.register_key`: the register the administer right is checked against (0103 model, all regions). L4-1 owns the mapping; no row means the door refuses.
+- `lock_settings` → setting key: `locks.column_locks.enabled_by_kind` (per-kind switches, off by default); read by `column_lock_settings_json()`, written by `admin_set_column_lock_settings()` (System Admin, reason + If-Match + audit).
+- `ent_lock_state(kind, id)` → `entity_locks` + `entity_column_locks`: the lock state of one record, read by `GET /entity-locks/{kind}/{id}/lock`.

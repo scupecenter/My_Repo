@@ -24176,13 +24176,30 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /entity-locks/columns/settings:
+    get:
+      tags: [locks]
+      summary: "Per-kind enable switches for column locks (off by default)."
+      responses: { '200': { description: 'Settings and version for If-Match.' } }
+    put:
+      tags: [locks]
+      summary: "Save the per-kind column-lock switches. System Admin, reason, step-up, If-Match."
+      responses: { '200': { description: 'Saved settings.' }, '412': { description: 'Stale version.' } }
+  /entity-locks/{kind}/{id}/lock:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, site, company, task, snag, document]}}
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    get:
+      tags: [locks]
+      summary: "The lock state of one record: its record lock plus its open column locks."
+      responses: { '200': { description: 'locked, lock, columns.' } }
   /entity-locks:
     get:
       tags: [warehouse]
       operationId: listEntityLocks
       summary: Open locks of the Warehouse and the Daily Plan (0.15.408)
       parameters:
-      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row]}}
+      - {name: kind, in: query, required: false, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, site, company, task, snag, document]}}
       responses:
         '200':
           description: The open record locks and column locks.
@@ -24221,7 +24238,7 @@ paths:
         '403': {$ref: '#/components/responses/Forbidden'}
   /entity-locks/columns/{kind}/{field}:
     parameters:
-    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan_row]}}
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan_row, site, company, task, snag, document]}}
     - {name: field, in: path, required: true, schema: {type: string}}
     post:
       tags: [warehouse]
