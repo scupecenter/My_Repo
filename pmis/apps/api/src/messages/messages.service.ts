@@ -534,6 +534,13 @@ export class MessagesService {
     if (!t) throw problems.notFound();
     // Reading a thread does not mark it read: the unread filter (GET /messages/threads?unread=true) must still
     // list it until the explicit POST /messages/threads/:id/read stamps it (markRead, msg_mark_read).
+    // But opening it does mark the other's messages seen (read_by): stamp only the per-message receipts, never the
+    // thread cursor - msg_mark_message_read touches message_reads alone, msg_mark_read would also move last_read_at.
+    for (const m of [t.original, ...t.replies]) {
+      if (m.author.id !== auth.user.id) {
+        await this.db.tx.$executeRaw(Prisma.sql`SELECT msg_mark_message_read(${m.id}::uuid)`);
+      }
+    }
     return t;
   }
 

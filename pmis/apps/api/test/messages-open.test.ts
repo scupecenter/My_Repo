@@ -167,15 +167,18 @@ describe('open messaging behaviors (module on)', () => {
        ON CONFLICT (site_code) DO UPDATE SET site_code = EXCLUDED.site_code RETURNING id`,
       [wf.rows[0].id],
     );
-    await db.query(
+    // register_records.entity_id is a uuid; the snag's code (SNAG-0007) lives in data, and the record link names the
+    // row by its uuid entity_id (msg_links_write matches r.entity_id = eid, so a non-uuid 'SNAG-0007' is refused).
+    const rec = await db.query(
       `INSERT INTO register_records (entity_id, register_key, site_id, region_id, is_global, is_current, state, current_level, levels_required, level_round, created_by, data)
-       VALUES ('SNAG-0007', 'snags', $1, 3, false, true, 'approved', 1, 1, 0, $2, '{"code":"SNAG-0007","stage":"CW QC"}'::jsonb)
-       ON CONFLICT (register_key, entity_id) DO NOTHING`,
+       VALUES (gen_random_uuid(), 'snags', $1, 3, false, true, 'approved', 1, 1, 0, $2, '{"code":"SNAG-0007","stage":"CW QC"}'::jsonb)
+       RETURNING entity_id`,
       [site.rows[0].id, t.a.id],
     );
+    const snagId = rec.rows[0].entity_id as string;
     const th = await t.aApi.call('post', '/messages/threads', {
       to_user_id: t.b.id, subject: 'With links', body: 'See these',
-      links: [{ kind: 'site', label: 'WM105' }, { kind: 'register', label: 'snags' }, { kind: 'record', label: 'SNAG-0007', register_key: 'snags', entity_id: 'SNAG-0007' }],
+      links: [{ kind: 'site', label: 'WM105' }, { kind: 'register', label: 'snags' }, { kind: 'record', label: 'SNAG-0007', register_key: 'snags', entity_id: snagId }],
     });
     expect(th.status).toBe(201);
     const got = await t.bApi.call('get', `/messages/threads/${th.body.id}`);
