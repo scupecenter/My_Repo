@@ -5,6 +5,7 @@ import { DRIVING_DOORS, ENGINE_DOOR_ROUTES, orchestrationCountsReconcile, useEng
 import { useMe } from '@/api/hooks';
 import { QueryFallback } from '@/components/States';
 import { fmtDateTime } from '@/lib/time';
+import { useJobRuns } from '@/api/logs';
 
 /**
  * Settings > Alerts > Orchestration (admin.settings view only): the ONE registry of every engine over
@@ -119,6 +120,60 @@ export function Orchestration() {
           </table>
         </div>
       </div>
+          <OrchestrationHistory />
     </section>
+  );
+}
+
+/**
+ * Orchestration run history + dead-letter view: the latest scheduler runs (job_runs) with
+ * failed runs grouped as the dead-letter list, so an admin sees what failed, when and why,
+ * and can open the full job-runs page to retry through the scheduler registry. Read-only here;
+ * replay goes through the owning engine door with its dedupe key, never a blind re-run.
+ */
+function OrchestrationHistory() {
+  const { t, i18n } = useTranslation();
+  const q = useJobRuns();
+  const items = q.items ?? [];
+  const failed = items.filter((j) => j.outcome === 'failed');
+  return (
+    <div className="card space-y-3 p-4" data-testid="orch-history">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold">{t('orchHistorySet.title')}</h3>
+        <Link className="btn px-2 py-1 text-xs" to="/admin/logs/job-runs" data-testid="orch-history-open">{t('orchHistorySet.open_full')}</Link>
+      </div>
+      <p className="text-sm text-mute">{t('orchHistorySet.note')}</p>
+      <p className="text-sm" data-testid="orch-history-counts">
+        {t('orchHistorySet.counts', { total: items.length, failed: failed.length })}
+      </p>
+      {failed.length > 0 && (
+        <div data-testid="orch-dead-letter">
+          <h4 className="font-semibold">{t('orchHistorySet.dead_letter')}</h4>
+          <ul className="mt-1 space-y-1 text-sm">
+            {failed.slice(0, 20).map((j) => (
+              <li key={j.id} className="rounded border border-line p-2" data-testid={`orch-dead-${j.id}`}>
+                <span className="mono text-xs" dir="ltr">{j.name}</span>
+                {' · '}{fmtDateTime(j.started_at, i18n.language)}
+                {j.error ? <span className="block text-xs text-danger">{j.error}</span> : null}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+      <ul className="space-y-1 text-sm" data-testid="orch-history-list">
+        {items.slice(0, 20).map((j) => (
+          <li key={j.id} className="flex flex-wrap gap-2" data-testid={`orch-run-${j.id}`}>
+            <span className="mono text-xs" dir="ltr">{j.name}</span>
+            <span>{t(`orchHistorySet.outcome_${j.outcome}`, { defaultValue: j.outcome })}</span>
+            <span className="text-mute">{fmtDateTime(j.started_at, i18n.language)}</span>
+          </li>
+        ))}
+      </ul>
+      {q.hasNextPage && (
+        <button type="button" className="btn px-2 py-1 text-xs" data-testid="orch-history-more" onClick={() => void q.fetchNextPage()}>
+          {t('orchHistorySet.more')}
+        </button>
+      )}
+    </div>
   );
 }

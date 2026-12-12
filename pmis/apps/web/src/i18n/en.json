@@ -12963,5 +12963,16 @@
       "never_run": "never run",
       "last_error": "last run failed"
     }
+  },
+  "orchHistorySet": {
+    "title": "Run history and dead letter",
+    "note": "Latest engine scheduler runs; failed runs are the dead-letter list. Replay goes through the owning engine door with its dedupe key.",
+    "open_full": "Open full job runs",
+    "counts": "{{total}} recent runs · {{failed}} failed",
+    "dead_letter": "Dead letter (failed runs)",
+    "more": "Load more",
+    "outcome_ok": "OK",
+    "outcome_failed": "Failed",
+    "outcome_running": "Running"
   }
 }
