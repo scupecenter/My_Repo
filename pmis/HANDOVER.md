@@ -230,6 +230,9 @@ The owner decisions of 2026-10-31 are in `docs/plans/2026-10-31-dismantle-stream
 - 2026-12-03 (no migration, no API): the shared `ScreenSettingsLink` gear lands in the header of Users, Assignments and the log pages (System log, Field changes, Job runs, Mail delivery, Integrity runs), each opening the Settings section that governs the page. Spec: `docs/plans/specs/screen-settings-gear.md`.
 - 2026-11-29 (N-077, no migration, contract 0.15.812): the Risks register has a Matrix view (probability by impact grid); dragging a risk to another cell re-rates it through the normal record edit, with undo. Source: `RegisterRiskMatrix.tsx`.
 | Global search coverage | `apps/api/src/search/search.service.ts`, spec `docs/plans/specs/gap-2-search-coverage.md` | Ctrl+K groups for risks, issues, invoices and linked records (through Register links); hits open the record |
+There is no fixed list here any more. Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries. Still planned for a later phase: the CPE / end-user installation module and the mobile app.
+- 2026-11-29 (test only): `apps/api/test/site-batch-async.test.ts` watches the large New sites batch sent in the background (202 processing, no second send, progress chunk by chunk, resume after an interruption, a failed row marked while the others go on, L1 send and L2 approve in the background). No migration, no runtime change. API tests need PostgreSQL.
+||||||| 2766ec767
 Open work is in the open pull requests and in the `open` (مفتوح) lines of the newest `CHANGELOG.md` entries.
 
 The pending list (fixed):
