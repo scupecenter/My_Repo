@@ -1,3 +1,4 @@
+200
 import { Inject, Injectable } from '@nestjs/common';
 import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import { Prisma } from '../generated/prisma/client';
@@ -15,6 +16,9 @@ import { checkWebhookUrl } from './outbound.service';
 type Json = Record<string, unknown>;
 export const EXT_KINDS = ['scim', 'esign', 'erp', 'jira', 'release'] as const;
 export type ExtKind = (typeof EXT_KINDS)[number];
+/** One integration engine: SCIM registers in the connector registry (#3862, kind scim); the test
+ *  endpoint reuses the same setting door and bearer check as the public SCIM endpoint. */
+export const SCIM_CONNECTOR_REGISTRATION = { kind: 'scim', category: 'identity', owner_engine: 'identity', capabilities: ['provisioning', 'test'] } as const;
 
 const reason = z.string().trim().min(3).max(1000);
 const httpsUrl = z.string().trim().max(500).refine((v) => /^https:\/\/[^/\s]+/.test(v), 'An https URL.');
@@ -230,14 +234,21 @@ export class ExternalIntegrationsService {
   }
 
   // ---- SCIM (FT-27): bearer token is the configured secret ----
+  /**
+   * The bearer check the public SCIM endpoint enforces, shared by requireScim and the admin test:
+   * SCIM on, a stored secret, and a timing-safe match of the presented token.
+   */
+  private scimTokenMatches(s: { enabled: boolean; secret: string | null }, authHeader: string | undefined): boolean {
+    const given = /^Bearer (\S+)$/.exec(authHeader ?? '')?.[1] ?? '';
+    return s.enabled && s.secret !== null && given.length === s.secret.length
+      && timingSafeEqual(Buffer.from(given), Buffer.from(s.secret));
+  }
+
   private async requireScim(authHeader: string | undefined, ip: string | null): Promise<void> {
     const wait = await this.limiter.hit(`scim:ip:${ip ?? 'unknown'}`, PUBLIC_LIMIT);
     if (wait) throw problems.rateLimited(wait);
     const s = await this.setting('scim', true);
-    const given = /^Bearer (\S+)$/.exec(authHeader ?? '')?.[1] ?? '';
-    const ok = s.enabled && s.secret !== null && given.length === s.secret.length
-      && timingSafeEqual(Buffer.from(given), Buffer.from(s.secret));
-    if (!ok) throw problems.unauthenticated('SCIM is off or the bearer token does not match.');
+    if (!this.scimTokenMatches(s, authHeader)) throw problems.unauthenticated('SCIM is off or the bearer token does not match.');
   }
 
   private scimResource(r: Json): Json {
@@ -323,6 +334,54 @@ export class ExternalIntegrationsService {
     return {
       schemas: ['urn:ietf:params:scim:api:messages:2.0:ListResponse'],
       totalResults: items.length, startIndex: 1, itemsPerPage: items.length, Resources: items,
+    };
+  }
+
+  /**
+   * SCIM test/verify (FT-27 audit gap #4, System Admin): validates the stored bearer token the way the
+   * public SCIM endpoint does, then probes that endpoint, and reports success/failure with a clear
+   * message. The token is never returned (only `has_secret` / `token_valid` flags). The probe runs the
+   * real SCIM List door (`scim_list`) in its own transaction with the signed `scim_inbound` job — the
+   * same context the public endpoint runs in — because a public door cannot run inside a request
+   * transaction; it reads the provisioned-user count only and writes nothing. A non-admin never
+   * reaches here: `setting()` proves the integration write right in the database. The test never
+   * consumes the public SCIM rate limit (it does not call requireScim).
+   */
+  async testScim(): Promise<Json> {
+    const at = new Date().toISOString();
+    const s = await this.setting('scim');
+    const checks = { enabled: s.enabled, has_secret: s.secret !== null, token_valid: false, endpoint_ok: false };
+    if (!s.enabled) {
+      return { ok: false, code: 'scim_disabled', message: 'SCIM is off. A System Admin enables it in Settings first.', checks, users: 0, checked_at: at };
+    }
+    if (!s.secret) {
+      // Unreachable through the API (ext_setting_save refuses to enable without a secret); kept as a guard for a directly edited row.
+      return { ok: false, code: 'secret_missing', message: 'SCIM is on but no bearer token is saved. Save the token in Settings first.', checks, users: 0, checked_at: at };
+    }
+    // The stored token must pass the exact bearer check the public endpoint enforces.
+    checks.token_valid = this.scimTokenMatches(s, `Bearer ${s.secret}`);
+    if (!checks.token_valid) {
+      return { ok: false, code: 'token_invalid', message: 'The stored bearer token does not pass the SCIM check. Save the token again in Settings.', checks, users: 0, checked_at: at };
+    }
+    let r: Json;
+    try {
+      r = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext('scim_inbound'));
+        const rows = await tx.$queryRaw<{ r: Json }[]>(Prisma.sql`SELECT scim_list(NULL::text) AS r`);
+        return rows[0]?.r ?? {};
+      });
+    } catch (e) {
+      if (e instanceof ProblemException) throw e;
+      const p = mapDbError(e);
+      if (!p) throw e;
+      throw p;
+    }
+    const users = ((r.items as Json[]) ?? []).length;
+    checks.endpoint_ok = true;
+    return {
+      ok: true, code: 'ok',
+      message: `SCIM is on, the bearer token is valid, and the SCIM endpoint answered (${users} provisioned user${users === 1 ? '' : 's'}).`,
+      checks, users, checked_at: at,
     };
   }
 
@@ -495,3 +554,4 @@ export class ExternalIntegrationsService {
     return this.door(Prisma.sql`SELECT release_item_save(${JSON.stringify(payload)}::jsonb, ${b.reason}::text) AS r`);
   }
 }
+

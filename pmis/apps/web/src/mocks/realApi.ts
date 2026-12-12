@@ -935,6 +935,7 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/settings/integrations/external/:kind/sync/links'],
   ['get', '/settings/integrations/external/:kind/sync/links'],
   ['post', '/settings/integrations/external/:kind/sync/links/:id/push'],
+  ['post', '/settings/integrations/external/scim/test'],
   ['post', '/scim/v2/Users'],
   ['put', '/scim/v2/Users/:id'],
   ['patch', '/scim/v2/Users/:id'],

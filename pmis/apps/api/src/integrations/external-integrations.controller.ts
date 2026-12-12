@@ -40,6 +40,18 @@ export class ExternalSettingsController {
   }
 }
 
+/** SCIM settings (System Admin; FT-27 audit gap #4): test/verify the stored bearer token against the SCIM endpoint. */
+@Controller('settings/integrations/external/scim')
+export class ScimSettingsController {
+  constructor(private readonly svc: ExternalIntegrationsService) {}
+
+  @Post('test')
+  @HttpCode(200)
+  test() {
+    return this.svc.testScim();
+  }
+}
+
 /** SCIM 2.0 provisioning (no session; the bearer token is the configured secret). */
 @Controller('scim/v2')
 export class ScimController {
@@ -175,3 +187,4 @@ export class ReleasesController {
     return this.svc.saveReleaseItem(id, body);
   }
 }
+

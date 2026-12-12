@@ -92,6 +92,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/integrations/external/scim/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Test/verify the SCIM bearer token against the SCIM endpoint
+         * @description 0.15.9628. FT-27 audit gap #4. System Admin (403 `action_forbidden` otherwise). No body and nothing written. Validates the stored bearer token the way the public SCIM endpoint does and probes the SCIM List door; answers 200 with `ok`, `code`, a clear `message`, the per-check flags and the provisioned-user count. The token is never returned.
+         */
+        post: operations["testScim"];
+        put?: never;
+        get?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/scim/v2/Users": {
         parameters: {
             query?: never;
@@ -35645,6 +35665,40 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    testScim: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The test result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        ok: boolean;
+                        code: "ok" | "scim_disabled" | "secret_missing" | "token_invalid";
+                        message: string;
+                        checks: {
+                            enabled: boolean;
+                            has_secret: boolean;
+                            token_valid: boolean;
+                            endpoint_ok: boolean;
+                        };
+                        users: number;
+                        checked_at: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
         };
     };
     scimListUsers: {
