@@ -21,7 +21,7 @@ INSERT INTO list_values (catalogue_code, code, label_en, label_ar, sort_order) V
   ('DailyDelayReason', 'Access', 'Access', 'الوصول', 40),
   ('DailyDelayReason', 'Manpower', 'Manpower', 'العمالة', 50),
   ('DailyDelayReason', 'Permit', 'Permit', 'التصريح', 60),
-  ('DailyDelayReason', 'Power', 'Power / GECOL', 'الكهرباء', 70),
+  ('DailyDelayReason', 'Power', 'Power', 'الكهرباء', 70),
   ('DailyDelayReason', 'Other', 'Other', 'أخرى', 80)
 ON CONFLICT (catalogue_code, code) DO NOTHING;
 
