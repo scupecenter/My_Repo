@@ -501,7 +501,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
-| audit_log | KEEP | Audit Log, 10 years, never deleted. Grows by the reset row only. |
+| audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
 | security_log | KEEP | Sign-in and security log. Grows by one `session_ended` row per ended session. |

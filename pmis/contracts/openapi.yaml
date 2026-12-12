@@ -4,6 +4,8 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.1845 (2026-12-12): file export of the archived Audit Log prefix as CSV (migration 1845, mirror `db/sql/1845_audit_archive_export.sql`). System Admin only; `POST /audit-log/archive/exports`, download by the requester only, every step audited; the archive is classified KEEP in the data reset with the reset role's rights granted.
+    - 0.15.1844 (2026-12-12): configurable Audit Log retention (migration 1844, mirror `db/sql/1844_audit_log_retention.sql`). `LogRetention`/`LogRetentionInput` carry `audit_log_days` (default and floor 365, maximum 3650) instead of the fixed read-only years; reducing needs step-up and raises the mandatory alert; the nightly purge archives the expired chain prefix into `audit_log_archive` in the same transaction before deleting it, and `GET /audit-log/archive` reads it (System Admin only, audited).
     - 0.15.4924 (2026-12-12): the issues and risks projection tables are removed (migration 4924, mirror `db/sql/4924_retire_issue_risk_projections.sql`). No path or schema change: every reader reads the approved register records directly, approving an Issues or Risks record needs no projection write, and the migration stops if a legacy row has no register copy.
     - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
     - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
@@ -13010,8 +13012,8 @@ paths:
     get:
       tags: [settings]
       operationId: getLogRetention
-      summary: Retention of the System Log and the security log
-      description: The Audit Log is kept 10 years, is never purged and is **not settable** (`audit_log_years` is read-only).
+      summary: Retention of the System Log, the security log and the Audit Log
+      description: The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 1844).
       responses:
         '200':
           description: Retention.
@@ -13025,9 +13027,9 @@ paths:
     put:
       tags: [settings]
       operationId: setLogRetention
-      summary: Set the retention days of the System Log and the security log
+      summary: Set the retention days of the System Log, the security log and the Audit Log
       description: |
-        Closed schema: `audit_log_years` or any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
+        Closed schema: any other key is 422 `validation_failed`; a value below its minimum (Audit Log floor 365 days) is 422 with the field error.
         **Reducing** any value needs step-up and emits the mandatory alert `retention_reduced` to the System Admins (in-app and email); raising a value needs no step-up. Every change is audited with before and after values and the reason. The purge job applies the new value on its next run.
       x-step-up: when any value is smaller than the current one (retention reduced)
       x-db-path: log_set_retention
@@ -43132,22 +43134,23 @@ components:
         matrix: { type: array, items: { $ref: '#/components/schemas/NotificationPolicyRow' } }
     LogRetention:
       type: object
-      required: [system_log_days, security_log_days, audit_log_years, version]
+      required: [system_log_days, security_log_days, audit_log_days, version]
       properties:
         system_log_days: { type: integer, minimum: 90, maximum: 3650, default: 365 }
         security_log_days: { type: integer, minimum: 365, maximum: 3650, default: 730 }
-        audit_log_years: { type: integer, const: 10, readOnly: true, description: 'Fixed at 10 years; the Audit Log is never purged and this is not settable.' }
+        audit_log_days: { type: integer, minimum: 365, maximum: 3650, default: 365, description: 'Migration 1844: the expired prefix is archived before the purge.' }
         version: { type: integer }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
     LogRetentionInput:
       type: object
       additionalProperties: false
-      required: [reason, system_log_days, security_log_days]
+      required: [reason, system_log_days, security_log_days, audit_log_days]
       properties:
         reason: { $ref: '#/components/schemas/Reason' }
         system_log_days: { type: integer, minimum: 90, maximum: 3650 }
         security_log_days: { type: integer, minimum: 365, maximum: 3650 }
+        audit_log_days: { type: integer, minimum: 365, maximum: 3650 }
     SecurityEvent:
       type: string
       enum: [sign_in_started, sign_in_succeeded, callback_account_mismatch, sign_in_failed, sign_in_locked, sign_in_rate_limited, signed_out, session_expired, session_ended, session_revoked_by_admin, mfa_exemption_granted, mfa_exemption_revoked, step_up_passed, step_up_failed, break_glass_used, two_factor_passed, two_factor_failed, recovery_code_used, two_factor_enrolled, password_changed, password_reset, project_data_reset]

@@ -28,3 +28,16 @@ BEGIN
     EXECUTE replace(def, n, n || ', ''audit_log_archive''');
   END IF;
 END $$;
+
+-- The reset role's rights on the classified archive (the 0146 pattern): read for the counts, UPDATE to lock it against
+-- writers during a reset; without them data_reset_plan refuses every reset ("the reset role has no right on ...").
+GRANT SELECT, UPDATE ON public.audit_log_archive TO pmis_reset_owner;
+DO $$
+BEGIN
+  EXECUTE 'ALTER FUNCTION public.audit_archive_count(jsonb) OWNER TO pmis_definer';
+  EXECUTE 'REVOKE ALL ON FUNCTION public.audit_archive_count(jsonb) FROM PUBLIC';
+  EXECUTE 'GRANT EXECUTE ON FUNCTION public.audit_archive_count(jsonb) TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    EXECUTE 'GRANT EXECUTE ON FUNCTION public.audit_archive_count(jsonb) TO pmis_app';
+  END IF;
+END $$;

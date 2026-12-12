@@ -173,3 +173,24 @@ BEGIN
     AND (p ->> 'cursor_at' IS NULL OR (a."at", a.id) < ((p ->> 'cursor_at')::timestamptz, (p ->> 'cursor_id')::bigint))
   ORDER BY a."at" DESC, a.id DESC LIMIT lim;
 END $$;
+
+-- --------------------------------------------------------------------------------------------------------------------
+-- 6. Ownership and rights (the 0045 pattern): the new doors are owned by pmis_definer, never PUBLIC; the purge deletes
+--    audit_log rows only through the guard exception above, and writes/reads the archive only through these doors.
+-- --------------------------------------------------------------------------------------------------------------------
+GRANT DELETE ON public.audit_log TO pmis_definer;
+GRANT SELECT, INSERT ON public.audit_log_archive TO pmis_definer;
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY[
+    'log_set_retention(integer,integer,integer,text,integer)', 'log_purge_audit_log()', 'audit_archive_read(jsonb,integer)'
+  ] LOOP
+    EXECUTE format('ALTER FUNCTION public.%s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION public.%s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION public.%s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;

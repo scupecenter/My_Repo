@@ -49,6 +49,9 @@ describe('migration 1844: audit_log retention', () => {
   });
 
   it('the purge archives the expired prefix, deletes it and the chain verifies past it; the reader doors the archive', async () => {
+    // The purge takes the expired chain prefix only: rows already in the log are younger, so mark that prefix as
+    // already purged (as a log that has run past its retention would be) before the expired row is sealed.
+    await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'audit'`);
     const oldId = await oldRow(400, 'retention_old');
     const newId = await oldRow(10, 'retention_new');
 
@@ -78,6 +81,7 @@ describe('migration 1844: audit_log retention', () => {
   });
 
   it('exports the archived prefix as CSV; admin-only, requester-only download, audited (migration 1845)', async () => {
+    await db.query(`UPDATE log_chain_heads SET purged_through = seq WHERE log = 'audit'`);
     await oldRow(390, 'retention_export_old');
     await app.get(JobRunsService).purge();
 
