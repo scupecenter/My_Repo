@@ -1,6 +1,7 @@
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { Prisma } from '../generated/prisma/client';
 import type { DbService } from '../db/db.service';
-import { IMPORT_PROFILES, type ImportRowAction, type StagedRow, type StagingImportProfile } from '../imports/import-runner';
+import { IMPORT_PROFILES, ImportProfileRegistry, type ImportRowAction, type StagedRow, type StagingImportProfile } from '../imports/import-runner';
 import { exportCsvCell } from '../exports/kinds';
 
 /**
@@ -74,9 +75,6 @@ export function clientSetupImportProfile(
     },
   };
 }
-
-import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { ImportProfileRegistry } from '../imports/import-runner';
 
 /** Registers the client-setup migration import in the one import registry at module init, so
  * `GET /engines/import/profiles` reads it `migrated` (not `carrier`) wherever this carrier is present. */
