@@ -17285,7 +17285,7 @@ paths:
       tags: [engines]
       operationId: getEngineCatalogue
       summary: Unified engine catalogue (relations, graph, documents, e-sign)
-      description: '0.15.10460 (package I). Read only. The relations links come from the one catalogue table `register_links` and are permission-filtered: a link is listed only when the caller holds `view` on both registers'' modules, so the catalogue never names a register the caller cannot open. Also publishes the dependency types and limits, the document slot owner kinds, and the e-sign states/transitions/document-ref kinds.'
+      description: '0.15.10460 (package I). Read only. The relations links come from the one catalogue table `register_links` and are permission-filtered: a link is listed only when the caller holds `view` on both registers'' modules, so the catalogue never names a register the caller cannot open. Also publishes the dependency types and limits, the document slot owner kinds, and the e-sign states/transitions/document-ref kinds. For a caller holding view on admin.settings the answer also carries orchestration: the one registry of every engine (layer PMIS/PMO/both, triggers, links, complete-settings door, scheduler codes, carrier) joined live with job_registry/job_runs health and the automation.orchestration settings; it activates and stores nothing.'
       responses:
         '200':
           description: The engine catalogue.
@@ -31410,7 +31410,7 @@ components:
     EngineCatalogue:
       type: object
       additionalProperties: true
-      description: '0.15.10460 (package I). relations {catalogue, links[{from_register, field, to_register}], link_count}, graph {dependency_types, limits}, documents {slot_owner_kinds, global_owner_kinds}, esign {states, transitions, document_ref_kinds}.'
+      description: '0.15.10460 (package I). relations {catalogue, links[{from_register, field, to_register}], link_count}, graph {dependency_types, limits}, documents {slot_owner_kinds, global_owner_kinds}, esign {states, transitions, document_ref_kinds}, and orchestration (admin.settings view only) {engine_count, layers, health_counts, driving, automation_settings, engines[{key, layer, triggers, links, settings_door, job_codes, carrier, health, jobs}]}.'
     GraphValidateInput:
       type: object
       additionalProperties: false

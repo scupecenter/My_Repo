@@ -11150,7 +11150,7 @@ export interface paths {
         };
         /**
          * Unified engine catalogue (relations, graph, documents, e-sign)
-         * @description 0.15.10460 (package I). Read only. The relations links come from the one catalogue table `register_links` and are permission-filtered: a link is listed only when the caller holds `view` on both registers' modules, so the catalogue never names a register the caller cannot open. Also publishes the dependency types and limits, the document slot owner kinds, and the e-sign states/transitions/document-ref kinds.
+         * @description 0.15.10460 (package I). Read only. The relations links come from the one catalogue table `register_links` and are permission-filtered: a link is listed only when the caller holds `view` on both registers' modules, so the catalogue never names a register the caller cannot open. Also publishes the dependency types and limits, the document slot owner kinds, and the e-sign states/transitions/document-ref kinds. For a caller holding view on admin.settings the answer also carries orchestration: the one registry of every engine (layer PMIS/PMO/both, triggers, links, complete-settings door, scheduler codes, carrier) joined live with job_registry/job_runs health and the automation.orchestration settings; it activates and stores nothing.
          */
         get: operations["getEngineCatalogue"];
         put?: never;

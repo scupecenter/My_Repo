@@ -60,8 +60,35 @@ the engine beneath them; whatever can be unified is unified.
   existing setting, document reads keep module/region rights, envelope and
   slot writes keep their existing audit doors.
 
+## 6. Orchestration registry — one list gathers every engine
+- Driving already exists and is not duplicated: #3471 automation flows
+  (`automation_emit_event` intake for PMO/engine/record events, daily
+  pending scan, `automation.orchestration` master + per-action +
+  event_intake switches ALL OFF, rules OFF, preview/dry-run, fire log,
+  claim-release retry, escalate action, audited settings), main
+  `job_registry` + `jobEnabled` (admin switch per loop with reason/audit,
+  run history in `job_runs`), #3916 PMO ticks (six, OFF, journalled,
+  gated by job code `pmo_ticks`), #4026 state/time ticks.
+- The missing piece was the registry OF the engines: `orchestration.ts`
+  lists every engine with layer (PMIS/PMO/both), triggers, links to other
+  engines, its complete-settings door (admin chooses/activates/adds data,
+  no coding), the `job_registry` codes gating its scheduled passes, and
+  its carrier. `GET /engines/catalogue` carries it as `orchestration`
+  ONLY for a caller holding `view` on `admin.settings`, joined live with
+  `job_registry`/`job_runs` health (ok/off/partial/error/event_driven/
+  not_registered), the `automation.orchestration` settings value, and
+  whether the flows/ticks tables are present yet (merge-order safe).
+- No table, no second store, nothing activated here: per-engine
+  enable/disable stays in each settings door + `job_registry`; schedules
+  stay cadence + per-flow schedule; retry/escalation/dry-run/run history
+  stay in the flows/ticks/job doors named in `driving`. Flow/tick counts
+  stay behind their own admin doors (RLS) — the registry links, it does
+  not bypass. Remaining: emitters wired per engine at consumer merge,
+  duplicate automation carriers (#3405/#3169/#3175) killed at merge order
+  in favour of #3471, and an admin screen over this read door.
+
 ## 5. Verification
-Pure engine tests (`engines-graph.test.ts`), formula parity tests (#3995),
+Pure engine tests (`engines-graph.test.ts`, incl. orchestration registry integrity + health), formula parity tests (#3995),
 bulk-door client tests (#3938), server totals API test (#4019). CI + audit
 on exact heads gate merging; this package does not merge or reorder the
 queue.

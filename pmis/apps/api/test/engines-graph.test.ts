@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { analyseGraph, graphImpact } from '../src/engines/graph';
 import { canTransitionEsign, formatDocumentRef, parseDocumentRef, slotIsGlobal, slotOwnerError } from '../src/engines/document-esign';
+import { ENGINE_REGISTRY, engineHealth, orchestrationView, registryErrors } from '../src/engines/orchestration';
 
 /** Package I: the one dependency graph engine + documents/e-sign vocabulary. Pure, no database. */
 describe('graph engine', () => {
@@ -60,5 +61,34 @@ describe('documents / e-sign vocabulary', () => {
     expect(slotOwnerError({ task: 't1', party: 'p1' })).toMatch(/slot_owner_count:2/);
     expect(slotIsGlobal('party')).toBe(true);
     expect(slotIsGlobal('task')).toBe(false);
+  });
+});
+
+describe('orchestration registry (one list gathers every engine)', () => {
+  it('is complete and internally consistent: PMIS + PMO + both, links resolve, settings doors named', () => {
+    expect(ENGINE_REGISTRY.length).toBeGreaterThanOrEqual(37);
+    expect(registryErrors()).toEqual([]);
+    expect(ENGINE_REGISTRY.some((e) => e.layer === 'pmo')).toBe(true);
+    expect(ENGINE_REGISTRY.some((e) => e.layer === 'both')).toBe(true);
+    const automation = ENGINE_REGISTRY.find((e) => e.key === 'automation')!;
+    expect(automation.job_codes).toContain('automation_flows');
+    expect(automation.settings_door).toMatch(/OFF/);
+    expect(ENGINE_REGISTRY.find((e) => e.key === 'project_portfolio')!.links).toContain('automation');
+  });
+  it('derives health from the scheduler registry, never inventing state', () => {
+    const entry = ENGINE_REGISTRY.find((e) => e.key === 'automation')!;
+    const job = (code: string, is_active: boolean, last_error = false) => ({ code, is_active, cadence: 'daily', last_run_at: null, last_error });
+    expect(engineHealth(entry, new Map())).toBe('not_registered');
+    expect(engineHealth(entry, new Map([['automation_flows', job('automation_flows', false)], ['alert_rules', job('alert_rules', false)]]))).toBe('off');
+    expect(engineHealth(entry, new Map([['automation_flows', job('automation_flows', true)], ['alert_rules', job('alert_rules', false)]]))).toBe('partial');
+    expect(engineHealth(entry, new Map([['automation_flows', job('automation_flows', true, true)], ['alert_rules', job('alert_rules', true)]]))).toBe('error');
+    expect(engineHealth(entry, new Map([['automation_flows', job('automation_flows', true)], ['alert_rules', job('alert_rules', true)]]))).toBe('ok');
+    expect(engineHealth(ENGINE_REGISTRY.find((e) => e.key === 'settings')!, new Map())).toBe('event_driven');
+  });
+  it('view counts reconcile to the registry total', () => {
+    const v = orchestrationView([], { automation_settings: null, automation_flows_present: false, pmo_ticks_present: false }) as any;
+    expect(v.engine_count).toBe(ENGINE_REGISTRY.length);
+    expect(Object.values(v.health_counts).reduce((a: number, n: any) => a + n, 0)).toBe(v.engine_count);
+    expect(v.driving.activation).toMatch(/System Admin only/);
   });
 });
