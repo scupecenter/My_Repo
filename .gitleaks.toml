@@ -1,15 +1,11 @@
 # gitleaks configuration: the default rules plus an allowlist for known synthetic values.
-# The project uses synthetic data only (pmis/owner-answers-2026-11-04.md). API test files carry fake keys and
-# passwords for throwaway test databases, and the capacity sizer uses a browser storage key name.
+# The project uses synthetic data only (pmis/owner-answers-2026-11-04.md). The API test files are scanned like every other file;
+# the few synthetic findings in them are ignored one by one by fingerprint in .gitleaksignore. The capacity sizer uses a browser storage key name.
 [extend]
 useDefault = true
 
 [allowlist]
 description = "Synthetic test values and non-secret identifiers"
-paths = [
-  '''sham/apps/api/test/.*\.ts''',
-  '''pmis/apps/api/test/.*\.ts''',   # the same files under their old path, in the git history scan
-]
 regexes = [
   '''gsdn-pmis-sizing-scenarios-v1''',
   '''sham-sizing-scenarios-v1''',
