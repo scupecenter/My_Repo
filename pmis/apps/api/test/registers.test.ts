@@ -74,8 +74,8 @@ describe('create and edit (entry ownership, validation, If-Match)', () => {
     // audit: the creation carries its after values
     const au = await q<{ after: { data: { pr_no: string } } }>(db, `SELECT after FROM audit_log WHERE entity_type = 'register_record' AND entity_id = $1 AND action = 'register_record_create'`, [res.body.id]);
     expect(au[0]!.after.data.pr_no).toBe('PR-1001');
-    // the approved typed table is untouched by a draft
-    expect((await q(db, 'SELECT 1 FROM procurement_records WHERE site_id = $1', [t.site.id])).length).toBe(0);
+    // no approved record exists for a draft (3991: the register is the only store)
+    expect((await q(db, `SELECT 1 FROM register_records WHERE register_key = 'procurement' AND state = 'approved' AND site_id = $1`, [t.site.id])).length).toBe(0);
 
     // permission denied: a holder of the review cell is not an entry holder (Q56 ownership)
     const reviewerRights = await actor(app, db, { grants: G('procurement', 'view', 'create', 'edit'), regions: [R], modules: null });
@@ -203,7 +203,7 @@ describe('approval flow: two levels, projection, rejection, history', () => {
     expect(res.body.ball_in_court.level_code).toBe('L2');
     expect(res.body.ball_in_court.holders.map((h: { ref_id: string }) => h.ref_id)).toEqual([t.approve.user.id]);
     expect(res.body.last_transition.skipped_levels).toEqual([]);
-    expect((await q(db, 'SELECT 1 FROM procurement_records WHERE site_id = $1', [t.site.id])).length).toBe(0);   // not approved: nothing projected
+    expect((await q(db, `SELECT 1 FROM register_records WHERE register_key = 'procurement' AND state = 'approved' AND site_id = $1`, [t.site.id])).length).toBe(0);   // not approved yet
 
     // the wrong person, the wrong action and the wrong state
     const wrong = await post(t.entry.api, 'procurement', rec.id, 'approve', res.body.version);
@@ -227,7 +227,7 @@ describe('approval flow: two levels, projection, rejection, history', () => {
     expect(res.body.approved_by.id).toBe(t.approve.user.id);
     expect(res.body.allowed_actions).not.toContain('approve');
 
-    const typed = await q<Record<string, unknown>>(db, `SELECT scope, delivery, pr_no, pr_date::text AS pr_date, order_status, record_version, register_record_id::text AS rid, id::text AS id FROM procurement_records WHERE site_id = $1`, [t.site.id]);
+    const typed = await q<Record<string, unknown>>(db, `SELECT data ->> 'scope' AS scope, data ->> 'delivery' AS delivery, data ->> 'pr_no' AS pr_no, data ->> 'pr_date' AS pr_date, data ->> 'order_status' AS order_status, version_no AS record_version, id::text AS rid, entity_id::text AS id FROM register_records WHERE register_key = 'procurement' AND state = 'approved' AND is_current AND site_id = $1`, [t.site.id]);
     expect(typed).toHaveLength(1);
     expect(typed[0]).toMatchObject({ scope: 'CW', delivery: 'Outsourced', pr_no: 'PR-1001', pr_date: '2026-01-05', order_status: 'Open', record_version: 1, rid: rec.id, id: rec.entity_id });
 
@@ -462,7 +462,7 @@ describe('Q43: a record that is the source of a task is approved with the task\'
     expect(res.body.state).toBe('approved');
     expect(await taskRow(db, t.site, 'B2')).toMatchObject({ state: 'approved', actual_date: '2026-01-20' });
     expect(res.body.is_current).toBe(true);
-    const typed = await q<{ po_wo_no: string; record_version: number }>(db, 'SELECT po_wo_no, record_version FROM procurement_records WHERE id = $1', [rec.entity_id]);
+    const typed = await q<{ po_wo_no: string; record_version: number }>(db, `SELECT data ->> 'po_wo_no' AS po_wo_no, version_no AS record_version FROM register_records WHERE entity_id = $1 AND state = 'approved' AND is_current`, [rec.entity_id]);
     expect(typed[0]).toMatchObject({ po_wo_no: 'PO-77', record_version: 2 });
 
     // a second CW order finds B1 and B2 closed: not a source, approved by the register row's holders
@@ -504,7 +504,7 @@ describe('Q43: a record that is the source of a task is approved with the task\'
     expect(res.body.state).toBe('approved');
     expect(res.body.last_transition.unlocked_task_ids).toEqual([]);
     expect(await taskRow(db, t.site, 'B1')).toMatchObject({ state: 'open', actual_date: null });
-    expect((await q<{ scope: string }>(db, 'SELECT scope FROM procurement_records WHERE id = $1', [rec.entity_id]))[0]!.scope).toBe('STA');
+    expect((await q<{ scope: string }>(db, `SELECT data ->> 'scope' AS scope FROM register_records WHERE id = $1`, [rec.id]))[0]!.scope).toBe('STA');
   });
 
   it('re-checks the match just before the task is closed: data that changed, or a source date that is gone, leaves the task open and the record approved', async () => {
@@ -552,7 +552,7 @@ describe('Q43: a record that is the source of a task is approved with the task\'
     expect(late.body.errors[0]).toMatchObject({ path: '/data/valid_from', code: 'future_date' });
     expect((await q<{ state: string }>(db, 'SELECT state FROM register_records WHERE id = $1', [rec.id]))[0]!.state).toBe('in_approval');
     expect(await taskRow(db, t.site, 'B3')).toMatchObject({ state: 'open', actual_date: null });
-    expect(await q(db, 'SELECT 1 FROM permit_records WHERE id = $1', [rec.entity_id])).toHaveLength(0);   // the whole approval rolled back
+    expect(await q(db, `SELECT 1 FROM register_records WHERE entity_id = $1 AND state = 'approved'`, [rec.entity_id])).toHaveLength(0);   // the whole approval rolled back
   });
 
   it('refuses a submission whose task is still locked, and needs the task\'s mandatory document slots', async () => {
@@ -620,7 +620,7 @@ describe('Q43: a record that is the source of a task is approved with the task\'
     res = await post(t.approve.api, 'permits_hse', v3.body.id, 'approve', res.body.version);
     expect(res.body.state).toBe('approved');
     expect((await taskRow(db, t.site, 'B3')).actual_date).toBe('2025-12-01');
-    const permit = await q<{ valid_to: string; record_version: number }>(db, 'SELECT valid_to::text AS valid_to, record_version FROM permit_records WHERE id = $1', [applied.entity_id]);
+    const permit = await q<{ valid_to: string; record_version: number }>(db, `SELECT data ->> 'valid_to' AS valid_to, version_no AS record_version FROM register_records WHERE entity_id = $1 AND state = 'approved' AND is_current`, [applied.entity_id]);
     expect(permit[0]).toMatchObject({ valid_to: '2031-12-31', record_version: 3 });
   });
 
@@ -686,7 +686,7 @@ describe('GECOL and HLC: one logical record per site, new requests are versions 
     expect(v2.body.data.pr_no).toBe('GP-1');
     expect((await post(t.entry.api, 'gecol', rec.id, 'versions', approved.version)).status).toBe(409);   // an open version exists
     const v2b = await patch(t.entry.api, 'gecol', v2.body.id, v2.body.version, { data: { pr_no: 'GP-2', request_date: '2026-04-01' } });
-    expect((await q<{ pr_no: string }>(db, 'SELECT pr_no FROM gecol_records WHERE site_id = $1', [t.site.id]))[0]!.pr_no).toBe('GP-1');   // the approved version stays in force
+    expect((await q<{ pr_no: string }>(db, `SELECT data ->> 'pr_no' AS pr_no FROM register_records WHERE register_key = 'gecol' AND state = 'approved' AND is_current AND site_id = $1`, [t.site.id]))[0]!.pr_no).toBe('GP-1');   // the approved version stays in force
 
     const list = await t.entry.api.call('get', recPath('gecol') + `?site_id=${t.site.id}`);
     expect(list.body.items.map((i: { version_no: number }) => i.version_no)).toEqual([2]);       // the latest version of the logical record
@@ -696,7 +696,7 @@ describe('GECOL and HLC: one logical record per site, new requests are versions 
     expect(versions.body.items.map((i: { version_no: number }) => i.version_no)).toEqual([2, 1]);
 
     await approveAll(t, v2.body.id, v2b.body.version);
-    const typed = await q<{ pr_no: string; record_version: number }>(db, 'SELECT pr_no, record_version FROM gecol_records WHERE site_id = $1', [t.site.id]);
+    const typed = await q<{ pr_no: string; record_version: number }>(db, `SELECT data ->> 'pr_no' AS pr_no, version_no AS record_version FROM register_records WHERE register_key = 'gecol' AND state = 'approved' AND is_current AND site_id = $1`, [t.site.id]);
     expect(typed).toEqual([{ pr_no: 'GP-2', record_version: 2 }]);                                // still one row per site
     const cur = await q<{ version_no: number }>(db, 'SELECT version_no FROM register_records WHERE entity_id = $1 AND is_current', [rec.entity_id]);
     expect(cur).toEqual([{ version_no: 2 }]);
@@ -751,7 +751,7 @@ describe('Permits & HSE: expiry choice, N/A, stop work, approver from the approv
     const permanent = await createRec(t, { permit_type: 'Civil Aviation Authority Permit', status: 'Approved', valid_from: '2025-12-01' });
     const res = await approveAll(t, permanent.id, permanent.version);
     expect(res.state).toBe('approved');
-    const typed = await q<{ has_expiry: boolean; valid_to: string | null }>(db, 'SELECT has_expiry, valid_to::text AS valid_to FROM permit_records WHERE id = $1', [permanent.entity_id]);
+    const typed = await q<{ has_expiry: boolean; valid_to: string | null }>(db, `SELECT coalesce(NULLIF(r.data ->> 'has_expiry', '')::boolean, (SELECT pt.has_expiry FROM permit_types pt WHERE pt.code = r.data ->> 'permit_type')) AS has_expiry, r.data ->> 'valid_to' AS valid_to FROM register_records r WHERE r.entity_id = $1 AND r.state = 'approved' AND r.is_current`, [permanent.entity_id]);
     expect(typed[0]).toEqual({ has_expiry: false, valid_to: null });                                  // the type gives the default of the choice
   });
 
@@ -763,7 +763,7 @@ describe('Permits & HSE: expiry choice, N/A, stop work, approver from the approv
     const rec = await createRec(t, { permit_type: 'Access - Survey', permit_stream: 'CW', status: 'N/A', na_reason: 'no survey needed' });   // 0054: the stream of a survey is chosen (D220b)
     const res = await approveAll(t, rec.id, rec.version);
     expect(res.data.na_approved_by).toBe(t.approve.user.name);
-    const row = await q<{ na_approved_by: string; status: string }>(db, 'SELECT na_approved_by, status FROM permit_records WHERE id = $1', [rec.entity_id]);
+    const row = await q<{ na_approved_by: string; status: string }>(db, `SELECT data ->> 'na_approved_by' AS na_approved_by, data ->> 'status' AS status FROM register_records WHERE entity_id = $1 AND state = 'approved' AND is_current`, [rec.entity_id]);
     expect(row[0]).toEqual({ na_approved_by: t.approve.user.name, status: 'N/A' });
   });
 
@@ -877,9 +877,9 @@ describe('the database refuses every write that does not come from a reg_* funct
       expect(await refused(`INSERT INTO register_records (entity_id, register_key, site_id, region_id) VALUES (gen_random_uuid(), 'procurement', '${t.site.id}', ${R})`)).toBe('42501');
       expect(await refused(`UPDATE register_records SET state = 'approved' WHERE id = '${rec.id}'`)).toBe('42501');
       expect(await refused(`DELETE FROM register_steps WHERE record_id = '${rec.id}'`)).toBe('42501');
-      expect(await refused(`UPDATE procurement_records SET order_status = 'Hacked' WHERE site_id = '${t.site.id}'`)).toBe('42501');
-      expect(await refused(`UPDATE permit_records SET status = 'Approved'`)).toBe('42501');
-      expect(await refused(`DELETE FROM gecol_records`)).toBe('42501');
+      // 3991: the typed tables are gone; the same writes against the register itself are refused
+      expect(await refused(`UPDATE register_records SET data = data || '{"order_status": "Hacked"}'::jsonb WHERE site_id = '${t.site.id}'`)).toBe('42501');
+      expect(await refused(`DELETE FROM register_records WHERE register_key = 'gecol'`)).toBe('42501');
       expect(await refused(`UPDATE register_fields SET required = false`)).toBe('42501');
       expect(await refused(`SELECT reg_apply('${rec.id}')`)).toBe('42501');
       expect(await refused(`SELECT reg_complete('${rec.id}', NULL, 'approve', NULL, true)`)).toBe('42501');
@@ -897,17 +897,16 @@ describe('the database refuses every write that does not come from a reg_* funct
         await db.query('COMMIT');
         return u.id;
       };
-      const countAs = async (userId: string): Promise<{ plain: number; typed: number }> => {
+      const countAs = async (userId: string): Promise<{ plain: number }> => {
         await appDb.query('BEGIN');
         await beginAs(appDb, userId);
         await appDb.query(`SELECT set_config('app.region_ids', '*', true)`); // a forged widening changes nothing
         const plain = await appDb.query(`SELECT count(*)::int AS n FROM register_records WHERE site_id = '${t.site.id}'`);
-        const typed = await appDb.query(`SELECT count(*)::int AS n FROM procurement_records WHERE site_id = '${t.site.id}'`);
         await appDb.query('ROLLBACK');
-        return { plain: plain.rows[0].n, typed: typed.rows[0].n };
+        return { plain: plain.rows[0].n };
       };
       const other = await countAs(await inRegion(6));
-      expect(other).toEqual({ plain: 0, typed: 0 });
+      expect(other).toEqual({ plain: 0 });
       const own = await countAs(await inRegion(R));
       expect(own.plain).toBeGreaterThan(0);
     } finally {
