@@ -30,6 +30,13 @@ export class ReportsController {
     return this.designs.list(key);
   }
 
+  /** One click (10980): report/template from a saved view; off by default in Settings. */
+  @Post('reports/designs/from-view')
+  @HttpCode(200)
+  designFromView(@Body() body: unknown) {
+    return this.designs.fromView(body);
+  }
+
   @Put('reports/designs')
   saveDesign(@Body() body: unknown) {
     return this.designs.save(body);

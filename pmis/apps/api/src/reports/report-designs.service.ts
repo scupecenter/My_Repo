@@ -16,6 +16,10 @@ const optionsSchema = z.object({
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
   join: joinSchema.optional(),
 }).strict();
+const fromViewSchema = z.object({
+  view_id: z.string().uuid(), report_key: z.string().min(1).max(60),
+  name: z.string().trim().min(1).max(80).optional(), shared: z.boolean().optional(),
+}).strict();
 const itemSchema = z.object({
   id: z.string().uuid().optional(),
   report_key: z.string().min(1).max(60),
@@ -45,6 +49,20 @@ export class ReportDesignsService {
     if (!reportByKey(b.report_key)) throw problems.notFound();
     try {
       const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT report_design_save(${JSON.stringify(b)}::jsonb) AS r`);
+      return rows[0]!.r;
+    } catch (e) {
+      const p = mapDbError(e);
+      if (p) throw p;
+      throw e;
+    }
+  }
+
+  /** One click (10980): saved view -> saved design + run payload + template descriptor. */
+  async fromView(raw: unknown) {
+    const b = parse(fromViewSchema, raw);
+    if (!reportByKey(b.report_key)) throw problems.notFound();
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(Prisma.sql`SELECT report_design_from_view(${b.view_id}::uuid, ${b.report_key}::text, ${b.name ?? null}::text, ${b.shared ?? false}::boolean) AS r`);
       return rows[0]!.r;
     } catch (e) {
       const p = mapDbError(e);
