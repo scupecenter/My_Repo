@@ -4,10 +4,14 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9880 (2026-12-12): register approval side effects run from the register record save itself (migration 9880, mirror `db/sql/9880_register_feed_dispatch.sql`). No path or schema change: approving a Change Control, RF & Design, Acquisition, Issues or Risks record applies the same site, gate and task effects as before, a permit or HLC order change recalculates the site, and the warehouse installed quantity follows the As-Built record.
+    - 0.15.3991 (2026-12-12): the eleven legacy register projection tables are retired (migration 3991, mirror `db/sql/3991_retire_legacy_register_projections.sql`). No path or schema change: every reader reads the approved register records directly, and the migration stops if a legacy row has no register copy.
     - 0.15.9647 (2026-12-11): dated resource allocation by hours or by percentages, with skills, request-and-commit and simulation (migration 9647, mirror `db/sql/9647_pmo_allocation.sql`; spec `docs/specs/pmo-04-allocation.md`). Additive. New setting `pmo.allocation` (the PMO type is a setting: supportive, controlling, directive or strategic, default controlling; it gates no feature; default mode hours or percentages, default weekly hours 40, over-allocation threshold 100%, request TTL 7 days, simulation horizon 8 weeks, decision notifications off by default) with `GET`/`PUT /settings/pmo-allocation` (System Admin, reason, step-up, If-Match, audited `pmo_allocation_update`). New tables `pmo_allocations` (site, region, person, skill, mode, hours or percentage, dated span, status requested, committed, released or cancelled, version, requester and decider), `pmo_allocation_simulations` and `pmo_allocation_simulation_items`, all with row-level security and no policy (only SECURITY DEFINER doors), part of the data reset. New paths `GET`/`POST /pmo/allocations` (request capacity; the skill must be in the capacity plan; the response carries the weeks the request would push over capacity), `GET /pmo/allocations/{id}`, `POST /pmo/allocations/{id}/commit` (the requester cannot commit an own request; refused 422 `conflict_over_allocated` while any week is over capacity), `/release`, `/cancel` and `/resolve` (move, reduce or reassign; a committed allocation must come out with no over-allocated week left), `GET /pmo/allocations/export` (CSV of the list), `GET /pmo/allocations/conflicts` (over-allocated weeks), `GET /pmo/allocations/skills/{person_id}/{skill}` (in the capacity plan, held competencies, best level) and `POST /pmo/allocations/simulate` (a simulation never writes anything and is never applied before approval; at most 20 proposals), plus the saved scenarios `GET`/`POST /pmo/allocation-simulations`, `GET`/`PUT /pmo/allocation-simulations/{id}` and `DELETE /pmo/allocation-simulations/{id}` (hiding never deletes). Decisions are audited (`pmo_allocation_applied`). Reads need `sites` view; a request needs `sites` edit; commit, resolve, release, cancel and saving a simulation need `overrides.reassign` administer. No grant, role or permission change beyond the new tables.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
+    - 0.15.4263 (2026-12-05): FT-14, the GitHub integration, inbound only (migration 4263, mirror `db/sql/4263_github_inbound.sql`; RLS 9311; webhook writers gate 9398; repo secret gate 9399). Additive. PR and CI webhook deliveries are linked to tasks and register records by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body). `POST /integrations/github/webhook` (public, no session): GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive repository answers 200 `ignored`, a known repository with a bad signature answers 401. `GET /integrations/github/links` (`getGithubLinks`; `Cache-Control: no-store`): the PRs linked to a task (`?task_id=`) or a register record (`?register=&record_id=`; 422 `validation_failed` `invalid` otherwise). Repository settings (System Admin, 403 `action_forbidden` otherwise; reason 3 to 500 characters, audited): `GET /settings/integrations/github/repos` (every repository with its link count), `POST /settings/integrations/github/repos` (`github_repo_save`; creates or updates, saving again rotates the webhook secret) and `DELETE /settings/integrations/github/repos/{repo_id}` (refused 409 `conflict` while PR links exist). Nothing is pushed back to GitHub. No role or grant change beyond the new tables.
+
     - 0.15.6021 (2026-12-04): item 29, recurrence of and the carry-over of open meeting actions (migration 6021, mirror `db/sql/6021_recurrence_carry_over.sql`; spec `docs/spec/recurrence-and-carry-over.md`). Additive. (1) `RegisterRecord.recurrence_of` (`id`, `state`; absent when empty): the previous occurrence of a recurring record, set by the schedule job (`pm_schedule_mark_generated`) when it opens the next one; read under the caller's own visibility. New column `register_records.recurrence_of_entity_id`. (2) The setting `meetings.carry_over` (`enabled`, default false) with `GET`/`PUT /settings/meeting-carry-over` (`admin.settings`, reason, If-Match, audit `meeting_carry_over_update`). (3) `GET /registers/meetings/records/{record_id}/carry-state` and `POST /registers/meetings/records/{record_id}/carry-actions`: the open rows of the child list `action_items_list` (status in the ActionStatus group `open`) of the previous meeting of the same title and region are copied into this meeting while it is in entry, through the register's own save (edit right, region, lock and field rules of a normal edit), once per source row, up to the list limit. New child column `carried_from` on `action_items_list` (text, `<entity id>#<row number>`). The POST needs the database EXECUTE of `meeting_carry_actions`, which is a separate step; until it is given the answer is 403 `action_forbidden`.
     - 0.15.8857 (2026-12-07): the UI design list and the delay-party list (migration 8857, mirror `db/sql/8857_sham_brand_delay_party.sql`). Non-additive. `UiBrand` is `current`, `sham`, `executive`, `field`, `obsidian`, `sahara` (users.ui_brand, `ui.identity` default_brand, `PATCH /me/profile`) and `DelayParty` is `gecol`, `hlc`, `client`, `contractor`, `external`, `sham` (`POST /tasks/{task_id}/delay-periods`). The design changes the sidebar, the accent, the page background, lines and type size only, never the status colours. A delay period is attributed to its party; the value is checked by `delay_period_propose`.
     - 0.15.9371 (2026-12-04): the bounds of the derived site-complexity coefficient as Settings fields (DAY1-16b; migration 9371, mirror `db/sql/9371_dash_site_complexity_clamp.sql`). Additive. 0.15.593 clamps every coefficient to [0.25, 4] with the numbers written in the build functions. The new setting `dashboard.site_complexity_clamp` (default the same two numbers, so nothing changes until a save) holds them; `GET`/`PUT /settings/dashboard/site-complexity-weighting` gain optional `min_coefficient` (0.05 to 1) and `max_coefficient` (1 to 20), left out keeps the current bound. Same guards and audit row as 4682. The derivation of the coefficient is unchanged.
@@ -5999,6 +6003,128 @@ paths:
                       items: { type: array, items: { $ref: '#/components/schemas/WorkflowStep' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /settings/integrations/github/repos:
+    get:
+      tags: [settings]
+      operationId: getGithubRepos
+      summary: The GitHub repositories that may post webhooks, with link counts
+      description: |
+        0.15.4263. FT-14. System Admin (403 `action_forbidden` otherwise). `Cache-Control: no-store`.
+      responses:
+        '200':
+          description: The repositories.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: saveGithubRepo
+      summary: Create or update a GitHub repository (rotates the webhook secret; reason, audited)
+      description: |
+        0.15.4263. FT-14. System Admin (403 `action_forbidden` otherwise). Creates or updates a repository (`full_name` as owner/name); saving again
+        rotates the webhook secret (16 to 200 characters). Optional `region_id`. `reason` 3 to 500 characters.
+      x-db-path: github_repo_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [full_name, webhook_secret, reason]
+              properties:
+                full_name: {type: string, minLength: 3, maxLength: 200}
+                webhook_secret: {type: string, minLength: 16, maxLength: 200}
+                active: {type: boolean}
+                region_id: {type: [integer, 'null'], minimum: 1}
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/github/repos/{repo_id}:
+    delete:
+      tags: [settings]
+      operationId: deleteGithubRepo
+      summary: Delete a GitHub repository (reason, audited; refused while PR links exist)
+      description: |
+        0.15.4263. FT-14. System Admin (403 `action_forbidden` otherwise). 404 `not_found` for an unknown id. Refused 409 `conflict` while PR links
+        exist. `reason` 3 to 500 characters.
+      x-db-path: github_repo_delete
+      parameters:
+      - {name: repo_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 500}
+              additionalProperties: false
+      responses:
+        '200':
+          description: Deleted.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /integrations/github/webhook:
+    post:
+      tags: [integrations]
+      operationId: githubWebhook
+      summary: The GitHub webhook (public, signed deliveries only)
+      description: |
+        0.15.4263. FT-14. Public, no session. GitHub signs every delivery with the repository's secret (`X-Hub-Signature-256`); an unknown or inactive
+        repository answers 200 `ignored`, a known repository with a bad signature answers 401. PR and CI events are linked to tasks and register records
+        by reference (`task:<uuid>` or `record:<register>:<uuid>` in the title or body).
+      parameters:
+      - {name: X-GitHub-Event, in: header, required: false, schema: {type: string}}
+      - {name: X-GitHub-Delivery, in: header, required: false, schema: {type: string}}
+      - {name: X-Hub-Signature-256, in: header, required: false, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200':
+          description: Processed or ignored.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /integrations/github/links:
+    get:
+      tags: [integrations]
+      operationId: getGithubLinks
+      summary: The PRs linked to a task or a register record
+      description: |
+        0.15.4263. FT-14. `Cache-Control: no-store`. Use `?task_id=` or `?register=&record_id=`; 422 `validation_failed` `invalid` otherwise.
+      parameters:
+      - {name: task_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: register, in: query, required: false, schema: {type: string}}
+      - {name: record_id, in: query, required: false, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {type: object, additionalProperties: true}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /settings/comment-threads:
     get:
       tags: [tasks]
