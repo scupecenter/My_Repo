@@ -35,8 +35,11 @@ const STATUSES: [RegExp, string][] = [
 /** Strips the engine keywords and question words; what is left is the name or term the asker means. */
 function remainder(q: string, ...res: RegExp[]): string {
   let s = ` ${q.trim()} `;
-  for (const re of res) s = s.replace(re, ' ');
-  s = s.replace(AR_PREFIX, '').replace(QUESTION_WORDS, ' ').replace(/["'؟?.,!]/g, ' ').replace(/\s+/g, ' ').trim();
+  // ISO-DEEP-E-PROB-14: strip every occurrence of every engine keyword, not only the first.
+  for (const re of [...res, REPORT, VIEW, KPI]) s = s.replace(new RegExp(re.source, 'gi'), ' ');
+  s = s.replace(AR_PREFIX, '')
+    .replace(/\b(what|whats|show|find|get|list|tell|give|display|where|which|how many|is|are|the|me|about|on|of|for|please)\b/gi, ' ')
+    .replace(/["'؟?.,!]/g, ' ').replace(/\s+/g, ' ').trim();
   return s;
 }
 
