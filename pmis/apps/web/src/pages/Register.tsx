@@ -110,6 +110,7 @@ import { useToast } from "@/components/Toast";
 import { FindReplaceDialog } from "@/components/FindReplaceDialog";
 import { BatchEditBar } from "@/components/BatchEditBar";
 import { useBatchEdit } from "@/lib/useBatchEdit";
+import { fmtDateTime } from "@/lib/time";
 import { MoreMenu, PageHeader } from "@/components/PageHeader";
 import { displayAttrs, PastedChip, ROWNO_COL, RowNo, SearchBox, ShownFooter, TableCount, TableToolbar } from "@/components/TableStandard";
 import type { CountedPage } from "@/api/types";
@@ -338,6 +339,8 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
       : null;
   // The catalogue only lists fields the caller may see, so a permission-hidden field never becomes a column (plan G1).
   const fieldCols = def.fields.filter((x) => x.in_list);
+  /** FT-22 (4262): the four audit values as read-only system columns, off by default, addable from the Columns menu. */
+  const SYS_COLS = ["sys:created_by", "sys:created_at", "sys:updated_by", "sys:updated_at"] as const;
   const defs: ColDef[] = [
     ROWNO_COL,
     { id: "site", w: 100, min: 70, pinned: true },
@@ -352,6 +355,7 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
     })),
     { id: "state", w: 130, min: 90 },
     { id: "ball", w: 180, min: 90, max: 320 },
+    ...SYS_COLS.map((id) => ({ id, w: 150, min: 90, off: true })),
   ];
   const tbl = useTablePrefs(`register-${key}`, defs);
   const grid = useGridColumnMenu(key, tbl); // header menu: hide and personal order for all, add, rename, delete and global order for the admin
@@ -430,6 +434,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             type: "registers.record_type",
             state: "registers.state",
             ball: "grid.ball",
+            "sys:created_by": "registers.sys_created_by",
+            "sys:created_at": "registers.sys_created_at",
+            "sys:updated_by": "registers.sys_updated_by",
+            "sys:updated_at": "registers.sys_updated_at",
           }[id] ?? id,
         );
   };
@@ -726,6 +734,14 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         return r.record_type ? r.record_type.toUpperCase() : null;
       case "state":
         return [t(`regState.${r.state}`), 24];
+      case "sys:created_by":
+        return r.created_by?.display_name ?? null;
+      case "sys:updated_by":
+        return r.updated_by?.display_name ?? null;
+      case "sys:created_at":
+        return r.created_at ? fmtDateTime(r.created_at, i18n.language) : null;
+      case "sys:updated_at":
+        return r.updated_at ? fmtDateTime(r.updated_at, i18n.language) : null;
       default:
         return null;
     }
@@ -782,6 +798,26 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
         ) : (
           <Empty />
         );
+      case "sys:created_by":
+        return r.created_by?.display_name ? (
+          <span data-testid={`reg-cell-${r.id}-sys:created_by`}>{r.created_by.display_name}</span>
+        ) : (
+          <Empty />
+        );
+      case "sys:updated_by":
+        return r.updated_by?.display_name ? (
+          <span data-testid={`reg-cell-${r.id}-sys:updated_by`}>{r.updated_by.display_name}</span>
+        ) : (
+          <Empty />
+        );
+      case "sys:created_at": {
+        const v = fmtDateTime(r.created_at, i18n.language);
+        return v ? <span data-testid={`reg-cell-${r.id}-sys:created_at`}>{v}</span> : <Empty />;
+      }
+      case "sys:updated_at": {
+        const v = fmtDateTime(r.updated_at, i18n.language);
+        return v ? <span data-testid={`reg-cell-${r.id}-sys:updated_at`}>{v}</span> : <Empty />;
+      }
       case "state":
         return (
           <>
@@ -1198,6 +1234,10 @@ function RegisterList({ def }: { def: RegisterDefinition }) {
             })),
             { id: "state", label: label("state") },
             { id: "ball", label: label("ball") },
+            ...SYS_COLS.filter((id) => tbl.cols.some((c) => c.id === id)).map((id) => ({
+              id,
+              label: label(id),
+            })),
           ]}
           cell={cell}
           onOpen={setRecord}

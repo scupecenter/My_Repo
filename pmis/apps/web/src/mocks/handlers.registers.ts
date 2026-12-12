@@ -155,7 +155,7 @@ export function toRecord(r: MockRecord): RegisterRecord {
   return {
     id: r.id, register_key: r.register_key, record_type: r.record_type, site_id: m?.id ?? null, site_code: m?.code ?? null, region_id: (m?.region_id ?? null) as never, state: r.state, locked: r.locked === true,
     current_level: r.state === 'entry' ? 1 : r.current_level, levels_required: r.levels_required ?? levelsOf(r.register_key), ball_in_court: ball(r), data: r.data, return_count: r.return_count, last_return_note: r.last_return_note,
-    allowed_actions: actions(r), created_by: { id: uid(r.created_by), display_name: r.created_by }, created_at: r.created_at, updated_at: r.updated_at, version: r.version,
+    allowed_actions: actions(r), created_by: { id: uid(r.created_by), display_name: r.created_by }, created_at: r.created_at, updated_at: r.updated_at, updated_by: { id: uid(r.updated_by ?? r.created_by), display_name: r.updated_by ?? r.created_by }, version: r.version,
     ...(r.triage ? { triage: r.triage } : {}),
     entity_id: r.entity_id, version_no: r.version_no, supersedes_id: r.supersedes_id ?? null, is_current: isCurrent(r), source: r.source ?? 'manual', ...(r.task ? { task: r.task } : {}),
     warnings: [...warningsOf(r), ...p4cWarnings(r, R().records, gecolCfg())],
@@ -177,7 +177,7 @@ const noMatch = (req: Request, r: MockRecord) => {
 const step = (r: MockRecord, action: RegisterRecordStep['action'], level: number, note?: string, self = false, batchRow?: string) => {
   r.steps.push({ id: crypto.randomUUID(), level, action, acted_by: ref(), note: note ?? null, created_at: new Date().toISOString(), self_approval: self, ...(batchRow ? { batch_row_id: batchRow } : {}) });
 };
-const touch = (r: MockRecord) => { r.version += 1; r.updated_at = new Date().toISOString(); };
+const touch = (r: MockRecord) => { r.version += 1; r.updated_at = new Date().toISOString(); r.updated_by = viewer()?.employee_id ?? r.created_by; };
 
 /** Field problems as the server answers them (`errors[].path` = `/data/<code>`), plus the checks only the server can make (V1, duplicate). */
 function check(def: RegisterDefinition, data: Record<string, unknown>, site: number | null) {

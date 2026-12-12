@@ -120,6 +120,8 @@ interface RecordRow {
   created_by: string | null;
   created_at: Date;
   updated_at: Date;
+  /** FT-22 (4262): who last changed the record. */
+  updated_by: string | null;
   approved_at: Date | null;
   approved_by: string | null;
   source: string;
@@ -406,7 +408,7 @@ export class RegistersService {
       SELECT r.id::text AS id, r.entity_id::text AS entity_id, r.version_no, r.supersedes_id::text AS supersedes_id, r.is_current, r.register_key, r.record_type,
         r.site_id::text AS site_id, s.site_code, r.region_id, r.state, r.current_level, r.levels_required, reg_levels(r.id) AS n_levels,
         r.ball_in_court_user_id::text AS pinned, reg_data_for(r.id, r.register_key, r.record_type, r.entity_id, r.data) AS data, r.custom, r.external_party_id::text AS external_party_id, r.return_count, r.last_return_note,
-        r.self_approval, r.historical_direct_approved, r.task_id::text AS task_id, td.code AS task_code, r.created_by::text AS created_by, r.created_at, r.updated_at, r.approved_at,
+        r.self_approval, r.historical_direct_approved, r.task_id::text AS task_id, td.code AS task_code, r.created_by::text AS created_by, r.created_at, r.updated_at, r.updated_by::text AS updated_by, r.approved_at,
         r.approved_by::text AS approved_by, r.source, r.version,
         k.kind, k.cell_id::text AS cell_id, k.rule::text AS rule, k.has_holder, k.is_holder, k.votes_needed, k.votes_done,
         reg_is_eligible(r.id, 'entry', ${actor}::uuid) AS entry_holder,
@@ -582,7 +584,7 @@ export class RegistersService {
   private async dtos(auth: AuthContext, rows: RecordRow[]): Promise<Record<string, unknown>[]> {
     if (rows.length === 0) return [];
     const cells = [...new Set(rows.map((r) => r.cell_id).filter((x): x is string => !!x))];
-    const userIds = [...new Set(rows.flatMap((r) => [r.pinned, r.created_by, r.approved_by, r.triage_by]).filter((x): x is string => !!x))];
+    const userIds = [...new Set(rows.flatMap((r) => [r.pinned, r.created_by, r.updated_by, r.approved_by, r.triage_by]).filter((x): x is string => !!x))];
     const partyIds = [...new Set(rows.map((r) => r.external_party_id).filter((x): x is string => !!x))];
     const assignees = cells.length
       ? await this.db.tx.$queryRaw<{ cell_id: string; kind: string; ref_id: string; label: string; employee_id: string | null; status: string | null; deleted: boolean | null }[]>(Prisma.sql`
@@ -728,6 +730,7 @@ export class RegistersService {
         if (derived.procurement_contractor && (r.register_key === 'gecol' || r.register_key === 'hlc')) dto.procurement_contractor = derived.procurement_contractor;   // kept for the web screens of 0.15.90
       }
       if (r.created_by && refs.get(r.created_by)) dto.created_by = refs.get(r.created_by);
+      if (r.updated_by && refs.get(r.updated_by)) dto.updated_by = refs.get(r.updated_by);
       if (r.approved_by && refs.get(r.approved_by)) dto.approved_by = refs.get(r.approved_by);
       if (r.kind) {
         dto.ball_in_court = {

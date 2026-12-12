@@ -2838,6 +2838,10 @@
     "grid": "شبكة"
   },
   "registers": {
+    "sys_created_by": "أنشأه",
+    "sys_created_at": "تاريخ الإنشاء",
+    "sys_updated_by": "آخر من عدّله",
+    "sys_updated_at": "تاريخ آخر تعديل",
     "duplicate_number": "يوجد سجل آخر بهذا الرقم ({{count}}). يمكنك الحفظ مع ذلك.",
     "duplicate": "تكرار",
     "duplicate_hint": "ابدأ سجلا جديدا مملوءا من هذا السجل. لا يُحفظ شيء حتى تحفظ أو ترسل.",

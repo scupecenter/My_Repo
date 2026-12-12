@@ -27842,6 +27842,8 @@ export interface components {
             created_at?: string;
             /** Format: date-time */
             updated_at?: string;
+            /** @description FT-22 (0.15.4262): who last changed the record (migration 4262). Absent while the record was never changed since creation. */
+            updated_by?: components["schemas"]["UserRef"];
             /** @description ETag (If-Match). */
             version: number;
         };

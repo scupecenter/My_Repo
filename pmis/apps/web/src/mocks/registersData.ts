@@ -389,7 +389,7 @@ export const TEMPLATE_OF_REGISTER: Record<string, string> = {
 export type MockRecord = {
   id: string; register_key: RegisterKey; record_type: string | null; site_index: number | null; state: 'entry' | 'in_review' | 'in_approval' | 'approved' | 'voided';
   current_level: number; levels_required?: number; data: Record<string, unknown>; version: number; return_count: number; last_return_note: string | null;
-  created_by: string; created_at: string; updated_at: string; steps: RegisterRecordStep[]; claimed_by?: UserRef;
+  created_by: string; created_at: string; updated_at: string; /** FT-22 (4262): who last changed the record (the employee id; the handler resolves it to a UserRef like created_by). */ updated_by?: string; steps: RegisterRecordStep[]; claimed_by?: UserRef;
   /** 0103 (0.15.22): locked records are read-only except for a System Admin. */
   locked?: boolean;
   /** The logical record (every version shares it) and this version's number; a new version supersedes the one before. */

@@ -2834,6 +2834,10 @@
     "grid": "Grid"
   },
   "registers": {
+    "sys_created_by": "Created by",
+    "sys_created_at": "Created at",
+    "sys_updated_by": "Last modified by",
+    "sys_updated_at": "Last modified at",
     "duplicate_number": "Another record of this register already has this number ({{count}}). You can still save.",
     "duplicate": "Duplicate",
     "duplicate_hint": "Start a new record filled from this one. Nothing is saved until you save or submit.",
