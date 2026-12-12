@@ -1739,6 +1739,7 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_screens_pmo-benefits": "Benefits",
     "mode_show_advanced": "Show advanced tabs",
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
@@ -12867,5 +12868,11 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "pmoBenefitsSet": {
+    "title": "Benefits settings",
+    "note": "Benefits realization options in one clear place: review cadence and whether a benefit plan is required.",
+    "off_by_default": "Switches are off by default. An admin only chooses, activates and adds data; no coding is needed.",
+    "empty": "No benefit settings are available yet."
   }
 }
