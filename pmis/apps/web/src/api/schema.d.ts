@@ -11740,6 +11740,25 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/dashboard/milestone-weight-suggestion": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The milestone weight suggestion setting (0.15.10580)
+         * @description 0.15.10580 (C5-2). The setting `workflow.milestone_weight_suggestion`: showing the suggested milestone weight (the sum of its counting task weights, advice only, never applied automatically), its difference, the over-100 warning and the explicit apply action. Default all on.
+         *     `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getMilestoneWeightSuggestion"];
+        /**
+         * Save the milestone weight suggestion setting (reason, If-Match, audited)
+         * @description 0.15.10580 (C5-2). System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). One audit row (`milestone_weight_suggestion_setting_update`) with before and after values and the reason.
+         */
+        put: operations["setMilestoneWeightSuggestion"];
+    };
     "/settings/dashboard/health-bands": {
         parameters: {
             query?: never;
@@ -30511,6 +30530,23 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
+        MilestoneWeightSuggestionInput: {
+            /** @description Show the suggested milestone weight in the workflow editor. */
+            enabled: boolean;
+            /** @description Show the difference from the current weight. */
+            show_difference: boolean;
+            /** @description Warn when the sum of the counting task weights is over 100. */
+            warn_over_100: boolean;
+            /** @description Offer the explicit apply action (never automatic). */
+            allow_apply: boolean;
+        };
+        /** @description 0.15.10580 (C5-2). The setting workflow.milestone_weight_suggestion (default all on). */
+        MilestoneWeightSuggestion: components["schemas"]["MilestoneWeightSuggestionInput"] & {
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         DashboardWarehouseStockTotals: {
             received: number;
             issued: number;
@@ -34040,6 +34076,14 @@ export interface components {
             not_applicable?: number;
             completed_pct?: number;
             avg_working_days?: number | null;
+            /** @description 0.15.10580: the milestone counts in weight (display only). */
+            counts_in_weight?: boolean;
+            /** @description 0.15.10580: milestone weight percent, display only; never enters progress math. */
+            weight_value?: number | null;
+            weight_group?: string | null;
+            /** @description 0.15.10580: sum of the weights of its counting tasks, shown next to the milestone weight. */
+            task_weight_sum?: number | null;
+            task_weight_tasks?: number | null;
         };
         MilestonePipeline: {
             meta: components["schemas"]["KpiMeta"];
@@ -34059,6 +34103,17 @@ export interface components {
             /** @description Sites that reached each milestone, by code. */
             by_milestone?: {
                 [key: string]: number;
+            };
+            /** @description 0.15.10580: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights. */
+            by_milestone_detail?: {
+                [key: string]: {
+                    done?: number;
+                    counts_in_weight?: boolean;
+                    weight_value?: number | null;
+                    weight_group?: string | null;
+                    task_weight_sum?: number | null;
+                    task_weight_tasks?: number | null;
+                };
             };
         };
         KpiByRegion: {
@@ -34578,6 +34633,14 @@ export interface components {
             plan: number;
             vs_plan: number;
             baseline_missing: number;
+            /** @description 0.15.10580: the milestone counts in weight (display only). */
+            counts_in_weight?: boolean;
+            /** @description 0.15.10580: milestone weight percent, display only; never enters progress math. */
+            weight_value?: number | null;
+            weight_group?: string | null;
+            /** @description 0.15.10580: sum of the weights of its counting tasks, . */
+            task_weight_sum?: number | null;
+            task_weight_tasks?: number | null;
         };
         DashboardProjectStatusItem: {
             code: string;
@@ -34943,6 +35006,17 @@ export interface components {
             /** @description Sites that reached each milestone, by code. */
             by_milestone?: {
                 [key: string]: number;
+            };
+            /** @description 0.15.10580: per milestone, sites reached plus the display-only milestone weight next to the sum of its counting task weights. */
+            by_milestone_detail?: {
+                [key: string]: {
+                    done?: number;
+                    counts_in_weight?: boolean;
+                    weight_value?: number | null;
+                    weight_group?: string | null;
+                    task_weight_sum?: number | null;
+                    task_weight_tasks?: number | null;
+                };
             };
         };
         /** @description 0.15.18: the F13 sections of the dashboard (owner decisions 2026-11-15). */
@@ -56133,6 +56207,61 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMilestoneWeightSuggestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The setting. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneWeightSuggestion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMilestoneWeightSuggestion: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["MilestoneWeightSuggestionInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MilestoneWeightSuggestion"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getHealthBands: {
