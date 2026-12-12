@@ -1779,6 +1779,7 @@
     "section_alerts_outbound": "Outbound",
     "section_alerts_inbound": "Inbound",
     "section_security_locks": "Lock keys",
+    "section_security_mfa": "Two-factor for administrators",
     "section_security_support": "Support access",
     "section_security_guests": "Guest access",
     "section_security_dlp": "DLP months",
@@ -1891,7 +1892,7 @@
     "index_documents": "Document types, form templates, the archive and numbering.",
     "index_data": "Imports, template mapping, historical data, counts, exports and reset.",
     "index_alerts": "Who is told what: policy, mail, alert rules.",
-    "index_security": "Staff visibility, retention, DLP, locks, limits, security alert rules, support access and new-device checks.",
+    "index_security": "Staff visibility, retention, DLP, locks, two-factor for administrators, limits, security alert rules, support access and new-device checks.",
     "index_screens": "What people see by default on each screen.",
     "index_identity": "Name, logo and design of the workspace.",
     "tab_all": "All settings",
@@ -8979,6 +8980,16 @@
     "empty": "No active roles.",
     "never": "Never changed: no role is allowed.",
     "confirm": "Allowed roles after saving: {{count}}. Your password is asked again and the change is written to the audit log."
+  },
+  "mfaadmins": {
+    "self_enrol": "Set up two-factor for my account",
+    "title": "Two-factor for administrators",
+    "note": "One switch for a System Admin. It is off in the database, so an upgrade or a fresh install changes nothing. You can turn it off again at any time.",
+    "enabled": "Require two-factor for System Admin accounts",
+    "enabled_note": "While on, a System Admin who has not set up two-factor cannot sign in with a password alone. The sign-in stops and asks for two-factor until it is set up. Current sessions are not signed out; the policy binds from the next sign-in.",
+    "global_note": "This switch covers System Admin accounts only. The global “require MFA” switch of the identity settings stays as it is; a valid MFA exemption still counts.",
+    "never": "Never changed: the policy is off.",
+    "confirm": "Two-factor for System Admin accounts: {{state}}. Your password is asked again and the change is written to the audit log."
   },
   "identity": {
     "product_title": "Product name",

@@ -3,6 +3,8 @@
 # and no other admin can do it in Users & Roles (ADR 0014). Run as root on the server:
 #   sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com            reset: the user enrols again with a new one-time code
 #   sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com --disable   switch two-factor off for the user
+#   sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com --require   for an account with two-factor off: require it and issue an enrolment code
+#                                                                                    (the way out when System Admin two-factor is on and the only admin has none yet)
 #
 # A reset also issues a one-time enrolment code (owner decision 2026-11-02): a password alone can never enrol a phone. The code is made here
 # with the API's own key (TOTP_ENC_KEY from sham.env), only its keyed hash goes to the database, and the code is printed once, below.
@@ -17,7 +19,7 @@ die() { echo "ERROR: $*" >&2; exit 1; }
 
 EMAIL=${1-}; MODE=${2-}
 [[ -n $EMAIL && $EMAIL == *@* ]] || die "usage: sudo bash $0 <email> [--disable]"
-[[ -z $MODE || $MODE == --disable ]] || die "unknown option $MODE (only --disable)"
+[[ -z $MODE || $MODE == --disable || $MODE == --require ]] || die "unknown option $MODE (only --disable or --require)"
 [[ -n ${PSQL_CMD-} || $EUID -eq 0 ]] || die "Run as root: sudo bash $0 $EMAIL ${MODE}"
 [[ -r $CONF_DIR/sham.env ]] || die "No installation found ($CONF_DIR/sham.env is missing)."
 
@@ -47,9 +49,11 @@ fi
 PAIR=$(TOTP_ENC_KEY=$KEY node "$API_ROOT/dist/cli.js" enrol-code "$UID_") || die "Could not make an enrolment code."
 CODE=${PAIR%% *}; HASH=${PAIR##* }
 [[ $CODE =~ ^[A-Z2-9]{4}-[A-Z2-9]{4}$ && $HASH =~ ^[0-9a-f]{64}$ ]] || die "The code generator answered something unexpected."
-UNTIL=$(printf 'SELECT idm_installer_reset_two_factor(%s, false, %s);\n' "$(sql_lit "$EMAIL")" "$(sql_lit "$HASH")" | psql_su -d "$DB_NAME")
+FN=idm_installer_reset_two_factor; ARGS="false, "; [[ $MODE == --require ]] && { FN=idm_installer_require_two_factor; ARGS=""; }
+UNTIL=$(printf "SELECT $FN(%s, ${ARGS}%s);\n" "$(sql_lit "$EMAIL")" "$(sql_lit "$HASH")" | psql_su -d "$DB_NAME")
 if [[ -z $UNTIL ]]; then
-  echo "Two-factor is not on for $EMAIL: nothing to reset."
+  if [[ $MODE == --require ]]; then echo "Two-factor is already on for $EMAIL: nothing to require. To start over use the reset (no option)."
+  else echo "Two-factor is not on for $EMAIL: nothing to reset. If System Admin two-factor is required and this admin has none yet, run it again with --require."; fi
   exit 0
 fi
 echo "Two-factor is reset for $EMAIL. Their sessions ended and they enrol again at the next sign-in."

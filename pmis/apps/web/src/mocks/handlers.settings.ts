@@ -335,6 +335,7 @@ const progress = (s: Pick<WeightSet, 'activities'>) => Math.round(s.activities.r
 /** Q440: the confirmation state, with what stops a confirmation (the current and the next year need holidays, none tentative). A store saved before 0.14.2 starts from the seed. */
 const CC = () => (C().calConfirm ??= initCfg().calConfirm);
 const MP = () => (C().mailPolicy ??= initCfg().mailPolicy);
+const MFAA = () => (C().mfaAdmins ??= initCfg().mfaAdmins);
 const MK = () => (C().mailKinds ??= initCfg().mailKinds);
 /** 0.15.1: nav.layout (a store saved before 0.15.1 starts from the seed). */
 /** 0.15.190: the admin lock keys, kept in memory like the other small settings of the mock (both off by default). */
@@ -2507,6 +2508,28 @@ export const settingsHandlers = [
     Object.assign(MP(), { enabled: b.enabled!, mode: b.mode!, internal_domains: b.internal_domains ?? [], kinds: b.kinds ?? {}, version: MP().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
     const m = MP();
     return HttpResponse.json({ ...m, catalogue: MAIL_KIND_CATALOGUE, block_public_sharing: false, updated_by: ref(m.updated_by!) }, tag(m.version));
+  }),
+
+  // ------------------------------------------------------------------ 0.15.3011: two-factor for System Admin accounts (S-1, migration 3011)
+  http.get(`${B}/settings/mfa-admins`, () => {
+    const g = needAdmin(); if (g) return g;
+    const m = MFAA();
+    return HttpResponse.json({ enabled: m.enabled, version: m.version, updated_at: m.updated_at, updated_by: m.updated_by ? ref(m.updated_by) : null, can_edit: true }, tag(m.version));
+  }),
+  http.put(`${B}/settings/mfa-admins`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, MFAA().version); if (p) return p;
+    const b = await body<{ reason?: string; enabled?: boolean }>(request);
+    const errs: { path: string; code: string }[] = [];
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if (errs.length) return fields(...errs);
+    if (b.enabled === MFAA().enabled) return problem(422, 'invalid_transition', 'This is already the two-factor policy in force');
+    Object.assign(MFAA(), { enabled: b.enabled!, version: MFAA().version + 1, updated_at: new Date().toISOString(), updated_by: viewer()!.employee_id! }); save();
+    const m = MFAA();
+    return HttpResponse.json({ enabled: m.enabled, version: m.version, updated_at: m.updated_at, updated_by: ref(m.updated_by!), can_edit: true }, tag(m.version));
   }),
 
   // ------------------------------------------------------------------ SLA rule sets (0.2.6)

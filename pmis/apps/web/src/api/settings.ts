@@ -95,6 +95,17 @@ export const useSetMailPolicy = () => {
   });
 };
 
+/** 0.15.3011 (migration 3011): the two-factor policy for System Admin accounts. System Admin only. */
+export type MfaAdminsDoc = import('./schema').components['schemas']['MfaAdmins'];
+export type MfaAdminsSave = import('./schema').components['schemas']['MfaAdminsInput'] & { reason: string };
+export const useMfaAdmins = () => useQuery({ queryKey: ['mfa-admins'], retry: false, queryFn: () => api.get<MfaAdminsDoc>('/settings/mfa-admins') });
+export const useSetMfaAdmins = () => {
+  const qc = useQueryClient();
+  return useMutation<MfaAdminsDoc, ApiError, { version: number } & MfaAdminsSave>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/mfa-admins', { version, body }), onSettled: () => refresh(qc, 'mfa-admins'),
+  });
+};
+
 /** 0.14.6: the background threshold of batches (imports.async_rows). Read by everyone; changed by a System Admin or an all-regions delegate of settings, with a reason. */
 /** 0.15.41 (migration 0130): Settings, Identity & themes. Saving refreshes /me so the design of the page follows at once. */
 export const useUiIdentity = () => useQuery({ queryKey: ['ui-identity'], queryFn: () => api.get<UiIdentity>('/settings/identity') });

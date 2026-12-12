@@ -206,6 +206,8 @@ import { DeriveRulesService } from './settings/derive-rules.service';
 import { ReadyNotifyController } from './settings/ready-notify.controller';
 import { ReadyNotifyService } from './settings/ready-notify.service';
 import { MailPolicyController } from './settings/mail-policy.controller';
+import { MfaAdminsController } from './settings/mfa-admins.controller';
+import { MfaAdminsService } from './settings/mfa-admins.service';
 import { MailPolicyService } from './settings/mail-policy.service';
 import { PartialCreditController } from './settings/partial-credit.controller';
 import { PartialCreditService } from './settings/partial-credit.service';
@@ -409,6 +411,7 @@ StartChecklistController,
 LinkTriggersController, 
 GuestAccessController,
       CapacityController,
+      MfaAdminsController, // S-1: two-factor required for System Admin accounts
       PartialCreditController, // 0.15.269 progress standards
       EmailInController, // email-in (own line)
       SigninBlockController, // sign-in block (own line)
@@ -500,6 +503,7 @@ StartChecklistService,
 LinkTriggersService, 
 GuestAccessService,
       CapacityService, HealthChecks,
+      MfaAdminsService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)

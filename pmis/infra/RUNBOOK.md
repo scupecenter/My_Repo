@@ -366,3 +366,18 @@ may have leaked. **Never print the key, paste it into a ticket or put it in a lo
 A restore of the database from a backup made before the key existed has an empty `sham_context_keys`: run `install-ubuntu.sh` again (it loads the key from
 `sham.env`), or `app_ctx_key_install` by hand as in step 1 with the key from `sham.env`.
 
+## 10. Locked out of a System Admin account (two-factor)
+
+Run on the server as root. The workspace never shows a code to anyone but the person running the command.
+
+```bash
+# the admin lost the authenticator: reset, they enrol again with a new one-time code
+sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com
+# two-factor for System Admins is on and this admin never had two-factor (no other admin can issue a code): require it and print a code
+sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com --require
+# last resort: switch two-factor off for the account (it signs in with the password; turn the policy off in Settings, Security first if it blocks)
+sudo bash pmis/tools/install/reset-two-factor.sh admin@example.com --disable
+```
+
+The local sign-in with its own two-factor stays available whatever happens with SSO. Each command writes an audit row.
+

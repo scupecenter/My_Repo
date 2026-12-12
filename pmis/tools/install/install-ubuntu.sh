@@ -571,7 +571,14 @@ psql_su --single-transaction -d "$DB_NAME" -f - < "$SHAM_DIR/db/sql/app_grants.s
 echo "   Application role rights refreshed (db/sql/app_grants.sql)."
 
 
+# 3011 (S-1 of the security review): two-factor required for System Admin accounts. The database ships the switch OFF and a
+# fresh or unattended install never turns it on and never enrols the first administrator automatically (owner decision 29 Nov,
+# decZ88: off by default on a fresh install, with the admin banner and the recovery paths). An administrator turns it on later:
+# Settings, Security, Two-factor for administrators. A re-run or an update never flips a policy an administrator changed.
+
 # Session context key (migration 0069, ADR 0003 section 6): 32 random bytes. The API signs every transaction's context with it (PMIS_CONTEXT_KEY in sham.env);
+
+# the database keeps the same key in pmis_context_keys (readable only by pmis_definer) and verifies. Created once; an update keeps it, and loads it again
 # the database keeps the same key in pmis_context_keys (readable only by sham_definer) and verifies. Created once; an update keeps it, and loads it again
 
 # (the call is idempotent, so a database restored from a backup gets it back). Never printed, never logged: it travels by stdin only.
@@ -826,6 +833,7 @@ if (( NEED_ADMIN )); then
     | psql_su -d "$DB_NAME" >/dev/null
   unset ADMIN_PASSWORD ADMIN_HASH
   echo "Created. Sign in with $ADMIN_EMAIL${ADMIN_EMP:+ or $ADMIN_EMP} and the password you typed."
+  # S-1 (decZ88): a fresh install never turns administrator two-factor on and never enrols this account automatically.
   echo "Two-factor (TOTP) is off for this account. Nobody turns it on or off for themselves: create a second System Admin, who can turn it on for you in Users & Roles."
   echo "If an admin loses the authenticator and no other admin exists, reset it on the server: sudo bash $SHAM_DIR/tools/install/reset-two-factor.sh <email> (add --disable to turn it off). A reset prints a one-time enrolment code for the user."
 fi
