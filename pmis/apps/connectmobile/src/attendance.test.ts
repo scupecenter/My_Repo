@@ -24,7 +24,7 @@ const NEAR: GpsReading = { latitude: 0.0001, longitude: 0, accuracyM: 10, captur
 const FAR: GpsReading = { latitude: 0.01, longitude: 0, accuracyM: 10, capturedAt: '2026-12-12T08:00:00Z' };
 const SERVER: ServerAttendanceConfig = {
   enabled: true, radius_m: 50, site_radius: {}, beyond_radius: 'mark_off_site',
-  off_site_approval: true, accuracy_floor_m: 100,
+  off_site_clock_enabled: true, off_site_approval: true, accuracy_floor_m: 100,
 };
 const ON = resolveConnectMobileSettings({ enabled: true, attendance: { enabled: true } });
 const OFFSITE = resolveConnectMobileSettings({ enabled: true, attendance: { enabled: true, offSiteClockEnabled: true } });
@@ -75,6 +75,18 @@ test('off-site / elsewhere: reason required, then allowed pending approval; serv
   assert.equal(elsewhere.allowed, true);
   assert.equal(elsewhere.onSite, false);
   assert.equal(elsewhere.distanceM, null);
+  assert.equal(elsewhere.requiresReason, true);
+  assert.equal(elsewhere.approvalPending, true);
+  const elsewhereNoReason = evaluatePunch(OFFSITE, SERVER, 'clock_in', null, FAR);
+  assert.equal(elsewhereNoReason.allowed, false);
+  assert.equal(elsewhereNoReason.refusal, 'reason_required');
+  const elsewhereServerOff = evaluatePunch(OFFSITE, { ...SERVER, off_site_clock_enabled: false }, 'clock_in', null, FAR, 'Working from the depot');
+  assert.equal(elsewhereServerOff.allowed, false);
+  assert.equal(elsewhereServerOff.refusal, 'off_site_disabled');
+  const elsewhereAction = buildPunchAction({ kind: 'clock_in', site: null, reading: FAR, reason: 'Working from the depot', evaluation: elsewhere }, 'act-elsewhere');
+  const elsewhereBody = (elsewhereAction.payload as { body: Record<string, unknown> }).body;
+  assert.equal('site_id' in elsewhereBody, false);
+  assert.equal(elsewhereBody.reason, 'Working from the depot');
   const serverRefuse = evaluatePunch(OFFSITE, { ...SERVER, beyond_radius: 'refuse' }, 'clock_in', SITE, FAR, 'Client office visit');
   assert.equal(serverRefuse.allowed, false);
   assert.equal(serverRefuse.refusal, 'outside_radius');

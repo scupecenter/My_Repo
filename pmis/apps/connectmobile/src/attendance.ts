@@ -77,6 +77,8 @@ export interface ServerAttendanceConfig {
   radius_m: number;
   site_radius: Record<string, number>;
   beyond_radius: 'refuse' | 'mark_off_site';
+  /** Clock-in from another place (no site_id): server switch, default false. A reason is always required and the punch always waits for an admin decision. */
+  off_site_clock_enabled?: boolean;
   off_site_approval: boolean;
   accuracy_floor_m: number;
 }
@@ -164,12 +166,13 @@ export function evaluatePunch(
 
   // Off-site / elsewhere clock-in.
   if (!a.offSiteClockEnabled) return refuse(site ? 'outside_radius' : 'off_site_disabled');
-  if (server && server.beyond_radius === 'refuse') return refuse('outside_radius');
-  const requiresReason = a.offSiteReasonRequired;
+  if (!site && server && !server.off_site_clock_enabled) return refuse('off_site_disabled');
+  if (site && server && server.beyond_radius === 'refuse') return refuse('outside_radius');
+  const requiresReason = !site || a.offSiteReasonRequired;
   if (requiresReason && (!reason || reason.trim().length < 3)) {
     return refuse('reason_required', { requiresReason });
   }
-  const approvalPending = a.offSiteApprovalRequired && (server ? server.off_site_approval : true);
+  const approvalPending = !site || (a.offSiteApprovalRequired && (server ? server.off_site_approval : true));
   return { allowed: true, ...base, requiresReason, approvalPending };
 }
 
