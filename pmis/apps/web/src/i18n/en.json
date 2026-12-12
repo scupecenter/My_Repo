@@ -2233,7 +2233,20 @@
     "audit_note": "Fixed. Never purged.",
     "minimum": "Minimum {{min}} days",
     "warning": "Reducing a value needs step-up and raises a mandatory alert to the System Admins.",
-    "saved_reduced": "Saved. The mandatory alert was raised."
+    "saved_reduced": "Saved. The mandatory alert was raised.",
+    "legal_hold": "Legal hold",
+    "legal_hold_active": "Active for: {{matter}}. The purge deletes nothing in scope.",
+    "legal_hold_off": "Off. The purge follows the retention days above.",
+    "legal_hold_matter": "Matter",
+    "legal_hold_scope": "Scope",
+    "legal_hold_scope_audit_log": "Audit log",
+    "legal_hold_scope_security_log": "Security log",
+    "legal_hold_scope_system_log": "System log",
+    "legal_hold_until": "Hold until (empty = no expiry)",
+    "legal_hold_notify": "Notify System Admins on release",
+    "legal_hold_enable": "Enable legal hold",
+    "legal_hold_save": "Save legal hold",
+    "legal_hold_release": "Release legal hold"
   },
   "sv": {
     "title": "Staff field visibility",
@@ -2247,6 +2260,8 @@
     "employee_id": "Employee ID"
   },
   "seclog": {
+    "export_archive_hint": "Download the archived prefix of the Audit Log as CSV.",
+    "export_archive": "Archive (CSV)",
     "subtitle": "Sign-in and security events. Unknown identifiers are shown masked, never as typed.",
     "log_audit": "Audit Log",
     "log_security": "Security log",
@@ -5594,6 +5609,8 @@
     "done_reject": "Request rejected."
   },
   "logs": {
+    "export_archive_hint": "Download the archived part of the audit log (System Admin only).",
+    "export_archive": "Export archive",
     "empty": "Nothing to show.",
     "load_more": "Load more",
     "views": "Saved views",

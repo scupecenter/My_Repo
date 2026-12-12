@@ -5088,6 +5088,63 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/audit-log/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The archived prefix of the Audit Log (migration 1844)
+         * @description The rows the retention purge moved out of the Audit Log, newest first. System Admin only; every read is itself audited. Filter by `from`, `to`, `action`, `q` (entity id, request id or module) and a cursor.
+         */
+        get: operations["listAuditArchive"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit-log/archive/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the archived prefix of the Audit Log as CSV (migration 1845)
+         * @description System Admin only (403 `action_forbidden` otherwise). Above the row cap the export is refused with the exact count (`too_many_rows`), never cut. Start, refusal, completion and every download ride the Audit Log. Filter by `from`, `to`, `action`, `q`.
+         */
+        post: operations["exportAuditArchive"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit-log/archive/exports/{id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download an archive export (the requester's own, before it expires) */
+        get: operations["downloadAuditArchiveExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/audit-log/field-changes": {
         parameters: {
             query?: never;
@@ -8206,16 +8263,40 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * Retention of the System Log and the security log
-         * @description The Audit Log is kept 10 years, is never purged and is **not settable** (`audit_log_years` is read-only).
+         * Retention of the System Log, the security log and the Audit Log
+         * @description The Audit Log keeps `audit_log_days` (default and floor 365); the nightly purge archives the expired prefix into `audit_log_archive` before deleting it (migration 1844).
          */
         get: operations["getLogRetention"];
         /**
          * Set the retention days of the System Log and the security log
-         * @description Closed schema: `audit_log_years` or any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
+         * @description Closed schema: any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
          *     **Reducing** any value needs step-up and emits the mandatory alert `retention_reduced` to the System Admins (in-app and email); raising a value needs no step-up. Every change is audited with before and after values and the reason. The purge job applies the new value on its next run.
          */
         put: operations["setLogRetention"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/log-legal-hold": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Legal hold on log purge (off by default)
+         * @description Migration 1844. While the hold is active the purge deletes nothing in scope, whatever the retention days say.
+         */
+        get: operations["getLogLegalHold"];
+        /**
+         * Set or release the legal hold (reason, If-Match, audited; release needs step-up)
+         * @description Migration 1844. Enabling needs a matter and a non-empty scope (audit_log, security_log and/or system_log); hold_until is a future time or null for no expiry. Releasing, narrowing the scope or bringing hold_until earlier needs step-up; a release raises the System Admin alert when notify_on_release was on.
+         */
+        put: operations["setLogLegalHold"];
         post?: never;
         delete?: never;
         options?: never;
@@ -32992,16 +33073,79 @@ export interface components {
             columns?: components["schemas"]["NotificationPolicyColumn"][];
             matrix: components["schemas"]["NotificationPolicyRow"][];
         };
+        AuditArchiveEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            actor?: components["schemas"]["UserRef"] | null;
+            on_behalf_of?: components["schemas"]["UserRef"] | null;
+            action: string;
+            entity_type: string;
+            entity_id?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            region_id?: number | null;
+            module_key?: string | null;
+            before?: Record<string, never> | null;
+            after?: Record<string, never> | null;
+            reason?: string | null;
+            is_admin_override: boolean;
+            ip?: string | null;
+            user_agent?: string | null;
+            request_id?: string | null;
+            /** Format: uuid */
+            session_id?: string | null;
+            auth_method?: string | null;
+            mfa?: boolean | null;
+            stepup_verified?: boolean | null;
+            via?: string | null;
+            /** Format: uuid */
+            batch_id?: string | null;
+            /** Format: uuid */
+            batch_row?: string | null;
+            device?: Record<string, never> | null;
+            job_name?: string | null;
+            /**
+             * Format: date-time
+             * @description When the retention purge archived the row.
+             */
+            archived_at: string;
+        };
+        LogLegalHold: {
+            /** @default false */
+            enabled: boolean;
+            scope: ("audit_log" | "security_log" | "system_log")[];
+            matter: string;
+            /** Format: date-time */
+            hold_until: string | null;
+            /** @default true */
+            notify_on_release: boolean;
+            active: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        LogLegalHoldInput: {
+            enabled: boolean;
+            scope?: ("audit_log" | "security_log" | "system_log")[];
+            matter?: string;
+            /** Format: date-time */
+            hold_until?: string | null;
+            notify_on_release?: boolean;
+            reason: components["schemas"]["Reason"];
+        };
         LogRetention: {
             /** @default 365 */
             system_log_days: number;
             /** @default 730 */
             security_log_days: number;
             /**
-             * @description Fixed at 10 years; the Audit Log is never purged and this is not settable.
-             * @constant
+             * @description Migration 1844: the expired prefix is archived before the purge.
+             * @default 365
              */
-            readonly audit_log_years: 10;
+            audit_log_days: number;
             version: number;
             /** Format: date-time */
             updated_at?: string;
@@ -33011,6 +33155,7 @@ export interface components {
             reason: components["schemas"]["Reason"];
             system_log_days: number;
             security_log_days: number;
+            audit_log_days: number;
         };
         /** @enum {string} */
         SecurityEvent: "sign_in_started" | "sign_in_succeeded" | "callback_account_mismatch" | "sign_in_failed" | "sign_in_locked" | "sign_in_rate_limited" | "signed_out" | "session_expired" | "session_ended" | "session_revoked_by_admin" | "mfa_exemption_granted" | "mfa_exemption_revoked" | "step_up_passed" | "step_up_failed" | "break_glass_used" | "two_factor_passed" | "two_factor_failed" | "recovery_code_used" | "two_factor_enrolled" | "password_changed" | "password_reset" | "project_data_reset";
@@ -44858,6 +45003,102 @@ export interface operations {
             410: components["responses"]["Gone"];
         };
     };
+    listAuditArchive: {
+        parameters: {
+            query?: {
+                from?: string;
+                to?: string;
+                action?: string;
+                q?: string;
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+                limit?: components["parameters"]["Limit"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of archived rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["AuditArchiveEntry"][];
+                        page: components["schemas"]["PageInfo"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    exportAuditArchive: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    from?: string;
+                    /** Format: date-time */
+                    to?: string;
+                    action?: string;
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The export job. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadAuditArchiveExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": unknown;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
+        };
+    };
     listFieldChanges: {
         parameters: {
             query?: {
@@ -50527,6 +50768,62 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getLogLegalHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The legal hold settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogLegalHold"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setLogLegalHold: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogLegalHoldInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogLegalHold"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getLogRetention: {
