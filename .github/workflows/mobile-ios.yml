@@ -1,0 +1,88 @@
+# Connect Mobile iOS build (unsigned).
+# Builds the Capacitor iOS app from pmis/apps/web on a macOS runner and
+# uploads the unsigned .app packaged as an unsigned IPA artifact, listed
+# for the in-system App Marketplace card (mobile:connect-mobile-ios).
+# A signed, installable IPA and App Store submission require an Apple
+# Developer account, distribution certificate and provisioning profile;
+# none of those secrets live in this repository. Until they are provided
+# as CI secrets, this artifact proves the iOS build only and does not
+# install on a stock iPhone.
+# Secrets: none.
+name: Connect Mobile iOS
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [build/siteconnect-foundation]
+    paths:
+      - '.github/workflows/mobile-ios.yml'
+      - 'pmis/apps/web/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ios:
+    name: Connect Mobile iOS unsigned build
+    runs-on: macos-15
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: pmis/apps/web/package-lock.json
+
+      - name: Install web dependencies
+        working-directory: pmis/apps/web
+        run: npm ci
+
+      - name: Build web assets and sync Capacitor iOS
+        working-directory: pmis/apps/web
+        run: |
+          npm run build
+          npx cap sync ios
+
+      - name: Install CocoaPods dependencies
+        working-directory: pmis/apps/web/ios/App
+        run: pod install
+
+      - name: Build iOS app unsigned
+        working-directory: pmis/apps/web/ios/App
+        run: |
+          xcodebuild \
+            -workspace App.xcworkspace \
+            -scheme App \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            build
+
+      - name: Package unsigned IPA
+        run: |
+          APP_PATH="$(find "$RUNNER_TEMP/DerivedData/Build/Products" -maxdepth 2 -name '*.app' -type d | head -n 1)"
+          echo "app: $APP_PATH"
+          test -n "$APP_PATH"
+          mkdir -p "$RUNNER_TEMP/Payload"
+          cp -R "$APP_PATH" "$RUNNER_TEMP/Payload/"
+          cd "$RUNNER_TEMP"
+          zip -qry connect-mobile-ios-unsigned.ipa Payload
+          ls -l connect-mobile-ios-unsigned.ipa
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: connect-mobile-ios-unsigned
+          path: ${{ runner.temp }}/connect-mobile-ios-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 30
