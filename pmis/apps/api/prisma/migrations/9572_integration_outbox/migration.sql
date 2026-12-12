@@ -115,12 +115,14 @@ END $$;
 
 CREATE OR REPLACE FUNCTION public.integration_outbox_done(p_ids bigint[]) RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n int;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_fanout' THEN
     RAISE EXCEPTION 'permission denied: integration_outbox_done runs only as the signed integration_fanout job' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  RETURN (WITH u AS (UPDATE public.integration_outbox SET processed_at = now() WHERE id = ANY (p_ids) AND processed_at IS NULL RETURNING 1)
-    SELECT count(*)::int FROM u);
+  WITH u AS (UPDATE public.integration_outbox SET processed_at = now() WHERE id = ANY (p_ids) AND processed_at IS NULL RETURNING 1)
+  SELECT count(*)::int INTO n FROM u;
+  RETURN n;
 END $$;
 
 -- The delta feed (item 13) and the tombstone feed (item 14): rows after a cursor, oldest first, capped.
@@ -147,14 +149,16 @@ END $$;
 -- Retention: purge processed rows older than the setting (the scheduler of 9576 calls this).
 CREATE OR REPLACE FUNCTION public.integration_outbox_purge() RETURNS integer
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE n int;
 BEGIN
   IF public.app_ctx_get('job_name') IS DISTINCT FROM 'integration_tick' THEN
     RAISE EXCEPTION 'permission denied: integration_outbox_purge runs only as the signed integration_tick job' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  RETURN (WITH d AS (DELETE FROM public.integration_outbox
+  WITH d AS (DELETE FROM public.integration_outbox
     WHERE processed_at IS NOT NULL AND processed_at < now() - make_interval(days => coalesce(((SELECT value FROM public.settings WHERE key = 'integrations.global') -> 'outbox' ->> 'retention_days')::int, 30))
     RETURNING 1)
-  SELECT count(*)::int FROM d);
+  SELECT count(*)::int INTO n FROM d;
+  RETURN n;
 END $$;
 
 DO $$
