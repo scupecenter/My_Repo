@@ -1715,7 +1715,7 @@ model TemplatePart {
 model Comment {
   id                String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   task_id           String?          @db.Uuid
-  region_id         Int // from the task (composite FK) or the register row
+  region_id         Int? // from the task (composite FK) or the register row; null = global register record (ISO-DEEP-F-NEG-08)
   entity_type       String? // for register records
   entity_id         String?          @db.Uuid
   author_id         String           @db.Uuid
