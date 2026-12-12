@@ -1,12 +1,10 @@
-import { useQuery } from '@tanstack/react-query';
 import { RequiredMark } from './RequiredMark';
 import { Plus, Trash2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { api } from '@/api/client';
-import { usePicker } from '@/api/sites';
-import type { Page, RecordRefs, RegisterField, RegisterFieldColumn, SiteListItem } from '@/api/types';
+import type { RecordRefs, RegisterField, RegisterFieldColumn } from '@/api/types';
 import { DateInput } from '@/components/DateInput';
+import { EntitySearch, usePeopleSearch, useSiteSearch } from './EntityPicker';
 
 /**
  * Contract 0.12.5 (work package P5): the inputs of the new register field types. Values are ids, as the API stores them; `refs` (RegisterRecord.refs)
@@ -33,29 +31,13 @@ function Chips({ items, onRemove, testid, disabled }: { items: { id: string; tex
 
 /** Several people (attendees): search by name or employee ID, add as a chip. */
 export function MultiUserInput({ id, value, onChange, ctx, disabled }: { id: string; value: unknown; onChange: (v: string[]) => void; ctx?: FieldCtx; disabled?: boolean }) {
-  const { t } = useTranslation();
-  const [q, setQ] = useState('');
   const [names, setNames] = useState<Record<string, string>>({});
-  const res = usePicker(q);
   const ids = Array.isArray(value) ? (value as string[]) : [];
   const text = (u: string) => names[u] ?? ctx?.refs?.users?.[u]?.display_name ?? u;
   return (
     <div className="space-y-1">
       <Chips testid={id} disabled={disabled} items={ids.map((u) => ({ id: u, text: text(u) }))} onRemove={(u) => onChange(ids.filter((x) => x !== u))} />
-      {!disabled && (
-        <div className="relative">
-          <input id={id} data-testid={id} className="input" placeholder={t('picker.search')} value={q} onChange={(e) => setQ(e.target.value)} />
-          {q.trim().length >= 2 && (
-            <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
-              {(res.data ?? []).filter((u) => !ids.includes(u.id)).map((u) => (
-                <li key={u.id}><button type="button" data-testid={`${id}-opt-${u.employee_id ?? u.id}`} className="w-full p-2 text-start hover:bg-hover"
-                  onClick={() => { setNames((n) => ({ ...n, [u.id]: u.display_name })); onChange([...ids, u.id]); setQ(''); }}>{u.display_name} <span className="mono text-xs text-mute">{u.employee_id}</span></button></li>
-              ))}
-              {res.isSuccess && !res.data.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
-            </ul>
-          )}
-        </div>
-      )}
+      {!disabled && <EntitySearch id={id} useSearch={usePeopleSearch} exclude={ids} onPick={(h) => { setNames((n) => ({ ...n, [h.id]: h.label })); onChange([...ids, h.id]); }} />}
     </div>
   );
 }
@@ -63,28 +45,13 @@ export function MultiUserInput({ id, value, onChange, ctx, disabled }: { id: str
 /** Several sites (a meeting's linked sites): none = a project-wide record. */
 export function MultiSiteInput({ id, value, onChange, ctx, disabled }: { id: string; value: unknown; onChange: (v: string[]) => void; ctx?: FieldCtx; disabled?: boolean }) {
   const { t } = useTranslation();
-  const [q, setQ] = useState('');
   const [codes, setCodes] = useState<Record<string, string>>({});
-  const res = useQuery({ queryKey: ['site-search', q], enabled: q.trim().length >= 2, queryFn: () => api.get<Page<SiteListItem>>('/sites', { query: { q: q.trim(), limit: 8 } }) });
   const ids = Array.isArray(value) ? (value as string[]) : [];
   return (
     <div className="space-y-1">
       <Chips testid={id} disabled={disabled} items={ids.map((s) => ({ id: s, text: codes[s] ?? ctx?.refs?.sites?.[s] ?? s }))} onRemove={(s) => onChange(ids.filter((x) => x !== s))} />
       {!ids.length && <p className="text-xs text-mute" data-testid={`${id}-project`}>{t('fieldTypes.project_wide')}</p>}
-      {!disabled && (
-        <div className="relative">
-          <input id={id} data-testid={id} className="input" placeholder={t('registers.site_search')} value={q} onChange={(e) => setQ(e.target.value)} />
-          {q.trim().length >= 2 && (
-            <ul className="card absolute inset-x-0 z-10 mt-1 max-h-48 overflow-y-auto text-sm">
-              {(res.data?.items ?? []).filter((s) => !ids.includes(s.id)).map((s) => (
-                <li key={s.id}><button type="button" data-testid={`${id}-opt-${s.site_code}`} className="w-full p-2 text-start hover:bg-hover"
-                  onClick={() => { setCodes((c) => ({ ...c, [s.id]: s.site_code })); onChange([...ids, s.id]); setQ(''); }}><b className="mono">{s.site_code}</b> {s.name}</button></li>
-              ))}
-              {res.isSuccess && !res.data.items.length && <li className="p-2 text-mute">{t('picker.none')}</li>}
-            </ul>
-          )}
-        </div>
-      )}
+      {!disabled && <EntitySearch id={id} useSearch={useSiteSearch} exclude={ids} placeholder={t('registers.site_search')} onPick={(h) => { setCodes((c) => ({ ...c, [h.id]: h.key ?? h.id })); onChange([...ids, h.id]); }} />}
     </div>
   );
 }
@@ -107,23 +74,12 @@ export function FileFieldInput({ id, value, onChange, ctx, disabled }: { id: str
 /** One person of a child-list row: a small search that stores the id. */
 export function CellUser({ id, value, onChange, ctx }: { id: string; value: unknown; onChange: (v: string | null) => void; ctx?: FieldCtx }) {
   const { t } = useTranslation();
-  const [q, setQ] = useState('');
   const [name, setName] = useState<string | null>(null);
-  const res = usePicker(q);
   if (typeof value === 'string' && value) {
     return <span className="chip bg-openBg text-openInk" data-testid={`${id}-chosen`}>{name ?? ctx?.refs?.users?.[value]?.display_name ?? value}
       <button type="button" className="ms-1" aria-label={t('common.clear')} onClick={() => onChange(null)}><X size={12} /></button></span>;
   }
-  return (
-    <div className="relative">
-      <input data-testid={id} aria-label={t('fieldTypes.person')} className="input" placeholder={t('picker.search')} value={q} onChange={(e) => setQ(e.target.value)} />
-      {q.trim().length >= 2 && (
-        <ul className="card absolute inset-x-0 z-10 mt-1 max-h-40 overflow-y-auto text-sm">
-          {(res.data ?? []).map((u) => <li key={u.id}><button type="button" data-testid={`${id}-opt-${u.employee_id ?? u.id}`} className="w-full p-2 text-start hover:bg-hover" onClick={() => { setName(u.display_name); onChange(u.id); setQ(''); }}>{u.display_name}</button></li>)}
-        </ul>
-      )}
-    </div>
-  );
+  return <EntitySearch id={id} ariaLabel={t('fieldTypes.person')} useSearch={usePeopleSearch} maxHeight="max-h-40" onPick={(h) => { setName(h.label); onChange(h.id); }} />;
 }
 
 function Cell({ col, value, onChange, id, ctx, lang }: { col: RegisterFieldColumn; value: unknown; onChange: (v: unknown) => void; id: string; ctx?: FieldCtx; lang: string }) {
