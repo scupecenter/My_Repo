@@ -915,6 +915,10 @@
   "sites": {
     "title": "Site Master",
     "subtitle": "Every site with its position on the milestone pipeline. Pick a stream to see each site's status in that stream only.",
+    "dismantle_cw": "CW Dismantle",
+    "dismantle_te": "TE Dismantle",
+    "dismantle_reg": "Register",
+    "dismantle_open": "Open Dismantle",
     "search": "Search code or name",
     "all_regions": "All regions",
     "all_scenarios": "All scenarios",
@@ -2734,6 +2738,10 @@
     "TE": "Installation (TE)",
     "CLOSURE": "Handover & Closure",
     "DISMANTLE": "Dismantle"
+  },
+  "dismantlePart": {
+    "open": "Open",
+    "closed": "Closed"
   },
   "streamState": {
     "not_started": "Not started",

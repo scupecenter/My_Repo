@@ -915,6 +915,10 @@
   "sites": {
     "title": "ماستر المواقع",
     "subtitle": "كل موقع مع موضعه على مسار المراحل. اختر جزئية لترى حالة كل موقع في تلك الجزئية فقط.",
+    "dismantle_cw": "فك الأعمال المدنية",
+    "dismantle_te": "فك التركيبات",
+    "dismantle_reg": "السجل",
+    "dismantle_open": "فتح الفك",
     "search": "ابحث بالرمز أو الاسم",
     "all_regions": "كل المناطق",
     "all_scenarios": "كل السيناريوهات",
@@ -2738,6 +2742,10 @@
     "TE": "التركيبات",
     "CLOSURE": "التسليم والإغلاق",
     "DISMANTLE": "الفك"
+  },
+  "dismantlePart": {
+    "open": "مفتوح",
+    "closed": "مغلق"
   },
   "streamState": {
     "not_started": "لم يبدأ",

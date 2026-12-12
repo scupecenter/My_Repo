@@ -46,7 +46,9 @@ import { useFixedListCodes } from '@/api/lists';
 const ROWS = { comfortable: 52, normal: 45, compact: 38 } as const;
 const DEFS_ALL: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'scenario', w: 120, min: 80 }, { id: 'status', w: 130, min: 90 }, { id: 'pipeline', w: 170, min: 120 }, { id: 'late', w: 80, min: 60 }, { id: 'locks', w: 100, min: 70 }, { id: 'gaps', w: 100, min: 70 }];
 const DEFS_STREAM: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'stream_status', w: 130, min: 90 }, { id: 'stage', w: 150, min: 90 }, { id: 'progress', w: 90, min: 60 }, { id: 'late', w: 80, min: 60 }, { id: 'milestone', w: 120, min: 90 }];
-const LABEL: Record<string, string> = { rowno: 'tstd.rowno', code: 'sites.code', name: 'sites.name', region: 'sites.region', scenario: 'sites.scenario', status: 'sites.status', pipeline: 'sites.pipeline', late: 'sites.late', stream_status: 'sites.stream_status', stage: 'sites.current_stage', progress: 'sites.progress', milestone: 'sites.milestone', locks: 'sites.locks', gaps: 'sites.gaps' };
+// Q41: the Dismantle sub-section is outside the stage mapping, so the stage columns do not apply; its columns are the register's parts.
+const DEFS_DISMANTLE: ColDef[] = [ROWNO_COL, { id: 'code', w: 100, min: 70, pinned: true }, { id: 'name', w: 220, min: 100, max: 340, pinned: true }, { id: 'region', w: 120, min: 80, max: 240 }, { id: 'stream_status', w: 130, min: 90 }, { id: 'dismantle_cw', w: 150, min: 100 }, { id: 'dismantle_te', w: 150, min: 100 }, { id: 'dismantle_reg', w: 120, min: 90 }];
+const LABEL: Record<string, string> = { rowno: 'tstd.rowno', code: 'sites.code', name: 'sites.name', region: 'sites.region', scenario: 'sites.scenario', status: 'sites.status', pipeline: 'sites.pipeline', late: 'sites.late', stream_status: 'sites.stream_status', stage: 'sites.current_stage', progress: 'sites.progress', milestone: 'sites.milestone', locks: 'sites.locks', gaps: 'sites.gaps', dismantle_cw: 'sites.dismantle_cw', dismantle_te: 'sites.dismantle_te', dismantle_reg: 'sites.dismantle_reg' };
 const F_KEYS = ['q', 'region_id', 'scenario', 'overall_status', 'stage_code'] as const;
 // P10: what a saved view of the Site Register keeps (the filters of the URL, the quick filter included).
 const VIEW_EMPTY = { q: '', region_id: '', scenario: '', overall_status: '', stage_code: '', bucket: '' };
@@ -194,8 +196,12 @@ export function Sites() {
   const navSection = section && section !== SITE_MASTER_MASTER ? SITE_MASTER_NAV.find((m) => m.key === section) : undefined;
   const sectionName = navSection ? (i18n.language === 'ar' ? navSection.ar : navSection.en) : '';
   const subMenu = view ? (viewRef ? viewName(i18n.language, viewRef) : view) : streamRef ? streamName(t, i18n.language, streamRef) : sectionName;
-  const real = !!stream && isRealStream(stream, streamsQ.data); // Dismantle has no API stream yet: nothing is fetched for it
-  const dismantle = stream === DISMANTLE_CODE && !real;
+  const real = !!stream && isRealStream(stream, streamsQ.data); // an API without the Dismantle stream: nothing is fetched for it
+  // redirect to the register only once the streams answer says the API has no DISMANTLE stream; while it loads, wait (else the
+  // real sub-section would flash away to the register on every open)
+  const dismantle = stream === DISMANTLE_CODE && streamsQ.isSuccess && !real;
+  // Q41: the real Dismantle sub-section (the API carries the stream) keeps its own columns: the register's parts, not stages.
+  const dismantleStream = real && stream === DISMANTLE_CODE;
 
   // "Export current view" sends exactly the query of the list: its filters, the F3 filter tree, the pasted Site IDs, the bucket and the stream (contract 0.15.34)
   const viewFilters = Object.fromEntries(Object.entries({ ...f, ...extra, ...(bucket ? { bucket } : {}), ...(coordinates ? { coordinates } : {}), ...(real ? { stream } : {}), ...(view ? { view } : {}) }).filter(([, x]) => x));
@@ -219,7 +225,7 @@ export function Sites() {
   const defsMenu: ColDef[] = [ROWNO_COL, ...mCols.map((c) => (c.ord === 2 ? { id: 'c2', w: 110, min: 70, pinned: true } : c.ord === 4 ? { id: 'c4', w: 220, min: 100, max: 340, pinned: true } : { id: `c${c.ord}`, w: 150, min: 70, max: 400 }))];
   const mCol = (id: string) => mCols.find((c) => `c${c.ord}` === id);
   // per user and per screen (W8 item 4: the Display options too); the wide table of a menu keeps its own
-  const tbl = useTablePrefs(menuList ? `sites-menu-${menuKey}` : asWide ? `sites-wide-${menuKey}` : real ? 'sites-stream' : 'sites', menuList ? defsMenu : real ? DEFS_STREAM : DEFS_ALL);
+  const tbl = useTablePrefs(menuList ? `sites-menu-${menuKey}` : asWide ? `sites-wide-${menuKey}` : dismantleStream ? 'sites-dismantle' : real ? 'sites-stream' : 'sites', menuList ? defsMenu : dismantleStream ? DEFS_DISMANTLE : real ? DEFS_STREAM : DEFS_ALL);
   const fromRows = menuList || asWide; // the rows come from GET /site-master/{menu}/rows
   const nRows = fromRows ? mRows.length : items.length;
   const ROW = ROWS[tbl.density] + (tbl.display.wrap ? WRAP_EXTRA : 0);
@@ -295,6 +301,9 @@ export function Sites() {
       case 'scenario': return s.delivery_scenario ? t(`scenario.${s.delivery_scenario}`) : null;
       case 'status': return [t(`status.${s.overall_status}`), CHIP_PX];
       case 'stream_status': return [t(`streamState.${st?.state ?? 'na'}`), CHIP_PX];
+      case 'dismantle_cw': return s.dismantle?.parts?.cw ? [t(`dismantlePart.${s.dismantle.parts.cw}`), CHIP_PX] : null;
+      case 'dismantle_te': return s.dismantle?.parts?.te ? [t(`dismantlePart.${s.dismantle.parts.te}`), CHIP_PX] : null;
+      case 'dismantle_reg': return t('sites.dismantle_open');
       case 'stage': return stageName(st?.current_stage);
       case 'progress': return st ? `${st.done_tasks}/${st.total_tasks}` : null;
       case 'milestone': return st?.milestone_date ?? null;
@@ -320,12 +329,15 @@ export function Sites() {
     const st = statusOf(s.streams, stream);
     switch (id) {
       case 'code': return <b className="mono">{s.site_code}</b>;
-      case 'name': return <span className="flex min-w-0 items-baseline gap-2"><Trunc text={s.name} />{s.name_ar && <Tip text={s.name_ar}><span dir="rtl" lang="ar" className="truncate text-xs text-mute" data-testid={`site-name-ar-${s.site_code}`}>{s.name_ar}</span></Tip>}</span>;
+      case 'name': return <span className="flex min-w-0 items-baseline gap-2"><Trunc text={s.name} />{s.name_ar && <Tip text={s.name_ar}><span dir="rtl" lang="ar" className="truncate text-xs text-mute" data-testid={`site-name-ar-${s.site_code}`}>{s.name_ar}</span></Tip>}{s.dismantle && stream !== DISMANTLE_CODE && <Tip text={t(`dismantlePart.${s.dismantle.state}`)}><span className="inline-flex"><StatusChip tone={s.dismantle.state === 'closed' ? 'bg-doneBg text-doneInk' : 'bg-waitBg text-waitInk'} testid={`dismantle-badge-${s.site_code}`} text={t('stream.DISMANTLE')}>{t('stream.DISMANTLE')}</StatusChip></span></Tip>}</span>;
       case 'region': return <Trunc text={rname(s.region_id)} />;
       case 'stream_status': return <StatusChip tone={STREAM_TONE[st?.state ?? 'na']} testid={`stream-state-${s.site_code}`} text={t(`streamState.${st?.state ?? 'na'}`)}>{t(`streamState.${st?.state ?? 'na'}`)}</StatusChip>;
       case 'stage': return <span data-testid={`stream-stage-${s.site_code}`}><Trunc text={stageName(st?.current_stage)} /></span>;
       case 'progress': return <span className="mono" data-testid={`stream-progress-${s.site_code}`}>{st ? `${st.done_tasks}/${st.total_tasks}` : <Empty />}</span>;
       case 'milestone': return <span className="mono" data-testid={`stream-ms-${s.site_code}`}>{st?.milestone_date ?? <Empty />}</span>;
+      case 'dismantle_cw': return s.dismantle?.parts?.cw ? <StatusChip tone={s.dismantle.parts.cw === 'closed' ? 'bg-doneBg text-doneInk' : 'bg-openBg text-openInk'} testid={`dismantle-cw-${s.site_code}`} text={t(`dismantlePart.${s.dismantle.parts.cw}`)}>{t(`dismantlePart.${s.dismantle.parts.cw}`)}</StatusChip> : <Empty />;
+      case 'dismantle_te': return s.dismantle?.parts?.te ? <StatusChip tone={s.dismantle.parts.te === 'closed' ? 'bg-doneBg text-doneInk' : 'bg-openBg text-openInk'} testid={`dismantle-te-${s.site_code}`} text={t(`dismantlePart.${s.dismantle.parts.te}`)}>{t(`dismantlePart.${s.dismantle.parts.te}`)}</StatusChip> : <Empty />;
+      case 'dismantle_reg': return <Link className="text-accentText underline" to={`/sites/${s.id}?stream=${DISMANTLE_CODE}`} data-testid={`dismantle-open-${s.site_code}`}>{t('sites.dismantle_open')}</Link>;
       case 'scenario': return s.delivery_scenario ? <Trunc text={t(`scenario.${s.delivery_scenario}`)} /> : <Empty />;
       case 'status': return <StatusChip tone={TONE[s.overall_status]} text={t(`status.${s.overall_status}`)}>{t(`status.${s.overall_status}`)}</StatusChip>;
       case 'pipeline': return <MiniRail rail={s.rail} />;
