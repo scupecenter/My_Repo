@@ -26147,6 +26147,12 @@ export interface components {
                 outstanding: boolean;
                 /** @description 0.15.1065 (GR-7): the finance controls card. */
                 controls?: boolean;
+                /** @description 0.15.1062: the cost card (baseline, committed, invoiced, forecast per package). */
+                cost?: boolean;
+            };
+            /** @description 0.15.1062: the budget per package code of the BOQ packages list. */
+            cost_budget?: {
+                [key: string]: number;
             };
             settle_warn_days: number;
             aging_days: number[];
@@ -26222,6 +26228,28 @@ export interface components {
             currency: string;
         };
         FinanceHubSummary: {
+            /** @description 0.15.1062 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced. */
+            cost?: {
+                /** @example LYD */
+                currency: string;
+                packages: {
+                    package: string;
+                    /** @description From Settings > Screens > Finance hub; null when none is set. */
+                    budget: number | null;
+                    baseline: number;
+                    committed: number;
+                    invoiced: number;
+                    forecast: number;
+                }[];
+                unassigned_invoiced: number;
+                invoiced_by_region: {
+                    region_id: number | null;
+                    name_en?: string | null;
+                    name_ar?: string | null;
+                    invoiced: number;
+                }[];
+                lines_without_price: number;
+            } | null;
             /** @description Null when the caller cannot view the financial_advances module. */
             advances: {
                 /** @description Latest advances whose state is not settled, closed or cancelled. */

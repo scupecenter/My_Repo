@@ -85,6 +85,7 @@ info:
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
+    - 0.15.1062 (2026-11-29): G-4, cost baseline vs committed vs invoiced vs forecast (migration 1062, mirror `db/sql/1062_finance_cost_view.sql`). Additive: `GET /finance-hub/summary` gains `cost` (derived from the contract_boq and invoices registers, no new table); the `finance_hub` section of ui.features gains the widget `cost` and `cost_budget` (budget per package).
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
     - 0.15.1477 (2026-12-01): consistency alert for register links (migration 1477, mirror `db/sql/1477_link_conflict_alert.sql`). Additive, notifications only. New alert rule kind `link_conflict` {register_key?, field_code?, min_rows 1..100000}: once a week, for every declared register link with at least `min_rows` approved current rows whose linked record in the target register is still open (neither approved nor voided), a notification to the audience of the rule; `AlertRuleInput.kind` and `AlertRule.kind` gain `link_conflict`, `GET /settings/alert-rules` lists the kind and a template. No record is changed. No grant, role or permission change.
 
@@ -36431,6 +36432,8 @@ components:
             templates: { type: boolean }
             outstanding: { type: boolean }
             controls: { type: boolean, description: '0.15.1065 (GR-7): the finance controls card.' }
+            cost: { type: boolean, description: '0.15.1062: the cost card (baseline, committed, invoiced, forecast per package).' }
+        cost_budget: { type: object, additionalProperties: { type: number, minimum: 0, maximum: 1000000000000 }, description: '0.15.1062: the budget per package code of the BOQ packages list.' }
         settle_warn_days: { type: integer, minimum: 1, maximum: 365 }
         aging_days: { type: array, minItems: 2, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 } }
         match_tolerance_pct: { type: number, minimum: 0, maximum: 100, description: '0.15.1065 (GR-7): the tolerance of the 3-way match, in percent.' }
@@ -36529,6 +36532,36 @@ components:
       type: object
       required: [advances, invoices]
       properties:
+        cost:
+          type: [object, 'null']
+          description: '0.15.1062 (G-4). Null when the caller cannot view the contract_boq module. Derived only. baseline = contract quantity x unit price; committed = the lines whose order is linked; invoiced = invoices not Cancelled or Disputed, put on a package through their order (an order on no package or on several goes to unassigned_invoiced); forecast = the largest of baseline, committed and invoiced.'
+          required: [currency, packages, unassigned_invoiced, invoiced_by_region, lines_without_price]
+          properties:
+            currency: { type: string, example: LYD }
+            packages:
+              type: array
+              items:
+                type: object
+                required: [package, budget, baseline, committed, invoiced, forecast]
+                properties:
+                  package: { type: string }
+                  budget: { type: [number, 'null'], description: 'From Settings > Screens > Finance hub; null when none is set.' }
+                  baseline: { type: number }
+                  committed: { type: number }
+                  invoiced: { type: number }
+                  forecast: { type: number }
+            unassigned_invoiced: { type: number }
+            invoiced_by_region:
+              type: array
+              items:
+                type: object
+                required: [region_id, invoiced]
+                properties:
+                  region_id: { type: [integer, 'null'] }
+                  name_en: { type: [string, 'null'] }
+                  name_ar: { type: [string, 'null'] }
+                  invoiced: { type: number }
+            lines_without_price: { type: integer, minimum: 0 }
         advances:
           type: [object, 'null']
           description: Null when the caller cannot view the financial_advances module.

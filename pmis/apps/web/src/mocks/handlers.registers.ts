@@ -507,7 +507,8 @@ export const registerHandlers = [
   http.get(`${B}/data-hub/summary`, () => HttpResponse.json({ batches: { count: 0, items: [] }, template_changes: [], my_downloads: [] })),
   http.get(`${B}/finance-hub/summary`, () => HttpResponse.json({
     advances: { open_count: 3, overdue_count: 1, open_amount: 12500, currency: 'LYD' },
-    invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: { first: 2, second: 1, third: 1 }, overdue_count: 1 },
+    invoices: { open_count: 4, by_state: { Received: 2, UnderReview: 1, Approved: 1, Disputed: 0 }, aging: [{ upto: 30, count: 2 }, { upto: 60, count: 1 }, { upto: null, count: 1 }], overdue_count: 1 },
+    cost: { currency: 'LYD', packages: [{ package: 'Civil', budget: 120000, baseline: 100000, committed: 60000, invoiced: 20000, forecast: 100000 }], unassigned_invoiced: 0, invoiced_by_region: [{ region_id: 1, name_en: 'Tripoli', name_ar: null, invoiced: 20000 }], lines_without_price: 0 },
   })),
   http.get(`${B}/finance-hub/controls`, () => HttpResponse.json({
     tolerance_pct: 5, grace_days: 30, currency: 'LYD',
