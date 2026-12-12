@@ -505,21 +505,7 @@ describe('hybrid mode list', () => {
       'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import', 'GET /companies/:id/onboarding',
       'PUT /companies/:id/onboarding/:item',
       'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed', 'PUT /settings/bi-feed',
-      'GET /settings/data-reset', 'PUT /settings/data-reset/settings', 'POST /settings/data-reset/requests', 'GET /settings/data-reset/plan', 'GET /settings/data-reset/narrow-options',
-      'GET /settings/data-reset/requests/:id', 'POST /settings/data-reset/requests/:id/approve', 'POST /settings/data-reset/requests/:id/cancel', 'POST /settings/data-reset/requests/:id/run', 'POST /settings/data-reset/requests/:id/retry-files',
-      'POST /settings/data-reset/requests/:id/archive', 'GET /settings/data-reset/requests/:id/archive/download', 'GET /library/forms', 'POST /library/forms/:id/preview', 'POST /library/forms/:id/generate',
-      'GET /library/generated/:id/download', 'POST /library/generated/:id/void', 'GET /settings/wiki-pages', 'PUT /settings/wiki-pages', 'GET /wiki',
-      'POST /wiki', 'GET /wiki/stale', 'GET /wiki/:id', 'PUT /wiki/:id', 'POST /wiki/:id/verify',
-      'POST /wiki/:id/hide', 'GET /library/archive', 'GET /library/archive/rows', 'POST /library/archive/zip', 'GET /library/form-templates',
-      'POST /library/form-templates', 'GET /library/form-templates/:id/html', 'POST /library/form-templates/:id/approve', 'POST /library/form-templates/:id/retire', 'GET /settings/library-archive',
-      'PUT /settings/library-archive', 'GET /settings/document-marks', 'PUT /settings/document-marks/:code', 'GET /settings/structure-policy', 'PUT /settings/structure-policy',
-      'GET /structure-proposals', 'POST /structure-proposals', 'POST /structure-proposals/upload', 'GET /structure-proposals/:id', 'GET /structure-proposals/:id/differences',
-      'POST /structure-proposals/:id/decision', 'POST /structure-proposals/:id/revert', 'GET /settings/party-type-map', 'PUT /settings/party-type-map', 'GET /settings/company-document-types',
-      'PUT /settings/company-document-types', 'GET /companies/compliance', 'GET /companies/:id/compliance', 'GET /companies/:id/contacts', 'POST /companies/:id/contacts',
-      'PATCH /companies/:id/contacts/:contact_id', 'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file',
-      'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
-      'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
-      'PUT /settings/bi-feed', 'GET /settings/due-date-escalation', 'PUT /settings/due-date-escalation',
+      'GET /settings/due-date-escalation', 'PUT /settings/due-date-escalation',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
