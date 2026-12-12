@@ -95,6 +95,9 @@ describe('ask_ask', () => {
     const r = await ask(q.vApi, 'open incidents in Al Waha?');
     expect(r.status).toBe(200);
     expect(r.body.thread_id).toBeTruthy();
+    // the bridge call site is guarded: with the AI engine carrier not merged into this
+    // surface the queued question stands and the answer block says written:false
+    expect(r.body.answer).toEqual({ written: false, reason: 'ai_engine_not_merged' });
     const threads = (await q.vApi.call('get', '/connect/ask/threads')).body as { id: string; title: string; message_count: number }[];
     expect(threads.map((t) => t.id)).toContain(r.body.thread_id);
     expect(threads.find((t) => t.id === r.body.thread_id)?.title).toBe('open incidents in Al Waha?');

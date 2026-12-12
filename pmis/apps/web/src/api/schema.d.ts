@@ -37356,6 +37356,14 @@ export interface components {
             thread_id: string;
             /** Format: uuid */
             message_id: string;
+            /** @description Whether the one AI engine wrote a cited answer into the thread through its bridge; written false carries the reason and the question stays queued. */
+            answer: {
+                written: boolean;
+                /** @enum {string} */
+                reason?: "ai_engine_not_merged" | "bridge_unavailable" | "question_too_long_for_bridge" | "no_citations" | "connect_ask_surface_not_merged";
+                /** Format: uuid */
+                id?: string;
+            };
         };
         /** @description 0.15.9881. The shared answer: the Connect thread and the message. */
         AskShareResult: {

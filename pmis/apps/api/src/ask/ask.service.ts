@@ -1,4 +1,5 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Optional } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { Prisma } from '../generated/prisma/client';
 import { z } from 'zod';
 import { StepUpService } from '../auth/step-up.service';
@@ -8,9 +9,12 @@ import { parseIfMatch } from '../common/etag';
 import { ProblemException, problems } from '../common/problem';
 import { parse, uuidSchema } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { callAskBridge, type AskBridgeFn, type AskBridgeResult } from './ask-bridge';
 
 /** 8080 (design docs/spec/connect-ask.md): the Ask assistant surface. Read-only, per-person and private, audited; the
- * answering engine (N-140 phases A-C) lands as its own PRs and calls ask_answer_write. Everything sits behind
+ * answering engine is the one AI engine: after ask_ask queues a question this surface calls its bridge
+ * (POST /ai/ask/connect-thread) guarded, so until that carrier merges the answer is written:false and the
+ * question simply waits. Everything sits behind
  * connect.features.ask (OFF by default). */
 
 const featuresBody = z.object({
@@ -41,7 +45,44 @@ export class AskService {
   constructor(
     private readonly db: DbService,
     private readonly stepUp: StepUpService,
+    @Optional() private readonly moduleRef?: ModuleRef,
   ) {}
+
+  /** The one AI engine's bridge, when that carrier has merged: its service is loaded by name so this
+   * surface compiles and runs unchanged while the engine is absent (guarded written:false). */
+  private async bridgeFn(): Promise<AskBridgeFn | null> {
+    if (!this.moduleRef) return null;
+    const spec = '../ai/ai-ask.service';
+    const mod = (await import(spec).catch(() => null)) as { AiAskService?: unknown } | null;
+    if (!mod?.AiAskService) return null;
+    try {
+      const svc = this.moduleRef.get(mod.AiAskService as never, { strict: false }) as
+        | { answerConnectThread?: AskBridgeFn }
+        | undefined;
+      return svc?.answerConnectThread ? svc.answerConnectThread.bind(svc) : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** Call the bridge inside a savepoint: a bridge failure (including a database
+   * error that would poison the request transaction) never takes the queued
+   * question down with it. */
+  private async answerViaBridge(threadId: string, question: string): Promise<AskBridgeResult> {
+    const run = () => callAskBridge(() => this.bridgeFn(), threadId, question);
+    if (!this.db.inRequestTx) return run();
+    await this.db.tx.$executeRawUnsafe('SAVEPOINT ask_bridge');
+    const answer = await run();
+    if (!answer.written) {
+      try {
+        await this.db.tx.$queryRaw`SELECT 1 AS ok`;
+      } catch {
+        await this.db.tx.$executeRawUnsafe('ROLLBACK TO SAVEPOINT ask_bridge').catch(() => undefined);
+      }
+    }
+    await this.db.tx.$executeRawUnsafe('RELEASE SAVEPOINT ask_bridge').catch(() => undefined);
+    return answer;
+  }
 
   /** The Ask switch, the caps and the module scope, for the top-bar button and the panel (8080; 403-free). */
   async features(): Promise<Record<string, unknown>> {
@@ -77,16 +118,21 @@ export class AskService {
   }
 
   /** Queue a question (8080): a NULL thread opens a new conversation. The door refuses while off, over the daily cap,
-   * or past the asker's View scope with the design's plain sentence. */
+   * or past the asker's View scope with the design's plain sentence. The queued question is then handed to the one
+   * AI engine through its bridge, guarded: the answer block reports written:false (with the reason) until the
+   * engine carrier merges and an answer with citations is written; the question itself never fails on the bridge. */
   async ask(_auth: AuthContext, raw: unknown): Promise<Record<string, unknown>> {
     const b = parse(askBody, raw);
+    let queued: Record<string, unknown>;
     try {
       const rows = await this.db.tx.$queryRaw<{ r: Record<string, unknown> }[]>(
         Prisma.sql`SELECT ask_ask(${b.thread_id ?? null}::uuid, ${b.question}::text) AS r`);
-      return rows[0]!.r;
+      queued = rows[0]!.r;
     } catch (e) {
       throw mapDbError(e) ?? e;
     }
+    const answer = await this.answerViaBridge(String(queued.thread_id ?? ''), b.question);
+    return { ...queued, answer };
   }
 
   /** The caller's own Ask conversations (8080). */
