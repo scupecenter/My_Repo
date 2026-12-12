@@ -566,6 +566,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| pmo_structure_nodes | Deleted with the sites part | The OBS/CBS/RBS/WPS structure trees per site (9921). |
+| pmo_wbs_raci | Deleted with the sites part | The RACI assignments of the WBS nodes (9921). |
+| pmo_control_accounts | Deleted with the sites part | The WBS control accounts per site (9921). |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |

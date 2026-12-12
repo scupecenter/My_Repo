@@ -173,7 +173,7 @@ LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public,
 DECLARE cur jsonb; nxt jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  PERFORM public.calc_require_admin('settings', true);
+  PERFORM public.calc_require_admin('admin.settings', true);
   PERFORM public.calc_require_reason(p_reason);
   IF p_body IS NULL OR jsonb_typeof(p_body) <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body) x WHERE x NOT IN (SELECT jsonb_object_keys('{"enabled": false, "coding": {"separator": ".", "pad": 2, "auto_code": false, "max_depth": 6}, "workflow": {"sequence": [], "phases": [], "gates": [], "milestones": [], "tasks": []}, "require_dictionary": false, "require_owner": false, "require_raci_accountable": false, "require_control_account": false, "notify": {"owner": false, "raci": false, "cam": false}, "structure_kinds": ["obs", "cbs", "rbs", "wps"]}'::jsonb)))
@@ -499,6 +499,37 @@ BEGIN
       EXECUTE replace(def, anchor, E',\n    (74, ''wbs_assignment'', ''tasks'', ''WBS assignment'', ''تكليف في هيكل العمل'', ''wbs_assignment'', ARRAY[''holder''], false, false, false, false)' || anchor);
     END IF;
   END IF;
+END $$;
+
+-- Data reset coverage (0152): the new tables are classified delete/sites in data_reset_plan()
+-- and placed in the delete order of data_reset_core() (children before parents, before the sites).
+-- Both patches are idempotent: a table already classified is left alone.
+DO $$
+DECLARE def text; anchor text := '(''baseline_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''pmo_wbs_raci''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the baseline_entries anchor was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ', (''pmo_wbs_raci'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_control_accounts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_structure_nodes'', ''delete'', ''sites'', ''ARRAY[''''sites'''']'')');
+  END IF;
+END $$;
+DO $$
+DECLARE r record; def text; hit int := 0;
+BEGIN
+  FOR r IN SELECT oid FROM pg_proc WHERE proname = 'data_reset_core' AND pronamespace = 'public'::regnamespace LOOP
+    def := pg_get_functiondef(r.oid);
+    hit := hit + 1;
+    IF position('''pmo_wbs_raci''' IN def) = 0 THEN
+    IF position('''pmo_wbs_dependencies''' IN def) > 0 THEN
+      EXECUTE replace(def, '''pmo_wbs_dependencies''', '''pmo_wbs_raci'', ''pmo_control_accounts'', ''pmo_structure_nodes'', ''pmo_wbs_dependencies''');
+    ELSIF position('''baseline_entries''' IN def) > 0 THEN
+      EXECUTE replace(def, '''baseline_entries''', '''pmo_wbs_raci'', ''pmo_control_accounts'', ''pmo_structure_nodes'', ''baseline_entries''');
+    ELSE
+      RAISE EXCEPTION 'data_reset_core: no delete-order anchor was found';
+    END IF;
+    END IF;
+  END LOOP;
+  IF hit = 0 THEN RAISE EXCEPTION 'data_reset_core: function not found'; END IF;
 END $$;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
