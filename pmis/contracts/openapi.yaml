@@ -24176,6 +24176,52 @@ paths:
         '404': {$ref: '#/components/responses/NotFound'}
         '409': {$ref: '#/components/responses/Conflict'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /lock-lifecycle/settings:
+    get:
+      tags: [locks]
+      summary: "Lock lifecycle settings: auto-lock rules, warn mode, expiry, stale review."
+      responses: { '200': { description: 'Settings and version for If-Match.' } }
+    put:
+      tags: [locks]
+      summary: "Save the lock lifecycle settings. System Admin, reason, step-up, If-Match."
+      responses: { '200': { description: 'Saved settings.' }, '412': { description: 'Stale version.' } }
+  /lock-lifecycle/expire-gate:
+    post:
+      tags: [locks]
+      summary: "Expire the gate locks of one project at its next gate."
+      responses: { '200': { description: 'expired count.' } }
+  /lock-lifecycle/check/{kind}/{id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, register_record, site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}}
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [locks]
+      summary: "Check a write on a locked target: ok, warn or block. A delete is always a block."
+      responses: { '200': { description: 'decision, mode.' } }
+  /lock-lifecycle/override/{kind}/{id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, register_record, site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}}
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [locks]
+      summary: "Record an explicit override of a warning (audited). The lock stays."
+      responses: { '200': { description: 'decision ok, overridden true.' } }
+  /lock-lifecycle/schedule/{kind}/{id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, register_record, site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}}
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [locks]
+      summary: "Schedule a lock: a schedule row now, a lock row when its start arrives."
+      responses: { '200': { description: 'schedule_id, starts_at, ends_at, status.' } }
+  /lock-lifecycle/apply-auto/{kind}/{id}:
+    parameters:
+    - {name: kind, in: path, required: true, schema: {type: string, enum: [wh_item, wh_movement, daily_plan, daily_plan_row, register_record, site, company, task, snag, document, project, baseline, gate, benefit, contract, risk]}}
+    - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+    post:
+      tags: [locks]
+      summary: "The auto-lock hook for a workflow transition. Never fails the transition."
+      responses: { '200': { description: 'applied, lock_id or skipped reason.' } }
   /entity-locks:
     get:
       tags: [warehouse]

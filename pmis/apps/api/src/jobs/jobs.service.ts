@@ -231,6 +231,9 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     // (job_registry code sla_escalation, Settings > Logs > Scheduler, listed there as hourly), idempotent: one notice per person and task, so the daily run writes nothing twice.
     const escalated = await this.slaEscalations();
     if (escalated > 0) result.slaEscalations = escalated;
+    // 10441 (C4-2): the lock lifecycle tick — activate due schedules, expire due locks. Idempotent.
+    const lockLifecycle = await this.lockLifecycleTick();
+    if (lockLifecycle > 0) result.lockLifecycle = lockLifecycle;
     if (due) {
       const approvals = await this.approvalDigest();
       if (approvals > 0) result.approvalDigests = approvals;
@@ -392,6 +395,21 @@ export class JobsService implements OnApplicationBootstrap, OnModuleDestroy {
     if (n === null) {
       this.log.warn('module no-grants notice failed');
       await this.syslog.write('error', 'module no-grants notice failed', {});
+      return 0;
+    }
+    return n;
+  }
+
+  /** 10441 (C4-2): the lock lifecycle tick (database function lock_lifecycle_tick), in the hourly policy step; a missing job row means ON. */
+  private async lockLifecycleTick(): Promise<number> {
+    if (!(await this.jobEnabled('lock_lifecycle'))) return 0;
+    const n = await this.runs.run('lock_lifecycle', async (tx) => {
+      const r = await tx.$queryRaw<{ j: { activated: number; expired: number } }[]>`SELECT lock_lifecycle_tick() AS j`;
+      return Number(r[0]?.j?.activated ?? 0) + Number(r[0]?.j?.expired ?? 0);
+    });
+    if (n === null) {
+      this.log.warn('lock lifecycle tick failed');
+      await this.syslog.write('error', 'lock lifecycle tick failed', {});
       return 0;
     }
     return n;
