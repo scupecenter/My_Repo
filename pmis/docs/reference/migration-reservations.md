@@ -116,6 +116,7 @@ registry/tree mismatches all fail).
 | 9932 | contract_engine | #4029 |
 | 9933 | label_engine | #4029 |
 | 9934 | attachment_engine | #4029 |
+| 9935 | license_entitlements_support | #3912 (renumbered from 9927, construction_pack #3867 keeper) |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
 | 10320 | report_alert_conditions | #3927 (after #3989) |
 | 10860 | client_setup | #4024 (before #4025) |
