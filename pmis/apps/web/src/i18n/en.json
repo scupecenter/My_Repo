@@ -3197,6 +3197,7 @@
     "grouping": "Thousands separator (12,345)",
     "arabic_digits": "Arabic-Indic digits (١٢٣) instead of Western digits"
   },
+  "drv": {"title": "Dashboard views per role", "note": "Which dashboard parts and cards each role sees. Layout only: it never gives access to anything the role does not already have, and a user's own saved card layout wins. A role with no entry sees everything. Off by default; the defaults below are ready when you switch it on. Saved with a reason and recorded in the settings history.", "enabled": "Apply the role views", "enabled_hint": "Off: every user sees the dashboard parts their role already allows", "restrict": "Limit this role", "restrict_hint": "Off: this role sees the full dashboard", "full": "Full dashboard", "tab_hint": "Show this dashboard part to the role", "cards": "Hide cards for this role", "card_hint": "Hide this card for the role (a user with several roles keeps it unless every role hides it)"},
   "des": {
     "title": "Dashboard empty state",
     "note": "How the dashboard says that nothing is there. Both options are off by default. Saved with a reason and recorded in the settings history.",

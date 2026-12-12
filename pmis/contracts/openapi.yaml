@@ -115,6 +115,7 @@ info:
     - 0.15.473 (2026-11-28): the Automation centre over the alert rules (migration 0614, mirror `db/sql/613_automation_centre.sql`). Additive, notifications only. New `GET /settings/alert-rules/runs` (`getAlertRuleRuns`, System Admin): the last 50 runs of the rules (`rule_code`, `kind`, `run_at`, `fired` targets). The catalogue of `GET /settings/alert-rules` gains `templates`: the closed list of ready-made rules the centre offers (they only fill the form; saving goes through the existing create call with its checks and reason). The daily job now records one run row per enabled rule (new table `alert_rule_runs`, a LOG table of the data reset) and, when a rule fired, one audit row `alert_rule_run` written by the system (no actor, via job, job_name `alert_rules`). No rule, kind, audience, permission or grant changes.
 
     - 0.15.1072 (2026-11-30): DB-P13, dashboard empty state (migration 1072, mirror `db/sql/1072_dash_empty_state.sql`). Additive. The interface features setting gains the section `dash_empty_state`. No other operation changes.
+    - 0.15.1291 (2026-11-30): FINAL-D5, per-role dashboard views (migration 1291, mirror `db/sql/1291_dash_role_views.sql`). Additive. The interface features setting gains the section `dash_role_views`. No other operation changes.
     - 0.15.1071 (2026-11-30): DB-P12, dashboard number format (migration 1071, mirror `db/sql/1071_dash_number_format.sql`). Additive. The interface features setting gains the section `dash_number_format`. No other operation changes.
     - 0.15.887 (2026-11-29): a checklist on a task with a tick on each item (N-067 part 2; migration 0887, mirror `db/sql/887_task_checklist.sql`). Additive. New `GET`/`POST /tasks/{task_id}/checklist` and `PATCH`/`DELETE /tasks/{task_id}/checklist/{item_id}`. Reading needs `sites.view` in the task's region; adding, ticking and removing need `sites.edit` there (403 `action_forbidden`). At most 50 items per task. A tick records who and when. Not audited (light task state, like comment reactions). No existing field, permission or policy changes.
     - 0.15.803 (2026-11-28): the field trip request - a vehicle, an advance and/or the PMO assignment letter from any plan step or visit (migration 0824, mirror `db/sql/824_field_trip_request.sql`; plan `docs/plans/2026-11-28-field-trip-request.md`; spec `docs/specs/field-trip-request.md`). Additive. (1) `POST /field-trips` (`requestFieldTrip`) opens, in one transaction and once only per open record, one draft booking in the Car Dispatcher and/or one draft individual advance per engineer in Financial Advances through the existing `fa_new_draft` (its holder notification now carries the request title); the drafts are the request, the registers' two-level approvals gate everything. `GET /field-trips/open` lists what is already open for one engineer at one site (drafts included). (2) Who may request: the matrix decides, no new rule; a task origin needs its data-entry holder, a plan or site origin needs the region's Daily Plan entry. (3) `letter` opens the booking even without a vehicle, opens an `assignment_letter` document slot on it (the signed PMO scan; new document type, placement register `car_dispatcher` `booking`) and notifies every picked engineer (`assignment_issued`); the web prints the letter template from the section (no new engine, the site-sheet print pattern). Completion notifications reuse the registers` own status-change hook (the AFTER UPDATE OF state trigger of 0174): an approved trip booking tells the assigned engineer and the requester `trip_vehicle_issued`, an approved trip advance `trip_advance_issued`, and a signed scan landing in the assignment_letter slot tells them `trip_letter_issued` (open it and see the copy); the request-time engineer notification is `trip_assigned`. All five kinds join the mail-kind catalogue, so per-kind email mirroring follows the existing setting. (4) Preconditions of the site: procurement approved when the site has procurement records (422 `procurement_pending`) and at least one registered access permit or permit request (422 `permit_missing`). (5) New list catalogue `TripReason`; link fields `field_trip_ref`, `visit_reason`, `origin_task_code` on the booking and the advance, `assignment_letter` on the booking. The mail-kind catalogue gains `trip_request`, `trip_assigned`, `trip_vehicle_issued`, `trip_advance_issued`, `trip_letter_issued` and `trip_escalation`. (6) The plan-row request dots: `GET /field-trips/status` returns one status per request kind of a site (green done, yellow waiting, red late past the `trip.settings` `red_after_days` threshold or rejected, with the holder for the hover hint); the Daily Plan row renders them with the standard EvidenceDot and opens the reusable FieldTripSection from its Requests button. (7) `POST /field-trips/escalate`: the assigned engineer or the requester escalates a waiting request - the automatic message (type, site, what is missing, who holds it, how late; `trip.settings` `escalate_en`/`escalate_ar`) goes one matrix level up plus the requester and one optional picked user, with an optional note; `trip_escalation`, no state change.
@@ -36376,6 +36377,30 @@ components:
       properties:
         na_label: { type: boolean }
         empty_actions: { type: boolean }
+
+    UiDashRoleViews:
+      type: object
+      description: '0.15.1291: FINAL-D5: which dashboard parts (pmo, cw, te) and which cards each role is shown (Settings > Screens > Dashboard). Layout only, off by default.'
+      additionalProperties: false
+      properties:
+        enabled: { type: boolean }
+        roles:
+          type: object
+          description: Keyed by role code. A role with no entry sees everything.
+          additionalProperties:
+            type: object
+            additionalProperties: false
+            required: [tabs]
+            properties:
+              tabs: { type: array, minItems: 1, items: { type: string, enum: [pmo, cw, te] } }
+              hidden:
+                type: object
+                additionalProperties: false
+                properties:
+                  pmo: { type: array, items: { type: string } }
+                  cw: { type: array, items: { type: string } }
+                  te: { type: array, items: { type: string } }
+
     UiDashDefaultFilter:
       type: object
       description: '0.15.1073: DB-P9: a default filter per user on the dashboard (Settings > Screens > Dashboard).'
@@ -36429,6 +36454,7 @@ components:
       properties:
         filter_header: { type: boolean }
         card_csv: { type: boolean }
+
     UiFieldPwa:
       type: object
       description: '0.15.340. Field mode (the installable app for site teams that keeps working without a connection). `enabled` is the switch (off by default); `cache_hours` how long the read cache of a signed-in user lives on the device; `max_queue` the most actions waiting to sync; `max_photo_mb` the largest photo the device queues; `sync_seconds` the retry interval.'
@@ -36486,12 +36512,16 @@ components:
         row_quick: { $ref: '#/components/schemas/UiRowQuick' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
+
+        dash_role_views: { $ref: '#/components/schemas/UiDashRoleViews' }
+
         dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
+
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }
@@ -36518,12 +36548,16 @@ components:
         row_quick: { $ref: '#/components/schemas/UiRowQuick' }
         dash_number_format: { $ref: '#/components/schemas/UiDashNumberFormat' }
         dash_empty_state: { $ref: '#/components/schemas/UiDashEmptyState' }
+
+        dash_role_views: { $ref: '#/components/schemas/UiDashRoleViews' }
+
         dash_default_filter: { $ref: '#/components/schemas/UiDashDefaultFilter' }
         dash_compare_all: { $ref: '#/components/schemas/UiDashCompareAll' }
         dash_keyboard: { $ref: '#/components/schemas/UiDashKeyboard' }
         dash_print: { $ref: '#/components/schemas/UiDashPrint' }
         calendar_feed: { $ref: '#/components/schemas/UiCalendarFeed' }
         derived_dates: { $ref: '#/components/schemas/UiDerivedDates' }
+
         acceptance: { $ref: '#/components/schemas/UiAcceptance' }
         field_pwa: { $ref: '#/components/schemas/UiFieldPwa' }
         field_registers: { $ref: '#/components/schemas/UiFieldRegisters' }

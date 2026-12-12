@@ -26175,6 +26175,21 @@ export interface components {
             na_label?: boolean;
             empty_actions?: boolean;
         };
+        /** @description 0.15.1291: FINAL-D5: which dashboard parts (pmo, cw, te) and which cards each role is shown (Settings > Screens > Dashboard). Layout only, off by default. */
+        UiDashRoleViews: {
+            enabled?: boolean;
+            /** @description Keyed by role code. A role with no entry sees everything. */
+            roles?: {
+                [key: string]: {
+                    tabs: ("pmo" | "cw" | "te")[];
+                    hidden?: {
+                        pmo?: string[];
+                        cw?: string[];
+                        te?: string[];
+                    };
+                };
+            };
+        };
         /** @description 0.15.1073: DB-P9: a default filter per user on the dashboard (Settings > Screens > Dashboard). */
         UiDashDefaultFilter: {
             enabled?: boolean;
@@ -26274,6 +26289,7 @@ export interface components {
             row_quick: components["schemas"]["UiRowQuick"];
             dash_number_format: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
+            dash_role_views?: components["schemas"]["UiDashRoleViews"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];
@@ -26304,6 +26320,7 @@ export interface components {
             row_quick?: components["schemas"]["UiRowQuick"];
             dash_number_format?: components["schemas"]["UiDashNumberFormat"];
             dash_empty_state?: components["schemas"]["UiDashEmptyState"];
+            dash_role_views?: components["schemas"]["UiDashRoleViews"];
             dash_default_filter?: components["schemas"]["UiDashDefaultFilter"];
             dash_compare_all?: components["schemas"]["UiDashCompareAll"];
             dash_keyboard?: components["schemas"]["UiDashKeyboard"];

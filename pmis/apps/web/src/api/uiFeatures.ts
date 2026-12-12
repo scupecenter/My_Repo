@@ -22,6 +22,9 @@ export const UI_FEATURES_SEED: UiFeatures = {
   field_registers: { keys: [] },
   dash_number_format: { grouping: true, arabic_digits: false },
   dash_empty_state: { na_label: false, empty_actions: false },
+
+  dash_role_views: { enabled: false, roles: { MANAGEMENT: { tabs: ['pmo', 'cw', 'te'], hidden: {} }, PM: { tabs: ['pmo'], hidden: {} }, CW_TL: { tabs: ['cw'], hidden: {} }, TE_TL: { tabs: ['te'], hidden: {} } } },
+
   dash_default_filter: { enabled: false, banner: true },
   dash_compare_all: { all_cards: false, remember: false },
   dash_keyboard: { card_keys: false, still: false },
