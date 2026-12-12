@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { useStartExport } from '@/api/admin';
 import { useSaveExportSchedule, type ExportScheduleInput } from '@/api/exportSchedules';
+import { useCalculatedFields } from '@/api/calculatedFields';
 import { decodeFilter, encodeFilter, useFilterFields, useSavedViewOps, useSavedViews, type FilterTree, type SavedView } from '@/api/views';
 import { api } from '@/api/client';
 import { useQuery } from '@tanstack/react-query';
@@ -13,6 +14,7 @@ import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { CalculatedFields } from '@/components/CalculatedFields';
 
 /** Parts that are not registers: they have their own screens and no register filter fields. */
 const NOT_REGISTERS = new Set(['sites', 'tasks', 'milestones', 'project_status']);
@@ -45,6 +47,7 @@ export function ReportBuilderPage() {
   const start = useStartExport();
   const sched = useSaveExportSchedule();
   const [open, setOpen] = useState<SavedView | null>(null);
+  const calcFields = useCalculatedFields(open?.id ?? null);
   const [name, setName] = useState('');
   const [tree, setTree] = useState<FilterTree>(EMPTY_TREE);
   const [cols, setCols] = useState<string[]>([]);
@@ -54,6 +57,7 @@ export function ReportBuilderPage() {
   const label = (c: Col) => (ar && c.label_ar ? c.label_ar : c.label_en);
   const all = part?.columns ?? [];
   const byCode = new Map(all.map((c) => [c.code, c]));
+  const calcName = (code: string) => (calcFields.data ?? []).find((f) => f.code === code)?.name;
   const reset = (cs: string[] = all.filter(() => false).map((c) => c.code)) => { setOpen(null); setName(''); setTree(EMPTY_TREE); setCols(cs); setErr(null); };
   // a new source starts with the columns the screen shows by default (all of them are offered; none is hidden by the builder)
   const [seeded, setSeeded] = useState('');
@@ -62,11 +66,11 @@ export function ReportBuilderPage() {
   const load = (v: SavedView) => {
     setOpen(v); setName(v.name); setErr(null);
     setTree(decodeFilter(typeof (v.filters as { filter?: unknown })?.filter === 'string' ? (v.filters as { filter: string }).filter : null) ?? ((v.filters as { advanced?: FilterTree })?.advanced ?? EMPTY_TREE));
-    setCols((v.columns?.order ?? []).filter((c) => byCode.has(c) && !(v.columns?.hidden ?? []).includes(c)));
+    setCols((v.columns?.order ?? []).filter((c) => (byCode.has(c) || c.startsWith('calc:')) && !(v.columns?.hidden ?? []).includes(c)));
   };
   const move = (i: number, d: -1 | 1) => setCols((c) => { const n = [...c]; const j = i + d; if (j < 0 || j >= n.length) return c; [n[i], n[j]] = [n[j]!, n[i]!]; return n; });
   const toggle = (code: string) => setCols((c) => (c.includes(code) ? c.filter((x) => x !== code) : [...c, code]));
-  const view = () => ({ source: source as never, filters: tree.items.length ? { filter: encodeFilter(tree) } : {}, columns: cols as never });
+  const view = () => ({ source: source as never, filters: tree.items.length ? { filter: encodeFilter(tree) } : {}, columns: cols as never, ...(open ? { report_id: open.id } : {}) });
   const body = () => ({ name: name.trim(), filters: { advanced: tree }, columns: { order: cols, hidden: [] as string[] } });
   const ready = !!source && cols.length > 0;
   const save = () => {
@@ -122,13 +126,14 @@ export function ReportBuilderPage() {
               <h2 className="mb-1 text-sm font-bold">{t('reports.order')}</h2>
               <ol className="max-h-64 space-y-0.5 overflow-auto rounded border border-line p-2 text-sm" data-testid="reports-order">
                 {cols.map((code, i) => (
-                  <li key={code} className="flex items-center gap-1"><span className="min-w-0 flex-1 truncate">{byCode.get(code) ? label(byCode.get(code) as Col) : code}</span>
+                  <li key={code} className="flex items-center gap-1"><span className="min-w-0 flex-1 truncate">{byCode.get(code) ? label(byCode.get(code) as Col) : (calcName(code) ?? code)}</span>
                     <button type="button" className="btn px-1" aria-label={t('reports.up')} disabled={i === 0} onClick={() => move(i, -1)} data-testid={`reports-up-${code}`}><ArrowUp size={12} aria-hidden /></button>
                     <button type="button" className="btn px-1" aria-label={t('reports.down')} disabled={i === cols.length - 1} onClick={() => move(i, 1)} data-testid={`reports-down-${code}`}><ArrowDown size={12} aria-hidden /></button></li>
                 ))}
               </ol>
             </div>
           </div>
+          <CalculatedFields reportId={open?.id ?? null} columns={all.map((c) => ({ code: c.code, label: label(c) }))} fields={calcFields.data ?? []} cols={cols} onToggleColumn={toggle} />
           {err && <p className="text-sm text-bad" role="alert" data-testid="reports-error">{err}</p>}
           <div className="flex flex-wrap items-center gap-2 border-t border-line pt-3">
             <button type="button" className="btn" disabled={!ready || !name.trim() || ops.create.isPending || ops.update.isPending} onClick={save} data-testid="reports-save"><Save size={16} aria-hidden /> {open ? t('reports.save_changes') : t('reports.save')}</button>
