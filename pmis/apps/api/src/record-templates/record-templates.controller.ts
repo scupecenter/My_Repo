@@ -22,4 +22,38 @@ export class RecordTemplatesController {
   archive(@Param('id') id: string) {
     return this.svc.archive(id);
   }
+
+  /** Migration 10031 (M5-3): the default template of the caller for a register. */
+  @Post(':id/default')
+  @HttpCode(200)
+  setDefault(@Param('id') id: string) {
+    return this.svc.setDefault(id);
+  }
+
+  /** Migration 10031 (M5-3): clear the caller's default for a register. */
+  @Post('clear-default')
+  @HttpCode(200)
+  clearDefault(@Body() body: unknown) {
+    return this.svc.clearDefault(body);
+  }
+
+  /** Migration 10031 (M5-3): the program-level default of a register, if one is set. */
+  @Get('project-default')
+  projectDefault(@Query() q: Record<string, unknown>) {
+    return this.svc.projectDefault(q);
+  }
+
+  /** Migration 10031 (M5-3): set the program-level default of a register (System Admin). */
+  @Post('project-default')
+  @HttpCode(200)
+  setProjectDefault(@Body() body: unknown) {
+    return this.svc.setProjectDefault(body);
+  }
+
+  /** Migration 10031 (M5-3): clear the program-level default of a register (System Admin). */
+  @Post('project-default/clear')
+  @HttpCode(200)
+  clearProjectDefault(@Body() body: unknown) {
+    return this.svc.clearProjectDefault(body);
+  }
 }

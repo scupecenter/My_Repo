@@ -287,6 +287,15 @@ export function InterfaceSettings() {
           <FieldErr errs={errs} path="/sections/charts/tones" />
         </fieldset>
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-field-defaults">
+        <div>
+          <h2 className="font-bold">{t('ui.fd_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.fd_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-fd-enabled" checked={v.field_defaults?.enabled !== false} onChange={(e) => set('field_defaults', { enabled: e.target.checked })} />{t('ui.fd_enabled')}</label>
+        <p className="text-xs text-mute">{t('ui.fd_hint')}</p>
+        <FieldErr errs={errs} path="/sections/field_defaults" />
+      </section>
       <HomeScreenCard />
       <DisplayExtrasCard />
       <UnsavedGuard scope="settings" dirty={!!f && can} needsReason label={t('ui.settings_title')} onSave={(reason) => new Promise<boolean>((res) => save.mutate({ sections: v, reason, version: q.data.version }, { onSuccess: () => res(true), onError: () => res(false) }))} />

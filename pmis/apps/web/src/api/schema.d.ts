@@ -18233,6 +18233,90 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/record-templates/{id}/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Mark one of my templates as the default for its register (0.15.10031)
+         * @description Migration 10031. One active default per person and register; the previous default is cleared in the same write and the switch is audited. A template of someone else answers 404.
+         */
+        post: operations["setRecordTemplateDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/clear-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear my default for a register (0.15.10031)
+         * @description Migration 10031. A no-op when none is set.
+         */
+        post: operations["clearRecordTemplateDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/project-default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The program-level default of a register, if one is set (0.15.10031)
+         * @description Migration 10031 (P5-2). One program-level default per register; null when none is set.
+         */
+        get: operations["getProjectRecordDefault"];
+        put?: never;
+        /**
+         * Set the program-level default of a register (0.15.10031)
+         * @description Migration 10031 (P5-2). System Admin, or an all-regions delegate of settings edit, with a reason; audited. The values are stored as a snapshot, not a reference to a template.
+         */
+        post: operations["setProjectRecordDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/record-templates/project-default/clear": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Clear the program-level default of a register (0.15.10031)
+         * @description Migration 10031 (P5-2). System Admin, or an all-regions delegate of settings edit, with a reason; audited. A no-op when none is set.
+         */
+        post: operations["clearProjectRecordDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/wiki": {
         parameters: {
             query?: never;
@@ -19763,6 +19847,26 @@ export interface components {
             };
             /** Format: date-time */
             created_at: string;
+            is_default?: boolean;
+        };
+        ProjectRecordDefault: {
+            register_key: string;
+            record_type: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            /** Format: uuid */
+            set_by: string | null;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ProjectRecordDefaultInput: {
+            register_key: string;
+            record_type?: string | null;
+            data: {
+                [key: string]: components["schemas"]["RecordTemplateValue"];
+            };
+            reason: string;
         };
         RecordTemplateInput: {
             register_key: string;
@@ -21074,6 +21178,11 @@ export interface components {
             pull_refresh?: boolean;
             /** @description The + shortcuts in the middle of the bar. */
             one_hand?: boolean;
+        };
+        /** @description 0.15.10031 (M5-3): per-user and per-project field defaults fill new forms (Settings > Screens > Interface). */
+        UiFieldDefaults: {
+            /** @description Fill new forms from the default template (on by default). */
+            enabled?: boolean;
         };
         /** @description 0.15.850 (N-076): the "My day" strip (Settings > Screens > Interface). */
         UiMyDay: {
@@ -26416,6 +26525,7 @@ export interface components {
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
+            field_defaults?: components["schemas"]["UiFieldDefaults"];
         };
         UiFeaturesPatch: {
             avatars?: components["schemas"]["UiAvatars"];
@@ -26447,6 +26557,7 @@ export interface components {
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
+            field_defaults?: components["schemas"]["UiFieldDefaults"];
         };
         UiFeaturesSetting: {
             sections: components["schemas"]["UiFeatures"];
@@ -68197,6 +68308,135 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    setRecordTemplateDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template, now the default. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RecordTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    clearRecordTemplateDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    register_key: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The register and whether a default was cleared */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getProjectRecordDefault: {
+        parameters: {
+            query: {
+                register_key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The project default, or null. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRecordDefault"] | null;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setProjectRecordDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectRecordDefaultInput"];
+            };
+        };
+        responses: {
+            /** @description The project default. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectRecordDefault"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    clearProjectRecordDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    register_key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The register, with no values */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listWikiPages: {
