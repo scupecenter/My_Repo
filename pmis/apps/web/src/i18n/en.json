@@ -10228,7 +10228,7 @@
     "obsidian_desc": "A near-black sidebar with a gold accent. A control-room look, best in the dark theme.",
     "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme.",
     "primer": "Primer",
-    "primer_desc": "GitHub's Primer palette over the same foundation: a light sidebar and blue accent, with a true dark theme."
+    "primer_desc": "Primer palette over the same foundation: a light sidebar and blue accent, with a true dark theme."
   },
   "apitokens": {
     "title": "API tokens",
