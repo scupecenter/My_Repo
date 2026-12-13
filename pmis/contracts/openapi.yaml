@@ -4,7 +4,7 @@ info:
   version: 0.15.4731
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
-    - 0.15.11710 (2026-12-13): Report Center advanced (migration 11710, mirror `db/sql/11710_report_advanced.sql`). Additive. Visual-builder calculated fields on a ready-report run (`calculated_fields`: an allow-listed operator tree over numeric columns the run already read, no free formula text, no drag-and-drop, no public link per ADR 0016; off by default in `reports.advanced`), one saved layout (`layout` in the run and in saved-design options) applied to screen, print, CSV export and the schedule payload with one layout descriptor hash (`layout`/`consistency` on the run), report comparison (`POST /reports/ready/{key}/compare`: added, removed and changed rows with totals and group deltas), custom packs (`GET/PUT /reports/packs`, `DELETE /reports/packs/{id}`, `POST /reports/packs/{id}/run`: ordered sections over ready reports, private or shared read only, no figures stored, a section the reader may not read is named missing; off by default), performance analytics (`GET /reports/performance`, settings editors: runs, duration, failures, slow and unused reports from counts-and-durations telemetry), and the full advanced settings (`GET/PUT /reports/advanced/settings`, System Admin, reason, If-Match, audit). Existing certification, lineage, quality, scheduling, subscriptions, layouts and templates keep their own carriers and are not rebuilt.
+    - 0.15.11710 (2026-12-13): Report Center advanced (migration 11710, mirror `db/sql/11710_report_advanced.sql`). Additive. Visual-builder calculated fields on a ready-report run (`calculated_fields`: an allow-listed operator tree over numeric columns the run already read, no free formula text, no drag-and-drop, no public link per ADR 0016; off by default in `reports.advanced`), one saved layout (`layout` in the run and in saved-design options) applied to screen, print, CSV export and the schedule payload with one layout descriptor hash (`layout`/`consistency` on the run), report comparison (`POST /reports/ready/{key}/compare`: added, removed and changed rows with totals and group deltas), custom packs (`GET/PUT /reports/packs`, `DELETE /reports/packs/{id}`, `POST /reports/packs/{id}/run`: ordered sections over ready reports, private or shared read only, no figures stored, a section the reader may not read is named missing; off by default), performance analytics (`GET /reports/performance`, settings editors: runs, duration, failures, cache hits, query-budget breaches, slow and unused reports from counts-and-durations telemetry), result cache/materialized snapshots keyed by definition version, parameters and caller scope with TTL and an invalidate door (`POST /reports/cache/invalidate`; off by default), per-run quality history (`GET /reports/quality`: empty, row-count anomaly, null spikes, stale source, definition errors, score and owner alert), cross-format consistency (`POST /reports/ready/{key}/consistency-check`: one rendering model for screen, print, PDF, XLSX, CSV and schedule with the same columns, totals, RTL direction and numerals; a mismatch blocks pack publishing when the setting is on), diff CSV export (`format: csv` on compare), and the full advanced settings (`GET/PUT /reports/advanced/settings`, System Admin, reason, If-Match, audit). Existing certification, lineage, quality, scheduling, subscriptions, layouts and templates keep their own carriers and are not rebuilt.
     - 0.15.11010 (2026-12-12): admin report catalogue (migration 11010, mirror `db/sql/11010_report_catalogue_admin.sql`). Additive, off by default. `GET/PUT /reports/catalogue` and `DELETE /reports/catalogue/{key}` manage admin-added ready reports over the same report_key (register, group, bilingual titles, grouping, default view, sort order); an entry appears only once an admin enables it, and a key may not shadow a built-in report. The bilingual settings screen (Settings > Data > Report catalogue) also carries saved-design sharing.
     - 0.15.10980 (2026-12-12): report/template from a saved view in one click (migration 10980). Additive, off by default. `POST /reports/designs/from-view` creates a design from a saved view and answers the run payload.
     - 0.15.10810 (2026-12-12): Report Center (DD-G1): the ready report library, run API, page, join, saved designs and ranking (migration 10810, mirror `db/sql/10810_report_designs.sql`). Additive. `GET /reports/ready` (`getReadyReports`): the ready reports the caller may run, grouped (a report whose register the caller cannot view in any region is left out); `GET /reports/library` stays the folder-and-tag organisation of the library. `POST /reports/ready/{key}/run` (`runReport`): body `{region_id?, from?, to?, company_id?, group_by?, join?}`; the answer holds `as_of`, `freshness` (`live`), the columns, the rows (voided records left out, at most 5000, `truncated` says when more exist), the groups with counts and sums of number columns, the totals and a bar series. It reads through the register list service, so the view grant, regions and row rules are the register screen's own; nothing is written and no permission changes. `join` `{source, left, right, type}` joins a second ready report that reads a register (not the ranking, not the same report): each side is read under the caller's own access and rows are matched in memory (equal text, ignoring case and spaces); right columns are added as `r_<code>`. The page `/reports/center` (table, cards, grouped with totals, chart; CSV download with the as-of line first; A4 print) honours the export lock. Saved designs: `GET/PUT /reports/designs`, `DELETE /reports/designs/{id}` (hides): options of one report (display, period, grouping, join), private or shared read only, 30 per owner, no figures stored. The site portfolio (`site_portfolio`, group Projects) reads the sites layer itself (dashboard view right and regions; phase, type, batch, status per site). The PMO metrics report (`pmo_metrics`, group Projects) consumes the one PMO metrics engine (the metrics dictionary): every figure is its value function with formula, inputs and coverage, and the report is offered only once that engine has landed. The contractor and company ranking (`contractor_ranking`, group Projects) reads the K5 score engine: rank, company, score, band, each factor with its weight and the bounded manual adjustment, grouped by band. No new permission, role or grant.
@@ -27913,6 +27913,43 @@ paths:
         '200': {description: The analytics., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/ready/{key}/consistency-check:
+    post:
+      tags: [reports]
+      operationId: checkReportConsistency
+      summary: Cross-format consistency check (0.15.11710)
+      description: 0.15.11710. Runs the report once and proves screen, print, PDF, XLSX, CSV and schedule carry the same columns, totals, direction and numerals from one rendering model.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, maxLength: 60}}
+      requestBody: {required: false, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The consistency result., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/quality:
+    get:
+      tags: [reports]
+      operationId: getReportQuality
+      summary: Per-run report quality history (0.15.11710)
+      description: 0.15.11710. Settings editors only. Average and worst quality score, alert runs and last alerts per report.
+      parameters:
+      - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: The quality history., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /reports/cache/invalidate:
+    post:
+      tags: [reports]
+      operationId: invalidateReportCache
+      summary: Invalidate materialized report snapshots (0.15.11710)
+      description: 0.15.11710. Settings editors only, with a reason and audit. One report when report_key is given, otherwise all snapshots.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The removed count., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /reports/catalogue:
     get:
       tags: [reports]

@@ -9,6 +9,8 @@ const run = (rows: Record<string, unknown>[], cols: string[]): ReportRun => ({
   columns: cols.map((code) => ({ code, label_en: code, label_ar: code, kind: 'text' as const })),
   rows, truncated: false, groups: [], totals: { count: rows.length, sums: {} },
   chart: { type: 'bar', series: [] },
+  layout: { hash: 'test0001', view: 'table', columns: cols, orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true, repeat_header: true, calculated: [], direction: 'ltr', numerals: 'western' },
+  consistency: { screen: 'test0001', print: 'test0001', pdf: 'test0001', xlsx: 'test0001', csv: 'test0001', export: 'test0001', schedule: 'test0001' },
 });
 
 describe('report join (isolated-test fixes)', () => {

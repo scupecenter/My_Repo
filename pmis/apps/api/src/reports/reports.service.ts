@@ -10,7 +10,7 @@ import { CompanyScoreService } from '../contractors/company-score.service';
 import { RegistersService } from '../registers/registers.service';
 import { REPORT_GROUPS, REPORTS, reportByKey, sourceKindOf, type ReportBy, type ReportDef } from './report-catalogue';
 import { joinRuns, joinSchema } from './report-join';
-import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, type AdvancedSettings } from './report-advanced.rules';
+import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, cacheKey, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, runQuality, type AdvancedSettings, type RunQuality } from './report-advanced.rules';
 
 /** One report run reads at most this many rows (the row limit of Settings > Reports caps it lower in step 5). */
 export const MAX_ROWS = 5000;
@@ -41,12 +41,17 @@ const runBody = z.object({
   // and the one saved layout applied to screen, print, export and schedule.
   calculated_fields: calculatedFieldsSchema.optional(),
   layout: reportLayoutSchema.optional(),
+  // 8422/8426: the definition version this run is pinned to (null = follow
+  // the approved version); it is part of the cache key, so a new version
+  // never serves a snapshot of the old definition.
+  definition_version: z.number().int().min(1).max(100000).optional(),
+  use_cache: z.boolean().optional(),
 }).strict();
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 type Item = Record<string, unknown>;
 export interface ReportRun {
-  key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live';
+  key: string; title_en: string; title_ar: string; as_of: string; freshness: 'live' | 'cached';
   params: { region_id: number | null; from: string | null; to: string | null; company_id: string | null; group_by: ReportBy };
   columns: Col[]; rows: Record<string, unknown>[]; truncated: boolean;
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
@@ -54,7 +59,10 @@ export interface ReportRun {
   chart: { type: 'bar'; series: { label: string; value: number }[] };
   warnings?: string[];
   layout: ReturnType<typeof import('./report-advanced.rules').layoutDescriptor>;
-  consistency: { screen: string; print: string; export: string; schedule: string };
+  consistency: { screen: string; print: string; pdf: string; xlsx: string; csv: string; export: string; schedule: string };
+  definition_version?: number | null;
+  cache?: { hit: boolean; key: string; expires_at: string | null; budget_exceeded: boolean };
+  quality?: RunQuality;
 }
 
 const BUILT_IN: Col[] = [
@@ -105,14 +113,90 @@ export class ReportsService {
 
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
     const started = Date.now();
+    const cfg = await this.advancedCfg();
+    const body = (raw ?? {}) as Record<string, unknown>;
+    const version = typeof body.definition_version === 'number' ? body.definition_version : null;
+    // 8426 cache/materialization: off by default; the key holds the
+    // definition version, the parameters and the caller's own scope, so a
+    // snapshot is never served across permissions or definitions.
+    const keyHash = cfg.cache_enabled && body.use_cache !== false
+      ? cacheKey({ reportKey: key, actorId: auth.user.id, definitionVersion: version, params: body })
+      : null;
     try {
+      if (keyHash) {
+        const hit = await this.cacheGet(keyHash);
+        if (hit) {
+          const ms = Date.now() - started;
+          await this.recordTelemetry(key, ms, hit.rows.length, hit.truncated, 'ok', true, ms > cfg.query_budget_ms);
+          return hit;
+        }
+      }
       const out = await this.runInner(auth, key, raw);
-      await this.recordTelemetry(key, Date.now() - started, out.rows.length, out.truncated, 'ok');
+      const ms = Date.now() - started;
+      const budgetExceeded = ms > cfg.query_budget_ms;
+      out.definition_version = version;
+      out.cache = { hit: false, key: keyHash ?? '', expires_at: null, budget_exceeded: budgetExceeded };
+      if (cfg.quality_enabled) {
+        out.quality = runQuality(out, cfg, await this.qualityBaseline(key));
+        await this.recordQuality(key, out.quality);
+      }
+      if (keyHash && out.rows.length <= cfg.cache_max_rows) {
+        out.cache.expires_at = await this.cachePut(keyHash, key, version, out, cfg.cache_ttl_seconds);
+      }
+      await this.recordTelemetry(key, ms, out.rows.length, out.truncated, 'ok', false, budgetExceeded);
       return out;
     } catch (e) {
-      await this.recordTelemetry(key, Date.now() - started, 0, false, 'failed');
+      await this.recordTelemetry(key, Date.now() - started, 0, false, 'failed', false, false);
+      if (cfg.quality_enabled) {
+        await this.recordQuality(key, {
+          score: 0, alerts: ['definition_error'], row_count: 0, baseline_rows: null,
+          null_columns: [], empty: true, stale: false,
+        });
+      }
       throw e;
     }
+  }
+
+  /** A materialized snapshot for this exact key, or null. Never breaks a run. */
+  private async cacheGet(keyHash: string): Promise<ReportRun | null> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: (ReportRun & { cache_expires_at: string }) | null }[]>(
+        Prisma.sql`SELECT report_cache_get(${keyHash}::text) AS r`);
+      const hit = rows[0]?.r;
+      if (!hit) return null;
+      const { cache_expires_at, ...run } = hit;
+      return {
+        ...run, freshness: 'cached',
+        cache: { hit: true, key: keyHash, expires_at: cache_expires_at, budget_exceeded: false },
+      } as ReportRun;
+    } catch { return null; }
+  }
+
+  private async cachePut(keyHash: string, key: string, version: number | null, out: ReportRun, ttlSeconds: number): Promise<string | null> {
+    try {
+      const snapshot = { ...out, cache: undefined, quality: undefined };
+      const rows = await this.db.tx.$queryRaw<{ r: { expires_at: string } }[]>(
+        Prisma.sql`SELECT report_cache_put(${keyHash}::text, ${key}::text, ${version}::int, ${JSON.stringify(snapshot)}::jsonb, ${ttlSeconds}::int) AS r`);
+      return rows[0]?.r.expires_at ?? null;
+    } catch { return null; }
+  }
+
+  /** Recent average row count of this report: the anomaly baseline (8425). */
+  private async qualityBaseline(key: string): Promise<number | null> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: number | null }[]>(
+        Prisma.sql`SELECT report_quality_baseline(${key}::text) AS r`);
+      return rows[0]?.r ?? null;
+    } catch { return null; }
+  }
+
+  /** Keep the run quality as history and alert the owner once a day (8425). Never breaks a run. */
+  private async recordQuality(key: string, quality: RunQuality): Promise<void> {
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`
+        SELECT report_quality_record(${key}::text, ${quality.score}::int, ${JSON.stringify(quality.alerts)}::jsonb,
+          ${quality.row_count}::int, ${quality.baseline_rows}::int, ${JSON.stringify(quality.null_columns)}::jsonb)`);
+    } catch { /* quality monitoring never breaks a report run */ }
   }
 
   /** Advanced settings (11710); defaults stand until the migration has landed. */
@@ -124,9 +208,9 @@ export class ReportsService {
   }
 
   /** Performance telemetry: counts and durations only, never row values; never breaks a run. */
-  private async recordTelemetry(key: string, ms: number, rows: number, truncated: boolean, status: 'ok' | 'failed'): Promise<void> {
+  private async recordTelemetry(key: string, ms: number, rows: number, truncated: boolean, status: 'ok' | 'failed', cacheHit = false, budgetExceeded = false): Promise<void> {
     try {
-      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_run_telemetry_record(${key}::text, ${ms}::int, ${rows}::int, ${truncated}::boolean, ${status}::text)`);
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_run_telemetry_record(${key}::text, ${ms}::int, ${rows}::int, ${truncated}::boolean, ${status}::text, ${cacheHit}::boolean, ${budgetExceeded}::boolean)`);
     } catch { /* analytics never break a report run */ }
   }
 

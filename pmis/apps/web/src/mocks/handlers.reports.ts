@@ -22,7 +22,7 @@ const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T
 let DESIGNS: ReportDesign[] = [];
 interface CatalogueEntry { key: string; register: string; group: string; title_en: string; title_ar: string; group_by: string; default_view: string; enabled: boolean; sort_order: number }
 let CATALOGUE: CatalogueEntry[] = [];
-let ADVANCED: AdvancedSettings = { calculated_enabled: false, max_calculated_fields: 20, compare_enabled: true, compare_max_rows: 5000, packs_enabled: false, max_packs_per_owner: 30, max_pack_sections: 20, layout_consistency_enabled: true, performance_enabled: true, performance_retention_days: 180, slow_run_ms: 3000, unused_days: 90, version: 1, can_edit: true };
+let ADVANCED: AdvancedSettings = { calculated_enabled: false, max_calculated_fields: 20, compare_enabled: true, compare_max_rows: 5000, packs_enabled: false, max_packs_per_owner: 30, max_pack_sections: 20, layout_consistency_enabled: true, performance_enabled: true, performance_retention_days: 180, slow_run_ms: 3000, unused_days: 90, cache_enabled: false, cache_ttl_seconds: 300, cache_max_rows: 5000, query_budget_ms: 10000, quality_enabled: true, quality_null_ratio_pct: 50, quality_anomaly_pct: 200, quality_stale_minutes: 1440, consistency_block_publish: true, version: 1, can_edit: true };
 let PACKS: ReportPack[] = [];
 
 export const reportsHandlers = [
@@ -46,8 +46,9 @@ export const reportsHandlers = [
         ...(b.join ? [{ code: 'r_state', label_en: 'Joined: State', label_ar: 'المرتبط: الحالة', kind: 'text' as const }] : []),
       ],
       rows, truncated: false, groups: list, totals: { count: rows.length, sums: {} }, chart: { type: 'bar', series: list.map((x) => ({ label: x.label, value: x.count })) },
-      layout: { hash: 'mock0001', view: 'table', columns: ['site_code', 'region', 'state', 'created_at'], orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true, repeat_header: true, calculated: [] },
-      consistency: { screen: 'mock0001', print: 'mock0001', export: 'mock0001', schedule: 'mock0001' },
+      layout: { hash: 'mock0001', view: 'table', columns: ['site_code', 'region', 'state', 'created_at'], orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true, repeat_header: true, calculated: [], direction: 'ltr', numerals: 'western' },
+      consistency: { screen: 'mock0001', print: 'mock0001', pdf: 'mock0001', xlsx: 'mock0001', csv: 'mock0001', export: 'mock0001', schedule: 'mock0001' },
+      quality: { score: 100, alerts: [], row_count: rows.length, baseline_rows: null, null_columns: [], empty: rows.length === 0, stale: false },
     };
     return HttpResponse.json(out);
   }),
@@ -96,7 +97,7 @@ export const reportsHandlers = [
   http.post(`${B}/reports/ready/:key/compare`, ({ params }) => {
     const g = guard(); if (g) return g;
     if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
-    return HttpResponse.json({ key: params.key, added: [], removed: [], changed: [], unchanged: SAMPLE.length, totals_delta: { count: 0, sums: {} }, groups_delta: [], truncated: false, diff_truncated: false } satisfies ReportCompare);
+    return HttpResponse.json({ key: String(params.key), added: [], removed: [], changed: [], unchanged: SAMPLE.length, totals_delta: { count: 0, sums: {} }, groups_delta: [], truncated: false, diff_truncated: false } satisfies ReportCompare);
   }),
   http.get(`${B}/reports/packs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: PACKS }); }),
   http.put(`${B}/reports/packs`, async ({ request }) => {
@@ -125,4 +126,10 @@ export const reportsHandlers = [
     } satisfies PackRun);
   }),
   http.get(`${B}/reports/performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ days: 30, items: [] }); }),
+  http.get(`${B}/reports/quality`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ days: 30, items: [] }); }),
+  http.post(`${B}/reports/cache/invalidate`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ removed: 0 }); }),
+  http.post(`${B}/reports/ready/:key/consistency-check`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json({ key: String(params.key), ok: true, problem: null, formats: ['screen', 'print', 'pdf', 'xlsx', 'csv', 'schedule'].map((format) => ({ format, hash: 'mock0001' })) });
+  }),
 ];

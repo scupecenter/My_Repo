@@ -57,6 +57,8 @@ export const reportLayoutSchema = z.object({
   show_totals: z.boolean().default(true),
   show_as_of: z.boolean().default(true),
   repeat_header: z.boolean().default(true),
+  direction: z.enum(['rtl', 'ltr']).default('ltr'),
+  numerals: z.enum(['western', 'arabic']).default('western'),
 }).strict();
 export type ReportLayout = z.infer<typeof reportLayoutSchema>;
 
@@ -73,6 +75,15 @@ export interface AdvancedSettings {
   performance_retention_days: number;
   slow_run_ms: number;
   unused_days: number;
+  cache_enabled: boolean;
+  cache_ttl_seconds: number;
+  cache_max_rows: number;
+  query_budget_ms: number;
+  quality_enabled: boolean;
+  quality_null_ratio_pct: number;
+  quality_anomaly_pct: number;
+  quality_stale_minutes: number;
+  consistency_block_publish: boolean;
 }
 export const ADVANCED_DEFAULTS: AdvancedSettings = {
   calculated_enabled: false,
@@ -87,6 +98,15 @@ export const ADVANCED_DEFAULTS: AdvancedSettings = {
   performance_retention_days: 180,
   slow_run_ms: 3000,
   unused_days: 90,
+  cache_enabled: false,
+  cache_ttl_seconds: 300,
+  cache_max_rows: 5000,
+  query_budget_ms: 10000,
+  quality_enabled: true,
+  quality_null_ratio_pct: 50,
+  quality_anomaly_pct: 200,
+  quality_stale_minutes: 1440,
+  consistency_block_publish: true,
 };
 export const advancedSettingsSchema = z.object({
   calculated_enabled: z.boolean(),
@@ -101,16 +121,25 @@ export const advancedSettingsSchema = z.object({
   performance_retention_days: z.number().int().min(7).max(3650),
   slow_run_ms: z.number().int().min(100).max(120000),
   unused_days: z.number().int().min(1).max(3650),
+  cache_enabled: z.boolean(),
+  cache_ttl_seconds: z.number().int().min(10).max(86400),
+  cache_max_rows: z.number().int().min(1).max(5000),
+  query_budget_ms: z.number().int().min(100).max(300000),
+  quality_enabled: z.boolean(),
+  quality_null_ratio_pct: z.number().int().min(1).max(100),
+  quality_anomaly_pct: z.number().int().min(10).max(10000),
+  quality_stale_minutes: z.number().int().min(1).max(100000),
+  consistency_block_publish: z.boolean(),
 }).strict();
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
 type Row = Record<string, unknown>;
 export interface RunLike {
   key: string; as_of: string; columns: Col[]; rows: Row[]; truncated: boolean;
+  params?: { group_by?: string };
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
-  [k: string]: unknown;
 }
 
 function operandColumns(o: CalcOperand, out: string[] = []): string[] {
@@ -217,6 +246,7 @@ export function layoutColumns(columns: Col[], layout?: ReportLayout): Col[] {
 export function layoutDescriptor(layout: ReportLayout | undefined, columns: Col[], fields: CalculatedField[] = []): {
   hash: string; view: string; columns: string[]; orientation: string; paper: string;
   show_totals: boolean; show_as_of: boolean; repeat_header: boolean; calculated: string[];
+  direction: string; numerals: string;
 } {
   const visible = layoutColumns(columns, layout);
   const body = {
@@ -229,6 +259,8 @@ export function layoutDescriptor(layout: ReportLayout | undefined, columns: Col[
     show_as_of: layout?.show_as_of ?? true,
     repeat_header: layout?.repeat_header ?? true,
     calculated: fields.map((f) => f.code),
+    direction: layout?.direction ?? 'ltr',
+    numerals: layout?.numerals ?? 'western',
   };
   let h = 0x811c9dc5;
   const text = JSON.stringify(body);
@@ -237,19 +269,21 @@ export function layoutDescriptor(layout: ReportLayout | undefined, columns: Col[
     hash: h.toString(16).padStart(8, '0'), view: body.view, columns: body.columns,
     orientation: body.orientation, paper: body.paper, show_totals: body.show_totals,
     show_as_of: body.show_as_of, repeat_header: body.repeat_header, calculated: body.calculated,
+    direction: body.direction, numerals: body.numerals,
   };
 }
 
 /** Apply a layout to a run: columns are ordered/filtered once, for every output. */
 export function applyLayout<T extends RunLike>(run: T, layout: ReportLayout | undefined, fields: CalculatedField[] = []): T & {
   layout: ReturnType<typeof layoutDescriptor>;
-  consistency: { screen: string; print: string; export: string; schedule: string };
+  consistency: { screen: string; print: string; pdf: string; xlsx: string; csv: string; export: string; schedule: string };
 } {
   const descriptor = layoutDescriptor(layout, run.columns, fields);
   const columns = layoutColumns(run.columns, layout);
+  const hash = descriptor.hash;
   return {
     ...run, columns, layout: descriptor,
-    consistency: { screen: descriptor.hash, print: descriptor.hash, export: descriptor.hash, schedule: descriptor.hash },
+    consistency: { screen: hash, print: hash, pdf: hash, xlsx: hash, csv: hash, export: hash, schedule: hash },
   };
 }
 
@@ -342,4 +376,126 @@ export function performanceFlags(row: { runs: number; p95_ms: number | null; fai
   if (row.failures > 0) flags.push('failing');
   if (!row.last_run_at || now - new Date(row.last_run_at).getTime() > cfg.unused_days * 86400000) flags.push('unused');
   return flags;
+}
+
+/** Every output format of one run (8427): screen, print, PDF, XLSX, CSV and schedule share one model. */
+export const REPORT_FORMATS = ['screen', 'print', 'pdf', 'xlsx', 'csv', 'schedule'] as const;
+export type ReportFormat = (typeof REPORT_FORMATS)[number];
+
+/**
+ * The one rendering model behind every format: same filters (params), same
+ * visible columns in the same order, same totals, same direction and
+ * numerals. A format renderer may only present this model; it never
+ * recomputes a figure, so screen/print/PDF/XLSX/CSV cannot disagree.
+ */
+export function renderModel(run: RunLike, layout: ReportLayout | undefined, format: ReportFormat): {
+  format: ReportFormat; hash: string; columns: string[]; direction: string; numerals: string;
+  totals: { count: number; sums: Record<string, number> }; filters: Record<string, unknown>;
+} {
+  const descriptor = layoutDescriptor(layout, run.columns);
+  return {
+    format, hash: descriptor.hash, columns: descriptor.columns,
+    direction: descriptor.direction, numerals: descriptor.numerals,
+    totals: run.totals,
+    filters: { ...((run.params ?? {}) as Record<string, unknown>) },
+  };
+}
+
+/** Cross-format consistency check: every format must carry the same hash, columns and totals. */
+export function consistencyProblem(models: ReturnType<typeof renderModel>[]): string | null {
+  if (!models.length) return 'No rendering model.';
+  const first = models[0]!;
+  for (const m of models) {
+    if (m.hash !== first.hash) return `Format ${m.format} layout hash differs.`;
+    if (JSON.stringify(m.columns) !== JSON.stringify(first.columns)) return `Format ${m.format} columns differ.`;
+    if (JSON.stringify(m.totals) !== JSON.stringify(first.totals)) return `Format ${m.format} totals differ.`;
+    if (m.direction !== first.direction || m.numerals !== first.numerals) return `Format ${m.format} direction/numerals differ.`;
+  }
+  return null;
+}
+
+export interface RunQuality {
+  score: number; alerts: string[]; row_count: number; baseline_rows: number | null;
+  null_columns: { column: string; null_pct: number }[]; empty: boolean; stale: boolean;
+}
+
+/**
+ * Per-run quality (8425): empty run, row-count anomaly against the recent
+ * baseline, null spikes per column and a stale (cached/old) as-of stamp.
+ * Definition errors surface as failed runs in the quality history. The
+ * score is 100 minus a fixed deduction per alert kind; thresholds are
+ * settings, never code an admin must change.
+ */
+export function runQuality(run: RunLike, cfg: AdvancedSettings, baselineRows: number | null, now = Date.now()): RunQuality {
+  const alerts: string[] = [];
+  const empty = run.rows.length === 0;
+  if (empty) alerts.push('empty');
+  if (baselineRows !== null && baselineRows > 0) {
+    const deviationPct = Math.abs(run.rows.length - baselineRows) / baselineRows * 100;
+    if (deviationPct >= cfg.quality_anomaly_pct) alerts.push('row_count_anomaly');
+  }
+  const nullColumns: RunQuality['null_columns'] = [];
+  if (run.rows.length) {
+    for (const c of run.columns) {
+      const nulls = run.rows.filter((r) => r[c.code] === null || r[c.code] === undefined || r[c.code] === '').length;
+      const pct = Math.round(nulls / run.rows.length * 100);
+      if (pct >= cfg.quality_null_ratio_pct) nullColumns.push({ column: c.code, null_pct: pct });
+    }
+  }
+  if (nullColumns.length) alerts.push('null_spike');
+  const stale = now - new Date(run.as_of).getTime() > cfg.quality_stale_minutes * 60000;
+  if (stale) alerts.push('stale_source');
+  if (run.truncated) alerts.push('truncated');
+  const deduction = alerts.reduce((s, a) => s + (a === 'empty' || a === 'stale_source' ? 30 : a === 'row_count_anomaly' ? 25 : 15), 0);
+  return {
+    score: Math.max(0, 100 - deduction), alerts, row_count: run.rows.length,
+    baseline_rows: baselineRows, null_columns: nullColumns, empty, stale,
+  };
+}
+
+/**
+ * Cache key (8426): definition version, parameters and the caller's own
+ * permission scope (actor) are all in the key, so a snapshot can never be
+ * served across permissions. A new definition version is a new key, which
+ * is the invalidation on definition change; TTL and the explicit
+ * invalidate door cover source change.
+ */
+export function cacheKey(input: {
+  reportKey: string; actorId: string; definitionVersion?: number | null;
+  params: Record<string, unknown>;
+}): string {
+  const stable = (v: unknown): string => {
+    if (Array.isArray(v)) return `[${v.map(stable).join(',')}]`;
+    if (v && typeof v === 'object') {
+      return `{${Object.keys(v as Record<string, unknown>).sort()
+        .map((k) => `${JSON.stringify(k)}:${stable((v as Record<string, unknown>)[k])}`).join(',')}}`;
+    }
+    return JSON.stringify(v) ?? 'null';
+  };
+  const text = stable({
+    report: input.reportKey, actor: input.actorId,
+    version: input.definitionVersion ?? null, params: input.params,
+  });
+  let h1 = 0x811c9dc5; let h2 = 0x01000193;
+  for (let i = 0; i < text.length; i++) {
+    h1 ^= text.charCodeAt(i); h1 = Math.imul(h1, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ text.charCodeAt(i), 0x85ebca6b) >>> 0;
+  }
+  return `${h1.toString(16).padStart(8, '0')}${h2.toString(16).padStart(8, '0')}`;
+}
+
+/** The diff as CSV (8423 export): one row per added/removed row and per changed cell. */
+export function diffCsv(diff: RunDiff): string {
+  const cell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+  const lines = ['change,key,column,before,after'];
+  for (const r of diff.added) lines.push(['added', r[diff.key_column] ?? r.id ?? '', '', '', JSON.stringify(r)].map(cell).join(','));
+  for (const r of diff.removed) lines.push(['removed', r[diff.key_column] ?? r.id ?? '', '', JSON.stringify(r), ''].map(cell).join(','));
+  for (const c of diff.changed) {
+    for (const ch of c.changes) lines.push(['changed', c.key, ch.column, ch.before ?? '', ch.after ?? ''].map(cell).join(','));
+  }
+  lines.push(['totals_delta', '', 'count', '', diff.totals_delta.count].map(cell).join(','));
+  for (const [code, delta] of Object.entries(diff.totals_delta.sums)) {
+    lines.push(['totals_delta', '', code, '', delta].map(cell).join(','));
+  }
+  return `﻿${lines.join('\n')}\n`;
 }

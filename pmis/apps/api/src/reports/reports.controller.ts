@@ -92,6 +92,22 @@ export class ReportsController {
   @Get('reports/performance')
   performance(@Query('days') days?: string) { return this.advanced.performance(days); }
 
+  /** Cross-format consistency (8427): screen/print/PDF/XLSX/CSV/schedule from one rendering model. */
+  @Post('reports/ready/:key/consistency-check')
+  @HttpCode(200)
+  consistencyCheck(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
+    return this.advanced.consistencyCheck(auth, key, body);
+  }
+
+  /** Per-run quality history (8425, settings editors). */
+  @Get('reports/quality')
+  quality(@Query('days') days?: string) { return this.advanced.quality(days); }
+
+  /** Invalidate materialized report snapshots (8426, settings editors). */
+  @Post('reports/cache/invalidate')
+  @HttpCode(200)
+  invalidateCache(@Body() body: unknown) { return this.advanced.invalidateCache(body); }
+
   @Delete('reports/designs/:id')
   @HttpCode(204)
   async removeDesign(@Param('id') id: string): Promise<void> {

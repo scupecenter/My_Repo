@@ -9,8 +9,9 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { reportByKey } from './report-catalogue';
 import {
-  ADVANCED_DEFAULTS, advancedSettingsSchema, calculatedFieldsSchema, diffRuns, packProblem, packSchema,
-  performanceFlags, reportLayoutSchema, type AdvancedSettings, type PackSection,
+  ADVANCED_DEFAULTS, REPORT_FORMATS, advancedSettingsSchema, calculatedFieldsSchema, consistencyProblem,
+  diffCsv, diffRuns, packProblem, packSchema, performanceFlags, renderModel, reportLayoutSchema,
+  type AdvancedSettings, type PackSection,
 } from './report-advanced.rules';
 import { ReportsService, type ReportRun } from './reports.service';
 
@@ -22,10 +23,12 @@ const runParams = z.object({
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
   layout: reportLayoutSchema.optional(),
   calculated_fields: calculatedFieldsSchema.optional(),
+  definition_version: z.number().int().min(1).max(100000).optional(),
 }).strict();
 const compareBody = z.object({
   left: runParams, right: runParams,
   key_column: z.string().regex(/^[a-z][a-z0-9_]{0,79}$/).default('site_code'),
+  format: z.enum(['json', 'csv']).default('json'),
 }).strict();
 const settingsBody = advancedSettingsSchema.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
 
@@ -74,12 +77,55 @@ export class ReportAdvancedService {
     const cap = cfg.compare_max_rows;
     return {
       key, title_en: left.title_en, title_ar: left.title_ar,
-      left: { as_of: left.as_of, params: left.params, totals: left.totals, layout: left.layout },
-      right: { as_of: right.as_of, params: right.params, totals: right.totals, layout: right.layout },
+      left: { as_of: left.as_of, params: left.params, totals: left.totals, layout: left.layout, definition_version: b.left.definition_version ?? null },
+      right: { as_of: right.as_of, params: right.params, totals: right.totals, layout: right.layout, definition_version: b.right.definition_version ?? null },
       ...diff,
       added: diff.added.slice(0, cap), removed: diff.removed.slice(0, cap), changed: diff.changed.slice(0, cap),
       diff_truncated: diff.added.length > cap || diff.removed.length > cap || diff.changed.length > cap,
+      // 8423 export: the same diff as CSV, one row per changed cell.
+      ...(b.format === 'csv' ? { csv: diffCsv(diff) } : {}),
     };
+  }
+
+  /**
+   * Cross-format consistency (8427): run once, build the one rendering
+   * model for screen/print/PDF/XLSX/CSV/schedule and prove they carry the
+   * same columns, totals, direction and numerals. A mismatch is named and,
+   * when the admin setting is on, blocks publishing (pack save/run).
+   */
+  async consistencyCheck(auth: AuthContext, key: string, raw: unknown) {
+    if (!reportByKey(key)) throw problems.notFound();
+    const run = await this.reports.run(auth, key, raw ?? {});
+    const models = REPORT_FORMATS.map((f) => renderModel(run, undefined, f));
+    const problem = consistencyProblem(models);
+    return {
+      key, as_of: run.as_of, ok: problem === null, problem,
+      layout: run.layout, consistency: run.consistency,
+      formats: models.map((m) => ({ format: m.format, hash: m.hash, columns: m.columns, totals: m.totals, direction: m.direction, numerals: m.numerals })),
+    };
+  }
+
+  /** Per-run quality history (8425), settings editors. */
+  async quality(daysRaw?: string) {
+    const days = daysRaw === undefined ? 30 : Number(daysRaw);
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+      throw problems.validation([{ path: '/days', code: 'invalid', message: 'days is a whole number from 1 to 3650.' }]);
+    }
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+        Prisma.sql`SELECT report_quality_json(${days}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  /** Invalidate materialized snapshots (8426): one report, or all when no key. Settings editors. */
+  async invalidateCache(raw: unknown) {
+    const b = parse(z.object({ report_key: z.string().trim().min(1).max(60).optional(), reason: z.string().trim().min(3).max(1000) }).strict(), raw ?? {});
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+        Prisma.sql`SELECT report_cache_invalidate(${b.report_key ?? null}::text, ${b.reason}::text) AS r`);
+      return rows[0]!.r;
+    } catch (e) { throw mapDbError(e) ?? e; }
   }
 
   async listPacks() {
@@ -141,9 +187,16 @@ export class ReportAdvancedService {
       }
     }
     const missing = sections.filter((s) => s.required && !s.present).map((s) => s.key);
+    // 8427: a section whose formats disagree blocks publishing the pack.
+    const cfg = await this.settings();
+    const inconsistent = sections
+      .filter((s) => s.run && new Set(Object.values(s.run.consistency)).size > 1)
+      .map((s) => s.key);
+    const blocked = cfg.consistency_block_publish && inconsistent.length > 0;
     return {
       id: pack.id, name: pack.name, name_ar: pack.name_ar, as_of: new Date().toISOString(),
-      sections, missing_required: missing, complete: missing.length === 0,
+      sections, missing_required: missing, inconsistent_sections: inconsistent,
+      complete: missing.length === 0 && !blocked,
       schedule_payload: { pack_id: pack.id, sections: sections.map((s) => ({ key: s.key, layout_hash: s.run?.layout.hash ?? null })) },
     };
   }

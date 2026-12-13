@@ -73,7 +73,7 @@ export function ReportAdvancedPanel(props: {
     [next[index], next[j]] = [next[j]!, next[index]!];
     props.onLayout({ ...props.layout, columns: next });
   };
-  const toggleSetting = (key: 'calculated_enabled' | 'compare_enabled' | 'packs_enabled' | 'layout_consistency_enabled' | 'performance_enabled') => {
+  const toggleSetting = (key: 'calculated_enabled' | 'compare_enabled' | 'packs_enabled' | 'layout_consistency_enabled' | 'performance_enabled' | 'cache_enabled' | 'quality_enabled' | 'consistency_block_publish') => {
     if (!cfg || reason.trim().length < 3) return;
     const { version, can_edit: _can, ...rest } = cfg;
     void _can;
@@ -171,9 +171,31 @@ export function ReportAdvancedPanel(props: {
               { onSuccess: setCmp },
             )}>{t('reportAdvanced.compare_run')}</button>
           {cmp && (
-            <p data-testid="rc-compare-result">
-              {t('reportAdvanced.compare_result', { added: cmp.added.length, removed: cmp.removed.length, changed: cmp.changed.length, unchanged: cmp.unchanged, delta: cmp.totals_delta.count })}
-            </p>
+            <div data-testid="rc-compare-result">
+              <p>{t('reportAdvanced.compare_result', { added: cmp.added.length, removed: cmp.removed.length, changed: cmp.changed.length, unchanged: cmp.unchanged, delta: cmp.totals_delta.count })}</p>
+              {cmp.changed.length > 0 && (
+                <table className="w-full text-sm" data-testid="rc-compare-cells">
+                  <thead><tr className="text-mute"><th className="text-start">{t('reportAdvanced.compare_changed_cells')}</th></tr></thead>
+                  <tbody>
+                    {cmp.changed.flatMap((c) => c.changes.map((ch) => (
+                      <tr key={`${c.key}-${ch.column}`} className="border-t border-line bg-warnSoft">
+                        <td>{c.key} · {ch.column}: {String(ch.before ?? '—')} → {String(ch.after ?? '—')}</td>
+                      </tr>
+                    )))}
+                  </tbody>
+                </table>
+              )}
+              <button type="button" className="btn" data-testid="rc-compare-export"
+                onClick={() => compare.mutate(
+                  { key: props.reportKey, left: { ...(props.from ? { from: props.from } : {}), ...(props.to ? { to: props.to } : {}) }, right: {}, format: 'csv' },
+                  { onSuccess: (out) => {
+                    if (!out.csv) return;
+                    const a = document.createElement('a');
+                    a.href = URL.createObjectURL(new Blob([out.csv], { type: 'text/csv;charset=utf-8' }));
+                    a.download = `${props.reportKey}-diff.csv`; a.click(); URL.revokeObjectURL(a.href);
+                  } },
+                )}>{t('reportAdvanced.compare_export')}</button>
+            </div>
           )}
         </section>
 
@@ -238,7 +260,7 @@ export function ReportAdvancedPanel(props: {
             <h3 className="font-semibold">{t('reportAdvanced.settings_title')}</h3>
             <label>{t('reportAdvanced.settings_reason')}<input className="input block" value={reason} onChange={(e) => setReason(e.target.value)} data-testid="rc-advanced-reason" /></label>
             <div className="flex flex-wrap gap-2">
-              {(['calculated_enabled', 'compare_enabled', 'packs_enabled', 'layout_consistency_enabled', 'performance_enabled'] as const).map((key) => (
+              {(['calculated_enabled', 'compare_enabled', 'packs_enabled', 'layout_consistency_enabled', 'performance_enabled', 'cache_enabled', 'quality_enabled', 'consistency_block_publish'] as const).map((key) => (
                 <label key={key} className="flex items-center gap-1">
                   <input type="checkbox" checked={cfg[key]} disabled={reason.trim().length < 3 || saveSettings.isPending}
                     data-testid={`rc-setting-${key}`} onChange={() => toggleSetting(key)} />

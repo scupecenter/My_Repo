@@ -64,6 +64,6 @@ export function assembleBoardPack(input: {
       ? readable.has(d.report_key)
       : (input.narratives[d.key] ?? "").trim().length > 0,
   }));
-  const missing_required = defs.filter((d, i) => d.required && !sections[i].present).map((d) => d.key);
+  const missing_required = defs.filter((d, i) => d.required && !sections[i]?.present).map((d) => d.key);
   return { sections, missing_required, complete: missing_required.length === 0 };
 }

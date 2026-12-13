@@ -3,8 +3,9 @@ import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loggedIn, makeAdmin, startApp, superDb } from './helpers';
 import {
-  ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, calculatedFieldProblem, diffRuns,
-  layoutDescriptor, packProblem, performanceFlags, type RunLike,
+  ADVANCED_DEFAULTS, REPORT_FORMATS, applyCalculatedFields, applyLayout, cacheKey, calculatedFieldProblem,
+  consistencyProblem, diffCsv, diffRuns, layoutDescriptor, packProblem, performanceFlags, renderModel,
+  runQuality, type RunLike,
 } from '../src/reports/report-advanced.rules';
 
 /** Contract 0.15.11710: visual calculated fields, layout consistency, comparison, packs, performance. */
@@ -57,6 +58,47 @@ describe('report advanced rules (11710)', () => {
     expect(d.removed.map((r) => r.site_code)).toEqual(['B']);
     expect(d.changed).toEqual([{ key: 'A', changes: [{ column: 'done', before: 1, after: 2 }] }]);
     expect(d.totals_delta).toEqual({ count: 0, sums: { done: 0, total: -1 } });
+  });
+
+  it('one rendering model for screen, print, PDF, XLSX, CSV and schedule (8427)', () => {
+    const r = run([{ site_code: 'A', state: 'open', done: 3, total: 4 }]);
+    const layout = { view: 'table' as const, orientation: 'landscape' as const, paper: 'A4' as const, show_totals: true, show_as_of: true, repeat_header: true, direction: 'rtl' as const, numerals: 'arabic' as const };
+    const models = REPORT_FORMATS.map((f) => renderModel(r, layout, f));
+    expect(consistencyProblem(models)).toBeNull();
+    expect(new Set(models.map((m) => m.hash)).size).toBe(1);
+    expect(models[0]).toMatchObject({ direction: 'rtl', numerals: 'arabic', totals: { count: 1 } });
+    const broken = [...models.slice(1), { ...models[0]!, totals: { count: 99, sums: {} } }];
+    expect(consistencyProblem(broken)).toContain('totals differ');
+    const out = applyLayout(r, layout);
+    expect(new Set(Object.values(out.consistency)).size).toBe(1);
+    expect(Object.keys(out.consistency).sort()).toEqual(['csv', 'export', 'pdf', 'print', 'schedule', 'screen', 'xlsx']);
+  });
+
+  it('scores run quality: empty, anomaly, null spike and stale (8425)', () => {
+    const cfg = { ...ADVANCED_DEFAULTS, quality_anomaly_pct: 100, quality_null_ratio_pct: 50, quality_stale_minutes: 60 };
+    expect(runQuality(run([]), cfg, null).alerts).toContain('empty');
+    const many = run(Array.from({ length: 10 }, (_, i) => ({ site_code: `S${i}`, state: 'open', done: null, total: 1 })));
+    const q = runQuality(many, cfg, 2, Date.parse('2026-12-13T02:00:00Z'));
+    expect(q.alerts).toEqual(expect.arrayContaining(['row_count_anomaly', 'null_spike', 'stale_source']));
+    expect(q.null_columns).toContainEqual({ column: 'done', null_pct: 100 });
+    expect(q.score).toBeLessThan(50);
+    expect(runQuality(run([{ site_code: 'A', state: 'open', done: 1, total: 2 }]), cfg, 1, Date.parse('2026-12-13T00:10:00Z')).score).toBe(100);
+  });
+
+  it('cache key holds version, parameters and caller scope; diff exports as CSV (8426/8423)', () => {
+    const base = { reportKey: 'x', actorId: 'u1', definitionVersion: 2, params: { from: '2026-01-01', group_by: 'state' } };
+    expect(cacheKey(base)).toBe(cacheKey({ ...base, params: { group_by: 'state', from: '2026-01-01' } }));
+    expect(cacheKey(base)).not.toBe(cacheKey({ ...base, actorId: 'u2' }));
+    expect(cacheKey(base)).not.toBe(cacheKey({ ...base, definitionVersion: 3 }));
+    expect(cacheKey(base)).not.toBe(cacheKey({ ...base, params: { from: '2026-02-01', group_by: 'state' } }));
+    const d = diffRuns(
+      run([{ site_code: 'A', state: 'open', done: 1, total: 2 }]),
+      run([{ site_code: 'A', state: 'open', done: 2, total: 2 }, { site_code: 'B', state: 'open', done: 1, total: 1 }]),
+    );
+    const csv = diffCsv(d);
+    expect(csv).toContain('"changed","A","done","1","2"');
+    expect(csv).toContain('"added","B"');
+    expect(ADVANCED_DEFAULTS.cache_enabled).toBe(false);
   });
 
   it('validates packs and flags slow, failing and unused reports', () => {
@@ -126,5 +168,20 @@ describe('report advanced API (11710)', () => {
     const perf = await api.call('get', '/reports/performance?days=30');
     expect(perf.status).toBe(200);
     expect(perf.body.items.map((i: { report_key: string }) => i.report_key)).toContain('procurement_status');
+    // 8423 export, 8427 consistency, 8425 quality history, 8426 cache door.
+    const cmpCsv = await api.call('post', '/reports/ready/procurement_status/compare', { left: {}, right: {}, format: 'csv' });
+    expect(cmpCsv.status).toBe(200);
+    expect(cmpCsv.body.csv).toContain('change,key,column,before,after');
+    const cons = await api.call('post', '/reports/ready/procurement_status/consistency-check', {});
+    expect(cons.status).toBe(200);
+    expect(cons.body.ok).toBe(true);
+    expect(cons.body.formats.map((f: { format: string }) => f.format)).toEqual(['screen', 'print', 'pdf', 'xlsx', 'csv', 'schedule']);
+    expect(new Set(cons.body.formats.map((f: { hash: string }) => f.hash)).size).toBe(1);
+    const qual = await api.call('get', '/reports/quality?days=30');
+    expect(qual.status).toBe(200);
+    expect(qual.body.items.map((i: { report_key: string }) => i.report_key)).toContain('procurement_status');
+    const inv = await api.call('post', '/reports/cache/invalidate', { report_key: 'procurement_status', reason: 'source changed' });
+    expect(inv.status).toBe(200);
+    expect(typeof inv.body.removed).toBe('number');
   });
 });

@@ -17,7 +17,7 @@ describe("board pack (11619)", () => {
       narratives: { executive_summary: "Summary", exceptions: "Two decisions asked" },
     });
     expect(full.complete).toBe(true);
-    expect(full.sections[0].key).toBe("executive_summary");
+    expect(full.sections[0]!.key).toBe("executive_summary");
     const partial = assembleBoardPack({ readableReportKeys: ["site_portfolio"], narratives: {} });
     expect(partial.complete).toBe(false);
     expect(partial.missing_required).toEqual(["executive_summary", "portfolio_health", "exceptions"]);
