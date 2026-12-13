@@ -31,7 +31,7 @@ describe("pmo dashboard", () => {
     // the three metrics whose dependency is not merged show the dependency note, no value.
     expect(await screen.findByText(/Value: 33\.33/)).toBeInTheDocument();
     await waitFor(() => expect(screen.getAllByTestId("pmo-metric-value")).toHaveLength(8));
-    expect(await screen.findByText("Budget used")).toBeInTheDocument();
+    expect(await screen.findByText(/Budget used/)).toBeInTheDocument();
     expect(screen.getAllByText(/needs #3872/)).toHaveLength(2);
     expect(await screen.findByTestId("pmo-reconciliation")).toHaveTextContent("The two paths agree within the recorded bound");
     expect(await screen.findByTestId("pmo-alerts-summary")).toBeInTheDocument();

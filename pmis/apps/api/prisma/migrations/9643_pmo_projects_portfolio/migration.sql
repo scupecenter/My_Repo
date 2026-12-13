@@ -943,14 +943,14 @@ VALUES ('pmo_portfolio_unification_applied', 'workflow', NULL,
 -- never defines a project portfolio.
 DO $$
 BEGIN
-  IF to_regclass('public.project_portfolios') IS NOT NULL
-     AND EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = 'public.project_portfolios'::regclass AND c.relkind = 'r') THEN
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'public' AND c.relname = 'project_portfolios' AND c.relkind = 'r') THEN
     INSERT INTO public.pmo_portfolios (id, code, name_en, name_ar, is_default)
     SELECT old.id, old.code, old.name_en, old.name_ar, (old.code = 'ALL')
     FROM public.project_portfolios old
     ON CONFLICT (code) DO NOTHING;
-    IF to_regclass('public.project_portfolio_projects') IS NOT NULL
-       AND EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = 'public.project_portfolio_projects'::regclass AND c.relkind = 'r') THEN
+    IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+                WHERE n.nspname = 'public' AND c.relname = 'project_portfolio_projects' AND c.relkind = 'r') THEN
       INSERT INTO public.pmo_portfolio_projects (portfolio_id, project_id)
       SELECT pf.id, pp.project_id
       FROM public.project_portfolio_projects pp
