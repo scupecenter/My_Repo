@@ -32,7 +32,7 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const admin = await plainAdmin(app, db);
     // PMO membership is portfolio-based, not register-matrix based: plain entry
     // actors with a site each (the register team() helper needs a seeded register key).
-    const member = async (region: number): Promise<{ entry: Actor; site: Site }> => {
+    const mkMember = async (region: number): Promise<{ entry: Actor; site: Site }> => {
       const entry = await actor(app, db, {
         level: "entry",
         grants: [["gecol", "view"], ["gecol", "create"], ["gecol", "edit"], ["dashboard", "view"]],
@@ -43,10 +43,10 @@ describe("pmo foundation (contract 0.15.9643)", () => {
       await db.query("UPDATE sites SET scope_gecol_power = 'yes', scope_hlc_fiber = 'yes' WHERE id = $1", [site.id]);
       return { entry, site };
     };
-    const a = await member(7);
-    const b = await member(8);
-    const c = await member(9);
-    const outsider = await member(7);
+    const a = await mkMember(7);
+    const b = await mkMember(8);
+    const c = await mkMember(9);
+    const outsider = await mkMember(7);
 
     // the settings document starts at version 0 with the seeded defaults
     const settings = await admin.api.call("get", "/settings/pmo");

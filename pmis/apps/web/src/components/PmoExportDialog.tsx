@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { usePmoSettings, useSavePmoSettings, type PmoSettings } from "@/api/pmoFoundation";
 import { errText, FormDialog } from "@/components/FormDialog";
@@ -11,16 +11,11 @@ export function PmoExportDialog({ open, onClose }: { open: boolean; onClose: () 
   const q = usePmoSettings();
   const save = useSavePmoSettings();
   const s: PmoSettings | undefined = q.data;
-  const [format, setFormat] = useState<"xlsx" | "csv">("xlsx");
-  const [notify, setNotify] = useState(false);
-  const [audit, setAudit] = useState(false);
-  useEffect(() => {
-    if (open && s) {
-      setFormat(s.export.default_format);
-      setNotify(s.export.notify_on_done);
-      setAudit(s.export.include_audit);
-    }
-  }, [open, s]);
+  const [draft, setDraft] = useState<{ default_format: "xlsx" | "csv"; notify_on_done: boolean; include_audit: boolean } | null>(null);
+  const row = draft ?? s?.export ?? { default_format: "xlsx" as const, notify_on_done: false, include_audit: false };
+  const format = row.default_format;
+  const notify = row.notify_on_done;
+  const audit = row.include_audit;
   const submit = (reason: string) => {
     if (!s) return;
     save.mutate(
@@ -28,6 +23,7 @@ export function PmoExportDialog({ open, onClose }: { open: boolean; onClose: () 
       {
         onSuccess: () => {
           toast(t("pmo.export_saved"));
+          setDraft(null);
           onClose();
         },
       },
@@ -36,7 +32,7 @@ export function PmoExportDialog({ open, onClose }: { open: boolean; onClose: () 
   return (
     <FormDialog
       open={open}
-      onClose={onClose}
+      onClose={() => { setDraft(null); onClose(); }}
       title={t("pmo.export_title")}
       testid="pmo-export-dialog"
       submitLabel={t("common.save")}
@@ -48,16 +44,16 @@ export function PmoExportDialog({ open, onClose }: { open: boolean; onClose: () 
         <label className="block text-sm font-semibold" htmlFor="pmo-export-format">
           {t("pmo.export_format")}
         </label>
-        <select id="pmo-export-format" data-testid="pmo-export-format" className="input" value={format} onChange={(e) => setFormat(e.target.value as "xlsx" | "csv")}>
+        <select id="pmo-export-format" data-testid="pmo-export-format" className="input" value={format} onChange={(e) => setDraft({ ...row, default_format: e.target.value as "xlsx" | "csv" })}>
           <option value="xlsx">xlsx</option>
           <option value="csv">csv</option>
         </select>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" data-testid="pmo-export-notify" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+          <input type="checkbox" data-testid="pmo-export-notify" checked={notify} onChange={(e) => setDraft({ ...row, notify_on_done: e.target.checked })} />
           {t("pmo.export_notify_on_done")}
         </label>
         <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" data-testid="pmo-export-audit" checked={audit} onChange={(e) => setAudit(e.target.checked)} />
+          <input type="checkbox" data-testid="pmo-export-audit" checked={audit} onChange={(e) => setDraft({ ...row, include_audit: e.target.checked })} />
           {t("pmo.export_include_audit")}
         </label>
       </div>
