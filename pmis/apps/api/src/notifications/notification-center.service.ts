@@ -22,6 +22,12 @@ import {
 } from "./custom-channel";
 import type { FetchLike } from "./channel-registry";
 import { escalationPlan, escalationStepDefaults, type EscalationPlan, type EscalationStepSettings } from "./escalation";
+import {
+  decideNotification,
+  type NotificationDecision,
+  type NotificationIntelligenceSettings,
+  type NotificationSignal,
+} from "./notification-intelligence";
 
 /** One notice to write, through the one writer (1097). The database triggers govern it: the policy gate (0530), the personal layer (0583), the mail trigger (0055) and the outbound trigger (0613). */
 export interface CenterEmit {
@@ -274,6 +280,16 @@ export class NotificationCenterService {
    *  and quiet-hours respect, enforced identically by notif_escalation_tick in the channel carrier. */
   escalationPlan(step: EscalationStepSettings, opts: { quietNow: boolean; mandatory?: boolean }): EscalationPlan {
     return escalationPlan(step, opts);
+  }
+
+  /** The one notification-intelligence decision (priority/fatigue, off by default): grouping,
+   *  quiet hours, digest timing and escalation stay with their owners; while the setting is off
+   *  every notice is immediate, exactly as before. */
+  intelligenceDecision(
+    settings: Partial<NotificationIntelligenceSettings> | null | undefined,
+    signal: NotificationSignal,
+  ): NotificationDecision {
+    return decideNotification(settings, signal);
   }
 
   /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */
