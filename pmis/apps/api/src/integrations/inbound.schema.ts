@@ -26,7 +26,7 @@ export const inboundKeySchema = z.object({ reason, expires_at: z.string().dateti
 export const inboundRevokeSchema = z.object({ reason }).strict();
 export const inboundRetrySchema = z.object({ reason }).strict();
 
-/** PUT of a source's retry policy (migration 9899, A9): off by default (legacy 5 tries, 1 minute x 3^attempt, then dead, no alert); the admin chooses the numbers and activates it. */
+/** PUT of a source's retry policy (migration 9901, A9): off by default (legacy 5 tries, 1 minute x 3^attempt, then dead, no alert); the admin chooses the numbers and activates it. */
 export const inboundRetryPolicySchema = z
   .object({
     reason,

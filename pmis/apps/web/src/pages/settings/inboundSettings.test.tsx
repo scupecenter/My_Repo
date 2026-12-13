@@ -70,7 +70,7 @@ describe('inbound integrations', () => {
     expect(await screen.findByTestId('inbound-proposals')).toBeInTheDocument();
   }, 30_000);
 
-  it('activates the retry policy of a source with the chosen numbers (9899)', async () => {
+  it('activates the retry policy of a source with the chosen numbers (9901)', async () => {
     await signIn('pm');
     const u = userEvent.setup();
     open();

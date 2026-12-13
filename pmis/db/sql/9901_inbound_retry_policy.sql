@@ -1,5 +1,5 @@
--- 9899_inbound_retry_policy (A9): configurable retry, backoff, jitter, dead-letter and alert settings for inbound integrations.
--- Mirror: db/sql/9899_inbound_retry_policy.sql (kept byte-identical to apps/api/prisma/migrations/9899_inbound_retry_policy/migration.sql).
+-- 9901_inbound_retry_policy (A9): configurable retry, backoff, jitter, dead-letter and alert settings for inbound integrations.
+-- Mirror: db/sql/9901_inbound_retry_policy.sql (kept byte-identical to apps/api/prisma/migrations/9901_inbound_retry_policy/migration.sql).
 --
 -- The retry engine of 4084/4085 already retries a failed draft with back-off (5 tries, then dead, manual retry in the
 -- request log), but every number was hard-coded and nobody was told when a request died. This migration adds the complete
@@ -120,13 +120,13 @@ BEGIN
   d := pg_get_functiondef('public.inbound_ingest(uuid)'::regprocedure);
   IF position('inbound_retry_plan' IN d) = 0 THEN
     o := $q$st := CASE WHEN r.attempts + 1 >= 5 THEN 'dead' ELSE 'retry' END;$q$;
-    IF position(o IN d) = 0 THEN RAISE EXCEPTION '9899: inbound_ingest status line changed, patch not applied'; END IF;
+    IF position(o IN d) = 0 THEN RAISE EXCEPTION '9901: inbound_ingest status line changed, patch not applied'; END IF;
     d := replace(d, o, $q$st := public.inbound_retry_plan(s.id, r.attempts) ->> 'status';$q$);
     o := $q$next_attempt_at = CASE WHEN st = 'retry' THEN now() + (interval '1 minute' * power(3, least(attempts, 3))) END WHERE id = r.id;$q$;
-    IF position(o IN d) = 0 THEN RAISE EXCEPTION '9899: inbound_ingest backoff line changed, patch not applied'; END IF;
+    IF position(o IN d) = 0 THEN RAISE EXCEPTION '9901: inbound_ingest backoff line changed, patch not applied'; END IF;
     d := replace(d, o, $q$payload = CASE WHEN st = 'rejected' THEN NULL ELSE payload END, next_attempt_at = CASE WHEN st = 'retry' THEN now() + make_interval(secs => greatest((public.inbound_retry_plan(s.id, attempts) ->> 'delay_seconds')::numeric * (1 + (random() * 2 - 1) * coalesce((public.inbound_retry_plan(s.id, attempts) ->> 'jitter_percent')::numeric, 0) / 100), 1)) END WHERE id = r.id;$q$);
     o := $q$    RETURN st;$q$;
-    IF (length(d) - length(replace(d, o, ''))) / length(o) <> 1 THEN RAISE EXCEPTION '9899: inbound_ingest return line is not unique, patch not applied'; END IF;
+    IF (length(d) - length(replace(d, o, ''))) / length(o) <> 1 THEN RAISE EXCEPTION '9901: inbound_ingest return line is not unique, patch not applied'; END IF;
     d := replace(d, o, $q$    IF coalesce((public.inbound_retry_plan(s.id, r.attempts) ->> 'alert')::boolean, false) THEN PERFORM public.inbound_retry_alert(s.id, r.id, st, why); END IF;
     RETURN st;$q$);
     EXECUTE d;
@@ -134,14 +134,14 @@ BEGIN
   d := pg_get_functiondef('public.admin_inbound_retry(uuid,text)'::regprocedure);
   IF position('retry_max_attempts' IN d) = 0 THEN
     o := $q$attempts = least(attempts, 4)$q$;
-    IF position(o IN d) = 0 THEN RAISE EXCEPTION '9899: admin_inbound_retry attempts line changed, patch not applied'; END IF;
+    IF position(o IN d) = 0 THEN RAISE EXCEPTION '9901: admin_inbound_retry attempts line changed, patch not applied'; END IF;
     d := replace(d, o, $q$attempts = least(attempts, greatest(coalesce((SELECT CASE WHEN x.retry_policy_enabled THEN x.retry_max_attempts - 1 ELSE 4 END FROM public.inbound_sources x WHERE x.id = r.source_id), 4), 0))$q$);
     EXECUTE d;
   END IF;
   d := pg_get_functiondef('public.inbound_overview_json()'::regprocedure);
   IF position('retry_policy_enabled' IN d) = 0 THEN
     o := $q$'pull_token', s.pull_token_enc IS NOT NULL,$q$;
-    IF position(o IN d) = 0 THEN RAISE EXCEPTION '9899: inbound_overview_json has no pull_token entry to anchor on'; END IF;
+    IF position(o IN d) = 0 THEN RAISE EXCEPTION '9901: inbound_overview_json has no pull_token entry to anchor on'; END IF;
     d := replace(d, o, o || $q$
     'retry_policy_enabled', s.retry_policy_enabled, 'retry_max_attempts', s.retry_max_attempts,
     'retry_backoff_base_seconds', s.retry_backoff_base_seconds, 'retry_backoff_multiplier', s.retry_backoff_multiplier,

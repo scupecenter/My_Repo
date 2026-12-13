@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { beginAs, makeAdmin, superDb } from './helpers';
 
 /**
- * Migration 9899 (A9, inbound retry policy). Off by default: the legacy plan of 4084 (5 tries, 60s x 3^attempt,
+ * Migration 9901 (A9, inbound retry policy). Off by default: the legacy plan of 4084 (5 tries, 60s x 3^attempt,
  * then dead, no alert) is preserved exactly. An admin activates the complete policy (max attempts, backoff base,
  * multiplier and cap, jitter, dead letter on/off, alert on dead/retry/both through the central notification
  * engine); the save door validates, audits and needs a reason; the overview shows the policy. Everything runs
@@ -17,7 +17,7 @@ type J = Record<string, any>;
 beforeAll(async () => { db = await superDb(); adminId = (await makeAdmin(db)).id; });
 afterAll(async () => { await db.end(); });
 
-describe('inbound retry policy (migration 9899)', () => {
+describe('inbound retry policy (migration 9901)', () => {
   it('is off by default with the legacy plan, then an admin activates the complete policy', async () => {
     const reg = (await db.query(`SELECT register_key FROM register_definitions WHERE record_types = ARRAY[]::text[] AND NOT site_scoped ORDER BY register_key LIMIT 1`)).rows[0] as { register_key: string };
     await db.query('BEGIN');

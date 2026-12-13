@@ -174,7 +174,7 @@ export class InboundService implements OnApplicationBootstrap, OnModuleDestroy {
     return r[0]!.j;
   }
 
-  /** PUT /settings/integrations/inbound/sources/:id/retry-policy (migration 9899, A9): the complete retry/backoff/jitter/dead-letter/alert policy, off by default. */
+  /** PUT /settings/integrations/inbound/sources/:id/retry-policy (migration 9901, A9): the complete retry/backoff/jitter/dead-letter/alert policy, off by default. */
   async saveRetryPolicy(_auth: AuthContext, id: string, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
     const sid = parse(uuidSchema, id);
