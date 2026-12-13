@@ -17,7 +17,7 @@ import { DbService } from "../db/db.service";
 import { applyContext, jobContext } from "../logs/context";
 import { JobRunsService } from "../logs/job-runs.service";
 import { gated } from "../jobs/job-gate";
-import { AdapterRegistry, ChannelKey, buildCustomRequest, classify, createAdapters, CUSTOM_KEY, recipientOk, renderMessage, validateCustomChannel, type CustomChannelDefinition } from "./channels";
+import { AdapterRegistry, ChannelKey, buildCustomRequest, classify, createAdapters, CUSTOM_KEY, registerAdaptersIntoCenter, recipientOk, renderMessage, validateCustomChannel, type CustomChannelDefinition } from "./channels";
 import { outboundArchiveSchema, outboundChannelKeySchema, outboundChannelSchema, outboundCustomChannelSchema, outboundDestinationSchema, outboundEnabledPutSchema, outboundReasonSchema } from "./outbound.schema";
 
 const EVERY_MS = 30_000;
@@ -346,7 +346,9 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     private readonly access: AccessService,
     private readonly runs: JobRunsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-  ) {}
+  ) {
+    registerAdaptersIntoCenter(this.adapters);
+  }
 
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
@@ -362,6 +364,7 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
 
   useAdapters(a: AdapterRegistry): void {
     this.adapters = a;
+    registerAdaptersIntoCenter(a);
   }
 
   private key(): Buffer {

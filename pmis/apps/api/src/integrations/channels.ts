@@ -1,4 +1,5 @@
 import { createHmac } from "node:crypto";
+import { registerMessengerAdapter } from "../notifications/channel-registry";
 /**
  * N-063: the provider adapters of the notification channels (WhatsApp, SMS, Telegram) and the mock. One interface, one registry; the worker never names a channel.
  * The real adapters are written and unit-tested against a stubbed `fetch`; they are not live-tested and nothing calls them while the channel is off (Settings).
@@ -170,6 +171,16 @@ export function createAdapters(fetchFn: FetchLike = (url, init) => fetch(url, in
 }
 
 // ------------------------------------------------------------------ the text of a message
+/**
+ * Plug this one adapter set into the central notification registry (the merged central unit):
+ * the center owns the registry/descriptors/readiness, this module owns the provider sends.
+ * Registration only names the adapters; every channel stays OFF until the admin enables it
+ * in Settings and the master switch is on, so nothing sends because of this wiring.
+ */
+export function registerAdaptersIntoCenter(adapters: AdapterRegistry): void {
+  for (const adapter of Object.values(adapters)) registerMessengerAdapter(adapter);
+}
+
 export const TEMPLATE_PLACEHOLDERS = ["title", "event", "link", "at"] as const;
 export const DEFAULT_TEMPLATE = "{title}\n{link}";
 

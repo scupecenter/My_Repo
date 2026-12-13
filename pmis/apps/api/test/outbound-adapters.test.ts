@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { MockAdapter, buildCustomRequest, classify, createAdapters, renderMessage, recipientOk, validateCustomChannel, type CustomChannelDefinition, type FetchLike } from "../src/integrations/channels";
+import { MockAdapter, buildCustomRequest, classify, createAdapters, registerAdaptersIntoCenter, renderMessage, recipientOk, validateCustomChannel, type CustomChannelDefinition, type FetchLike } from "../src/integrations/channels";
+import { channelRegistry } from "../src/notifications/channel-registry";
 
 /** N-063: the provider adapters against a stubbed fetch (request shape, answer mapping, no key in an error), the mock, and the message text. No network, no database. */
 type Call = { url: string; init: Parameters<FetchLike>[1] };
@@ -147,5 +148,15 @@ describe("admin-defined channel (9627)", () => {
     expect(r.body).not.toContain("fake-secret");
     expect(r.headers["x-timestamp"]).toBe("1700000000");
     expect(r.headers["x-signature"]).toMatch(/^sha256=[0-9a-f]{64}$/);
+  });
+});
+
+describe("central registry wiring", () => {
+  it("the one adapter set plugs into the central notification registry (no second unit)", async () => {
+    registerAdaptersIntoCenter(createAdapters(stub(200, { ok: true, result: { message_id: 9 } })));
+    expect(channelRegistry.keys()).toEqual(expect.arrayContaining(["whatsapp", "sms", "telegram", "mock"]));
+    const r = await channelRegistry.send("telegram", { to: "@ops_group", text: "Hello", key: "k1" },
+      { provider: "default", sender: "", templates: {}, max_attempts: 3, backoff_minutes: [1, 5, 30] }, TG);
+    expect(r).toMatchObject({ ok: true, id: "9" });
   });
 });
