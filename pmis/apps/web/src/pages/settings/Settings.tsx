@@ -36,6 +36,7 @@ import { AccessRequestTexts } from '@/components/AccessRequestTexts';
 import { useMe } from '@/api/hooks';
 import { useSecurityPagesAccess } from '@/api/settings';
 import { useMyProfile, useUpdateMyProfile } from '@/api/profile';
+import { useChangedSections } from '@/api/settingsDefaults';
 import { useToast } from '@/components/Toast';
 import { NewBadge } from '@/components/NewBadge';
 import { ContractorRules } from './ContractorRules';
@@ -43,6 +44,7 @@ import { CompanyDocumentTypes } from './CompanyDocumentTypes';
 import { PartyTypeMap } from './PartyTypeMap';
 import { CompanyOnboardingItems } from './CompanyOnboardingItems';
 import { ContractorPerfThresholds } from './ContractorPerfThresholds';
+import { MultiProjectSettings } from './MultiProjectSettings';
 import { RagThresholds } from './RagThresholds';
 import { CompanyScoreSettings } from './CompanyScoreSettings';
 import { RecycleBinScreen } from './RecycleBin';
@@ -146,6 +148,10 @@ import { MaskedFields } from './MaskedFields';
 import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
+import { MasterOrderStatusCard, NotifyAdminsCooldownCard, RequireMfaCard } from './RegistryKeyCards';
+import { SettingsRegistryScreen } from './SettingsRegistry';
+import { ExternalServicesSettings } from './ExternalServicesSettings';
+import { SettingsHealth } from './SettingsHealth';
 import { ReportLibrarySettings } from './ReportLibrarySettings';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
@@ -161,7 +167,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'link-health', adminOnly: true }, { key: 'final-check', adminOnly: true }, { key: 'acceptance' }, { key: 'entity-kinds', adminOnly: true }, { key: 'link-types', adminOnly: true }, { key: 'file-sources', adminOnly: true }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
   { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'legal-holds' }, { key: 'search', adminOnly: true }] },
-  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'masking', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'report-library', adminOnly: true }] },
+  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'masking', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'registry', adminOnly: true }, { key: 'external-services', adminOnly: true }, { key: 'settings-health', adminOnly: true }, { key: 'report-library', adminOnly: true }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
@@ -172,7 +178,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   // Connect Mobile (9732): the one settings screen of the Connect Mobile module (full contract). The other Connect sections (messaging, channels, meetings, calls) join with their modules.
   { key: 'connect', sections: [{ key: 'mobile' }] },
-  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }] },
+  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }, { key: 'projects' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
     // AI foundation (1661): one tab, one page; the page itself blocks anyone without the `ai` edit right (aiset.blocked).
   { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
@@ -248,6 +254,7 @@ function Layout() {
   const { t } = useTranslation();
   const secVisible = useSecurityVisible();
   const { mode, set, busy } = useSettingsMode();
+  const { tabs: changedTabs } = useChangedSections();
   const tabs = (mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible);
   return (
     <div data-testid="page-settings">
@@ -255,8 +262,8 @@ function Layout() {
       <ChangePreviewSwitch />
       <SettingsSearch />
       <nav className="my-3 flex flex-wrap items-center gap-1" aria-label={t('nav.admin.settings')}>
-        <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}</NavLink>
-        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}</NavLink>)}
+        <NavLink to="/admin/settings/all" data-testid="settings-tab-all" className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t('settings.tab_all')}{changedTabs.size > 0 && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid="settings-tab-all-changed" className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink>
+        {tabs.map((tab) => <NavLink key={tab.key} to={`/admin/settings/${tab.key}`} data-testid={`settings-tab-${tab.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.tab_${tab.key}`)}{changedTabs.has(tab.key) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-tab-changed-${tab.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink>)}
         <button type="button" className="btn ms-auto px-2 py-1 text-xs" data-testid="settings-mode-toggle" data-mode={mode} disabled={busy} aria-pressed={mode === 'advanced'} onClick={() => set(mode === 'basic' ? 'advanced' : 'basic')}>
           {t(mode === 'basic' ? 'settings.mode_show_advanced' : 'settings.mode_hide_advanced')}
         </button>
@@ -271,6 +278,7 @@ function TabFrame({ tab }: { tab: string }) {
   const { t } = useTranslation();
   const me = useMe(true);
   const secVisible = useSecurityVisible();
+  const { sections: changedSections } = useChangedSections();
   const def = SETTINGS_TABS.find((x) => x.key === tab);
   const sections = (def?.sections ?? []).filter((s) => !s.adminOnly || me.data?.is_system_admin);
   const section = useLocation().pathname.split('/')[4] ?? '';
@@ -278,7 +286,7 @@ function TabFrame({ tab }: { tab: string }) {
   return (
     <div>
       <nav className="mb-3 flex flex-wrap gap-1 border-b border-line pb-2" aria-label={t(`settings.tab_${tab}`)}>
-        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
+        {sections.map((s) => <NavLink key={s.key} to={`/admin/settings/${tab}/${s.key}`} data-testid={`settings-section-${tab}-${s.key}`} className={({ isActive }) => `btn ${isActive ? 'btn-accent' : ''}`}>{t(`settings.section_${tab}_${s.key}`)}{changedSections.has(`${tab}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-section-changed-${tab}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}{tab === 'screens' && s.key === 'interface' && <NewBadge feature="interface-settings" />}</NavLink>)}
       </nav>
       <WhereUsed id={`${tab}/${section}`} />
       {/* R3-6: a draft of what is typed on a Settings page, except the security tab (nothing of it is kept in the browser) */}
@@ -299,6 +307,7 @@ function SettingsIndex() {
   const me = useMe(true);
   const secVisible = useSecurityVisible();
   const { mode } = useSettingsMode();
+  const { sections: changedSections } = useChangedSections();
   return (
     <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="settings-index">
       {(mode === 'basic' ? SETTINGS_TABS.filter((x) => !x.advanced) : SETTINGS_TABS).filter((tab) => tab.key !== 'security' || secVisible).map((tab) => {
@@ -309,7 +318,7 @@ function SettingsIndex() {
             <p className="text-xs text-mute">{t(`settings.index_${tab.key}`)}</p>
             {sections.length > 0 && (
               <ul className="flex flex-wrap gap-1">
-                {sections.map((s) => <li key={s.key}><NavLink to={`/admin/settings/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}</NavLink></li>)}
+                {sections.map((s) => <li key={s.key}><NavLink to={`/admin/settings/${tab.key}/${s.key}`} data-testid={`settings-index-${tab.key}-${s.key}`} className="btn px-2 py-1 text-xs">{t(`settings.section_${tab.key}_${s.key}`)}{changedSections.has(`${tab.key}/${s.key}`) && <span aria-label={t('settings.changed')} title={t('settings.changed')} data-testid={`settings-index-changed-${tab.key}-${s.key}`} className="ms-1 inline-block h-2 w-2 rounded-full bg-accent" />}</NavLink></li>)}
               </ul>
             )}
           </div>
@@ -375,6 +384,7 @@ export function SettingsRoutes() {
           <Route path="time-tracking" element={<TimeTrackingSettings />} />
           <Route path="field-forms" element={<FieldFormsSettings />} />
           <Route path="map" element={<MapSettings />} />
+          <Route path="projects" element={<MultiProjectSettings />} />
           <Route path="weather" element={<WeatherSettings />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
           <Route path="rag" element={<RagThresholds />} />
@@ -389,7 +399,7 @@ export function SettingsRoutes() {
         <Route path="alerts" element={<TabFrame tab="alerts" />}>
           <Route index element={<Navigate to="policy" replace />} />
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
-          <Route path="policy" element={<Notifications />} />
+          <Route path="policy" element={<><Notifications /><NotifyAdminsCooldownCard /></>} />
           <Route path="threads" element={<CommentThreadsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
@@ -459,7 +469,7 @@ export function SettingsRoutes() {
           </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
-          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /></>} />
+          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /><MasterOrderStatusCard /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />
@@ -477,7 +487,10 @@ export function SettingsRoutes() {
           <Route path="file-limits" element={<FileLimitsSettings />} />
           <Route path="scoped" element={<ScopedSettings />} />
           <Route path="values" element={<SystemValues />} />
+          <Route path="registry" element={<SettingsRegistryScreen />} />
           <Route path="changes" element={<ConfigChanges />} />
+                  <Route path="external-services" element={<ExternalServicesSettings />} />
+                  <Route path="settings-health" element={<SettingsHealth />} />
                   <Route path="report-library" element={<ReportLibrarySettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
@@ -490,7 +503,7 @@ export function SettingsRoutes() {
           <Route path="alerts" element={<RequireSecurity><AlertSettingsPanel /></RequireSecurity>} />
           <Route path="support" element={<RequireSecurity><SupportAccess /></RequireSecurity>} />
           <Route path="newdevice" element={<RequireSecurity><NewDeviceCode /></RequireSecurity>} />
-          <Route path="passkeys" element={<RequireSecurity><Passkeys /></RequireSecurity>} />
+          <Route path="passkeys" element={<RequireSecurity><><Passkeys /><RequireMfaCard /></></RequireSecurity>} />
           <Route path="pages" element={<RequireSecurity><SecurityPages /></RequireSecurity>} />
           <Route path="staff" element={<StaffVisibility />} />
           <Route path="retention" element={<Retention />} />
@@ -501,7 +514,7 @@ export function SettingsRoutes() {
           <Route path="support" element={<SupportAccess />} />
           <Route path="guests" element={<GuestAccess />} />
           <Route path="newdevice" element={<NewDeviceCode />} />
-          <Route path="passkeys" element={<Passkeys />} />
+          <Route path="passkeys" element={<><Passkeys /><RequireMfaCard /></>} />
           <Route path="signinblock" element={<SigninBlockSettings />} />
           <Route path="explain" element={<AccessExplanationSettings />} />
           <Route path="review" element={<AccessReviewSettings />} />
