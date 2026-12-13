@@ -7,6 +7,7 @@ import {
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 const UNITS = ['count', 'percent', 'ratio', 'days', 'sites', 'currency', 'score'] as const;
 const KINDS = ['direct', 'weighted', 'derived'] as const;
@@ -181,6 +182,15 @@ export function PmoMetricsSettings() {
         }}>
         <p className="text-sm">{t('pmoMetrics.confirm')}</p>
       </FormDialog>
+      <UnsavedGuard scope="settings" dirty={!!draft || !!cfgDraft} needsReason label={t('ui.guard_settings')}
+        onSave={(reason) => new Promise<boolean>((res) => {
+          if (draft && !err) { submitMetric(reason); res(true); }
+          else if (cfgDraft) {
+            const { version, ...body } = cfg; void version;
+            saveSettings.mutate({ version: settings.data.version, body: { ...body, reason } },
+              { onSuccess: () => { setCfgDraft(null); res(true); }, onError: () => res(false) });
+          } else res(false);
+        })} />
     </section>
   );
 }
