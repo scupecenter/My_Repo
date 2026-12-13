@@ -3411,7 +3411,11 @@ export interface paths {
         delete: operations["removeGroupMember"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear the end date of a membership
+         * @description The date only drives an in-app reminder before the end (setting `expiry.radar`, key `delegation_ends`); the member stays until removed. Same rights and System Admin rules as removing a member. `ends_on` null clears it; a date in the past is 422.
+         */
+        patch: operations["setGroupMemberEnd"];
         trace?: never;
     };
     "/delegations": {
@@ -6472,6 +6476,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-link-derive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The auto-fill rules of the register links (0.15.8020)
+         * @description 0.15.8020 (L1, migration 8020). Any signed-in user reads the rules; the record form needs them.
+         */
+        get: operations["getLinkDerive"];
+        /**
+         * Save the auto-fill rules of the register links (0.15.8020)
+         * @description 0.15.8020 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+         */
+        put: operations["setLinkDerive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/register-links/check": {
         parameters: {
             query?: never;
@@ -7506,12 +7534,12 @@ export interface paths {
         };
         /**
          * Expiry radar setting (0.15.640)
-         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`), and the contract-payment (`contract_payments`) and delegation/role/group end (`delegation_ends`) reminder sources of migration 4731, off by default.
          */
         get: operations["getExpiryRadarSetting"];
         /**
          * Save the expiry radar (0.15.640)
-         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after). 0.15.4731: `contract_payments` and `delegation_ends` edit the two reminder sources of the same setting (switch, 1 to 6 lead times; the end reminders also choose roles, delegations and group memberships). Absent, they keep their stored values; a save never drops them. Audited (`expiry_radar_reminders_update`) when they change.
          */
         put: operations["setExpiryRadarSetting"];
         post?: never;
@@ -7932,10 +7960,30 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The datasets of the BI feed (0.15.1702)
-         * @description 0.15.1702. The Report Center datasets the caller may read as paged JSON, with the row cap. Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+         * The datasets of the BI feed (0.15.1705)
+         * @description 0.15.1705. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
          */
         get: operations["getBiDatasets"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/dictionary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The metric dictionary of the BI feed (0.15.1707)
+         * @description 0.15.1707. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+         */
+        get: operations["getBiDictionary"];
         put?: never;
         post?: never;
         delete?: never;
@@ -7964,6 +8012,86 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/bi/odata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData v4 service document of the BI feed (0.15.9894)
+         * @description 0.15.9894. The datasets as OData v4 entity sets (JSON, odata.metadata=minimal, header OData-Version 4.0). Same gate, token scope (reports:bi_read) and per-read audit as the JSON feed. Query errors answer 400 in the OData error shape. Read-only; nothing here writes.
+         */
+        get: operations["getBiODataServiceDocument"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/$metadata": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The OData v4 CSDL metadata of the BI feed (0.15.9894)
+         * @description 0.15.9894. One entity type per dataset (namespace Sham.Bi) with a synthetic Int32 key row_id (the 1-based position in one run, stable only inside it) and the dataset columns (number as Edm.Double, date as Edm.Date, text as Edm.String). Dataset keys and column codes are sanitised to OData identifiers (letters, digits, underscores; collisions get a suffix), and the same names come back in the service document, the queries and the rows.
+         */
+        get: operations["getBiODataMetadata"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/{set}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One page of a BI OData entity set (0.15.9894)
+         * @description 0.15.9894. Runs the dataset as the caller (rights and region RLS apply) and answers one page. Query options $top, $skip, $filter (eq ne gt ge lt le, and or not, parentheses, string/number/date yyyy-mm-dd/true/false/null literals, contains/startswith/endswith), $select, $orderby and $count=true; $format accepts only json; any other option or parameter is refused 400, never silently ignored. The page size is at most the row cap; a next page comes as @odata.nextLink with $skip advanced and a client $top reduced by what was already sent. Unknown set is 404. One audit row per call.
+         */
+        get: operations["getBiODataEntitySet"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/bi/odata/{set}/$count": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The count of a BI OData entity set after $filter (0.15.9894)
+         * @description 0.15.1704. Plain text. Only $filter and the feed's own parameters (region_id, from, to, since) apply; any other query option is refused 400. One audit row per call.
+         */
+        get: operations["getBiODataCount"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/bi-feed": {
         parameters: {
             query?: never;
@@ -7973,7 +8101,7 @@ export interface paths {
         };
         /**
          * The BI feed setting (0.15.1702)
-         * @description 0.15.1702. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
+         * @description 0.15.1705. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
          */
         get: operations["getBiFeedSetting"];
         /**
@@ -8752,6 +8880,93 @@ export interface paths {
          */
         get: operations["listNotificationTypes"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/masked-fields": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The masking list (0.15.9914)
+         * @description The one masking list the AI context and the BI feed share: a field whose scope covers a consumer is omitted from everything that consumer receives - never replaced by a placeholder. The known sensitive fields ship on this list. System Admin only.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The masking list. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaskedFieldsSetting"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        /**
+         * Replace the masking list (0.15.9914, audited, ETag + step-up)
+         * @description System Admin only; a fresh step-up and a reason apply; the change rides the append-only audit log (action masked_fields_update) and an ETag refuses a stale write. Replaying the list already in force is refused.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header: {
+                    /** @description The ETag last read. */
+                    "If-Match": components["parameters"]["IfMatch"];
+                };
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        reason: components["schemas"]["Reason"];
+                    } & {
+                        fields: {
+                            field: components["schemas"]["MaskedFieldCode"];
+                            scope: components["schemas"]["MaskedFieldScope"];
+                            note_en?: string;
+                            note_ar?: string;
+                        }[];
+                    };
+                };
+            };
+            responses: {
+                /** @description The masking list as saved. */
+                200: {
+                    headers: {
+                        ETag: components["headers"]["ETag"];
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["MaskedFieldsSetting"];
+                    };
+                };
+                400: components["responses"]["BadRequest"];
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+                412: components["responses"]["PreconditionFailed"];
+                428: components["responses"]["PreconditionRequired"];
+            };
+        };
         post?: never;
         delete?: never;
         options?: never;
@@ -9673,6 +9888,446 @@ export interface paths {
          */
         put: operations["setNavLayout"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The AI configuration (0.15.1661)
+         * @description Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
+         */
+        get: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The state. */
+                200: {
+                    headers: {
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        /**
+         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
+         * @description A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": components["schemas"]["AiConfig"] & {
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        ETag?: string;
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                409: components["responses"]["Conflict"];
+                412: components["responses"]["PreconditionFailed"];
+                422: components["responses"]["Unprocessable"];
+                428: components["responses"]["PreconditionRequired"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/key": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set or replace one provider key (write-only, encrypted at rest) (0.15.1661)
+         * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
+         */
+        put: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        provider: "local" | "external";
+                        key: string;
+                        reason: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description Saved. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiState"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/ai/calls": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The per-use audit of AI calls of one day (admin) (0.15.1661)
+         * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
+         */
+        get: {
+            parameters: {
+                query?: {
+                    /** @description The day (default today). */
+                    day?: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description The calls. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            items?: components["schemas"]["AiCallRow"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/draft-text": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Draft text for one site (0.15.1661+, citations spec)
+         * @description The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        site_id: string;
+                        instruction?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The draft and its sources. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/summarize": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Summarize the task status of one site (0.15.1661+, citations spec)
+         * @description Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        site_id: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The summary and its sources. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                404: components["responses"]["NotFound"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Natural-language site search (0.15.1661+, citations spec)
+         * @description Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        question: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The answer with the filter */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"] & {
+                            filter: {
+                                /** @enum {string|null} */
+                                overall_status?: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled" | null;
+                                region_id?: number | null;
+                                overdue?: boolean | null;
+                                q?: string | null;
+                            };
+                            total: number;
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/data-quality": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Data-quality suggestions for the visible sites (0.15.1661+, citations spec)
+         * @description Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        scope: "sites";
+                    };
+                };
+            };
+            responses: {
+                /** @description The suggestions and the flagged sites. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                422: components["responses"]["Unprocessable"];
+            };
+        };
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/ai/doc-reading": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Read one photo of a document with the vision model (0.15.1661+, citations spec)
+         * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
+         */
+        post: {
+            parameters: {
+                query?: never;
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody: {
+                content: {
+                    "application/json": {
+                        filename: string;
+                        /** @enum {string} */
+                        mime: "image/jpeg" | "image/png" | "image/webp";
+                        content_base64: string;
+                        instruction?: string;
+                    };
+                };
+            };
+            responses: {
+                /** @description The extracted fields; the upload is the source. */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["AiAnswer"];
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+                403: components["responses"]["Forbidden"];
+                /** @description The file is over 10 MB. */
+                413: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content?: never;
+                };
+                422: components["responses"]["Unprocessable"];
+            };
+        };
         delete?: never;
         options?: never;
         head?: never;
@@ -11788,6 +12443,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/links/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health of the declared links, with example records to fix (0.15.8019)
+         * @description 0.15.8019 (L3, migration 8019). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+         */
+        get: operations["getRegisterLinkHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -11820,6 +12495,26 @@ export interface paths {
          * @description 0.15.332 (D60). One row per link field of the register in the declaration table `register_links`: the field, the target register, the target record type when given, whether the target must be of the same site, and whether the database checks the id in entry (`enforce`). Needs the register view.
          */
         get: operations["listRegisterLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{key}/link-derive/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The values to copy from the picked record into empty fields (0.15.8020)
+         * @description 0.15.8020 (L1, migration 8020). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+         */
+        get: operations["getRegisterLinkDerive"];
         put?: never;
         post?: never;
         delete?: never;
@@ -20863,6 +21558,26 @@ export interface components {
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
         };
+        LinkDeriveRule: {
+            /** @description The register that holds the link. */
+            register_key: string;
+            /** @description The link field of that register. */
+            field: string;
+            /** @description The field of the linked record that is copied. */
+            from_field: string;
+            /** @description The field of the record that holds the link, filled when empty. */
+            to_field: string;
+            /** @description Default true. A rule is switched off, never removed. */
+            enabled?: boolean;
+        };
+        /** @description 0.15.8020. The setting registers.link_derive (default no rule). */
+        LinkDerive: {
+            version: number;
+            rules: components["schemas"]["LinkDeriveRule"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         LinkFillField: {
             code: string;
             label_en: string;
@@ -23316,6 +24031,101 @@ export interface components {
             }[];
             nav: components["schemas"]["ModuleKey"][];
         };
+        AiProviderCfg: {
+            /** @description provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
+            endpoint_url: string;
+            /** @description The model list of this provider. */
+            models: string[];
+            /** @description Empty or one of models; the model a call uses (else the first of the list). */
+            default_model: string;
+            timeout_ms: number;
+        };
+        AiConfig: {
+            /**
+             * @description The mode: off (no read, no write; the default and the instant kill switch), read only, or read and write (write needs read).
+             * @enum {string}
+             */
+            access: "off" | "read" | "read_write";
+            /**
+             * @description The active provider.
+             * @enum {string}
+             */
+            provider: "local" | "external";
+            providers: {
+                local: components["schemas"]["AiProviderCfg"];
+                external: components["schemas"]["AiProviderCfg"];
+            };
+            /** @description The lock that lets data leave the network: while off, every external call (primary or fallback) is refused. */
+            external_allowed: boolean;
+            /** @description On: a failed call retries once against the other provider (an external fallback still needs external_allowed). */
+            fallback: boolean;
+            features: {
+                draft_text?: boolean;
+                summarize?: boolean;
+                nl_search?: boolean;
+                data_quality?: boolean;
+                doc_reading?: boolean;
+            };
+            per_user_daily: number;
+            global_daily: number;
+            /** @description On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts. */
+            keep_text: boolean;
+            /** @description Literal texts never sent to the model. */
+            redact: string[];
+            /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.9893). */
+            retention_days: number;
+        };
+        /** @description One record an AI answer used (the citations spec); entity site links to /sites/:id. */
+        AiSource: {
+            entity: string;
+            id: string;
+            display: string;
+        };
+        /** @description A feature answer: the audit row id, the draft text and the records it read. */
+        AiAnswer: {
+            /** Format: uuid */
+            id: string;
+            text: string;
+            sources: components["schemas"]["AiSource"][];
+        };
+        /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
+        AiState: components["schemas"]["AiConfig"] & {
+            /** @description access is not off. */
+            enabled?: boolean;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"];
+            version?: number;
+            can_edit?: boolean;
+            has_key?: {
+                local?: boolean;
+                external?: boolean;
+            };
+            usage?: {
+                today?: number;
+                mine_today?: number;
+            };
+        };
+        AiCallRow: {
+            /** Format: uuid */
+            id?: string;
+            feature?: string;
+            /** @enum {string} */
+            provider?: "local" | "external";
+            model?: string;
+            /** @enum {string} */
+            status?: "running" | "ok" | "error" | "refused";
+            error_code?: string | null;
+            request_bytes?: number;
+            response_bytes?: number;
+            /** Format: date-time */
+            created_at?: string;
+            /** Format: date-time */
+            finished_at?: string | null;
+            user?: components["schemas"]["UserRef"];
+            prompt_text?: string | null;
+            response_text?: string | null;
+        };
         UserRef: {
             /** Format: uuid */
             id: string;
@@ -23596,6 +24406,11 @@ export interface components {
                 status?: components["schemas"]["UserStatus"];
                 /** Format: date-time */
                 added_at: string;
+                /**
+                 * Format: date
+                 * @description Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.
+                 */
+                ends_on?: string | null;
             }[];
         };
         Delegation: {
@@ -27446,9 +28261,35 @@ export interface components {
          * @enum {string}
          */
         PerfLevel: "green" | "amber" | "red" | "none";
+        /** @description A field or column code such as national_id or salary. */
+        MaskedFieldCode: string;
+        /**
+         * @description Which consumers the field is withheld from: ai (the AI context), feed (the BI feed) or both. Masked means omitted, never a placeholder.
+         * @enum {string}
+         */
+        MaskedFieldScope: "ai" | "feed" | "both";
+        MaskedFieldItem: {
+            field: components["schemas"]["MaskedFieldCode"];
+            scope: components["schemas"]["MaskedFieldScope"];
+            /** @description Why the field is masked (English). */
+            note_en: string;
+            /** @description Why the field is masked (Arabic). */
+            note_ar: string;
+        };
+        MaskedFieldsSetting: {
+            fields: components["schemas"]["MaskedFieldItem"][];
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: components["schemas"]["UserRef"];
+            version: number;
+            /** @description Whether the caller may write (a System Admin). */
+            can_edit: boolean;
+        };
         BiFeedSetting: {
             enabled: boolean;
             row_cap: number;
+            /** @description Daily call budget per owner over the UTC day; 0 = no budget (migration 1821). */
+            daily_calls: number;
             owner_ids: string[];
             owners: {
                 [key: string]: unknown;
@@ -28259,10 +29100,30 @@ export interface components {
                 label_ar?: string | null;
             }[];
         };
+        /** @description Contract payment reminders (4731): notice before a contract payment falls due. Off by default; reminder only, no invoice is created. */
+        ExpiryRadarContractPayments: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+        };
+        /** @description End reminders (4731): notice before a delegation, a role assignment or a group membership ends. Off by default; reminder only, nothing is extended or removed. On save the three toggles may be absent and keep their stored values. */
+        ExpiryRadarDelegationEnds: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+            /** @description Watch role assignment end dates. */
+            roles: boolean;
+            /** @description Watch delegation end dates. */
+            delegations: boolean;
+            /** @description Watch group membership end dates. */
+            groups: boolean;
+        };
         ExpiryRadarSetting: {
             enabled: boolean;
             version: number;
             registers: components["schemas"]["ExpiryRadarRegister"][];
+            contract_payments: components["schemas"]["ExpiryRadarContractPayments"];
+            delegation_ends: components["schemas"]["ExpiryRadarDelegationEnds"];
             /** @description Active, enabled registers with at least one active date field. */
             candidates: components["schemas"]["ExpiryRadarCandidate"][];
             /** Format: date-time */
@@ -32519,7 +33380,7 @@ export interface components {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
-            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events. */
+            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.1706 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}). */
             event_kinds: string[];
             /** @description 0.15.860. Active register keys a destination may be limited to. */
             register_keys: string[];
@@ -43257,6 +44118,39 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    setGroupMemberEnd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: components["parameters"]["GroupId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    ends_on: string | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listDelegations: {
         parameters: {
             query?: {
@@ -48761,6 +49655,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getLinkDerive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules and the version (ETag). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setLinkDerive: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    rules: components["schemas"]["LinkDeriveRule"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The saved rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     checkRegisterLinkData: {
         parameters: {
             query: {
@@ -50784,6 +51733,18 @@ export interface operations {
                         /** @description One notice per record and date up to N days after the date; 0 = off (1450). */
                         overdue_days?: number;
                     }[];
+                    contract_payments?: components["schemas"]["ExpiryRadarContractPayments"];
+                    /** @description End reminders (4731). The three toggles may be absent and keep their stored values. */
+                    delegation_ends?: {
+                        enabled: boolean;
+                        lead_days: number[];
+                        /** @description Watch role assignment end dates. */
+                        roles?: boolean;
+                        /** @description Watch delegation end dates. */
+                        delegations?: boolean;
+                        /** @description Watch group membership end dates. */
+                        groups?: boolean;
+                    };
                 };
             };
         };
@@ -51638,11 +52599,52 @@ export interface operations {
                 content: {
                     "application/json": {
                         row_cap: number;
+                        /** @description The daily call budget per owner over the UTC day; 0 = no budget. */
+                        daily_budget: number;
+                        /** @description The reads already counted against the budget today (UTC). */
+                        daily_used: number;
                         datasets: {
                             key: string;
                             group: string;
                             title_en: string;
                             title_ar: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiDictionary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The dictionary. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        entries: {
+                            key: string;
+                            group: string;
+                            title_en: string;
+                            title_ar: string;
+                            /** @description Whether a <key>__deletes companion dataset exists. */
+                            deletes: boolean;
+                            metrics: {
+                                code: string;
+                                description_en: string;
+                                description_ar: string;
+                                unit?: string;
+                            }[];
                         }[];
                     };
                 };
@@ -51659,6 +52661,8 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
+                /** @description 0.15.1704. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
             };
             header?: never;
             path: {
@@ -51677,6 +52681,11 @@ export interface operations {
                     "application/json": {
                         dataset: string;
                         as_of: string;
+                        /**
+                         * Format: date-time
+                         * @description The incremental-read watermark of this run (same value as as_of); pass it back as the since parameter of the next read.
+                         */
+                        watermark: string;
                         page: number;
                         page_size: number;
                         row_cap: number;
@@ -51697,6 +52706,143 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
+        };
+    };
+    getBiODataServiceDocument: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The service document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json;odata.metadata=minimal": {
+                        "@odata.context": string;
+                        value: {
+                            name: string;
+                            /** @enum {string} */
+                            kind: "EntitySet";
+                            url: string;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiODataMetadata: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSDL document. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/xml": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getBiODataEntitySet: {
+        parameters: {
+            query?: {
+                $top?: number;
+                $skip?: number;
+                $filter?: string;
+                $select?: string;
+                $orderby?: string;
+                $count?: "true" | "false";
+                $format?: "json";
+                region_id?: number;
+                from?: string;
+                to?: string;
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                set: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The page. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json;odata.metadata=minimal": {
+                        "@odata.context": string;
+                        "@odata.count"?: number;
+                        "@odata.nextLink"?: string;
+                        /**
+                         * Format: date-time
+                         * @description The incremental-read watermark of this run; pass it back as the since parameter.
+                         */
+                        "@sham.watermark"?: string;
+                        value: {
+                            [key: string]: unknown;
+                        }[];
+                    };
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getBiODataCount: {
+        parameters: {
+            query?: {
+                $filter?: string;
+                region_id?: number;
+                from?: string;
+                to?: string;
+                /** @description 0.15.1704. Custom parameter (not a $-system option): incremental watermark, ISO 8601 datetime with a zone; the entity set answers the annotation @sham.watermark and keeps since across @odata.nextLink. Docs: docs/spec/bi-feed-sync.md */
+                since?: string;
+            };
+            header?: never;
+            path: {
+                set: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The count. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/plain": number;
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
         };
     };
     getBiFeedSetting: {
@@ -51735,6 +52881,8 @@ export interface operations {
                 "application/json": {
                     enabled: boolean;
                     row_cap: number;
+                    /** @description 0.15.1705. Daily call budget per owner over the UTC day; 0 = no budget. */
+                    daily_calls: number;
                     owner_ids: string[];
                     reason: string;
                 };
@@ -58515,6 +59663,44 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getRegisterLinkHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One item per active link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            register_key: string;
+                            field_code: string;
+                            target_register: string;
+                            rows: number;
+                            with_value: number;
+                            orphan_rows: number;
+                            empty_rows: number;
+                            orphans: {
+                                [key: string]: unknown;
+                            }[];
+                            empties: {
+                                [key: string]: unknown;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listRegisterLinkOrphans: {
         parameters: {
             query?: never;
@@ -58577,6 +59763,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterLinkDerive: {
+        parameters: {
+            query: {
+                entity_id: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values to copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fills: {
+                            to_field: string;
+                            value: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
