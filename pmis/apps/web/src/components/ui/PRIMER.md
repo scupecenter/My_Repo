@@ -4,7 +4,7 @@ Presentation only. The Primer method (simple, clear menus, tables, tabs, buttons
 and density) is adapted onto the existing tokens and components; it replaces nothing.
 
 Colour/identity profiles: seven `data-brand` designs — current, sham, executive, field,
-obsidian, sahara and primer. The primer profile (owner decision 2026-12-13, migration 9661)
+obsidian, sahara and primer. The primer profile (owner decision 2026-12-13, migration 9667)
 is a GitHub-like neutral identity in both themes: grey canvas and sidebar with white cards
 in light, near-black canvas and sidebar in dark, a blue accent/link and a green primary
 action (`--primary`; every other design keeps `--primary` equal to its accent, so its
@@ -24,7 +24,7 @@ Preserved exactly:
 - Arabic RTL and Cairo: logical properties only (`inline-start/end`, `ms-/me-/ps-/pe-`,
   `text-start`), the existing `--font` (Cairo first) and `html[lang=ar]` line height.
 - Google Maps / OSM and all data, API, permission and settings values: the only schema
-  change is migration 9661 widening the allowed design names to include `primer`.
+  change is migration 9667 widening the allowed design names to include `primer`.
 - Luxury look: the existing shadows, radii and type scale are unchanged; the foundation
   only sizes and spaces the primitives below.
 - Density: comfortable is the default (`DEFAULT_UI_DENSITY`); compact is optional.

@@ -2,7 +2,7 @@ import { test } from '@playwright/test';
 import path from 'node:path';
 import { login } from './helpers';
 
-// Run with: SHOTS=1 npx playwright test e2e/screenshotsBrands.spec.ts   (the designs of 0164 and 9661 on My Work and the Dashboard; EN/AR, light/dark)
+// Run with: SHOTS=1 npx playwright test e2e/screenshotsBrands.spec.ts   (the designs of 0164 and 9667 on My Work and the Dashboard; EN/AR, light/dark)
 const OUT = process.env.SHOTS_OUT ?? path.resolve('../../design/screens/brands');
 test.skip(!process.env.SHOTS, 'screenshots are generated on demand');
 
