@@ -212,3 +212,9 @@ REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON change_requests, as_built_type_source
 
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON search_corpora, search_index_entries, score_profiles, score_factors, score_history, contract_schemas, contract_schema_versions, label_catalogue, label_drafts, attachment_profiles, attachments, attachment_downloads FROM sham_app, pmis_app;  -- 9930-9934, 10970: engine package H tables only through the engine definer doors; SELECT stays (RLS)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON projects, project_members FROM sham_app, pmis_app;  -- 2640 / 7226 / 9183: projects and their membership are written only by the seed path and the migration role; reads are row-scoped to the member
+REVOKE ALL ON pmo_portfolios, pmo_portfolio_projects, pmo_portfolio_members, pmo_strategies, pmo_strategy_goals, pmo_rebalance_runs, pmo_rebalance_items, pmo_terminations, pmo_termination_steps, pmo_metric_definitions, pmo_metric_values, pmo_metric_inputs, pmo_benefit_goal_links FROM sham_app, pmis_app;  -- 9643-9646: the PMO foundation tables only through the pmo_* definer functions (owner pmis_definer)
+DO $$ BEGIN
+  -- 9643: the portfolio-site view is a view, so the blanket grant on all tables would reach it on every deploy; it is read only through the pmo_* definer functions.
+  EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM sham_app, pmis_app';
+  EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM sham_app, pmis_app';
+END $$;
