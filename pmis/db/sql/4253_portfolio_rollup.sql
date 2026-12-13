@@ -1,7 +1,11 @@
 -- 4253_portfolio_rollup (FT-02, contract 0.15.4253): a portfolio object — a named grouping of sites — with a roll-up grid
 -- and portfolio-level status updates, on top of the existing dashboard / Project Status data.
 --
--- A portfolio groups sites for leadership reporting; it holds no progress of its own. The grid (GET /portfolios/{id}) rolls
+-- Operational site grouping only (P0 point 1): this FT-02 grouping groups SITES for
+-- leadership reporting; it is not the project portfolio model. The one portfolio model
+-- is pmo_portfolios (#3913) over projects; nothing here defines, copies or feeds a
+-- project portfolio, and grouping_kind is fixed to 'operational_site_group' so no row
+-- can claim to be one. It holds no progress of its own. The grid (GET /portfolios/{id}) rolls
 -- each member site up from the Project Status engine (dash_project_status, group_by 'site': progress %, planned %, SPI) plus the
 -- site's own row (overall_status, region), its open-task workload and its task dates; the RAG colour of a row uses the saved
 -- progress-RAG thresholds (dashboard.progress_rag, the SPI item) so one setting colours every figure. The portfolio's own status
@@ -19,10 +23,16 @@ CREATE TABLE IF NOT EXISTS public.portfolios (
   owner_id uuid NOT NULL REFERENCES public.users(id),
   created_by uuid NOT NULL REFERENCES public.users(id),
   version integer NOT NULL DEFAULT 1,
+  grouping_kind text NOT NULL DEFAULT 'operational_site_group' CHECK (grouping_kind = 'operational_site_group'),
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now()
 );
-COMMENT ON TABLE public.portfolios IS 'FT-02: a named grouping of sites for leadership roll-up reporting. Holds no progress of its own; the grid is computed from the Project Status engine.';
+ALTER TABLE public.portfolios ADD COLUMN IF NOT EXISTS grouping_kind text NOT NULL DEFAULT 'operational_site_group'
+  CHECK (grouping_kind = 'operational_site_group');
+COMMENT ON TABLE public.portfolios IS 'FT-02: an operational grouping of sites for leadership roll-up reporting (grouping_kind operational_site_group). Not the project portfolio model (pmo_portfolios); holds no progress of its own; the grid is computed from the Project Status engine.';
+CREATE OR REPLACE VIEW public.operational_site_groups AS
+SELECT id, name, description, owner_id, grouping_kind, version, created_at, updated_at FROM public.portfolios;
+COMMENT ON VIEW public.operational_site_groups IS 'The FT-02 operational site groups under their operational name; the project portfolio model is pmo_portfolios.';
 CREATE INDEX IF NOT EXISTS portfolios_owner_idx ON public.portfolios (owner_id);
 
 CREATE TABLE IF NOT EXISTS public.portfolio_sites (

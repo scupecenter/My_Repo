@@ -79,6 +79,8 @@ export interface PortfolioStatusDto {
 }
 
 export interface PortfolioSummaryDto {
+  /** Operational site grouping only; the project portfolio model is pmo_portfolios (#3913). */
+  grouping_kind: 'operational_site_group';
   id: string;
   name: string;
   description: string | null;
@@ -101,7 +103,8 @@ export interface PortfolioDetailDto extends PortfolioSummaryDto {
 }
 
 /**
- * FT-02 (contract 0.15.4253): portfolios — named groupings of sites for leadership roll-up reporting.
+ * FT-02 (contract 0.15.4253): operational site groups — named groupings of sites for leadership roll-up
+ * reporting. Operational only: never the project portfolio model (pmo_portfolios, #3913).
  * A portfolio holds no progress of its own. The grid rolls each member site up from the Project Status engine
  * (dash_project_status, group_by 'site': progress %, planned %, SPI) plus the site's own row, its open-task
  * workload and its task dates; the RAG colour uses the saved progress-RAG thresholds. Reads need dashboard.view;
@@ -153,6 +156,7 @@ export class PortfoliosService {
       ${ids ? Prisma.sql`WHERE p.id = ANY(${ids}::uuid[])` : Prisma.empty}
       ORDER BY p.name`);
     return Promise.all(rows.map(async (p) => ({
+      grouping_kind: 'operational_site_group' as const,
       id: p.id, name: p.name, description: p.description,
       owner: { id: p.oid, display_name: p.oname, employee_id: p.oemp?.trim() ?? null },
       site_count: p.site_count, latest_status: await this.latestStatus(p.id),

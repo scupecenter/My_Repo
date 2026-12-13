@@ -34270,8 +34270,9 @@ components:
         created_at: { type: string, format: date-time }
     PortfolioSummary:
       type: object
-      required: [id, name, description, owner, site_count, latest_status, version, can_edit, created_at, updated_at]
+      required: [grouping_kind, id, name, description, owner, site_count, latest_status, version, can_edit, created_at, updated_at]
       properties:
+        grouping_kind: { type: string, enum: [operational_site_group], description: 'Operational site grouping only; the project portfolio model is pmo_portfolios.' }
         id: { type: string, format: uuid }
         name: { type: string }
         description: { type: [string, 'null'] }
@@ -34318,7 +34319,7 @@ components:
         overdue_tasks: { type: integer, description: 'Open tasks whose due date has passed.' }
     PortfolioDetail:
       type: object
-      required: [id, name, description, owner, site_count, latest_status, version, can_edit, created_at, updated_at, progress_pct, planned_pct, spi, rag, rows, status_updates]
+      required: [grouping_kind, id, name, description, owner, site_count, latest_status, version, can_edit, created_at, updated_at, progress_pct, planned_pct, spi, rag, rows, status_updates]
       allOf:
         - { $ref: '#/components/schemas/PortfolioSummary' }
         - type: object

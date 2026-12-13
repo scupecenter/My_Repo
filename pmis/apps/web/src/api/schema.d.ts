@@ -24000,6 +24000,8 @@ export interface components {
             created_at: string;
         };
         PortfolioSummary: {
+            /** @description Operational site grouping only; the project portfolio model is pmo_portfolios. @enum {string} */
+            grouping_kind: "operational_site_group";
             /** Format: uuid */
             id: string;
             name: string;

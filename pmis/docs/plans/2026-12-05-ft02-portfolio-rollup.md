@@ -80,3 +80,6 @@
   permission key, role or grant: portfolios reuse `dashboard.view` for reading and `dashboard`
   edit for writing. The portfolio progress is computed live on the detail, so a portfolio with many
   sites costs one Project Status engine run per view.
+
+
+> One portfolio model (P0): this FT-02 grouping is an **operational site group** only (`grouping_kind = 'operational_site_group'`, view `operational_site_groups`). The project portfolio model is `pmo_portfolios` (#3913); this grouping never defines or copies a project portfolio.

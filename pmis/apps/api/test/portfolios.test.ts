@@ -30,7 +30,10 @@ describe('FT-02 portfolios', () => {
     const created = await admin.api.call('post', '/portfolios', { name: 'North batch', description: 'First group', owner_id: owner.id });
     expect(created.status).toBe(201);
     const id: string = created.body.id;
-    expect(created.body).toMatchObject({ name: 'North batch', site_count: 0, version: 1, can_edit: true });
+    expect(created.body).toMatchObject({ name: 'North batch', site_count: 0, version: 1, can_edit: true, grouping_kind: 'operational_site_group' });
+    // operational only: the grouping is fixed in the database and is not a project portfolio
+    expect((await db.query(`SELECT grouping_kind FROM portfolios WHERE id = $1`, [id])).rows).toEqual([{ grouping_kind: 'operational_site_group' }]);
+    await expect(db.query(`UPDATE portfolios SET grouping_kind = 'project_portfolio' WHERE id = $1`, [id])).rejects.toThrow();
     expect(created.body.owner).toEqual({ id: owner.id, display_name: owner.name, employee_id: owner.employeeId });
     expect(created.body.latest_status).toBeNull();
 

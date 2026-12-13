@@ -762,8 +762,10 @@ model Site {
 // FT-02 (0.15.4253): a portfolio — a named grouping of sites for leadership roll-up reporting. It holds no progress of
 // its own; the grid is computed from the Project Status engine. priority and owner on a membership are judgements of
 // that portfolio, not attributes of the site.
+// FT-02 operational site grouping only (grouping_kind operational_site_group); the project portfolio model is pmo_portfolios.
 model Portfolio {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  grouping_kind String @default("operational_site_group")
   name        String
   description String?
   owner_id    String   @db.Uuid
