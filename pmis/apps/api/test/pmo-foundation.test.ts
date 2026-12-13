@@ -385,4 +385,56 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     // reading the portfolio never grants site-record writes
     expect((await member.api.call("post", `/pmo/projects/${projectIds[0]}/sites/remove`, { reason: REASON, site_id: siteIds[0] })).status).toBe(403);
   });
+
+  it("acceptance gate: a rebalancing run records one human decision per project and reads back", async () => {
+    const admin = await plainAdmin(app, db);
+    const member = await actor(app, db, {
+      level: "entry",
+      grants: [["dashboard", "view"]],
+      regions: [7],
+      modules: null,
+    });
+    const pf = await admin.api.call("post", "/pmo/portfolios", { reason: REASON, code: "P-REBAL", name_en: "Rebalance portfolio" });
+    expect(pf.status).toBe(201);
+    const projectIds: string[] = [];
+    for (const code of ["PRJ-REBAL-1", "PRJ-REBAL-2"]) {
+      const r = await admin.api.call("post", "/pmo/projects", { reason: REASON, code, name_en: code, status: "active", portfolio_id: pf.body.id });
+      expect(r.status).toBe(201);
+      projectIds.push(r.body.id as string);
+    }
+    const st = await admin.api.call("post", "/pmo/strategies", { reason: REASON, code: "ST-REBAL", name_en: "Rebalance strategy", status: "active" });
+    expect(st.status).toBe(201);
+
+    const items = [
+      { project_id: projectIds[0], action: "increase", reason: "ahead of plan, add capacity" },
+      { project_id: projectIds[1], action: "hold", reason: "waiting on funding decision" },
+    ];
+    // rebalancing is a human gate: a plain member may not record a run
+    expect((await member.api.call("post", "/pmo/rebalance-runs", { reason: REASON, strategy_id: st.body.id, items })).status).toBe(403);
+    // one decision per project: a duplicate project in one run is refused
+    const dup = await admin.api.call("post", "/pmo/rebalance-runs", {
+      reason: REASON, strategy_id: st.body.id,
+      items: [items[0], { ...items[0], action: "decrease" }],
+    });
+    expect(dup.status).toBe(422);
+
+    const run = await admin.api.call("post", "/pmo/rebalance-runs", { reason: REASON, strategy_id: st.body.id, items });
+    expect(run.status).toBe(201);
+    expect(run.body).toMatchObject({ strategy_id: st.body.id, reason: REASON });
+    const runItems = run.body.items as { project_id: string; project_code: string; action: string; reason: string }[];
+    expect(runItems.map((i) => [i.project_code, i.action])).toEqual([
+      ["PRJ-REBAL-1", "increase"],
+      ["PRJ-REBAL-2", "hold"],
+    ]);
+    // the run reads back identically by id (the decision log of the review)
+    const read = await admin.api.call("get", `/pmo/rebalance-runs/${run.body.id}`);
+    expect(read.status).toBe(200);
+    expect(read.body.items).toEqual(runItems);
+    // recording a run moves no project by itself: hold here is a decision, not an execution
+    for (const projectId of projectIds) {
+      const p = await admin.api.call("get", `/pmo/projects/${projectId}`);
+      expect(p.status).toBe(200);
+      expect(p.body.status).toBe("active");
+    }
+  });
 });

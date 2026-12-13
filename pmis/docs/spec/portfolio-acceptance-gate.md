@@ -47,9 +47,9 @@ work stays in the existing carriers.
 | 9 | Benefit realization returns to portfolio | #3864 + #3913 | Partial | benefit link answers 422 `unmerged_dependency` until #3864 merges; #3864 `dirty` |
 | 10 | Capacity / allocation across projects | #3868 | Partial | carrier `dirty`, no CI on exact head |
 | 11 | Stage-gate decisions across projects | #3871 | Partial | carrier `dirty`, no CI on exact head |
-| 12 | Rebalancing runs (increase/decrease/hold/terminate) | #3913 | Partial | endpoints + tables built; no executable end-to-end assertion yet |
+| 12 | Rebalancing runs (increase/decrease/hold/terminate) | #3913 | Pass (carrier) | acceptance-gate test: member 403, duplicate project 422, run records increase+hold with reasons, reads back by id, moves no project by itself |
 | 13 | Gate decision reaches owner, kill/hold needs explicit human confirmation | #3916 | Partial | notify + manual-confirm built; carrier `dirty` |
-| 14 | Kill/Hold enforced on live execution state | — (bundle J-4 H-07) | Gap | explicitly not claimed in #3913/#3916; enforcement not built |
+| 14 | Kill/Hold enforced on live execution state | #3916 | Partial | built 2026-12-13 in #3916 `516215f6042e`: decision alone changes nothing; manual explicit confirmation applies project on_hold/terminated, site on_hold/cancelled, refuses and stays pending when the subject is absent; carrier `dirty`, no CI on exact head |
 | 15 | PMO type Controlling vs Directive changes behaviour | #3865 + #3916 | Partial | type + governance routing built; both carriers `dirty` |
 | 16 | Type never hides features/settings | #3865 | Partial | `gates_features/gates_settings: false` built; carrier `dirty`, no CI |
 | 17 | Portfolio operator completes full cycle without execution screens | #3913 | Pass (carrier) | operator test: rename, members, assign project/site via portfolio API only |
@@ -67,7 +67,7 @@ work stays in the existing carriers.
 
 ## Reconciled count
 
-28 rows = **10 pass (carrier) / 16 partial / 2 gap**. On actual
+28 rows = **11 pass (carrier) / 16 partial / 1 gap** (row 28 only; row 12 proven in carrier, row 14 built in #3916). On actual
 `main`, 0 of the 28 pass end-to-end today: only #2488 is merged, so
 rows 1–27 are not live on main and row 28 fails. This recount uses
 the counting rule above (conflicted or CI-less carrier = partial);
@@ -79,7 +79,5 @@ conflicted carrier work as pass.
 **Gate NOT passed.** What remains, in order: resolve conflicts and
 get exact-head CI green on #3488, #3863, #3864, #3865, #3868, #3871,
 #3872, #3874, #3916; merge the carriers in their binding order
-(#3913 before #3874; #2488 already merged); build Kill/Hold
-enforcement (row 14); add the rebalancing end-to-end assertion
-(row 12); then run the full combined test on the resulting actual
+(#3913 before #3874; #2488 already merged); then run the full combined test on the resulting actual
 main and re-verify all 28 rows there. Nothing here needs a new PR.
