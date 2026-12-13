@@ -79,7 +79,8 @@ export class PmoPathService {
   }
 
   /** POST /pmo/demands/project-drain */
-  async drainProjects(_auth: AuthContext) {
+  async drainProjects(auth: AuthContext) {
+    void auth;
     await this.access.requireAdmin("admin.settings", "edit");
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -247,7 +248,8 @@ export class PmoPathService {
   }
 
   /** POST /pmo/ticks/run-all */
-  async runAllTicks(_auth: AuthContext) {
+  async runAllTicks(auth: AuthContext) {
+    void auth;
     await this.access.requireAdmin("admin.settings", "edit");
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`

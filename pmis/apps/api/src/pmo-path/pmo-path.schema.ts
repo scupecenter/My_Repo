@@ -5,7 +5,6 @@ import { uuidSchema } from "../common/zod";
 
 const reason = z.string().trim().min(3).max(1000);
 const nameEn = z.string().trim().min(1).max(200);
-const nameAr = z.string().trim().min(1).max(200).nullable().optional();
 const dateString = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 export const demandAcceptSchema = z
