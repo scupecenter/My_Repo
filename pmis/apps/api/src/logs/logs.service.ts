@@ -103,6 +103,14 @@ function filters(q: Record<string, unknown>, keys: string[]): Record<string, unk
 
 /** How many of the newest visible rows the advanced filter looks through for one page. */
 const LOG_FILTER_WINDOW = 20000;
+const ARCHIVE_FILTERS = ['from', 'to', 'action', 'q'];
+interface ArchiveRow {
+  id: bigint | number; at: string; actor_id: string | null; on_behalf_of: string | null; action: string; entity_type: string; entity_id: string | null;
+  site_id: string | null; region_id: number | null; module_key: string | null; before: unknown; after: unknown; reason: string | null;
+  is_admin_override: boolean; ip: string | null; user_agent: string | null; request_id: string | null; session_id: string | null; auth_method: string | null;
+  mfa: boolean | null; stepup_verified: boolean | null; via: string | null; batch_id: string | null; batch_row: string | null; device: unknown; job_name: string | null;
+  archived_at: string;
+}
 const AUDIT_FILTERS = ['from', 'to', 'actor_id', 'site_id', 'region_id', 'entity_type', 'entity_id', 'action', 'module_key', 'via', 'ip', 'session_id', 'batch_id', 'bulk_action_id', 'admin_override', 'privileged', 'q'];
 const FIELD_FILTERS = ['entity_type', 'entity_id', 'site_id', 'field', 'actor_id', 'from', 'to', 'ip', 'via'];
 const SEC_FILTERS = ['from', 'to', 'event', 'outcome', 'user_id', 'ip', 'q'];
@@ -116,8 +124,19 @@ const exportSecBody = z.object({
   from: z.string().optional(), to: z.string().optional(), event: z.array(z.string()).max(30).optional(), outcome: z.string().optional(), q: z.string().max(200).optional(),
   user_id: z.string().optional(), ip: z.string().optional(),
 }).strict();
+/** The log export kinds. audit_archive_export (migration 1845) is the file export of the archived prefix; System Admin only. */
+type LogExportKind = 'audit_export' | 'security_export' | 'audit_archive_export';
+const exportArchiveBody = z.object({
+  from: z.string().optional(), to: z.string().optional(), action: z.string().max(80).optional(), q: z.string().max(200).optional(),
+}).strict();
+const LOG_EXPORT: Record<LogExportKind, { entity: string; idem: string; actionPrefix: string; fileLabel: string; filters: string[]; body: z.ZodType<Record<string, unknown>> }> = {
+  audit_export: { entity: 'audit_log', idem: 'exportAuditLog', actionPrefix: 'audit_log', fileLabel: 'AuditLog', filters: AUDIT_FILTERS, body: exportAuditBody as never },
+  security_export: { entity: 'security_log', idem: 'exportSecurityLog', actionPrefix: 'security_log', fileLabel: 'SecurityLog', filters: SEC_FILTERS, body: exportSecBody as never },
+  audit_archive_export: { entity: 'audit_log_archive', idem: 'exportAuditArchive', actionPrefix: 'audit_archive', fileLabel: 'AuditArchive', filters: ARCHIVE_FILTERS, body: exportArchiveBody as never },
+};
 const reasonSchema = z.string().trim().min(3).max(1000);
-const retentionInput = z.object({ reason: reasonSchema, system_log_days: z.number().int().min(90).max(3650), security_log_days: z.number().int().min(365).max(3650) }).strict();
+const legalHoldInput = z.object({ reason: reasonSchema, enabled: z.boolean(), scope: z.array(z.enum(['audit_log', 'security_log', 'system_log'])).max(3).optional(), matter: z.string().trim().max(500).optional(), hold_until: z.string().datetime({ offset: true }).nullable().optional(), notify_on_release: z.boolean().optional() }).strict();
+const retentionInput = z.object({ reason: reasonSchema, system_log_days: z.number().int().min(90).max(3650), security_log_days: z.number().int().min(365).max(3650), audit_log_days: z.number().int().min(365).max(3650) }).strict();
 const alertInput = z.object({
   reason: reasonSchema,
   failed_sign_ins: z.object({ count: z.number().int(), minutes: z.number().int() }).strict(),
@@ -249,6 +268,27 @@ export class LogsService {
     // N-092 (0899): a served audit-log page is an 'audit' who-viewed row when that type is on.
     await this.db.tx.$executeRaw(Prisma.sql`SELECT log_record_view('audit'::text, 'list'::text, NULL::uuid, NULL::int)`);
     return adv ? { ...out, page: { ...out.page, filter_window: { rows: LOG_FILTER_WINDOW, full: Number(rows[0]?.win_n ?? 0) >= LOG_FILTER_WINDOW } } } : out;
+  }
+
+  // ------------------------------------------------------------------ audit archive (migration 1844)
+  /** The purged prefix of the Audit Log. The database reader refuses anyone but a System Admin and audits the read. */
+  async archiveList(q: Query) {
+    const limit = parseLimit(q.limit);
+    const f = { ...filters(q, ARCHIVE_FILTERS), ...this.cursorTs(q, 'bigint') };
+    const rows = await this.db.tx.$queryRaw<ArchiveRow[]>(Prisma.sql`SELECT * FROM audit_archive_read(${JSON.stringify(f)}::jsonb, ${limit + 1}::int)`);
+    const u = await this.users(rows.flatMap((r) => [r.actor_id, r.on_behalf_of]));
+    return this.page(rows.map((r) => this.archiveDto(r, u)), limit, (l) => [l.at, String(l.id)]);
+  }
+
+  private archiveDto(r: ArchiveRow, u: Map<string, NonNullable<UserRef>>) {
+    return {
+      id: Number(r.id), at: r.at, actor: r.actor_id ? u.get(r.actor_id) ?? null : null, on_behalf_of: r.on_behalf_of ? u.get(r.on_behalf_of) ?? null : null,
+      action: r.action, entity_type: r.entity_type, entity_id: r.entity_id, site_id: r.site_id, region_id: r.region_id, module_key: r.module_key,
+      before: r.before ?? null, after: r.after ?? null, reason: r.reason, is_admin_override: r.is_admin_override,
+      ip: r.ip, user_agent: r.user_agent, request_id: r.request_id, session_id: r.session_id, auth_method: r.auth_method,
+      mfa: r.mfa, stepup_verified: r.stepup_verified, via: r.via, batch_id: r.batch_id, batch_row: r.batch_row, device: r.device ?? null,
+      job_name: r.job_name, archived_at: r.archived_at,
+    };
   }
 
   // ------------------------------------------------------------------ field changes
@@ -574,11 +614,34 @@ export class LogsService {
   async setRetention(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     const version = parseIfMatch(ifMatch);
     const b = parse(retentionInput, raw);
-    const cur = await this.db.tx.$queryRaw<{ j: { system_log_days: number; security_log_days: number } }[]>`SELECT log_retention_json() AS j`;
+    const cur = await this.db.tx.$queryRaw<{ j: { system_log_days: number; security_log_days: number; audit_log_days: number } }[]>`SELECT log_retention_json() AS j`;
     const c = cur[0]!.j;
-    if (b.system_log_days < c.system_log_days || b.security_log_days < c.security_log_days) await this.stepUp.require(auth);
+    if (b.system_log_days < c.system_log_days || b.security_log_days < c.security_log_days || b.audit_log_days < c.audit_log_days) await this.stepUp.require(auth);
     const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
-      SELECT log_set_retention(${b.system_log_days}::int, ${b.security_log_days}::int, ${b.reason}::text, ${version}::int) AS j`);
+      SELECT log_set_retention(${b.system_log_days}::int, ${b.security_log_days}::int, ${b.audit_log_days}::int, ${b.reason}::text, ${version}::int) AS j`);
+    return this.settingsDto(r[0]!.j);
+  }
+
+  /** GET /settings/log-legal-hold (1844): the legal hold on log purge, off by default. */
+  async legalHold(auth: AuthContext) {
+    await this.requireSettingsView(auth);
+    await this.access.requireSecuritySettingsView();
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`SELECT log_legal_hold_json() AS j`;
+    return this.settingsDto(r[0]!.j);
+  }
+
+  /** PUT /settings/log-legal-hold: reason + If-Match; releasing/narrowing an active hold needs step-up (database checks again). */
+  async setLegalHold(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+    const version = parseIfMatch(ifMatch);
+    const b = parse(legalHoldInput, raw);
+    const cur = (await this.db.tx.$queryRaw<{ j: { enabled: boolean; scope: string[]; hold_until: string | null } }[]>`SELECT log_legal_hold_json() AS j`)[0]!.j;
+    const weakened = cur.enabled && (!b.enabled
+      || (b.scope !== undefined && cur.scope.some((x) => !b.scope!.includes(x as never)))
+      || (!!b.hold_until && (!cur.hold_until || b.hold_until < cur.hold_until)));
+    if (weakened) await this.stepUp.require(auth);
+    const { reason, ...cfg } = b;
+    const r = await this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>(Prisma.sql`
+      SELECT log_set_legal_hold(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS j`);
     return this.settingsDto(r[0]!.j);
   }
 
@@ -650,30 +713,33 @@ export class LogsService {
   }
 
   // ------------------------------------------------------------------ exports (CSV jobs through document_export_jobs and the object storage)
-  private async requireExport(auth: AuthContext, kind: 'audit_export' | 'security_export'): Promise<void> {
+  private async requireExport(auth: AuthContext, kind: LogExportKind): Promise<void> {
     if (auth.state.isAdmin) return;
+    if (kind === 'audit_archive_export') throw new ProblemException(403, 'action_forbidden', { detail: 'The audit archive is System Admin only.' });
     const r = await this.db.tx.$queryRaw<{ ok: boolean }[]>(kind === 'audit_export'
       ? Prisma.sql`SELECT app_has_permission(${auth.user.id}::uuid, 'audit', 'export'::"PermissionAction") AS ok`
       : Prisma.sql`SELECT sec_can_read() AND app_has_permission(${auth.user.id}::uuid, 'admin.security_log', 'export'::"PermissionAction") AS ok`);
     if (!r[0]?.ok) throw new ProblemException(403, 'action_forbidden', { detail: 'You need the export grant for this log.' });
   }
 
-  async startExport(auth: AuthContext, kind: 'audit_export' | 'security_export', raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void) {
+  async startExport(auth: AuthContext, kind: LogExportKind, raw: unknown, idemKey: string | undefined, onStarted: (go: () => void) => void) {
     await this.requireExport(auth, kind);
-    const body = kind === 'audit_export' ? parse(exportAuditBody, raw) : parse(exportSecBody, raw);
+    const body = parse(LOG_EXPORT[kind].body, raw);
     const asQuery: Record<string, unknown> = {};
     for (const [k, v] of Object.entries(body)) asQuery[k] = Array.isArray(v) ? v.join(',') : v === undefined ? undefined : String(v);
-    const f = filters(asQuery, kind === 'audit_export' ? AUDIT_FILTERS : SEC_FILTERS);
-    return this.idem.run(auth.user.id, kind === 'audit_export' ? 'exportAuditLog' : 'exportSecurityLog', idemKey, body, async () => {
+    const f = filters(asQuery, LOG_EXPORT[kind].filters);
+    return this.idem.run(auth.user.id, LOG_EXPORT[kind].idem, idemKey, body, async () => {
       // the reader right is checked now (a forbidden reader gets 403 at once), and the exact count of the rows (owner answer Q170: above the cap the export
       // is refused with the count, never cut; the refusal is audited)
       const counted = await this.db.tx.$queryRaw<{ n: bigint }[]>(kind === 'audit_export'
         ? Prisma.sql`SELECT log_audit_count(${JSON.stringify(f)}::jsonb) AS n`
-        : Prisma.sql`SELECT sec_log_count(${JSON.stringify(f)}::jsonb) AS n`);
+        : kind === 'security_export'
+          ? Prisma.sql`SELECT sec_log_count(${JSON.stringify(f)}::jsonb) AS n`
+          : Prisma.sql`SELECT audit_archive_count(${JSON.stringify(f)}::jsonb) AS n`);
       const total = Number(counted[0]?.n ?? 0);
       if (total > this.exportMaxRows) {
-        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${kind === 'audit_export' ? 'audit_log.export_refused' : 'security_log.export_refused'}::text,
-          ${kind === 'audit_export' ? 'audit_log' : 'security_log'}::text, NULL, NULL, ${JSON.stringify({ filters: f, matching_rows: total, max_rows: this.exportMaxRows })}::jsonb, NULL)`);
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${LOG_EXPORT[kind].actionPrefix + '.export_refused'}::text,
+          ${LOG_EXPORT[kind].entity}::text, NULL, NULL, ${JSON.stringify({ filters: f, matching_rows: total, max_rows: this.exportMaxRows })}::jsonb, NULL)`);
         throw new ProblemException(422, 'too_many_rows', {
           detail: `${total} rows match, more than ${this.exportMaxRows} per file. Narrow the filters (for example a shorter date range) or export the period in parts.`,
           extra: { row_count: total, max_rows: this.exportMaxRows },
@@ -683,8 +749,8 @@ export class LogsService {
       }
       const r = await this.db.tx.$queryRaw<{ id: string }[]>(Prisma.sql`SELECT doc_job_create(${JSON.stringify({ kind, filters: f })}::jsonb)::text AS id`);
       const id = r[0]!.id;
-      await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${kind === 'audit_export' ? 'audit_log.export_start' : 'security_log.export_start'}::text,
-        ${kind === 'audit_export' ? 'audit_log' : 'security_log'}::text, ${id}::text, NULL, ${JSON.stringify({ filters: f })}::jsonb, NULL)`);
+      await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${LOG_EXPORT[kind].actionPrefix + '.export_start'}::text,
+        ${LOG_EXPORT[kind].entity}::text, ${id}::text, NULL, ${JSON.stringify({ filters: f })}::jsonb, NULL)`);
       const admin = auth.state.isAdmin;
       const ctx = { session: auth.session.id };
       onStarted(() => this.schedule(id, kind, auth.user.id, admin, f, ctx.session));
@@ -692,7 +758,7 @@ export class LogsService {
     });
   }
 
-  private schedule(id: string, kind: 'audit_export' | 'security_export', userId: string, admin: boolean, f: Record<string, unknown>, sessionId: string): void {
+  private schedule(id: string, kind: LogExportKind, userId: string, admin: boolean, f: Record<string, unknown>, sessionId: string): void {
     const p = this.work(id, kind, userId, admin, f, sessionId).catch((e) => this.log.warn(`export ${id}: ${e instanceof Error ? e.message : String(e)}`)).finally(() => this.running.delete(p));
     this.running.add(p);
   }
@@ -706,7 +772,7 @@ export class LogsService {
     }, { maxWait: 10_000, timeout: 600_000 });
   }
 
-  private async work(id: string, kind: 'audit_export' | 'security_export', userId: string, admin: boolean, f: Record<string, unknown>, sessionId: string): Promise<void> {
+  private async work(id: string, kind: LogExportKind, userId: string, admin: boolean, f: Record<string, unknown>, sessionId: string): Promise<void> {
     await new Promise((r) => setTimeout(r, 25));
     try {
       await this.inContext(userId, admin, sessionId, async () => {
@@ -724,6 +790,18 @@ export class LogsService {
             return [d.id, d.at, d.actor?.display_name, d.actor?.employee_id, d.on_behalf_of?.display_name, d.action, d.entity_type, d.entity_id, d.site_code, d.region_id, d.module_key, d.reason,
               d.is_admin_override, d.via, d.ip, d.device, d.session_id, d.auth_method, d.mfa, d.request_id, d.before, d.after];
           });
+        } else if (kind === 'audit_archive_export') {
+          const res = await this.db.tx.$queryRaw<ArchiveRow[]>(Prisma.sql`
+            SELECT * FROM audit_archive_read(${JSON.stringify({ ...f, no_audit: true })}::jsonb, ${this.exportMaxRows + 1}::int)`);
+          if (res.length > this.exportMaxRows) throw new Error(`too_many_rows: more than ${this.exportMaxRows} rows match now; narrow the filters`);
+          const u = await this.users(res.flatMap((r) => [r.actor_id, r.on_behalf_of]));
+          header = ['id', 'at', 'actor', 'actor_employee_id', 'on_behalf_of', 'action', 'entity_type', 'entity_id', 'region_id', 'module_key', 'reason', 'admin_override',
+            'via', 'ip', 'session_id', 'auth_method', 'mfa', 'request_id', 'before', 'after', 'archived_at'];
+          lines = res.map((r) => {
+            const d = this.archiveDto(r, u);
+            return [d.id, d.at, d.actor?.display_name, d.actor?.employee_id, d.on_behalf_of?.display_name, d.action, d.entity_type, d.entity_id, d.region_id, d.module_key, d.reason,
+              d.is_admin_override, d.via, d.ip, d.session_id, d.auth_method, d.mfa, d.request_id, d.before, d.after, d.archived_at];
+          });
         } else {
           const res = await this.db.tx.$queryRaw<{ id: bigint; at_text: string; event: string; outcome: string; user_id: string | null; identifier_hash: string | null; ip: string | null; user_agent: string | null;
             session_id: string | null; request_id: string | null; detail: unknown }[]>(Prisma.sql`
@@ -739,8 +817,8 @@ export class LogsService {
         const key = newObjectKey('exports');
         await this.storage.store.putGenerated(key, buf);   // Q195: generated by Sham PMIS, no user file inside: not sent to the scanner
         await this.db.tx.$executeRaw(Prisma.sql`SELECT doc_job_update(${id}::uuid, 'done', 1, ${lines.length}::int, ${buf.length}::bigint, ${key}::text, NULL)`);
-        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${kind === 'audit_export' ? 'audit_log.export_done' : 'security_log.export_done'}::text,
-          ${kind === 'audit_export' ? 'audit_log' : 'security_log'}::text, ${id}::text, NULL, ${JSON.stringify({ row_count: lines.length, size_bytes: buf.length, filters: f })}::jsonb, NULL)`);
+        await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${LOG_EXPORT[kind].actionPrefix + '.export_done'}::text,
+          ${LOG_EXPORT[kind].entity}::text, ${id}::text, NULL, ${JSON.stringify({ row_count: lines.length, size_bytes: buf.length, filters: f })}::jsonb, NULL)`);
       });
     } catch (e) {
       const msg = e instanceof Error ? e.message.split('\n')[0] ?? 'failed' : 'failed';
@@ -749,16 +827,16 @@ export class LogsService {
     }
   }
 
-  async downloadExport(auth: AuthContext, kind: 'audit_export' | 'security_export', id: string) {
+  async downloadExport(auth: AuthContext, kind: LogExportKind, id: string) {
     if (!uuidSchema.safeParse(id).success) throw problems.notFound('The export does not exist.');
     const rows = await this.db.tx.$queryRaw<JobRow[]>(Prisma.sql`SELECT * FROM document_export_jobs WHERE id = ${id}::uuid`);
     const j = rows[0];
     if (!j || j.scope?.kind !== kind || j.requested_by !== auth.user.id) throw problems.notFound('The export does not exist.');
     if (j.status !== 'done' || !j.storage_key) throw new ProblemException(409, 'invalid_transition', { detail: `The export is ${j.status}.` });
     if (j.expires_at && j.expires_at.getTime() < Date.now()) throw new ProblemException(410, 'export_expired', { detail: 'The export has expired: start it again.' });
-    const name = `PMIS_${kind === 'audit_export' ? 'AuditLog' : 'SecurityLog'}_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
-    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${kind === 'audit_export' ? 'audit_log.export_download' : 'security_log.export_download'}::text,
-      ${kind === 'audit_export' ? 'audit_log' : 'security_log'}::text, ${id}::text, NULL, ${JSON.stringify({ export_id: id, download_name: name, row_count: j.file_count })}::jsonb, NULL)`);
+    const name = `PMIS_${LOG_EXPORT[kind].fileLabel}_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
+    await this.db.tx.$queryRaw(Prisma.sql`SELECT log_audit_write(${LOG_EXPORT[kind].actionPrefix + '.export_download'}::text,
+      ${LOG_EXPORT[kind].entity}::text, ${id}::text, NULL, ${JSON.stringify({ export_id: id, download_name: name, row_count: j.file_count })}::jsonb, NULL)`);
     return {
       file: new StreamableFile(await this.storage.store.get(j.storage_key), { type: 'text/csv; charset=utf-8', disposition: attachmentHeader(name), length: Number(j.size_bytes) }),
       headers: { 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'no-store' },

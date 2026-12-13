@@ -26,7 +26,7 @@ export const SQL = {
 };
 
 /** run one query read only (the session is read only) and return its rows as objects */
-export const wrap = (sql) => `SELECT coalesce(json_agg(q), '[]'::json) FROM (${sql}) q`;
+export const wrap = (sql) => `SELECT coalesce(json_agg(q), '[]'::json) AS json_agg FROM (${sql}) q`;
 export function query(sql, run = defaultRun) {
   const out = run(wrap(sql));
   return JSON.parse(out.trim() || '[]');
