@@ -3451,7 +3451,11 @@ export interface paths {
         delete: operations["removeGroupMember"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear the end date of a membership
+         * @description The date only drives an in-app reminder before the end (setting `expiry.radar`, key `delegation_ends`); the member stays until removed. Same rights and System Admin rules as removing a member. `ends_on` null clears it; a date in the past is 422.
+         */
+        patch: operations["setGroupMemberEnd"];
         trace?: never;
     };
     "/delegations": {
@@ -6512,6 +6516,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-link-derive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The auto-fill rules of the register links (0.15.8020)
+         * @description 0.15.8020 (L1, migration 8020). Any signed-in user reads the rules; the record form needs them.
+         */
+        get: operations["getLinkDerive"];
+        /**
+         * Save the auto-fill rules of the register links (0.15.8020)
+         * @description 0.15.8020 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+         */
+        put: operations["setLinkDerive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/register-links/check": {
         parameters: {
             query?: never;
@@ -7570,12 +7598,12 @@ export interface paths {
         };
         /**
          * Expiry radar setting (0.15.640)
-         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`), and the contract-payment (`contract_payments`) and delegation/role/group end (`delegation_ends`) reminder sources of migration 4731, off by default.
          */
         get: operations["getExpiryRadarSetting"];
         /**
          * Save the expiry radar (0.15.640)
-         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after). 0.15.4731: `contract_payments` and `delegation_ends` edit the two reminder sources of the same setting (switch, 1 to 6 lead times; the end reminders also choose roles, delegations and group memberships). Absent, they keep their stored values; a save never drops them. Audited (`expiry_radar_reminders_update`) when they change.
          */
         put: operations["setExpiryRadarSetting"];
         post?: never;
@@ -12479,6 +12507,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/links/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health of the declared links, with example records to fix (0.15.8019)
+         * @description 0.15.8019 (L3, migration 8019). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+         */
+        get: operations["getRegisterLinkHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -12511,6 +12559,26 @@ export interface paths {
          * @description 0.15.332 (D60). One row per link field of the register in the declaration table `register_links`: the field, the target register, the target record type when given, whether the target must be of the same site, and whether the database checks the id in entry (`enforce`). Needs the register view.
          */
         get: operations["listRegisterLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{key}/link-derive/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The values to copy from the picked record into empty fields (0.15.8020)
+         * @description 0.15.8020 (L1, migration 8020). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+         */
+        get: operations["getRegisterLinkDerive"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21554,6 +21622,26 @@ export interface components {
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
         };
+        LinkDeriveRule: {
+            /** @description The register that holds the link. */
+            register_key: string;
+            /** @description The link field of that register. */
+            field: string;
+            /** @description The field of the linked record that is copied. */
+            from_field: string;
+            /** @description The field of the record that holds the link, filled when empty. */
+            to_field: string;
+            /** @description Default true. A rule is switched off, never removed. */
+            enabled?: boolean;
+        };
+        /** @description 0.15.8020. The setting registers.link_derive (default no rule). */
+        LinkDerive: {
+            version: number;
+            rules: components["schemas"]["LinkDeriveRule"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         LinkFillField: {
             code: string;
             label_en: string;
@@ -24382,6 +24470,11 @@ export interface components {
                 status?: components["schemas"]["UserStatus"];
                 /** Format: date-time */
                 added_at: string;
+                /**
+                 * Format: date
+                 * @description Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.
+                 */
+                ends_on?: string | null;
             }[];
         };
         Delegation: {
@@ -29209,10 +29302,30 @@ export interface components {
                 label_ar?: string | null;
             }[];
         };
+        /** @description Contract payment reminders (4731): notice before a contract payment falls due. Off by default; reminder only, no invoice is created. */
+        ExpiryRadarContractPayments: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+        };
+        /** @description End reminders (4731): notice before a delegation, a role assignment or a group membership ends. Off by default; reminder only, nothing is extended or removed. On save the three toggles may be absent and keep their stored values. */
+        ExpiryRadarDelegationEnds: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+            /** @description Watch role assignment end dates. */
+            roles: boolean;
+            /** @description Watch delegation end dates. */
+            delegations: boolean;
+            /** @description Watch group membership end dates. */
+            groups: boolean;
+        };
         ExpiryRadarSetting: {
             enabled: boolean;
             version: number;
             registers: components["schemas"]["ExpiryRadarRegister"][];
+            contract_payments: components["schemas"]["ExpiryRadarContractPayments"];
+            delegation_ends: components["schemas"]["ExpiryRadarDelegationEnds"];
             /** @description Active, enabled registers with at least one active date field. */
             candidates: components["schemas"]["ExpiryRadarCandidate"][];
             /** Format: date-time */
@@ -44251,6 +44364,39 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    setGroupMemberEnd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: components["parameters"]["GroupId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    ends_on: string | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listDelegations: {
         parameters: {
             query?: {
@@ -49755,6 +49901,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getLinkDerive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules and the version (ETag). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setLinkDerive: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    rules: components["schemas"]["LinkDeriveRule"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The saved rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     checkRegisterLinkData: {
         parameters: {
             query: {
@@ -51832,6 +52033,18 @@ export interface operations {
                         /** @description One notice per record and date up to N days after the date; 0 = off (1450). */
                         overdue_days?: number;
                     }[];
+                    contract_payments?: components["schemas"]["ExpiryRadarContractPayments"];
+                    /** @description End reminders (4731). The three toggles may be absent and keep their stored values. */
+                    delegation_ends?: {
+                        enabled: boolean;
+                        lead_days: number[];
+                        /** @description Watch role assignment end dates. */
+                        roles?: boolean;
+                        /** @description Watch delegation end dates. */
+                        delegations?: boolean;
+                        /** @description Watch group membership end dates. */
+                        groups?: boolean;
+                    };
                 };
             };
         };
@@ -59750,6 +59963,44 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getRegisterLinkHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One item per active link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            register_key: string;
+                            field_code: string;
+                            target_register: string;
+                            rows: number;
+                            with_value: number;
+                            orphan_rows: number;
+                            empty_rows: number;
+                            orphans: {
+                                [key: string]: unknown;
+                            }[];
+                            empties: {
+                                [key: string]: unknown;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listRegisterLinkOrphans: {
         parameters: {
             query?: never;
@@ -59812,6 +60063,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterLinkDerive: {
+        parameters: {
+            query: {
+                entity_id: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values to copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fills: {
+                            to_field: string;
+                            value: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
