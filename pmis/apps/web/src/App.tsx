@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom';
 import { setPasswordChangeHandler } from '@/api/client';
 import { useMe, useSession } from '@/api/hooks';
 import type { Session } from '@/api/types';
@@ -32,6 +32,7 @@ import { SharedDashboard } from '@/components/DashboardShare';
 import { ManualItems } from '@/pages/ManualItems';
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
+import { ConnectExternalAccept } from '@/pages/ConnectExternalAccept';
 import { PublicIntake } from '@/pages/PublicIntake';
 import { EmployeeId } from '@/pages/EmployeeId';
 import { Login, USE_MOCKS } from '@/pages/Login';
@@ -68,7 +69,7 @@ import { NewSite } from '@/pages/NewSite';
 import { Absence } from '@/pages/Absence';
 import { AnnouncementResults } from '@/pages/AnnouncementResults';
 import { Announcements } from '@/pages/Announcements';
-import { Messages } from '@/pages/Messages';
+import { Connect } from '@/pages/Connect';
 import { Delegation } from '@/pages/Delegation';
 import { Groups } from '@/pages/Groups';
 import { MyLabels } from '@/pages/MyLabels';
@@ -229,8 +230,14 @@ function staffRoutes() {
         <Route path="templates/master-import" element={<LegacyDataHubRedirect to="/data-hub/master-import" />} />
         <Route path="templates/mapping" element={<MappingRedirect />} />
         <Route path="absence" element={<Absence />} />
-        <Route path="messages" element={<Messages />} />
-        <Route path="messages/:threadId" element={<Messages />} />
+        <Route path="connect" element={<Navigate to="/connect/chat" replace />} />
+        <Route path="connect/chat" element={<Connect />} />
+        <Route path="connect/chat/:threadId" element={<Connect />} />
+        <Route path="connect/meetings" element={<Connect />} />
+        <Route path="connect/meetings/:meetingId" element={<Connect />} />
+        {/* M1 (0.15.8056): the old addresses land on Connect > Chat. */}
+        <Route path="messages" element={<Navigate to="/connect/chat" replace />} />
+        <Route path="messages/:threadId" element={<MessagesRedirect />} />
         <Route path="admin/announcements" element={<Announcements />} />
         <Route path="admin/announcements/:id" element={<AnnouncementResults />} />
         <Route element={<PeopleAdminLayout />}>
@@ -265,6 +272,12 @@ function staffRoutes() {
   );
 }
 
+/** The old /messages/:threadId address keeps its thread when it lands on Connect > Chat. */
+function MessagesRedirect() {
+  const { threadId } = useParams();
+  return <Navigate to={threadId ? `/connect/chat/${threadId}` : '/connect/chat'} replace />;
+}
+
 export function App() {
   const qc = useQueryClient();
   // Any API call that answers 403 password_change_required sends the user to the change-password screen.
@@ -281,6 +294,7 @@ export function App() {
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
       <Route path="/invite/:token" element={<InviteAccept />} />
+      <Route path="/connect/accept/:token" element={<ConnectExternalAccept />} />
       <Route path="/intake/:token" element={<PublicIntake />} />
       <Route path="/step-up-done" element={<StepUpDone />} />
       {USE_MOCKS && <Route path="/mock-m365" element={<MockM365 />} />}

@@ -88,13 +88,15 @@ const EXACT: Record<string, string> = {
   "Proposed update from a linked record": "t_proposed_update_from_a_linked_record",
   "Your proofing pin was approved": "t_your_proofing_pin_was_approved",
   "Your proofing pin was rejected": "t_your_proofing_pin_was_rejected",
-  "Changes were requested on your proofing pin": "t_changes_were_requested_on_your_proofing_pin"
+  "Changes were requested on your proofing pin": "t_changes_were_requested_on_your_proofing_pin",
+  "External channel": "t_external_channel"
 };
 
 const PATTERNS: [RegExp, string][] = [
   [/^SLA escalation: (.+)$/, 'p_sla_escalation'],
   [/^Marketplace: (.+)$/, 'p_marketplace'],
   [/^Escalated: (.+)$/, 'p_escalation_notice'],
+  [/^While you were away: (.+)$/, 'p_quiet_summary'],
   [/^Reminder: (.+)$/, 'p_reminder'],
   [/^Photos below the minimum at (.+)$/, 'p_photos_below_min'],
   [/^A site moved to your region: (.+)$/, 'p_site_moved_region'],
@@ -106,6 +108,8 @@ const PATTERNS: [RegExp, string][] = [
   [/^(.+) was returned with a note$/, 'p_returned_note'],
   [/^(.+): nobody can act on the (.+) level\.$/, 'p_nobody_level'],
   [/^A field trip request needs attention: (.+)$/, 'p_field_trip_needs_attention'],
+  [/^Updated: (.+)$/, 'p_meeting_updated'],
+  [/^Cancelled: (.+)$/, 'p_meeting_cancelled'],
 ];
 
 export function notificationTitle(title: string, lang: string, t: TFunction): string {
