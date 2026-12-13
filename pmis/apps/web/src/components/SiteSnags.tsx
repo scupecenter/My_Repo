@@ -2,6 +2,7 @@ import { Camera, Check, Download, FileUp, Pencil, Plus, Trash2, Undo2 } from 'lu
 import { EntityRelatedButton } from './EntityRelated';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 import { downloadDocument } from '@/api/documents';
 import { useDecideEvidence, useRaiseSnag, useSiteSnags, useSnagOp, useSnagPhoto, useSnagSeverities, useSnagTypes, useWithdrawSnagPhoto, type Snag } from '@/api/qc';
@@ -22,7 +23,7 @@ const MB = 1024 * 1024;
 const SNAG_DEFS = [{ id: 'snag', w: 400 }];
 
 /** The words of a refused photo: the EXIF date before the raise, the format, the size, or the server's message. */
-export function snagError(t: (k: string, o?: Record<string, unknown>) => string, e: unknown): string {
+export function snagError(t: TFunction<'translation', undefined>, e: unknown): string {
   if (e instanceof ApiError) {
     const p = e.problem as unknown as { reason?: string; max_size_mb?: number; allowed?: string[]; errors?: { code: string }[] };
     if (e.code === 'file_rejected' && p.reason === 'before_snag_raised') return t('snags.err.before_raised');
@@ -32,7 +33,7 @@ export function snagError(t: (k: string, o?: Record<string, unknown>) => string,
     const first = p.errors?.[0]?.code;
     if (e.code === 'validation_failed' && first && ['min_count', 'shot_type_missing', 'unknown_shot_type'].includes(first)) return t(`snags.err.${first}`);
   }
-  return taskErrorMessage(t as never, e) || t('snags.err.failed');
+  return taskErrorMessage(t, e) || t('snags.err.failed');
 }
 
 function SnagCard({ snag, siteId, highlight }: { snag: Snag; siteId: string; highlight?: boolean }) {

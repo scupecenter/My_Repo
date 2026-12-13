@@ -73,6 +73,8 @@ import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { ReportLibraryController } from './reports/report-library.controller';
 import { ReportLibraryService } from './reports/report-library.service';
+import { ReportTemplatesController } from './reports/report-templates.controller';
+import { ReportTemplatesService } from './reports/report-templates.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
 import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
@@ -155,6 +157,10 @@ import { DashboardSiteComplexityService } from './dashboard/dashboard-site-compl
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { PortfolioController } from './dashboard/portfolio.controller';
+import { PortfolioService } from './dashboard/portfolio.service';
+import { ProjectsController } from './dashboard/projects.controller';
+import { ProjectsService } from './dashboard/projects.service';
 import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
@@ -180,6 +186,8 @@ import { ForecastWindowService } from './dashboard/forecast-window.service';
 import { SystemValuesController } from './settings/system-values.controller';
 import { SystemValuesService } from './settings/system-values.service';
 import { ScopedSettingsController } from './settings/scoped-settings.controller';
+import { SettingsEngineController } from './settings/settings-engine.controller';
+import { SettingsEngineService } from './settings/settings-engine.service';
 import { ScopedSettingsService } from './settings/scoped-settings.service';
 import { WeatherController } from './weather/weather.controller';
 import { WeatherService } from './weather/weather.service';
@@ -249,6 +257,7 @@ import { EmailInController } from './security/email-in.controller';
 import { EmailInService } from './security/email-in.service';
 import { SigninBlockController } from './settings/signin-block.controller';
 import { SigninBlockService } from './settings/signin-block.service';
+import { CodeIntegrityService } from './security/code-integrity.service'; // code integrity fingerprint (9656, own line)
 import { SecurityLocksController } from './security/security-locks.controller';
 import { SecurityPagesController } from './security/security-pages.controller';
 import { SecurityPagesService } from './security/security-pages.service';
@@ -463,6 +472,8 @@ GuestAccessController,
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      PortfolioController, // 0.15.2003 (N-133, own line)
+      ProjectsController, // 0.15.7226 (Multi Project, own line)
       RagThresholdsController, // 0.15.4918 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
@@ -481,6 +492,7 @@ GuestAccessController,
       FieldFormsController, // 0.15.1496
       SystemValuesController, // 0.15.2785 (own line)
       ScopedSettingsController, // 0.15.9152 (own line)
+      SettingsEngineController, // 0.15.9640 (own line)
       WeatherController, // 0.15.2770 (own line)
       SchedulesController, // 0.15.2772 (own line)
       PasskeySettingController, PasskeyController, // S4
@@ -500,6 +512,7 @@ GuestAccessController,
       PresenceController,
       SavedViewsController,
       ReportLibraryController, // C1-1 (migration 10260): report library folders and tags
+      ReportTemplatesController, // C1-2 (migration 10261): report definition templates
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
       WikiController, // 0.15.4250 (FT-08 wiki)
@@ -546,6 +559,7 @@ GuestAccessService,
       PartialCreditService, // 0.15.269 progress standards
       EmailInService, // email-in (own line)
       SigninBlockService, // sign-in block (own line)
+      CodeIntegrityService, // code integrity fingerprint + immediate alert (9656, own line)
       TaskChecklistService, // 0.15.887 (own line)
       TimeService, // 0.15.1452 (own line)
       MediaExportService, // media export (own line)
@@ -560,6 +574,7 @@ GuestAccessService,
       StageTimesService, // 0.15.482 (own line)
       KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      PortfolioService, ProjectsService, // 0.15.2003 (N-133, own line)
       RagThresholdsService, // 0.15.4918 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
@@ -576,6 +591,7 @@ GuestAccessService,
       FieldFormsService, // 0.15.1496
       SystemValuesService, // 0.15.2785 (own line)
       ScopedSettingsService, // 0.15.9152 (own line)
+      SettingsEngineService, // 0.15.9640 (own line)
       WeatherService, // 0.15.2770 (own line)
       SchedulesService, // 0.15.2772 (own line)
       FileLimitsService, // 0.15.2771 (own line)
@@ -596,6 +612,7 @@ GuestAccessService,
       AdvancedOpsService, // 9120 GAP2-06..09
       SavedViewsService, FilterCatalogService,
       ReportLibraryService, // C1-1 (migration 10260)
+      ReportTemplatesService, // C1-2 (migration 10261)
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250

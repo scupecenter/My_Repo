@@ -4,15 +4,15 @@ import { api, ApiError } from './client';
 /** PMO-02 (migration 9612): demand intake, weighted scoring, funding decisions and funding scenarios. */
 
 export type PmoType = 'supportive' | 'controlling' | 'directive' | 'strategic';
-export type PmoDemandStatus = 'submitted' | 'scored' | 'accepted' | 'deferred' | 'rejected' | 'withdrawn';
+type PmoDemandStatus = 'submitted' | 'scored' | 'accepted' | 'deferred' | 'rejected' | 'withdrawn';
 export interface PmoScoringCriterion { code: string; label_en: string; label_ar: string | null; weight: number }
-export interface PmoDemandSettings {
+interface PmoDemandSettings {
   pmo_type: PmoType;
   scoring_criteria: PmoScoringCriterion[];
   funding_ceiling: number | null;
   version: number;
 }
-export interface PmoDemandScore { criterion_code: string; label_en: string; label_ar: string | null; weight: number; score: number; scored_by: string; scorer_name: string; scored_at: string }
+interface PmoDemandScore { criterion_code: string; label_en: string; label_ar: string | null; weight: number; score: number; scored_by: string; scorer_name: string; scored_at: string }
 export interface PmoDemand {
   id: string; code: string; title: string; description: string | null; site_id: string; site_name: string; region_id: number;
   requested_by: string; requester_name: string; requested_amount: number; status: PmoDemandStatus; total_score: number | null;
@@ -21,15 +21,15 @@ export interface PmoDemand {
   funding_amount: number | null; created_at: string; updated_at: string; row_version: number;
   scores?: PmoDemandScore[];
 }
-export interface PmoFundingScenario {
+interface PmoFundingScenario {
   id: string; name: string; funding_level: number; note: string | null; is_active: boolean;
   created_by: string; creator_name: string; created_at: string; updated_at: string; row_version: number;
 }
-export interface PmoScenarioLine {
+interface PmoScenarioLine {
   id: string; code: string; title: string; site_id: string; site_name: string; region_id: number; crews_in_region: number | null;
   requested_amount: number; status: PmoDemandStatus; total_score: number | null; funding_amount: number | null; included: boolean; committed: boolean;
 }
-export interface PmoScenarioAllocation {
+interface PmoScenarioAllocation {
   id: string; name: string; funding_level: number; note: string | null; is_active: boolean; remaining: number; lines: PmoScenarioLine[];
 }
 

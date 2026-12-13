@@ -1915,6 +1915,8 @@
     "6": "Saturday"
   },
   "settings": {
+    "section_data_settings-health": "Settings health",
+    "section_data_external-services": "External services",
     "section_data_report-library": "Report library",
     "section_data_masking": "Masked fields",
     "section_registers_link-types": "Link types",
@@ -1966,6 +1968,7 @@
     "mode_hide_advanced": "Hide advanced tabs",
     "mode_locked": "Your administrator locked personal choices, so the mode was not changed.",
     "audited": "Saved and audited with your reason.",
+    "changed": "Changed",
     "tab_calendar": "Calendar",
     "tab_sla": "SLA and time",
     "tab_weights": "Weights",
@@ -2104,6 +2107,7 @@
     "section_screens_weather": "Weather",
     "section_screens_data-hub": "Data hub",
     "section_screens_finance-hub": "Finance hub",
+    "section_screens_projects": "Projects",
     "section_screens_rag": "RAG thresholds",
     "section_screens_goals": "Goals",
     "section_security_newdevice": "New-device code",
@@ -2152,6 +2156,7 @@
     "section_data_training": "Training mode",
     "section_data_schedules": "Schedules",
     "section_data_values": "System values",
+    "section_data_registry": "Settings registry",
     "section_data_file-limits": "Files and exports limits",
     "section_data_scoped": "Settings lists",
     "section_registers_meeting-carry": "Carry open actions"
@@ -4773,6 +4778,9 @@
       "finance": "Advances open",
       "finance_sub": "of {{n}} advances",
       "finance_hint": "Advances not yet closed; opens finance.",
+      "portfolio": "Portfolio",
+      "portfolio_sub": "projects",
+      "portfolio_hint": "Progress of every project, region and standout site",
       "warranty": "Warranty and DLP",
       "warranty_sub": "{{expired}} ended, {{soon}} within {{days}} days",
       "warranty_hint": "Warranty and DLP periods that ended or end soon (lead times from Settings, Expiry radar); opens the register."
@@ -5838,7 +5846,9 @@
       "inbox_panel": "Notification panel",
       "inbox_anchor": "Floating panel corner",
       "more_menu": "More menu",
-      "settings_mode": "Settings mode"
+      "settings_mode": "Settings mode",
+      "show_confirmations": "Confirmation dialogs",
+      "confirm_countdown": "Confirmation countdown"
     },
     "opt": {
       "density": {
@@ -5902,6 +5912,21 @@
       "settings_mode": {
         "basic": "Basic (hide rarely used tabs)",
         "advanced": "Advanced (every tab)"
+      },
+      "show_confirmations": {
+        "on": "On",
+        "off": "Off",
+        "standard": "On"
+      },
+      "confirm_countdown": {
+        "0": "No wait",
+        "3": "3 seconds",
+        "5": "5 seconds",
+        "8": "8 seconds",
+        "10": "10 seconds",
+        "15": "15 seconds",
+        "30": "30 seconds",
+        "standard": "5 seconds"
       }
     }
   },
@@ -7843,6 +7868,32 @@
       "structure_proposal": "A structure change waits for your review",
       "structure_decision": "Your structure proposal was decided"
     }
+  },
+  "portfolio": {
+    "title": "Portfolio",
+    "subtitle": "Every project side by side: progress against plan, SPI, regions, and the best and worst site of each.",
+    "off": "The portfolio rollup is off",
+    "off_hint": "An administrator turns it on in Settings, Dashboard, Portfolio.",
+    "off_open_settings": "Open dashboard settings",
+    "empty": "No projects to roll up",
+    "empty_hint": "No site of your regions has a weighted progress figure yet.",
+    "sites": "{{n}} sites",
+    "sites_short": "Sites",
+    "progress": "Progress",
+    "planned": "Planned",
+    "spi": "SPI",
+    "region": "Region",
+    "best": "Best: {{site}} ({{pct}})",
+    "worst": "Worst: {{site}} ({{pct}})",
+    "rag_green": "On plan",
+    "rag_amber": "Watch",
+    "rag_red": "Behind",
+    "unassigned": "No project yet"
+  },
+  "portfolioSettings": {
+    "title": "Portfolio rollup",
+    "note": "The portfolio screen and its dashboard hub tile show only while this is on. Off by default; nothing changes until it is turned on and saved.",
+    "enabled": "Show the portfolio rollup"
   },
   "progressRag": {
     "title": "Progress figure colours",
@@ -12118,6 +12169,87 @@
     "go": "Continue",
     "text": "{{what}} will be applied to {{count}} items. Continue?"
   },
+  "confirmations": {
+    "title": "Confirmations",
+    "note": "Whether confirmation dialogs appear, and how long a destructive action waits before it can be confirmed.",
+    "show_label": "Confirmation dialogs",
+    "show_hint": "Off skips the confirmation for bulk actions. Destructive actions still ask.",
+    "countdown_label": "Countdown before confirming",
+    "countdown_hint": "Destructive confirmations wait this many seconds before the confirm button works. 0 means no wait.",
+    "waiting": "You can confirm in {{n}} seconds."
+  },
+  "registryCards": {
+    "readonly": "System administrators only.",
+    "missing": "This setting is not declared in the registry yet.",
+    "default_off": "Default: off. Nothing changes until an admin saves.",
+    "step_up_note": "Saving needs a step-up confirmation and a reason; the change is audited.",
+    "mfa_title": "Require MFA at sign-in",
+    "mfa_note": "When on, sign-in and step-up require a second factor (a TOTP code for local accounts), unless the user holds an MFA exemption. Off until IT enables MFA.",
+    "mfa_enable": "Require MFA for everyone",
+    "mfa_hint": "Make sure people can enrol before turning this on; exemptions are set per user.",
+    "mfa_confirm_on": "Turn on required MFA for everyone without an exemption?",
+    "mfa_confirm_off": "Turn off required MFA? Sign-in will no longer ask for a second factor.",
+    "cooldown_title": "Notify-admins cooldown",
+    "cooldown_note": "How long one user waits between two “notify the System Admins” requests.",
+    "cooldown_label": "Cooldown (minutes)",
+    "cooldown_hint": "1 to 1440 minutes. Default 60.",
+    "cooldown_invalid": "Enter a whole number from 1 to 1440.",
+    "cooldown_confirm": "Set the notify-admins cooldown to {{n}} minutes?",
+    "master_title": "Master import derived order status",
+    "master_note": "The Order Status the Master import gives a PR-PO row that has none: the completed value when the completion field holds a value, else the open value. Each must be an active ProcStatus value, else nothing is derived.",
+    "master_open": "Open value",
+    "master_open_hint": "Default: Active.",
+    "master_completed": "Completed value",
+    "master_completed_hint": "Default: Completed.",
+    "master_field": "Completion field",
+    "master_field_none": "None",
+    "master_field_hint": "The PR-PO field meaning delivery / completion. Empty = never completed.",
+    "master_invalid": "Open and completed values are required.",
+    "master_confirm": "Save the derived order-status values for the Master import?"
+  },
+  "settingsRegistry": {
+    "title": "Settings registry",
+    "note": "Every settings key declared once: {{total}} keys. Search, see where each is used, and edit a layer with a reason. The admin only chooses, activates and adds data — never coding.",
+    "readonly": "System administrators only.",
+    "search": "Search",
+    "search_hint": "Key, group, label or where used",
+    "scope": "Scope",
+    "scope_all": "All scopes",
+    "scope_system": "System",
+    "scope_global": "Global",
+    "scope_project": "Project",
+    "scope_user": "User",
+    "scope_device": "Device",
+    "showing": "Showing {{n}} of {{total}} keys.",
+    "empty": "No key matches.",
+    "edit": "Edit",
+    "group_kind": "Group · kind",
+    "scopes": "Scopes",
+    "default": "Default",
+    "current": "Current (global)",
+    "not_set": "default in force",
+    "screen": "Screen",
+    "owner_door": "Owner door",
+    "where_used": "Where used",
+    "unverified": "unverified",
+    "masked": "•••••• (masked)",
+    "value": "Value",
+    "project": "Project code",
+    "user": "User id",
+    "device": "Device id",
+    "on": "On",
+    "off": "Off",
+    "invalid": "The value does not match the declared rule for this key.",
+    "sensitive_hint": "Sensitive: type a new value; the stored value is never shown.",
+    "confirm_change": "I confirm this change.",
+    "clear_layer": "Clear this layer",
+    "clear_note": "Clearing falls back to the next layer, then the registry default.",
+    "policy_step_up": "step-up required",
+    "policy_confirm": "confirmation required",
+    "policy_sensitive": "sensitive, masked",
+    "complete": "Completeness: every key is registered with an owner door and a screen.",
+    "incomplete": "Completeness: {{missing}} unregistered, {{owner}} missing an owner door, {{screen}} missing a screen, {{noScreen}} with no screen."
+  },
   "mywork_bulk": {
     "bar": "Bulk actions on selected tasks",
     "selected": "{{count}} selected",
@@ -13576,6 +13708,34 @@
       "delete_folder": "Delete this folder",
       "delete_tag": "Delete this tag",
       "saved": "Library saved."
+    },
+    "templates": {
+      "title": "Report templates",
+      "use": "Use template",
+      "publish": "Publish",
+      "archive": "Archive",
+      "set_default": "Set as default",
+      "reapply": "Re-apply to this report",
+      "default_badge": "default",
+      "no_templates": "No templates yet.",
+      "preview_format": "Format",
+      "preview_cadence": "Schedule",
+      "preview_columns": "Columns",
+      "preview_note": "Creating a report from a template never changes the template; edit the report after creating it.",
+      "save_current": "Save this report as a template",
+      "template_name": "Template name",
+      "scope_type": "Scope",
+      "scope_organisation": "Organisation",
+      "scope_team": "Team",
+      "scope_project": "Project",
+      "scope_key": "Team or project",
+      "reason": "Reason",
+      "reason_default": "Report template",
+      "save": "Save template",
+      "saved": "Template saved.",
+      "instantiated": "Report created from the template.",
+      "versions": "Versions",
+      "uses": "Reports created from it"
     }
   },
   "health": {
@@ -13859,6 +14019,25 @@
   "noAccess": {
     "line": "No access"
   },
+  "projects": {
+    "picker_title": "Choose a project",
+    "picker_subtitle": "Projects available to you",
+    "settings_title": "Multi Project",
+    "settings_note": "Off by default. When on, people see only the projects they belong to. Existing roles and permissions do not change.",
+    "settings_enabled": "Turn on Multi Project",
+    "settings_picker_after_login": "Ask which project to open after sign-in",
+    "settings_switcher_visible": "Show the project switcher in the top bar",
+    "settings_allow_cross_project_links": "Allow links between projects",
+    "settings_portfolio_readonly": "Portfolio is read-only",
+    "settings_default_project_code": "Default project",
+    "settings_isolation": "Isolate each project in the database (row-level security)",
+    "settings_isolation_note": "Off by default. When on, a person reads and writes only the sites (and their records) of the projects they belong to. Sites with no project stay visible to everyone, background jobs are not limited, a member can un-assign a site, and read doors that run with elevated rights are not isolated.",
+    "switcher": "Project",
+    "empty": "No projects",
+    "empty_hint": "Ask an administrator to add you to a project.",
+    "sites": "{{n}} sites",
+    "default": "Default"
+  },
   "dueEscalation": {
     "title": "Overdue escalation",
     "note": "Overdue holder notices and escalation to the region targets, with quiet hours. Off until you turn it on; in-app notices only, checked every hour.",
@@ -13944,6 +14123,37 @@
     "smtpTlsNone": "None",
     "smtpUsername": "SMTP username (optional: the mailbox user is used)",
     "smtpSecret": "SMTP password (optional: the mailbox password is used)"
+  },
+  "externalServicesSet": {
+    "title": "External services",
+    "note": "Every external service in one checklist, with its status and the one settings door that owns it.",
+    "off_by_default": "All external services are off by default and admin-entered. Secrets stay write-only in their own doors.",
+    "not_registered": "No settings keys registered yet",
+    "status": "{{keys}} settings keys · {{on}} switches on",
+    "open_door": "Open settings",
+    "mail": "Mail (SMTP)",
+    "mail_note": "Outgoing and incoming mail server.",
+    "push": "Push notifications (VAPID)",
+    "push_note": "Web push keys and delivery.",
+    "calls": "Calls (LiveKit)",
+    "calls_note": "External LiveKit server for voice and video calls.",
+    "mobile": "Mobile (FCM / APNs / stores)",
+    "mobile_note": "Push-notification accounts for the mobile app.",
+    "ai": "AI provider / local model",
+    "ai_note": "AI key or a local model endpoint.",
+    "sso": "Single sign-on (SSO)",
+    "sso_note": "Identity provider: OIDC, SAML and SCIM provisioning."
+  },
+  "settingsHealthSet": {
+    "title": "Settings health",
+    "note": "How complete the settings registry is: screens, off-by-default switches and screen-less keys.",
+    "with_screen": "{{n}} of {{total}} keys have a screen",
+    "off_default": "{{n}} of {{total}} switches are off by default",
+    "complete_yes": "Complete",
+    "complete_no": "Gaps",
+    "completeness": "Registry completeness check",
+    "screen_less": "Keys without a screen",
+    "none": "None — every key has a screen."
   },
   "reportLibrarySet": {
     "title": "Report library settings",
