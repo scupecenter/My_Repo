@@ -55,38 +55,24 @@ export function SiteHealthCard() {
           {list.data.items.length === 0 ? (
             <p className="text-mute" data-testid="dash-site-health-empty">{t("dash.siteHealth.empty")}</p>
           ) : (
-            <div className="overflow-x-auto">
-              <table className="w-full text-sm" data-testid="dash-site-health-table">
-                <thead>
-                  <tr className="text-xs text-mute">
-                    <th className="py-1 pe-2 text-start font-medium">{t("dash.siteHealth.col_site")}</th>
-                    <th className="px-2 text-end font-medium">{t("dash.siteHealth.col_health")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.data.items.map((r, i) => {
-                    const tone = r.health === "red" || r.health === "amber" || r.health === "green" ? r.health : null;
-                    return (
-                    <tr key={r.site_id} className="border-t border-line" data-testid={`dash-site-health-row-${i}`}>
-                      <td className="py-1 pe-2">
-                        <Link to={`/sites/${r.site_id}`} className="mono text-accent">
-                          {r.site_code}
-                        </Link>{" "}
-                        <span className="text-mute">{r.site_name}</span>
-                      </td>
-                      <td className="px-2 text-end">
-                        {tone ? (
-                          <span className={`chip ${RAG_TONE[tone]}`} data-band={tone}>{t(`dash.health.band.${tone}`)}</span>
-                        ) : (
-                          <span className="text-mute" title={t("dash.siteHealth.unscored_hint")}>{t("dash.siteHealth.none")}</span>
-                        )}
-                      </td>
-                    </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
+            <ul className="text-sm" data-testid="dash-site-health-list" aria-label={t("dash.siteHealth.col_health")}>
+              {list.data.items.map((r, i) => {
+                const tone = r.health === "red" || r.health === "amber" || r.health === "green" ? r.health : null;
+                return (
+                  <li key={r.site_id} className="flex items-center gap-2 border-t border-line py-1" data-testid={`dash-site-health-row-${i}`}>
+                    <Link to={`/sites/${r.site_id}`} className="mono text-accent">
+                      {r.site_code}
+                    </Link>
+                    <span className="min-w-0 flex-1 truncate text-mute">{r.site_name}</span>
+                    {tone ? (
+                      <span className={`chip ${RAG_TONE[tone]}`} data-band={tone}>{t(`dash.health.band.${tone}`)}</span>
+                    ) : (
+                      <span className="text-mute" title={t("dash.siteHealth.unscored_hint")}>{t("dash.siteHealth.none")}</span>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
           )}
           <p className="mt-2 text-xs text-mute" data-testid="dash-site-health-total">
             {t("dash.siteHealth.shown", { n: list.data.items.length, total: list.data.total })}

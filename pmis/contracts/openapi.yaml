@@ -5,6 +5,7 @@ info:
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9999 (2026-12-13): dashboard site health list and card (migration 9999, mirror `db/sql/9999_site_health_card.sql`). Additive. `GET /dashboard/site-health` (`listSiteHealth`, `dashboard.view`, limited to the caller's dashboard regions): one colour per site, worst first, filters `health`, `region_id`, `q` and paging; the colour is the shared site health of the thresholds store (the enabled `site_*` contexts of Settings > RAG thresholds, the same health the sites board and the regions card show), null while every context is off. The card code `site_health` joins the dashboard settings catalogue. No table, setting, grant or permission.
+    - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10260 (2026-12-12, migration 10260, mirror `db/sql/10260_report_folders_tags.sql`): report library organisation (C1-1) — hierarchical folders and a unified tag registry over the reports the caller may read (`GET /reports/library`, `GET /reports/library/suggest`); folder and tag create/rename, tag merge, folder/tag delete and report assignment (`POST /reports/library/folders`, `/folders/{id}/delete`, `/tags`, `/tags/merge`, `/tags/{id}/delete`, `/assign-folder`, `/assign-tags`) are audited, need a reason and their own right, and write only through the report_* definer doors (dual-role revoke in `app_grants.sql`); Settings > Data > Report library carries the complete bilingual settings screen. Additive; no existing report path, grant or visibility rule changes.
     - 0.15.9417 (2026-12-02): M8 Attendance shifts and the holiday calendar (migration 9417, mirror `db/sql/9417_attendance_shifts_holidays.sql`; spec `docs/plans/specs/m8-attendance-shifts-holidays.md`). Additive, no new table, no new permission key. `AttendanceShift` gains `name_en` and `name_ar`; the attendance setting gains `shift_assign` (person to shift code) and `holiday_clock_in` (allow or flag, default allow). A punch takes the assigned shift of the person, else the shift whose start is nearest. `GET /admin/attendance/daily` gains `holiday_ar`, `holiday_kind`, `weekend` and `not_punched` (people with an assigned shift and no punch on a working day); the exceptions queue gains the reason `on_holiday` when `holiday_clock_in` is flag. New `GET /admin/attendance/holidays?year=` (admin.settings or attendance.read): the holidays of the default work calendar, EN and AR.
     - 0.15.9732 (2026-12-10): Connect Mobile (migration 9732, mirror `db/sql/9732_connect_mobile.sql`). Additive, off by default. `mobile.features` {`enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true), `settings` (the full Connect Mobile contract: communication, employee services, auth/device, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope, distribution)} with `GET`/`PUT /settings/connect-mobile-features` (System Admin or an all-regions delegate of `admin.settings`; reason, step-up, If-Match, audited `mobile_features_update`; the PUT merges the sent keys and the contract replaces whole). Capacitor is the one native wrapper (Android APK/AAB, iOS IPA, bundle id `app.sham.connect`, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`); external channels, location tracking and the bearer-token write scope are off by default and locked invariants cannot be weakened. While off, the Connect manifest is not served to the app. Server doors: the device token registry (`POST /connect-mobile/push/register`, `POST /connect-mobile/push/unregister`, `GET /connect-mobile/devices`; own devices only, tokens never returned), admin-entered APNs/FCM provider keys (`GET`/`PUT /settings/connect-mobile-push-keys`; sealed AES-256-GCM, write-only, reason + step-up, audited `connect_mobile_push_key_update`, environment fallback; provider switches `push_apns_enabled`/`push_fcm_enabled`/`push_apns_sandbox` and identifiers `push_apns_team_id`/`push_apns_key_id`/`push_fcm_project_id` merge beside the contract, all off/empty by default), the APNs/FCM sender over the central notifications unit with IDs-and-type-only payloads and quiet-hours holding, and the offline sync ledger (`POST /connect-mobile/sync/actions`; idempotent, approvals online-only). The bearer scope `connect-mobile.write` may write only the sync and push-registration paths while the contract bearer switch is on.
@@ -117,6 +118,7 @@ info:
     - 0.15.4990 (2026-12-04): the table text alignment option takes a third value, `end` (migration 4990, mirror `db/sql/4990_table_align_end.sql`; plan `docs/plans/2026-12-04-table-align-end.md`). Additive. `TableDisplay.align` (GET/PUT `/settings/table-display`) and the `display.align` of a saved view accept `start`, `center` or `end`; a stored value reads as before. The option moves the data rows and the column headers together. `admin_set_table_display` is changed in place; no table, no route, no permission change.
     - 0.15.1502 (2026-11-29): Offline register entry in Field mode (migration 1502, mirror `db/sql/1502_field_registers.sql`). Additive. `ui.features` gains the section `field_registers` {keys} (default none). No endpoint change, no permission change: a queued entry is sent through the normal register record endpoints.
     - 0.15.1625 (2026-12-01): suggested links on save (L2; migration 1625, mirror `db/sql/1625_link_suggest.sql`). Additive, read only. New `GET /registers/{key}/link-suggest/{field}?site_id=&hint=` (`getRegisterLinkSuggest`): up to 3 records to propose for an empty declared link field, from the same candidates and under the same rights as the picker (`link-options`); ranked exact text of `hint` (a number typed in the record), contains, same site, most recent, each with its `reason`. Nothing is saved; the web form fills the field on one click. No table, grant, role or permission change.
+    - 0.15.4030 (2026-12-03): unification U-26, `master_header_aliases` joins `entity_aliases` as the kind `master_header` (migration 4030, mirror `db/sql/4030_master_header_aliases_unified.sql`). Additive. `GET /import-aliases?kind=master_header` lists the renamed headers of the legacy Master import (read only, `target` is the Master column letter). The legacy import now reads them from `entity_aliases`; the check stays exact. `entity_aliases` gains `target_key` and an empty `target_id` for this kind only. No new table, role, permission or setting key.
     - 0.15.1626 (2026-12-01): early conflict warning before save (L7; migration 1626, mirror `db/sql/1626_save_warnings.sql`). Additive, read only. New `GET /registers/{key}/save-warnings?site_id=&data=` (`getRegisterSaveWarnings`): the conflicts a draft record would meet later, as warnings, never a block: `team_scope` (the team specialization is not allowed for the scope, Settings team / scope match), `no_contract` (no active contract of the company covers the scope on the order date), `permit_expired` (the site has permits of a type that ended and none valid today). Needs the register view; the permit warning follows the permit register region view. Nothing is saved. No table, grant, role or permission change.
     - 0.15.1065 (2026-11-29): GR-7, finance controls over the existing registers (migration 1065, mirror `db/sql/1065_finance_controls.sql`). Additive: `GET /finance-hub/controls` (3-way match per order beyond a tolerance, duplicate invoices by supplier and invoice number, custody per person) and in the finance_hub section of ui.features the widget `controls` and `match_tolerance_pct`. Derived and read only; no table, no permission change; approval limits by amount are not included. Payment block: `finance_hub.block_payment` (default false, Settings > Screens > Finance hub). When on, `POST`/`PATCH /registers/invoices/...` that leave `invoice_state` = Paid are refused (422, code `payment_blocked` on `/data/invoice_state`) while the 3-way match flags the order the invoice bills; the check runs in the API after the save and the request rolls back. No trigger, no stored flag, no permission change; bulk import is not covered.
     - 0.15.1478 (2026-12-01): the log of one alert rule and a dry run (migration 1478, mirror `db/sql/1478_rule_dry_run.sql`). Additive, read only for the data. New `GET /settings/alert-rules/{id}/dry-run` (`getAlertRuleDryRun`): System Admin; evaluates the rule as the daily run would today inside a sub-transaction that is always rolled back (also when the rule is switched off) and returns `would_fire`, `notifications` and up to 50 `targets`; nothing is sent and no journal row stays. New `GET /settings/alert-rules/{id}/log` (`getAlertRuleLog`): System Admin; the last 50 runs and firings of the rule. No table, no grant, role or permission change.
@@ -1738,16 +1740,46 @@ paths:
     get:
       tags: [attendance]
       operationId: listAttendanceApprovals
-      summary: Off-site punches waiting for a decision
-      description: 0.15.9416. admin.settings, or attendance.read for the regions of the grant. Oldest first, with the off-site reason.
+      summary: The off-site approval queue
+      description: 0.15.9418. admin.settings, or attendance.read for the regions of the grant. `pending` lists every punch waiting for a decision (any date), oldest last decided first; `decided` and `all` need `from` and `to` (at most 62 days). At most 500 rows. Read only.
+      parameters:
+        - { name: status, in: query, required: false, schema: { type: string, enum: [pending, decided, all], default: pending } }
+        - { name: from, in: query, required: false, schema: { type: string, format: date } }
+        - { name: to, in: query, required: false, schema: { type: string, format: date } }
       responses:
         '200':
           description: The queue.
           content:
             application/json:
-              schema: {type: object, properties: {items: {type: array, items: {$ref: '#/components/schemas/AttendanceEntry'}}}}
+              schema: {$ref: '#/components/schemas/AttendanceApprovals'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/attendance/entries/decide-many:
+    post:
+      tags: [attendance]
+      operationId: decideAttendanceMany
+      summary: Decide many off-site punches with one reason
+      description: 0.15.9418. admin.settings. All or nothing; a punch that is not waiting stops the whole call with 412 and nothing changes. 1 to 50 distinct punches. One audit row each.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/AttendanceDecideMany'}
+      responses:
+        '200':
+          description: Decided.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [decided, items]
+                properties:
+                  decided: { type: integer }
+                  items: { type: array, items: {$ref: '#/components/schemas/AttendanceEntry'} }
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
   /admin/attendance/entries/{id}/decide:
     post:
       tags: [attendance]
@@ -24005,7 +24037,7 @@ paths:
       operationId: listImportAliases
       summary: The values of other files that mean a region, a PMIS role, a site, a contractor or a person (Q8, Q10, DI-1)
       parameters:
-      - {name: kind, in: query, schema: {type: string, enum: [region, role, site, contractor, user], default: region}}
+      - {name: kind, in: query, schema: {type: string, enum: [region, role, site, contractor, user, master_header], default: region}}
       responses:
         '200':
           description: Aliases.
@@ -32250,7 +32282,7 @@ components:
         name_ar: { type: [string, 'null'], maxLength: 60 }
     AttendanceConfig:
       type: object
-      required: [version, enabled, clock_in_enabled, clock_out_enabled, radius_m, site_radius, beyond_radius, off_site_clock_enabled, off_site_approval, off_site_reason_required, accuracy_floor_m, offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site, notify_employee_on_decision, audit_enabled, shifts, shift_assign, holiday_clock_in]
+      required: [version, enabled, clock_in_enabled, clock_out_enabled, radius_m, site_radius, beyond_radius, off_site_clock_enabled, off_site_approval, off_site_reason_required, accuracy_floor_m, offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site, notify_employee_on_decision, audit_enabled, shifts, shift_assign, holiday_clock_in, approval_sla_hours, approval_notify]
       properties:
         version: { type: integer }
         enabled: { type: boolean, description: 'Default false.' }
@@ -32273,6 +32305,8 @@ components:
         shifts: { type: array, items: {$ref: '#/components/schemas/AttendanceShift'} }
         shift_assign: { type: object, additionalProperties: { type: string }, description: 'Person id to shift code.' }
         holiday_clock_in: { type: string, enum: [allow, flag] }
+        approval_sla_hours: { type: integer, minimum: 1, maximum: 720, description: 'Default 48. A pending punch older than this is overdue.' }
+        approval_notify: { type: boolean, description: 'Default true. Gates the approval notices.' }
     AttendanceConfigInput:
       type: object
       additionalProperties: false
@@ -32298,6 +32332,8 @@ components:
         shifts: { type: array, minItems: 1, maxItems: 6, items: {$ref: '#/components/schemas/AttendanceShift'} }
         shift_assign: { type: object, additionalProperties: { type: string, pattern: '^[a-z][a-z0-9_]{0,23}$' } }
         holiday_clock_in: { type: string, enum: [allow, flag] }
+        approval_sla_hours: { type: integer, minimum: 1, maximum: 720 }
+        approval_notify: { type: boolean }
         reason: { type: string, minLength: 3, maxLength: 500 }
     AttendanceDaily:
       type: object
@@ -32328,6 +32364,35 @@ components:
           required: [reasons]
           properties:
             reasons: { type: array, items: { type: string, enum: [pending_decision, out_of_range, missing_clock_out, late, on_absence, on_holiday] } }
+    AttendanceApprovalItem:
+      allOf:
+        - $ref: '#/components/schemas/AttendanceEntry'
+        - type: object
+          required: [overdue]
+          properties:
+            display_name: { type: string }
+            age_hours: { type: [number, 'null'] }
+            overdue: { type: boolean }
+            decided_by_name: { type: [string, 'null'] }
+            decided_at: { type: [string, 'null'], format: date-time }
+            decision_note: { type: [string, 'null'] }
+    AttendanceApprovals:
+      type: object
+      required: [status, sla_hours, pending, overdue, items]
+      properties:
+        status: { type: string, enum: [pending, decided, all] }
+        sla_hours: { type: integer }
+        pending: { type: integer }
+        overdue: { type: integer }
+        items: { type: array, items: {$ref: '#/components/schemas/AttendanceApprovalItem'} }
+    AttendanceDecideMany:
+      type: object
+      additionalProperties: false
+      required: [ids, approve, note]
+      properties:
+        ids: { type: array, minItems: 1, maxItems: 50, uniqueItems: true, items: { type: string, format: uuid } }
+        approve: { type: boolean }
+        note: { type: string, minLength: 3, maxLength: 500 }
     AttendanceHolidays:
       type: object
       required: [year, items]
@@ -37581,7 +37646,7 @@ components:
       type: object
       required: [kind, alias, label, status, is_active]
       properties:
-        kind: { type: string, enum: [region, role, site, contractor, user] }
+        kind: { type: string, enum: [region, role, site, contractor, user, master_header] }
         alias: { type: string, description: 'The value in lower case (site, contractor and user, the normalised name, see `alias_norm`).' }
         label: { type: string }
         target: { type: [string, 'null'], description: 'The region id, the role code, the Site ID, the contractor name or the email of the person.' }
