@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useMemo, type ComponentType, type ReactNode } from 'react';
+import { Component, Suspense, lazy, useEffect, useMemo, useState, type ComponentType, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router-dom';
 import { ApiError } from '@/api/client';
@@ -112,17 +112,30 @@ export function Pmo() {
   // Exception-first + same-source: totals, exceptions and reconciliation come from ONE
   // memoised pass over the one rollup dataset; drill-down reads the same rows, no extra
   // fetch, permission scope unchanged. Settings 404 (route not landed yet) -> defaults.
+  // The compute time is measured in an effect (render stays pure): it times the same
+  // one memoised pass over the same inputs and feeds the perf line only.
+  const [computeMs, setComputeMs] = useState(0);
+  useEffect(() => {
+    if (!rollup.data) return;
+    const started = performance.now();
+    pmoDashboardModel(
+      rollup.data.projects,
+      rollup.data.ref_date,
+      exceptionSettings.data ?? undefined,
+      new Date().toISOString().slice(0, 10),
+    );
+    setComputeMs(performance.now() - started);
+  }, [rollup.data, exceptionSettings.data]);
   const model = useMemo(() => {
     if (!rollup.data) return null;
-    const started = performance.now();
     const built = pmoDashboardModel(
       rollup.data.projects,
       rollup.data.ref_date,
       exceptionSettings.data ?? undefined,
       new Date().toISOString().slice(0, 10),
     );
-    return { ...built, compute_ms: performance.now() - started };
-  }, [rollup.data, exceptionSettings.data]);
+    return { ...built, compute_ms: computeMs };
+  }, [rollup.data, exceptionSettings.data, computeMs]);
   const portfolios = usePmoPortfoliosRollup(on);
   const snapshots = useProjectStatusSnapshots(on);
   const siteMap = useSiteMap(on);

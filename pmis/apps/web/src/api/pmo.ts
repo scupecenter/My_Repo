@@ -16,8 +16,8 @@ export type { ProjectStatusSnapshot } from './dashboard';
  * every feature and every setting. Until #3865 lands the read answers 404 and the chip stays hidden.
  */
 
-export type PmoType = 'supportive' | 'controlling' | 'directive' | 'strategic';
-const PMO_TYPES: readonly PmoType[] = ['supportive', 'controlling', 'directive', 'strategic'];
+const PMO_TYPES = ['supportive', 'controlling', 'directive', 'strategic'] as const;
+export type PmoType = (typeof PMO_TYPES)[number];
 
 /** The governance behavior of one PMO type (PMO-13 #3865: pmo_governance). No type ever gates a feature or a setting. */
 interface PmoGovernance {
