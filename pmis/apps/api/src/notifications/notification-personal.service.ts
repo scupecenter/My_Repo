@@ -109,9 +109,11 @@ export class NotificationPersonalService {
     }
   }
 
-  mine(_auth: AuthContext): Promise<Json> {
+  async mine(_auth: AuthContext): Promise<Json> {
     void _auth; // the request context already carries the caller; kept for a uniform service signature
-    return this.run<Json>(Prisma.sql`SELECT notif_my_prefs() AS r`);
+    const prefs = await this.run<Json>(Prisma.sql`SELECT notif_my_prefs() AS r`);
+    const schedule = await this.run<Json>(Prisma.sql`SELECT notif_my_digest_schedule_get() AS r`);
+    return { ...prefs, digest_hour: schedule.digest_hour ?? null, digest_weekday: schedule.digest_weekday ?? null };
   }
 
   async save(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
@@ -125,7 +127,9 @@ export class NotificationPersonalService {
     if (b.digest_hour !== undefined || b.digest_weekday !== undefined) {
       await this.run<unknown>(Prisma.sql`SELECT notif_my_digest_schedule_set(${b.digest_hour ?? null}::integer, ${b.digest_weekday ?? null}::integer) AS r`);
     }
-    return this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
+    const saved = await this.run<Json>(Prisma.sql`SELECT notif_my_prefs_set(${types}::jsonb, ${dnd}::jsonb, ${version}::integer) AS r`);
+    const schedule = await this.run<Json>(Prisma.sql`SELECT notif_my_digest_schedule_get() AS r`);
+    return { ...saved, digest_hour: schedule.digest_hour ?? null, digest_weekday: schedule.digest_weekday ?? null };
   }
 
   snooze(_auth: AuthContext, raw: unknown): Promise<Json> {

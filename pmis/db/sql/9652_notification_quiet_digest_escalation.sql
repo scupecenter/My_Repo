@@ -147,6 +147,15 @@ END $$;
 
 -- Is the channel copy of a digest due for this person now (personal hour/weekday, else the admin
 -- setting, else the policy digest hour)? Daily: at/after the hour. Weekly: on the weekday, at/after the hour.
+CREATE OR REPLACE FUNCTION notif_my_digest_schedule_get() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); p public.notification_user_prefs%ROWTYPE;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO p FROM public.notification_user_prefs x WHERE x.user_id = a;
+  RETURN jsonb_build_object('digest_hour', p.digest_hour, 'digest_weekday', p.digest_weekday);
+END $$;
+
 CREATE OR REPLACE FUNCTION notif_digest_due_for(p_user uuid, p_kind text, p_at timestamptz DEFAULT now()) RETURNS boolean
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE pol jsonb := public.notif_policy_view(public.notif_policy_raw()); cfg jsonb; tz text; loc timestamp;
@@ -443,7 +452,7 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['notif_quiet_summary_get()', 'notif_quiet_summary_set(jsonb,integer,text)',
-    'notif_my_digest_schedule_set(integer,integer)', 'notif_digest_due_for(uuid,text,timestamptz)',
+    'notif_my_digest_schedule_set(integer,integer)', 'notif_my_digest_schedule_get()', 'notif_digest_due_for(uuid,text,timestamptz)',
     'notif_enqueue_own_channels(uuid,text[])', 'notif_quiet_tick(timestamptz)',
     'notif_escalation_get()', 'notif_escalation_set(jsonb,integer,text)', 'notif_escalation_tick(timestamptz)',
     'notif_channel_failure_get()', 'notif_channel_failure_set(jsonb,integer,text)',
@@ -458,7 +467,7 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE ON outbound_deliveries TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION notif_quiet_summary_get(), notif_quiet_summary_set(jsonb, integer, text),
-      notif_my_digest_schedule_set(integer, integer), notif_my_prefs(), notif_my_channel_optout_set(text[]),
+      notif_my_digest_schedule_set(integer, integer), notif_my_digest_schedule_get(), notif_my_prefs(), notif_my_channel_optout_set(text[]),
       notif_escalation_get(), notif_escalation_set(jsonb, integer, text),
       notif_channel_failure_get(), notif_channel_failure_set(jsonb, integer, text),
       notif_quiet_tick(timestamptz) TO pmis_app;

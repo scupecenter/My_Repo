@@ -7,12 +7,6 @@ import { isIP, type LookupFunction } from "node:net";
 import type { Readable } from "node:stream";
 import { createBrotliDecompress, createGunzip, createInflate } from "node:zlib";
 import { AccessService } from "../access/access.service";
-import {
-  integrationHubHealth,
-  type ConnectorCounters,
-  type IntegrationHubHealth,
-  type IntegrationHubMonitoringSettings,
-} from "./integration-hub-monitoring";
 import type { AuthContext } from "../auth/auth.types";
 import { decryptSecret, encryptSecret, parseEncKey } from "../auth/totp";
 import { parseIfMatch } from "../common/etag";
@@ -366,15 +360,6 @@ export class OutboundService implements OnApplicationBootstrap, OnModuleDestroy 
     if (this.timer) clearInterval(this.timer);
     this.timer = undefined;
     if (this.busy) await this.busy.catch(() => undefined);
-  }
-
-  /** The one integration-hub monitoring rollup (off by default, read-only): delivery, retry
-   *  and requeue stay with this engine; while the setting is off every connector is idle. */
-  hubHealth(
-    settings: Partial<IntegrationHubMonitoringSettings> | null | undefined,
-    counters: ConnectorCounters[],
-  ): IntegrationHubHealth {
-    return integrationHubHealth(settings, counters);
   }
 
   useAdapters(a: AdapterRegistry): void {
