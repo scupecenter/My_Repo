@@ -315,6 +315,49 @@ model Region {
   @@map("regions")
 }
 
+// One project model (2640 portfolio layer + 9643 PMO foundation): the project is an access scope
+// (project_members, member-scoped read policy) and the PMO container (status, type, portfolio
+// membership). One seeded row `program` holds every site until projects are assigned.
+model Project {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String   @unique
+  name_en      String
+  name_ar      String?
+  is_active    Boolean  @default(true)
+  status       String   @default("draft") // draft | active | on_hold | terminated | complete
+  project_type String   @default("delivery") // delivery | program | operations | strategic
+  region_id    Int?
+  created_by   String?  @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+  row_version  Int      @default(1)
+
+  sites             Site[]
+  members           ProjectMember[]
+  portfolioProjects PmoPortfolioProject[]
+  rebalanceItems    PmoRebalanceItem[]
+  terminations      PmoTermination[]
+
+  @@map("projects")
+}
+
+// Multi Project (7226): membership drives the post-login picker and the switcher. One default per user.
+model ProjectMember {
+  project_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  is_default Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Restrict)
+  user    User    @relation("ProjectMemberships", fields: [user_id], references: [id], onDelete: Cascade)
+  creator User?   @relation("ProjectMembershipCreator", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@id([project_id, user_id])
+  @@index([user_id])
+  @@map("project_members")
+}
+
 // Fully admin-defined and flat: no main/sub-role split (owner decision 2026-10-29, migration 0016 dropped parent_role_id). Never deleted while assigned (FK + trigger).
 model Role {
   id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -416,6 +459,9 @@ model User {
   @@index([status])
   @@index([manager_id], map: "users_manager_idx")
   @@index([department_id], map: "users_department_idx")
+  project_memberships ProjectMember[] @relation("ProjectMemberships")
+  project_memberships_created ProjectMember[] @relation("ProjectMembershipCreator")
+
   @@map("users")
 }
 
@@ -688,10 +734,10 @@ model Site {
   name                    String
   name_ar                 String? // 0070 (G9): the Arabic site name; name stays the English one
   region_id               Int
+  project_id              String?           @db.Uuid // N-133 (2640): the project this site rolls up to
   workflow_version_id     String            @db.Uuid // the workflow version this site runs on; changed only by migration
   sub_region              String?
   cluster_id              String?           @db.Uuid
-  project_id              String?           @db.Uuid // 9643: the project this site belongs to (nullable; unassigned sites stay visible to a System Admin only)
   latitude                Decimal?          @db.Decimal(9, 6)
   longitude               Decimal?          @db.Decimal(9, 6)
   address                 String?
@@ -725,8 +771,8 @@ model Site {
   updated_at              DateTime          @updatedAt @db.Timestamptz(6)
 
   region               Region                 @relation(fields: [region_id], references: [id])
-  workflow             WorkflowDefinition     @relation(fields: [workflow_version_id], references: [id])
   project              Project?               @relation(fields: [project_id], references: [id])
+  workflow             WorkflowDefinition     @relation(fields: [workflow_version_id], references: [id])
   cluster              Cluster?               @relation(fields: [cluster_id], references: [id])
   tasks                TaskInstance[]
   Snag                 Snag[]
@@ -746,29 +792,11 @@ model Site {
   @@map("sites")
 }
 
-// PMO foundation (migrations 9643-9646, bundle J-1): the project object, one portfolio model with enforced
-// membership levels, the strategic layer over the goals object of migration 4245, the shared metrics dictionary,
-// and the benefit-to-goal links with their reviews. All tables are RLS-closed; reads and writes go only through
-// the SECURITY DEFINER functions of the same migrations (owner pmis_definer).
-model Project {
-  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  code        String   @unique
-  name_en     String
-  name_ar     String?
-  status      String   @default("draft") // draft | active | on_hold | terminated | complete
-  created_by  String?  @db.Uuid
-  created_at  DateTime @default(now()) @db.Timestamptz(6)
-  updated_at  DateTime @updatedAt @db.Timestamptz(6)
-  row_version Int      @default(1)
-
-  sites             Site[]
-  portfolioProjects PmoPortfolioProject[]
-  rebalanceItems    PmoRebalanceItem[]
-  terminations      PmoTermination[]
-
-  @@map("projects")
-}
-
+// PMO foundation (migrations 9643-9646, bundle J-1): one portfolio model over the unified Project
+// model above, with enforced membership levels, the strategic layer over the goals object of
+// migration 4245, the shared metrics dictionary, and the benefit-to-goal links with their reviews.
+// The pmo_* tables are RLS-closed; reads and writes go only through the SECURITY DEFINER functions
+// of the same migrations (owner pmis_definer).
 model PmoPortfolio {
   id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   code        String   @unique

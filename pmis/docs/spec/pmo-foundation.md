@@ -50,8 +50,7 @@ settings pages (no code moved).
 - `pmo_portfolio_rollup(portfolio, ref_date, user)`: totals over all projects
   of the portfolio, N-agnostic. `partial` is true only when a portfolio site
   sits in a region the caller cannot view; `excluded` counts those sites and
-  lists their region ids (no names). It calls `portfolio_rollup()` through a `to_regprocedure` guard when #2488 is present (result under `portfolio_rollup`, else null/`pending_2488`)
-  (migration 2640, #2488).
+  lists their region ids (no names). It calls `portfolio_rollup_run()` (migration 2640, #2488, merged) through a `to_regprocedure` guard (result under `portfolio_rollup` with source `2488`; null/`pending_2488` only where 2640 has not run). The `projects` table is the unified 2640 table (member-scoped read policy, `project_members`); 9643 adds the PMO columns and the portfolio layer over it, never a second project model.
 
 ### 1ب — Grouping carrier (9643, merge order)
 

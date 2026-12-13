@@ -90,6 +90,9 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(rollup.status).toBe(200);
     expect(rollup.body).toMatchObject({ portfolio_id: portfolioId, partial: false });
     expect(rollup.body.totals).toMatchObject({ projects: 3, sites: 3 });
+    // #2488 merged: the guarded seam now carries the portfolio_rollup_run result
+    expect(rollup.body.portfolio_rollup_source).toBe("2488");
+    expect(rollup.body.portfolio_rollup).toBeTruthy();
     // Programme layer (P5): resolved counts when J-4 tables exist, else an honest unavailable basis.
     const hasProgrammes = (await db.query(
       `SELECT to_regclass('public.pmo_programmes') IS NOT NULL AS ok`)).rows[0].ok;
@@ -119,19 +122,19 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(budget).toMatchObject({ recomputable: false, dependency: "#3872" });
 
     // compute for the whole scope with a ref_date, then read the value back with its computation time
-    const computed = await admin.api.call("post", "/pmo/metrics/compute", { scope_key: "all", ref_date: "2026-12-11" });
+    const computed = await admin.api.call("post", "/pmo/metrics/compute", { scope_key: `portfolio:${portfolioId}`, ref_date: "2026-12-11" });
     expect(computed.status).toBe(201);
     expect(computed.body.ref_date).toBe("2026-12-11");
     expect(computed.body.computed_at).toBeTruthy();
     expect(computed.body.inputs_hash).toBeTruthy();
-    const value = await admin.api.call("get", "/pmo/metrics/project_count/value?scope=all&ref_date=2026-12-11");
+    const value = await admin.api.call("get", `/pmo/metrics/project_count/value?scope=portfolio:${portfolioId}&ref_date=2026-12-11`);
     expect(value.status).toBe(200);
-    expect(value.body).toMatchObject({ scope_key: "all", metric_key: "project_count", ref_date: "2026-12-11" });
+    expect(value.body).toMatchObject({ scope_key: `portfolio:${portfolioId}`, metric_key: "project_count", ref_date: "2026-12-11" });
     expect(Number(value.body.value)).toBe(3);
     expect(value.body.computed_at).toBeTruthy();
 
     // the live reconciliation check agrees with the rollup within the recorded bound
-    const rec = await admin.api.call("get", "/pmo/reconciliation?scope=all&ref_date=2026-12-11");
+    const rec = await admin.api.call("get", `/pmo/reconciliation?scope=portfolio:${portfolioId}&ref_date=2026-12-11`);
     expect(rec.status).toBe(200);
     expect(rec.body).toMatchObject({ reconciled: true, bound: 0.01 });
     const checks = rec.body.checks as { metric: string; deviation: number; within_bound: boolean }[];

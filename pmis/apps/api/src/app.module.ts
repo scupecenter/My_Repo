@@ -73,6 +73,8 @@ import { SavedViewsController } from './views/saved-views.controller';
 import { SavedViewsService } from './views/saved-views.service';
 import { ReportLibraryController } from './reports/report-library.controller';
 import { ReportLibraryService } from './reports/report-library.service';
+import { ReportTemplatesController } from './reports/report-templates.controller';
+import { ReportTemplatesService } from './reports/report-templates.service';
 import { FilterCatalogService } from './views/filter-catalog.service';
 import { InsightsController } from './insights/insights.controller';
 import { InsightsService } from './insights/insights.service';
@@ -158,6 +160,10 @@ import { DashboardSiteComplexityService } from './dashboard/dashboard-site-compl
 import { DashboardTabActivitiesService } from './dashboard/dashboard-tab-activities.service';
 import { ProgressRagController } from './dashboard/progress-rag.controller';
 import { ProgressRagService } from './dashboard/progress-rag.service';
+import { PortfolioController } from './dashboard/portfolio.controller';
+import { PortfolioService } from './dashboard/portfolio.service';
+import { ProjectsController } from './dashboard/projects.controller';
+import { ProjectsService } from './dashboard/projects.service';
 import { RagThresholdsController } from './settings/rag-thresholds.controller';
 import { RagThresholdsService } from './settings/rag-thresholds.service';
 import { ChangeLogController } from './dashboard/change-log.controller';
@@ -464,6 +470,8 @@ GuestAccessController,
       StageTimesController, // 0.15.482 (own line)
       KnowledgeController, // 0.15.8603 (own line)
       ProgressRagController, // 0.15.432 (own line)
+      PortfolioController, // 0.15.2003 (N-133, own line)
+      ProjectsController, // 0.15.7226 (Multi Project, own line)
       RagThresholdsController, // 0.15.4918 (own line)
       ChangeLogController, // 0.15.433 (own line)
       OutboundController, // 0.15.475 (own line)
@@ -500,6 +508,7 @@ GuestAccessController,
       PresenceController,
       SavedViewsController,
       ReportLibraryController, // C1-1 (migration 10260): report library folders and tags
+      ReportTemplatesController, // C1-2 (migration 10261): report definition templates
       LabelsController, // 0.15.620 (personal labels)
       RecordTemplatesController, // 0.15.621 (personal record templates)
       WikiController, // 0.15.4250 (FT-08 wiki)
@@ -560,6 +569,7 @@ GuestAccessService,
       StageTimesService, // 0.15.482 (own line)
       KnowledgeService, // 0.15.8603 (own line)
       ProgressRagService, // 0.15.432 (own line)
+      PortfolioService, ProjectsService, // 0.15.2003 (N-133, own line)
       RagThresholdsService, // 0.15.4918 (own line)
       ChangeLogService, // 0.15.433 (own line)
       OutboundService, // 0.15.475 (own line)
@@ -595,6 +605,7 @@ GuestAccessService,
       AdvancedOpsService, // 9120 GAP2-06..09
       SavedViewsService, FilterCatalogService,
       ReportLibraryService, // C1-1 (migration 10260)
+      ReportTemplatesService, // C1-2 (migration 10261)
       LabelsService, // 0.15.620
       RecordTemplatesService, // 0.15.621
       WikiService, // 0.15.4250

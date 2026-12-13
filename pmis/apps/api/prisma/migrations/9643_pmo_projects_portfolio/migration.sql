@@ -1,10 +1,11 @@
 -- 9643_pmo_projects_portfolio: the project object and the one portfolio model (PMO bundle J-1, items 1a, 1b, 1d; decisions Q-1, N-project rule).
 -- Mirror: db/sql/9643_pmo_projects_portfolio.sql (kept byte-identical to prisma/migrations/9643_pmo_projects_portfolio/migration.sql).
 --
--- WHAT THIS ADDS. On main there is no project object: the only project value is a 32 character label (migration 9611), and
--- portfolio grouping lives only in unmerged PRs (#2488 migration 2640, #3488 migration 9343, #3870). This migration is the
--- foundation those PRs rebase onto (merge order: J-1 first, then #2488, #3488, #3870):
---   1. projects: a real project container. sites.project_id links a site to its project (nullable; existing sites stay unassigned).
+-- WHAT THIS ADDS. The project object already exists on main (migration 2640, #2488: projects +
+-- sites.project_id + portfolio_rollup(), with project_members and the member-scoped read policy
+-- from 7226/9183 and project isolation from 9432/9445). This migration adopts that one projects
+-- table (adding the PMO columns) instead of creating a second project model:
+--   1. projects: the unified project container. sites.project_id links a site to its project.
 --   2. pmo_portfolios + pmo_portfolio_projects: ONE portfolio model (decision Q-1). A portfolio holds any number of projects
 --      (N-project rule: no fixed limit anywhere); a project belongs to exactly one portfolio (UNIQUE project_id), so a project
 --      cannot sit in two portfolios.
@@ -15,14 +16,14 @@
 --   5. pmo_portfolio_rollup(portfolio, ref_date, user): the N-agnostic rollup over projects (never over sites directly), with
 --      the partial/excluded semantics of #3620 (migration 9395): a site is excluded when its region is not viewable by the
 --      caller or its project is not in the caller's membership; partial is true when any active, non-cancelled site is excluded.
---      It calls portfolio_rollup() (migration 2640, #2488) through a to_regprocedure guard when that
---      function exists and carries its result under 'portfolio_rollup'; until #2488 merges the key is
---      null with source 'pending_2488' and the totals above compute directly from projects and sites.
+--      It calls portfolio_rollup() (migration 2640, #2488) through a to_regprocedure guard and
+--      carries its result under 'portfolio_rollup' (source '2488'); the guard keeps the key null
+--      with source 'pending_2488' only on a database where 2640 has not run.
 --   6. The PMO settings document ('pmo.settings'): one versioned JSON holding export, allocation, reports, rounding,
 --      reconciliation, strategy and contracts settings, read through pmo_setting() with documented defaults. No secret is ever
 --      stored here (keys are entered by the customer admin at install through Settings; the isolated-env trial uses a test double).
--- DEPENDENCIES. #2488 (rollup carrier), #3488 (portfolio service adopts pmo_member_project_ids from here), #3870 (dashboard
--- reads the rollup). #3620 (partial flag) is recorded, not merged here. No behaviour change to old migrations.
+-- DEPENDENCIES. #2488 merged (2640 portfolio_rollup + projects); #3488/#3870 read this layer.
+-- #3620 (partial flag) is recorded, not merged here. No behaviour change to old migrations.
 -- PROGRAMME LAYER (architecture P5, 2026-12-12). Portfolio > programmes + direct projects: the rollup
 -- also reports programmes (count + list) and direct_projects (in the portfolio, in no programme) when
 -- the J-4 programme tables (#3915) exist, else programme_basis='unavailable_until_j4' with nulls --
@@ -30,8 +31,8 @@
 -- from here; remove it from the programme first (consistency enforced, never silently repaired).
 -- Project/portfolio saves emit pmo/project_changed / pmo/portfolio_changed to the #3471 orchestration
 -- intake when present (canonical occurrence_key, intake OFF = no-op).
--- RESET. pmo_portfolios and pmo_portfolio_members are configuration (KEEP); projects and pmo_portfolio_projects are project
--- data (DELETE, part 'sites').
+-- RESET. pmo_portfolios and pmo_portfolio_members are configuration (KEEP, like projects since
+-- 2640); pmo_portfolio_projects are project data (DELETE, part 'sites').
 
 SELECT set_config('app.region_ids', '*', true);
 
@@ -46,6 +47,14 @@ CREATE TABLE IF NOT EXISTS public.projects (
   updated_at   timestamptz NOT NULL DEFAULT now(),
   row_version  integer NOT NULL DEFAULT 1 CHECK (row_version >= 1)
 );
+-- Adopt the 2640 projects table: add the PMO columns it does not carry yet.
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS is_active boolean NOT NULL DEFAULT true;
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'draft'
+  CHECK (status IN ('draft', 'active', 'on_hold', 'terminated', 'complete'));
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS created_by uuid REFERENCES public.users (id);
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS created_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS updated_at timestamptz NOT NULL DEFAULT now();
+ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS row_version integer NOT NULL DEFAULT 1 CHECK (row_version >= 1);
 CREATE INDEX IF NOT EXISTS projects_status ON public.projects (status);
 
 CREATE TABLE IF NOT EXISTS public.pmo_portfolios (
@@ -512,9 +521,10 @@ BEGIN
     INTO r;
   -- One rollup engine: when #2488 portfolio_rollup(date) is present, call it and carry its
   -- result; membership/partial/excluded above stay this function's (per-portfolio, per-caller).
-  IF to_regprocedure('public.portfolio_rollup(date)') IS NOT NULL THEN
+  IF to_regprocedure('public.portfolio_rollup_run(date,integer[])') IS NOT NULL THEN
     BEGIN
-      EXECUTE 'SELECT public.portfolio_rollup($1)' USING ref INTO base_rollup;
+      -- the runnable door builds the dashboard facts for the caller's scope, then rolls up
+      EXECUTE 'SELECT public.portfolio_rollup_run($1, NULL::integer[])' USING ref INTO base_rollup;
     EXCEPTION WHEN OTHERS THEN base_rollup := NULL;
     END;
     r := r || jsonb_build_object('portfolio_rollup', base_rollup, 'portfolio_rollup_source', '2488');
@@ -712,7 +722,7 @@ END $$;
 DO $$
 DECLARE t text;
 BEGIN
-  FOREACH t IN ARRAY ARRAY['projects', 'pmo_portfolios', 'pmo_portfolio_projects', 'pmo_portfolio_members'] LOOP
+  FOREACH t IN ARRAY ARRAY['pmo_portfolios', 'pmo_portfolio_projects', 'pmo_portfolio_members'] LOOP
     EXECUTE format('ALTER TABLE public.%I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE public.%I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS rls_seed_write ON public.%I', t);
@@ -723,7 +733,7 @@ BEGIN
     EXECUTE format('GRANT SELECT, INSERT, UPDATE, DELETE ON public.%I TO pmis_definer', t);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
-    FOREACH t IN ARRAY ARRAY['projects', 'pmo_portfolios', 'pmo_portfolio_projects', 'pmo_portfolio_members'] LOOP
+    FOREACH t IN ARRAY ARRAY['pmo_portfolios', 'pmo_portfolio_projects', 'pmo_portfolio_members'] LOOP
       EXECUTE format('REVOKE ALL ON public.%I FROM %s', t,
         (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
     END LOOP;
@@ -735,8 +745,16 @@ BEGIN
       (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
   END IF;
   EXECUTE 'GRANT SELECT ON public.sites TO pmis_definer';
+  -- projects stays the 2640 table: member-scoped SELECT for the app role (9183), writes only
+  -- through the definer doors; the definer gets the write rights pmo_project_save needs.
+  EXECUTE 'GRANT SELECT, INSERT, UPDATE, DELETE ON public.projects TO pmis_definer';
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')) THEN
+    EXECUTE format('REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.projects FROM %s',
+      (SELECT string_agg(rolname, ', ' ORDER BY rolname) FROM pg_roles WHERE rolname IN ('sham_app', 'pmis_app')));
+  END IF;
   EXECUTE 'GRANT SELECT, UPDATE ON public.pmo_portfolios, public.pmo_portfolio_members TO pmis_reset_owner';
-  EXECUTE 'GRANT SELECT, DELETE ON public.projects, public.pmo_portfolio_projects TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, UPDATE ON public.projects TO pmis_reset_owner';
+  EXECUTE 'GRANT SELECT, DELETE ON public.pmo_portfolio_projects TO pmis_reset_owner';
   EXECUTE 'GRANT SELECT, UPDATE ON public.sites TO pmis_reset_owner';
 END $$;
 
@@ -769,8 +787,8 @@ BEGIN
   END IF;
 END $$;
 
--- Data reset (0361 pattern): the portfolios and their membership are configuration (KEEP); projects and the
--- portfolio-project rows are project data (DELETE, part 'sites').
+-- Data reset (0361 pattern): the portfolios and their membership are configuration (KEEP, like
+-- projects since 2640); the portfolio-project rows are project data (DELETE, part 'sites').
 DO $$
 DECLARE def text;
 BEGIN
@@ -783,7 +801,7 @@ BEGIN
   IF position('''pmo_portfolio_projects''' IN def) = 0 THEN
     IF position('(''baseline_entries'', ''delete''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete list anchor was not found'; END IF;
     EXECUTE replace(def, '(''baseline_entries'', ''delete''',
-      '(''projects'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_portfolio_projects'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''baseline_entries'', ''delete''');
+      '(''pmo_portfolio_projects'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''baseline_entries'', ''delete''');
   END IF;
 END $$;
 

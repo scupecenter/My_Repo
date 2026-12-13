@@ -131,13 +131,6 @@ export function Site() {
 
   return (
     <div data-testid="page-site">
-      {sp.get('from') === 'pmo' && (
-        <p className="px-4 pt-4 text-sm">
-          <Link className="text-accent hover:underline" to="/pmo" data-testid="site-return-to-pmo">
-            {t('pmo.return_to_pmo')}
-          </Link>
-        </p>
-      )}
       <OnAirCelebration key={siteId} code={s?.site_code ?? ''} onAir={s ? (s.pipeline ?? []).find((n) => n.code === 'on_air')?.state === 'done' : undefined} />
       {s && <SiteSheet s={s} region={region} />}
       {s && <AttendanceClockCard siteId={siteId} />}
