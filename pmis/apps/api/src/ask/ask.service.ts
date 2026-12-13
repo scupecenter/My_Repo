@@ -273,12 +273,7 @@ export class AskService {
       const groups: GroupLine[] = r.groups.map((g) => ({ type: String(g.type), total: g.total, items: g.items.slice(0, 3).map((h) => ({ title: h.title, subtitle: h.subtitle, href: h.href })) }));
       return { groups };
     }
-    if (engine === 'search') {
-      const groups = (out.groups as { type: string; total: number; items: { title: string; href: string }[] }[] | undefined) ?? [];
-      const lines = groups.flatMap((g) => g.items.map((i) => `- ${i.title}: ${i.href}`));
-      return lines.length ? lines.join('\n') : (ar ? 'لا نتائج مطابقة ضمن صلاحياتك.' : 'No matching results within your permissions.');
-    }
-    if (engine === 'report') {
+    if (intent.engine === 'report') {
       if (intent.term) {
         const r = await this.search.search(auth, { q: intent.term } as Query);
         const site = r.groups.find((g) => String(g.type) === 'site')?.items[0];
