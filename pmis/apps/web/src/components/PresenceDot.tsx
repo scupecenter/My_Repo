@@ -33,3 +33,6 @@ export function PresenceDot({ presence, show, className = '' }: { presence: Pres
     </span>
   );
 }
+
+export const PRESENCE_DOT: Record<string, string> = { available: 'bg-ok', busy: 'bg-warn', away: 'bg-mute', dnd: 'bg-late' };
+

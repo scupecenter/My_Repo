@@ -12603,7 +12603,10 @@
     "duration_30": "30 minutes",
     "duration_60": "1 hour",
     "duration_240": "4 hours",
-    "duration_480": "8 hours"
+    "duration_480": "8 hours",
+    "auto_away": "Auto-Away when idle",
+    "auto_away_note": "Show me as Away after {{minutes}} minutes without activity. Off by default.",
+    "dnd_note": "Do not disturb works as quiet hours: no push and no e-mail while it lasts. Security and other mandatory notices still come through; the rest wait in your notifications."
   },
   "capture": {
     "dictate": "Dictate",
