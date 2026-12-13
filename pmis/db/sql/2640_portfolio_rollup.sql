@@ -222,10 +222,10 @@ BEGIN
     END LOOP;
   END IF;
   -- The definer owner reads the rollup inputs and writes the switch setting.
-  GRANT SELECT ON public.projects, public.project_members, public.sites, public.regions TO pmis_definer;
+  GRANT SELECT ON public.projects, public.sites, public.regions TO pmis_definer;
   GRANT SELECT, INSERT, UPDATE ON public.settings TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
-    GRANT SELECT ON public.projects, public.project_members, public.sites, public.regions TO sham_definer;
+    GRANT SELECT ON public.projects, public.sites, public.regions TO sham_definer;
     GRANT SELECT, INSERT, UPDATE ON public.settings TO sham_definer;
   END IF;
 END $$;
