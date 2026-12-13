@@ -149,7 +149,7 @@ function TeamsActivity({ ar }: { ar: boolean }) {
           <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.title')}</span>
+          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
           <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
         </label>
         <label className="block text-sm sm:col-span-2">
@@ -217,7 +217,7 @@ function SlackActivity({ ar }: { ar: boolean }) {
           <input className="input w-full" value={localId} onChange={(e) => setLocalId(e.target.value)} />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.title')}</span>
+          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
           <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} required />
         </label>
         <label className="block text-sm sm:col-span-2">
@@ -295,7 +295,7 @@ function CalendarActivity({ ar }: { ar: boolean }) {
           <input className="input w-full" value={extId} onChange={(e) => setExtId(e.target.value)} />
         </label>
         <label className="block text-sm">
-          <span className="mb-1 block font-medium">{t('extint.title')}</span>
+          <span className="mb-1 block font-medium">{t('extint.event_title')}</span>
           <input className="input w-full" value={title} onChange={(e) => setTitle(e.target.value)} />
         </label>
         <label className="block text-sm">

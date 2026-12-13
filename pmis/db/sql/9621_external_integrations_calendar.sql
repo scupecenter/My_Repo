@@ -229,7 +229,10 @@ END $$;
 CREATE OR REPLACE FUNCTION public.calendar_links_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  PERFORM public.ext_require_read();
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+       OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
+    PERFORM public.wf_err('action_forbidden');
+  END IF;
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(public.calendar_link_json(l) ORDER BY l.updated_at DESC) FROM public.calendar_links l),
     '[]'::jsonb),
