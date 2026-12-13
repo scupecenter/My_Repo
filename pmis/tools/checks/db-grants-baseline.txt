@@ -155,7 +155,7 @@ function:wh_sync_site_installed
 table:register_column_locks
 table:register_record_locks
 function:p4a_feed_issue_risk
-# Historical single-role REVOKE statements in merged migrations (rule 5, SWEEP-3490-DUAL-REVOKE); app_grants.sql covers each table dual.
+# Historical single-role REVOKE statements in migrations already on main at #3490 (rule 5, SWEEP-3490-DUAL-REVOKE); app_grants.sql covers each table dual.
 revoke_single_role:0002_audit_append_only:c0026581
 revoke_single_role:0010_local_sign_in:a47d7f05
 revoke_single_role:0010_local_sign_in:d7f345a2
@@ -243,7 +243,6 @@ revoke_single_role:0930_entity_aliases:27fae815
 revoke_single_role:1093_scope_flags_settings:220457e3
 revoke_single_role:1180_company_score_custom:b3ced99b
 revoke_single_role:1181_company_score_history:b736a544
-revoke_single_role:1370_legal_hold:d9c43891
 revoke_single_role:1380_rate_limit_store:f5abacc7
 revoke_single_role:1406_idempotency_definer:42ac2f59
 revoke_single_role:1452_time_tracking:54124977
@@ -256,6 +255,8 @@ revoke_single_role:4245_goals_record_pages:3ce577c1
 revoke_single_role:9152_settings_inheritance:009dac4e
 revoke_single_role:9178_rls_ext_integrations:05d0c22b
 revoke_single_role:9311_github_tables_rls:5a7cf101
-revoke_single_role:9732_connect_mobile:79b3f502
-revoke_single_role:9732_connect_mobile:a8a1a561
+# Same historical pattern, merged to main after #3490 (1370 legal hold, 9732 connect mobile); app_grants.sql covers each table dual (incl. connect_mobile_signing_secret).
+revoke_single_role:1370_legal_hold:d9c43891
 revoke_single_role:9732_connect_mobile:ef1402a5
+revoke_single_role:9732_connect_mobile:a8a1a561
+revoke_single_role:9732_connect_mobile:79b3f502
