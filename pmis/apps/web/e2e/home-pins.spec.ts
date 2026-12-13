@@ -25,7 +25,7 @@ for (const c of [{ locale: 'en', theme: 'light', suffix: 'en' }, { locale: 'ar',
     // The dashboard block renders after the dashboard read returns; on a loaded runner that read can pass the 5 s default.
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId(`pin-row-${id}`)).toContainText('Late issues');
-    await expect(page.getByTestId(`pin-count-${id}`)).toContainText(/[0-9]/);
+    await expect(page.getByTestId(`pin-count-${id}`)).toContainText(/[0-9]/, { timeout: 20_000 });
     await card.scrollIntoViewIfNeeded();
     await card.screenshot({ path: `test-results/pins-1-card-${c.suffix}.png` });
 
