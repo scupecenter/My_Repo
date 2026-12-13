@@ -11,6 +11,7 @@ import { exportError } from '@/components/ExportDialog';
 import { FilterTreeEditor } from '@/components/FilterBuilder';
 import { errText } from '@/components/FormDialog';
 import { PageHeader } from '@/components/PageHeader';
+import { ReportLibrary } from '@/components/ReportLibrary';
 import { EmptyState, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
@@ -91,7 +92,7 @@ export function ReportBuilderPage() {
             </select>
           </label>
           <div className="flex items-center gap-2"><h2 className="text-sm font-bold">{t('reports.saved_title')}</h2>
-            <Link to="/reports/library" className="ms-auto text-xs text-link hover:underline" data-testid="reports-library-link">{t('reports.library')}</Link>
+            <Link to="/reports/library" className="ms-auto text-xs text-link hover:underline" data-testid="reports-library-link">{t('reports.library_link')}</Link>
             <button type="button" className="btn px-2" onClick={() => reset(all.slice(0, 8).map((c) => c.code))} data-testid="reports-new"><Plus size={14} aria-hidden /> {t('reports.new')}</button></div>
           {saved.data?.items.length ? (
             <ul className="space-y-1" data-testid="reports-list">
@@ -101,6 +102,7 @@ export function ReportBuilderPage() {
             </ul>
           ) : <p className="text-sm text-mute" data-testid="reports-empty">{t('reports.no_saved')}</p>}
           <p className="text-xs text-mute">{t('reports.sharing_note')}</p>
+          <ReportLibrary reportId={open?.id} onSelectReport={(id) => { const v = saved.data?.items.find((x) => x.id === id); if (v) load(v); }} />
         </aside>
         <section className="card space-y-4 p-4" aria-label={t('reports.builder')}>
           <label className="block text-sm font-semibold">{t('reports.name')}

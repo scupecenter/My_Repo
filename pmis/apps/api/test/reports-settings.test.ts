@@ -4,7 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { startApp, superDb } from './helpers';
 import { plainAdmin } from './wf-helpers';
 
-/** R1-2 (contract 0.15.9906, migration 0897): the Reports settings, the data-source index and the report library. */
+/** R1-2 (contract 0.15.9906, migration 9906): the Reports settings, the data-source index and the report library. */
 let app: NestExpressApplication;
 let db: PgClient;
 
@@ -44,7 +44,7 @@ describe('reports settings', () => {
     await put({ reason: 'Restore the default', row_limit: 5000 });
   });
 
-  it('the source index lists every active register and the eight PMO families, searched', async () => {
+  it('the source index lists every active register and the PMO families, searched', async () => {
     const a = await plainAdmin(app, db);
     const all = await a.api.call('get', '/exports/sources');
     expect(all.status).toBe(200);
@@ -52,7 +52,7 @@ describe('reports settings', () => {
     expect(items.some((i) => i.key.startsWith('src_'))).toBe(true);
     const pmo = items.filter((i) => i.kind === 'pmo');
     expect(pmo.map((i) => i.key).sort()).toEqual([
-      'pmo_baselines', 'pmo_benefits', 'pmo_contracts', 'pmo_evm', 'pmo_finance', 'pmo_gates', 'pmo_portfolio_rollup', 'pmo_risks',
+      'pmo_baselines', 'pmo_benefits', 'pmo_contracts', 'pmo_evm', 'pmo_finance', 'pmo_gates', 'pmo_metrics_dictionary', 'pmo_portfolio_rollup', 'pmo_risks',
     ]);
     // no PMO backing objects have landed on main: every family is listed with its dependency, never with invented numbers
     expect(pmo.every((i) => i.available === false && !!i.dependency)).toBe(true);

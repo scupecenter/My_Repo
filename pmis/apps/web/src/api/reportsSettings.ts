@@ -30,7 +30,7 @@ export interface ReportsSettingsDto {
   can_edit: boolean;
 }
 
-/** GET /settings/reports (migration 0897): the Reports settings. */
+/** GET /settings/reports (migration 9906): the Reports settings. */
 export const useReportsSettings = () => useQuery({ queryKey: ['reportsSettings'], queryFn: () => api.get<ReportsSettingsDto>('/settings/reports') });
 
 export const useSaveReportsSettings = () => {

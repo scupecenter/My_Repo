@@ -5,7 +5,7 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { ReportsSettingsService } from "./reports-settings.service";
 
-/** The Reports settings (migration 0897, contract tag `settings`). */
+/** The Reports settings (migration 9906, contract tag `settings`). */
 @Controller("settings")
 export class ReportsSettingsController {
   constructor(private readonly svc: ReportsSettingsService) {}

@@ -26,13 +26,13 @@ export interface ReportLibrary {
   recent: ReportLibraryEntry[];
 }
 
-/** GET /exports/sources?q= (migration 0897): the data-source index. */
+/** GET /exports/sources?q= (migration 9906): the data-source index. */
 export const useReportSources = (q = '') => useQuery({
   queryKey: ['reportSources', q],
   queryFn: () => api.get<{ items: ReportSource[] }>('/exports/sources', { query: q ? { q } : {} }).then((r) => r.items),
 });
 
-/** GET /exports/library?q= (migration 0897): sources, favourites and recent in one call. */
+/** GET /exports/library?q= (migration 9906): sources, favourites and recent in one call. */
 export const useExportsLibrary = (q = '') => useQuery({
   queryKey: ['reportLibrary', q],
   queryFn: () => api.get<ReportLibrary>('/exports/library', { query: q ? { q } : {} }),

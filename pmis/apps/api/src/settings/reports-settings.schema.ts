@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-/** PUT /settings/reports body (migration 0897). The database checks the same rules again and answers field errors. */
+/** PUT /settings/reports body (migration 9906). The database checks the same rules again and answers field errors. */
 const uuid = z.string().uuid();
 const scopeSchema = z
   .object({
@@ -17,6 +17,8 @@ const scopeSchema = z
 export const reportsSettingsPutSchema = z
   .object({
     reason: z.string().trim().min(3).max(1000),
+    version: z.number().int().min(0).optional(),
+    favourites: z.record(z.string().min(1).max(80), z.array(z.string().min(1).max(80)).max(100)).optional(),
     logo: z.boolean().optional(),
     header_en: z.string().max(120).optional(),
     header_ar: z.string().max(120).optional(),
@@ -42,7 +44,7 @@ export const reportsSettingsPutSchema = z
   })
   .strict();
 
-/** POST /exports/library/favourite body (migration 0897). */
+/** POST /exports/library/favourite body (migration 9906). */
 export const reportFavouriteSchema = z
   .object({
     report_key: z.string().min(1).max(200),
@@ -51,7 +53,7 @@ export const reportFavouriteSchema = z
   })
   .strict();
 
-/** POST /exports/library/recent body (migration 0897). */
+/** POST /exports/library/recent body (migration 9906). */
 export const reportRecentSchema = z
   .object({ report_key: z.string().min(1).max(200), label: z.string().min(1).max(200) })
   .strict();

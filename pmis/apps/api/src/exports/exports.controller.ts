@@ -66,13 +66,13 @@ export class ExportsController {
     return this.schedules.remove(id);
   }
 
-  /** The data-source index (R1-2, migration 0897): every active register plus the eight PMO source families. */
+  /** The data-source index (R1-2, migration 9906): every active register plus the eight PMO source families. */
   @Get('sources')
   listSources(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.library.sources(auth, q);
   }
 
-  /** The report library (R1-2, migration 0897): sources, favourites and recent in one call. */
+  /** The report library (R1-2, migration 9906): sources, favourites and recent in one call. */
   @Get('library')
   libraryList(@Auth() auth: AuthContext, @Query() q: Record<string, unknown>) {
     return this.library.library(auth, q);

@@ -1,6 +1,7 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
+import { StepUpService } from "../auth/step-up.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
@@ -16,7 +17,7 @@ interface ReportsConfigJson {
 }
 
 /**
- * R1-2 (migration 0897, items #677, #837): the Reports settings (Settings > Data > Reports).
+ * R1-2 (migration 9906, items #677, #837): the Reports settings (Settings > Data > Reports).
  * Reads need reports.view, so every report reader sees the row limit, the default format and what is hidden.
  * The write goes through admin_set_reports_config (admin.settings edit for all regions, reason, If-Match, audited);
  * the database checks the validation rules again, so a delegate gets exactly what was delegated.
@@ -26,6 +27,7 @@ export class ReportsSettingsService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
+    private readonly stepUp: StepUpService,
   ) {}
 
   private async dto(j: ReportsConfigJson) {
@@ -50,8 +52,9 @@ export class ReportsSettingsService {
   }
 
   /** PUT /settings/reports */
-  async put(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+  async put(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
+    await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const { reason, ...config } = parse(reportsSettingsPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: ReportsConfigJson }[]>(Prisma.sql`

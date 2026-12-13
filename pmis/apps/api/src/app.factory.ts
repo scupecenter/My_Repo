@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
-import { json } from 'express';
+import { json, raw } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import { createPreLimiter, inboundFilePrecheck } from './integrations/inbound.signing';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
@@ -33,6 +35,16 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
+  // 4086: one file of an inbound push is sent as raw bytes to /inbound/:code/files only (8 MB); every other route keeps JSON only
+  // The cheap checks (declared size, headers, per-address count) run before the body is read; the parser limit still stops an undeclared oversize while streaming (413).
+  const filePreLimit = createPreLimiter(60);
+  app.use(`/${API_PREFIX}/inbound`, (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'POST' || !/^\/[^/]+\/files\/?$/.test(req.path)) return next();
+    const bad = inboundFilePrecheck(req.headers, Date.now()) ?? (filePreLimit(req.ip ?? 'unknown') ? null : 429);
+    if (bad === null) return next();
+    res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : bad === 429 ? 'rate_limited' : 'unauthenticated', detail: 'Not accepted.' });
+  });
+  app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
   app.use(requestIdMiddleware);
   app.use(securityHeaders);
   // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)

@@ -7,7 +7,7 @@ import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 
 /**
- * The report library (/reports/library; migration 0897, items #677, #837). One search over the data-source index, the
+ * The report library (/reports/library; migration 9906, items #677, #837). One search over the data-source index, the
  * caller's favourites and the recent reports. A source the caller may not read is never listed, and opening a report
  * still re-checks the export grant, the regions and the field rules at run time.
  */

@@ -3,13 +3,13 @@ import { useTranslation } from 'react-i18next';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
-import { useReportSources } from '@/api/reportLibrary';
+import { useReportSources } from '@/api/reportSources';
 import { useReportsSettings, useSaveReportsSettings, type ReportsConfig } from '@/api/reportsSettings';
 
 const FORMATS = ['csv', 'pdf', 'email'] as const;
 
 /**
- * Settings > Data > Reports (migration 0897, items #677, #837). The full Reports settings: logo and headers, per-role
+ * Settings > Data > Reports (migration 9906, items #677, #837). The full Reports settings: logo and headers, per-role
  * formats, row limit, hidden reports, delivery-log and snapshot retention, default recipients per team, default send
  * format, mail language, scope-aware PMO settings and certified sources. System Admin (or an all-regions admin.settings
  * delegate) only; every save carries a reason and is audited with before and after.
