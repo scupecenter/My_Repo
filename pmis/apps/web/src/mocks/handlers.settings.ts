@@ -2868,14 +2868,14 @@ export const settingsHandlers = [
   }),
   http.put(`${B}/settings/pmo-type`, async ({ request }) => {
     const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { reason?: string; type?: string; governance_limits?: Record<string, unknown> };
+    const b = (await request.json()) as { reason?: string; type?: string; governance_limits?: Partial<typeof pmoLimitsState> };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (!PMO_TYPE_VALUES.includes(b.type ?? '')) errs.push({ path: '/type', code: 'invalid' });
     if (errs.length) return fields(...errs);
     const prev = pmoTypeState.type;
     pmoTypeState = { type: b.type as PmoType, version: pmoTypeState.version + 1 };
-    if (b.governance_limits) pmoLimitsState = { ...b.governance_limits, version: pmoLimitsState.version + 1 };
+    if (b.governance_limits) pmoLimitsState = { ...pmoLimitsState, ...b.governance_limits, version: pmoLimitsState.version + 1 };
     return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], previous_type: prev, source: 'global', governance_limits: pmoLimitsState });
   }),
   // ------------------------------------------------------------------ carry open meeting actions (contract 0.15.6021)
