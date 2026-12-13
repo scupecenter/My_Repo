@@ -8,6 +8,7 @@ import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { fmtDateTime } from '@/lib/time';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > Client Setup (migration 10860): the one place for everything client-related at installation.
@@ -50,6 +51,8 @@ export function ClientBrandingSettings() {
   const dis = !q.data.can_edit;
   return (
     <section className="card space-y-4 p-4" data-testid="client-branding">
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('clientSetup.branding_title')}
+        onSave={async (reason) => { if (!valid) return false; await set.mutateAsync({ version, body: { ...v, reason } }); setDraft(null); return true; }} />
       <div>
         <h2 className="text-lg font-bold">{t('clientSetup.branding_title')}</h2>
         <p className="text-sm text-mute">{t('clientSetup.branding_note')}</p>
@@ -148,6 +151,8 @@ export function ClientTrialSettings() {
   const num = (x: string, fallback: number) => { const n = Number(x); return Number.isFinite(n) ? Math.trunc(n) : fallback; };
   return (
     <section className="card space-y-4 p-4" data-testid="client-trial">
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('clientSetup.trial_title')}
+        onSave={async (reason) => { await set.mutateAsync({ version: cur.version, body: { ...v, reason } }); setDraft(null); return true; }} />
       <div>
         <h2 className="text-lg font-bold">{t('clientSetup.trial_title')}</h2>
         <p className="text-sm text-mute">{t('clientSetup.trial_note')}</p>

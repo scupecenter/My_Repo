@@ -363,7 +363,7 @@ describe('hybrid mode list', () => {
       'GET /settings/template-change-notice', 'PUT /settings/template-change-notice', 'GET /settings/nav-layout', 'PUT /settings/nav-layout',
       'GET /settings/marketplace/approvals', 'PUT /settings/marketplace/approvals', 'GET /settings/marketplace/requests', 'POST /settings/marketplace/requests',
       'POST /settings/marketplace/requests/:id/withdraw', 'PUT /settings/marketplace/requests/:id/decision', 'POST /settings/marketplace/requests/:id/apply', 'GET /settings/marketplace/releases',
-      'POST /settings/marketplace/releases', 'PUT /settings/marketplace/releases/:id/enabled', 'GET /settings/identity', 'PUT /settings/identity',
+      'POST /settings/marketplace/releases', 'PUT /settings/marketplace/releases/:id/enabled', 'GET /settings/client-setup', 'PUT /settings/client-setup/branding', 'PUT /settings/client-setup/trial', 'GET /settings/client-setup/trial/status', 'GET /ui/public/client-branding', 'GET /settings/identity', 'PUT /settings/identity',
       'GET /settings/field-forms', 'PUT /settings/field-forms', 'POST /sites/:id/field-forms', 'GET /sites/:id/field-forms',
       'GET /field-forms/:id/signature', 'GET /settings/login-page', 'PUT /settings/login-page', 'GET /settings/ops-limits',
       'PUT /settings/ops-limits', 'GET /settings/file-limits', 'PUT /settings/file-limits',
