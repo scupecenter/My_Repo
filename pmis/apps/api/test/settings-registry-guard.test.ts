@@ -35,9 +35,9 @@ interface Row { kind: string; def: string; screen: string | null }
 function registryRows(): Map<string, Row> {
   const dir = join(__dirname, "..", "prisma", "migrations");
   const rows = new Map<string, Row>();
-  const seed = /\('([a-z][a-z0-9._-]*)',\s*'([a-z0-9_]+)',\s*'(bool|int|text|int_list|array|object)',\s*([\s\S]+?),\s*(NULL|'[a-z0-9_]+'),\s*(NULL|'no screen'|'\/[a-z0-9\/_-]+')/g;
-  const screenMap = /\('([a-z][a-z0-9._-]*)',\s*'(\/settings\/[a-z0-9\/_-]+)'\)/g;
-  const single = /screen = '(\/settings\/[a-z0-9\/_-]+)'[^;]*?WHERE key = '([a-z][a-z0-9._-]*)'/gs;
+  const seed = /\('([a-z][a-z0-9._-]*)',\s*'([a-z0-9_]+)',\s*'(bool|int|text|int_list|array|object)',\s*([\s\S]+?),\s*(NULL|'[a-z0-9_]+'),\s*(NULL|'no screen'|'\/[a-z0-9/_-]+')/g;
+  const screenMap = /\('([a-z][a-z0-9._-]*)',\s*'(\/settings\/[a-z0-9/_-]+)'\)/g;
+  const single = /screen = '(\/settings\/[a-z0-9/_-]+)'[^;]*?WHERE key = '([a-z][a-z0-9._-]*)'/gs;
   for (const name of readdirSync(dir).sort()) {
     let sql = "";
     try { sql = readFileSync(join(dir, name, "migration.sql"), "utf8"); } catch { continue; }

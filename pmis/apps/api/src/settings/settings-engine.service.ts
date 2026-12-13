@@ -106,17 +106,17 @@ export class SettingsEngineService {
    * the audit row of the write door remains the record either way.
    */
   private async emitSettingsChanged(key: string, scope: string): Promise<void> {
-    const subject = settingsChangedSubject(key, scope).replace(/'/g, "''");
-    const dedupe = settingsChangedDedupe(key, scope, Date.now()).replace(/'/g, "''");
+    const subject = settingsChangedSubject(key, scope);
+    const dedupe = settingsChangedDedupe(key, scope, Date.now());
     try {
-      await this.db.tx.$executeRawUnsafe(
-        `DO $$ BEGIN
-           IF to_regprocedure('public.automation_emit_event(text,text,text,text)') IS NOT NULL THEN
-             PERFORM public.automation_emit_event('settings', 'settings_changed', '${subject}', '${dedupe}');
-           END IF;
-         EXCEPTION WHEN OTHERS THEN NULL;
-         END $$`,
+      const present = await this.db.tx.$queryRaw<{ ok: boolean }[]>(
+        Prisma.sql`SELECT to_regprocedure('public.automation_emit_event(text,text,text,text)') IS NOT NULL AS ok`,
       );
+      if (present[0]?.ok) {
+        await this.db.tx.$queryRaw(
+          Prisma.sql`SELECT public.automation_emit_event('settings', 'settings_changed', ${subject}, ${dedupe})`,
+        );
+      }
     } catch {
       /* best-effort: a settings write never fails because the event intake is absent */
     }

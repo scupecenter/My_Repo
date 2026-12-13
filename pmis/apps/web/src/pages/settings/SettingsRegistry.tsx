@@ -122,10 +122,10 @@ export function SettingsRegistryScreen() {
     : edit.scope === 'user' ? /^[0-9a-f-]{36}$/i.test(edit.user.trim())
     : edit.scope === 'device' ? edit.device.trim() !== '' : true);
   const confirmOk = !!edit && (!edit.item.audit_policy?.confirm || edit.confirmed);
-  const layer = edit?.(item.layers ?? []).find((l) => l.scope === edit.scope
+  const layer = edit ? (edit.item.layers ?? []).find((l) => l.scope === edit.scope
     && (edit.scope !== 'project' || l.project === edit.project.trim())
     && (edit.scope !== 'user' || l.user === edit.user.trim())
-    && (edit.scope !== 'device' || l.device === edit.device.trim()));
+    && (edit.scope !== 'device' || l.device === edit.device.trim())) : undefined;
   const canDelete = !!edit && (edit.scope === 'global' ? edit.item.is_set : !!layer);
 
   const body = (reason: string) => ({
