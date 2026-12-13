@@ -98,7 +98,7 @@ export type PmoApproverRole = (typeof PMO_APPROVER_ROLES)[number];
 
 /** The role a type routes approval to (mirror of pmo_approver_role in migration 9629). */
 export const PMO_APPROVER_ROLE: Record<PmoType, PmoApproverRole> = {
-  supportive: "programme_manager",
+  supportive: "project_manager",
   controlling: "pmo",
   directive: "pmo",
   strategic: "portfolio_board",

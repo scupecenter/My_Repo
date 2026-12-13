@@ -303,7 +303,7 @@ $$;
 
 CREATE OR REPLACE FUNCTION pmo_approver_role(p_type text) RETURNS text
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-  SELECT CASE p_type WHEN 'supportive' THEN 'programme_manager'
+  SELECT CASE p_type WHEN 'supportive' THEN 'project_manager'
                      WHEN 'controlling' THEN 'pmo'
                      WHEN 'directive' THEN 'pmo'
                      WHEN 'strategic' THEN 'portfolio_board' END
