@@ -127,6 +127,8 @@ export class PortfolioService {
         },
       ]),
     );
+  }
+
   /** GET /project-portfolios: every portfolio with the codes of its projects (P-03, contract 0.15.9343). */
   async listPortfolios(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
