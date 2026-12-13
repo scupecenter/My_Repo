@@ -89,8 +89,12 @@ describe('media notices', () => {
     expect(first).toBeGreaterThanOrEqual(rows.length);
     for (const r of rows) expect(r.link).toBe(`/library/media?q=${ids.code}`);
     const again = (await db.query('SELECT media_notify_tick() AS n')).rows[0].n as number;
-    const rows2 = (await db.query(`SELECT 1 FROM notifications WHERE kind = 'system' AND title = $1`, [`Photos below the minimum at ${ids.code}`])).rows;
-    expect(rows2.length).toBe(rows.length);
+    // Suites run in parallel on one database: a person who becomes eligible between the two ticks
+    // legitimately gets their first notice on the second, so the total can grow. The repeat-window
+    // rule is per person: nobody already told gets a second one, and nobody holds two.
+    const rows2 = (await db.query(`SELECT user_id, count(*)::int AS n FROM notifications WHERE kind = 'system' AND title = $1 GROUP BY user_id`, [`Photos below the minimum at ${ids.code}`])).rows as { user_id: string; n: number }[];
+    expect(rows2.every((r) => r.n === 1)).toBe(true);
+    for (const r of rows) expect(rows2.some((x) => x.user_id === r.user_id)).toBe(true);
     expect(again).toBeGreaterThanOrEqual(0);
     // The media.gallery setting is shared with test files that run at the same time, so a parallel file can
     // switch notify_min_photos back on between the write and the tick: switch it off and retry a few times

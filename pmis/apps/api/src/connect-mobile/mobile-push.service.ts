@@ -1,0 +1,238 @@
+import { Inject, Injectable, Logger, OnApplicationBootstrap, OnModuleDestroy } from '@nestjs/common';
+import { connect as http2Connect } from 'node:http2';
+import { Prisma } from '../generated/prisma/client';
+import { applyContext, jobContext } from '../logs/context';
+import { APP_CONFIG, AppConfig } from '../config/config';
+import { DbService } from '../db/db.service';
+import { JobRunsService } from '../logs/job-runs.service';
+import {
+  apnsPayload, apnsProviderToken, fcmMessage, fcmOAuthAssertion, openPushKey, parseFcmServiceAccount,
+  type FcmServiceAccount, type MobilePushData,
+} from './push-crypto';
+
+export const MOBILE_PUSH_EVERY_MS = 30_000;
+export const MOBILE_PUSH_BATCH = 50;
+export const MOBILE_PUSH_JOB = 'connect_mobile_push';
+
+export interface MobilePushConfig {
+  enabled: boolean;
+  kill_switch: boolean;
+  push_enabled: boolean;
+  push_apns_enabled: boolean;
+  push_fcm_enabled: boolean;
+  push_apns_sandbox: boolean;
+  push_apns_team_id: string;
+  push_apns_key_id: string;
+  push_fcm_project_id: string;
+  push_bundle_id: string;
+}
+
+interface Due {
+  device_row_id: string;
+  platform: 'ios' | 'android';
+  push_token: string;
+  newest: string;
+  n: number;
+  kind: string;
+  notification_id: string;
+}
+
+export type MobilePushOutcome = 'ok' | 'gone' | 'failed';
+/** One provider send. Replaced in tests; the defaults speak HTTP/2 to APNs and HTTPS to FCM. */
+export type ApnsSend = (args: { sandbox: boolean; token: string; providerToken: string; bundleId: string; payload: string }) => Promise<MobilePushOutcome>;
+export type FcmSend = (args: { projectId: string; accessToken: string; token: string; data: MobilePushData }) => Promise<MobilePushOutcome>;
+export type FcmTokenExchange = (assertion: string) => Promise<string>;
+
+async function defaultApnsSend(args: Parameters<ApnsSend>[0]): Promise<MobilePushOutcome> {
+  const host = args.sandbox ? 'https://api.sandbox.push.apple.com' : 'https://api.push.apple.com';
+  return new Promise<MobilePushOutcome>((resolve) => {
+    const client = http2Connect(host);
+    const done = (o: MobilePushOutcome) => { try { client.close(); } catch { /* already closed */ } resolve(o); };
+    client.on('error', () => done('failed'));
+    const req = client.request({
+      ':method': 'POST',
+      ':path': `/3/device/${encodeURIComponent(args.token)}`,
+      authorization: `bearer ${args.providerToken}`,
+      'apns-topic': args.bundleId,
+      'apns-push-type': 'alert',
+      'apns-priority': '10',
+      'content-type': 'application/json',
+    });
+    req.setTimeout(15_000, () => { req.close(); done('failed'); });
+    let status = 0;
+    let body = '';
+    req.on('response', (headers) => { status = Number(headers[':status'] ?? 0); });
+    req.on('data', (chunk: Buffer) => { body += chunk.toString('utf8').slice(0, 2048); });
+    req.on('end', () => {
+      if (status === 200) return done('ok');
+      // 410 Unregistered, and a token that is not for this topic, will never work again.
+      if (status === 410 || body.includes('BadDeviceToken') || body.includes('DeviceTokenNotForTopic')) return done('gone');
+      return done('failed');
+    });
+    req.on('error', () => done('failed'));
+    req.end(args.payload);
+  });
+}
+
+async function defaultFcmTokenExchange(assertion: string): Promise<string> {
+  const res = await fetch('https://oauth2.googleapis.com/token', {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({ grant_type: 'urn:ietf:params:oauth:grant-type:jwt-bearer', assertion }),
+    signal: AbortSignal.timeout(15_000),
+  });
+  if (!res.ok) throw new Error(`FCM token exchange failed (${res.status})`);
+  const v = (await res.json()) as { access_token?: string };
+  if (!v.access_token) throw new Error('FCM token exchange returned no access token');
+  return v.access_token;
+}
+
+async function defaultFcmSend(args: Parameters<FcmSend>[0]): Promise<MobilePushOutcome> {
+  try {
+    const res = await fetch(`https://fcm.googleapis.com/v1/projects/${encodeURIComponent(args.projectId)}/messages:send`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${args.accessToken}`, 'content-type': 'application/json' },
+      body: JSON.stringify(fcmMessage(args.token, args.data)),
+      signal: AbortSignal.timeout(15_000),
+    });
+    if (res.ok) return 'ok';
+    const body = (await res.text()).slice(0, 4096);
+    if (res.status === 404 || body.includes('UNREGISTERED') || body.includes('registration-token-not-registered')) return 'gone';
+    return 'failed';
+  } catch {
+    return 'failed';
+  }
+}
+
+/**
+ * Connect Mobile push sender (migration 9732): APNs for iOS, FCM for Android, behind the mobile.features switches
+ * (module, kill switch, push, per-provider; all off by default) and an admin-entered provider key. It wakes a device
+ * when its person has new unread notifications in the central notifications unit; the payload carries type and IDs
+ * only, and quiet hours hold the push in the due door. Runs only when JOBS_ENABLED is on.
+ */
+@Injectable()
+export class MobilePushService implements OnApplicationBootstrap, OnModuleDestroy {
+  private readonly log = new Logger('MobilePush');
+  private timer: NodeJS.Timeout | null = null;
+  private busy = false;
+  private apnsJwt: { token: string; madeAt: number; keyId: string } | null = null;
+  private fcmAccess: { token: string; madeAt: number; clientEmail: string } | null = null;
+  /** Replaced in tests. */
+  apnsSend: ApnsSend = defaultApnsSend;
+  fcmSend: FcmSend = defaultFcmSend;
+  fcmTokenExchange: FcmTokenExchange = defaultFcmTokenExchange;
+
+  constructor(
+    private readonly db: DbService,
+    private readonly runs: JobRunsService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  onApplicationBootstrap(): void {
+    if (!this.config.jobsEnabled) return;
+    this.timer = setInterval(() => {
+      void this.sendDue().catch((e: unknown) => this.log.warn(`mobile push failed: ${e instanceof Error ? e.message : 'error'}`));
+    }, MOBILE_PUSH_EVERY_MS);
+    this.timer.unref();
+  }
+
+  onModuleDestroy(): void {
+    if (this.timer) clearInterval(this.timer);
+    this.timer = null;
+  }
+
+  /** The sender configuration and the unsealed provider keys, read as the signed job. Keys never leave this process. */
+  private async load(): Promise<{ cfg: MobilePushConfig; apnsKey: string | null; fcmAccount: FcmServiceAccount | null }> {
+    return this.db.client.$transaction(async (tx) => {
+      await applyContext(tx, jobContext(MOBILE_PUSH_JOB));
+      const cfgRows = await tx.$queryRaw<{ r: MobilePushConfig }[]>(Prisma.sql`SELECT mobile_push_config() AS r`);
+      const secretRows = await tx.$queryRaw<{ provider: string; sealed: string }[]>(Prisma.sql`SELECT provider, sealed FROM mobile_push_secrets_for_sender()`);
+      const sealed = new Map(secretRows.map((r) => [r.provider, r.sealed]));
+      let apnsKey: string | null = null;
+      let fcmAccount: FcmServiceAccount | null = null;
+      const apnsSealed = sealed.get('apns');
+      if (apnsSealed) {
+        try { apnsKey = openPushKey(this.config.totpEncKey, 'apns', apnsSealed); }
+        catch { this.log.warn('the stored APNs key does not unseal; APNs stays off'); }
+      }
+      apnsKey ??= this.config.mobilePush?.apnsPrivateKey?.trim() || null;
+      const fcmSealed = sealed.get('fcm');
+      if (fcmSealed) {
+        try { fcmAccount = parseFcmServiceAccount(openPushKey(this.config.totpEncKey, 'fcm', fcmSealed)); }
+        catch { this.log.warn('the stored FCM key does not unseal; FCM stays off'); }
+      }
+      if (!fcmAccount && this.config.mobilePush?.fcmServiceAccountJson?.trim()) {
+        fcmAccount = parseFcmServiceAccount(this.config.mobilePush.fcmServiceAccountJson);
+      }
+      return { cfg: cfgRows[0]!.r, apnsKey, fcmAccount };
+    });
+  }
+
+  private apnsToken(cfg: MobilePushConfig, apnsKey: string): string {
+    const now = Math.floor(Date.now() / 1000);
+    if (this.apnsJwt && this.apnsJwt.keyId === cfg.push_apns_key_id && now - this.apnsJwt.madeAt < 50 * 60) return this.apnsJwt.token;
+    const token = apnsProviderToken(cfg.push_apns_team_id, cfg.push_apns_key_id, apnsKey, now);
+    this.apnsJwt = { token, madeAt: now, keyId: cfg.push_apns_key_id };
+    return token;
+  }
+
+  private async fcmAccessToken(account: FcmServiceAccount): Promise<string> {
+    const now = Math.floor(Date.now() / 1000);
+    if (this.fcmAccess && this.fcmAccess.clientEmail === account.clientEmail && now - this.fcmAccess.madeAt < 50 * 60) return this.fcmAccess.token;
+    const token = await this.fcmTokenExchange(fcmOAuthAssertion(account, now));
+    this.fcmAccess = { token, madeAt: now, clientEmail: account.clientEmail };
+    return token;
+  }
+
+  /** One pass of the sender. Returns how many devices were pushed and how many failed. */
+  async sendDue(): Promise<{ sent: number; failed: number }> {
+    if (this.busy) return { sent: 0, failed: 0 };
+    this.busy = true;
+    try {
+      const { cfg, apnsKey, fcmAccount } = await this.load();
+      const apnsReady = cfg.push_apns_enabled && !!apnsKey && cfg.push_apns_team_id !== '' && cfg.push_apns_key_id !== '';
+      const fcmReady = cfg.push_fcm_enabled && !!fcmAccount;
+      if (!cfg.enabled || cfg.kill_switch || !cfg.push_enabled || (!apnsReady && !fcmReady)) return { sent: 0, failed: 0 };
+      const rows = await this.db.client.$transaction(async (tx) => {
+        await applyContext(tx, jobContext(MOBILE_PUSH_JOB));
+        return tx.$queryRaw<Due[]>(Prisma.sql`
+          SELECT device_row_id::text AS device_row_id, platform, push_token, newest::text AS newest, n, kind,
+                 notification_id::text AS notification_id
+          FROM mobile_push_due(${MOBILE_PUSH_BATCH}::int)`);
+      });
+      const due = rows.filter((r) => (r.platform === 'ios' ? apnsReady : fcmReady));
+      if (due.length === 0) return { sent: 0, failed: 0 };
+      const id = await this.runs.start(MOBILE_PUSH_JOB);
+      let sent = 0;
+      let failed = 0;
+      for (const r of due) {
+        const data: MobilePushData = { type: r.kind, entityId: r.notification_id, routeId: 'notifications' };
+        let outcome: MobilePushOutcome = 'failed';
+        try {
+          outcome = r.platform === 'ios'
+            ? await this.apnsSend({
+                sandbox: cfg.push_apns_sandbox, token: r.push_token,
+                providerToken: this.apnsToken(cfg, apnsKey as string),
+                bundleId: cfg.push_bundle_id, payload: apnsPayload(data),
+              })
+            : await this.fcmSend({
+                projectId: (fcmAccount as FcmServiceAccount).projectId,
+                accessToken: await this.fcmAccessToken(fcmAccount as FcmServiceAccount),
+                token: r.push_token, data,
+              });
+        } catch {
+          outcome = 'failed';
+        }
+        await this.db.client.$transaction(async (tx) => {
+          await applyContext(tx, jobContext(MOBILE_PUSH_JOB));
+          await tx.$executeRaw(Prisma.sql`SELECT mobile_push_mark(${r.device_row_id}::uuid, ${r.newest}::timestamptz, ${outcome}::text)`);
+        });
+        if (outcome === 'ok') sent++; else failed++;
+      }
+      await this.runs.finish(id, failed > 0 ? 'failed' : 'ok', sent, failed > 0 ? `${failed} mobile push(es) failed` : null, { sent, failed });
+      return { sent, failed };
+    } finally {
+      this.busy = false;
+    }
+  }
+}
