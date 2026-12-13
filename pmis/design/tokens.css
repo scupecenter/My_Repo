@@ -266,6 +266,9 @@
   --sideMark:var(--accent);
   --sideMarkW:2px;
   --accentHover:var(--accent);
+  --primary:var(--accent);
+  --primaryHover:var(--accentHover);
+  --primaryInk:var(--accentInk);
   --accent:var(--surface-teal-8);
   --accentInk:var(--ink-base);
   --accentSoft:var(--surface-teal-2);
@@ -861,6 +864,77 @@
   --accentInk:#04251A;
   --accentSoft:#12332A;
   --accentText:#7FE0BB;
+}
+
+/* Primer profile (owner decision 2026-12-13): a GitHub-like neutral identity. Light: grey canvas and
+   sidebar, white cards, blue accent/link and a green primary action (--primary). Dark: near-black
+   canvas and sidebar, blue accent/link, green primary. Layer-2 tokens only, never a status token;
+   Cairo, RTL and every feature stay exactly as they are. contrast.test.ts checks both themes. */
+[data-brand=primer]:not([data-theme=dark]){
+  --bg:#F6F8FA;
+  --card:#FFFFFF;
+  --card2:#EFF2F5;
+  --hover:#EFF2F5;
+  --ink:#1F2328;
+  --mute:#59636E;
+  --faint:#59636E;
+  --line:#D1D9E0;
+  --line2:#E3E8EE;
+  --line-strong:#818C98;
+  --side:#F6F8FA;
+  --sideInk:#1F2328;
+  --sideMute:#59636E;
+  --sideFaint:#59636E;
+  --sideHover:#EAEEF2;
+  --sideLine:#D1D9E0;
+  --sideField:#FFFFFF;
+  --sideSel:#E7ECF1;
+  --sideOnInk:#1F2328;
+  --sideActive:#1F2328;
+  --sideMark:#0969DA;
+  --sideMarkW:3px;
+  --accent:#0969DA;
+  --accentHover:#0550AE;
+  --accentInk:#FFFFFF;
+  --accentSoft:#DDF4FF;
+  --accentText:#0550AE;
+  --link:#0969DA;
+  --primary:#116329;
+  --primaryHover:#1A7F37;
+  --primaryInk:#FFFFFF;
+}
+[data-theme=dark][data-brand=primer]{
+  --bg:#0D1117;
+  --card:#151B23;
+  --card2:#1C2128;
+  --hover:#1C2128;
+  --ink:#F0F6FC;
+  --mute:#9198A1;
+  --faint:#9198A1;
+  --line:#3D444D;
+  --line2:#262C36;
+  --line-strong:#656C76;
+  --side:#0D1117;
+  --sideInk:#F0F6FC;
+  --sideMute:#9198A1;
+  --sideFaint:#9198A1;
+  --sideHover:#151B23;
+  --sideLine:#3D444D;
+  --sideField:#0D1117;
+  --sideSel:#212830;
+  --sideOnInk:#F0F6FC;
+  --sideActive:#F0F6FC;
+  --sideMark:#4493F8;
+  --sideMarkW:3px;
+  --accent:#1F6FEB;
+  --accentHover:#388BFD;
+  --accentInk:#FFFFFF;
+  --accentSoft:#121D2F;
+  --accentText:#4493F8;
+  --link:#4493F8;
+  --primary:#238636;
+  --primaryHover:#2EA043;
+  --primaryInk:#FFFFFF;
 }
 
 /* Adapted Primer foundation (lane 1): presentation spacing only. Comfortable is the

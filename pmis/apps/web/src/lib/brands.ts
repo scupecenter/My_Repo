@@ -2,7 +2,7 @@
  * Switchable UI designs (owner decision 2026-11-19, migration 0130, contract 0.15.41). The tokens live in styles/tokens.css (`[data-brand=...]` blocks);
  * `current` is today's look and the default. The design is independent of the light/dark theme (users.theme) and never changes the status colours.
  */
-export const BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara'] as const;
+export const BRANDS = ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer'] as const;
 export type Brand = (typeof BRANDS)[number];
 
 export const isBrand = (b: unknown): b is Brand => typeof b === 'string' && (BRANDS as readonly string[]).includes(b);
@@ -55,5 +55,10 @@ export const BRAND_SWATCHES: Record<Brand, BrandSwatch> = {
     side: '#123D2E', sideInk: '#E3F0EA', sideMute: '#A9C8BA', sideSel: '#216049', sideActive: '#FFFFFF', sideMark: '#E8C26A',
     accent: '#0B6B4F', accentInk: '#FFFFFF', accentSoft: '#E3F2EB', accentText: '#0A4F3A',
     bg: '#FAF7F2', card: 'oklch(1 0 0)', line: 'oklch(0.913 0 0)', ink: 'oklch(0.205 0 0)', mute: 'oklch(0.439 0 0)',
+  },
+  primer: {
+    side: '#F6F8FA', sideInk: '#1F2328', sideMute: '#59636E', sideSel: '#E7ECF1', sideActive: '#1F2328', sideMark: '#0969DA',
+    accent: '#0969DA', accentInk: '#FFFFFF', accentSoft: '#DDF4FF', accentText: '#0550AE',
+    bg: '#F6F8FA', card: '#FFFFFF', line: '#D1D9E0', ink: '#1F2328', mute: '#59636E',
   },
 };
