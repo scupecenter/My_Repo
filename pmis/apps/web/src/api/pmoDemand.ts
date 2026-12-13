@@ -6,7 +6,7 @@ import { api, ApiError } from './client';
 export type PmoType = 'supportive' | 'controlling' | 'directive' | 'strategic';
 type PmoDemandStatus = 'submitted' | 'scored' | 'accepted' | 'deferred' | 'rejected' | 'withdrawn';
 export interface PmoScoringCriterion { code: string; label_en: string; label_ar: string | null; weight: number }
-interface PmoDemandSettings {
+export interface PmoDemandSettings {
   pmo_type: PmoType;
   scoring_criteria: PmoScoringCriterion[];
   funding_ceiling: number | null;
