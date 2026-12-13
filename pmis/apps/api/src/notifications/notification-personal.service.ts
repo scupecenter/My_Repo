@@ -65,16 +65,6 @@ const channelFailureSchema = z
     reason: z.string().min(3).max(500),
   })
   .strict();
-const alertDedupeSchema = z
-  .object({
-    enabled: z.boolean().optional(),
-    window_minutes: z.number().int().min(1).max(10080).optional(),
-    grouping_keys: z.array(z.enum(['kind', 'title', 'link', 'task', 'channel', 'module', 'region'])).min(1).max(7).optional(),
-    /** Urgent alerts and required escalation always bypass grouping; this cannot be switched off. */
-    urgent_bypass: z.literal(true).optional(),
-    reason: z.string().min(3).max(500),
-  })
-  .strict();
 const escSchema = z
   .object({
     steps: z
@@ -185,17 +175,6 @@ export class NotificationPersonalService {
     void _auth;
     const { reason, ...cfg } = parse(channelFailureSchema, raw);
     return this.run<Json>(Prisma.sql`SELECT notif_channel_failure_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
-  }
-
-  alertDedupe(_auth: AuthContext): Promise<Json> {
-    void _auth;
-    return this.run<Json>(Prisma.sql`SELECT notif_alert_dedupe_get() AS r`);
-  }
-
-  saveAlertDedupe(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
-    void _auth;
-    const { reason, ...cfg } = parse(alertDedupeSchema, raw);
-    return this.run<Json>(Prisma.sql`SELECT notif_alert_dedupe_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 
   escalation(_auth: AuthContext): Promise<Json> {

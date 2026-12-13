@@ -885,30 +885,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/admin/notification-alert-dedupe": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Repeated-alert grouping switches and metrics (System Admin)
-         * @description 0.15.9653. Grouping of repeated same-state alerts on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping and are never suppressed. The ETag is the version.
-         */
-        get: operations["getNotificationAlertDedupe"];
-        /**
-         * Change the grouping switches (audited, reason required)
-         * @description 0.15.9653. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
-         */
-        put: operations["setNotificationAlertDedupe"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/admin/notification-channel-failure": {
         parameters: {
             query?: never;
@@ -22263,24 +22239,6 @@ export interface components {
             channel_digest_weekday?: number;
             channel_digest_channels?: ("sms" | "whatsapp" | "telegram" | "web_push")[];
         };
-        NotificationAlertDedupe: {
-            version: number;
-            /** @description 0.15.9653; default false. */
-            enabled: boolean;
-            window_minutes: number;
-            grouping_keys: ("kind" | "title" | "link" | "task" | "channel" | "module" | "region")[];
-            /** @description Urgent alerts and required escalation always bypass grouping. */
-            urgent_bypass: true;
-            metrics?: {
-                hours?: number;
-                delivered?: number;
-                grouped?: number;
-                noise_removed_pct?: number;
-                escalation_delivered?: number;
-                escalation_grouped?: number;
-                lost_escalation?: number;
-            };
-        };
         NotificationChannelFailure: {
             version: number;
             enabled: boolean;
@@ -40564,66 +40522,6 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationQuietSummary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getNotificationAlertDedupe: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The switches and the last-24-hours metrics. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationAlertDedupe"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setNotificationAlertDedupe: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled?: boolean;
-                    window_minutes?: number;
-                    grouping_keys?: ("kind" | "title" | "link" | "task" | "channel" | "module" | "region")[];
-                    urgent_bypass?: true;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationAlertDedupe"];
                 };
             };
             401: components["responses"]["Unauthorized"];

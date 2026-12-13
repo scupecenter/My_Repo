@@ -243,14 +243,14 @@ export function validateCustomChannel(def: Partial<CustomChannelDefinition>): st
       errs.push(`${field}: a plain header name.`);
   if ((def.sender ?? "").length > 100) errs.push("/sender: at most 100 characters.");
   const tpl = def.payload_template ?? "";
-  const holders = [...tpl.matchAll(/\{([A-Za-z_]+)\}/g)].map((m) => m[1]);
+  const holders = [...tpl.matchAll(/\{([A-Za-z_]+)\}/g)].map((m) => m[1] ?? "");
   if (!tpl || tpl.length > 2000) errs.push("/payload_template: a JSON text of 1 to 2000 characters.");
   else if (holders.some((h) => !CUSTOM_PLACEHOLDERS.includes(h))) errs.push("/payload_template: unknown placeholder.");
   else if (!holders.includes("text") && !holders.includes("title")) errs.push("/payload_template: it must carry {text} (or {title}).");
   else { try { JSON.parse(renderCustomPayload(tpl, Object.fromEntries(CUSTOM_PLACEHOLDERS.map((x) => [x, "x"])))); } catch { errs.push("/payload_template: not valid JSON once the placeholders are filled."); } }
   for (const [k, v] of Object.entries(def.templates ?? {}))
     if (k.length > 60 || typeof v !== "string" || v.length < 1 || v.length > 500 ||
-        [...v.matchAll(/\{([A-Za-z_]+)\}/g)].some((m) => !["title", "event", "link", "at"].includes(m[1])))
+        [...v.matchAll(/\{([A-Za-z_]+)\}/g)].some((m) => !["title", "event", "link", "at"].includes(m[1] ?? "")))
       errs.push(`/templates/${k}: a text of 1 to 500 characters; only {title}, {event}, {link} and {at}.`);
   if (!Array.isArray(def.events) || def.events.length < 1 || def.events.length > 100 ||
       def.events.some((e) => typeof e !== "string" || !/^[a-z][a-z0-9_]{0,59}$/.test(e)))
