@@ -29,3 +29,14 @@ VALUES ('pmo.business_case',
   'Business case, benefits leakage and PIR (migration 11624). Off by default.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
+
+-- Row security (RLS coverage gate): deny-all to the app roles; only the
+-- definer owner may reach the register.
+DO $$
+BEGIN
+  EXECUTE 'ALTER TABLE public.pmo_business_cases ENABLE ROW LEVEL SECURITY';
+  EXECUTE 'ALTER TABLE public.pmo_business_cases FORCE ROW LEVEL SECURITY';
+  EXECUTE 'DROP POLICY IF EXISTS pmo_business_cases_definer ON public.pmo_business_cases';
+  EXECUTE 'CREATE POLICY pmo_business_cases_definer ON public.pmo_business_cases FOR ALL TO pmis_definer USING (true) WITH CHECK (true)';
+  EXECUTE 'ALTER TABLE public.pmo_business_cases OWNER TO pmis_definer';
+END $$;
