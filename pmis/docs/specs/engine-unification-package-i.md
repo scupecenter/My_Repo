@@ -1,9 +1,6 @@
 # Engine unification — package I (register/grid/formula, relations, workflow dependencies, documents/e-sign)
 
-Status: build carrier, 2026-12-12. Contracts 0.15.10460 and 0.15.9939
-(migration 9939, mirror `db/sql/9939_pmo_project_save_guard_settings_registry.sql`:
-the PMO settings keys declared in the central registry and the project-save
-programme guard made dynamic).
+Status: build carrier, 2026-12-12. Contract 0.15.10460.
 Architecture rule: one engine per concern, upper layers read/write through
 the engine beneath them; whatever can be unified is unified.
 
