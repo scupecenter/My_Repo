@@ -437,7 +437,9 @@ describe("quiet-time summary and channel digest (contract 0.15.9652, one store 4
 
 describe("personal digest schedule and escalation steps (migration 9652)", () => {
   it("digest hour/weekday are personal, null means the organisation policy, and due-for honours them", async () => {
-    const u = await makeUser(db, { status: "active" });
+    // Assigned: an active account with no assignment is pending_assignment and the session guard
+    // 403s every personal-prefs call (the GET error body reads as digest null, masking it).
+    const u = await makeUser(db, { status: "active", assigned: true });
     const api = await loggedIn(app, u);
     const mine = async () => (await api.call("get", "/me/notification-prefs")).body;
     expect([(await mine()).digest_hour ?? null, (await mine()).digest_weekday ?? null]).toEqual([null, null]);  // absent on the wire = null (organisation policy)
