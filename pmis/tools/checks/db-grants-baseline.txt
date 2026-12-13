@@ -85,8 +85,6 @@ function:log_integrity_fail
 function:log_integrity_finish
 function:log_integrity_set_anchor
 function:log_integrity_step
-function:log_purge_security_log
-function:log_purge_system_log
 function:log_system_write
 function:mail_claim
 function:mail_mark
@@ -116,7 +114,6 @@ function:qc_link_backfill
 function:qc_refresh_status
 function:rcol_conversion
 function:reconcile_as_built_type_lists
-function:reg_apply
 function:reg_close_task
 function:reg_open_level
 function:reg_step
@@ -153,6 +150,10 @@ function:wf_open_locked
 function:wf_unlock_successors
 function:wfe_bump
 function:wh_sync_site_installed
+revoke_single_role:1370_legal_hold:d9c43891
+revoke_single_role:9732_connect_mobile:79b3f502
+revoke_single_role:9732_connect_mobile:a8a1a561
+revoke_single_role:9732_connect_mobile:ef1402a5
 table:register_column_locks
 table:register_record_locks
 function:p4a_feed_issue_risk
