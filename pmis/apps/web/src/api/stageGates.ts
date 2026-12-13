@@ -56,19 +56,3 @@ export const useStageGateDecisionRights = (gateKey: string, subjectKind: 'projec
     `/pmo/stage-gates/decision-rights?gate_key=${gateKey}&subject_kind=${subjectKind}&subject_id=${subjectId}${goalId ? `&goal_id=${goalId}` : ''}${amount !== undefined ? `&amount=${amount}` : ''}${currency ? `&currency=${currency}` : ''}`),
 });
 
-export const useStageGateMaturity = (subjectKind: 'project' | 'site', subjectId: string) => useQuery({
-  queryKey: ['stage-gate-maturity', subjectKind, subjectId], retry: false,
-  queryFn: () => api.get<StageGateMaturity>(`/pmo/stage-gates/maturity?subject_kind=${subjectKind}&subject_id=${subjectId}`),
-});
-
-export function useAssessStageGateMaturity() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (input: components['schemas']['StageGateMaturityAssessmentInput']) =>
-      api.post<StageGateMaturity>('/pmo/stage-gates/maturity/assessments', { body: input }),
-    onSuccess: (_r, v) => {
-      qc.invalidateQueries({ queryKey: ['stage-gate-maturity', v.subject_kind, v.subject_id] });
-      qc.invalidateQueries({ queryKey: ['stage-gate-state', v.subject_kind, v.subject_id] });
-    },
-  });
-}

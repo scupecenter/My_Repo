@@ -482,6 +482,9 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/settings/job-registry'],
   ['put', '/settings/job-registry'],
   ['get', '/settings/registry'],
+  ['get', '/settings/registry/completeness'],
+  ['post', '/settings/registry'],
+  ['put', '/settings/registry/:key'],
   ['get', '/number-sequences'],
   ['post', '/number-sequences'],
   ['patch', '/number-sequences/:id'],
@@ -532,6 +535,13 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/saved-views/import'],
   ['get', '/saved-views/filter-fields'], // 0.15.31 (F3)
   ['get', '/saved-views/filter-fields/:field/values'], // 0.15.49
+  ['get', '/projects'],
+  ['put', '/projects/default'],
+  ['get', '/settings/multi-project'],
+  ['put', '/settings/multi-project'],
+  ['get', '/portfolio/rollup'],
+  ['get', '/settings/dashboard/portfolio'],
+  ['put', '/settings/dashboard/portfolio'],
   ['get', '/saved-views/:id'],
   ['patch', '/saved-views/:id'],
   ['post', '/saved-views/:id/deactivate'],
@@ -1193,6 +1203,13 @@ export const REAL_API_AUTH_USERS = [
   // Contract 0.15.102 (migration 0196): the interface features setting
   ['get', '/settings/ui-features'],
   ['put', '/settings/ui-features'],
+  // Contract 0.15.9640 (migration 9640): the shipped defaults of the settings, generated from the registry (Changed dots)
+  ['get', '/settings/engine/constants'],
+  ['get', '/settings/engine/defaults'],
+  ['get', '/settings/engine/where-used'],
+  ['get', '/settings/engine/search'],
+  ['put', '/settings/engine/value'],
+  ['delete', '/settings/engine/value'],
   ['get', '/mailbox/module'],
   ['put', '/mailbox/module'],
   ['get', '/mailbox/account'],
