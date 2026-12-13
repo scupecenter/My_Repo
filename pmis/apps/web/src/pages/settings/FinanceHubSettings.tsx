@@ -42,7 +42,7 @@ export function FinanceHubSettings() {
         <div><h2 className="font-bold">{t('fhs.widgets_title')}</h2><p className="text-sm text-mute">{t('fhs.widgets_note')}</p></div>
         <SaveModelNote model="button" />
         {FINANCE_WIDGETS.map((k: FinanceWidget) => (
-          <SwitchRow key={k} label={t(`fhs.widget_${k}`)} checked={v.widgets[k]} disabled={!can} testid={`fh-widget-${k}`} def={FINANCE_HUB_SEED.widgets[k]} onChange={(on) => setF({ ...v, widgets: { ...v.widgets, [k]: on } })} />
+          <SwitchRow key={k} label={t(`fhs.widget_${k}`)} checked={v.widgets[k] ?? false} disabled={!can} testid={`fh-widget-${k}`} def={FINANCE_HUB_SEED.widgets[k]} onChange={(on) => setF({ ...v, widgets: { ...v.widgets, [k]: on } })} />
         ))}
       </section>
       <section className="card space-y-3 p-4">

@@ -18,8 +18,6 @@ export const APPEARANCE_OPTIONS = {
   inbox_panel: ['overlay', 'floating', 'docked'], // 0526: the notification panel as an overlay, a movable floating window or docked at the edge
   more_menu: ['list', 'grid'], // 0581: the More menu of the table screens as a list or an icon grid with search
   settings_mode: ['basic', 'advanced'], // 0842: Settings hides the rarely used tabs (basic) or shows every tab (advanced, the default)
-  show_confirmations: ['on', 'off'], // 1390: the short success toasts after an action (an error always shows)
-  confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 1390: seconds OK waits on a high-risk confirmation
   inbox_anchor: ['end-top', 'end-bottom', 'start-top', 'start-bottom'], // 0526: the corner of the floating panel (a drag snaps to the nearest)
   show_confirmations: ['on', 'off'], // 9641: confirmation dialogs shown (on) or skipped for bulk actions (off)
   confirm_countdown: ['0', '3', '5', '8', '10', '15', '30'], // 9641: seconds a destructive confirmation waits (0 = no delay)

@@ -1,6 +1,6 @@
 import { Lock } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Tip } from './Tip';
+import { Tip } from '../Tip';
 
 /**
  * The one on/off switch (Settings redesign). A real button with role="switch" so keyboard and screen readers work. Flips side in right-to-left.

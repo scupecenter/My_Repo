@@ -54,7 +54,7 @@ export function SettingsGroupPage() {
             <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
               {items.map((it) => {
                 const w = WHERE_USED[it.id];
-                const vals = liveValues(it.id, f, t as T);
+                const vals = liveValues(it.id, f, t as unknown as T);
                 return (
                   <Link key={it.id} to={it.to} className="card sui-card-link block space-y-1 p-3 hover:bg-hover" data-testid={`settings-card-${it.id.replace('/', '-')}`}>
                     <span className="flex items-center justify-between gap-2 text-sm font-bold">{it.label}{changed.has(it.id) && <span data-testid={`settings-card-changed-${it.id.replace('/', '-')}`} className="chip bg-waitBg px-1.5 py-0 text-[10px] text-waitInk">{t('sui.changed')}</span>}</span>
