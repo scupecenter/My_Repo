@@ -1,9 +1,9 @@
-import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
 import { DRIVING_DOORS, ENGINE_DOOR_ROUTES, orchestrationCountsReconcile, useEngineCatalogue } from '@/api/enginesCatalogue';
 import { useMe } from '@/api/hooks';
 import { QueryFallback } from '@/components/States';
+import { StandardTable } from '@/components/StandardTable';
 import { fmtDateTime } from '@/lib/time';
 import { useJobRuns } from '@/api/logs';
 
@@ -20,14 +20,11 @@ export function Orchestration() {
   const me = useMe(true);
   const allowed = !!me.data && (me.data.is_system_admin || me.data.effective.nav.includes('admin.settings'));
   const catalogue = useEngineCatalogue(allowed);
-  const [q, setQ] = useState('');
   if (!me.data) return <section className="card p-4" data-testid="page-orchestration"><QueryFallback queries={[me]} testid="orch-loading" /></section>;
   if (!allowed) return <p className="card p-4 text-mute" data-testid="orch-blocked">{t('engines.orchestration.blocked')}</p>;
   if (!catalogue.data) return <section className="card p-4" data-testid="page-orchestration"><QueryFallback queries={[catalogue]} testid="orch-loading" /></section>;
   const o = catalogue.data.orchestration;
   if (!o) return <p className="card p-4 text-mute" data-testid="orch-blocked">{t('engines.orchestration.blocked')}</p>;
-  const needle = q.trim().toLowerCase();
-  const rows = o.engines.filter((e) => !needle || [e.key, e.layer, e.health, e.carrier, ...e.triggers, ...e.links, ...e.job_codes].join(' ').toLowerCase().includes(needle));
   const settings = o.automation_settings && typeof o.automation_settings === 'object'
     ? Object.entries(o.automation_settings as Record<string, unknown>).filter(([, v]) => v === null || ['string', 'number', 'boolean'].includes(typeof v))
     : [];
@@ -74,51 +71,41 @@ export function Orchestration() {
       </div>
 
       <div className="card space-y-3 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="font-semibold">{t('engines.orchestration.engines')}</h3>
-          <input className="input max-w-xs" type="search" value={q} onChange={(e) => setQ(e.target.value)}
-            placeholder={t('engines.orchestration.search')} aria-label={t('engines.orchestration.search')} data-testid="orch-search" />
-        </div>
-        {rows.length === 0 && <p className="text-sm text-mute" data-testid="orch-no-match">{t('engines.orchestration.no_match')}</p>}
-        <div className="overflow-x-auto">
-          <table className="w-full text-sm">
-            <thead><tr className="text-mute">
-              <th className="p-1 text-start">{t('engines.orchestration.col_engine')}</th>
-              <th className="p-1 text-start">{t('engines.orchestration.col_layer')}</th>
-              <th className="p-1 text-start">{t('engines.orchestration.col_health')}</th>
-              <th className="p-1 text-start">{t('engines.orchestration.col_triggers')}</th>
-              <th className="p-1 text-start">{t('engines.orchestration.col_links')}</th>
-              <th className="p-1 text-start">{t('engines.orchestration.col_door')}</th>
-              <th className="p-1 text-start">{t('engines.orchestration.col_jobs')}</th>
-            </tr></thead>
-            <tbody>
-              {rows.map((e) => {
-                const door = ENGINE_DOOR_ROUTES[e.key];
-                return (
-                  <tr key={e.key} className="border-t border-line align-top" data-testid={`orch-engine-${e.key}`}>
-                    <td className="p-1"><span className="font-mono text-xs">{e.key}</span><span className="block text-xs text-mute">{e.carrier}</span></td>
-                    <td className="p-1">{t(`engines.orchestration.layer_${e.layer}`)}</td>
-                    <td className="p-1"><span className={`rounded px-1.5 py-0.5 text-xs ${e.health === 'ok' ? 'bg-accent/10 text-accent' : e.health === 'error' ? 'bg-danger/10 text-danger' : 'bg-card2 text-mute'}`}>{t(`engines.orchestration.health_${e.health}`, { defaultValue: e.health })}</span></td>
-                    <td className="p-1 font-mono text-xs">{e.triggers.join(', ')}</td>
-                    <td className="p-1 font-mono text-xs">{e.links.join(', ')}</td>
-                    <td className="p-1 text-xs">{e.settings_door}{door && <> <Link className="underline" to={door} data-testid={`orch-door-${e.key}`}>{t('engines.orchestration.open_door')}</Link></>}</td>
-                    <td className="p-1 text-xs">
-                      {e.jobs.length === 0 ? <span className="text-mute">{t('engines.orchestration.no_jobs')}</span> : e.jobs.map((j) => (
-                        <span key={j.code} className="block" data-testid={`orch-job-${e.key}-${j.code}`}>
-                          <span className="font-mono">{j.code}</span>
-                          {' · '}{j.registered === false ? t('engines.orchestration.job_not_registered') : j.is_active ? t('engines.orchestration.job_active') : t('engines.orchestration.job_off')}
-                          {j.cadence ? ` · ${j.cadence}` : ''}
-                          {' · '}{j.last_run_at ? t('engines.orchestration.last_run', { at: fmtDateTime(j.last_run_at, i18n.language) }) : t('engines.orchestration.never_run')}
-                          {j.last_error ? ` · ${t('engines.orchestration.last_error')}` : ''}
-                        </span>
-                      ))}
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+        <h3 className="font-semibold">{t('engines.orchestration.engines')}</h3>
+        <StandardTable screen="settings-orchestration" testid="orch-table" exportName="orchestration-engines"
+          searchTestId="orch-search" empty={t('engines.orchestration.no_match')} rows={o.engines}
+          rowId={(e) => e.key} rowTestId={(e) => `orch-engine-${e.key}`}
+          cols={[
+            { id: 'engine', label: t('engines.orchestration.col_engine'), w: 220, multi: true,
+              cell: (e) => <><span className="font-mono text-xs">{e.key}</span><span className="block text-xs text-mute">{e.carrier}</span></>,
+              text: (e) => `${e.key} ${e.carrier}` },
+            { id: 'layer', label: t('engines.orchestration.col_layer'), w: 110,
+              cell: (e) => t(`engines.orchestration.layer_${e.layer}`),
+              text: (e) => `${e.layer} ${t(`engines.orchestration.layer_${e.layer}`)}` },
+            { id: 'health', label: t('engines.orchestration.col_health'), w: 130,
+              cell: (e) => <span className={`rounded px-1.5 py-0.5 text-xs ${e.health === 'ok' ? 'bg-accent/10 text-accent' : e.health === 'error' ? 'bg-danger/10 text-danger' : 'bg-card2 text-mute'}`}>{t(`engines.orchestration.health_${e.health}`, { defaultValue: e.health })}</span>,
+              text: (e) => e.health },
+            { id: 'triggers', label: t('engines.orchestration.col_triggers'), w: 260, multi: true,
+              cell: (e) => <span className="font-mono text-xs">{e.triggers.join(', ')}</span>,
+              text: (e) => e.triggers.join(' ') },
+            { id: 'links', label: t('engines.orchestration.col_links'), w: 260, multi: true,
+              cell: (e) => <span className="font-mono text-xs">{e.links.join(', ')}</span>,
+              text: (e) => e.links.join(' ') },
+            { id: 'door', label: t('engines.orchestration.col_door'), w: 300, multi: true,
+              cell: (e) => { const door = ENGINE_DOOR_ROUTES[e.key]; return <span className="text-xs">{e.settings_door}{door && <> <Link className="underline" to={door} data-testid={`orch-door-${e.key}`}>{t('engines.orchestration.open_door')}</Link></>}</span>; },
+              text: (e) => e.settings_door },
+            { id: 'jobs', label: t('engines.orchestration.col_jobs'), w: 360, multi: true,
+              cell: (e) => e.jobs.length === 0 ? <span className="text-mute">{t('engines.orchestration.no_jobs')}</span> : e.jobs.map((j) => (
+                <span key={j.code} className="block text-xs" data-testid={`orch-job-${e.key}-${j.code}`}>
+                  <span className="font-mono">{j.code}</span>
+                  {' · '}{j.registered === false ? t('engines.orchestration.job_not_registered') : j.is_active ? t('engines.orchestration.job_active') : t('engines.orchestration.job_off')}
+                  {j.cadence ? ` · ${j.cadence}` : ''}
+                  {' · '}{j.last_run_at ? t('engines.orchestration.last_run', { at: fmtDateTime(j.last_run_at, i18n.language) }) : t('engines.orchestration.never_run')}
+                  {j.last_error ? ` · ${t('engines.orchestration.last_error')}` : ''}
+                </span>
+              )),
+              text: (e) => [...e.job_codes, ...e.jobs.map((j) => j.code)].join(' ') },
+          ]} />
       </div>
           <OrchestrationHistory />
     </section>
