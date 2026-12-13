@@ -447,7 +447,11 @@ export function mapDbError(e: unknown): ProblemException | null {
     }
     case '22P02': // invalid text representation (for example a bad uuid)
     case '22001': // value too long
+    case '22007': // invalid datetime format (for example 2026-02-31)
+    case '22008': // datetime field overflow
       return new ProblemException(422, 'validation_failed', { detail: 'A value has the wrong format.' });
+    case '23502': // not-null violation: a required field never arrived
+      return new ProblemException(422, 'validation_failed', { detail: 'A required value is missing.' });
     default:
       return null;
   }
