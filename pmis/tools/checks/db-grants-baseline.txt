@@ -150,6 +150,10 @@ function:wf_open_locked
 function:wf_unlock_successors
 function:wfe_bump
 function:wh_sync_site_installed
+revoke_single_role:1370_legal_hold:d9c43891
+revoke_single_role:9732_connect_mobile:79b3f502
+revoke_single_role:9732_connect_mobile:a8a1a561
+revoke_single_role:9732_connect_mobile:ef1402a5
 table:register_column_locks
 table:register_record_locks
 function:p4a_feed_issue_risk
