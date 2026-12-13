@@ -54,12 +54,14 @@ INSERT INTO entity_kinds (kind, name_en, name_ar, source_table, id_column, where
 REVOKE ALL ON entity_kinds FROM PUBLIC;
 GRANT SELECT ON entity_kinds TO pmis_definer;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.entity_kinds FROM sham_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.entity_kinds FROM sham_app, pmis_app;
     GRANT SELECT ON public.entity_kinds TO sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.entity_kinds FROM sham_app;
+    GRANT SELECT ON entity_kinds TO sham_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.entity_kinds FROM pmis_app;
     GRANT SELECT ON public.entity_kinds TO pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN GRANT SELECT, UPDATE ON public.entity_kinds TO pmis_reset_owner; END IF;

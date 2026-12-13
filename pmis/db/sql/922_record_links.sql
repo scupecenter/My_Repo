@@ -187,12 +187,14 @@ BEGIN
   REVOKE ALL ON FUNCTION record_links_of(text, uuid) FROM PUBLIC;
   REVOKE ALL ON link_types, record_links FROM PUBLIC;
   GRANT SELECT ON link_types, record_links TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.link_types, public.record_links FROM sham_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.link_types, public.record_links FROM sham_app, pmis_app;
     GRANT SELECT ON public.link_types, public.record_links TO sham_app;
+  ELSIF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.link_types, public.record_links FROM sham_app;
+    GRANT SELECT ON link_types, record_links TO sham_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.link_types, public.record_links FROM pmis_app;
     GRANT SELECT ON public.link_types, public.record_links TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.link_types_json() TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.admin_save_link_type(text, jsonb, text, integer) TO pmis_app;
