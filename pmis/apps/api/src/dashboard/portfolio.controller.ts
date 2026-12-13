@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Post, Put, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -30,12 +30,14 @@ export class PortfolioController {
 
   /** POST /project-portfolios: make a portfolio (P-03, contract 0.15.9343). */
   @Post("project-portfolios")
+  @HttpCode(200)
   async createPortfolio(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.createPortfolio(auth, body);
   }
 
   /** POST /project-portfolios/assign: put a project in a portfolio, or take it out (P-03, contract 0.15.9343). */
   @Post("project-portfolios/assign")
+  @HttpCode(200)
   async assignProject(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.assignProject(auth, body);
   }
