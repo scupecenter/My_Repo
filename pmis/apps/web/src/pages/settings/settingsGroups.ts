@@ -9,9 +9,8 @@ export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { key: 'core', tabs: ['workflow', 'sla', 'registers', 'documents'] },
   { key: 'experience', tabs: ['screens', 'alerts', 'mail', 'connect'] },
   { key: 'administration', tabs: ['data', 'access', 'identity', 'security', 'ai'] },
-  // P2-1: the PMO group has no tabs yet — its pages arrive with the PMO packages (see PMO_SETTINGS_AREAS).
-  // The group still shows in the sidebar as a header linking to its landing page.
-  { key: 'pmo', tabs: [] },
+  // P2-1: the PMO tab (overview, export, allocation, reports, advanced) sits in its own group.
+  { key: 'pmo', tabs: ['pmo'] },
 ];
 
 /** "What do you want to change?" (variant C): a goal in the person's words and the sections that serve it. Every setting stays reachable under All settings. */

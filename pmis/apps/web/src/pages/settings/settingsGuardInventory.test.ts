@@ -24,6 +24,29 @@ const REGISTERED_WITH_ONSAVE: readonly string[] = [
   'SlaRules.tsx', 'SnapshotSchedule.tsx', 'StaffVisibility.tsx', 'SupportAccess.tsx',
   'SystemValues.tsx', 'TaskSourceRules.tsx', 'TeamScopeMatch.tsx', 'TrainingMode.tsx',
   'ViewLog.tsx', 'WarrantyDefaultMonths.tsx', 'WeatherSettings.tsx', 'WikiPagesSettings.tsx',
+  'AiSettings.tsx',
+  'ApprovalLimits.tsx',
+  'CompanyScoreSettings.tsx',
+  'ConnectMobileSettings.tsx',
+  'DashDefaultFilterSettings.tsx',
+  'DashEmptyStateSettings.tsx',
+  'DashNumberFormatSettings.tsx',
+  'DataHubSettings.tsx',
+  'DuplicateRows.tsx',
+  'FieldPwaSettings.tsx',
+  'FinanceHubSettings.tsx',
+  'MapSettings.tsx',
+  'MaskedFields.tsx',
+  'MultiProjectSettings.tsx',
+  'PmoAdvancedSettings.tsx',
+  'PmoAllocationSettings.tsx',
+  'PmoExportSettings.tsx',
+  'PmoReportsSettings.tsx',
+  'PortfolioSettings.tsx',
+  'RagThresholds.tsx',
+  'RegistryKeyCards.tsx',
+  'Retention.tsx',
+  'StructurePolicyCard.tsx',
 ];
 const REGISTERED_WITHOUT_ONSAVE: readonly string[] = [
   // dirty-only: each saves through its own dialog or button, never through the guard
@@ -35,6 +58,10 @@ const EXCLUDED: Record<string, string> = {
   'RecycleBin.tsx': 'row selector for a FormDialog',
   'FinanceReadersPanel.tsx': 'the draft seeds a FormDialog, which guards its own typed input',
   'ScopedSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input; nothing else is drafted on the page',
+  'EntityKindsSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input',
+  'FileSourcesSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input',
+  'LinkTypesSettings.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input',
+  'SettingsRegistry.tsx': 'the edit state holds the row typed into a FormDialog, which guards its own typed input',
 };
 const DRAFT = /const \[(draft|form|dirty|edit|editing)[A-Za-z]*, set/;
 const GUARDED = /UnsavedGuard|useUnsavedGuard|useReportDirty/;

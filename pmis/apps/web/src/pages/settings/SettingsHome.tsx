@@ -78,11 +78,11 @@ export function SettingsHome() {
         <div className="grid gap-4 lg:grid-cols-2">
           <section aria-labelledby="sh-att" data-testid="settings-attention">
             <h2 id="sh-att" className="mb-2 font-bold">{t('settings.attention_title')}</h2>
-            {attention.length === 0 ? <p className="text-sm text-mute" data-testid="settings-attention-empty">{t('settings.attention_empty')}</p> : <ChangeList rows={attention} lang={lang} />}
+            {attention.length === 0 ? <p className="text-sm text-mute" data-testid="settings-attention-empty">{t('settings.attention_none')}</p> : <ChangeList rows={attention} lang={lang} />}
           </section>
           <section aria-labelledby="sh-rec" data-testid="settings-recent">
             <h2 id="sh-rec" className="mb-2 font-bold">{t('settings.recent_title')}</h2>
-            {recent.length === 0 ? <p className="text-sm text-mute" data-testid="settings-recent-empty">{t('settings.recent_empty')}</p> : <ChangeList rows={recent} lang={lang} />}
+            {recent.length === 0 ? <p className="text-sm text-mute" data-testid="settings-recent-empty">{t('settings.recent_none')}</p> : <ChangeList rows={recent} lang={lang} />}
             <p className="mt-2 text-xs"><Link className="text-accentText underline" to="/admin/settings/data/changes">{t('settings.recent_all')}</Link></p>
           </section>
         </div>

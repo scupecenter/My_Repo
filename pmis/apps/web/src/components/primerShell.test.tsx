@@ -5,7 +5,11 @@ import { describe, expect, it } from 'vitest';
 import { Shell } from '@/components/Shell';
 import { SettingsRoutes } from '@/pages/settings/Settings';
 import { renderApp, signIn } from '@/test/utils';
-import primerShellCss from '@/styles/primerShell.css?raw';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+
+// Vitest serves CSS imports empty, so the stylesheet is read from disk (as in settingsGuardInventory.test.ts).
+const primerShellCss = readFileSync(join(__dirname, '..', 'styles', 'primerShell.css'), 'utf8');
 
 /**
  * Primer shell slice (Master 8433-8438, carrier #3984): shell/top/side menus,
@@ -27,7 +31,7 @@ describe('Primer shell presentation', () => {
     expect(screen.getByTestId('topbar-search')).toHaveClass('primer-topbar-search');
     expect(screen.getByTestId('breadcrumb')).toHaveClass('primer-breadcrumb');
     expect(screen.getByTestId('nav-search')).toHaveClass('primer-nav-search');
-    const dashboard = screen.getByTestId('nav-dashboard');
+    const dashboard = await screen.findByTestId('nav-dashboard');
     expect(dashboard).toHaveClass('primer-nav-link');
     // Dashboard stays first, above Favourites and every group.
     const nav = sidebar.querySelector('nav')!;

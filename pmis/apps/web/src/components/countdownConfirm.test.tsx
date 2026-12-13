@@ -5,7 +5,7 @@ import '@/i18n';
 import i18n from '@/i18n';
 import { CountdownConfirm } from './CountdownConfirm';
 import { SaveBar } from './SaveBar';
-import { setShowConfirmations, setCountdownSeconds, countdownSeconds, showConfirmations, COUNTDOWN_KEY } from '@/lib/confirmPrefs';
+import { setShowConfirmations, setCountdownSeconds, countdownSeconds, showConfirmations, COUNTDOWN_KEY, COUNTDOWN_MAX } from '@/lib/confirmPrefs';
 
 beforeEach(() => { localStorage.clear(); });
 afterEach(() => { vi.useRealTimers(); void i18n.changeLanguage('en'); });
@@ -35,7 +35,7 @@ describe('CountdownConfirm', () => {
     setCountdownSeconds(0);
     expect(countdownSeconds()).toBe(0);
     localStorage.setItem(COUNTDOWN_KEY, '999');
-    expect(countdownSeconds()).toBe(5);
+    expect(countdownSeconds()).toBe(COUNTDOWN_MAX);
     render(<CountdownConfirm open highRisk title="X" onConfirm={vi.fn()} onCancel={vi.fn()} />);
     setCountdownSeconds(0);
   });

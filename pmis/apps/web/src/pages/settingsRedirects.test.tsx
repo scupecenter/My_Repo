@@ -58,7 +58,7 @@ describe('F19: Settings tabs and old routes', () => {
   it('keeps the query string when an old URL redirects (Register > Manage columns link)', async () => {
     at('/admin/settings/register-columns?register=gecol');
     await waitFor(() => expect(probe()).toBe('/admin/settings/registers/columns?register=gecol'));
-    expect(await screen.findByTestId('settings-section-registers-columns')).toHaveClass('btn-accent');
+    expect(await screen.findByTestId('settings-section-registers-columns')).toHaveClass('sui-tab-link active');
   });
 
   it('every legacy route has a target inside a tab that exists', () => {
@@ -82,7 +82,7 @@ describe('F19: Settings tabs and old routes', () => {
     expect(await screen.findByTestId('site-master-columns')).toBeInTheDocument();
     expect(screen.queryByTestId('settings-tab-site360')).toBeNull();
     expect(screen.getByTestId('settings-tab-workflow')).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveClass('btn-accent');
+    expect(screen.getByTestId('settings-section-workflow-columns')).toHaveClass('sui-tab-link active');
     expect(screen.getByTestId('page-settings')).not.toHaveTextContent(/SiteMaster|SITE 360|Site 360/);
   });
 

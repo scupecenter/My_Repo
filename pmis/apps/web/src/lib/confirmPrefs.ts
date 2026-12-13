@@ -39,14 +39,14 @@ export function setShowConfirmations(on: boolean): void {
   try { localStorage.setItem(SHOW_CONFIRM_KEY, on ? 'on' : 'off'); } catch { /* storage blocked: the default stays */ }
 }
 export function countdownSeconds(): number {
-  const server = savedAppearance().confirm_countdown;
-  if (server !== undefined) return Number(server);
-  try {
-    const raw = localStorage.getItem(COUNTDOWN_KEY);
-    if (raw === null) return COUNTDOWN_DEFAULT;
+  const bounded = (raw: string | null | undefined): number => {
+    if (raw === null || raw === undefined) return COUNTDOWN_DEFAULT;
     const n = Number(raw);
-    return Number.isInteger(n) && n >= 0 && n <= COUNTDOWN_MAX ? n : COUNTDOWN_DEFAULT;
-  } catch { return COUNTDOWN_DEFAULT; }
+    return Number.isFinite(n) ? Math.min(COUNTDOWN_MAX, Math.max(0, Math.trunc(n))) : COUNTDOWN_DEFAULT;
+  };
+  const server = savedAppearance().confirm_countdown;
+  if (server !== undefined) return bounded(server);
+  try { return bounded(localStorage.getItem(COUNTDOWN_KEY)); } catch { return COUNTDOWN_DEFAULT; }
 }
 export function setCountdownSeconds(n: number): void {
   try { localStorage.setItem(COUNTDOWN_KEY, String(Math.min(COUNTDOWN_MAX, Math.max(0, Math.round(n))))); } catch { /* storage blocked */ }

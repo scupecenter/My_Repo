@@ -33,7 +33,7 @@ Every Settings page that registers the unsaved-changes guard. Enforced by
 `pages/settings/settingsGuardInventory.test.ts`: the test fails if a page registers or
 unregisters without updating this table.
 
-### Registered with onSave (65)
+### Registered with onSave (88)
 
 AlertSettings.tsx, ApiTokens.tsx, ArchiveSettings.tsx, BiFeed.tsx, Calendar.tsx,
 CapacitySettings.tsx, CommentThreadsSettings.tsx, CompanyDocumentTypes.tsx,
@@ -50,7 +50,8 @@ ProgressRag.tsx, ReadyNotifyRules.tsx, SchedulesSettings.tsx, ScopeFlags.tsx,
 SecurityLocks.tsx, SecurityPages.tsx, SigninBlock.tsx, SlaE2eBounds.tsx,
 SlaRules.tsx, SnapshotSchedule.tsx, StaffVisibility.tsx, SupportAccess.tsx,
 SystemValues.tsx, TaskSourceRules.tsx, TeamScopeMatch.tsx, TrainingMode.tsx,
-ViewLog.tsx, WarrantyDefaultMonths.tsx, WeatherSettings.tsx, WikiPagesSettings.tsx.
+ViewLog.tsx, WarrantyDefaultMonths.tsx, WeatherSettings.tsx, WikiPagesSettings.tsx,
+AiSettings.tsx, ApprovalLimits.tsx, CompanyScoreSettings.tsx, ConnectMobileSettings.tsx, DashDefaultFilterSettings.tsx, DashEmptyStateSettings.tsx, DashNumberFormatSettings.tsx, DataHubSettings.tsx, DuplicateRows.tsx, FieldPwaSettings.tsx, FinanceHubSettings.tsx, MapSettings.tsx, MaskedFields.tsx, MultiProjectSettings.tsx, PmoAdvancedSettings.tsx, PmoAllocationSettings.tsx, PmoExportSettings.tsx, PmoReportsSettings.tsx, PortfolioSettings.tsx, RagThresholds.tsx, RegistryKeyCards.tsx, Retention.tsx, StructurePolicyCard.tsx.
 
 ### Registered without onSave — dirty-only (2)
 
@@ -58,13 +59,16 @@ ExpiryRadar.tsx, WarehouseLots.tsx — each saves through its own dialog or butt
 never through the guard. The Settings save bar shows them as "cannot be saved from
 here" instead of skipping them silently.
 
-### Exempt — no guard needed (4)
+### Exempt — no guard needed (8)
 
 SiteMasterColumns.tsx (row selector for a FormDialog),
 RecycleBin.tsx (row selector for a FormDialog),
 FinanceReadersPanel.tsx (the draft seeds a FormDialog, which guards its own typed input),
 ScopedSettings.tsx (the edit state holds the row typed into a FormDialog, which guards
-its own typed input; nothing else is drafted on the page).
+its own typed input; nothing else is drafted on the page),
+EntityKindsSettings.tsx, FileSourcesSettings.tsx, LinkTypesSettings.tsx and
+SettingsRegistry.tsx (the edit state holds the row typed into a FormDialog, which
+guards its own typed input).
 
 All other Settings pages hold no local edit draft, so they need no registration.
 
@@ -86,7 +90,7 @@ Label undo: ticking or unticking a label in `LabelPicker` toasts what happened w
 ## S2-4 — layout, save bar, PMO group
 
 - The Settings home page (welcome, goals, stars, attention, recent) is the index route; "All settings" stays at `/admin/settings/all`.
-- Groups: core (workflow, sla, registers, documents), experience (screens, alerts, mail), administration (data, access, identity, security), pmo (no tabs yet — its pages arrive with the PMO packages; the group header links to its landing page, which lists the seven PMO settings areas with the package that brings each page).
+- Groups: core (workflow, sla, registers, documents), experience (screens, alerts, mail, connect), administration (data, access, identity, security, ai), pmo (the pmo tab: overview, export, allocation, reports, advanced).
 - The save bar (`SettingsSaveBar`) lists every dirty Settings page and saves through each page's own `onSave`. The two dirty-only pages above (ExpiryRadar, WarehouseLots) are shown as "cannot be saved from here". The Security tab keeps its own controls and never gets the bar.
 - Every Settings page's Save button carries `data-sui-save`, hidden while the save bar is on screen (CSS rule in `styles/settingsUi.css`).
 - The star toggle (`settings-star`) on every section stores the starred sections in the person's server draft `form.viewpref.settings-stars` (max 12).
