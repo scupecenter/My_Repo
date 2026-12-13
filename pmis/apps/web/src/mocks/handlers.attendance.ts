@@ -8,7 +8,7 @@ const B = API_BASE;
 const DEFAULT: AttendanceConfig = { version: 0, enabled: false, clock_in_enabled: true, clock_out_enabled: true, radius_m: 50, site_radius: {}, beyond_radius: 'refuse',
   off_site_clock_enabled: false, off_site_approval: false, off_site_reason_required: true, accuracy_floor_m: 100, offline_queue_enabled: true, offline_max_age_hours: 72,
   captured_at_future_tolerance_min: 5, notifications_enabled: true, notify_approver_on_off_site: true, notify_employee_on_decision: true,
-  audit_enabled: true, shifts: [{ code: 'day', start: '08:00', end: '16:00', grace_min: 15 }] };
+  audit_enabled: true, shift_assign: {}, holiday_clock_in: 'allow', shifts: [{ code: 'day', start: '08:00', end: '16:00', grace_min: 15 }] };
 let cfg: AttendanceConfig = { ...DEFAULT };
 let entries: AttendanceEntry[] = [];
 let n = 0;
@@ -84,7 +84,13 @@ export const attendanceHandlers = [
   http.get(`${B}/admin/attendance/daily`, ({ request }) => {
     const g = guard(); if (g) return g;
     const date = new URL(request.url).searchParams.get('date') ?? '';
-    return HttpResponse.json({ date, is_workday: true, holiday: null, rows: entries.filter((e) => e.local_date === date).map((e) => ({ ...e, late_min: 0 })) });
+    const hol = date === '2026-12-24' ? { holiday: 'Independence Day', holiday_ar: 'عيد الاستقلال', holiday_kind: 'national' } : { holiday: null, holiday_ar: null, holiday_kind: null };
+    return HttpResponse.json({ date, is_workday: !hol.holiday, ...hol, weekend: false, not_punched: Object.entries(cfg.shift_assign).filter(([, _c]) => !hol.holiday && !entries.some((e) => e.local_date === date)).map(([user_id, shift_code]) => ({ user_id, display_name: 'Mock person', shift_code })), rows: entries.filter((e) => e.local_date === date).map((e) => ({ ...e, late_min: 0 })) });
+  }),
+  http.get(`${B}/admin/attendance/holidays`, ({ request }) => {
+    const g = guard(); if (g) return g;
+    const year = Number(new URL(request.url).searchParams.get('year'));
+    return HttpResponse.json({ year, items: [{ date: `${year}-12-24`, name: 'Independence Day', name_ar: 'عيد الاستقلال', kind: 'national', tentative: false }] });
   }),
   http.get(`${B}/admin/attendance/exceptions`, ({ request }) => {
     const g = guard(); if (g) return g;
