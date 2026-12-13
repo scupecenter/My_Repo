@@ -4,14 +4,15 @@
 -- 4038 added the messenger channel kinds (whatsapp, sms, telegram, mock); 5066 then re-created the kind CHECK and
 -- admin_save_outbound_destination with (webhook, email, chat) only, which dropped the channel kinds again. This
 -- migration restores the union in both places: the kind CHECK is (webhook, email, chat, whatsapp, sms, telegram,
--- mock), and admin_save_outbound_destination is patched in place from the stored 5066 text with the same asserted,
+-- mock) plus the custom_* kinds of 9627, and admin_save_outbound_destination is patched in place from the stored
+-- 5066 text with the same asserted,
 -- idempotent replaces as 4038 (the target rules for the channel kinds ride on the email line).
 -- What it does not add: no table, no permission key, no role, no grant. The function keeps its owner and grants
 -- (EXECUTE recreates it from its stored text, which preserves both).
 
 ALTER TABLE outbound_destinations DROP CONSTRAINT IF EXISTS outbound_destinations_kind_ck;
 ALTER TABLE outbound_destinations DROP CONSTRAINT IF EXISTS outbound_destinations_kind_chk;
-ALTER TABLE outbound_destinations ADD CONSTRAINT outbound_destinations_kind_chk CHECK (kind IN ('webhook', 'email', 'chat', 'whatsapp', 'sms', 'telegram', 'mock'));
+ALTER TABLE outbound_destinations ADD CONSTRAINT outbound_destinations_kind_chk CHECK (kind IN ('webhook', 'email', 'chat', 'whatsapp', 'sms', 'telegram', 'mock') OR kind ~ '^custom_[a-z][a-z0-9_]{1,39}$');
 
 -- The destination door accepts the channel kinds again. Same patch as 4038, now against the 5066 body; the guard
 -- skips the patch when it has already run.

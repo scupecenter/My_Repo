@@ -69,21 +69,41 @@ BEGIN
 END $$;
 
 -- Destination door: custom_* kinds, target 5-100, channel must exist (asserted, idempotent).
+-- Fresh-install order: 4038 widened the kind line, then 5066 re-created the door narrow
+-- (webhook, email, chat) without the messenger target rules, so both stored forms are
+-- accepted here; 9668 later re-asserts the union check and skips its function patch once
+-- the telegram rule is present.
 DO $$
 DECLARE def text; n text; cnt int;
 BEGIN
   def := pg_get_functiondef('public.admin_save_outbound_destination(uuid,text,text,text,text,text[],boolean,text,text[])'::regprocedure);
   IF position('custom_' IN def) = 0 THEN
-    n := E'p_kind NOT IN (''webhook'', ''email'', ''chat'', ''whatsapp'', ''sms'', ''telegram'', ''mock'') THEN errs := errs || public.reg_err_item(''/kind'', ''invalid'', ''webhook, email, chat, whatsapp, sms, telegram or mock.'');';
-    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
-    IF cnt <> 1 THEN RAISE EXCEPTION '9627 admin_save_outbound_destination: kind line % times, expected 1', cnt; END IF;
-    def := replace(def, n, E'(p_kind NOT IN (''webhook'', ''email'', ''chat'', ''whatsapp'', ''sms'', ''telegram'', ''mock'') AND p_kind !~ ''^custom_[a-z][a-z0-9_]{1,39}$'') THEN errs := errs || public.reg_err_item(''/kind'', ''invalid'', ''webhook, email, chat, a messenger channel or an admin-defined channel.'');');
-    n := E'IF p_kind = ''mock'' AND char_length(tgt) NOT BETWEEN 5 AND 100 THEN errs := errs || public.reg_err_item(''/target'', ''invalid'', ''5 to 100 characters.''); END IF;';
-    cnt := (length(def) - length(replace(def, n, ''))) / length(n);
-    IF cnt <> 1 THEN RAISE EXCEPTION '9627 admin_save_outbound_destination: mock line % times, expected 1', cnt; END IF;
-    def := replace(def, n, n
-      || E'\n  IF p_kind ~ ''^custom_[a-z][a-z0-9_]{1,39}$'' AND char_length(tgt) NOT BETWEEN 5 AND 100 THEN errs := errs || public.reg_err_item(''/target'', ''invalid'', ''5 to 100 characters.''); END IF;'
-      || E'\n  IF p_kind ~ ''^custom_[a-z][a-z0-9_]{1,39}$'' AND NOT EXISTS (SELECT 1 FROM public.outbound_channels c WHERE c.channel = p_kind) THEN errs := errs || public.reg_err_item(''/kind'', ''invalid'', ''Add the channel in settings first.''); END IF;');
+    IF position(E'p_kind NOT IN (''webhook'', ''email'', ''chat'', ''whatsapp'', ''sms'', ''telegram'', ''mock'') THEN' IN def) > 0 THEN
+      n := E'p_kind NOT IN (''webhook'', ''email'', ''chat'', ''whatsapp'', ''sms'', ''telegram'', ''mock'') THEN errs := errs || public.reg_err_item(''/kind'', ''invalid'', ''webhook, email, chat, whatsapp, sms, telegram or mock.'');';
+      cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+      IF cnt <> 1 THEN RAISE EXCEPTION '9627 admin_save_outbound_destination: kind line % times, expected 1', cnt; END IF;
+      def := replace(def, n, E'(p_kind NOT IN (''webhook'', ''email'', ''chat'', ''whatsapp'', ''sms'', ''telegram'', ''mock'') AND p_kind !~ ''^custom_[a-z][a-z0-9_]{1,39}$'') THEN errs := errs || public.reg_err_item(''/kind'', ''invalid'', ''webhook, email, chat, a messenger channel or an admin-defined channel.'');');
+      n := E'IF p_kind = ''mock'' AND char_length(tgt) NOT BETWEEN 5 AND 100 THEN errs := errs || public.reg_err_item(''/target'', ''invalid'', ''5 to 100 characters.''); END IF;';
+      cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+      IF cnt <> 1 THEN RAISE EXCEPTION '9627 admin_save_outbound_destination: mock line % times, expected 1', cnt; END IF;
+      def := replace(def, n, n
+        || E'\n  IF p_kind ~ ''^custom_[a-z][a-z0-9_]{1,39}$'' AND char_length(tgt) NOT BETWEEN 5 AND 100 THEN errs := errs || public.reg_err_item(''/target'', ''invalid'', ''5 to 100 characters.''); END IF;'
+        || E'\n  IF p_kind ~ ''^custom_[a-z][a-z0-9_]{1,39}$'' AND NOT EXISTS (SELECT 1 FROM public.outbound_channels c WHERE c.channel = p_kind) THEN errs := errs || public.reg_err_item(''/kind'', ''invalid'', ''Add the channel in settings first.''); END IF;');
+    ELSE
+      n := E'p_kind NOT IN (''webhook'', ''email'', ''chat'') THEN errs := errs || public.reg_err_item(''/kind'', ''invalid'', ''webhook, email or chat.'');';
+      cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+      IF cnt <> 1 THEN RAISE EXCEPTION '9627 admin_save_outbound_destination: kind line % times, expected 1', cnt; END IF;
+      def := replace(def, n, E'(p_kind NOT IN (''webhook'', ''email'', ''chat'', ''whatsapp'', ''sms'', ''telegram'', ''mock'') AND p_kind !~ ''^custom_[a-z][a-z0-9_]{1,39}$'') THEN errs := errs || public.reg_err_item(''/kind'', ''invalid'', ''webhook, email, chat, a messenger channel or an admin-defined channel.'');');
+      n := E'A valid email address.''); END IF;';
+      cnt := (length(def) - length(replace(def, n, ''))) / length(n);
+      IF cnt <> 1 THEN RAISE EXCEPTION '9627 admin_save_outbound_destination: email line % times, expected 1', cnt; END IF;
+      def := replace(def, n, n
+        || E'\n  IF p_kind IN (\'whatsapp\', \'sms\') AND tgt !~ \'^\\+[1-9][0-9]{6,14}$\' THEN errs := errs || public.reg_err_item(\'/target\', \'invalid\', \'A number in international form, for example +218910000000.\'); END IF;'
+        || E'\n  IF p_kind = \'telegram\' AND tgt !~ \'^(-?[0-9]{5,20}|@[A-Za-z0-9_]{5,32})$\' THEN errs := errs || public.reg_err_item(\'/target\', \'invalid\', \'A chat id or an @name.\'); END IF;'
+        || E'\n  IF p_kind = \'mock\' AND char_length(tgt) NOT BETWEEN 5 AND 100 THEN errs := errs || public.reg_err_item(\'/target\', \'invalid\', \'5 to 100 characters.\'); END IF;'
+        || E'\n  IF p_kind ~ ''^custom_[a-z][a-z0-9_]{1,39}$'' AND char_length(tgt) NOT BETWEEN 5 AND 100 THEN errs := errs || public.reg_err_item(''/target'', ''invalid'', ''5 to 100 characters.''); END IF;'
+        || E'\n  IF p_kind ~ ''^custom_[a-z][a-z0-9_]{1,39}$'' AND NOT EXISTS (SELECT 1 FROM public.outbound_channels c WHERE c.channel = p_kind) THEN errs := errs || public.reg_err_item(''/kind'', ''invalid'', ''Add the channel in settings first.''); END IF;');
+    END IF;
     EXECUTE def;
   END IF;
 END $$;
