@@ -54,9 +54,14 @@ describe('portfolios unify projects (P-03)', () => {
   });
 
   it('keeps portfolios behind forced row-level security with every row still readable, and seeds ALL with every project', async () => {
+    // One portfolio model: once pmo_portfolios (#3913) exists, the P-03 names are adapter
+    // views over the survivor (no parallel table, no RLS of their own); before that they
+    // are tables behind forced RLS.
+    const survivor = (await db.query(`SELECT to_regclass('public.pmo_portfolios') IS NOT NULL AS ok`)).rows[0].ok;
     for (const t of ['project_portfolios', 'project_portfolio_projects']) {
-      const c = (await db.query(`SELECT relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.${t}'::regclass`)).rows[0];
-      expect(c).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
+      const c = (await db.query(`SELECT relkind, relrowsecurity, relforcerowsecurity FROM pg_class WHERE oid = 'public.${t}'::regclass`)).rows[0];
+      if (survivor) expect(c.relkind).toBe('v');
+      else expect(c).toEqual({ relkind: 'r', relrowsecurity: true, relforcerowsecurity: true });
     }
     const p = (await db.query(`SELECT code, name_en FROM project_portfolios WHERE code = 'ALL'`)).rows;
     expect(p).toEqual([{ code: 'ALL', name_en: 'All projects' }]);
@@ -110,6 +115,12 @@ describe('portfolios unify projects (P-03)', () => {
     const moved = await admin.api.call('post', '/project-portfolios/assign', { reason: 'P-03 test: PMIS goes north', project_id: (await db.query(`SELECT id FROM projects WHERE code = 'PMIS'`)).rows[0].id, portfolio_code: 'NORTH' });
     expect(moved.status).toBe(200);
     expect(moved.body.portfolio_code).toBe('NORTH');
+    // write-through: when the survivor exists, the P-03 door wrote pmo_portfolios, not a copy
+    const survivor = (await db.query(`SELECT to_regclass('public.pmo_portfolios') IS NOT NULL AS ok`)).rows[0].ok;
+    if (survivor) {
+      const inSurvivor = (await db.query(`SELECT pf.code FROM pmo_portfolio_projects pp JOIN pmo_portfolios pf ON pf.id = pp.portfolio_id JOIN projects p ON p.id = pp.project_id WHERE p.code = 'PMIS'`)).rows;
+      expect(inSurvivor).toEqual([{ code: 'NORTH' }]);
+    }
     const list = await admin.api.call('get', '/project-portfolios');
     const north = (list.body as { code: string; project_codes: string[] }[]).find((p) => p.code === 'NORTH');
     const all = (list.body as { code: string; project_codes: string[] }[]).find((p) => p.code === 'ALL');

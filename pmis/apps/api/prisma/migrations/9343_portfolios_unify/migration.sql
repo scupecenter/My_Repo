@@ -1,4 +1,10 @@
--- 9343_portfolios_unify (contract 0.15.9343): P-03, the portfolio layer that unifies projects and portfolios (tables project_portfolios and project_portfolio_projects, named apart from the FT-02 portfolios table of #3096).
+-- 9343_portfolios_unify (contract 0.15.9343): P-03, the portfolio layer that unifies projects and portfolios.
+-- One portfolio model (P0 point 1): pmo_portfolios (#3913, migration 9643) is the survivor.
+-- project_portfolios / project_portfolio_projects are a consumer/adapter only: before 9643
+-- they are the storage this migration creates, and 9643 adopts their rows into the survivor
+-- and replaces them with views over it; if 9643 already ran, this migration creates no
+-- parallel table and its doors write the survivor directly. The FT-02 portfolios table of
+-- #3096 is an operational site grouping, never a project portfolio.
 -- Mirror: db/sql/9343_portfolios_unify.sql (kept byte-identical).
 --
 -- Stacks on #2488 (migration 2640, the projects table and the per-project portfolio_rollup; migration 7226, membership):
@@ -32,30 +38,46 @@ CREATE TABLE IF NOT EXISTS project_portfolio_projects (
   UNIQUE (project_id)
 );
 
-INSERT INTO project_portfolios (code, name_en, name_ar) VALUES ('ALL', 'All projects', 'كل المشاريع') ON CONFLICT (code) DO NOTHING;
-INSERT INTO project_portfolio_projects (portfolio_id, project_id)
-SELECT (SELECT id FROM project_portfolios WHERE code = 'ALL'), id FROM projects
-ON CONFLICT DO NOTHING;
+DO $$
+BEGIN
+  -- only seed the parallel storage while it is still a table (pre-9643); once the
+  -- survivor adapter view exists, the survivor seed and membership are authoritative
+  IF EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = 'public.project_portfolios'::regclass AND c.relkind = 'r') THEN
+    INSERT INTO project_portfolios (code, name_en, name_ar) VALUES ('ALL', 'All projects', 'كل المشاريع') ON CONFLICT (code) DO NOTHING;
+    INSERT INTO project_portfolio_projects (portfolio_id, project_id)
+    SELECT (SELECT id FROM project_portfolios WHERE code = 'ALL'), id FROM projects
+    ON CONFLICT DO NOTHING;
+  END IF;
+END $$;
 
 -- Row-level security (mirrors 2640): on and forced; read stays open to every role, writes only by the migration role.
-ALTER TABLE project_portfolios ENABLE ROW LEVEL SECURITY;
-ALTER TABLE project_portfolios FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS portfolios_read ON project_portfolios;
-CREATE POLICY portfolios_read ON project_portfolios FOR SELECT USING (true);
-DROP POLICY IF EXISTS rls_seed_write ON project_portfolios;
-CREATE POLICY rls_seed_write ON project_portfolios FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
-
-ALTER TABLE project_portfolio_projects ENABLE ROW LEVEL SECURITY;
-ALTER TABLE project_portfolio_projects FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS portfolio_projects_read ON project_portfolio_projects;
-CREATE POLICY portfolio_projects_read ON project_portfolio_projects FOR SELECT USING (true);
-DROP POLICY IF EXISTS rls_seed_write ON project_portfolio_projects;
-CREATE POLICY rls_seed_write ON project_portfolio_projects FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding());
+-- Skipped once the names are adapter views over pmo_portfolios (9643): views carry no RLS,
+-- the survivor tables are closed and reached through the definer doors.
+DO $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = 'public.project_portfolios'::regclass AND c.relkind = 'r') THEN
+    EXECUTE 'ALTER TABLE project_portfolios ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'ALTER TABLE project_portfolios FORCE ROW LEVEL SECURITY';
+    EXECUTE 'DROP POLICY IF EXISTS portfolios_read ON project_portfolios';
+    EXECUTE 'CREATE POLICY portfolios_read ON project_portfolios FOR SELECT USING (true)';
+    EXECUTE 'DROP POLICY IF EXISTS rls_seed_write ON project_portfolios';
+    EXECUTE 'CREATE POLICY rls_seed_write ON project_portfolios FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())';
+    EXECUTE 'ALTER TABLE project_portfolio_projects ENABLE ROW LEVEL SECURITY';
+    EXECUTE 'ALTER TABLE project_portfolio_projects FORCE ROW LEVEL SECURITY';
+    EXECUTE 'DROP POLICY IF EXISTS portfolio_projects_read ON project_portfolio_projects';
+    EXECUTE 'CREATE POLICY portfolio_projects_read ON project_portfolio_projects FOR SELECT USING (true)';
+    EXECUTE 'DROP POLICY IF EXISTS rls_seed_write ON project_portfolio_projects';
+    EXECUTE 'CREATE POLICY rls_seed_write ON project_portfolio_projects FOR ALL USING (app_is_seeding()) WITH CHECK (app_is_seeding())';
+  END IF;
+END $$;
 
 -- data reset (0152): the project portfolios are configuration (KEEP). data_reset_plan() is patched in place and idempotently.
 DO $$
 DECLARE def text; n integer; a text := '''projects''';
 BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = 'public.project_portfolios'::regclass AND c.relkind = 'r') THEN
+    RETURN; -- adapter view: the survivor tables carry the reset rules
+  END IF;
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''project_portfolios''' IN def) = 0 THEN
     n := (length(def) - length(replace(def, a, ''))) / length(a);
@@ -65,7 +87,8 @@ BEGIN
   EXECUTE def;
 END $$;
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner')
+     AND EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = 'public.project_portfolios'::regclass AND c.relkind = 'r') THEN
     GRANT SELECT, UPDATE ON public.project_portfolios TO pmis_reset_owner;
     GRANT SELECT, UPDATE ON public.project_portfolio_projects TO pmis_reset_owner;
   END IF;
@@ -184,7 +207,11 @@ BEGIN
   IF name_en_ = '' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/name_en', 'required', 'name_en is required.')));
   END IF;
-  INSERT INTO public.project_portfolios (code, name_en, name_ar) VALUES (code_, name_en_, nullif(btrim(coalesce(p_name_ar, '')), '')) ON CONFLICT (code) DO NOTHING RETURNING id INTO id_;
+  IF to_regclass('public.pmo_portfolios') IS NOT NULL THEN
+    INSERT INTO public.pmo_portfolios (code, name_en, name_ar, created_by) VALUES (code_, name_en_, nullif(btrim(coalesce(p_name_ar, '')), ''), public.app_actor()) ON CONFLICT (code) DO NOTHING RETURNING id INTO id_;
+  ELSE
+    INSERT INTO public.project_portfolios (code, name_en, name_ar) VALUES (code_, name_en_, nullif(btrim(coalesce(p_name_ar, '')), '')) ON CONFLICT (code) DO NOTHING RETURNING id INTO id_;
+  END IF;
   IF id_ IS NULL THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/code', 'conflict', 'a portfolio with this code already exists.')));
   END IF;
@@ -205,15 +232,23 @@ BEGIN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/project_id', 'not_found', 'no project with this id.')));
   END IF;
   IF code_ IS NOT NULL THEN
+    -- reads the adapter view or the pre-9643 table: the same name, the survivor behind it
     SELECT id INTO pf_id FROM public.project_portfolios WHERE code = code_;
     IF pf_id IS NULL THEN
       PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/portfolio_code', 'not_found', 'no portfolio with this code.')));
     END IF;
   END IF;
   SELECT jsonb_build_object('portfolio_code', pf2.code) INTO before FROM public.project_portfolio_projects pp JOIN public.project_portfolios pf2 ON pf2.id = pp.portfolio_id WHERE pp.project_id = p_project_id;
-  DELETE FROM public.project_portfolio_projects WHERE project_id = p_project_id;
-  IF pf_id IS NOT NULL THEN
-    INSERT INTO public.project_portfolio_projects (portfolio_id, project_id) VALUES (pf_id, p_project_id);
+  IF to_regclass('public.pmo_portfolio_projects') IS NOT NULL THEN
+    DELETE FROM public.pmo_portfolio_projects WHERE project_id = p_project_id;
+    IF pf_id IS NOT NULL THEN
+      INSERT INTO public.pmo_portfolio_projects (portfolio_id, project_id, created_by) VALUES (pf_id, p_project_id, public.app_actor());
+    END IF;
+  ELSE
+    DELETE FROM public.project_portfolio_projects WHERE project_id = p_project_id;
+    IF pf_id IS NOT NULL THEN
+      INSERT INTO public.project_portfolio_projects (portfolio_id, project_id) VALUES (pf_id, p_project_id);
+    END IF;
   END IF;
   after := jsonb_build_object('portfolio_code', code_);
   PERFORM public.log_audit_write('portfolio_assign', 'project', p_project_id::text, coalesce(before, jsonb_build_object('portfolio_code', NULL)), after, btrim(p_reason));

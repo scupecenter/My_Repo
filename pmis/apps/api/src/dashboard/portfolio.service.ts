@@ -48,7 +48,8 @@ type RagThresholds = RagContext;
  * The RAG of a project is coloured by the unified RAG engine (ENG-19, context `progress_spi`) and stays null until an
  * admin turns that context on in Settings > RAG thresholds.
  *
- * P-03 (contract 0.15.9343): the portfolio layer above the project. A portfolio groups projects (migration 9343); the
+ * P-03 (contract 0.15.9343): the portfolio layer above the project. A portfolio groups projects; the one
+ * portfolio model is pmo_portfolios (#3913) and project_portfolios is its consumer/adapter (migration 9343/9643); the
  * portfolio rollup reuses the project figures of portfolio_rollup verbatim and rolls them one layer up, so the dashboard,
  * the project rollup and the portfolio rollup can never disagree. The grid (#3096) reads GET /project-portfolios/rollup.
  */
