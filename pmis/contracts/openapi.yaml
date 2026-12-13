@@ -5640,27 +5640,6 @@ paths:
               required: [Operations]
               properties:
                 schemas:
-    SeparationOfDuties:
-      type: object
-      description: 'Creator/submitter cannot review or approve their own record. Scope keys are register keys plus workflow_tasks and site_creation; an empty registers list means every scope. Finance/closure registers, workflow tasks and site-creation drafts are on by default.'
-      required: [enabled, registers, apply_to_admins, break_glass_allowed]
-      properties:
-        enabled: {type: boolean}
-        registers: {type: array, maxItems: 200, items: {type: string, maxLength: 60}}
-        apply_to_admins: {type: boolean}
-        break_glass_allowed: {type: boolean, description: 'Break-glass self-approval needs a reason and step-up and is noted in history.'}
-    ApprovalEngineState:
-      type: object
-      required: [enabled, separation_of_duties, areas, stages, version, can_edit]
-      properties:
-        enabled: {type: boolean}
-        separation_of_duties: {$ref: '#/components/schemas/SeparationOfDuties'}
-        areas: {type: array, items: {type: object, additionalProperties: true}}
-        stages: {type: array, items: {type: object, additionalProperties: true}}
-        updated_at: {type: [string, 'null'], format: date-time}
-        updated_by: {type: [object, 'null'], additionalProperties: true}
-        version: {type: integer}
-        can_edit: {type: boolean}
                   type: array
                   items: { type: string }
                   examples: [['urn:ietf:params:scim:api:messages:2.0:PatchOp']]
@@ -31911,6 +31890,27 @@ components:
           schema: { $ref: '#/components/schemas/TransitionResult' }
 
   schemas:
+    SeparationOfDuties:
+      type: object
+      description: 'Creator/submitter cannot review or approve their own record. Scope keys are register keys plus workflow_tasks and site_creation; an empty registers list means every scope. Off by default; an admin enables it in Settings.'
+      required: [enabled, registers, apply_to_admins, break_glass_allowed]
+      properties:
+        enabled: {type: boolean}
+        registers: {type: array, maxItems: 200, items: {type: string, maxLength: 60}}
+        apply_to_admins: {type: boolean}
+        break_glass_allowed: {type: boolean, description: 'Break-glass self-approval needs a reason and step-up and is noted in history.'}
+    ApprovalEngineState:
+      type: object
+      required: [enabled, separation_of_duties, areas, stages, version, can_edit]
+      properties:
+        enabled: {type: boolean}
+        separation_of_duties: {$ref: '#/components/schemas/SeparationOfDuties'}
+        areas: {type: array, items: {type: object, additionalProperties: true}}
+        stages: {type: array, items: {type: object, additionalProperties: true}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [object, 'null'], additionalProperties: true}
+        version: {type: integer}
+        can_edit: {type: boolean}
     EntityKind:
       type: object
       required: [kind, name_en, name_ar, module_key, has_related, is_active, sort_order, version, href_template]
