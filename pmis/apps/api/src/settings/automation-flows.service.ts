@@ -9,6 +9,18 @@ import { DbService, type Tx } from '../db/db.service';
 import { MODULES } from '../permissions/catalogue';
 import { customModuleDefs } from '../permissions/custom-modules';
 import { FilterCatalogService } from '../views/filter-catalog.service';
+import {
+  analyzeWorkflowRuns,
+  type WorkflowObservabilityReport,
+  type WorkflowObservabilitySettings,
+  type WorkflowRunRecord,
+} from './workflow-observability';
+import {
+  knowledgeGovernanceQueue,
+  type KnowledgeGovernanceItem,
+  type KnowledgeGovernanceSettings,
+  type KnowledgeItemFacts,
+} from './knowledge-governance';
 
 /**
  * I-1 automation builder, stage 1 (migration 4297, contract 0.15.4297, spec I-1 #3070): one rule = trigger + conditions + actions. The database owns
@@ -282,5 +294,23 @@ export class AutomationFlowsService {
       }
     }
     return total;
+  }
+
+  /** Workflow observability (off by default, read-only): stuck runs, SLA risk, bottleneck and
+   *  failure-rate findings over run records; execution stays with the workflow/orchestration engines. */
+  workflowObservability(
+    settings: Partial<WorkflowObservabilitySettings> | null | undefined,
+    runs: WorkflowRunRecord[],
+  ): WorkflowObservabilityReport {
+    return analyzeWorkflowRuns(settings, runs);
+  }
+
+  /** Knowledge governance queue (off by default, read-only): one prioritized queue over wiki and
+   *  lessons; ownership, verification and history stay with their owners. */
+  knowledgeGovernance(
+    settings: Partial<KnowledgeGovernanceSettings> | null | undefined,
+    items: KnowledgeItemFacts[],
+  ): KnowledgeGovernanceItem[] {
+    return knowledgeGovernanceQueue(settings, items);
   }
 }
