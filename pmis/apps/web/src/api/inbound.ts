@@ -16,7 +16,23 @@ export interface InboundSource {
   daily_cap: number;
   rate_per_min: number;
   ip_allowlist: string[];
+  pull_url: string | null;
+  pull_interval_min: number;
+  pull_last_at: string | null;
+  pull_token: boolean;
+  retry_policy_enabled?: boolean;
+  retry_max_attempts?: number;
+  retry_backoff_base_seconds?: number;
+  retry_backoff_multiplier?: number;
+  retry_backoff_max_seconds?: number;
+  retry_jitter_percent?: number;
+  retry_dead_letter_enabled?: boolean;
+  retry_alert_enabled?: boolean;
+  retry_alert_on?: "dead" | "retry" | "both";
   archived: boolean;
+  mode: "create_draft" | "propose_change";
+  match_field: string | null;
+  pending_proposals: number;
   rev: number;
   keys: InboundKey[];
   today: { accepted: number; dry_run: number; rejected: number; retry: number };
@@ -93,3 +109,87 @@ export function useRetryInboundRequest() {
 }
 export const previewInbound = (id: string, body: Record<string, unknown>) =>
   api.post<{ mapped: Record<string, unknown>; errors: string[]; register_key: string }>(`${BASE}/sources/${id}/preview`, { body: { body } });
+
+export interface InboundPullInput { pull_url: string | null; pull_interval_min: number; pull_token: string | null; clear_token: boolean; reason: string }
+export function useSaveInboundPull() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { id: string; body: InboundPullInput }>({
+    mutationFn: ({ id, body }) => api.put(`${BASE}/sources/${id}/pull`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export interface InboundRetryPolicyInput {
+  retry_policy_enabled: boolean;
+  retry_max_attempts: number;
+  retry_backoff_base_seconds: number;
+  retry_backoff_multiplier: number;
+  retry_backoff_max_seconds: number;
+  retry_jitter_percent: number;
+  retry_dead_letter_enabled: boolean;
+  retry_alert_enabled: boolean;
+  retry_alert_on: "dead" | "retry" | "both";
+  reason: string;
+}
+export function useSaveInboundRetryPolicy() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { id: string; body: InboundRetryPolicyInput }>({
+    mutationFn: ({ id, body }) => api.put(`${BASE}/sources/${id}/retry-policy`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+
+export interface InboundProposal {
+  id: string;
+  record_id: string;
+  patch: Record<string, unknown>;
+  current_data: Record<string, unknown> | null;
+  status: "pending" | "applied" | "declined" | "stale";
+  created_at: string;
+  decided_at: string | null;
+  decision_reason: string | null;
+  result_record_id: string | null;
+}
+export const useInboundProposals = (id: string | null) =>
+  useQuery({ queryKey: ["inboundProposals", id], enabled: !!id, queryFn: () => api.get<{ items: InboundProposal[] }>(`${BASE}/sources/${id}/proposals`) });
+export function useSetInboundMode() {
+  const qc = useQueryClient();
+  return useMutation<InboundOverview, ApiError, { id: string; mode: "create_draft" | "propose_change"; match_field: string | null; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`${BASE}/sources/${id}/mode`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
+  });
+}
+export function useDecideInboundProposal() {
+  const qc = useQueryClient();
+  return useMutation<{ status: string; record_id?: string }, ApiError, { id: string; apply: boolean; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`${BASE}/proposals/${id}/decide`, { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["inboundProposals"] }); void qc.invalidateQueries({ queryKey: KEY }); },
+  });
+}
+
+export interface InboundFile {
+  id: string;
+  request_id: string;
+  record_id: string;
+  register_key: string;
+  name: string;
+  size_bytes: number;
+  status: "held" | "attached" | "discarded" | "purged";
+  created_at: string;
+  decision_reason: string | null;
+}
+export const useInboundFiles = (id: string | null) =>
+  useQuery({ queryKey: ["inboundFiles", id], enabled: !!id, queryFn: () => api.get<{ items: InboundFile[] }>(`${BASE}/sources/${id}/files`) });
+export function useAttachInboundFile() {
+  const qc = useQueryClient();
+  return useMutation<{ status: string }, ApiError, { id: string; slot_id: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`${BASE}/files/${id}/attach`, { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ["inboundFiles"] }); void qc.invalidateQueries({ queryKey: ["record-slots"] }); },
+  });
+}
+export function useDiscardInboundFile() {
+  const qc = useQueryClient();
+  return useMutation<{ status: string }, ApiError, { id: string; reason: string }>({
+    mutationFn: ({ id, ...body }) => api.post(`${BASE}/files/${id}/discard`, { body }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ["inboundFiles"] }),
+  });
+}

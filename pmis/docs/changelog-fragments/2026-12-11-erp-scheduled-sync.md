@@ -7,4 +7,4 @@
 
 ### ملاحظات
 - لم يُبْنَ هنا صفحة إعدادات التكاملات الخارجية (`ExternalIntegrations.tsx`) — فهي في المراجعات #3882-#3886 — ولا الواجهة الخلفية لـ ERP في #3781 و#3854.
-- لم يُحدَّث `contracts/openapi.yaml` في هذه المراجعة: الملف 2.8 ميغابايت ولا يمكن جلبه أو تعديله عبر واجهة GitHub البرمجية وحدها؛ ونقطة النهاية الجديدة `POST /settings/integrations/external/:kind/sync/run` موثقة هنا وفي نص المراجعة وتحتاج إلى إدخال في العقد كمتابعة.
+- نقطة النهاية الجديدة `POST /settings/integrations/external/:kind/sync/run` موثقة في `contracts/openapi.yaml` (0.15.9626).
