@@ -5,7 +5,7 @@
 set -euo pipefail
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
 [[ $EUID -eq 0 ]] || { echo "Run as root: sudo bash $0" >&2; exit 1; }
-[[ -r /etc/sham/install.conf || -r /etc/gsdn-pmis/install.conf ]] || { echo "No previous installation found. Run: sudo bash pmis/tools/install/install-ubuntu.sh" >&2; exit 1; }
+[[ -r /etc/sham/install.conf || -r ]] || { echo "No previous installation found. Run: sudo bash pmis/tools/install/install-ubuntu.sh" >&2; exit 1; }
 cd "$REPO"
 BRANCH=$(git rev-parse --abbrev-ref HEAD)
 
@@ -28,7 +28,7 @@ if [[ -n "${SHAM_UPDATE_PACKAGE:-}" ]]; then
   [[ -f "$VERIFIER" ]] || { echo "Signed update package given but verifier not found: $VERIFIER. Refusing to update." >&2; exit 1; }
   INSTALLED_VERSION="${SHAM_INSTALLED_VERSION:-}"
   if [[ -z "$INSTALLED_VERSION" ]]; then
-    for conf in /etc/sham/install.conf /etc/gsdn-pmis/install.conf; do
+    for conf in /etc/sham/install.conf; do
       [[ -r "$conf" ]] || continue
       INSTALLED_VERSION=$(sed -n 's/^\(SHAM_\|INSTALLED_\)\?VERSION=//p' "$conf" | tail -1 | tr -d '"'"'"' \r')
       [[ -n "$INSTALLED_VERSION" ]] && break
