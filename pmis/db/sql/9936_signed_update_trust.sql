@@ -261,7 +261,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.sales_update_trust_settings_state(), public.admin_set_sales_update_trust_settings(jsonb,text,integer), public.sales_update_trust_notify_reject(text,text) TO pmis_app;
     GRANT EXECUTE ON FUNCTION public.installer_record_run(text,text,text,text,text,text) TO pmis_app;
-    REVOKE ALL ON public.offline_packages FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.offline_packages FROM sham_app, pmis_app; END IF;
   END IF;
 END $$;
 
@@ -279,9 +279,9 @@ END $$;
 CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.notif_catalogue_base_9936() || jsonb_build_array(
-    jsonb_build_object('code', 'sales_update_rejected', 'category', 'system', 'label_en', 'Signed update rejected',
+    jsonb_build_object('ord', 77, 'code', 'sales_update_rejected', 'category', 'system', 'label_en', 'Signed update rejected',
       'label_ar', 'رُفض تحديث موقّع', 'kind', 'sales_update_rejected', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
       'default_channels', jsonb_build_object('in_app', true, 'email', false)))
 $$;
 DO $$

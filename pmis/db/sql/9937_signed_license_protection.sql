@@ -470,7 +470,7 @@ BEGIN
       public.license_module_gate(text), public.license_gate_check(text,text),
       public.license_import_signed(jsonb,text,text,text),
       public.sales_protection_expiry_notify(), public.protection_status_json() TO pmis_app;
-    REVOKE ALL ON public.protection_events FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.protection_events FROM sham_app, pmis_app; END IF;
   END IF;
 END $$;
 
@@ -499,17 +499,17 @@ END $$;
 CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.notif_catalogue_base_9937() || jsonb_build_array(
-    jsonb_build_object('code', 'sales_license_rejected', 'category', 'system', 'label_en', 'Signed license rejected',
+    jsonb_build_object('ord', 78, 'code', 'sales_license_rejected', 'category', 'system', 'label_en', 'Signed license rejected',
       'label_ar', 'رُفض ترخيص موقّع', 'kind', 'sales_license_rejected', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
       'default_channels', jsonb_build_object('in_app', true, 'email', false)),
-    jsonb_build_object('code', 'sales_license_imported', 'category', 'system', 'label_en', 'Signed license imported',
+    jsonb_build_object('ord', 79, 'code', 'sales_license_imported', 'category', 'system', 'label_en', 'Signed license imported',
       'label_ar', 'استُورد ترخيص موقّع', 'kind', 'sales_license_imported', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
       'default_channels', jsonb_build_object('in_app', true, 'email', false)),
-    jsonb_build_object('code', 'sales_protection_gate_refused', 'category', 'system', 'label_en', 'License gate refused new use',
+    jsonb_build_object('ord', 80, 'code', 'sales_protection_gate_refused', 'category', 'system', 'label_en', 'License gate refused new use',
       'label_ar', 'رفضت بوابة الترخيص استخدامًا جديدًا', 'kind', 'sales_protection_gate_refused', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
       'default_channels', jsonb_build_object('in_app', true, 'email', false)))
 $$;
 DO $$

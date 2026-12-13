@@ -371,7 +371,7 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION public.sales_entitlements_settings_state(), public.admin_set_sales_entitlements_settings(jsonb,text,integer), public.license_entitlements_json(), public.license_module_allowed(text), public.license_module_gate(text), public.sales_entitlements_save(text,jsonb,text), public.sales_entitlements_expiry_notify() TO pmis_app;
     REVOKE ALL ON FUNCTION public.sales_entitlements_notify(text,jsonb) FROM pmis_app;
-    REVOKE ALL ON public.vendor_support_contracts, public.diagnostics_packages, public.offline_packages FROM pmis_app;
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN REVOKE ALL ON public.vendor_support_contracts, public.diagnostics_packages, public.offline_packages FROM sham_app, pmis_app; END IF;
   END IF;
 END $$;
 
@@ -421,21 +421,21 @@ END $$;
 CREATE OR REPLACE FUNCTION public.notif_catalogue() RETURNS jsonb
 LANGUAGE sql IMMUTABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT public.notif_catalogue_base_9935() || jsonb_build_array(
-    jsonb_build_object('code', 'sales_license_expiry', 'category', 'system', 'label_en', 'License expiry approaching',
+    jsonb_build_object('ord', 73, 'code', 'sales_license_expiry', 'category', 'system', 'label_en', 'License expiry approaching',
       'label_ar', 'اقتراب انتهاء الترخيص', 'kind', 'sales_license_expiry', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
       'default_channels', jsonb_build_object('in_app', true, 'email', false)),
-    jsonb_build_object('code', 'sales_support_contract_expiry', 'category', 'system', 'label_en', 'Support contract expiry approaching',
+    jsonb_build_object('ord', 74, 'code', 'sales_support_contract_expiry', 'category', 'system', 'label_en', 'Support contract expiry approaching',
       'label_ar', 'اقتراب انتهاء عقد الدعم', 'kind', 'sales_support_contract_expiry', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
       'default_channels', jsonb_build_object('in_app', true, 'email', false)),
-    jsonb_build_object('code', 'sales_support_contract_saved', 'category', 'system', 'label_en', 'Vendor support contract saved',
+    jsonb_build_object('ord', 75, 'code', 'sales_support_contract_saved', 'category', 'system', 'label_en', 'Vendor support contract saved',
       'label_ar', 'حُفظ عقد دعم المورّد', 'kind', 'sales_support_contract', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
       'default_channels', jsonb_build_object('in_app', true, 'email', false)),
-    jsonb_build_object('code', 'sales_offline_package_recorded', 'category', 'system', 'label_en', 'Offline package recorded',
+    jsonb_build_object('ord', 76, 'code', 'sales_offline_package_recorded', 'category', 'system', 'label_en', 'Offline package recorded',
       'label_ar', 'سُجّلت حزمة دون اتصال', 'kind', 'sales_offline_package', 'default_recipients', '["system_admins"]'::jsonb,
-      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'mandatory', false, 'immediate', false,
+      'eligible_roles', '"all"'::jsonb, 'system_admins_only', true, 'admins_only', true, 'recipients', '["system_admins"]'::jsonb, 'email', false, 'mandatory', false, 'immediate', false,
       'default_channels', jsonb_build_object('in_app', true, 'email', false)))
 $$;
 DO $$

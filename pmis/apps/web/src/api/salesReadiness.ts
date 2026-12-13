@@ -144,14 +144,14 @@ export function useSetSalesCaseStatus(caseId: string) {
 }
 
 /** License entitlements, vendor support and offline packages (migration 9935, settings sales.entitlements, off by default). */
-export interface SalesEntitlementsSettings {
+interface SalesEntitlementsSettings {
   enabled: boolean; enforce_seats: boolean; enforce_modules: boolean; grace_days: number;
   offline_activation: boolean; diagnostics_include: string[]; vendor_name: string;
   vendor_support_email: string; vendor_support_phone: string; support_contract_ref: string;
   support_contract_expires_at: string | null; package_signing_key_fingerprint: string;
   notify_license_expiry: boolean; notify_support_contract_expiry: boolean; notify_package: boolean;
 }
-export interface SalesEntitlementsState {
+interface SalesEntitlementsState {
   settings: SalesEntitlementsSettings; edition: string | null; seat_limit: number | null;
   seats_used: number; seats_remaining: number | null; seat_limit_exceeded: boolean;
   modules: string[]; activation_mode: string; expires_at: string | null; grace_days: number;
@@ -177,7 +177,7 @@ export function useSaveSalesEntitlements(kind: string) {
 
 /** Signed-update trust (migration 9936, settings sales.update_trust): signed updates required and
  * downgrades refused by default; only the trusted key fingerprint is entered or shown. */
-export interface SalesUpdateTrustSettings {
+interface SalesUpdateTrustSettings {
   require_signed_updates: boolean; trusted_key_fingerprint: string;
   allow_downgrade: boolean; notify_on_reject: boolean; key_rotation_note: string;
 }
@@ -193,14 +193,14 @@ export function useSaveSalesUpdateTrustSettings() {
 /** Signed-license protection + protection screen (migration 9937, settings sales.protection):
  * vendor-signed license gates (seats/modules/expiry plus grace, new use only, no kill-key),
  * version, update-key fingerprint, integrity status and the rejection/tamper log. */
-export interface SalesProtectionSettings {
+interface SalesProtectionSettings {
   enabled: boolean; require_signed_license: boolean; enforce_seats: boolean;
   enforce_modules: boolean; enforce_expiry: boolean; warn_days: number;
   notify_on_reject: boolean; notify_on_gate: boolean; notify_on_import: boolean;
   notify_license_expiry: boolean; integrity_status: string; integrity_detail: string;
   integrity_checked_at: string | null;
 }
-export interface SalesProtectionStatus {
+interface SalesProtectionStatus {
   settings: SalesProtectionSettings;
   installed_version: string | null; installed_at: string | null;
   update_trust: SalesUpdateTrustSettings;

@@ -415,4 +415,28 @@ describe("sales readiness (PMO bundle J-5)", () => {
       integrity_detail: "", integrity_checked_at: null,
     }).success).toBe(false);
   });
+
+  it("the signed update is bound to its commit and the module gate is wired (8306)", () => {
+    const update = readFileSync(join(root, "tools", "install", "update.sh"), "utf8");
+    const verify = readFileSync(join(root, "tools", "install", "verify-update-package.sh"), "utf8");
+    const sign = readFileSync(join(root, "tools", "vendor", "sign-update-package.sh"), "utf8");
+    const guard = src("license-module.guard.ts");
+    // Signing requires the full commit, verification requires it in the
+    // signed manifest, and update.sh fast-forwards to exactly that commit.
+    expect(sign).toContain("--commit");
+    expect(verify).toContain("commit is not a full 40-hex git commit");
+    expect(update).toContain('git merge --ff-only "$PACKAGE_COMMIT"');
+    expect(update).toContain('git merge-base --is-ancestor "$PACKAGE_COMMIT" "origin/$BRANCH"');
+    expect(update).not.toContain("reset --hard");
+    // The global guard asks the non-raising gate check (9937) and answers
+    // 403 itself; undecorated routes pass untouched.
+    expect(guard).toContain("license_gate_check('module'");
+    expect(guard).toContain("license_module_not_licensed");
+    expect(appModule).toContain("APP_GUARD, useClass: LicenseModuleGuard");
+    // The placeholder public key stays a placeholder: no real key material.
+    const pub = readFileSync(join(root, "tools", "install", "trusted-update-key.pub"), "utf8");
+    expect(pub).toContain("REPLACE_WITH_VENDOR_ED25519_PUBLIC_KEY_PEM");
+    expect(pub).not.toContain("BEGIN PUBLIC KEY");
+    expect(pub).not.toContain("PRIVATE KEY");
+  });
 });

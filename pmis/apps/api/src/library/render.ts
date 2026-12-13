@@ -98,9 +98,11 @@ function makeBlockScanner(src: string, withElse: boolean): (from: number) => { i
   };
 }
 
+export const MAX_BLOCK_DEPTH = 32;
+
 export function renderForm(tpl: string, data: Ctx): RenderResult {
   const missing = new Set<string>();
-  const block = (src: string, ctx: unknown): string => {
+  const block = (src: string, ctx: unknown, depth: number): string => {
     let out = '';
     let i = 0;
     const nextTag = makeTagScanner(src);
@@ -115,14 +117,14 @@ export function renderForm(tpl: string, data: Ctx): RenderResult {
         out += RAW_OK.has(p) ? String(v ?? '') : esc(v ?? '');
       } else if (m.g2 !== undefined) {
         // the matching close, honouring nesting
-        let depth = 1;
+        let nest = 1;
         let j = src.length;
         let end = src.length;
         const nextBlock = makeBlockScanner(src, false);
         let e = nextBlock(i);
         while (e) {
-          depth += e.tag[0] === '#' ? 1 : -1;
-          if (!depth) {
+          nest += e.tag[0] === '#' ? 1 : -1;
+          if (!nest) {
             j = e.index;
             end = e.end;
             break;
@@ -148,11 +150,12 @@ export function renderForm(tpl: string, data: Ctx): RenderResult {
           x = nextInner(x.end);
         }
         const v = getPath(ctx, (m.g3 as string).trim());
-        if (m.g2 === 'if') out += block(truthy(v) ? a : b, ctx);
+        if (depth >= MAX_BLOCK_DEPTH) missing.add(`(nesting deeper than ${MAX_BLOCK_DEPTH})`);
+        else if (m.g2 === 'if') out += block(truthy(v) ? a : b, ctx, depth + 1);
         else
           out += Array.isArray(v) && v.length
-            ? v.map((it) => block(a, it !== null && typeof it === 'object' ? { ...(ctx as Ctx), ...(it as Ctx) } : it)).join('')
-            : block(b, ctx);
+            ? v.map((it) => block(a, it !== null && typeof it === 'object' ? { ...(ctx as Ctx), ...(it as Ctx) } : it, depth + 1)).join('')
+            : block(b, ctx, depth + 1);
       } else {
         const p = (m.g4 as string).trim();
         if (p === 'else' || p.startsWith('/')) continue; // a stray close tag is dropped
@@ -163,7 +166,7 @@ export function renderForm(tpl: string, data: Ctx): RenderResult {
     }
     return out + src.slice(i);
   };
-  return { html: block(tpl, data), missing: [...missing].sort() };
+  return { html: block(tpl, data, 0), missing: [...missing].sort() };
 }
 
 /** The data of a form plus its bindings (`fields.<name>` = the value at the bound path) and the CSS-safe copies the CW templates use in their page margins. */

@@ -791,6 +791,17 @@ export class DocumentsService {
     return { formats: pr && Array.isArray(pr.formats) && pr.formats.length > 0 ? pr.formats.map((x) => x.toUpperCase()) : null, maxMb: pr && typeof pr.max_size_mb === 'number' ? pr.max_size_mb : null };
   }
 
+  /**
+   * Item 20 (1902): the one SQL test for "may this caller get a restricted file in bulk or as a preview". A restricted file is for the
+   * System Admin, its uploader or a holder of document_types view in its region (all regions when the right is not region-limited); a task
+   * holder opens it one by one through download(), where the database gate (doc_restricted_gate) decides. Aliases: f = document_files,
+   * s = document_slots, dt = document_types. Used by the zip export and by the media gallery, its thumbnails and its zip export.
+   */
+  async classificationOkSql(): Promise<Prisma.Sql> {
+    const dview = await this.access.regions('document_types', 'view');
+    return Prisma.sql`(dt.classification <> 'restricted' OR coalesce(app_actor_is_system_admin(), false) OR f.uploaded_by = app_actor() OR ${dview === null}::boolean OR s.region_id = ANY(${dview ?? []}::int[]))`;
+  }
+
   // ----------------------------------------------------------------------------------------------------------------- register scope
   /**
    * Files in register-record slots (Q131) are visible only to callers who also hold the register's own module (view) in the slot's
