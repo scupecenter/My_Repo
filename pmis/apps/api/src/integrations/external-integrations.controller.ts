@@ -162,6 +162,7 @@ export class TeamsSettingsController {
   constructor(private readonly svc: ExternalIntegrationsService) {}
 
   @Post('notify')
+  @HttpCode(200)
   notify(@Body() body: unknown) {
     return this.svc.teamsNotify(body);
   }
