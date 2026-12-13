@@ -5,8 +5,13 @@ import { Calendar } from './Calendar';
 import { DocumentLibrary } from './DocumentLibrary';
 import { FormTemplates } from './FormTemplates';
 import { WebPushSettings } from './WebPushSettings';
+import { AiSettings } from './AiSettings';
 import { WikiPagesSettings } from './WikiPagesSettings';
 import { ArchiveSettings } from './ArchiveSettings';
+import { EntityKindsSettings } from './EntityKindsSettings';
+import { LinkTypesSettings } from './LinkTypesSettings';
+import { FileSourcesSettings } from './FileSourcesSettings';
+import { LegalHoldsSettings } from './LegalHoldsSettings';
 import { DocumentSearchIndex } from './DocumentSearchIndex';
 import { Notifications } from './Notifications';
 import { CommentThreadsSettings } from './CommentThreadsSettings';
@@ -38,10 +43,14 @@ import { CompanyDocumentTypes } from './CompanyDocumentTypes';
 import { PartyTypeMap } from './PartyTypeMap';
 import { CompanyOnboardingItems } from './CompanyOnboardingItems';
 import { ContractorPerfThresholds } from './ContractorPerfThresholds';
+import { RagThresholds } from './RagThresholds';
 import { CompanyScoreSettings } from './CompanyScoreSettings';
 import { RecycleBinScreen } from './RecycleBin';
+import { LinkHealthPanel } from './LinkHealthPanel';
+import { FinalCheckPanel } from './FinalCheckPanel';
 import { ExportSchedulesScreen } from './ExportSchedules';
 import { MatrixCoverageScreen } from './MatrixCoverage';
+import { ApprovalLimits } from './ApprovalLimits';
 import { MatrixSimulateScreen } from './MatrixSimulate';
 import { ApprovalLevelsScreen } from './ApprovalLevels';
 import { AdvancedOpsScreen } from './AdvancedOps';
@@ -64,6 +73,7 @@ import { Imports, TemplateNoticeCard } from './Imports';
 import { DuplicateRowsCard } from './DuplicateRows';
 import { HeaderAliases } from './HeaderAliases';
 import { SiteMerge } from './SiteMerge';
+import { ContractorMerge } from './ContractorMerge';
 import { KanbanWip } from './KanbanWip';
 import { NumberSequences } from './NumberSequences';
 import { Studio } from './studio/Studio';
@@ -109,7 +119,9 @@ import { PhotoProofSettingsCard } from './PhotoProofSettings';
 import { PhotoRulesSettingsCard } from './PhotoRulesSettings';
 import { DataQualityScreen } from './DataQuality';
 import { DataHubSettings } from './DataHubSettings';
+import { ConnectMobileSettings } from './ConnectMobileSettings';
 import { FieldPwaSettings } from './FieldPwaSettings';
+import { AttendanceSettings } from './AttendanceSettings';
 import { TimeTrackingSettings } from './TimeTrackingSettings';
 import { FieldFormsSettings } from './FieldFormsSettings';
 import { MapSettings } from './MapSettings';
@@ -129,10 +141,12 @@ import { AcceptanceSettings } from './AcceptanceSettings';
 import { DashboardScreenSettings } from './DashboardScreenSettings';
 import { RowQuickSettings } from './RowQuickSettings';
 import { OpenRecordSettings } from './OpenRecordSettings';
-import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { BiFeed } from './BiFeed';
+import { MaskedFields } from './MaskedFields';
+import { ChangePreviewSwitch } from '@/components/ChangePreview';
 import { SettingsSearch, WhereUsed } from './SettingsSearch';
 import { SettingsBundle } from './SettingsBundle';
+import { ReportLibrarySettings } from './ReportLibrarySettings';
 
 export interface SettingsSection { key: string; adminOnly?: boolean }
 /** `advanced`: a rarely used tab; Basic mode (the personal settings_mode) hides it behind "Show advanced". The URL and the rights are unchanged, and the search still finds it. */
@@ -142,12 +156,12 @@ export interface SettingsTab { key: string; sections: SettingsSection[]; advance
 export const SETTINGS_TABS: readonly SettingsTab[] = [
   // Settings merge (owner approved 2026-11-25): Calendar + SLA rules + Weights all feed the SLA clock
   { key: 'sla', sections: [{ key: 'rules' }, { key: 'calendar' }, { key: 'weights' }, { key: 'scope-flags' }] },
-  { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }] },
+  { key: 'workflow', sections: [{ key: 'editor' }, { key: 'columns' }, { key: 'sequence' }, { key: 'freeze' }, { key: 'idle' }, { key: 'board' }, { key: 'coverage', adminOnly: true }, { key: 'simulate', adminOnly: true }, { key: 'levels', adminOnly: true }, { key: 'advanced-ops', adminOnly: true }, { key: 'approval-limits', adminOnly: true }] },
   // Lists (the dropdown catalogues, old ddl tab) now sit next to the register columns that use them
-  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'acceptance' }, { key: 'recycle', adminOnly: true }] },
+  { key: 'registers', sections: [{ key: 'columns' }, { key: 'custom' }, { key: 'intake' }, { key: 'lists' }, { key: 'warehouse-lots' }, { key: 'contractors' }, { key: 'gecol' }, { key: 'derive' }, { key: 'ready' }, { key: 'team-scope' }, { key: 'issue-map' }, { key: 'link-health', adminOnly: true }, { key: 'final-check', adminOnly: true }, { key: 'acceptance' }, { key: 'entity-kinds', adminOnly: true }, { key: 'link-types', adminOnly: true }, { key: 'file-sources', adminOnly: true }, { key: 'recycle', adminOnly: true }] },
   // W5: the Document Library section is now named Document types (the old documents/library route redirects); Form templates and Archive are new
-  { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'search', adminOnly: true }] },
-  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'pmo-baseline', adminOnly: true }] },
+  { key: 'documents', sections: [{ key: 'types' }, { key: 'forms' }, { key: 'archive' }, { key: 'media' }, { key: 'pages' }, { key: 'numbering' }, { key: 'legal-holds' }, { key: 'search', adminOnly: true }] },
+  { key: 'data', advanced: true, sections: [{ key: 'start', adminOnly: true }, { key: 'imports' }, { key: 'mapping' }, { key: 'historical' }, { key: 'counts', adminOnly: true }, { key: 'export' }, { key: 'bundle', adminOnly: true }, { key: 'bi', adminOnly: true }, { key: 'masking', adminOnly: true }, { key: 'structure', adminOnly: true }, { key: 'quality' }, { key: 'reset', adminOnly: true }, { key: 'health', adminOnly: true }, { key: 'changes', adminOnly: true }, { key: 'training', adminOnly: true }, { key: 'file-limits', adminOnly: true }, { key: 'scoped', adminOnly: true }, { key: 'schedules', adminOnly: true }, { key: 'values', adminOnly: true }, { key: 'report-library', adminOnly: true }, { key: 'pmo-baseline', adminOnly: true }] },
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
@@ -156,8 +170,12 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // N-050: the whole tab is hidden from view-only roles (useSecurityVisible); 'pages' is where a System Admin allows a role
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'emailin', adminOnly: true }, { key: 'signinblock', adminOnly: true }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
-  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }] },
+  // Connect Mobile (9732): the one settings screen of the Connect Mobile module (full contract). The other Connect sections (messaging, channels, meetings, calls) join with their modules.
+  { key: 'connect', sections: [{ key: 'mobile' }] },
+  { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
+    // AI foundation (1661): one tab, one page; the page itself blocks anyone without the `ai` edit right (aiset.blocked).
+  { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
   { key: 'access', sections: [] },
   { key: 'identity', advanced: true, sections: [] },
 ];
@@ -332,7 +350,12 @@ export function SettingsRoutes() {
       <Route element={<Layout />}>
         <Route index element={<Navigate to="sla" replace />} />
         <Route path="all" element={<SettingsIndex />} />
+        <Route path="ai" element={<TabFrame tab="ai" />}>
+          <Route index element={<Navigate to="config" replace />} />
+          <Route path="config" element={<AiSettings />} />
+        </Route>
         <Route path="access" element={<AccessHub />} />
+        <Route path="connect/mobile" element={<ConnectMobileSettings />} />
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
@@ -348,11 +371,13 @@ export function SettingsRoutes() {
           <Route path="interface" element={<><InterfaceSettings /><RowQuickSettings /></>} />
           <Route path="data-hub" element={<DataHubSettings />} />
           <Route path="field-mode" element={<FieldPwaSettings />} />
+          <Route path="attendance" element={<AttendanceSettings />} />
           <Route path="time-tracking" element={<TimeTrackingSettings />} />
           <Route path="field-forms" element={<FieldFormsSettings />} />
           <Route path="map" element={<MapSettings />} />
           <Route path="weather" element={<WeatherSettings />} />
           <Route path="marketplace-approvals" element={<MarketplaceApprovals />} />
+          <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
         </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
@@ -387,6 +412,7 @@ export function SettingsRoutes() {
           <Route path="coverage" element={<MatrixCoverageScreen />} />
           <Route path="simulate" element={<MatrixSimulateScreen />} />
           <Route path="levels" element={<ApprovalLevelsScreen />} />
+          <Route path="approval-limits" element={<ApprovalLimits />} />
           <Route path="advanced-ops" element={<AdvancedOpsScreen />} />
         </Route>
         <Route path="sla" element={<TabFrame tab="sla" />}>
@@ -403,6 +429,8 @@ export function SettingsRoutes() {
           <Route path="intake" element={<IntakeForms />} />
           <Route path="lists" element={<Lists />} />
           <Route path="warehouse-lots" element={<WarehouseLots />} />
+          <Route path="link-health" element={<LinkHealthPanel />} />
+          <Route path="final-check" element={<FinalCheckPanel />} />
           <Route path="recycle" element={<RecycleBinScreen />} />
           <Route path="contractors" element={<><ContractorRules /><PartyTypeMap /><CompanyDocumentTypes /><CompanyOnboardingItems /><ContractorPerfThresholds /><CompanyScoreSettings /><WarrantyDefaultMonths /></>} />
           <Route path="gecol" element={<GecolOrderWarnings />} />
@@ -411,6 +439,9 @@ export function SettingsRoutes() {
           <Route path="team-scope" element={<TeamScopeMatch />} />
           <Route path="acceptance" element={<AcceptanceSettings />} />
           <Route path="issue-map" element={<IssueTaskMap />} />
+          <Route path="entity-kinds" element={<EntityKindsSettings />} />
+          <Route path="link-types" element={<LinkTypesSettings />} />
+          <Route path="file-sources" element={<FileSourcesSettings />} />
           <Route path="meeting-carry" element={<MeetingCarrySettings />} />
         </Route>
         <Route path="documents" element={<TabFrame tab="documents" />}>
@@ -422,17 +453,19 @@ export function SettingsRoutes() {
           <Route path="media" element={<><MediaSettingsScreen /><MediaGeoSettingsCard /><PhotoProofSettingsCard /><PhotoRulesSettingsCard /></>} />
           <Route path="pages" element={<WikiPagesSettings />} />
           <Route path="numbering" element={<NumberSequences />} />
+          <Route path="legal-holds" element={<LegalHoldsSettings />} />
           <Route path="search" element={<DocumentSearchIndex />} />
           </Route>
         <Route path="data" element={<TabFrame tab="data" />}>
           <Route index element={<Navigate to="imports" replace />} />
-          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><HeaderAliases /></>} />
+          <Route path="imports" element={<><Imports /><TemplateNoticeCard /><DuplicateRowsCard /><SiteMerge /><ContractorMerge /><HeaderAliases /></>} />
           <Route path="mapping" element={<TemplateMappingPanel />} />
           <Route path="historical" element={<HistoricalWaiver />} />
           <Route path="counts" element={<GecolHlcCounts />} />
           <Route path="export" element={<ExportSchedulesScreen />} />
           <Route path="bi" element={<BiFeed />} />
           <Route path="bundle" element={<SettingsBundle />} />
+          <Route path="masking" element={<MaskedFields />} />
           <Route path="structure" element={<StructureByTemplate />} />
           <Route path="start" element={<StartChecklist />} />
           <Route path="quality" element={<DataQualityScreen />} />
@@ -445,6 +478,7 @@ export function SettingsRoutes() {
           <Route path="values" element={<SystemValues />} />
           <Route path="pmo-baseline" element={<PmoBaselineSettings />} />
           <Route path="changes" element={<ConfigChanges />} />
+                  <Route path="report-library" element={<ReportLibrarySettings />} />
         </Route>
         <Route path="security" element={<TabFrame tab="security" />}>
           <Route index element={<Navigate to="staff" replace />} />

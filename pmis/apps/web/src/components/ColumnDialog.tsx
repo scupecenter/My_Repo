@@ -1,5 +1,8 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useQueries } from '@tanstack/react-query';
+import { api } from '@/api/client';
+import type { RegisterColumnsScreen } from '@/api/types';
 import { useColumnImpact, useCreateColumn, useReorderColumns, useUpdateColumn } from '@/api/registerColumns';
 import { useListCatalogues } from '@/api/lists';
 import { useRegisterLinkCatalogue, useSaveRegisterLinkCatalogue } from '@/api/registerLinks';
@@ -9,7 +12,7 @@ import type { RegisterColumn, RegisterColumnCreate, RegisterColumnPatch, Registe
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import { LoadingSkeleton } from '@/components/States';
-import { parseFormula } from '../lib/columnFormula';
+import { linkKey, parseFormula, type VType } from '../lib/columnFormula';
 
 /** The types the admin picks, in the order of the picker. `child_list` and `multi_site` are kept for the existing columns only. */
 export const COLUMN_TYPES: RegisterColumnType[] = ['text', 'long_text', 'number', 'currency', 'percentage', 'date', 'datetime', 'yes_no', 'list', 'multi_list', 'user', 'multi_user', 'site', 'external_party', 'warehouse_item', 'email', 'phone', 'link', 'document', 'computed', 'auto_number', 'scan'];
@@ -69,8 +72,34 @@ function ColumnForm({ open, onClose, registerKey, column, columns, sections, pla
   const finalCode = edit ? column!.code : (codeTouched ? code : codeFrom(label_en));
   const codeTaken = !edit && columns.some((c) => c.code === finalCode);
   const listOk = !isList || (newList ? !!listName.trim() && valueList.length > 0 : !!catalogue);
-  const numCodes = useMemo(() => columns.filter((c) => sameKind(c, NUMERIC) && c.type !== 'computed').map((c) => c.code), [columns, column]); // eslint-disable-line react-hooks/exhaustive-deps
-  const parsed = useMemo(() => (exprMode ? parseFormula(exprText, numCodes) : null), [exprMode, exprText, numCodes]);
+  const fcols = useMemo(() => columns.filter((c) => c.is_active && c.code !== column?.code), [columns, column]);
+  const fTypes = useMemo(() => {
+    const m: Record<string, VType> = {};
+    for (const c of fcols) {
+      if (NUMERIC.includes(c.type) || c.type === 'computed') m[c.code] = 'number';
+      else if (c.type === 'date') m[c.code] = 'date';
+      else if (c.type === 'text' || c.type === 'long_text' || c.type === 'list') m[c.code] = 'text';
+    }
+    return m;
+  }, [fcols]);
+  // the declared links of this register, with the columns of each linked register: link(link_field, source_field) in a formula reads that field of the linked record
+  const myLinks = useMemo(() => (linkCat.data?.links ?? []).filter((l) => l.from_register === registerKey && l.enabled !== false), [linkCat.data, registerKey]);
+  const targets = useQueries({ queries: myLinks.map((l) => ({ queryKey: ['register-columns', l.to_register], enabled: exprMode && type === 'computed', queryFn: () => api.get<RegisterColumnsScreen>(`/registers/${l.to_register}/fields`) })) });
+  const linkTypes = useMemo(() => {
+    const m: Record<string, VType> = {};
+    myLinks.forEach((l, i) => {
+      for (const c of targets[i]?.data?.fields ?? []) {
+        if (!c.is_active) continue;
+        if (NUMERIC.includes(c.type) || c.type === 'computed') m[linkKey(l.field, c.code)] = 'number';
+        else if (c.type === 'date') m[linkKey(l.field, c.code)] = 'date';
+        else if (c.type === 'text' || c.type === 'long_text' || c.type === 'list') m[linkKey(l.field, c.code)] = 'text';
+      }
+    });
+    return m;
+  }, [myLinks, targets]);
+  const allTypes = useMemo(() => ({ ...fTypes, ...linkTypes }), [fTypes, linkTypes]);
+  const numCodes = useMemo(() => Object.keys(fTypes), [fTypes]);
+  const parsed = useMemo(() => (exprMode ? parseFormula(exprText, numCodes, allTypes) : null), [exprMode, exprText, numCodes, allTypes]);
   const formulaOk = type !== 'computed' || (exprMode ? !!parsed && parsed.ok : (!!fa && !!fb && fa !== fb));
   const anOk = type !== 'auto_number' || (/^[A-Za-z0-9_./-]{0,12}$/.test(an.prefix) && Number.isInteger(an.pad) && an.pad >= 1 && an.pad <= 10 && Number.isInteger(an.start) && an.start >= 1);
   const curOk = type !== 'currency' || /^([A-Z]{3})?$/.test(cur);
