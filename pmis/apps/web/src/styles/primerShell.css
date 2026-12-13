@@ -146,6 +146,10 @@ html[data-ui-density='comfortable'] {
   box-shadow: var(--shadow-lg, 0 18px 22px -6px rgb(0 0 0 / 0.14));
   padding: 0.25rem;
 }
+/* Muted text inside the current item (for example a recent record's code) sits on the selected surface: it takes the item's own
+   ink there, so small muted text keeps its contrast in the dark theme as well. */
+.primer-sidebar [aria-current='page'] .text-mute,
+.primer-drawer [aria-current='page'] .text-mute { color: inherit; }
 .primer-nav-flyout .primer-nav-sub-link { color: var(--mute); }
 .primer-nav-flyout .primer-nav-sub-link:hover { background: var(--hover); color: var(--ink); }
 .primer-nav-flyout .primer-nav-sub-link[aria-current='page'] { background: var(--accentSoft); color: var(--accentText); }

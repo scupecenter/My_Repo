@@ -172,7 +172,7 @@ export function LoginPageSettings() {
         : <div className="flex flex-wrap gap-2"><button className="btn btn-accent" data-testid="lp-save" data-sui-save="" disabled={!dirty || !linksOk} onClick={() => setOpen(true)}>{t('common.save')}</button>
           <button type="button" className="btn gap-1" data-testid="lp-preview-open" onClick={() => setPrev(true)}><Eye size={15} aria-hidden />{t('loginPage.preview')}</button>
           <button type="button" className="btn gap-1" data-testid="lp-reset" onClick={() => setResetOpen(true)}><RotateCcw size={15} aria-hidden />{t('loginPage.reset')}</button></div>}
-      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => res(true), onError: () => res(false) }))} />
+      <UnsavedGuard scope="settings" dirty={dirty} needsReason label={t('ui.guard_settings')} onSave={(reason) => new Promise<boolean>((res) => set.mutate({ version: cur.version, ...clean(v), reason }, { onSuccess: () => { setDraft(null); res(true); }, onError: () => res(false) }))} />
       {prev && <LoginPreviewDialog cur={cur} onClose={() => setPrev(false)} draft={{ ...(clean(v) as unknown as import('@/api/types').LoginPagePublic) }} />}
       {resetOpen && (
         <FormDialog open onClose={() => setResetOpen(false)} testid="lp-reset-dialog" title={t('loginPage.reset')} busy={set.isPending} error={set.isError ? errText(set.error, t) : null}
