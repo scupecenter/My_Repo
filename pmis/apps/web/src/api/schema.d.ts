@@ -22511,6 +22511,16 @@ export interface components {
             bulk_confirm?: number;
         };
         /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
+        UiNotifyBundle: {
+            /** @description Fold repeated notices (default false). */
+            enabled?: boolean;
+            /** @description Fewer notices than this are not folded (default 3). */
+            min_count?: number;
+            /** @description Only notices this close together are folded (default 24). */
+            window_hours?: number;
+            /** @description Opening a folded row reads every notice in it (default true). */
+            mark_all_on_open?: boolean;
+        };
         UiContractorWatch: {
             enabled?: boolean;
             /** @description Flag companies with documents that expire soon. */
@@ -28060,6 +28070,7 @@ export interface components {
             charts: components["schemas"]["UiCharts"];
             my_day: components["schemas"]["UiMyDay"];
             triage: components["schemas"]["UiTriage"];
+            notify_bundle: components["schemas"]["UiNotifyBundle"];
             contractor_watch: components["schemas"]["UiContractorWatch"];
             cpm: components["schemas"]["UiCpm"];
             field_first: components["schemas"]["UiFieldFirst"];
@@ -28091,6 +28102,7 @@ export interface components {
             charts?: components["schemas"]["UiCharts"];
             my_day?: components["schemas"]["UiMyDay"];
             triage?: components["schemas"]["UiTriage"];
+            notify_bundle?: components["schemas"]["UiNotifyBundle"];
             contractor_watch?: components["schemas"]["UiContractorWatch"];
             cpm?: components["schemas"]["UiCpm"];
             field_first?: components["schemas"]["UiFieldFirst"];
