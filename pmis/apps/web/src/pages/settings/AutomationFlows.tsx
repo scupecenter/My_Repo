@@ -193,7 +193,7 @@ const GOV_KINDS = ['approval', 'duplicate', 'data_quality', 'quarantine', 'permi
 
 /** Five governance automations: complete settings, all OFF by default; admin chooses/activates/adds data only. */
 function Governance({ value }: { value: GovernanceSettings }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const saveGov = useSetGovernanceSettings();
   const [gov, setGov] = useState<Gov | null>(null);
@@ -301,15 +301,15 @@ function Governance({ value }: { value: GovernanceSettings }) {
         </fieldset>
       ))}
       <p className="text-xs text-mute">{t('automationFlows.gov_doors', {
-        merge: value.doors.contractor_merge ? t('automationFlows.on') : t('automationFlows.off'),
-        attachment: value.doors.attachment_status ? t('automationFlows.on') : t('automationFlows.off'),
+        merge: value.doors?.contractor_merge ? t('automationFlows.on') : t('automationFlows.off'),
+        attachment: value.doors?.attachment_status ? t('automationFlows.on') : t('automationFlows.off'),
       })}</p>
       {preview && <p className="text-sm" data-testid="gov-preview-out">{t('automationFlows.gov_preview_result', {
         approval: preview.approval, duplicate: preview.duplicate, data_quality: preview.data_quality,
         quarantine: preview.quarantine, permission: preview.permission })}</p>}
       {(value.recent_runs?.length ?? 0) > 0 && (
         <ul className="space-y-1 text-xs text-mute">
-          {value.recent_runs.slice(0, 10).map((r, i) => <li key={i}>{r.kind} · {r.status} · {fmtDateTime(r.created_at)}</li>)}
+          {(value.recent_runs ?? []).slice(0, 10).map((r, i) => <li key={i}>{r.kind} · {r.status} · {fmtDateTime(r.created_at, i18n.language)}</li>)}
         </ul>
       )}
       <div className="flex gap-2">

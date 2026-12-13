@@ -484,8 +484,12 @@ DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''governance_automation_runs''' IN def)=0 THEN
-    IF position('''automation_flow_fires''' IN def)=0 THEN RAISE EXCEPTION 'data_reset_plan: automation log anchor not found'; END IF;
-    def := replace(def,'''automation_flow_fires''','''automation_flow_fires'', ''governance_automation_runs''');
+    -- 10930 sorts before 4297, so anchor on an earlier log table when the automation log is not listed yet.
+    IF position('''automation_flow_fires''' IN def)>0 THEN
+      def := replace(def,'''automation_flow_fires''','''automation_flow_fires'', ''governance_automation_runs''');
+    ELSIF position('''alert_rule_fires''' IN def)>0 THEN
+      def := replace(def,'''alert_rule_fires''','''alert_rule_fires'', ''governance_automation_runs''');
+    ELSE RAISE EXCEPTION 'data_reset_plan: log anchor not found'; END IF;
     EXECUTE def;
   END IF;
 END $$;
