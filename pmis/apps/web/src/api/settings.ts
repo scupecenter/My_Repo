@@ -881,7 +881,7 @@ export const useRevokeApiToken = () => {
 };
 /** External integrations (migrations 4296, 9619-9622): settings list + save, off by default. The secret is never returned, only whether one is stored. */
 export type ExtIntegrationSetting = { kind: string; enabled: boolean; config: Record<string, unknown>; has_secret: boolean; version: number; updated_at: string | null };
-export type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
+type ExtIntegrationMessage = { id: string; direction: string; channel: string; entity_type: string | null; local_id: string | null; external_id: string | null; event_type: string; title: string; text: string; status: string; note: string | null; created_at: string; processed_at: string | null };
 export const useExternalIntegrations = () => useQuery({ queryKey: ['external-integrations'], retry: false, queryFn: () => api.get<{ items: ExtIntegrationSetting[] }>('/settings/integrations/external') });
 export const useSaveExternalIntegration = () => {
   const qc = useQueryClient();
@@ -912,8 +912,8 @@ export const useSlackNotify = () => {
 };
 
 /** Calendar sync (migration 9621): links, push, pull, busy times. */
-export type CalendarLink = { id: string; provider: string; calendar_id: string; entity_type: string; local_id: string; external_event_id: string | null; title: string; start_date: string | null; end_date: string | null; direction: string; status: string; last_error: string | null; last_synced_at: string | null };
-export type CalendarEventRow = { id: string; provider: string; direction: string; event_type: string; external_event_id: string | null; status: string; note: string | null; received_at: string };
+type CalendarLink = { id: string; provider: string; calendar_id: string; entity_type: string; local_id: string; external_event_id: string | null; title: string; start_date: string | null; end_date: string | null; direction: string; status: string; last_error: string | null; last_synced_at: string | null };
+type CalendarEventRow = { id: string; provider: string; direction: string; event_type: string; external_event_id: string | null; status: string; note: string | null; received_at: string };
 export const useCalendarLinks = () => useQuery({ queryKey: ['calendar-links'], queryFn: () => api.get<{ items: CalendarLink[]; events: CalendarEventRow[] }>('/settings/integrations/external/calendar/links') });
 export const useSaveCalendarLink = () => {
   const qc = useQueryClient();
@@ -943,8 +943,8 @@ export const useCalendarFreeBusy = (timeMin: string, timeMax: string) => useQuer
 });
 
 /** Project schedule sync (migration 9622): links, import, export, runs. */
-export type ScheduleLink = { id: string; provider: string; project_key: string; entity_type: string; local_id: string; external_id: string; wbs: string | null; direction: string; status: string; planned_start: string | null; planned_finish: string | null; last_error: string | null };
-export type ScheduleRun = { id: string; provider: string; project_key: string; direction: string; file_ref: string | null; status: string; counts: Record<string, number>; note: string | null; received_at: string; processed_at: string | null };
+type ScheduleLink = { id: string; provider: string; project_key: string; entity_type: string; local_id: string; external_id: string; wbs: string | null; direction: string; status: string; planned_start: string | null; planned_finish: string | null; last_error: string | null };
+type ScheduleRun = { id: string; provider: string; project_key: string; direction: string; file_ref: string | null; status: string; counts: Record<string, number>; note: string | null; received_at: string; processed_at: string | null };
 export const useScheduleLinks = () => useQuery({ queryKey: ['schedule-links'], queryFn: () => api.get<{ items: ScheduleLink[]; runs: ScheduleRun[] }>('/settings/integrations/external/schedule/links') });
 export const useSaveScheduleLink = () => {
   const qc = useQueryClient();

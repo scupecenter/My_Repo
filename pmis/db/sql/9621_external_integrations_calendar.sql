@@ -56,7 +56,7 @@ BEGIN
       EXECUTE format('ALTER TABLE public.ext_integration_settings DROP CONSTRAINT %I', c.conname);
     END LOOP;
   END IF;
-  IF NOT ('calendar' = ANY(kinds)) THEN kinds := kinds || 'calendar'; END IF;
+  IF NOT ('calendar' = ANY(kinds)) THEN kinds := array_append(kinds, 'calendar'); END IF;
   EXECUTE format('ALTER TABLE public.ext_integration_settings ADD CONSTRAINT ext_integration_settings_kind_check CHECK (kind IN (%s))',
     (SELECT string_agg(quote_literal(k), ', ') FROM unnest(kinds) AS k));
 END $$;
