@@ -362,4 +362,4 @@ BEGIN
   EXECUTE def;
 END $$;
 
-GRANT SELECT ON public.report_templates, public.report_template_versions, public.report_template_uses, public.report_template_defaults TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.report_templates, public.report_template_versions, public.report_template_uses, public.report_template_defaults TO pmis_reset_owner;
