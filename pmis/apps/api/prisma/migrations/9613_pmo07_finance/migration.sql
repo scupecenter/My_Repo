@@ -32,7 +32,9 @@ CREATE TABLE IF NOT EXISTS pmo_funding_sources (
   name             text NOT NULL CHECK (char_length(btrim(name)) BETWEEN 1 AND 200),
   funder_party_id  uuid REFERENCES external_parties (id) ON UPDATE CASCADE,
   site_id          uuid REFERENCES sites (id) ON UPDATE CASCADE,
-  contract_ref     text CHECK (contract_ref IS NULL OR char_length(contract_ref) BETWEEN 1 AND 200),
+  contract_ref     uuid,
+  contract_ref_basis text CHECK (contract_ref_basis IS NULL OR contract_ref_basis IN ('pmo_contract', 'contracts_register', 'unresolved_until_3867')),
+  CHECK ((contract_ref IS NULL) = (contract_ref_basis IS NULL)),
   currency         text NOT NULL CHECK (currency ~ '^[A-Z]{3}$'),
   committed_amount numeric(19,2) NOT NULL CHECK (committed_amount >= 0),
   status           text NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'closed')),
@@ -259,7 +261,7 @@ BEGIN
   SELECT jsonb_build_object(
       'id', s.id, 'name', s.name, 'funder_party_id', s.funder_party_id,
       'funder_name', p.name, 'site_id', s.site_id, 'site_code', st.site_code, 'site_name', st.name,
-      'contract_ref', s.contract_ref, 'currency', s.currency,
+      'contract_ref', s.contract_ref, 'contract_ref_basis', s.contract_ref_basis, 'currency', s.currency,
       'committed_amount', s.committed_amount,
       'committed_base', public.pmo07_fx_convert(s.committed_amount, s.currency, base_cur, current_date),
       'disbursed', CASE WHEN coalesce(a.miss_source, false) THEN NULL ELSE coalesce(a.disbursed, 0) END,
@@ -309,10 +311,41 @@ BEGIN
   RETURN res;
 END $$;
 
+-- Solid contract reference (P0-9): contract_ref is a uuid, never free text. It must resolve to a
+-- PMO contract (#3867 pmo_contracts) when that carrier is merged, else to a live contracts-register
+-- entity when that register exists, else it is stored with basis 'unresolved_until_3867' and the
+-- conditional FK below binds it once pmo_contracts lands. A non-uuid or unresolvable ref is refused.
+CREATE OR REPLACE FUNCTION public.pmo07_contract_ref_basis(p_ref uuid) RETURNS text
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF p_ref IS NULL THEN RETURN NULL; END IF;
+  IF to_regclass('public.pmo_contracts') IS NOT NULL THEN
+    IF EXISTS (SELECT 1 FROM public.pmo_contracts c WHERE c.id = p_ref) THEN RETURN 'pmo_contract'; END IF;
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors',
+      public.reg_err_item('/contract_ref', 'not_found', 'No PMO contract with this id.')));
+  END IF;
+  IF EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = 'contractors') THEN
+    IF EXISTS (SELECT 1 FROM public.register_records r
+                WHERE r.register_key = 'contractors' AND r.entity_id = p_ref AND r.is_current AND r.state <> 'voided') THEN
+      RETURN 'contracts_register';
+    END IF;
+  END IF;
+  RETURN 'unresolved_until_3867';
+END $$;
+
+DO $g$ BEGIN
+  IF to_regclass('public.pmo_contracts') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_funding_sources_contract_fk') THEN
+    ALTER TABLE public.pmo_funding_sources
+      ADD CONSTRAINT pmo_funding_sources_contract_fk FOREIGN KEY (contract_ref)
+      REFERENCES public.pmo_contracts (id) ON UPDATE CASCADE ON DELETE RESTRICT;
+  END IF;
+END $g$;
+
 -- Create a funding source (System Admin or an all-regions delegate of `settings` edit, a reason, audited).
 CREATE OR REPLACE FUNCTION public.pmo07_funding_create(p_name text, p_funder uuid, p_site uuid, p_contract_ref text, p_currency text, p_committed numeric, p_notes text, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE nm text := btrim(coalesce(p_name, '')); cr text := nullif(btrim(coalesce(p_contract_ref, '')), ''); nt text := nullif(btrim(coalesce(p_notes, '')), ''); id uuid;
+DECLARE nm text := btrim(coalesce(p_name, '')); cr_text text := nullif(btrim(coalesce(p_contract_ref, '')), ''); cr uuid; cr_basis text; nt text := nullif(btrim(coalesce(p_notes, '')), ''); id uuid;
 BEGIN
   PERFORM public.calc_require_admin('settings', true);
   PERFORM public.calc_require_reason(p_reason);
@@ -334,8 +367,15 @@ BEGIN
   IF nt IS NOT NULL AND char_length(nt) > 2000 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/notes', 'too_long', 'Up to 2000 characters.')));
   END IF;
-  INSERT INTO public.pmo_funding_sources (name, funder_party_id, site_id, contract_ref, currency, committed_amount, notes, created_by)
-  VALUES (nm, p_funder, p_site, cr, p_currency, round(p_committed, 2), nt, public.app_actor()) RETURNING pmo_funding_sources.id INTO id;
+  IF cr_text IS NOT NULL THEN
+    IF cr_text !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/contract_ref', 'invalid', 'A contract id (uuid), never free text.')));
+    END IF;
+    cr := cr_text::uuid;
+    cr_basis := public.pmo07_contract_ref_basis(cr);
+  END IF;
+  INSERT INTO public.pmo_funding_sources (name, funder_party_id, site_id, contract_ref, contract_ref_basis, currency, committed_amount, notes, created_by)
+  VALUES (nm, p_funder, p_site, cr, cr_basis, p_currency, round(p_committed, 2), nt, public.app_actor()) RETURNING pmo_funding_sources.id INTO id;
   PERFORM public.log_audit_write('pmo_funding_source_created', 'pmo_funding_source', id::text, NULL, public.pmo07_funding_row(id), btrim(p_reason));
   RETURN public.pmo07_funding_row(id);
 END $$;

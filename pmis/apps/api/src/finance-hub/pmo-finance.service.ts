@@ -21,7 +21,7 @@ const fundingCreateSchema = z.object({
   name: z.string().trim().min(1).max(200),
   funder_party_id: z.string().uuid().nullable().optional(),
   site_id: z.string().uuid().nullable().optional(),
-  contract_ref: z.string().trim().max(200).optional(),
+  contract_ref: z.string().uuid().optional(),
   currency,
   committed_amount: z.number().min(0).max(1_000_000_000_000),
   notes: z.string().trim().max(2000).optional(),

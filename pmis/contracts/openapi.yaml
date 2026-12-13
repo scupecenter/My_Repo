@@ -39317,7 +39317,8 @@ components:
         site_id: { type: [string, 'null'], format: uuid }
         site_code: { type: [string, 'null'] }
         site_name: { type: [string, 'null'] }
-        contract_ref: { type: [string, 'null'], description: '0.15.9613. The contract register entity id (PMO-12).' }
+        contract_ref: { type: [string, 'null'], format: uuid, description: '0.15.9613. The PMO contract id (PMO-12), a solid uuid reference, never free text.' }
+        contract_ref_basis: { type: [string, 'null'], enum: [pmo_contract, contracts_register, unresolved_until_3867, null], description: 'How contract_ref resolved when it was recorded.' }
         currency: { type: string }
         committed_amount: { type: number }
         committed_base: { type: [number, 'null'], description: '0.15.9613. Null when the rate it needs is missing.' }
@@ -39346,7 +39347,7 @@ components:
         name: { type: string, minLength: 1, maxLength: 200 }
         funder_party_id: { type: string, format: uuid }
         site_id: { type: string, format: uuid }
-        contract_ref: { type: string, maxLength: 200 }
+        contract_ref: { type: string, format: uuid, description: 'A PMO contract id; refused when it does not resolve once the contract carrier is merged.' }
         currency: { type: string, pattern: '^[A-Z]{3}$' }
         committed_amount: { type: number, minimum: 0, maximum: 1000000000000 }
         notes: { type: string, maxLength: 2000 }
