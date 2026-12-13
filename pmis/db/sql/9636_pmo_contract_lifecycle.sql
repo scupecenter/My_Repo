@@ -378,3 +378,12 @@ DO $$ BEGIN
     PERFORM public.approval_engine_attach('contract_amendment');
   END IF;
 END $$;
+
+-- Attach contract amendments to the one approval engine (P0-5): amendment decisions record through
+-- approval_decisions and pending amendments appear in the one inbox. Guarded and idempotent:
+-- before #4026 merges this is a no-op and its own attach pass covers existing tables.
+DO $g$ BEGIN
+  IF to_regproc('public.approval_engine_attach(text)') IS NOT NULL THEN
+    PERFORM public.approval_engine_attach('contract_amendment');
+  END IF;
+EXCEPTION WHEN OTHERS THEN RAISE WARNING 'approval engine attach (9636) skipped: %', SQLERRM; END $g$;

@@ -31837,6 +31837,333 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/summary:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getContractLifecycleSummary
+      summary: Contract lifecycle summary by state (0.15.9636)
+      description: |
+        0.15.9636 (migration 9636). Counts by lifecycle state, live contract value totals per currency, expiring/expired/renewal-due counts and the read-only PMO type, region-scoped to the caller. Needs the contract_lifecycle view grant; while the ui.features contract_lifecycle section is off, answers 403 `module_forbidden`.
+      responses:
+        '200':
+          description: The summary.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractLifecycleSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /contract-lifecycle/expiry:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getContractLifecycleExpiry
+      summary: Contract expiry and renewal alerts (0.15.9636)
+      description: |
+        0.15.9636. Live contracts with days to expiry/renewal classified expired/critical/warning/ok against the contract_lifecycle settings windows. Region-scoped; view grant; 403 `module_forbidden` while off.
+      parameters:
+      - {name: level, in: query, required: false, schema: {type: string, enum: [all, expired, critical, warning, ok]}}
+      responses:
+        '200':
+          description: The expiry alerts with the windows used.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractExpiryAlerts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle:
+    get:
+      tags: [contract-lifecycle]
+      operationId: listContracts
+      summary: List contracts (0.15.9636)
+      description: |
+        0.15.9636. Region-scoped contract list with contractor/site names resolved and days to expiry/renewal. View grant; 403 `module_forbidden` while off.
+      parameters:
+      - {name: state, in: query, required: false, schema: {$ref: '#/components/schemas/ContractState'}}
+      - {name: site_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: contractor_record_id, in: query, required: false, schema: {type: string, format: uuid}}
+      - {name: search, in: query, required: false, schema: {type: string, maxLength: 200}}
+      - {name: expiring, in: query, required: false, schema: {type: boolean}}
+      - {name: limit, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 500}}
+      - {name: offset, in: query, required: false, schema: {type: integer, minimum: 0}}
+      responses:
+        '200':
+          description: The contracts page.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, total]
+                properties:
+                  items:
+                    type: array
+                    items: {$ref: '#/components/schemas/ContractListItem'}
+                  total: {type: integer}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [contract-lifecycle]
+      operationId: createContract
+      summary: Create a contract in draft (0.15.9636)
+      description: |
+        0.15.9636. Creates a draft contract; the contractor is a contractors-register record, the site must be in the caller's regions (403 otherwise). Needs the contract_lifecycle create grant. Answers the contract detail with an ETag of its version.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractCreateInput'}
+      responses:
+        '201':
+          description: The created contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/{id}:
+    get:
+      tags: [contract-lifecycle]
+      operationId: getContract
+      summary: One contract with amendments and history (0.15.9636)
+      description: |
+        0.15.9636. The contract detail: resolved contractor/site/advance links, amendments, append-only event history and days to expiry/renewal. View grant, region-scoped (404 outside the caller's regions).
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [contract-lifecycle]
+      operationId: updateContract
+      summary: Update a contract (If-Match) (0.15.9636)
+      description: |
+        0.15.9636. Partial update under If-Match on the row version (412 on a stale tag). Closed and terminated contracts take no edits at all (422). Needs the edit grant; moving to a site outside the caller's regions answers 403.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractUpdateInput'}
+      responses:
+        '200':
+          description: The updated contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/{id}/transition:
+    post:
+      tags: [contract-lifecycle]
+      operationId: transitionContract
+      summary: Move a contract through its lifecycle (0.15.9636)
+      description: |
+        0.15.9636. draft -> awarded -> active -> suspended/expired/renewal_pending -> closed/terminated; allowed moves are enforced in the API and by a database trigger (422 otherwise). Awarding stamps the award date when none was given. Needs the edit grant, approve for closure above one approval level.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to_state]
+              additionalProperties: false
+              properties:
+                to_state: {$ref: '#/components/schemas/ContractState'}
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                closure_reason: {type: string, minLength: 3, maxLength: 1000}
+      responses:
+        '200':
+          description: The contract detail after the move.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/{id}/amendments:
+    post:
+      tags: [contract-lifecycle]
+      operationId: addContractAmendment
+      summary: Add a contract amendment (0.15.9636)
+      description: |
+        0.15.9636. Adds a draft amendment (scope, value, time, parties, renewal or other). Needs the edit grant. Amendment decisions record through the one approval engine (area contract_amendment) once it is merged.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractAmendmentInput'}
+      responses:
+        '201':
+          description: The amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/{id}/amendments/{amendmentId}:
+    put:
+      tags: [contract-lifecycle]
+      operationId: updateContractAmendment
+      summary: Update a draft amendment (0.15.9636)
+      description: |
+        0.15.9636. Partial update of a draft amendment; decided amendments do not change. Needs the edit grant.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractAmendmentUpdateInput'}
+      responses:
+        '200':
+          description: The amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/{id}/amendments/{amendmentId}/approve:
+    post:
+      tags: [contract-lifecycle]
+      operationId: approveContractAmendment
+      summary: Approve an amendment (0.15.9636)
+      description: |
+        0.15.9636. Approves a draft amendment; above one approval level in the contract_lifecycle settings the approve grant is required. The decision records through the one approval engine (area contract_amendment) once merged.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The approved amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/{id}/amendments/{amendmentId}/reject:
+    post:
+      tags: [contract-lifecycle]
+      operationId: rejectContractAmendment
+      summary: Reject an amendment (0.15.9636)
+      description: |
+        0.15.9636. Rejects a draft amendment with an optional reason; needs the approve grant above one approval level.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractReasonInput'}
+      responses:
+        '200':
+          description: The rejected amendment.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractAmendment'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/{id}/amendments/{amendmentId}/apply:
+    post:
+      tags: [contract-lifecycle]
+      operationId: applyContractAmendment
+      summary: Apply an approved amendment (0.15.9636)
+      description: |
+        0.15.9636. Applies an approved amendment once, in order: the value delta and new end date move onto the contract, never below zero and never ending before an explicit renewal date; a renewal amendment must extend the term. Needs the edit grant.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: amendmentId, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The contract detail after applying.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/{id}/renewal/start:
+    post:
+      tags: [contract-lifecycle]
+      operationId: startContractRenewal
+      summary: Start a contract renewal (0.15.9636)
+      description: |
+        0.15.9636. Moves an active contract to renewal_pending. Needs the edit grant.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/ContractReasonInput'}
+      responses:
+        '200':
+          description: The contract detail.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /contract-lifecycle/{id}/renewal/complete:
+    post:
+      tags: [contract-lifecycle]
+      operationId: completeContractRenewal
+      summary: Complete a contract renewal (0.15.9636)
+      description: |
+        0.15.9636. Completes the renewal with a new end date (and optional value delta), returning the contract to active; above one approval level the approve grant is required.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [new_end_date]
+              additionalProperties: false
+              properties:
+                new_end_date: {type: string, format: date}
+                value_delta: {type: number}
+                reason: {type: string, minLength: 3, maxLength: 2000}
+      responses:
+        '200':
+          description: The contract detail after renewal.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/ContractDetail'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /construction/settings:
     get:
       tags: [contract-lifecycle]
@@ -34301,6 +34628,220 @@ components:
         final_account_days: {type: integer, minimum: 1, maximum: 730, default: 90}
         require_handover_checklist: {type: boolean, default: true}
         notify_admins: {type: boolean, default: true}
+    ContractState:
+      description: '0.15.9636. The contract lifecycle state.'
+      type: string
+      enum: [draft, awarded, active, suspended, expired, renewal_pending, closed, terminated]
+    ContractReasonInput:
+      type: object
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 2000}
+    ContractCreateInput:
+      type: object
+      required: [contract_ref, title_en]
+      additionalProperties: false
+      properties:
+        contract_ref: {type: string, pattern: '^[A-Za-z0-9][A-Za-z0-9\-/]{0,59}$'}
+        title_en: {type: string, minLength: 1, maxLength: 200}
+        title_ar: {type: string, minLength: 1, maxLength: 200}
+        project_label: {type: string, minLength: 1, maxLength: 32}
+        site_id: {type: string, format: uuid}
+        contractor_record_id: {type: string, format: uuid}
+        contract_value: {type: number, minimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        advance_amount: {type: number, minimum: 0}
+        advance_record_id: {type: string, format: uuid}
+        start_date: {type: string, format: date}
+        end_date: {type: string, format: date}
+        signed_date: {type: string, format: date}
+        award_date: {type: string, format: date}
+        renewal_due_date: {type: string, format: date}
+        auto_renewal: {type: boolean}
+        renewal_notice_days: {type: integer, minimum: 1, maximum: 365}
+        renewal_terms: {type: string, minLength: 1, maxLength: 2000}
+    ContractUpdateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        title_en: {type: string, minLength: 1, maxLength: 200}
+        title_ar: {type: [string, 'null'], maxLength: 200}
+        project_label: {type: [string, 'null'], maxLength: 32}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        contract_value: {type: number, minimum: 0}
+        currency: {type: string, pattern: '^[A-Z]{3}$'}
+        advance_amount: {type: number, minimum: 0}
+        advance_record_id: {type: [string, 'null'], format: uuid}
+        start_date: {type: [string, 'null'], format: date}
+        end_date: {type: [string, 'null'], format: date}
+        signed_date: {type: [string, 'null'], format: date}
+        award_date: {type: [string, 'null'], format: date}
+        renewal_due_date: {type: [string, 'null'], format: date}
+        auto_renewal: {type: boolean}
+        renewal_notice_days: {type: [integer, 'null'], minimum: 1, maximum: 365}
+        renewal_terms: {type: [string, 'null'], maxLength: 2000}
+    ContractListItem:
+      type: object
+      required: [id, contract_ref, title_en, state, version, currency, contract_value]
+      properties:
+        id: {type: string, format: uuid}
+        contract_ref: {type: string}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        project_label: {type: [string, 'null']}
+        site_id: {type: [string, 'null'], format: uuid}
+        site_code: {type: [string, 'null']}
+        site_name: {type: [string, 'null']}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        contractor_name: {type: [string, 'null']}
+        contract_value: {type: number}
+        currency: {type: string}
+        advance_amount: {type: number}
+        start_date: {type: [string, 'null'], format: date}
+        end_date: {type: [string, 'null'], format: date}
+        state: {$ref: '#/components/schemas/ContractState'}
+        version: {type: integer}
+        current_amendment_no: {type: integer}
+        renewal_due_date: {type: [string, 'null'], format: date}
+        auto_renewal: {type: boolean}
+        days_to_expiry: {type: [integer, 'null']}
+        days_to_renewal: {type: [integer, 'null']}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ContractAmendment:
+      type: object
+      required: [id, contract_id, amendment_no, amendment_type, title, value_delta, status]
+      properties:
+        id: {type: string, format: uuid}
+        contract_id: {type: string, format: uuid}
+        amendment_no: {type: integer}
+        amendment_type: {type: string, enum: [scope, value, time, parties, renewal, other]}
+        title: {type: string}
+        value_delta: {type: number}
+        new_end_date: {type: [string, 'null'], format: date}
+        status: {type: string, enum: [draft, approved, rejected, applied]}
+        effective_date: {type: [string, 'null'], format: date}
+        reason: {type: [string, 'null']}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ContractAmendmentInput:
+      type: object
+      required: [amendment_type, title]
+      additionalProperties: false
+      properties:
+        amendment_type: {type: string, enum: [scope, value, time, parties, renewal, other]}
+        title: {type: string, minLength: 1, maxLength: 200}
+        value_delta: {type: number}
+        new_end_date: {type: string, format: date}
+        effective_date: {type: string, format: date}
+        reason: {type: string, minLength: 3, maxLength: 2000}
+    ContractAmendmentUpdateInput:
+      type: object
+      additionalProperties: false
+      properties:
+        amendment_type: {type: string, enum: [scope, value, time, parties, renewal, other]}
+        title: {type: string, minLength: 1, maxLength: 200}
+        value_delta: {type: number}
+        new_end_date: {type: [string, 'null'], format: date}
+        effective_date: {type: [string, 'null'], format: date}
+        reason: {type: [string, 'null'], maxLength: 2000}
+    ContractDetail:
+      description: '0.15.9636. One contract with resolved links, amendments and append-only history.'
+      type: object
+      required: [id, contract_ref, title_en, state, version, amendments, events]
+      properties:
+        id: {type: string, format: uuid}
+        contract_ref: {type: string}
+        title_en: {type: string}
+        title_ar: {type: [string, 'null']}
+        project_label: {type: [string, 'null']}
+        site_id: {type: [string, 'null'], format: uuid}
+        contractor_record_id: {type: [string, 'null'], format: uuid}
+        contract_value: {type: number}
+        currency: {type: string}
+        advance_amount: {type: number}
+        advance_record_id: {type: [string, 'null'], format: uuid}
+        start_date: {type: [string, 'null'], format: date}
+        end_date: {type: [string, 'null'], format: date}
+        signed_date: {type: [string, 'null'], format: date}
+        award_date: {type: [string, 'null'], format: date}
+        state: {$ref: '#/components/schemas/ContractState'}
+        version: {type: integer}
+        current_amendment_no: {type: integer}
+        renewal_due_date: {type: [string, 'null'], format: date}
+        auto_renewal: {type: boolean}
+        renewal_notice_days: {type: [integer, 'null']}
+        renewal_terms: {type: [string, 'null']}
+        closed_at: {type: [string, 'null'], format: date-time}
+        closure_reason: {type: [string, 'null']}
+        contractor: {type: [object, 'null']}
+        site: {type: [object, 'null']}
+        advance: {type: [object, 'null']}
+        amendments:
+          type: array
+          items: {$ref: '#/components/schemas/ContractAmendment'}
+        events:
+          type: array
+          items:
+            type: object
+            properties:
+              id: {type: string, format: uuid}
+              event_type: {type: string}
+              actor_id: {type: [string, 'null'], format: uuid}
+              detail: {}
+              created_at: {type: string, format: date-time}
+        days_to_expiry: {type: [integer, 'null']}
+        days_to_renewal: {type: [integer, 'null']}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+    ContractLifecycleSummary:
+      type: object
+      required: [by_state, totals, expiring, expired, renewal_due, total]
+      properties:
+        by_state:
+          type: object
+          additionalProperties: {type: integer}
+        totals:
+          type: array
+          items:
+            type: object
+            properties:
+              currency: {type: string}
+              total_value: {type: number}
+              n: {type: integer}
+        expiring: {type: integer}
+        expired: {type: integer}
+        renewal_due: {type: integer}
+        total: {type: integer}
+        pmo_type: {type: [string, 'null']}
+    ContractExpiryAlerts:
+      type: object
+      required: [items, settings]
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              contract_id: {type: string, format: uuid}
+              contract_ref: {type: string}
+              title_en: {type: string}
+              state: {$ref: '#/components/schemas/ContractState'}
+              end_date: {type: [string, 'null'], format: date}
+              renewal_due_date: {type: [string, 'null'], format: date}
+              contract_value: {type: number}
+              currency: {type: string}
+              days_to_expiry: {type: [integer, 'null']}
+              days_to_renewal: {type: [integer, 'null']}
+              level: {type: string, enum: [expired, critical, warning, ok]}
+              renewal_level: {type: string, enum: [expired, critical, warning, ok]}
+        settings:
+          type: object
+          properties:
+            expiry_warn_days: {type: integer}
+            renewal_warn_days: {type: integer}
+            critical_days: {type: integer}
     ConstructionPackSettingsState:
       type: object
       required: [settings, version]
