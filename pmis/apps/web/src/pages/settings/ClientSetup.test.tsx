@@ -50,7 +50,8 @@ describe('Client Setup', () => {
     await waitFor(async () => expect((await api.get<ClientSetup>('/settings/client-setup')).trial.status).toBe('active'));
     const now = await api.get<ClientSetup>('/settings/client-setup');
     expect(now.trial.days_remaining).toBeGreaterThan(0);
-    const { ends_at: _e, days_remaining: _d, status: _s, updated_at: _u, updated_by: _b, version, ...input } = now.trial;
+    const { version, ...input } = now.trial;
+    const omit = input as Record<string, unknown>; delete omit.ends_at; delete omit.days_remaining; delete omit.status; delete omit.updated_at; delete omit.updated_by;
     await api.put('/settings/client-setup/trial', { version, body: { ...input, enabled: false, reason: 'Client installation 2026-12-12' } });
   });
 });

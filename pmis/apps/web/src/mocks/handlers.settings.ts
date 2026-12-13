@@ -1733,7 +1733,7 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, clientBranding.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const { reason: _r, ...value } = b;
+    const value = { ...b }; delete value.reason;
     const cur = { ...clientBranding } as Record<string, unknown>; delete cur.version; delete cur.updated_at; delete cur.updated_by;
     if (JSON.stringify(cur) === JSON.stringify(value)) return problem(409, 'invalid_transition', 'These are already the client branding settings.');
     Object.assign(clientBranding, value, { version: clientBranding.version + 1, updated_at: new Date().toISOString() });
@@ -1750,7 +1750,7 @@ export const settingsHandlers = [
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, clientTrial.version); if (p) return p;
     if (!stepUpValid()) return stepUp();
-    const { reason: _r, ...value } = b;
+    const value = { ...b }; delete value.reason;
     if (value.enabled === true && !value.started_at) value.started_at = clientTrial.started_at ?? new Date().toISOString();
     Object.assign(clientTrial, value, { version: clientTrial.version + 1, updated_at: new Date().toISOString() });
     const j = clientSetupView(); return HttpResponse.json(j, tag(j.trial.version));
@@ -1758,7 +1758,8 @@ export const settingsHandlers = [
   http.get(`${B}/settings/client-setup/trial/status`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ ...clientTrial, ...trialDerived() }); }),
   http.get(`${B}/ui/public/client-branding`, () => {
     if (!clientBranding.enabled) return HttpResponse.json({ enabled: false, version: clientBranding.version }, tag(clientBranding.version));
-    const { version, updated_at: _u, updated_by: _b, ...rest } = clientBranding;
+    const { version, ...rest } = clientBranding;
+    const restRec = rest as Record<string, unknown>; delete restRec.updated_at; delete restRec.updated_by;
     const logoAsset = identity().logo;
     const logo = clientBranding.show_on_login && logoAsset?.enabled && logoAsset.show_on_login ? { version: logoAsset.version, mime: logoAsset.mime } : null;
     return HttpResponse.json({ ...rest, logo, version }, tag(version));
