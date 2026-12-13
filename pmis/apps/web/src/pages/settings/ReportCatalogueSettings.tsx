@@ -5,6 +5,7 @@ import { api, type ApiError } from '@/api/client';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { useUnsavedGuard } from '@/lib/unsavedGuard';
 
 interface Entry { key: string; register: string; group: string; title_en: string; title_ar: string; group_by: string; default_view: string; enabled: boolean; sort_order: number }
 interface Design { id: string; report_key: string; name: string; options: Record<string, unknown>; shared: boolean; mine: boolean }
@@ -34,6 +35,16 @@ export function ReportCatalogueSettings() {
   const blank: Entry = { key: '', register: '', group: 'projects', title_en: '', title_ar: '', group_by: 'state', default_view: 'table', enabled: false, sort_order: 100 };
   const [form, setForm] = useState<Entry>(blank);
   const [open, setOpen] = useState(false);
+  useUnsavedGuard({
+    scope: 'settings', needsReason: true, label: t('reportCatalogueSet.title'),
+    dirty: JSON.stringify(form) !== JSON.stringify(blank),
+    onSave: async (reason) => {
+      if (!/^[a-z][a-z0-9_]{1,59}$/.test(form.key) || !form.register.trim() || !form.title_en.trim()) return false;
+      await save.mutateAsync({ entry: form, reason });
+      setForm(blank);
+      return true;
+    },
+  });
   if (!q.data) return <QueryFallback queries={[q]} testid="report-catalogue-loading" />;
   const valid = /^[a-z][a-z0-9_]{1,59}$/.test(form.key) && form.register.trim() && form.title_en.trim();
   return (

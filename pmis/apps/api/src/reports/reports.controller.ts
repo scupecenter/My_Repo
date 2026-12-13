@@ -33,6 +33,7 @@ export class ReportsController {
   }
 
   @Post('reports/ready/:key/run')
+  @HttpCode(200)
   run(@Auth() auth: AuthContext, @Param('key') key: string, @Body() body: unknown) {
     return this.svc.run(auth, key, body);
   }
