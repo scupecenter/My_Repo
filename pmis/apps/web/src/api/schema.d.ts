@@ -32567,7 +32567,7 @@ export interface components {
             children: (string | components["schemas"]["NavSubHeading"])[];
         };
         /**
-         * @description 0.15.0960 (0960): `primer` added (a neutral grey identity with a blue accent/link and a green primary action); visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
+         * @description 0.15.9661 (9661): `primer` added (a neutral grey identity with a blue accent/link and a green primary action); visual only. 0.15.81 (0164): `obsidian` (near-black sidebar, gold accent) and `sahara` (sand page, emerald accent) added; visual only. 0.15.41. A UI design: `current` is the look of the system before 0.15.41 (the default); `sham` the company brand; `executive` a light sidebar; `field` high contrast with larger type for site teams. A design changes the sidebar, the accent, the page background, lines and type size only, never the status colours.
          * @enum {string}
          */
         UiBrand: "current" | "sham" | "executive" | "field" | "obsidian" | "sahara" | "primer";
