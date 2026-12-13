@@ -136,8 +136,8 @@ function ShellFrame() {
   }, [ident.data]);
   const logo: { version: number } | null = ident.data ? (ident.data.logo?.enabled ? { version: ident.data.logo.version } : null) : loadPref(LOGO_KEY, null);
   const brandMark = logo
-    ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" data-testid="sidebar-logo" className="h-8 w-8 shrink-0 rounded-md object-contain" />
-    : <span className="grid h-8 w-8 shrink-0 place-items-center rounded-md bg-accent text-accentInk">G</span>;
+    ? <img src={`${API_BASE}/ui/assets/logo?v=${logo.version}`} alt="" data-testid="sidebar-logo" className="primer-shell-brand-mark h-8 w-8 shrink-0 object-contain" />
+    : <span className="primer-shell-brand-mark grid h-8 w-8 shrink-0 place-items-center bg-accent text-accentInk">G</span>;
   useEffect(() => { if (userAppearance) applyAppearance(userAppearance); }, [userAppearance]);
 
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
@@ -236,7 +236,7 @@ function ShellFrame() {
   const view = siteSub?.get('view') ?? null;
   const groupFirst = current ? sideItems.find((i) => i.group === current.group) : undefined;
   const brand = (
-    <div className="flex items-center gap-2 px-4 py-4 font-bold">
+    <div className="primer-shell-brand flex items-center gap-2 px-4 py-3 font-bold">
       {brandMark}{!rail && product}
       {!rail && <button className="btn ms-auto hidden min-h-8 min-w-8 md:inline-flex" data-testid="sidebar-pin" aria-pressed={!auto} aria-label={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} title={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} onClick={togglePin}>{auto ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</button>}
     </div>
@@ -271,7 +271,7 @@ function ShellFrame() {
       <aside ref={asideRef} data-testid="sidebar" data-auto={auto ? 'true' : 'false'} aria-label={t('nav.sidebar_label')} style={{ width: rail ? 56 : width }}
         onPointerDown={auto ? (e) => { if (e.pointerType === 'touch') setHover(true); } : undefined} onMouseEnter={auto ? () => setHover(true) : undefined} onMouseLeave={auto ? () => setHover(false) : undefined}
         onFocus={auto ? () => setHover(true) : undefined} onBlur={auto ? (e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setHover(false); } : undefined}
-        className={`side-scope ${auto ? 'fixed start-0 z-40' : 'sticky'} top-0 hidden h-screen shrink-0 flex-col border-e border-line bg-side md:flex`}>
+        className={`primer-sidebar side-scope ${auto ? 'fixed start-0 z-40' : 'sticky'} top-0 hidden h-screen shrink-0 flex-col md:flex`}>
         {brand}
         <SidebarBody items={sideItems} compact={rail} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} side={side} onPinsChange={savePins} />
         {/* the sample-data label only in the pure mock build (P0 of the 2026-11-17 audit: it also showed against the real server) */}
@@ -282,9 +282,9 @@ function ShellFrame() {
       {drawer && (
         <div className="fixed inset-0 z-50 md:hidden" data-testid="sidebar-drawer-root">
           <button className="absolute inset-0 bg-scrim" aria-label={t('nav.close_menu')} tabIndex={-1} onClick={() => setDrawer(false)} />
-          <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col border-e border-line bg-card">
+          <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="primer-drawer side-scope absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col">
             <div className="flex items-center justify-between pe-2">
-              <div className="flex items-center gap-2 px-4 py-4 font-bold">{brandMark}{product}</div>
+              <div className="primer-shell-brand flex flex-1 items-center gap-2 px-4 py-3 font-bold">{brandMark}{product}</div>
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
@@ -293,12 +293,12 @@ function ShellFrame() {
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
-        <MfaBanner />
-        {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
+         <MfaBanner />
+        {!focus && <header data-testid="topbar" className="primer-topbar sticky top-0 z-30 flex flex-wrap items-center gap-2 px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
           <TrainingPill />
-          <nav aria-label="breadcrumb" data-testid="breadcrumb" className="min-w-0 text-sm text-mute">
+          <nav aria-label="breadcrumb" data-testid="breadcrumb" className="primer-breadcrumb min-w-0 text-sm text-mute">
             <ol className="flex flex-wrap items-center gap-1">
               <li><Link className="hover:text-ink" to="/my-work">{product}</Link></li>
               {current && groupFirst && t(`nav.group_${current.group}`) !== t(`nav.${current.key}`) && <li className="flex gap-1"><span aria-hidden>/</span><Link className="hover:text-ink" to={groupFirst.to}>{t(`nav.group_${current.group}`)}</Link></li>}
@@ -309,8 +309,8 @@ function ShellFrame() {
             </ol>
           </nav>
           <div className="flex-1" />
-          <button className="btn min-w-60 justify-start font-normal text-mute" data-testid="topbar-search" onClick={() => setPalette(true)}>
-            <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono rounded border border-line px-1 text-xs">Ctrl K</kbd>
+          <button className="btn primer-topbar-search min-w-60 justify-start font-normal" data-testid="topbar-search" onClick={() => setPalette(true)}>
+            <Search size={16} /><span className="flex-1 text-start">{t('top.search')}</span><kbd className="mono px-1 text-xs">Ctrl K</kbd>
           </button>
           <button className="btn" data-testid="topbar-export" onClick={() => setExp(true)}><Download size={16} />{t('export.centre')}</button>
           <button className="btn" data-testid="topbar-lang" aria-label={`${t('top.language')}: ${lang === 'en' ? 'العربية' : 'English'}`} onClick={switchLang}>{lang === 'en' ? 'العربية' : 'English'}</button>
@@ -327,7 +327,7 @@ function ShellFrame() {
           <NotificationBell count={pending} />
           <Popover.Root>
             <Popover.Trigger asChild>
-              <button className="flex items-center gap-2 rounded-full border border-line px-2 py-1 text-sm" data-testid="topbar-user" title={t('top.account')}>
+              <button className="primer-topbar-user flex items-center gap-2 px-2 py-1 text-sm" data-testid="topbar-user" title={t('top.account')}>
                 <span className="relative inline-flex">
                   <Avatar name={me.data?.user.display_name} size="sm" />
                   {presenceFeatures.data?.enabled === true && myPresence.data?.[me.data?.user.id ?? ''] && (
@@ -338,16 +338,16 @@ function ShellFrame() {
               </button>
             </Popover.Trigger>
             <Popover.Portal>
-              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`card z-50 ${MENU_W} p-2`}>
+              <Popover.Content align="end" sideOffset={6} data-testid="user-menu" className={`primer-menu z-50 ${MENU_W}`}>
                 <PresenceMenu />
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
-                <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-appearance" onClick={() => nav('/profile#pf-brand')}><Palette size={14} />{t('top.appearance')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-profile" onClick={() => nav('/profile')}><UserRound size={14} />{t('top.my_profile')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-whats-new" onClick={() => nav('/whats-new')}><Sparkles size={14} />{t('top.whats_new')}<WhatsNewDot /></button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-guide" onClick={() => nav('/guide')}><BookOpen size={14} />{t('top.guide')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-appearance" onClick={() => nav('/profile#pf-brand')}><Palette size={14} />{t('top.appearance')}</button></Popover.Close>
                 {session.data?.auth_method === 'local'
-                  ? <Popover.Close asChild><button className="btn w-full justify-start" data-testid="user-menu-change-password" onClick={() => nav('/change-password')}><Lock size={14} />{t('top.change_password')}</button></Popover.Close>
+                  ? <Popover.Close asChild><button className="btn primer-menu-item" data-testid="user-menu-change-password" onClick={() => nav('/change-password')}><Lock size={14} />{t('top.change_password')}</button></Popover.Close>
                   : <p className="p-2 text-sm text-mute">{t('top.no_password')}</p>}
-                <Popover.Close asChild><button className="btn mt-1 w-full justify-start border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
+                <Popover.Close asChild><button className="btn primer-menu-item mt-1 border-t border-line" data-testid="user-menu-signout" onClick={() => { void (async () => { const n = await fieldPendingCount(me.data?.user.id); if (n > 0 && !window.confirm(t('field.signout_warn', { count: n }))) return; logout.mutate(undefined, { onSuccess: () => { void wipeFieldData(); void qc.invalidateQueries({ queryKey: ['session'] }); nav('/login'); } }); })(); }}><LogOut size={14} aria-hidden />{t('top.sign_out')}</button></Popover.Close>
               </Popover.Content>
             </Popover.Portal>
           </Popover.Root>
@@ -395,8 +395,8 @@ function QuickCreate({ me, allowed }: { me: ReturnType<typeof useMe>['data']; al
         <button className="btn" data-testid="topbar-quick-create" aria-label={t('top.quick_create')} title={t('top.quick_create')}><Plus size={16} /></button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`card z-50 ${MENU_W} p-2`}>
-          {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn w-full justify-start" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
+        <Popover.Content align="end" sideOffset={6} data-testid="quick-create-menu" className={`primer-menu z-50 ${MENU_W}`}>
+          {items.map((i) => <Popover.Close asChild key={i.key}><button className="btn primer-menu-item" data-testid={`qc-${i.key}`} onClick={() => nav(i.to)}><Plus size={14} />{i.label}</button></Popover.Close>)}
         </Popover.Content>
       </Popover.Portal>
     </Popover.Root>

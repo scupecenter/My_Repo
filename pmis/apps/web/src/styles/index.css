@@ -3,6 +3,8 @@
 @import './appearance.css';
 /* Connect/mobile presentation: global, so the Ask panel and presence menu in the shell top bar are styled before the Connect page is ever visited. */
 @import './connect.css';
+@import './settingsUi.css';
+@import './primerShell.css';
 @import './primer.css';
 @tailwind base;
 @tailwind components;
