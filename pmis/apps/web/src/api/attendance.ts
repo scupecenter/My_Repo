@@ -50,7 +50,7 @@ export const useSaveAttendanceConfig = () => {
     onSettled: inv,
   });
 };
-export interface AttendanceApprovalItem extends AttendanceEntry { age_hours: number | null; overdue: boolean; decided_by_name: string | null; decided_at: string | null; decision_note: string | null }
+interface AttendanceApprovalItem extends AttendanceEntry { age_hours: number | null; overdue: boolean; decided_by_name: string | null; decided_at: string | null; decision_note: string | null }
 export interface AttendanceApprovals { status: 'pending' | 'decided' | 'all'; sla_hours: number; pending: number; overdue: number; items: AttendanceApprovalItem[] }
 export const useAttendanceApprovals = (status: 'pending' | 'decided', from: string, to: string) => useQuery({
   queryKey: ['attendance', 'approvals', status, from, to],
