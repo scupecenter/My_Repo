@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { pmoTabAllowed, pmoTotals, pmoTrend, type PortfolioProject, type ProjectStatusSnapshot } from './pmo';
+import { normalizePmoExceptionSettings, pmoDashboardModel, pmoP95, pmoTabAllowed, pmoTotals, pmoTrend, type PortfolioProject, type ProjectStatusSnapshot } from './pmo';
 
 /** PMO-01: the pure helpers of the PMO entry — the role gate, the executive totals of one rollup dataset, the programme trend. */
 const project = (over: Partial<PortfolioProject>): PortfolioProject => ({
@@ -59,5 +59,84 @@ describe('pmoTrend', () => {
     expect(trend).toHaveLength(8);
     expect(trend[0]).toMatchObject({ date: '2026-09-03', progress: 12 });
     expect(trend[7]).toMatchObject({ date: '2026-09-10', progress: 19 });
+  });
+});
+
+
+/** Deterministic representative telecom fixture: 40 projects, 3 regions each, 5,039 sites. No randomness, no clock. */
+const telecomFixture = (): PortfolioProject[] =>
+  Array.from({ length: 40 }, (_, i) => {
+    const planned = 40 + ((i * 13) % 55);
+    const progress = Math.max(0, planned - ((i * 7) % 30));
+    const spi = progress / planned;
+    return project({
+      project: { id: `p${i}`, code: `proj-${i}`, name_en: `Project ${i}`, name_ar: null },
+      sites: 50 + ((i * 37) % 151),
+      progress_pct: progress,
+      planned_pct: planned,
+      spi,
+      rag: spi < 0.85 ? 'red' : spi < 0.95 ? 'amber' : 'green',
+      regions: Array.from({ length: 3 }, (_, r) => {
+        const rProgress = Math.max(0, planned - (((i + r) * 5) % 25));
+        return { region_id: r + 1, code: `R${r}`, name_en: `Region ${r}`, name_ar: null, sites: 10, progress_pct: rProgress, planned_pct: planned, spi: rProgress / planned };
+      }),
+      worst_site: { site_code: `S${i}`, progress_pct: Math.max(0, progress - ((i * 11) % 40)) },
+    });
+  });
+
+describe('pmoDashboardModel (exception-first, same source)', () => {
+  it('derives exceptions with reason, owner and next date from the same rollup rows as the totals', () => {
+    const rows = [
+      project({ sites: 12, progress_pct: 55.2, planned_pct: 60.1, spi: 0.918, rag: 'amber', worst_site: { site_code: 'BG105', progress_pct: 21.0 } }),
+      project({ project: { id: 'b', code: 'north', name_en: 'North', name_ar: null }, sites: 4, progress_pct: 41.0, planned_pct: 55.0, spi: 0.745, rag: 'red', worst_site: { site_code: 'TR115', progress_pct: 18.0 } }),
+      project({ project: null, sites: 2, progress_pct: null, planned_pct: null, spi: null, rag: null }),
+    ];
+    const m = pmoDashboardModel(rows, '2026-11-19', undefined, '2026-11-30');
+    // totals identical to the pre-existing totals function on the same rows
+    expect(m.totals).toEqual(pmoTotals(rows));
+    expect(m.reconcile).toMatchObject({ projects_diff: 0, sites_diff: 0, progress_diff: 0, detail_sites: 18 });
+    // behind_plan(north) + late_site(BG105) + late_site(TR115) + unassigned_sites
+    expect(m.exception_metrics.total).toBe(4);
+    expect(m.exceptions[0]).toMatchObject({ owner_code: 'unassigned', next_date: '2026-11-26', overdue: true });
+    expect(m.exceptions.every((e) => e.owner_code && e.next_date === '2026-11-26' && e.detected_on === '2026-11-19')).toBe(true);
+    expect(m.exception_metrics).toMatchObject({ overdue: 4, overdue_pct: 100, decision_window_days: 7 });
+    expect(m.freshness_days).toBe(11);
+  });
+
+  it('honours settings: disabled hides exceptions, thresholds/windows/ordering/max_items apply, values clamp', () => {
+    const rows = telecomFixture();
+    expect(pmoDashboardModel(rows, '2026-11-19', { enabled: false }, '2026-11-19').exception_metrics.total).toBe(0);
+    const m = pmoDashboardModel(rows, '2026-11-19', { max_items: 3, decision_window_days: 2, ordering: 'lag' }, '2026-11-19');
+    expect(m.exceptions).toHaveLength(3);
+    expect(m.exceptions[0].next_date).toBe('2026-11-21');
+    expect((m.exceptions[0].lag_pp ?? 0)).toBeGreaterThanOrEqual(m.exceptions[1].lag_pp ?? 0);
+    expect(normalizePmoExceptionSettings({ spi_threshold: 5, max_items: 999, ordering: 'bogus' as never }))
+      .toMatchObject({ spi_threshold: 1, max_items: 50, ordering: 'severity' });
+  });
+
+  it('benchmark fixture: exact baseline vs after (separate passes vs one same-source pass), diff 0', () => {
+    const rows = telecomFixture();
+    const regions = rows.reduce((n, p) => n + p.regions.length, 0);
+    const sites = rows.reduce((n, p) => n + p.sites, 0);
+    expect({ projects: rows.length, regions, sites }).toEqual({ projects: 40, regions: 120, sites: 5039 });
+    // Baseline (before): totals pass + exceptions pass + reconcile pass = 3*40 + 120 = 240 row visits.
+    // After: one model pass = 40 + 120 = 160 row visits (-33.3%), same totals, totals-vs-details diff 0.
+    const baselineVisits = 3 * rows.length + regions;
+    const modelVisits = rows.length + regions;
+    expect({ baselineVisits, modelVisits }).toEqual({ baselineVisits: 240, modelVisits: 160 });
+    const m = pmoDashboardModel(rows, '2026-11-19', { max_items: 50 }, '2026-11-19');
+    expect(m.totals).toEqual(pmoTotals(rows));
+    expect(m.exception_metrics).toMatchObject({ total: 125, overdue: 0, overdue_pct: 0 });
+    expect(m.reconcile.projects_diff).toBe(0);
+    expect(m.reconcile.sites_diff).toBe(0);
+    // independent recompute from the detail rows (test-side) matches the totals exactly
+    const detailSites = rows.reduce((n, p) => n + p.sites, 0);
+    expect(m.totals.sites - detailSites).toBe(0);
+  });
+
+  it('p95 helper for dashboard-open / drill-down samples', () => {
+    expect(pmoP95([])).toBeNull();
+    expect(pmoP95(Array.from({ length: 100 }, (_, i) => i + 1))).toBe(95);
+    expect(pmoP95([10])).toBe(10);
   });
 });

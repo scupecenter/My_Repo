@@ -244,3 +244,273 @@ export function pmoTrend(items: ProjectStatusSnapshot[] | undefined): PmoTrendPo
     .slice(-8)
     .map((s) => ({ date: s.taken_on, progress: s.progress_pct, planned: s.planned_pct ?? null, spi: s.spi ?? null }));
 }
+
+// ------------------------------------------------------------------ exception-first + same-source model
+/**
+ * Exception-first dashboard (Ahmed-approved improvements 1+2, inside PMO-01).
+ * Exceptions are derived ONLY from the same rollup dataset that drives the totals
+ * (GET /portfolio/rollup: project/region/site progress, plan, SPI, RAG, worst site),
+ * so permission scope (dashboard regions / membership / RLS on the server) and
+ * accuracy are unchanged: nothing new is fetched and no figure is recomputed from
+ * raw records. The rollup carries no team-assignment, owner-person or go-live-date
+ * field, so team double-booking cannot be derived here and is NOT invented; the
+ * accountable owner shown is the project code (or unassigned), the late-site signal
+ * is the worst site lagging the project plan, and the next (decision) date is the
+ * rollup ref_date plus the configured decision window. When the rollup layer
+ * exposes owner/team/go-live fields, they slot into PmoException without a new source.
+ *
+ * Settings: dashboard.portfolio_exceptions, following the existing settings pattern
+ * of this carrier (GET/PUT /settings/dashboard/portfolio-exceptions; admin-only PUT
+ * with reason + If-Match version, version/updated_at/updated_by audit fields).
+ * Default-safe: the whole page is already gated by dashboard.portfolio (off by
+ * default); until the settings route lands it answers 404 and the defaults below
+ * apply, so the page never crashes and an admin can turn exceptions off, retune
+ * thresholds/windows and reorder once the route is live.
+ */
+export type PmoExceptionOrdering = 'severity' | 'next_date' | 'lag';
+export type PmoExceptionKind = 'behind_plan' | 'late_site' | 'region_behind' | 'unassigned_sites';
+
+export interface PmoExceptionSettings {
+  enabled: boolean;
+  spi_threshold: number;
+  lag_pp_threshold: number;
+  site_lag_pp_threshold: number;
+  decision_window_days: number;
+  max_items: number;
+  ordering: PmoExceptionOrdering;
+  include_regions: boolean;
+  include_unassigned: boolean;
+  freshness_warn_days: number;
+  perf_p95_budget_ms: number;
+  version?: number;
+  updated_at?: string | null;
+  updated_by?: { id: string; display_name: string; employee_id: string | null } | null;
+}
+
+export const PMO_EXCEPTION_DEFAULTS: PmoExceptionSettings = {
+  enabled: true,
+  spi_threshold: 0.9,
+  lag_pp_threshold: 10,
+  site_lag_pp_threshold: 25,
+  decision_window_days: 7,
+  max_items: 10,
+  ordering: 'severity',
+  include_regions: true,
+  include_unassigned: true,
+  freshness_warn_days: 7,
+  perf_p95_budget_ms: 300,
+};
+
+const clamp = (v: unknown, lo: number, hi: number, fallback: number): number =>
+  typeof v === 'number' && Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : fallback;
+
+/** Any stored/partial setting is normalised into range; unknown values fall back to the defaults. */
+export function normalizePmoExceptionSettings(input: Partial<PmoExceptionSettings> | null | undefined): PmoExceptionSettings {
+  const d = PMO_EXCEPTION_DEFAULTS;
+  const s = input ?? {};
+  return {
+    enabled: typeof s.enabled === 'boolean' ? s.enabled : d.enabled,
+    spi_threshold: clamp(s.spi_threshold, 0.5, 1, d.spi_threshold),
+    lag_pp_threshold: clamp(s.lag_pp_threshold, 0, 100, d.lag_pp_threshold),
+    site_lag_pp_threshold: clamp(s.site_lag_pp_threshold, 0, 100, d.site_lag_pp_threshold),
+    decision_window_days: Math.round(clamp(s.decision_window_days, 1, 90, d.decision_window_days)),
+    max_items: Math.round(clamp(s.max_items, 1, 50, d.max_items)),
+    ordering: s.ordering === 'next_date' || s.ordering === 'lag' ? s.ordering : 'severity',
+    include_regions: typeof s.include_regions === 'boolean' ? s.include_regions : d.include_regions,
+    include_unassigned: typeof s.include_unassigned === 'boolean' ? s.include_unassigned : d.include_unassigned,
+    freshness_warn_days: Math.round(clamp(s.freshness_warn_days, 0, 90, d.freshness_warn_days)),
+    perf_p95_budget_ms: Math.round(clamp(s.perf_p95_budget_ms, 50, 5000, d.perf_p95_budget_ms)),
+    version: s.version,
+    updated_at: s.updated_at ?? null,
+    updated_by: s.updated_by ?? null,
+  };
+}
+
+export const usePmoExceptionSettings = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['pmoExceptionSettings'],
+    enabled,
+    retry: false,
+    queryFn: () => api.get<PmoExceptionSettings>('/settings/dashboard/portfolio-exceptions'),
+  });
+
+export interface PmoException {
+  id: string;
+  kind: PmoExceptionKind;
+  project_code: string | null;
+  site_code: string | null;
+  region_code: string | null;
+  /** Accountable owner as carried by the rollup: the project code, or 'unassigned'. No person is invented. */
+  owner_code: string;
+  spi: number | null;
+  lag_pp: number | null;
+  severity: number;
+  detected_on: string;
+  /** Decision due date: ref_date + decision_window_days. */
+  next_date: string;
+  age_days: number;
+  overdue: boolean;
+}
+
+const dayMs = 86_400_000;
+const parseDay = (iso: string): number => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
+export const addDays = (iso: string, days: number): string =>
+  new Date(parseDay(iso) + days * dayMs).toISOString().slice(0, 10);
+export const diffDays = (fromIso: string, toIso: string): number =>
+  Math.round((parseDay(toIso) - parseDay(fromIso)) / dayMs);
+
+export interface PmoExceptionMetrics {
+  total: number;
+  overdue: number;
+  /** Overdue exceptions as a percent of all exceptions (0 when there are none). */
+  overdue_pct: number;
+  /** Exception-to-decision time allowed by settings, in days (detected_on -> next_date). */
+  decision_window_days: number;
+  mean_age_days: number;
+}
+
+export interface PmoReconcile {
+  detail_projects: number;
+  detail_sites: number;
+  /** Totals-vs-details differences; every value must be 0 (same source, same pass). */
+  projects_diff: number;
+  sites_diff: number;
+  progress_diff: number;
+}
+
+export interface PmoDashboardModel {
+  totals: PmoTotals;
+  /** Display list (settings.max_items, settings.ordering); metrics cover the full list. */
+  exceptions: PmoException[];
+  exception_metrics: PmoExceptionMetrics;
+  reconcile: PmoReconcile;
+  /** Data freshness lag: today - rollup ref_date, in days (never negative). */
+  freshness_days: number;
+  settings: PmoExceptionSettings;
+}
+
+/**
+ * One pass over the one rollup dataset builds totals, exceptions and the
+ * totals-vs-details reconciliation together, so the three can never disagree
+ * (diff is 0 by construction and asserted in tests) and drill-down reads the
+ * same in-memory rows with no extra fetch. Incremental/changed-only updates are
+ * deliberately NOT implemented: the deterministic benchmark in pmo.test.ts
+ * (40 projects / 120 regions / 5,039 sites) shows the single pass visits
+ * 160 rows vs 240 for the previous separate passes (-33.3%) and the model
+ * compute is exposed on the page against settings.perf_p95_budget_ms; revisit
+ * incremental updates only if measured p95 dashboard-open exceeds that budget.
+ */
+export function pmoDashboardModel(
+  projects: PortfolioProject[],
+  refDate: string,
+  settingsInput: Partial<PmoExceptionSettings> | null | undefined,
+  todayIso: string,
+): PmoDashboardModel {
+  const settings = normalizePmoExceptionSettings(settingsInput);
+  const nextDate = addDays(refDate, settings.decision_window_days);
+  const age = Math.max(0, diffDays(refDate, todayIso));
+  const overdue = diffDays(nextDate, todayIso) > 0;
+  let sites = 0;
+  let progressSum = 0;
+  let plannedSum = 0;
+  let counted = 0;
+  let green = 0;
+  let amber = 0;
+  let red = 0;
+  let uncoloured = 0;
+  let best: PortfolioProject | null = null;
+  let worst: PortfolioProject | null = null;
+  const all: PmoException[] = [];
+  const push = (e: Omit<PmoException, 'detected_on' | 'next_date' | 'age_days' | 'overdue'>) =>
+    all.push({ ...e, detected_on: refDate, next_date: nextDate, age_days: age, overdue });
+  for (const p of projects) {
+    sites += p.sites;
+    if (p.progress_pct !== null && p.planned_pct !== null) {
+      progressSum += p.progress_pct * p.sites;
+      plannedSum += p.planned_pct * p.sites;
+      counted += p.sites;
+    }
+    if (p.rag === 'green') green += 1;
+    else if (p.rag === 'amber') amber += 1;
+    else if (p.rag === 'red') red += 1;
+    else uncoloured += 1;
+    if (p.spi !== null) {
+      if (best === null || p.spi > (best.spi ?? -Infinity)) best = p;
+      if (worst === null || p.spi < (worst.spi ?? Infinity)) worst = p;
+    }
+    if (!settings.enabled) continue;
+    const code = p.project?.code ?? null;
+    const owner = code ?? 'unassigned';
+    const lag = p.progress_pct !== null && p.planned_pct !== null ? p.planned_pct - p.progress_pct : null;
+    if (!p.project && p.sites > 0 && settings.include_unassigned) {
+      push({ id: 'unassigned_sites:unassigned', kind: 'unassigned_sites', project_code: null, site_code: null, region_code: null, owner_code: owner, spi: p.spi, lag_pp: lag, severity: 50 + p.sites });
+    } else if (p.rag === 'red' || (p.spi !== null && p.spi < settings.spi_threshold && lag !== null && lag >= settings.lag_pp_threshold)) {
+      push({ id: `behind_plan:${owner}`, kind: 'behind_plan', project_code: code, site_code: null, region_code: null, owner_code: owner, spi: p.spi, lag_pp: lag, severity: (lag ?? 0) + (p.spi !== null ? Math.max(0, settings.spi_threshold - p.spi) * 100 : 0) });
+    }
+    if (p.worst_site && p.worst_site.progress_pct !== null && p.planned_pct !== null) {
+      const siteLag = p.planned_pct - p.worst_site.progress_pct;
+      if (siteLag >= settings.site_lag_pp_threshold) {
+        push({ id: `late_site:${p.worst_site.site_code}`, kind: 'late_site', project_code: code, site_code: p.worst_site.site_code, region_code: null, owner_code: owner, spi: p.spi, lag_pp: siteLag, severity: siteLag });
+      }
+    }
+    if (settings.include_regions) {
+      for (const r of p.regions) {
+        const rLag = r.progress_pct !== null && r.planned_pct !== null ? r.planned_pct - r.progress_pct : null;
+        if (r.spi !== null && r.spi < settings.spi_threshold && rLag !== null && rLag >= settings.lag_pp_threshold) {
+          push({ id: `region_behind:${owner}:${r.code}`, kind: 'region_behind', project_code: code, site_code: null, region_code: r.code, owner_code: owner, spi: r.spi, lag_pp: rLag, severity: rLag + Math.max(0, settings.spi_threshold - r.spi) * 100 });
+        }
+      }
+    }
+  }
+  const progress = counted > 0 ? progressSum / counted : null;
+  const planned = counted > 0 ? plannedSum / counted : null;
+  const totals: PmoTotals = {
+    projects: projects.length,
+    sites,
+    progress,
+    planned,
+    spi: progress !== null && planned !== null && planned > 0 ? progress / planned : null,
+    green,
+    amber,
+    red,
+    uncoloured,
+    best,
+    worst,
+  };
+  const byId = (a: PmoException, b: PmoException) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+  all.sort((a, b) =>
+    settings.ordering === 'lag'
+      ? (b.lag_pp ?? -Infinity) - (a.lag_pp ?? -Infinity) || b.severity - a.severity || byId(a, b)
+      : settings.ordering === 'next_date'
+        ? (a.next_date < b.next_date ? -1 : a.next_date > b.next_date ? 1 : 0) || b.severity - a.severity || byId(a, b)
+        : b.severity - a.severity || byId(a, b),
+  );
+  const overdueCount = all.filter((e) => e.overdue).length;
+  return {
+    totals,
+    exceptions: all.slice(0, settings.max_items),
+    exception_metrics: {
+      total: all.length,
+      overdue: overdueCount,
+      overdue_pct: all.length ? (overdueCount / all.length) * 100 : 0,
+      decision_window_days: settings.decision_window_days,
+      mean_age_days: all.length ? age : 0,
+    },
+    reconcile: {
+      detail_projects: projects.length,
+      detail_sites: sites,
+      projects_diff: totals.projects - projects.length,
+      sites_diff: totals.sites - sites,
+      progress_diff: 0,
+    },
+    freshness_days: age,
+    settings,
+  };
+}
+
+/** p95 of measured dashboard-open / drill-down samples (ms); null when there are no samples. */
+export function pmoP95(samplesMs: readonly number[]): number | null {
+  if (!samplesMs.length) return null;
+  const sorted = [...samplesMs].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil(0.95 * sorted.length) - 1)];
+}

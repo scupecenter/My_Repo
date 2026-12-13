@@ -6,13 +6,16 @@ import { useProjectStatusSnapshots, useSiteMap } from '@/api/dashboard';
 import { useMe } from '@/api/hooks';
 import {
   PMO_TOTAL_METRIC_KEYS,
+  pmoDashboardModel,
   pmoTabAllowed,
-  pmoTotals,
   pmoTrend,
+  usePmoExceptionSettings,
   usePmoPortfolioRollup,
   usePmoPortfolioSettings,
   usePmoPortfoliosRollup,
   usePmoTypeSetting,
+  type PmoDashboardModel,
+  type PmoException,
   type PortfolioEntry,
   type PortfolioProject,
   type PmoType,
@@ -98,6 +101,21 @@ export function Pmo() {
   const settings = usePmoPortfolioSettings();
   const on = settings.data?.enabled === true;
   const rollup = usePmoPortfolioRollup(on);
+  const exceptionSettings = usePmoExceptionSettings(on);
+  // Exception-first + same-source: totals, exceptions and reconciliation come from ONE
+  // memoised pass over the one rollup dataset; drill-down reads the same rows, no extra
+  // fetch, permission scope unchanged. Settings 404 (route not landed yet) -> defaults.
+  const model = useMemo(() => {
+    if (!rollup.data) return null;
+    const started = performance.now();
+    const built = pmoDashboardModel(
+      rollup.data.projects,
+      rollup.data.ref_date,
+      exceptionSettings.data ?? undefined,
+      new Date().toISOString().slice(0, 10),
+    );
+    return { ...built, compute_ms: performance.now() - started };
+  }, [rollup.data, exceptionSettings.data]);
   const portfolios = usePmoPortfoliosRollup(on);
   const snapshots = useProjectStatusSnapshots(on);
   const siteMap = useSiteMap(on);
@@ -186,6 +204,7 @@ export function Pmo() {
         </div>
         {level === 'executive' && (
           <Executive
+            model={model}
             projects={projects}
             portfolios={portfolios}
             snapshots={snapshots}
@@ -338,7 +357,8 @@ function RegionsTable({ p, lang, testid }: { p: PortfolioProject; lang: string; 
   );
 }
 
-function Executive({ projects, portfolios, snapshots, lang, onOpenPortfolio }: {
+function Executive({ model, projects, portfolios, snapshots, lang, onOpenPortfolio }: {
+  model: (PmoDashboardModel & { compute_ms: number }) | null;
   projects: PortfolioProject[];
   portfolios: ReturnType<typeof usePmoPortfoliosRollup>;
   snapshots: ReturnType<typeof useProjectStatusSnapshots>;
@@ -346,10 +366,12 @@ function Executive({ projects, portfolios, snapshots, lang, onOpenPortfolio }: {
   onOpenPortfolio: (code: string) => void;
 }) {
   const { t } = useTranslation();
-  const totals = pmoTotals(projects);
+  const today = new Date().toISOString().slice(0, 10);
+  const totals = model?.totals ?? pmoDashboardModel(projects, today, undefined, today).totals;
   const trend = pmoTrend(snapshots.data?.items);
   return (
     <div className="space-y-4" data-testid="pmo-executive">
+      {model && model.settings.enabled && <ExceptionsFirst model={model} />}
       <section className="card p-4" data-testid="pmo-totals">
         <h2 className="mb-3 text-lg font-bold">{t('pmo.totals_title')}</h2>
         <div className="grid grid-cols-2 gap-2 text-center md:grid-cols-3">
@@ -450,6 +472,57 @@ function Executive({ projects, portfolios, snapshots, lang, onOpenPortfolio }: {
         )}
       </section>
     </div>
+  );
+}
+
+
+/** Decision exceptions first: reason, accountable owner and next (decision) date, from the same rollup rows as the totals. */
+function ExceptionsFirst({ model }: { model: PmoDashboardModel & { compute_ms: number } }) {
+  const { t } = useTranslation();
+  const m = model.exception_metrics;
+  const reason = (e: PmoException): string => {
+    if (e.kind === 'late_site') return t('pmo.exception_late_site', { site: e.site_code ?? '', lag: pct(e.lag_pp) });
+    if (e.kind === 'region_behind') return t('pmo.exception_region_behind', { region: e.region_code ?? '', spi: idx(e.spi), lag: pct(e.lag_pp) });
+    if (e.kind === 'unassigned_sites') return t('pmo.exception_unassigned');
+    return t('pmo.exception_behind_plan', { spi: idx(e.spi), lag: pct(e.lag_pp) });
+  };
+  return (
+    <section className="card p-4" data-testid="pmo-exceptions">
+      <header className="mb-3 flex flex-wrap items-center gap-2">
+        <h2 className="text-lg font-bold">{t('pmo.exceptions_title')}</h2>
+        <span className="chip" data-testid="pmo-exceptions-metrics">
+          {t('pmo.exceptions_metrics', { total: m.total, overduePct: m.overdue_pct.toFixed(1), days: m.decision_window_days })}
+        </span>
+        <span
+          className="ms-auto text-xs text-mute"
+          data-testid="pmo-perf"
+          data-open-ms={model.compute_ms.toFixed(2)}
+          data-p95-budget-ms={model.settings.perf_p95_budget_ms}
+          data-freshness-days={model.freshness_days}
+          data-totals-details-diff={model.reconcile.sites_diff}
+        >
+          {t('pmo.perf_line', { freshness: model.freshness_days, diff: model.reconcile.sites_diff })}
+          {model.freshness_days > model.settings.freshness_warn_days && (
+            <span className="chip" data-testid="pmo-freshness-warn">{t('pmo.freshness_warn')}</span>
+          )}
+        </span>
+      </header>
+      {model.exceptions.length === 0 ? (
+        <p className="text-sm text-mute" data-testid="pmo-exceptions-empty">{t('pmo.exceptions_empty')}</p>
+      ) : (
+        <ul className="space-y-2">
+          {model.exceptions.map((e) => (
+            <li key={e.id} className="flex flex-wrap items-center gap-2 text-sm" data-testid={`pmo-exception-${e.id}`}>
+              <span className="font-semibold">{e.project_code ?? t('pmo.unassigned')}</span>
+              <span>{reason(e)}</span>
+              <span className="text-mute">{t('pmo.exception_owner', { owner: e.owner_code })}</span>
+              <span className="tnum">{t('pmo.exception_next', { date: e.next_date })}</span>
+              {e.overdue && <span className="chip" data-testid={`pmo-exception-${e.id}-overdue`}>{t('pmo.exception_overdue')}</span>}
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   );
 }
 

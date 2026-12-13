@@ -41,6 +41,14 @@ test('shows the executive totals, trend and portfolio cards once on', async () =
   expect(await screen.findByTestId('pmo-trend-2026-11-19')).toHaveTextContent('76.5%');
   expect(await screen.findByTestId('pmo-portfolio-prog-portfolio-progress')).toHaveTextContent('55.2%');
   expect(await screen.findByTestId('pmo-portfolio-unassigned')).toBeInTheDocument();
+  // exception-first: decision exceptions render before the totals, with owner and next date,
+  // derived from the same rollup rows (north behind plan, BG105/TR115 late sites)
+  const exceptions = await screen.findByTestId('pmo-exceptions');
+  expect(exceptions).toHaveTextContent('Decision exceptions first');
+  expect(screen.getByTestId('pmo-exception-behind_plan:north')).toHaveTextContent('Owner: north');
+  expect(screen.getByTestId('pmo-exception-late_site:BG105')).toBeInTheDocument();
+  expect(exceptions.compareDocumentPosition(screen.getByTestId('pmo-totals')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  expect(screen.getByTestId('pmo-perf')).toHaveAttribute('data-totals-details-diff', '0');
 });
 
 test('picks a project and drills to its regions and sites', async () => {

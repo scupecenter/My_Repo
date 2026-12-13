@@ -54,6 +54,42 @@ Until #3865 lands the read answers 404 and the chip stays hidden; the rest of th
 - Mock: `handlers.settings.ts` carries the portfolio setting + both rollups + the PMO type read/switch (governance
   table of #3865, field for field). `realApi.ts` passes the six routes through to the real API.
 
+## Exception-first + dashboard speed (improvements 1+2)
+- Executive level opens with decision exceptions first, derived only from the same
+  `GET /portfolio/rollup` rows as the totals (no new fetch, permission scope/RLS and
+  accuracy unchanged): behind-plan project (red RAG, or SPI and lag past thresholds),
+  late site (worst site lagging the project plan), behind region, and sites not
+  assigned to a project. Each shows reason, accountable owner (project code, or
+  unassigned — the rollup carries no owner-person, team-assignment or go-live-date
+  field, so team double-booking is not invented and no person is fabricated) and the
+  next decision date (`ref_date` + decision window), with an overdue marker.
+  Metrics: exception-to-decision window (days), overdue exception % (full list, not
+  only the displayed slice), mean age.
+- Settings `dashboard.portfolio_exceptions` (`GET/PUT /settings/dashboard/portfolio-exceptions`,
+  existing audited pattern: admin-only PUT, reason, `If-Match` version,
+  version/updated_at/updated_by): `enabled`, `spi_threshold` (0.9),
+  `lag_pp_threshold` (10), `site_lag_pp_threshold` (25), `decision_window_days` (7),
+  `max_items` (10), `ordering` (severity|next_date|lag), `include_regions`,
+  `include_unassigned`, `freshness_warn_days` (7), `perf_p95_budget_ms` (300).
+  Default-safe: the page stays gated by `dashboard.portfolio` (off by default);
+  until the settings route lands it answers 404 and these defaults apply. Bilingual
+  ar/en labels (`pmo.exception_*`, `pmo.exceptions_*`, `pmo.perf_line`).
+  Backend contract owed by the settings/rollup owner: persist the setting with the
+  audit fields above; no OpenAPI change in this PR (no route is served here, the
+  mock carries the contract field for field, as with the PMO type read).
+- Speed without accuracy loss: totals, exceptions and reconciliation are built in
+  ONE memoised pass over the one rollup dataset (`pmoDashboardModel`); drill-down
+  reads the same in-memory rows. Totals-vs-details diff is 0 by construction and
+  asserted. The page exposes measured model-open ms, the p95 budget, freshness lag
+  (today − `ref_date`) and the diff (`pmo-perf` data attributes); `pmoP95` is the
+  p95 helper for dashboard-open/drill-down samples. Incremental/changed-only
+  updates are NOT implemented: baseline measurement (deterministic fixture in
+  `pmo.test.ts`: 40 projects, 120 regions, 5,039 sites) shows separate
+  totals+exceptions+reconcile passes visit 240 rows vs 160 for the one pass
+  (−33.3%), with identical totals and 125 exceptions on the fixture; revisit
+  incremental updates only if measured p95 dashboard-open exceeds
+  `perf_p95_budget_ms`.
+
 ## Out of scope
 No migration, no API change, no contract change in this PR (the type setting is #3865's; the rollup is the
 portfolio PRs'). No change to the current dashboard, no deletion, no merge of anything else.

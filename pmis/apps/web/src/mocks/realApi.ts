@@ -1005,6 +1005,8 @@ export const REAL_API_AUTH_USERS = [
   // PMO-01: the portfolio dashboard reads the rollup layer of #1938/#1945/#2488/#3488/#3096 and the PMO type of PMO-13 #3865.
   ['get', '/settings/dashboard/portfolio'],
   ['put', '/settings/dashboard/portfolio'],
+  ['get', '/settings/dashboard/portfolio-exceptions'],
+  ['put', '/settings/dashboard/portfolio-exceptions'],
   ['get', '/portfolio/rollup'],
   ['get', '/project-portfolios/rollup'],
   ['get', '/project-portfolios'],

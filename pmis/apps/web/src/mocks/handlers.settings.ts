@@ -724,6 +724,9 @@ const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_GOVERNANCE
 /** The portfolio rollup (PMO-01, reusing the portfolio layer of #1938/#1945/#2488/#3488/#3096): the setting dashboard.portfolio, off until an admin saves it on; the rollup is the two demo projects below, whose best/worst sites are real mock site codes (TR101, BG105, TR108, TR115). */
 let portfolioState = { enabled: false, version: 0, updated_at: null as string | null, updated_by: null as null };
 const portfolioSettingsView = () => ({ ...portfolioState });
+/** Exception-first settings (dashboard.portfolio_exceptions): same audited pattern as dashboard.portfolio — admin PUT, reason, If-Match version, updated_at/updated_by. Defaults match PMO_EXCEPTION_DEFAULTS in api/pmo.ts. */
+let exceptionState = { enabled: true, spi_threshold: 0.9, lag_pp_threshold: 10, site_lag_pp_threshold: 25, decision_window_days: 7, max_items: 10, ordering: 'severity' as 'severity' | 'next_date' | 'lag', include_regions: true, include_unassigned: true, freshness_warn_days: 7, perf_p95_budget_ms: 300, version: 0, updated_at: null as string | null, updated_by: null as null };
+const exceptionSettingsView = () => ({ ...exceptionState });
 const PMO_ROLLUP = {
   ref_date: '2026-11-19',
   projects: [
@@ -1410,6 +1413,25 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     portfolioState = { ...portfolioState, version: portfolioState.version + 1, enabled: b.enabled!, updated_at: new Date().toISOString() };
     return HttpResponse.json(portfolioSettingsView(), tag(portfolioState.version));
+  }),
+  http.get(`${B}/settings/dashboard/portfolio-exceptions`, () => { const g = guard(); if (g) return g; return HttpResponse.json(exceptionSettingsView(), tag(exceptionState.version)); }),
+  http.put(`${B}/settings/dashboard/portfolio-exceptions`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, exceptionState.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown> & { reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    const num = (k: string, lo: number, hi: number) => { if (typeof b[k] !== 'number' || (b[k] as number) < lo || (b[k] as number) > hi) errs.push({ path: `/${k}`, code: 'invalid' }); };
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    num('spi_threshold', 0.5, 1); num('lag_pp_threshold', 0, 100); num('site_lag_pp_threshold', 0, 100);
+    num('decision_window_days', 1, 90); num('max_items', 1, 50); num('freshness_warn_days', 0, 90); num('perf_p95_budget_ms', 50, 5000);
+    if (b.ordering !== 'severity' && b.ordering !== 'next_date' && b.ordering !== 'lag') errs.push({ path: '/ordering', code: 'invalid' });
+    if (typeof b.include_regions !== 'boolean') errs.push({ path: '/include_regions', code: 'required' });
+    if (typeof b.include_unassigned !== 'boolean') errs.push({ path: '/include_unassigned', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    exceptionState = { ...exceptionState, enabled: b.enabled as boolean, spi_threshold: b.spi_threshold as number, lag_pp_threshold: b.lag_pp_threshold as number, site_lag_pp_threshold: b.site_lag_pp_threshold as number, decision_window_days: b.decision_window_days as number, max_items: b.max_items as number, ordering: b.ordering as typeof exceptionState.ordering, include_regions: b.include_regions as boolean, include_unassigned: b.include_unassigned as boolean, freshness_warn_days: b.freshness_warn_days as number, perf_p95_budget_ms: b.perf_p95_budget_ms as number, version: exceptionState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(exceptionSettingsView(), tag(exceptionState.version));
   }),
   http.get(`${B}/portfolio/rollup`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PMO_ROLLUP); }),
   http.get(`${B}/project-portfolios/rollup`, () => { const g = guard(); if (g) return g; return HttpResponse.json(PMO_PORTFOLIOS_ROLLUP); }),

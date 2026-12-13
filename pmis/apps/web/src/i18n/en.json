@@ -815,7 +815,19 @@
     "type_strategic": "Strategic",
     "type_unset": "No type set",
     "unassigned": "Unassigned",
-    "site_open": "Open site {{site}}"
+    "site_open": "Open site {{site}}",
+    "exceptions_title": "Decision exceptions first",
+    "exceptions_metrics": "{{total}} exceptions · {{overduePct}}% overdue · decision within {{days}} days",
+    "exceptions_empty": "No decision exceptions at the current thresholds.",
+    "exception_behind_plan": "Behind plan (SPI {{spi}}, lag {{lag}})",
+    "exception_late_site": "Late site {{site}} lags the plan by {{lag}}",
+    "exception_region_behind": "Region {{region}} behind (SPI {{spi}}, lag {{lag}})",
+    "exception_unassigned": "Sites not assigned to a project",
+    "exception_owner": "Owner: {{owner}}",
+    "exception_next": "Next decision: {{date}}",
+    "exception_overdue": "Overdue",
+    "perf_line": "Data freshness lag: {{freshness}} days · totals-vs-details diff: {{diff}}",
+    "freshness_warn": "Stale data"
   },
   "toast": {
     "done": "Done",

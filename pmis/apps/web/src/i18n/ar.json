@@ -815,7 +815,19 @@
     "type_strategic": "استراتيجي",
     "type_unset": "بلا نوع محدد",
     "unassigned": "بلا محفظة",
-    "site_open": "فتح الموقع {{site}}"
+    "site_open": "فتح الموقع {{site}}",
+    "exceptions_title": "استثناءات القرار أولاً",
+    "exceptions_metrics": "{{total}} استثناء · {{overduePct}}% متأخر · القرار خلال {{days}} أيام",
+    "exceptions_empty": "لا توجد استثناءات قرار عند الحدود الحالية.",
+    "exception_behind_plan": "متأخر عن المخطط (المؤشر {{spi}}، التأخر {{lag}})",
+    "exception_late_site": "الموقع المتأخر {{site}} يتأخر عن المخطط بمقدار {{lag}}",
+    "exception_region_behind": "المنطقة {{region}} متأخرة (المؤشر {{spi}}، التأخر {{lag}})",
+    "exception_unassigned": "مواقع غير مسندة إلى مشروع",
+    "exception_owner": "المسؤول: {{owner}}",
+    "exception_next": "القرار التالي: {{date}}",
+    "exception_overdue": "متأخر",
+    "perf_line": "تأخر حداثة البيانات: {{freshness}} أيام · فرق الإجماليات عن التفاصيل: {{diff}}",
+    "freshness_warn": "بيانات قديمة"
   },
   "toast": {
     "done": "تم",
