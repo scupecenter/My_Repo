@@ -20,7 +20,8 @@ slowest five.
 save may spend in triggers. The test fails when a migration adds a trigger past the cap. To add one, fold its rule into an existing trigger function (the links and the
 state rules are the usual homes), or raise the cap in the same PR and say why. The cap only goes down by itself: when a PR removes triggers, lower the numbers.
 
-9628 raises `register_records.total` from 49 to 51, `insert` from 31 to 33, `update` from 43 to 45 and `data_save` from 32 to 34 (`delete` stays 1: the triggers do not fire on delete): the two new registers (Benefits Realization, Benefit Reviews) each need their own
+Raised 2026-12-12 for #2101 (record links, migration 0922): `z_record_links_sync` (insert/update of data, state, is_current) and `z_record_links_gone` (delete) keep the derived record_links mirror in step with register_records; total 49 -> 51, insert 31 -> 32, update 43 -> 44, data_save 32 -> 33, delete 1 -> 2.
+9628 raises `register_records.total` by 2 (to 53 with 0922), `insert` by 2 (to 34), `update` by 2 (to 46) and `data_save` by 2 (to 35) (`delete` stays 2 from 0922: the 9628 triggers do not fire on delete): the two new registers (Benefits Realization, Benefit Reviews) each need their own
 row trigger (`b_benefits_realization_rules`, `b_benefit_reviews_rules`), one per register like every other register's rule trigger; both are BEFORE INSERT OR UPDATE OF data, state, so each counts for insert, update and data_save;
 folding them into an existing trigger would mix two registers' rules in one function.
 
