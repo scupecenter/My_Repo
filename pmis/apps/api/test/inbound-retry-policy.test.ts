@@ -90,8 +90,8 @@ describe('inbound retry policy (migration 9899)', () => {
     const rows = (await db.query(`SELECT kind, title FROM notifications WHERE title LIKE $1`, [`%${rid}%`])).rows as J[];
     if (n1 > 0) {
       expect(rows.length).toBe(n1);
-      expect(rows[0].kind).toBe('system');
-      expect(rows[0].title).toContain('alert-src');
+      expect(rows[0]!.kind).toBe('system');
+      expect(rows[0]!.title).toContain('alert-src');
       expect(n2).toBe(0);
     } else {
       // no System Admin in the test database: nobody to alert, and still no error
