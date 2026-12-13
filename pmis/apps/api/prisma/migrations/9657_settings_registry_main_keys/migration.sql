@@ -2,7 +2,7 @@
 -- registry audit, registered in the central registry.
 -- Mirror: db/sql/9657_settings_registry_main_keys.sql (kept byte-identical).
 --
--- Main-in union: while this carrier was open, main seeded ten settings keys the registry (9639-9654)
+-- Main-in union: while this carrier was open, main seeded eleven settings keys the registry (9639-9654)
 -- does not declare, so the completeness check would flag them in in_settings_missing and an admin could
 -- not see or edit them in one place. Each key below is declared once with the default its main seed
 -- carries today, global scope only (every reader reads the settings table), an editor with Arabic and
@@ -16,7 +16,8 @@
 --   reports.library.suggest_tags / reports.library.show_counts (10260, on by default, Settings > Data >
 --   Report library through admin_save_setting);
 --   ai.config (1661, admin_set_ai_config, Settings > AI > Config, off by default);
---   privacy.masked_fields (1843, admin_set_masked_fields, Settings > Data > Masking).
+--   privacy.masked_fields (1843, admin_set_masked_fields, Settings > Data > Masking);
+--   registers.link_derive (8020, admin_save_link_derive, Settings > Registers > Links).
 -- No default value changes and an admin-set value is never touched. No permission, role or grant
 -- change; RLS on settings_registry is unchanged (9639).
 
@@ -43,10 +44,12 @@ INSERT INTO public.settings_registry
   ('ai.config', 'ai', 'object', '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": []}'::jsonb, 'admin_set_ai_config', '/settings/ai/config', 'AI connection and feature switches (migration 1661). Off by default; external provider not allowed by default.',
    'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["access","provider","features"]}'::jsonb, '{"control":"json","section":"ai/config","label_en":"AI settings","label_ar":"إعدادات الذكاء الاصطناعي","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/ai/config","en":"AI settings screen","ar":"شاشة إعدادات الذكاء الاصطناعي"}]'::jsonb),
   ('privacy.masked_fields', 'privacy', 'object', '{"fields": []}'::jsonb, 'admin_set_masked_fields', '/settings/data/masking', 'Masked fields omitted from the AI context and the BI feed per scope (migration 1843).',
-   'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["fields"]}'::jsonb, '{"control":"json","section":"data/masking","label_en":"Masked fields","label_ar":"الحقول المقنّعة","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/masking","en":"Masked fields screen","ar":"شاشة الحقول المقنّعة"}]'::jsonb)
+   'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["fields"]}'::jsonb, '{"control":"json","section":"data/masking","label_en":"Masked fields","label_ar":"الحقول المقنّعة","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/masking","en":"Masked fields screen","ar":"شاشة الحقول المقنّعة"}]'::jsonb),
+  ('registers.link_derive', 'registers', 'array', '[]'::jsonb, 'admin_save_link_derive', '/settings/registers/links', 'Auto-fill rules (migration 8020): copy a field of the linked record into an empty field of the record that holds the link. A rule is switched off, never removed.',
+   'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"registers/links","label_en":"Link auto-fill rules","label_ar":"قواعد التعبئة التلقائية من الروابط","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registers/links","en":"Register links screen","ar":"شاشة روابط السجلات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_registry_main_keys_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9657, 'registered', 10),
+        jsonb_build_object('migration', 9657, 'registered', 11),
         'The settings keys seeded on main registered in the central registry (migration 9657, contract 0.15.9657).');
