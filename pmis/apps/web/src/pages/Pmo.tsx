@@ -563,7 +563,7 @@ function ExceptionsFirst({ compact, model }: { compact: boolean; model: PmoDashb
             <div key={e.id} role="row" className="grid grid-cols-[minmax(7rem,auto)_minmax(14rem,1fr)_minmax(8rem,auto)_minmax(8rem,auto)_minmax(6rem,auto)] border-b border-line text-sm last:border-0 hover:bg-hover" data-testid={`pmo-exception-${e.id}`}>
               <span role="rowheader" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold`}>{e.project_code ?? t('pmo.unassigned')}</span>
               <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'}`}>{reason(e)}</span>
-              <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-mute`}>{t('pmo.exception_owner', { owner: e.owner_code })}</span>
+              <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-mute`}>{t('pmo.exception_owner', { owner: e.owner_name ?? t('pmo.unassigned') })}</span>
               <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} tnum`}>{t('pmo.exception_next', { date: e.next_date })}</span>
               <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'}`}>{e.overdue && <span className="chip" data-testid={`pmo-exception-${e.id}-overdue`}>{t('pmo.exception_overdue')}</span>}</span>
             </div>

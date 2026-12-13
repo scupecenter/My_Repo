@@ -1,6 +1,9 @@
 -- 10947_portfolio_insight_pack: stakeholder engagement (29), internal benchmarking (30), telecom capability map (31), contractor 360 aggregation (32), coverage layer on the existing map (33), lessons linked to new projects (36), on the portfolio carrier.
 -- Mirror: db/sql/10947_portfolio_insight_pack.sql. Additive only. Settings portfolio.insight default off; while off every
--- function answers not_found. Writes need admin.settings edit, a reason, and are audited; admins are notified
+-- function answers not_found. The records carry no region and the aggregations span every region
+-- (contractor 360, coverage site coordinates), so the gate also refuses a caller whose dashboard.view
+-- is region-scoped: portfolio-wide data needs dashboard.view in all regions (the API adds the pmo tab).
+-- Writes need admin.settings edit, a reason, and are audited; admins are notified
 -- through the central notification engine (notify_emit) when the notify_admins setting is on. Titles are
 -- bilingual (title_en/title_ar). Admin only chooses, activates and adds data; no coding is needed to configure.
 SELECT set_config('app.region_ids', '*', true);
@@ -131,14 +134,21 @@ BEGIN
   RETURN public.portfolio_insight_settings_state(); END $$;
 CREATE OR REPLACE FUNCTION public.portfolio_insight_gate() RETURNS void LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
-  IF NOT coalesce((public.portfolio_insight_settings() ->> 'enabled')::boolean, false) THEN PERFORM public.wf_err('not_found'); END IF; END $$;
+  IF NOT coalesce((public.portfolio_insight_settings() ->> 'enabled')::boolean, false) THEN PERFORM public.wf_err('not_found'); END IF;
+  -- Portfolio-wide aggregations: a region-scoped dashboard.view must not widen into every
+  -- region's contractors, issues, snags, quality rows and site coordinates. NULL regions
+  -- from wf_actor_regions means every region (System Admin, all-regions grant or delegation);
+  -- the write door keeps its own admin.settings check on top of this gate.
+  IF public.wf_actor_regions('dashboard', 'view') IS NOT NULL
+     AND NOT public.app_actor_is_admin('admin.settings', 'edit') THEN
+    RAISE EXCEPTION 'portfolio insight needs dashboard.view in all regions' USING ERRCODE = 'insufficient_privilege'; END IF; END $$;
 
 CREATE OR REPLACE FUNCTION public.portfolio_insight_json() RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN PERFORM public.portfolio_insight_gate();
   RETURN jsonb_build_object('settings', public.portfolio_insight_settings(),
    'stakeholder_engagements', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,stakeholder_ref,name_en,name_ar,org_en,org_ar,project_ref,title_en,title_ar,engagement_kind,influence,interest,sentiment,planned_date,held_date,owner_id,next_action,next_action_due,status,version FROM public.stakeholder_engagements WHERE removed_at IS NULL) x),'[]'::jsonb),
    'benchmark_metrics', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,metric_code,title_en,title_ar,scope_kind,scope_ref,period,value,unit,sample_size,higher_is_better,version FROM public.benchmark_metrics WHERE removed_at IS NULL) x),'[]'::jsonb),
-   'telecom_capabilitys', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,domain,title_en,title_ar,maturity,target_maturity,owner_id,evidence_ref,assessed_at,status,version FROM public.telecom_capabilities WHERE removed_at IS NULL) x),'[]'::jsonb),
+   'telecom_capabilities', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,domain,title_en,title_ar,maturity,target_maturity,owner_id,evidence_ref,assessed_at,status,version FROM public.telecom_capabilities WHERE removed_at IS NULL) x),'[]'::jsonb),
    'site_coverage_profiles', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,site_ref,title_en,title_ar,technology,radius_km,sector_count,azimuth_deg,on_air_date,status,version FROM public.site_coverage_profiles WHERE removed_at IS NULL) x),'[]'::jsonb),
    'lesson_project_links', coalesce((SELECT jsonb_agg(to_jsonb(x) ORDER BY x.code) FROM (SELECT id,code,lesson_ref,project_ref,site_ref,category,title_en,title_ar,outcome,decided_by,decided_at,status,version FROM public.lesson_project_links WHERE removed_at IS NULL) x),'[]'::jsonb)); END $$;
 
@@ -261,10 +271,51 @@ END $$;
 CREATE OR REPLACE FUNCTION public.portfolio_insight_save(p_kind text, p_body jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE actor uuid := public.app_actor(); st jsonb := public.portfolio_insight_settings(); nid uuid; ver int; recipients uuid[];
+  req text[]; f text; allowed text[];
 BEGIN
   PERFORM public.portfolio_insight_gate(); PERFORM public.calc_require_admin('settings', true); PERFORM public.calc_require_reason(p_reason);
   IF coalesce(btrim(p_body->>'code'),'') = '' OR coalesce(btrim(p_body->>'title_en'),'') = '' THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/code', 'required', 'A code and an English title are required; the Arabic title is stored beside it.'))); END IF;
+  -- Kind-required fields and statuses are validated here so a missing field answers
+  -- validation_failed (422), never a NOT NULL or check-constraint failure (500).
+  req := CASE p_kind
+    WHEN 'benchmark_metric' THEN ARRAY['metric_code','scope_ref','period','value']
+    WHEN 'telecom_capability' THEN ARRAY['domain']
+    WHEN 'site_coverage_profile' THEN ARRAY['site_ref']
+    WHEN 'lesson_project_link' THEN ARRAY['lesson_ref','project_ref']
+    ELSE ARRAY[]::text[] END;
+  FOREACH f IN ARRAY req LOOP
+    IF coalesce(btrim(p_body->>f),'') = '' THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/' || f, 'required', f || ' is required for ' || p_kind || '.'))); END IF;
+  END LOOP;
+  allowed := CASE p_kind
+    WHEN 'stakeholder_engagement' THEN ARRAY['planned','held','action_open','done','cancelled']
+    WHEN 'telecom_capability' THEN ARRAY['draft','assessed','improving','achieved']
+    WHEN 'site_coverage_profile' THEN ARRAY['planned','installed','on_air','optimizing','retired']
+    WHEN 'lesson_project_link' THEN ARRAY['suggested','accepted','applied','not_applicable']
+    ELSE NULL END;
+  IF nullif(p_body->>'status','') IS NOT NULL AND (allowed IS NULL OR NOT (p_body->>'status' = ANY (allowed))) THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/status', 'invalid', 'That status does not belong to ' || p_kind || '.'))); END IF;
+  -- Real calendar dates only: 2026-02-31 has the shape but cannot be stored.
+  FOREACH f IN ARRAY ARRAY['planned_date','held_date','next_action_due','assessed_at','on_air_date'] LOOP
+    IF nullif(p_body->>f,'') IS NOT NULL THEN
+      BEGIN PERFORM (p_body->>f)::date;
+      EXCEPTION WHEN others THEN
+        PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/' || f, 'invalid', f || ' is not a real calendar date.')));
+      END;
+    END IF;
+  END LOOP;
+  IF nullif(p_body->>'decided_at','') IS NOT NULL THEN
+    BEGIN PERFORM (p_body->>'decided_at')::timestamptz;
+    EXCEPTION WHEN others THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/decided_at', 'invalid', 'decided_at is not a real date and time.')));
+    END;
+  END IF;
+  FOREACH f IN ARRAY ARRAY['owner_id','decided_by'] LOOP
+    IF nullif(p_body->>f,'') IS NOT NULL
+       AND NOT EXISTS (SELECT 1 FROM public.users u WHERE u.id = (p_body->>f)::uuid) THEN
+      PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/' || f, 'invalid', f || ' is not a known user.'))); END IF;
+  END LOOP;
   IF p_kind = 'stakeholder_engagement' THEN
     INSERT INTO public.stakeholder_engagements (code,stakeholder_ref,name_en,name_ar,org_en,org_ar,project_ref,title_en,title_ar,engagement_kind,influence,interest,sentiment,planned_date,held_date,owner_id,next_action,next_action_due,status,created_by,updated_by)
     VALUES (p_body->>'code',nullif(p_body->>'stakeholder_ref',''),nullif(p_body->>'name_en',''),nullif(p_body->>'name_ar',''),nullif(p_body->>'org_en',''),nullif(p_body->>'org_ar',''),nullif(p_body->>'project_ref',''),nullif(p_body->>'title_en',''),nullif(p_body->>'title_ar',''),coalesce(nullif(p_body->>'engagement_kind',''),'meeting'),nullif(p_body->>'influence','')::int,nullif(p_body->>'interest','')::int,nullif(p_body->>'sentiment',''),nullif(p_body->>'planned_date','')::date,nullif(p_body->>'held_date','')::date,nullif(p_body->>'owner_id','')::uuid,nullif(p_body->>'next_action',''),nullif(p_body->>'next_action_due','')::date,coalesce(nullif(p_body->>'status',''),'planned'),actor,actor)
@@ -347,7 +398,7 @@ END $$;
 -- Settings registry (9639): declare portfolio.insight once with its seed default so the
 -- completeness check stays empty and an admin sees it in one place. Off by default.
 -- Guarded: on a fresh install this migration runs before the registry (9639) in lexical
--- order, so 9657 declares the key there; on an existing install the insert below runs.
+-- order, so 9661 declares the key there; on an existing install the insert below runs.
 DO $$
 BEGIN
   IF to_regclass('public.settings_registry') IS NOT NULL THEN

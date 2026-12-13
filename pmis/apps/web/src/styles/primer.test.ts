@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest';
  * status colours, Cairo and RTL all keep working exactly as before.
  */
 const css = readFileSync(join(__dirname, 'primer.css'), 'utf8');
+const tokens = readFileSync(join(__dirname, 'tokens.css'), 'utf8');
 const index = readFileSync(join(__dirname, 'index.css'), 'utf8');
 const brands = readFileSync(join(__dirname, '..', 'lib', 'brands.ts'), 'utf8');
 
@@ -28,14 +29,14 @@ describe('primer presentation (dashboard, tables, forms, filters)', () => {
     expect(css).not.toMatch(/--state-[a-z]+-(fg|bg|border):/);
   });
 
-  it('paints the seventh (primer) profile in light and dark, above the same foundation', () => {
-    const six = [...brands.matchAll(/'([a-z]+)'/g)].map((m) => m[1])
-      .filter((b) => ['current', 'sham', 'executive', 'field', 'obsidian', 'sahara'].includes(b));
-    expect(new Set(six).size).toBe(6);
-    expect(css).toContain('[data-brand=primer]:not([data-theme=dark])');
-    expect(css).toContain('[data-theme=dark][data-brand=primer]');
-    // profile block recolours semantic tokens only (accent/surface/ink/line/sidebar)
-    const block = css.slice(css.indexOf('[data-brand=primer]'), css.indexOf('/* One scope list'));
+  it('registers the seventh (primer) profile in light and dark, above the same foundation', () => {
+    // selectable and savable like the other six: lib/brands.ts lists it (9661 registers it
+    // in the API enum, users.ui_brand and ui_brands() as well)
+    expect(brands).toContain("'current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer'");
+    expect(tokens).toContain('[data-brand=primer]:not([data-theme=dark])');
+    expect(tokens).toContain('[data-theme=dark][data-brand=primer]');
+    // profile blocks recolour semantic tokens only (accent/surface/ink/line/sidebar)
+    const block = tokens.slice(tokens.indexOf('[data-brand=primer]'));
     expect(block).toContain('--accent:');
     expect(block).not.toMatch(/--(done|open|wait|late|lock)/);
   });

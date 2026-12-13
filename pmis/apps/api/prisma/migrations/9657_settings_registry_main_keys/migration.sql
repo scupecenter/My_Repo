@@ -2,7 +2,7 @@
 -- registry audit, registered in the central registry.
 -- Mirror: db/sql/9657_settings_registry_main_keys.sql (kept byte-identical).
 --
--- Main-in union: while this carrier was open, main and the portfolio carrier seeded fifteen settings keys the registry (9639-9654)
+-- Main-in union: while this carrier was open, main seeded thirteen settings keys the registry (9639-9654)
 -- does not declare, so the completeness check would flag them in in_settings_missing and an admin could
 -- not see or edit them in one place. Each key below is declared once with the default its main seed
 -- carries today, global scope only (every reader reads the settings table), an editor with Arabic and
@@ -20,11 +20,7 @@
 --   registers.link_derive (8020, admin_save_link_derive, Settings > Registers > Links);
 --   dashboard.portfolio (2640, admin_save_portfolio, Settings > Screens > Dashboard, off by default);
 --   multi_project.config (7226 and 9445, admin_save_multi_project, Settings > Screens > Projects,
---   off by default, the isolation switch included);
---   portfolio.insight (10947, admin_set_portfolio_insight_settings, Settings > Screens > Dashboard,
---   off by default) and dashboard.portfolio_exceptions (11614, admin_save_portfolio_exceptions,
---   Settings > Screens > Dashboard, off by default): seeded by migrations that run before the
---   registry in lexical order on a fresh install, so they are declared here as well.
+--   off by default, the isolation switch included).
 -- No default value changes and an admin-set value is never touched. No permission, role or grant
 -- change; RLS on settings_registry is unchanged (9639).
 
@@ -57,14 +53,10 @@ INSERT INTO public.settings_registry
   ('dashboard.portfolio', 'dashboard', 'object', '{}'::jsonb, 'admin_save_portfolio', '/settings/dashboard', 'The portfolio rollup switch (migration 2640): the portfolio screen and its dashboard hub tile show only while enabled. Off by default.',
    'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"screens/dashboard","label_en":"Portfolio rollup","label_ar":"تجميع المحفظة","order":150}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/dashboard","en":"Dashboard settings screen","ar":"شاشة إعدادات لوحة المعلومات"}]'::jsonb),
   ('multi_project.config', 'projects', 'object', '{}'::jsonb, 'admin_save_multi_project', '/settings/projects', 'Multi Project (migrations 7226 and 9445): picker after login, switcher, default project, cross-project rules and the isolation switch. Off by default; changing isolation is System Admin only.',
-   'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"screens/projects","label_en":"Multi-project settings","label_ar":"إعدادات تعدد المشاريع","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/projects","en":"Multi-project settings screen","ar":"شاشة إعدادات تعدد المشاريع"}]'::jsonb),
-  ('portfolio.insight', 'portfolio', 'object', '{"enabled": false, "benchmark_min_sample": 3, "capability_target_maturity": 3, "coverage_default_radius_km": 5, "engagement_overdue_days": 7, "contractor360_min_sample": 3, "notify_admins": true}'::jsonb, 'admin_set_portfolio_insight_settings', '/settings/dashboard', 'Portfolio insight pack (migration 10947): stakeholder engagement, benchmarking, capability map, contractor 360, coverage layer, lessons. Off by default.',
-   'settings registry main keys (9657): key seeded by the portfolio carrier, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"screens/dashboard","label_en":"Portfolio insight","label_ar":"رؤى المحفظة","order":160}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/dashboard","en":"Dashboard settings screen","ar":"شاشة إعدادات لوحة المعلومات"}]'::jsonb),
-  ('dashboard.portfolio_exceptions', 'dashboard', 'object', '{"enabled":false,"spi_threshold":0.9,"lag_pp_threshold":10,"site_lag_pp_threshold":25,"decision_window_days":7,"max_items":10,"ordering":"severity","include_regions":true,"include_unassigned":true,"freshness_warn_days":7,"perf_p95_budget_ms":300}'::jsonb, 'admin_save_portfolio_exceptions', '/settings/dashboard', 'Exception-first portfolio dashboard (migration 11614): thresholds, decision window, ordering and budgets. Off by default.',
-   'settings registry main keys (9657): key seeded by the portfolio carrier, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"screens/dashboard","label_en":"Portfolio exceptions","label_ar":"استثناءات المحفظة","order":151}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/dashboard","en":"Dashboard settings screen","ar":"شاشة إعدادات لوحة المعلومات"}]'::jsonb)
+   'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"screens/projects","label_en":"Multi-project settings","label_ar":"إعدادات تعدد المشاريع","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/projects","en":"Multi-project settings screen","ar":"شاشة إعدادات تعدد المشاريع"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_registry_main_keys_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9657, 'registered', 15),
+        jsonb_build_object('migration', 9657, 'registered', 13),
         'The settings keys seeded on main registered in the central registry (migration 9657, contract 0.15.9657).');

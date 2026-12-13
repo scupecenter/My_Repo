@@ -78,7 +78,7 @@ export interface PortfolioProject {
   regions: PortfolioRegion[];
   best_site: PortfolioSiteRef | null;
   worst_site: PortfolioSiteRef | null;
-  /** Accountable owner person, delivery team and go-live date (migration 11614); null until an admin sets them, never invented. */
+  /** Accountable owner person, delivery team and go-live date (9647 columns, carried by the rollup); null until an admin sets them, never invented. */
   owner?: { id: string; display_name: string } | null;
   team_code?: string | null;
   go_live_date?: string | null;
@@ -264,8 +264,8 @@ export function pmoTrend(items: ProjectStatusSnapshot[] | undefined): PmoTrendPo
  * so permission scope (dashboard regions / membership / RLS on the server) and
  * accuracy are unchanged: nothing new is fetched and no figure is recomputed from
  * raw records. The rollup row carries the owner person, team and go-live date when an
- * admin has set them (11614); unset stays null and is NOT invented. The accountable
- * owner code shown is the project code (or unassigned), the late-site signal
+ * admin has set them (9647 columns); unset stays null and is NOT invented. The owner
+ * shown is that person (or unassigned), the late-site signal
  * is the worst site lagging the project plan, and the next (decision) date is the
  * rollup ref_date plus the configured decision window. When the rollup layer
  * exposes owner/team/go-live fields, they slot into PmoException without a new source.
@@ -393,7 +393,7 @@ export interface PmoException {
   region_code: string | null;
   /** Accountable owner as carried by the rollup: the project code, or 'unassigned'. No person is invented. */
   owner_code: string;
-  /** Owner person name, delivery team and go-live date from the rollup row (11614); null when unset. */
+  /** Owner person name, delivery team and go-live date from the rollup row (9647); null when unset. */
   owner_name: string | null;
   team_code: string | null;
   go_live_date: string | null;
@@ -656,7 +656,7 @@ interface PmoInsightOverview {
   settings: PmoInsightSettings;
   stakeholder_engagements: PmoInsightRecord[];
   benchmark_metrics: PmoInsightRecord[];
-  telecom_capabilitys: PmoInsightRecord[];
+  telecom_capabilities: PmoInsightRecord[];
   site_coverage_profiles: PmoInsightRecord[];
   lesson_project_links: PmoInsightRecord[];
 }
@@ -700,7 +700,7 @@ export function pmoInsightCounts(overview: PmoInsightOverview | undefined) {
   return {
     stakeholder: overview.stakeholder_engagements.length,
     benchmarking: overview.benchmark_metrics.length,
-    capability: overview.telecom_capabilitys.length,
+    capability: overview.telecom_capabilities.length,
     coverage: overview.site_coverage_profiles.length,
     lessons: overview.lesson_project_links.length,
   };

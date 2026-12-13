@@ -101,7 +101,7 @@ describe('pmoDashboardModel (exception-first, same source)', () => {
     expect(m.exceptions.every((e) => e.owner_code && e.next_date === '2026-11-26' && e.detected_on === '2026-11-19')).toBe(true);
     expect(m.exception_metrics).toMatchObject({ overdue: 4, overdue_pct: 100, decision_window_days: 7 });
     expect(m.freshness_days).toBe(11);
-    // owner person / team / go-live ride the same rollup row (11614); unset stays null
+    // owner person / team / go-live ride the same rollup row (9647); unset stays null
     expect(m.exceptions.find((e) => e.project_code === 'north')).toMatchObject({ owner_name: 'Owner One', team_code: 'CW-NORTH', go_live_date: '2026-12-20' });
     expect(m.exceptions.find((e) => e.kind === 'unassigned_sites')).toMatchObject({ owner_name: null, team_code: null, go_live_date: null });
     // off by default (11614): no settings document read yet means no exceptions
@@ -204,7 +204,7 @@ describe('pmoInsightCounts (10947)', () => {
     const rec = { code: 'X-1', title_en: 'X', title_ar: null };
     expect(pmoInsightCounts({
       settings: { enabled: true, benchmark_min_sample: 3, capability_target_maturity: 3, coverage_default_radius_km: 5, engagement_overdue_days: 7, contractor360_min_sample: 3, notify_admins: true },
-      stakeholder_engagements: [rec], benchmark_metrics: [rec, rec], telecom_capabilitys: [], site_coverage_profiles: [rec], lesson_project_links: [],
+      stakeholder_engagements: [rec], benchmark_metrics: [rec, rec], telecom_capabilities: [], site_coverage_profiles: [rec], lesson_project_links: [],
     })).toEqual({ stakeholder: 1, benchmarking: 2, capability: 0, coverage: 1, lessons: 0 });
   });
 });

@@ -24,7 +24,23 @@ export const PORTFOLIO_INSIGHT_KINDS = [
 export type PortfolioInsightKind = (typeof PORTFOLIO_INSIGHT_KINDS)[number];
 
 const text = z.string().trim().max(2000).nullable().optional();
-const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/).nullable().optional();
+/** A real calendar day: 2026-02-31 matches the shape but is not a date the database can store. */
+const day = z
+  .string()
+  .regex(/^\d{4}-\d{2}-\d{2}$/)
+  .refine((v) => {
+    const d = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  }, "not a real calendar date")
+  .nullable()
+  .optional();
+const moment = z
+  .string()
+  .max(64)
+  .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:?\d{2})?$/)
+  .refine((v) => !Number.isNaN(Date.parse(v)), "not a real date and time")
+  .nullable()
+  .optional();
 
 /** POST /portfolio/insight/:kind body: one record plus the reason; the database door validates the kind's own fields and enums again. */
 export const portfolioInsightSaveSchema = z
@@ -52,7 +68,38 @@ export const portfolioInsightSaveSchema = z
     sector_count: z.number().int().min(0).nullable().optional(),
     azimuth_deg: z.number().min(0).lt(360).nullable().optional(), on_air_date: day,
     lesson_ref: text, category: text, outcome: text,
-    decided_by: z.guid().nullable().optional(), decided_at: z.string().max(64).nullable().optional(),
+    decided_by: z.guid().nullable().optional(), decided_at: moment,
     status: z.string().trim().min(1).max(64).optional(),
   })
   .strict();
+
+/** The fields each kind cannot be stored without (the NOT NULL columns with no default), and its statuses. */
+const KIND_RULES: Record<PortfolioInsightKind, { required: string[]; statuses: string[] }> = {
+  stakeholder_engagement: { required: [], statuses: ["planned", "held", "action_open", "done", "cancelled"] },
+  benchmark_metric: { required: ["metric_code", "scope_ref", "period", "value"], statuses: [] },
+  telecom_capability: { required: ["domain"], statuses: ["draft", "assessed", "improving", "achieved"] },
+  site_coverage_profile: { required: ["site_ref"], statuses: ["planned", "installed", "on_air", "optimizing", "retired"] },
+  lesson_project_link: { required: ["lesson_ref", "project_ref"], statuses: ["suggested", "accepted", "applied", "not_applicable"] },
+};
+
+/**
+ * The save door for one kind: a missing kind-required field or a status the kind does not
+ * know is a 422 here, never a NOT NULL / check-constraint 500 from the database.
+ */
+export const portfolioInsightSaveSchemaFor = (kind: PortfolioInsightKind) =>
+  portfolioInsightSaveSchema.superRefine((body, ctx) => {
+    const rules = KIND_RULES[kind];
+    const record = body as Record<string, unknown>;
+    for (const field of rules.required) {
+      const v = record[field];
+      if (v === undefined || v === null || (typeof v === "string" && v.trim() === "")) {
+        ctx.addIssue({ code: "custom", path: [field], message: `${field} is required for ${kind}` });
+      }
+    }
+    if (body.status !== undefined && rules.statuses.length > 0 && !rules.statuses.includes(body.status)) {
+      ctx.addIssue({ code: "custom", path: ["status"], message: `status must be one of ${rules.statuses.join(", ")} for ${kind}` });
+    }
+    if (kind === "benchmark_metric" && body.status !== undefined) {
+      ctx.addIssue({ code: "custom", path: ["status"], message: "benchmark_metric has no status" });
+    }
+  });

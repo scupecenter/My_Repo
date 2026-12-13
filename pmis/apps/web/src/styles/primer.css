@@ -41,30 +41,10 @@
   --primer-shadow-floating:var(--shadow-lg);
 }
 
-/* The primer colour/identity profile (the seventh profile, above the same foundation):
-   GitHub's light/dark palette mapped onto the semantic tokens only. Status tokens untouched,
-   so a late site is the same red under every profile. Selecting/saving the profile is the
-   identity settings' own flow; this block only paints it when data-brand=primer is applied. */
-[data-brand=primer]:not([data-theme=dark]){
-  --bg:#f6f8fa; --card:#ffffff; --card2:#f6f8fa; --hover:#eff1f3;
-  --ink:#1f2328; --mute:#59636e; --faint:#59636e;
-  --line:#d1d9e0; --line2:#e3e8ee;
-  --side:#f6f8fa; --sideInk:#1f2328; --sideMute:#59636e; --sideFaint:#59636e;
-  --sideHover:#eff1f3; --sideLine:#d1d9e0; --sideField:#ffffff; --sideSel:#ddf4ff;
-  --sideOnInk:#0969da; --sideActive:#1f2328; --sideMark:#fd8c73; --sideMarkW:3px;
-  --accent:#0969da; --accentHover:#0860ca; --accentInk:#ffffff;
-  --accentSoft:#ddf4ff; --accentText:#0969da; --link:#0969da;
-}
-[data-theme=dark][data-brand=primer]{
-  --bg:#0d1117; --card:#151b23; --card2:#212830; --hover:#262c36;
-  --ink:#f0f6fc; --mute:#9198a1; --faint:#9198a1;
-  --line:#3d444d; --line2:#2a313c;
-  --side:#010409; --sideInk:#f0f6fc; --sideMute:#9198a1; --sideFaint:#9198a1;
-  --sideHover:#151b23; --sideLine:#3d444d; --sideField:#0d1117; --sideSel:#1c2d41;
-  --sideOnInk:#4493f8; --sideActive:#f0f6fc; --sideMark:#f78166; --sideMarkW:3px;
-  --accent:#1f6feb; --accentHover:#388bfd; --accentInk:#ffffff;
-  --accentSoft:#12233d; --accentText:#4493f8; --link:#4493f8;
-}
+/* The primer colour/identity profile (the seventh profile, above this foundation) is
+   registered with the other designs in styles/tokens.css ([data-brand=primer], light and
+   dark) and selectable in Settings > Identity & themes; this file is the presentation
+   grammar only and recolours through the semantic tokens. */
 
 /* One scope list for every rule below. */
 :where([data-testid='page-dashboard'],[data-testid='page-pmo'],[data-table-standard],

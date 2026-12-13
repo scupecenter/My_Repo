@@ -8,7 +8,7 @@ import { parse } from "../common/zod";
 import { DbService } from "../db/db.service";
 import {
   PORTFOLIO_INSIGHT_KINDS,
-  portfolioInsightSaveSchema,
+  portfolioInsightSaveSchemaFor,
   portfolioInsightSettingsPutSchema,
   type PortfolioInsightKind,
 } from "./portfolio-insight.schema";
@@ -31,8 +31,11 @@ interface InsightSettingsState {
  * Portfolio insight pack (0.15.10947, migration 10947): stakeholder engagement, internal benchmarking,
  * telecom capability map, contractor 360, coverage layer and lessons for new projects. The setting
  * `portfolio.insight` is off by default and that default is preserved exactly: while off, every data
- * door answers `not_found` in the database (portfolio_insight_gate). Reads need dashboard.view; writes
- * need admin.settings edit plus a reason and are audited in the database doors, which are reused as-is.
+ * door answers `not_found` in the database (portfolio_insight_gate). The insight records carry no
+ * region of their own and the aggregations (contractor 360, coverage coordinates) span every region,
+ * so data reads need dashboard.view in ALL regions plus the pmo dashboard tab — a region-scoped
+ * caller is refused here and again in portfolio_insight_gate, never shown another region's rows.
+ * Writes need admin.settings edit plus a reason and are audited in the database doors.
  */
 @Injectable()
 export class PortfolioInsightService {
@@ -58,8 +61,16 @@ export class PortfolioInsightService {
     return r[0]!.j;
   }
 
-  private async read(auth: AuthContext, sql: Prisma.Sql) {
-    await this.access.requireModuleView(auth, "dashboard");
+  private async read(_auth: AuthContext, sql: Prisma.Sql) {
+    // All-regions dashboard.view (null = every region) and the pmo tab: the insight
+    // aggregations are portfolio-wide, so a region-scoped grant must not widen into them.
+    const regions = await this.access.requireRegions("dashboard", "view");
+    if (regions !== null) {
+      throw new ProblemException(403, "action_forbidden", {
+        detail: "Portfolio insight covers every region; it needs dashboard.view in all regions.",
+      });
+    }
+    await this.access.requireDashboardTab();
     const r = await this.db.tx.$queryRaw<{ j: unknown }[]>(sql);
     return r[0]!.j;
   }
@@ -123,7 +134,7 @@ export class PortfolioInsightService {
     if (!(PORTFOLIO_INSIGHT_KINDS as readonly string[]).includes(kind)) {
       throw new ProblemException(404, "not_found", { detail: "Unknown portfolio insight kind." });
     }
-    const { reason, ...record } = parse(portfolioInsightSaveSchema, raw);
+    const { reason, ...record } = parse(portfolioInsightSaveSchemaFor(kind as PortfolioInsightKind), raw);
     const r = await this.db.tx.$queryRaw<{ j: { id: string; version: number } }[]>(Prisma.sql`
       SELECT portfolio_insight_save(${kind as PortfolioInsightKind}::text, ${JSON.stringify(record)}::jsonb, ${reason}::text) AS j`);
     return r[0]!.j;

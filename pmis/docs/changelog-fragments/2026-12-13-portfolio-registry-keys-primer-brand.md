@@ -1,0 +1,1 @@
+- Portfolio registry keys and primer brand (9661, contract 0.15.9661): `portfolio.insight` and `dashboard.portfolio_exceptions` declared in the central settings registry with their seed defaults (both off by default), and `primer` registered as the seventh UI design (Settings > Identity & themes, personal choice, light and dark); visual only, status colours never change.

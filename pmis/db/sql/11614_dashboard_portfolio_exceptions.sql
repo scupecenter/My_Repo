@@ -1,6 +1,7 @@
 -- 11614_dashboard_portfolio_exceptions: server persistence for the exception-first portfolio
--- dashboard settings (dashboard.portfolio_exceptions) and the team / owner / go-live fields
--- of the portfolio rollup (P1 point 13; consumer #3870, foundation #3913).
+-- dashboard settings (dashboard.portfolio_exceptions). The team / owner / go-live columns the
+-- rollup carries are projects.owner_user_id / team_code / go_live_date from 9647; the rollup
+-- service reads them onto each project row (P1 point 13; consumer #3870, foundation #3913).
 -- Mirror: prisma/migrations/11614_dashboard_portfolio_exceptions/migration.sql (byte-identical).
 --
 -- WHAT THIS ADDS.
@@ -14,11 +15,7 @@
 --      (2640): admin.settings edit for all regions, reason, If-Match, one audit row
 --      portfolio_exceptions_update with before and after. The API validates every field again
 --      (zod) before calling; the database re-checks the shape and the ranges.
---   3. projects.owner_user_id / projects.team_code / projects.go_live_date (nullable,
---      admin-set): the accountable owner person, the delivery team and the go-live date the
---      rollup carries per project, so exceptions name a person and a date instead of only a
---      project code. No value is invented: unset stays null and the page says unassigned.
--- RESET. The setting and the three columns are configuration (KEEP).
+-- RESET. The setting is configuration (KEEP).
 
 INSERT INTO public.settings (key, value, description, updated_by, updated_at)
 VALUES ('dashboard.portfolio_exceptions',
@@ -26,17 +23,6 @@ VALUES ('dashboard.portfolio_exceptions',
   'Exception-first portfolio dashboard (migration 11614): thresholds, decision window, ordering and budgets. Off by default.',
   NULL, now())
 ON CONFLICT (key) DO NOTHING;
-
--- Guarded: the projects table lands with the portfolio layer (2640); when it is already
--- present the columns are added here, otherwise #3913 (11613) adds the same columns.
-DO $$ BEGIN
-  IF to_regclass('public.projects') IS NOT NULL THEN
-    ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS owner_user_id uuid REFERENCES public.users (id) ON DELETE SET NULL;
-    ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS team_code text CHECK (team_code IS NULL OR char_length(btrim(team_code)) BETWEEN 1 AND 60);
-    ALTER TABLE public.projects ADD COLUMN IF NOT EXISTS go_live_date date;
-    CREATE INDEX IF NOT EXISTS projects_owner_user_idx ON public.projects (owner_user_id);
-  END IF;
-END $$;
 
 -- The settings document with its version (seconds of the last change, 0 when never saved).
 CREATE OR REPLACE FUNCTION public.portfolio_exceptions_json() RETURNS jsonb
@@ -113,7 +99,7 @@ END $$;
 -- Settings registry (9639): declare dashboard.portfolio_exceptions once with its seed
 -- default so the completeness check stays empty and an admin sees it in one place.
 -- Off by default. Guarded: on a fresh install this migration runs before the registry
--- (9639) in lexical order, so 9657 declares the key there; on an existing install the
+-- (9639) in lexical order, so 9661 declares the key there; on an existing install the
 -- insert below runs.
 DO $$
 BEGIN
