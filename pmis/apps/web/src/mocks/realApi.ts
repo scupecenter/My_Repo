@@ -716,6 +716,8 @@ export const REAL_API_AUTH_USERS = [
   ['post', '/pmo/gate-decisions/:id/notify'],
   ['get', '/pmo/gate-decisions/:id/deliveries'],
   ['post', '/pmo/gate-decisions/:id/execution-complete'],
+  ['get', '/pmo/portfolio-reviews'],
+  ['post', '/pmo/portfolio-reviews/:id/decide'],
   ['get', '/pmo/gate-due'],
   ['post', '/pmo/gate-due'],
   ['get', '/pmo/automation/kinds'],
