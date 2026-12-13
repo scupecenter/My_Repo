@@ -13740,7 +13740,7 @@
     "calls": "Calls (LiveKit)",
     "calls_note": "External LiveKit server for voice and video calls.",
     "mobile": "Mobile (FCM / APNs / stores)",
-    "mobile_note": "Firebase, Apple push and store accounts for the mobile app.",
+    "mobile_note": "Push-notification accounts for the mobile app.",
     "ai": "AI provider / local model",
     "ai_note": "AI key or a local model endpoint.",
     "sso": "Single sign-on (SSO)",

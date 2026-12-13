@@ -30,7 +30,7 @@ BEGIN
   def := pg_get_functiondef('public.ui_pref_defaults()'::regprocedure);
   IF position('show_confirmations' IN def) = 0 THEN
     IF position('"settings_mode": "advanced"' IN def) = 0 THEN RAISE EXCEPTION 'ui_pref_defaults: the settings_mode default was not found'; END IF;
-    def := replace(def, '"settings_mode": "advanced"', '"settings_mode": "advanced", "show_confirmations": "on", "confirm_countdown": "5"');
+    def := replace(def, '"settings_mode": "advanced"', '"settings_mode": "advanced", "show_confirmations": "on", "confirm_countdown": "0"');
     EXECUTE def;
   END IF;
 END $$;

@@ -457,20 +457,26 @@ BEGIN
       ) ORDER BY k.key)
       FROM (
         SELECT e.key,
-          CASE WHEN eb.before IS NOT NULL THEN eb.before WHEN ea.after IS NOT NULL THEN ea.after ELSE r.default_value END AS shipped,
-          CASE WHEN lat.after IS NOT NULL THEN lat.after WHEN s.value IS NOT NULL THEN s.value
+          CASE WHEN eb.before IS NOT NULL THEN eb.before WHEN ea.engine THEN r.default_value
+               WHEN ea.after IS NOT NULL THEN ea.after ELSE r.default_value END AS shipped,
+          CASE WHEN s.value IS NOT NULL THEN s.value WHEN lat.after IS NOT NULL THEN lat.after
                WHEN eb.before IS NOT NULL THEN eb.before WHEN ea.after IS NOT NULL THEN ea.after ELSE r.default_value END AS current,
-          CASE WHEN eb.before IS NOT NULL THEN 'audit' WHEN ea.after IS NOT NULL THEN 'seed' ELSE 'registry' END AS source,
+          CASE WHEN eb.before IS NOT NULL THEN 'audit' WHEN ea.engine THEN 'registry'
+               WHEN ea.after IS NOT NULL THEN 'seed' ELSE 'registry' END AS source,
           lat.at AS changed_at, lat.changed_by AS changed_by, coalesce(cnt.n, 0) AS changes
         FROM (SELECT key FROM public.settings_registry
               UNION SELECT entity_id FROM public.audit_log WHERE entity_type = 'setting') e
         LEFT JOIN public.settings_registry r ON r.key = e.key
         LEFT JOIN public.settings s ON s.key = e.key
-        LEFT JOIN LATERAL (SELECT CASE WHEN a.after ? 'scope' AND a.after ->> 'key' = e.key THEN a.after -> 'value' ELSE a.after END AS after FROM public.audit_log a
+        LEFT JOIN LATERAL (SELECT CASE WHEN a.after ? 'scope' AND a.after ->> 'key' = e.key THEN a.after -> 'value'
+                                        WHEN a.after ? 'value' THEN a.after -> 'value' ELSE a.after END AS after,
+                                  (a.after ? 'scope' AND a.after ->> 'key' = e.key) AS engine
+                           FROM public.audit_log a
            WHERE a.entity_type = 'setting' AND a.entity_id = e.key ORDER BY a.id ASC LIMIT 1) ea ON true
-        LEFT JOIN LATERAL (SELECT CASE WHEN a.before ? 'value' AND (a.before - 'value') = '{}'::jsonb THEN a.before -> 'value' ELSE a.before END AS before FROM public.audit_log a
+        LEFT JOIN LATERAL (SELECT CASE WHEN a.before ? 'value' THEN a.before -> 'value' ELSE a.before END AS before FROM public.audit_log a
            WHERE a.entity_type = 'setting' AND a.entity_id = e.key AND a.before IS NOT NULL ORDER BY a.id ASC LIMIT 1) eb ON true
-        LEFT JOIN LATERAL (SELECT CASE WHEN a.after ? 'scope' AND a.after ->> 'key' = e.key THEN a.after -> 'value' ELSE a.after END AS after, a.at, u.display_name AS changed_by FROM public.audit_log a
+        LEFT JOIN LATERAL (SELECT CASE WHEN a.after ? 'scope' AND a.after ->> 'key' = e.key THEN a.after -> 'value'
+                                        WHEN a.after ? 'value' THEN a.after -> 'value' ELSE a.after END AS after, a.at, u.display_name AS changed_by FROM public.audit_log a
             LEFT JOIN public.users u ON u.id = a.actor_id
            WHERE a.entity_type = 'setting' AND a.entity_id = e.key ORDER BY a.id DESC LIMIT 1) lat ON true
         LEFT JOIN LATERAL (SELECT count(*)::int AS n FROM public.audit_log a
@@ -521,6 +527,9 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- The delete door clears a layer: the definer needs DELETE on both value tables (app_grants narrows the app roles).
+GRANT DELETE ON public.settings, public.settings_scoped TO pmis_definer;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_engine_applied', 'workflow', NULL,
