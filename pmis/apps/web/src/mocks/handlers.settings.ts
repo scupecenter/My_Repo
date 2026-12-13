@@ -221,12 +221,12 @@ const PMO_TYPE_GOV: Record<PmoType, { type: PmoType; approval_routing: string; c
   directive: { type: 'directive', approval_routing: 'pmo_decides', compliance_mandatory: true, direct_management: true, decision_rights: 'pmo', gates_features: false, gates_settings: false },
   strategic: { type: 'strategic', approval_routing: 'portfolio_board', compliance_mandatory: true, direct_management: false, decision_rights: 'portfolio_board', gates_features: false, gates_settings: false },
 };
-let pmoTypeState: { type: PmoType; version: number } = { type: 'controlling', version: 0 };
+let pmoTypeState: { type: PmoType; version: number; source: 'global' | 'default' } = { type: 'controlling', version: 0, source: 'default' };
 let pmoLimitsState = { version: 0, enabled: false,
   financial_delegation: { enabled: false, currency: 'LYD', bands: { project_manager: 0, programme_manager: 0, pmo: 0, portfolio_board: 0 }, require_second_approver_above: null as number | null },
   tolerances: { enabled: false, cost_pct: 10, schedule_days: 30, scope_pct: 5, benefit_pct: 10, escalate_to: 'pmo' },
   risk: { enabled: false, appetite: 'low', max_single_exposure: 0, reserve_pct: 0, reserve_release_requires: 'pmo' } };
-const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], source: 'global' as const, types: PMO_TYPE_VALUES.map((v) => PMO_TYPE_GOV[v as PmoType]), can_edit: isAdmin(), governance_limits: pmoLimitsState });
+const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], source: pmoTypeState.source, types: PMO_TYPE_VALUES.map((v) => PMO_TYPE_GOV[v as PmoType]), can_edit: isAdmin(), governance_limits: pmoLimitsState });
 const ref = (e: string) => ({ id: uid(e), display_name: byId(e).name_en, employee_id: e });
 const me = () => ref(viewer()!.employee_id!);
 const day = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -793,16 +793,6 @@ let csState = { version: 0, source: 'snapshots', updated_at: null as string | nu
 const csView = () => ({ ...csState });
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
 const fmView = () => ({ ...fmState });
-/** The PMO type (PMO-01 reads PMO-13 #3865: GET/PUT /settings/pmo-type). The type starts in controlling; the governance table is #3865's pmo_governance, field for field. */
-type PmoTypeName = 'supportive' | 'controlling' | 'directive' | 'strategic';
-const PMO_GOVERNANCE: Record<PmoTypeName, { type: PmoTypeName; approval_routing: string; compliance_mandatory: boolean; direct_management: boolean; decision_rights: string; gates_features: boolean; gates_settings: boolean }> = {
-  supportive: { type: 'supportive', approval_routing: 'project', compliance_mandatory: false, direct_management: false, decision_rights: 'project', gates_features: false, gates_settings: false },
-  controlling: { type: 'controlling', approval_routing: 'pmo_approval', compliance_mandatory: true, direct_management: false, decision_rights: 'pmo', gates_features: false, gates_settings: false },
-  directive: { type: 'directive', approval_routing: 'pmo_decides', compliance_mandatory: true, direct_management: true, decision_rights: 'pmo', gates_features: false, gates_settings: false },
-  strategic: { type: 'strategic', approval_routing: 'portfolio_board', compliance_mandatory: true, direct_management: false, decision_rights: 'portfolio_board', gates_features: false, gates_settings: false },
-};
-let pmoTypeState = { type: 'controlling' as PmoTypeName, source: 'default' as 'global' | 'default' };
-const pmoTypeView = () => ({ type: pmoTypeState.type, governance: PMO_GOVERNANCE[pmoTypeState.type], source: pmoTypeState.source, types: (Object.keys(PMO_GOVERNANCE) as PmoTypeName[]).map((k) => PMO_GOVERNANCE[k]), can_edit: isAdmin() });
 /** The portfolio rollup (PMO-01, reusing the portfolio layer of #1938/#1945/#2488/#3488/#3096): the setting dashboard.portfolio, off until an admin saves it on; the rollup is the two demo projects below, whose best/worst sites are real mock site codes (TR101, BG105, TR108, TR115). */
 const portfolioSettingsView = () => ({ ...portfolioState });
 /** Exception-first settings (dashboard.portfolio_exceptions): same audited pattern as dashboard.portfolio — admin PUT, reason, If-Match version, updated_at/updated_by. Defaults match PMO_EXCEPTION_DEFAULTS in api/pmo.ts. */
@@ -1473,17 +1463,6 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     ragState = { version: ragState.version + 1, saved, updated_at: new Date().toISOString() };
     return HttpResponse.json(ragView(), tag(ragState.version));
-  }),
-  // ------------------------------------------------------------------ PMO type (PMO-01 reads PMO-13 #3865: GET/PUT /settings/pmo-type)
-  http.get(`${B}/settings/pmo-type`, () => { const g = guard(); if (g) return g; return HttpResponse.json(pmoTypeView()); }),
-  http.put(`${B}/settings/pmo-type`, async ({ request }) => {
-    const g = needAdmin(); if (g) return g;
-    const b = (await request.json()) as { type?: string; reason?: string };
-    const r = reasonErr(b.reason); if (r) return r;
-    if (b.type !== 'supportive' && b.type !== 'controlling' && b.type !== 'directive' && b.type !== 'strategic') return fields({ path: '/type', code: 'invalid' });
-    const previous = pmoTypeState.type;
-    pmoTypeState = { type: b.type, source: 'global' };
-    return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_GOVERNANCE[pmoTypeState.type], previous_type: previous, source: 'global' });
   }),
   // ------------------------------------------------------------------ portfolio rollup (PMO-01, reusing #1938/#1945/#2488/#3488/#3096)
   http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioSettingsView(), tag(portfolioState.version)); }),
@@ -2945,7 +2924,7 @@ export const settingsHandlers = [
     if (!PMO_TYPE_VALUES.includes(b.type ?? '')) errs.push({ path: '/type', code: 'invalid' });
     if (errs.length) return fields(...errs);
     const prev = pmoTypeState.type;
-    pmoTypeState = { type: b.type as PmoType, version: pmoTypeState.version + 1 };
+    pmoTypeState = { type: b.type as PmoType, version: pmoTypeState.version + 1, source: 'global' };
     if (b.governance_limits) pmoLimitsState = { ...pmoLimitsState, ...b.governance_limits, version: pmoLimitsState.version + 1 };
     return HttpResponse.json({ type: pmoTypeState.type, governance: PMO_TYPE_GOV[pmoTypeState.type], previous_type: prev, source: 'global', governance_limits: pmoLimitsState });
   }),
