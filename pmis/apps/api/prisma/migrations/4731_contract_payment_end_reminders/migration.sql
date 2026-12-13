@@ -128,12 +128,16 @@ DECLARE
   rec record; u uuid; targets uuid[]; v_title text; v_body text; mgr uuid; module text := public.reg_module('contractors');
   lvl text; cell uuid; holder record; mark text;
 BEGIN
+  SELECT value INTO cfg FROM public.settings WHERE key = 'expiry.radar';
+  IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, true) IS NOT TRUE THEN RETURN 0; END IF;
+  -- Both sources off (the default): nothing to write, so return before the door rule and a bare expiry_radar_notify()
+  -- call (no signed context, as in its own tests) still returns its count. The door rule guards the writing path.
+  IF NOT ((jsonb_typeof(cfg -> 'contract_payments') = 'object' AND cfg -> 'contract_payments' ->> 'enabled' = 'true')
+       OR (jsonb_typeof(cfg -> 'delegation_ends') = 'object' AND cfg -> 'delegation_ends' ->> 'enabled' = 'true')) THEN RETURN 0; END IF;
   -- door rule (4731): a signed-in person, the signed job (via = job with a job_name) or a migration; a bare session is refused.
   IF public.app_actor() IS NULL AND (public.app_ctx_get('via') IS DISTINCT FROM 'job' OR public.app_ctx_get('job_name') IS NULL) AND NOT public.app_is_seeding() THEN
     RAISE EXCEPTION 'contract_and_end_reminders: sign in or job context required' USING ERRCODE = 'insufficient_privilege';
   END IF;
-  SELECT value INTO cfg FROM public.settings WHERE key = 'expiry.radar';
-  IF cfg IS NULL OR jsonb_typeof(cfg) <> 'object' OR coalesce((cfg ->> 'enabled')::boolean, true) IS NOT TRUE THEN RETURN 0; END IF;
 
   -- R13: contract payments
   c := cfg -> 'contract_payments';
