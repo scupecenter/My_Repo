@@ -19850,6 +19850,17 @@ export interface components {
             redact: string[];
             /** @description How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662). */
             retention_days: number;
+            ask?: {
+                max_records?: number;
+                max_answer_chars?: number;
+                allow_unanchored?: boolean;
+                scope_kinds?: string[];
+                temperature?: number;
+                system_prompt_extra?: string;
+            };
+            governance?: {
+                [key: string]: unknown;
+            };
         };
         AiProviderCfg: {
             /** @description provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */

@@ -23,6 +23,7 @@ export interface AiConfig {
   external_allowed: boolean; fallback: boolean;
   features: Record<string, boolean>; per_user_daily: number; global_daily: number; keep_text: boolean; redact: string[];
   ask?: { temperature?: number };
+  governance?: unknown;
 }
 
 /** The model a provider serves: its default, else the first of its list, else nothing configured. */

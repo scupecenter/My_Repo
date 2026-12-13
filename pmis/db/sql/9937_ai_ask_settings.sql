@@ -1,26 +1,27 @@
--- 9937_ai_ask_settings: the complete AI Ask settings inside ai.config.
+-- 9937_ai_ask_settings: the AI-side Ask model tuning + AI governance inside ai.config.
 -- Mirror: db/sql/9937_ai_ask_settings.sql (byte-identical). Additive only, stacked on 9588.
--- ai.config gains the ask object: max_records (0 = the ai.reader cap), max_question_chars, max_answer_chars,
--- require_citations, answer_language (auto/ar/en), allow_unanchored, scope_kinds, per_user_daily for Ask
--- (0 = the shared cap), temperature and system_prompt_extra. Everything defaults to today's behaviour and
--- the ask feature itself stays off until a System Admin switches it on. Existing configurations without an
--- ask object read the defaults (ai_cfg deep-merges them).
+-- ai.config.ask holds model tuning only (max_records, max_answer_chars, allow_unanchored, scope_kinds,
+-- temperature, system_prompt_extra): the Ask caps, citation requirement and answer language live once
+-- in ask.features (3210/3240), never duplicated here. ai.config.governance holds evaluation, model
+-- registry, prompt/agent versioning, usage analytics, feedback, observability trace, knowledge
+-- governance and routing/fallback settings -- every switch OFF by default. Existing configurations
+-- without ask/governance objects read the defaults (ai_cfg deep-merges them).
 SELECT set_config('app.region_ids', '*', true);
 
 CREATE OR REPLACE FUNCTION ai_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "ask": {"max_records": 0, "max_question_chars": 2000, "max_answer_chars": 8000, "require_citations": true, "answer_language": "auto", "allow_unanchored": true, "scope_kinds": [], "per_user_daily": 0, "temperature": 0.2, "system_prompt_extra": ""}}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"access": "off", "provider": "local", "providers": {"local": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}, "external": {"endpoint_url": "", "models": [], "default_model": "", "timeout_ms": 30000}}, "external_allowed": false, "fallback": true, "features": {"draft_text": false, "summarize": false, "nl_search": false, "data_quality": false, "doc_reading": false, "ask": false}, "per_user_daily": 30, "global_daily": 2000, "keep_text": false, "redact": [], "retention_days": 365, "ask": {"max_records": 0, "max_answer_chars": 8000, "allow_unanchored": true, "scope_kinds": [], "temperature": 0.2, "system_prompt_extra": ""}, "governance": {"evaluation": {"enabled": false, "min_pass_rate": 0.9, "max_cases": 20, "block_on_fail": false}, "registry": {"enabled": false, "require_approved": false, "approved_models": [], "blocked_models": []}, "versioning": {"enabled": false, "prompt_version": "v1", "agent_version": "v1"}, "analytics": {"enabled": false, "group_by": "feature"}, "feedback": {"enabled": false, "require_reason_for_negative": true, "min_rating_count": 1}, "observability": {"enabled": false, "sample_rate": 1, "include_prompt_hash": false}, "knowledge": {"enabled": false, "allowed_source_kinds": [], "blocked_source_kinds": [], "require_sources": false}, "routing": {"enabled": false, "strategy": "configured", "fallback_chain": [], "max_attempts": 2}}}'::jsonb;
 BEGIN
   -- reader gate (tighten-only): a signed-in user (actor) or any signed job context; no anonymous caller reads the AI configuration.
   IF public.app_actor() IS NULL AND public.app_ctx_get('job_name') IS NULL THEN RAISE EXCEPTION 'ai config requires a session or a job' USING ERRCODE = 'insufficient_privilege'; END IF;
   SELECT value INTO v FROM public.settings WHERE key = 'ai.config';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
-  RETURN (d || v) || jsonb_build_object('ask', (d -> 'ask') || coalesce(v -> 'ask', '{}'::jsonb));
+  RETURN (d || v) || jsonb_build_object('ask', (d -> 'ask') || coalesce(v -> 'ask', '{}'::jsonb), 'governance', (d -> 'governance') || coalesce(v -> 'governance', '{}'::jsonb));
 END $$;
 
 CREATE OR REPLACE FUNCTION admin_set_ai_config(p_body jsonb, p_reason text, p_version integer DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cur jsonb; res jsonb; known text[] := ARRAY['access','provider','providers','external_allowed','fallback','features','per_user_daily','global_daily','keep_text','redact','retention_days','ask'];
+DECLARE cur jsonb; res jsonb; known text[] := ARRAY['access','provider','providers','external_allowed','fallback','features','per_user_daily','global_daily','keep_text','redact','retention_days','ask','governance'];
         feats text[] := ARRAY['draft_text','summarize','nl_search','data_quality','doc_reading','ask']; prov text; p jsonb;
 BEGIN
   IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
@@ -44,28 +45,26 @@ BEGIN
      OR jsonb_typeof(p_body -> 'retention_days') <> 'number' OR (p_body ->> 'retention_days')::int NOT BETWEEN 7 AND 3650
      OR jsonb_typeof(p_body -> 'ask') <> 'object'
      OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'ask') x WHERE x NOT IN
-          ('max_records','max_question_chars','max_answer_chars','require_citations','answer_language',
-           'allow_unanchored','scope_kinds','per_user_daily','temperature','system_prompt_extra'))
+          ('max_records','max_answer_chars','allow_unanchored','scope_kinds','temperature','system_prompt_extra'))
+     OR jsonb_typeof(p_body -> 'governance') <> 'object'
+     OR EXISTS (SELECT 1 FROM jsonb_object_keys(p_body -> 'governance') x WHERE x NOT IN
+          ('evaluation','registry','versioning','analytics','feedback','observability','knowledge','routing'))
+     OR EXISTS (SELECT 1 FROM jsonb_each(p_body -> 'governance') e
+                 WHERE jsonb_typeof(e.value) <> 'object' OR jsonb_typeof(e.value -> 'enabled') <> 'boolean')
      OR jsonb_typeof(p_body #> ARRAY['ask','max_records']) <> 'number'
      OR (p_body #>> ARRAY['ask','max_records'])::int NOT BETWEEN 0 AND 10000
-     OR jsonb_typeof(p_body #> ARRAY['ask','max_question_chars']) <> 'number'
-     OR (p_body #>> ARRAY['ask','max_question_chars'])::int NOT BETWEEN 50 AND 20000
      OR jsonb_typeof(p_body #> ARRAY['ask','max_answer_chars']) <> 'number'
      OR (p_body #>> ARRAY['ask','max_answer_chars'])::int NOT BETWEEN 200 AND 100000
-     OR jsonb_typeof(p_body #> ARRAY['ask','require_citations']) <> 'boolean'
-     OR (p_body #>> ARRAY['ask','answer_language']) NOT IN ('auto', 'ar', 'en')
      OR jsonb_typeof(p_body #> ARRAY['ask','allow_unanchored']) <> 'boolean'
      OR jsonb_typeof(p_body #> ARRAY['ask','scope_kinds']) <> 'array'
      OR jsonb_array_length(p_body #> ARRAY['ask','scope_kinds']) > 20
      OR EXISTS (SELECT 1 FROM jsonb_array_elements(p_body #> ARRAY['ask','scope_kinds']) e
                  WHERE jsonb_typeof(e.value) <> 'string' OR char_length(e.value #>> '{}') NOT BETWEEN 1 AND 60)
-     OR jsonb_typeof(p_body #> ARRAY['ask','per_user_daily']) <> 'number'
-     OR (p_body #>> ARRAY['ask','per_user_daily'])::int NOT BETWEEN 0 AND 1000
      OR jsonb_typeof(p_body #> ARRAY['ask','temperature']) <> 'number'
      OR (p_body #>> ARRAY['ask','temperature'])::numeric NOT BETWEEN 0 AND 2
      OR jsonb_typeof(p_body #> ARRAY['ask','system_prompt_extra']) <> 'string'
      OR char_length(p_body #>> ARRAY['ask','system_prompt_extra']) > 2000 THEN
-    PERFORM public.wfe_err1('/config', 'invalid', 'The AI configuration is {access off|read|read_write, provider local|external, providers {local, external} each {endpoint_url (http(s) URL or empty), models (at most 20 names), default_model (empty or one of models), timeout_ms 3000..120000}, external_allowed, fallback, features {draft_text, summarize, nl_search, data_quality, doc_reading, ask}, per_user_daily 1..1000, global_daily 1..100000, keep_text, redact (at most 50 short texts), retention_days 7..3650, ask {max_records 0..10000 (0 = the reader cap), max_question_chars 50..20000, max_answer_chars 200..100000, require_citations, answer_language auto|ar|en, allow_unanchored, scope_kinds (at most 20), per_user_daily 0..1000 (0 = the shared cap), temperature 0..2, system_prompt_extra up to 2000 chars}}.');
+    PERFORM public.wfe_err1('/config', 'invalid', 'The AI configuration is {access off|read|read_write, provider local|external, providers {local, external} each {endpoint_url (http(s) URL or empty), models (at most 20 names), default_model (empty or one of models), timeout_ms 3000..120000}, external_allowed, fallback, features {draft_text, summarize, nl_search, data_quality, doc_reading, ask}, per_user_daily 1..1000, global_daily 1..100000, keep_text, redact (at most 50 short texts), retention_days 7..3650, ask {max_records 0..10000 (0 = the reader cap), max_answer_chars 200..100000, allow_unanchored, scope_kinds (at most 20), temperature 0..2, system_prompt_extra up to 2000 chars}, governance {evaluation, registry, versioning, analytics, feedback, observability, knowledge, routing} each an object with an enabled boolean (all off by default)}.');
   END IF;
   FOREACH prov IN ARRAY ARRAY['local', 'external'] LOOP
     p := p_body -> 'providers' -> prov;
@@ -109,11 +108,8 @@ BEGIN
   IF p_provider = 'external' AND NOT coalesce((c ->> 'external_allowed')::boolean, false) THEN
     PERFORM public.wf_err('action_forbidden', jsonb_build_object('detail', 'The external provider is locked (external_allowed is off); no data leaves the network.'));
   END IF;
-  IF p_feature = 'ask' AND coalesce((c #>> ARRAY['ask','per_user_daily'])::int, 0) > 0
-     AND (SELECT count(*) FROM public.ai_calls WHERE created_at >= date_trunc('day', now()) AND user_id = a AND feature = 'ask')
-         >= (c #>> ARRAY['ask','per_user_daily'])::int THEN
-    PERFORM public.wf_err('rate_limited', jsonb_build_object('detail', 'The daily AI Ask limit is reached.'));
-  END IF;
+  -- The Ask daily cap lives once in ask.features (3210/3240) and is enforced by the Ask module;
+  -- the shared per-user/global AI caps below still apply to every feature including ask.
   IF (SELECT count(*) FROM public.ai_calls WHERE created_at >= date_trunc('day', now()) AND user_id = a) >= (c ->> 'per_user_daily')::int
      OR (SELECT count(*) FROM public.ai_calls WHERE created_at >= date_trunc('day', now())) >= (c ->> 'global_daily')::int THEN
     PERFORM public.wf_err('rate_limited', jsonb_build_object('detail', 'The daily AI limit is reached.'));
@@ -125,7 +121,84 @@ BEGIN
   RETURN v;
 END $$;
 
+-- Governance storage (9937): trace stamp columns on the existing audit + the feedback loop table.
+ALTER TABLE public.ai_calls ADD COLUMN IF NOT EXISTS trace_id uuid;
+ALTER TABLE public.ai_calls ADD COLUMN IF NOT EXISTS prompt_version text CHECK (prompt_version IS NULL OR char_length(prompt_version) <= 60);
+ALTER TABLE public.ai_calls ADD COLUMN IF NOT EXISTS agent_version text CHECK (agent_version IS NULL OR char_length(agent_version) <= 60);
+ALTER TABLE public.ai_calls ADD COLUMN IF NOT EXISTS prompt_hash text CHECK (prompt_hash IS NULL OR char_length(prompt_hash) <= 64);
+
+CREATE TABLE IF NOT EXISTS public.ai_feedback (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  call_id uuid NOT NULL REFERENCES public.ai_calls(id),
+  user_id uuid NOT NULL,
+  rating text NOT NULL CHECK (rating IN ('up', 'down')),
+  reason text CHECK (reason IS NULL OR char_length(reason) <= 1000),
+  created_at timestamptz(6) NOT NULL DEFAULT now(),
+  UNIQUE (call_id, user_id)
+);
+COMMENT ON TABLE public.ai_feedback IS 'AI governance (9937): one up/down rating per user per AI call, only while governance.feedback is on.';
+CREATE INDEX IF NOT EXISTS ai_feedback_created_idx ON public.ai_feedback (created_at DESC);
+ALTER TABLE public.ai_feedback ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.ai_feedback FORCE ROW LEVEL SECURITY;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM pg_policies WHERE tablename = 'ai_feedback' AND policyname = 'ai_feedback_door') THEN
+    CREATE POLICY ai_feedback_door ON public.ai_feedback FOR ALL TO pmis_definer USING (true) WITH CHECK (true);
+  END IF;
+END $$;
+ALTER TABLE public.ai_feedback OWNER TO pmis_definer;
+REVOKE ALL ON public.ai_feedback FROM PUBLIC;
+GRANT SELECT, INSERT, UPDATE ON public.ai_feedback TO pmis_definer;
+
+CREATE OR REPLACE FUNCTION ai_call_trace(p_id uuid, p_trace jsonb) RETURNS void
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor();
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  UPDATE public.ai_calls SET trace_id = nullif(p_trace ->> 'trace_id', '')::uuid,
+    prompt_version = left(p_trace ->> 'prompt_version', 60),
+    agent_version = left(p_trace ->> 'agent_version', 60),
+    prompt_hash = left(p_trace ->> 'prompt_hash', 64)
+  WHERE id = p_id AND user_id = a AND status = 'running';
+  IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+END $$;
+
+CREATE OR REPLACE FUNCTION ai_feedback_add(p_call_id uuid, p_rating text, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE a uuid := public.app_actor(); v uuid;
+BEGIN
+  IF a IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  IF p_rating NOT IN ('up', 'down') THEN PERFORM public.wfe_err1('/rating', 'invalid', 'The rating is up or down.'); END IF;
+  IF NOT EXISTS (SELECT 1 FROM public.ai_calls WHERE id = p_call_id AND user_id = a) THEN PERFORM public.wf_err('not_found'); END IF;
+  INSERT INTO public.ai_feedback (call_id, user_id, rating, reason)
+  VALUES (p_call_id, a, p_rating, nullif(btrim(coalesce(p_reason, '')), ''))
+  ON CONFLICT (call_id, user_id) DO UPDATE SET rating = EXCLUDED.rating, reason = EXCLUDED.reason, created_at = clock_timestamp()
+  RETURNING id INTO v;
+  RETURN jsonb_build_object('id', v, 'call_id', p_call_id, 'rating', p_rating);
+END $$;
+
+CREATE OR REPLACE FUNCTION ai_feedback_summary() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  RETURN coalesce((SELECT jsonb_agg(jsonb_build_object('rating', rating) ORDER BY created_at DESC)
+                   FROM (SELECT rating, created_at FROM public.ai_feedback ORDER BY created_at DESC LIMIT 1000) z), '[]'::jsonb);
+END $$;
+
+DO $$
+DECLARE f text;
+BEGIN
+  FOREACH f IN ARRAY ARRAY['ai_call_trace(uuid,jsonb)', 'ai_feedback_add(uuid,text,text)', 'ai_feedback_summary()'] LOOP
+    EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
+    EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
+    EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
+    IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+      EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
+    END IF;
+  END LOOP;
+END $$;
+
+
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
-VALUES ('ai_ask_settings_applied', 'workflow', NULL, jsonb_build_object('migration', 9937, 'note', 'Complete AI Ask settings in ai.config (records, lengths, citations, language, scope, daily cap, temperature, system prompt), ask off by default.'),
+VALUES ('ai_ask_settings_applied', 'workflow', NULL, jsonb_build_object('migration', 9937, 'note', 'AI Ask model tuning + AI governance in ai.config (evaluation, registry, versioning, analytics, feedback, trace, knowledge, routing; all off by default), ask off by default.'),
         'Global-comparison gaps (migration 9937): Complete AI Ask settings in ai.config (records, lengths, citations, language, scope, daily cap, temperature, system prompt), ask off by default.');
 

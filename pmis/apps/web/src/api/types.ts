@@ -339,21 +339,41 @@ export interface AiConfig {
   redact: string[];
   retention_days: number;
   ask: AiAskSettings;
+  governance: AiGovernance;
 }
 export interface AiAskSettings {
+  // Model tuning only: caps, citations and answer language live once in ask.features.
   max_records: number;
   max_answer_chars: number;
-  require_citations: boolean;
-  answer_language: 'auto' | 'ar' | 'en';
   allow_unanchored: boolean;
   scope_kinds: string[];
   temperature: number;
   system_prompt_extra: string;
 }
 export const AI_ASK_DEFAULTS: AiAskSettings = {
-  max_records: 0, max_answer_chars: 8000, require_citations: true,
-  answer_language: 'auto', allow_unanchored: true, scope_kinds: [],
+  max_records: 0, max_answer_chars: 8000,
+  allow_unanchored: true, scope_kinds: [],
   temperature: 0.2, system_prompt_extra: '',
+};
+export interface AiGovernance {
+  evaluation: { enabled: boolean; min_pass_rate: number; max_cases: number; block_on_fail: boolean };
+  registry: { enabled: boolean; require_approved: boolean; approved_models: string[]; blocked_models: string[] };
+  versioning: { enabled: boolean; prompt_version: string; agent_version: string };
+  analytics: { enabled: boolean; group_by: 'feature' | 'provider' | 'model' | 'status' };
+  feedback: { enabled: boolean; require_reason_for_negative: boolean; min_rating_count: number };
+  observability: { enabled: boolean; sample_rate: number; include_prompt_hash: boolean };
+  knowledge: { enabled: boolean; allowed_source_kinds: string[]; blocked_source_kinds: string[]; require_sources: boolean };
+  routing: { enabled: boolean; strategy: 'configured' | 'local_first' | 'external_first'; fallback_chain: ('local' | 'external')[]; max_attempts: number };
+}
+export const AI_GOVERNANCE_DEFAULTS: AiGovernance = {
+  evaluation: { enabled: false, min_pass_rate: 0.9, max_cases: 20, block_on_fail: false },
+  registry: { enabled: false, require_approved: false, approved_models: [], blocked_models: [] },
+  versioning: { enabled: false, prompt_version: 'v1', agent_version: 'v1' },
+  analytics: { enabled: false, group_by: 'feature' },
+  feedback: { enabled: false, require_reason_for_negative: true, min_rating_count: 1 },
+  observability: { enabled: false, sample_rate: 1, include_prompt_hash: false },
+  knowledge: { enabled: false, allowed_source_kinds: [], blocked_source_kinds: [], require_sources: false },
+  routing: { enabled: false, strategy: 'configured', fallback_chain: [], max_attempts: 2 },
 };
 export interface AiState extends AiConfig {
   enabled: boolean;

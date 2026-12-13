@@ -12,17 +12,23 @@ import { parse } from "../common/zod";
 import { APP_CONFIG, AppConfig } from "../config/config";
 import { DbService } from "../db/db.service";
 import { aiProviderStyle, callModel, checkAiEndpoint, providerModel, redactText, type AiConfig, type AiProviderKind } from "./ai.client";
+import { runEvalCases } from "./ai-eval";
+import {
+  AI_GOVERNANCE_DEFAULTS, evalGate, feedbackSummary, knowledgeRefusal, normalizeGovernance,
+  registryRefusal, routingOrder, traceFor, usageAnalytics, type AiGovernance, type AiTrace,
+} from "./ai-governance";
 
 const FEATURES = ["draft_text", "summarize", "nl_search", "data_quality", "doc_reading", "ask"] as const;
 
 /** The AI Ask settings defaults (9937): today's behaviour until an admin changes them in Settings > AI. */
 export const AI_ASK_DEFAULTS = {
-  // AI-side model tuning only. The Ask question/daily caps are the Ask module's single cap set
-  // (ask.features, 3210); they are not duplicated here.
-  max_records: 0, max_answer_chars: 8000, require_citations: true,
-  answer_language: "auto" as const, allow_unanchored: true, scope_kinds: [] as string[],
+  // AI-side model tuning only. The Ask caps, citation requirement and answer language are the Ask
+  // module's single settings set (ask.features, 3210/3240); they are not duplicated here.
+  max_records: 0, max_answer_chars: 8000,
+  allow_unanchored: true, scope_kinds: [] as string[],
   temperature: 0.2, system_prompt_extra: "",
 };
+export { AI_GOVERNANCE_DEFAULTS, type AiGovernance };
 export type AiAskSettings = typeof AI_ASK_DEFAULTS;
 export type AiFeature = (typeof FEATURES)[number];
 
@@ -47,12 +53,20 @@ const configBody = z.object({
   ask: z.object({
     max_records: z.number().int().min(0).max(10000),
     max_answer_chars: z.number().int().min(200).max(100000),
-    require_citations: z.boolean(),
-    answer_language: z.enum(["auto", "ar", "en"]),
     allow_unanchored: z.boolean(),
     scope_kinds: z.array(z.string().min(1).max(60)).max(20),
     temperature: z.number().min(0).max(2),
     system_prompt_extra: z.string().max(2000),
+  }).strict().optional(),
+  governance: z.object({
+    evaluation: z.object({ enabled: z.boolean(), min_pass_rate: z.number().min(0).max(1), max_cases: z.number().int().min(1).max(100), block_on_fail: z.boolean() }).strict(),
+    registry: z.object({ enabled: z.boolean(), require_approved: z.boolean(), approved_models: z.array(z.string().min(1).max(120)).max(50), blocked_models: z.array(z.string().min(1).max(120)).max(50) }).strict(),
+    versioning: z.object({ enabled: z.boolean(), prompt_version: z.string().min(1).max(60), agent_version: z.string().min(1).max(60) }).strict(),
+    analytics: z.object({ enabled: z.boolean(), group_by: z.enum(["feature", "provider", "model", "status"]) }).strict(),
+    feedback: z.object({ enabled: z.boolean(), require_reason_for_negative: z.boolean(), min_rating_count: z.number().int().min(1).max(10000) }).strict(),
+    observability: z.object({ enabled: z.boolean(), sample_rate: z.number().min(0).max(1), include_prompt_hash: z.boolean() }).strict(),
+    knowledge: z.object({ enabled: z.boolean(), allowed_source_kinds: z.array(z.string().min(1).max(60)).max(20), blocked_source_kinds: z.array(z.string().min(1).max(60)).max(20), require_sources: z.boolean() }).strict(),
+    routing: z.object({ enabled: z.boolean(), strategy: z.enum(["configured", "local_first", "external_first"]), fallback_chain: z.array(z.enum(["local", "external"])).max(2), max_attempts: z.number().int().min(1).max(2) }).strict(),
   }).strict().optional(),
 }).strict();
 const putBody = configBody.extend({ reason: z.string().trim().min(3).max(1000) }).strict();
@@ -106,7 +120,7 @@ export class AiService {
     }
     const etag = parseIfMatch(ifMatch);
     await this.stepUp.require(auth);
-    const full = { ...body, ask: body.ask ?? { ...AI_ASK_DEFAULTS } };
+    const full = { ...body, ask: body.ask ?? { ...AI_ASK_DEFAULTS }, governance: normalizeGovernance(body.governance) };
     return this.one(Prisma.sql`SELECT admin_set_ai_config(${JSON.stringify(full)}::jsonb, ${reason}::text, ${etag}::int) AS r`);
   }
 
@@ -140,6 +154,53 @@ export class AiService {
     return { items: await this.one<unknown[]>(Prisma.sql`SELECT ai_calls_of_day(${day ?? null}::date) AS r`) };
   }
 
+  /** The governance settings in force (9937), read on every call; all off by default. */
+  async governanceSettings(): Promise<AiGovernance> {
+    const cfg = await this.one<{ governance?: unknown }>(Prisma.sql`SELECT ai_cfg() AS r`);
+    return normalizeGovernance(cfg.governance);
+  }
+
+  /** Usage analytics over the existing ai_calls audit of one day (admin; gated by governance.analytics). */
+  async analytics(day: string | undefined) {
+    const gov = await this.governanceSettings();
+    if (!gov.analytics.enabled) throw new ProblemException(403, "action_forbidden", { detail: "AI usage analytics is off (Settings > AI > governance)." });
+    const { items } = await this.callsOfDay(day);
+    return usageAnalytics(gov, items as { feature?: string; provider?: string; model?: string; status?: string; request_bytes?: number; response_bytes?: number }[]);
+  }
+
+  /** Feedback loop: rate one of the caller's own AI calls (gated by governance.feedback). */
+  async feedback(raw: unknown) {
+    const b = parse(z.object({ call_id: z.string().uuid(), rating: z.enum(["up", "down"]), reason: z.string().trim().max(1000).optional() }).strict(), raw);
+    const gov = await this.governanceSettings();
+    if (!gov.feedback.enabled) throw new ProblemException(403, "action_forbidden", { detail: "AI feedback is off (Settings > AI > governance)." });
+    if (b.rating === "down" && gov.feedback.require_reason_for_negative && !(b.reason && b.reason.length >= 3))
+      throw problems.validation([{ path: "/reason", code: "invalid", message: "A reason is required for a negative rating." }]);
+    await this.one(Prisma.sql`SELECT ai_feedback_add(${b.call_id}::uuid, ${b.rating}::text, ${b.reason ?? null}::text) AS r`);
+    const rows = await this.one<{ rating: string }[]>(Prisma.sql`SELECT ai_feedback_summary() AS r`);
+    return { ok: true, summary: feedbackSummary(gov, rows) };
+  }
+
+  /** Evaluation governance: run golden cases through the configured model (admin + step-up, gated). */
+  async evalRun(auth: AuthContext, raw: unknown) {
+    const b = parse(z.object({
+      cases: z.array(z.object({
+        id: z.string().min(1).max(80), feature: z.enum(FEATURES), prompt: z.string().min(1).max(4000),
+        expect: z.object({ contains: z.array(z.string().max(200)).max(20).optional(), not_contains: z.array(z.string().max(200)).max(20).optional(), min_chars: z.number().int().min(0).max(100000).optional(), max_chars: z.number().int().min(0).max(100000).optional() }).strict(),
+      }).strict()).min(1).max(100),
+    }).strict(), raw);
+    await this.access.requireAdmin("ai", "edit");
+    await this.stepUp.require(auth);
+    const gov = await this.governanceSettings();
+    if (!gov.evaluation.enabled) throw new ProblemException(403, "action_forbidden", { detail: "AI evaluation is off (Settings > AI > governance)." });
+    if (b.cases.length > gov.evaluation.max_cases)
+      throw problems.validation([{ path: "/cases", code: "invalid", message: `At most ${gov.evaluation.max_cases} evaluation cases per run.` }]);
+    const results = await runEvalCases(b.cases, async (feature, prompt) => (await this.runFeature(feature as AiFeature, prompt)).text);
+    const gate = evalGate(gov, results);
+    if (gov.evaluation.block_on_fail && gate.gate === "fail")
+      throw new ProblemException(422, "validation_failed", { detail: `Evaluation gate failed: pass rate ${gate.pass_rate} is below ${gate.min_pass_rate}.` });
+    return { ...gate, results: results.map((r) => ({ id: r.id, pass: r.pass, failures: r.failures })) };
+  }
+
   private encKey() {
     const k = parseEncKey(this.config.totpEncKey);
     if (!k) throw problems.badRequest("The encryption key is not configured.");
@@ -164,24 +225,32 @@ export class AiService {
    * (an external fallback only while external_allowed is on). Throws the door's problem on a refusal. Used by the feature
    * endpoints and the tests.
    */
-  async runFeature(feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = []): Promise<{ id: string; text: string }> {
+  async runFeature(feature: AiFeature, prompt: string, images: { mime: string; data_base64: string }[] = [], sourceKinds: string[] = []): Promise<{ id: string; text: string; trace: AiTrace | null }> {
     const { cfg, keys } = await this.connection();
+    const gov = normalizeGovernance((cfg as { governance?: unknown }).governance);
+    const knowledge = knowledgeRefusal(gov, sourceKinds);
+    if (knowledge) throw new ProblemException(403, "action_forbidden", { detail: knowledge });
     const clean = redactText(prompt, cfg.redact ?? []);
     const primary = cfg.provider;
-    const order: AiProviderKind[] = cfg.fallback ? [primary, primary === "local" ? "external" : "local"] : [primary];
+    const order: AiProviderKind[] = routingOrder(gov, primary, cfg.fallback);
     const imageBytes = images.reduce((n, im) => n + im.data_base64.length, 0);
-    const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin(${feature}::text, ${primary}::text, ${providerModel(cfg.providers[primary])}::text, ${(Buffer.byteLength(clean) + imageBytes)}::int, ${clean}::text) AS r`);
+    const beginKind = order.find((k) => k !== "external" || cfg.external_allowed) ?? order[0]!;
+    const callId = await this.one<string>(Prisma.sql`SELECT ai_call_begin(${feature}::text, ${beginKind}::text, ${providerModel(cfg.providers[beginKind])}::text, ${(Buffer.byteLength(clean) + imageBytes)}::int, ${clean}::text) AS r`);
+    const trace = traceFor(gov, clean, callId);
+    if (trace) await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_trace(${callId}::uuid, ${JSON.stringify(trace)}::jsonb)`);
     let lastCode = "error";
     for (const kind of order) {
       const p = cfg.providers[kind];
       const model = providerModel(p);
       if (!p?.endpoint_url || !model) { lastCode = `${kind}: not configured`; continue; }
+      const refused = registryRefusal(gov, model);
+      if (refused) { lastCode = refused.slice(0, 60); continue; }
       if (kind === "external" && !cfg.external_allowed) { lastCode = "external locked"; continue; }
       try {
         const temperature = feature === "ask" ? cfg.ask?.temperature : undefined;
         const reply = await callModel(kind, p, model, keys[kind], clean, { ...(images.length ? { images } : {}), ...(temperature !== undefined ? { temperature } : {}) });
         await this.db.tx.$executeRaw(Prisma.sql`SELECT ai_call_finish(${callId}::uuid, ${kind}::text, ${model}::text, 'ok'::text, ${reply.responseBytes}::int, ${null}::text, ${reply.text}::text)`);
-        return { id: callId, text: reply.text };
+        return { id: callId, text: reply.text, trace };
       } catch (e) {
         lastCode = e instanceof Error ? e.message.slice(0, 60) : "error";
       }

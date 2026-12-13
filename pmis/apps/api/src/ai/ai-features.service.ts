@@ -105,7 +105,7 @@ export class AiFeaturesService {
       ].filter((p) => p.line !== "")),
       b.instruction ? `Instruction: ${b.instruction}` : "Write a brief status paragraph.",
     ].join("\n");
-    const r = await this.ai.runFeature("draft_text", prompt);
+    const r = await this.ai.runFeature("draft_text", prompt, [], ["site"]);
     return { id: r.id, text: r.text, sources: [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` }] };
   }
 
@@ -124,7 +124,7 @@ export class AiFeaturesService {
       "A field that does not apply is null. overdue = true only when the question is about late or overdue work.",
       `Question: ${b.question}`,
     ].join("\n");
-    const r = await this.ai.runFeature("nl_search", prompt);
+    const r = await this.ai.runFeature("nl_search", prompt, [], ["site"]);
     const filter = this.parseFilter(r.text, b.question);
     const where: Prisma.Sql[] = [];
     if (filter.overall_status) where.push(Prisma.sql`s.overall_status::text = ${filter.overall_status}`);
@@ -182,7 +182,7 @@ export class AiFeaturesService {
       `Overdue open tasks (planned date passed): ${overdue[0]?.n ?? 0}`,
       recent.length && !masked.has("name") ? `Recently approved: ${recent.map((r2) => r2.name).join("; ")}` : `Recently approved: ${recent.length} task${recent.length === 1 ? "" : "s"}`,
     ].join("\n");
-    const r = await this.ai.runFeature("summarize", prompt);
+    const r = await this.ai.runFeature("summarize", prompt, [], ["site", "task"]);
     const sources: AiSource[] = [{ entity: "site", id: site.id, display: `${site.site_code} ${site.name}` },
       ...recent.map((t) => ({ entity: "task", id: t.id, display: t.name }))];
     return { id: r.id, text: r.text, sources };
@@ -214,14 +214,14 @@ export class AiFeaturesService {
       if (!seen.has(d.id) && sources.length < 10) { seen.add(d.id); sources.push({ entity: "site", id: d.id, display: `${d.site_code} ${d.name}` }); }
     }
     if (!lines.length) {
-      const r0 = await this.ai.runFeature("data_quality", "No candidate data issues were found among the visible sites. Say so in one sentence.");
+      const r0 = await this.ai.runFeature("data_quality", "No candidate data issues were found among the visible sites. Say so in one sentence.", [], ["site"]);
       return { id: r0.id, text: r0.text, sources };
     }
     const prompt = [
       "You review data quality of a telecoms site register. For each finding below write one short suggestion (check, confirm or fill). Use only the findings; do not invent facts.",
       ...lines,
     ].join("\n");
-    const r = await this.ai.runFeature("data_quality", prompt);
+    const r = await this.ai.runFeature("data_quality", prompt, [], ["site"]);
     return { id: r.id, text: r.text, sources };
   }
 
@@ -239,7 +239,7 @@ export class AiFeaturesService {
       `File name: ${b.filename}`,
       b.instruction ? `Instruction: ${b.instruction}` : "",
     ].filter(Boolean).join("\n");
-    const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }]);
+    const r = await this.ai.runFeature("doc_reading", prompt, [{ mime: b.mime, data_base64: b.content_base64 }], ["upload"]);
     return { id: r.id, text: r.text, sources: [{ entity: "upload", id: b.filename, display: b.filename }] };
   }
 

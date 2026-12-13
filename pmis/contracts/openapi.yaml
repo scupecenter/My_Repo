@@ -1055,6 +1055,44 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /settings/ai/analytics:
+    get:
+      operationId: getAiAnalytics
+      summary: AI usage analytics over the ai_calls audit (admin, governance.analytics)
+      description: Off by default; 403 while governance.analytics is off. Aggregates the day's audit rows by the configured group_by (feature/provider/model/status) with success rates and byte totals.
+      tags: [Settings]
+      parameters:
+        - name: day
+          in: query
+          schema: { type: string, format: date }
+      responses:
+        '200': { description: The analytics., content: { application/json: { schema: { type: object, required: [group_by, total, buckets], properties: { group_by: { type: string }, total: { type: integer }, buckets: { type: array, items: { type: object, properties: { key: { type: string }, calls: { type: integer }, ok: { type: integer }, errors: { type: integer }, success_rate: { type: number }, request_bytes: { type: integer }, response_bytes: { type: integer } } } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+  /settings/ai/eval:
+    post:
+      operationId: runAiEval
+      summary: Run AI evaluation golden cases through the configured model (admin, governance.evaluation)
+      description: Off by default; 403 while governance.evaluation is off. Cases run through the normal door (feature switches, caps, audit, registry/routing governance); the pass-rate gate is returned, and block_on_fail turns a failed gate into 422.
+      tags: [Settings]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [cases], properties: { cases: { type: array, minItems: 1, maxItems: 100, items: { type: object, required: [id, feature, prompt, expect], properties: { id: { type: string }, feature: { type: string }, prompt: { type: string }, expect: { type: object, properties: { contains: { type: array, items: { type: string } }, not_contains: { type: array, items: { type: string } }, min_chars: { type: integer }, max_chars: { type: integer } } } } } } } } } } }
+      responses:
+        '200': { description: The gate and per-case results., content: { application/json: { schema: { type: object, required: [total, passed, pass_rate, min_pass_rate, gate, results], properties: { total: { type: integer }, passed: { type: integer }, pass_rate: { type: number }, min_pass_rate: { type: number }, gate: { type: string, enum: [pass, fail, disabled] }, results: { type: array, items: { type: object, properties: { id: { type: string }, pass: { type: boolean }, failures: { type: array, items: { type: string } } } } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ai/feedback:
+    post:
+      operationId: postAiFeedback
+      summary: Rate one of the caller's own AI calls (governance.feedback)
+      description: Off by default; 403 while governance.feedback is off. One up/down rating per user per call; a negative rating needs a reason while require_reason_for_negative is on.
+      tags: [AI]
+      requestBody: { required: true, content: { application/json: { schema: { type: object, required: [call_id, rating], properties: { call_id: { type: string, format: uuid }, rating: { type: string, enum: [up, down] }, reason: { type: string, maxLength: 1000 } } } } } }
+      responses:
+        '200': { description: Saved, with the feedback summary., content: { application/json: { schema: { type: object, required: [ok, summary], properties: { ok: { type: boolean }, summary: { type: object, properties: { total: { type: integer }, up: { type: integer }, down: { type: integer }, positive_rate: { type: [number, 'null'] }, enough: { type: boolean } } } } } } } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
   /settings/integrations/external:
     get:
       tags: [settings]
@@ -30005,6 +30043,10 @@ components:
         user: { $ref: '#/components/schemas/UserRef' }
         prompt_text: { type: [string, 'null'] }
         response_text: { type: [string, 'null'] }
+        trace_id: { type: [string, 'null'], format: uuid, description: 'Observability trace stamp (governance.observability), null while off/unsampled.' }
+        prompt_version: { type: [string, 'null'] }
+        agent_version: { type: [string, 'null'] }
+        prompt_hash: { type: [string, 'null'] }
     AiConfig:
       type: object
       required: [access, provider, providers, external_allowed, fallback, features, per_user_daily, global_daily, keep_text, redact, retention_days]
@@ -30033,6 +30075,28 @@ components:
         keep_text: { type: boolean, description: 'On: prompt and answer text are kept in ai_calls; off: only who, when, feature and byte counts.' }
         redact: { type: array, maxItems: 50, items: { type: string, minLength: 1, maxLength: 100 }, description: 'Literal texts never sent to the model.' }
         retention_days: { type: integer, minimum: 7, maximum: 3650, description: 'How long an ai_calls audit row is kept; the daily sweep deletes older rows (0.15.1662).' }
+        ask:
+          type: object
+          description: 'AI-side Ask model tuning only (9937). Ask caps, citations and answer language live once in ask.features.'
+          properties:
+            max_records: { type: integer, minimum: 0, maximum: 10000 }
+            max_answer_chars: { type: integer, minimum: 200, maximum: 100000 }
+            allow_unanchored: { type: boolean }
+            scope_kinds: { type: array, maxItems: 20, items: { type: string } }
+            temperature: { type: number, minimum: 0, maximum: 2 }
+            system_prompt_extra: { type: string, maxLength: 2000 }
+        governance:
+          type: object
+          description: 'AI governance (9937): evaluation, registry, versioning, analytics, feedback, observability, knowledge, routing. Every switch off by default.'
+          properties:
+            evaluation: { type: object, properties: { enabled: { type: boolean }, min_pass_rate: { type: number, minimum: 0, maximum: 1 }, max_cases: { type: integer, minimum: 1, maximum: 100 }, block_on_fail: { type: boolean } } }
+            registry: { type: object, properties: { enabled: { type: boolean }, require_approved: { type: boolean }, approved_models: { type: array, items: { type: string } }, blocked_models: { type: array, items: { type: string } } } }
+            versioning: { type: object, properties: { enabled: { type: boolean }, prompt_version: { type: string }, agent_version: { type: string } } }
+            analytics: { type: object, properties: { enabled: { type: boolean }, group_by: { type: string, enum: [feature, provider, model, status] } } }
+            feedback: { type: object, properties: { enabled: { type: boolean }, require_reason_for_negative: { type: boolean }, min_rating_count: { type: integer } } }
+            observability: { type: object, properties: { enabled: { type: boolean }, sample_rate: { type: number, minimum: 0, maximum: 1 }, include_prompt_hash: { type: boolean } } }
+            knowledge: { type: object, properties: { enabled: { type: boolean }, allowed_source_kinds: { type: array, items: { type: string } }, blocked_source_kinds: { type: array, items: { type: string } }, require_sources: { type: boolean } } }
+            routing: { type: object, properties: { enabled: { type: boolean }, strategy: { type: string, enum: [configured, local_first, external_first] }, fallback_chain: { type: array, items: { type: string, enum: [local, external] } }, max_attempts: { type: integer, minimum: 1, maximum: 2 } } }
     AiProviderCfg:
       type: object
       required: [endpoint_url, models, default_model, timeout_ms]

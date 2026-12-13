@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAiCalls, useAiState, useSetAiConfig, useSetAiKey, useTestAiConnection } from '@/api/ai';
-import { AI_ASK_DEFAULTS, type AiAskSettings, type AiConfig, type AiProviderKind } from '@/api/types';
+import { AI_ASK_DEFAULTS, AI_GOVERNANCE_DEFAULTS, type AiAskSettings, type AiConfig, type AiGovernance, type AiProviderKind } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -32,7 +32,17 @@ const trimCfg = (c: AiConfig): AiConfig => ({
   },
   redact: c.redact.map((r) => r.trim()).filter(Boolean),
 });
-const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])] } });
+const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days, ask: { ...AI_ASK_DEFAULTS, ...(s.ask ?? {}), scope_kinds: [...(s.ask?.scope_kinds ?? [])] },
+  governance: {
+    evaluation: { ...AI_GOVERNANCE_DEFAULTS.evaluation, ...(s.governance?.evaluation ?? {}) },
+    registry: { ...AI_GOVERNANCE_DEFAULTS.registry, ...(s.governance?.registry ?? {}), approved_models: [...(s.governance?.registry?.approved_models ?? [])], blocked_models: [...(s.governance?.registry?.blocked_models ?? [])] },
+    versioning: { ...AI_GOVERNANCE_DEFAULTS.versioning, ...(s.governance?.versioning ?? {}) },
+    analytics: { ...AI_GOVERNANCE_DEFAULTS.analytics, ...(s.governance?.analytics ?? {}) },
+    feedback: { ...AI_GOVERNANCE_DEFAULTS.feedback, ...(s.governance?.feedback ?? {}) },
+    observability: { ...AI_GOVERNANCE_DEFAULTS.observability, ...(s.governance?.observability ?? {}) },
+    knowledge: { ...AI_GOVERNANCE_DEFAULTS.knowledge, ...(s.governance?.knowledge ?? {}), allowed_source_kinds: [...(s.governance?.knowledge?.allowed_source_kinds ?? [])], blocked_source_kinds: [...(s.governance?.knowledge?.blocked_source_kinds ?? [])] },
+    routing: { ...AI_GOVERNANCE_DEFAULTS.routing, ...(s.governance?.routing ?? {}), fallback_chain: [...(s.governance?.routing?.fallback_chain ?? [])] },
+  } });
 
 /**
  * Settings > AI (migration 1661, contract 0.15.1661): the one place that connects the workspace to a model. The admin
@@ -71,6 +81,7 @@ export function AiSettings() {
   const setC = (p: Partial<AiConfig>) => setDraft({ ...cfg, ...p });
   const setP = (kind: AiProviderKind, p: Partial<AiConfig['providers']['local']>) => setDraft({ ...cfg, providers: { ...cfg.providers, [kind]: { ...cfg.providers[kind], ...p } } });
   const setAsk = (p: Partial<AiAskSettings>) => setDraft({ ...cfg, ask: { ...cfg.ask, ...p } });
+  const setGov = <K extends keyof AiGovernance>(k: K, p: Partial<AiGovernance[K]>) => setDraft({ ...cfg, governance: { ...cfg.governance, [k]: { ...cfg.governance[k], ...p } } });
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
   const saveKey = (reason: string) => setKey.mutate({ provider: keyProvider, key, reason }, { onSuccess: () => { toast(t('settings.audited')); setKeyOpen(false); setKeyText(''); } });
   const kill = (reason: string) => set.mutate({ version: cur.version, config: trimCfg({ ...cfg, access: 'off' }), reason }, { onSuccess: () => { toast(t('settings.audited')); setKillOpen(false); setDraft(null); } });
@@ -175,20 +186,10 @@ export function AiSettings() {
           <label className="space-y-1 text-sm"><span>{t('aiset.ask_max_answer')}</span>
             <input className="input" dir="ltr" type="number" min={200} max={100000} data-testid="aiset-ask-max-answer" value={cfg.ask.max_answer_chars} onChange={(e) => setAsk({ max_answer_chars: Number(e.target.value) })} />
           </label>
-          <label className="space-y-1 text-sm"><span>{t('aiset.ask_language')}</span>
-            <select className="input" data-testid="aiset-ask-language" value={cfg.ask.answer_language} onChange={(e) => setAsk({ answer_language: e.target.value as AiAskSettings['answer_language'] })}>
-              <option value="auto">{t('aiset.ask_language_auto')}</option>
-              <option value="ar">{t('aiset.ask_language_ar')}</option>
-              <option value="en">{t('aiset.ask_language_en')}</option>
-            </select>
-          </label>
           <label className="space-y-1 text-sm"><span>{t('aiset.ask_temperature')}</span>
             <input className="input" dir="ltr" type="number" min={0} max={2} step={0.1} data-testid="aiset-ask-temperature" value={cfg.ask.temperature} onChange={(e) => setAsk({ temperature: Number(e.target.value) })} />
           </label>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <input type="checkbox" data-testid="aiset-ask-citations" checked={cfg.ask.require_citations} onChange={(e) => setAsk({ require_citations: e.target.checked })} />{t('aiset.ask_citations')}
-        </label>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" data-testid="aiset-ask-unanchored" checked={cfg.ask.allow_unanchored} onChange={(e) => setAsk({ allow_unanchored: e.target.checked })} />{t('aiset.ask_unanchored')}
         </label>
@@ -198,6 +199,39 @@ export function AiSettings() {
         <label className="block space-y-1 text-sm"><span>{t('aiset.ask_system_prompt')}</span>
           <textarea className="input" rows={2} maxLength={2000} data-testid="aiset-ask-system-prompt" value={cfg.ask.system_prompt_extra} onChange={(e) => setAsk({ system_prompt_extra: e.target.value })} />
         </label>
+      </fieldset>
+      <fieldset className="space-y-2 rounded border p-3" data-testid="aiset-governance">
+        <legend className="px-1 text-sm font-medium">{t('aiset.gov_title')}</legend>
+        <p className="text-xs text-mute">{t('aiset.gov_note')}</p>
+        {(['evaluation', 'registry', 'versioning', 'analytics', 'feedback', 'observability', 'knowledge', 'routing'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" data-testid={`aiset-gov-${k}`} checked={cfg.governance[k].enabled} onChange={(e) => setGov(k, { enabled: e.target.checked })} />{t(`aiset.gov_${k}`)}
+          </label>
+        ))}
+        <div className="grid gap-2 sm:grid-cols-2">
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_approved_models')}</span>
+            <input className="input" dir="ltr" data-testid="aiset-gov-approved" value={cfg.governance.registry.approved_models.join(', ')} onChange={(e) => setGov('registry', { approved_models: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_blocked_models')}</span>
+            <input className="input" dir="ltr" data-testid="aiset-gov-blocked" value={cfg.governance.registry.blocked_models.join(', ')} onChange={(e) => setGov('registry', { blocked_models: e.target.value.split(',').map((x) => x.trim()).filter(Boolean) })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_prompt_version')}</span>
+            <input className="input" dir="ltr" maxLength={60} data-testid="aiset-gov-prompt-version" value={cfg.governance.versioning.prompt_version} onChange={(e) => setGov('versioning', { prompt_version: e.target.value })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_agent_version')}</span>
+            <input className="input" dir="ltr" maxLength={60} data-testid="aiset-gov-agent-version" value={cfg.governance.versioning.agent_version} onChange={(e) => setGov('versioning', { agent_version: e.target.value })} />
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_routing_strategy')}</span>
+            <select className="input" data-testid="aiset-gov-routing-strategy" value={cfg.governance.routing.strategy} onChange={(e) => setGov('routing', { strategy: e.target.value as AiGovernance['routing']['strategy'] })}>
+              <option value="configured">{t('aiset.gov_strategy_configured')}</option>
+              <option value="local_first">{t('aiset.gov_strategy_local_first')}</option>
+              <option value="external_first">{t('aiset.gov_strategy_external_first')}</option>
+            </select>
+          </label>
+          <label className="space-y-1 text-sm"><span>{t('aiset.gov_min_pass_rate')}</span>
+            <input className="input" dir="ltr" type="number" min={0} max={1} step={0.05} data-testid="aiset-gov-min-pass" value={cfg.governance.evaluation.min_pass_rate} onChange={(e) => setGov('evaluation', { min_pass_rate: Number(e.target.value) })} />
+          </label>
+        </div>
       </fieldset>
       <div className="flex flex-wrap items-center gap-2">
         <button type="button" className="btn btn-accent ms-auto" data-testid="aiset-save" disabled={!dirty || !ok} onClick={() => setOpen(true)}>{t('common.save')}</button>

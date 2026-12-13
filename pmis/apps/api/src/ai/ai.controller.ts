@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, Post, Put, Query, Res } from "@nestjs/common";
+import { Body, Controller, Get, Headers, HttpCode, Post, Put, Query, Res } from "@nestjs/common";
 import type { Response } from "express";
 import type { AuthContext } from "../auth/auth.types";
 import { Auth } from "../auth/decorators";
@@ -32,6 +32,23 @@ export class AiController {
   @Post("settings/ai/test")
   async test(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.testConnection(auth, body);
+  }
+
+  @Get("settings/ai/analytics")
+  async analytics(@Query("day") day: string | undefined) {
+    return this.svc.analytics(day);
+  }
+
+  @Post("settings/ai/eval")
+  @HttpCode(200)
+  async evalRun(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.evalRun(auth, body);
+  }
+
+  @Post("ai/feedback")
+  @HttpCode(200)
+  async feedback(@Body() body: unknown) {
+    return this.svc.feedback(body);
   }
 
   @Get("settings/ai/calls")
