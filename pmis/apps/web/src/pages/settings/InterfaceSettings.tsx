@@ -42,7 +42,7 @@ export function InterfaceSettings() {
     <fieldset className="space-y-1" disabled={!can}>
       <legend className="text-sm font-semibold">{t(`ui.av_${name}`)}</legend>
       <div className="flex flex-wrap gap-1" role="radiogroup" aria-label={t(`ui.av_${name}`)}>
-        {values.map((x) => <button key={x} type="button" role="radio" aria-checked={cur === x} data-testid={`ui-av-${name}-${x}`} onClick={() => on(x)} className={`btn px-2 py-1 text-xs ${cur === x ? 'bg-accentSoft text-accentText' : ''}`}>{t(`ui.av_${name}_${x}`)}</button>)}
+        {values.map((x) => <button key={x} type="button" role="radio" aria-checked={cur === x} data-testid={`ui-av-${name}-${x}`} onClick={() => on(x)} className={`btn px-2 py-1 text-xs ${cur === x ? 'bg-accentSoft text-accentText' : ''}`}>{t(`ui.av_${name}_${x}`, { defaultValue: `ui.av_${name}_${x}` })}</button>)}
       </div>
       <FieldErr errs={errs} path={`/sections/avatars/${name}`} />
     </fieldset>
