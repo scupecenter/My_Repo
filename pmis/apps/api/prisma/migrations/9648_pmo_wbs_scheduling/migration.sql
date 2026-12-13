@@ -318,10 +318,8 @@ BEGIN
   SELECT * INTO tn FROM public.pmo_wbs_nodes WHERE id = p_to AND removed_at IS NULL;
   IF fn.id IS NULL OR tn.id IS NULL OR fn.site_id <> p_site OR tn.site_id <> p_site THEN PERFORM public.wf_err('not_found'); END IF;
   IF p_from = p_to THEN PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/to_node_id', 'invalid', 'A node cannot depend on itself.'))); END IF;
-  IF EXISTS (WITH RECURSIVE reach(x) AS (SELECT p_to UNION ALL SELECT d.to_node_id FROM public.pmo_wbs_dependencies d JOIN reach r ON d.from_node_id = r.x WHERE d.removed_at IS NULL)
-             SELECT 1 FROM reach WHERE x = p_from) THEN
-    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', public.reg_err_item('/to_node_id', 'cycle', 'This dependency would close a cycle.')));
-  END IF;
+  -- Cycle detection is the one graph engine's (src/engines/graph.ts, #4028): the API door refuses
+  -- a cycle-closing dependency with the closed path before calling this writer. No local walk here.
   SELECT * INTO cur FROM public.pmo_wbs_dependencies WHERE from_node_id = p_from AND to_node_id = p_to AND kind = k AND removed_at IS NULL FOR UPDATE;
   IF FOUND THEN
     UPDATE public.pmo_wbs_dependencies SET lag_days = lg, version = version + 1, updated_by = actor, updated_at = now() WHERE id = cur.id RETURNING id, version INTO did, ver;

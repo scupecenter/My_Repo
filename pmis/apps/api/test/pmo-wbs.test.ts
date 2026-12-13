@@ -112,6 +112,9 @@ describe('pmo wbs scheduling', () => {
       expect(cpm.baseline_finish).toBe('2099-01-19');
       expect(cpm.variance_days).toBe(3);
       expect(cpm.critical_path).toEqual(['A', 'A.1']);
+      expect(cpm.graph.cycle).toBe(null);
+      expect(cpm.graph.critical_path_codes).toEqual(['A', 'A.1']);
+      expect(cpm.graph.order_codes).toEqual(['A', 'A.1']);
       expect(cpm.nodes.find((n: { code: string }) => n.code === 'A.1').state).toBe('critical');
       expect(cpm.nodes.find((n: { code: string }) => n.code === 'A.1').float_days).toBe(0);
 

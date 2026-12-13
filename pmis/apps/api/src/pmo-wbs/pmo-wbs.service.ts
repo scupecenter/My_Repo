@@ -8,6 +8,7 @@ import { DbService } from '../db/db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
 import { levelWbsSchedule, type LevelWbsNode } from './pmo-wbs-levelling';
+import { analyseWbs, wbsDependencyCycle, type WbsGraphEdge, type WbsGraphNode } from './pmo-wbs-graph';
 import { DEFAULT_WBS_STRUCTURES_SETTINGS, wbsStructuresSettingsErrors } from './pmo-wbs-structures';
 
 const dateSchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
@@ -76,6 +77,16 @@ export class PmoWbsService {
 
   async saveDependency(site: string, body: unknown): Promise<unknown> {
     const b = parse(dependencySchema, body ?? {});
+    // Cycle detection is the one graph engine's (#4028), over the permission-filtered tree.
+    const tree = (await this.tree(site)) as { nodes: WbsGraphNode[]; dependencies: WbsGraphEdge[] };
+    const cycle = wbsDependencyCycle(tree.nodes, tree.dependencies, {
+      from_node_id: b.from_node_id, to_node_id: b.to_node_id, kind: b.kind ?? 'FS', lag_days: b.lag_days ?? 0,
+    });
+    if (cycle) {
+      throw problems.validation([
+        { path: '/to_node_id', code: 'cycle', message: `This dependency would close a cycle: ${cycle.join(' -> ')}` },
+      ]);
+    }
     return this.call(Prisma.sql`SELECT pmo_wbs_dependency_save(${site}::uuid, ${b.from_node_id}::uuid, ${b.to_node_id}::uuid,
       ${b.kind ?? 'FS'}::text, ${b.lag_days ?? 0}::integer) AS j`);
   }
@@ -85,7 +96,11 @@ export class PmoWbsService {
   }
 
   async cpm(site: string, baselineVersion: string | undefined): Promise<unknown> {
-    return this.call(Prisma.sql`SELECT pmo_wbs_cpm(${site}::uuid, ${baselineVersion ?? null}::uuid) AS j`);
+    const cpm = (await this.call(Prisma.sql`SELECT pmo_wbs_cpm(${site}::uuid, ${baselineVersion ?? null}::uuid) AS j`)) as Record<string, unknown>;
+    // Order, cycle and the critical duration+lag chain come from the one graph engine;
+    // the CPM dates/float above stay the working-day domain layer over that graph.
+    const tree = (await this.tree(site)) as { nodes: WbsGraphNode[]; dependencies: WbsGraphEdge[] };
+    return { ...cpm, graph: analyseWbs(tree.nodes, tree.dependencies) };
   }
 
   async simulate(auth: AuthContext, site: string, body: unknown): Promise<unknown> {
