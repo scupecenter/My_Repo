@@ -4,6 +4,7 @@ info:
   version: 0.15.8905
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.11711 (2026-12-13): report governance (migration 11711, mirror `db/sql/11711_report_governance.sql`). Additive. Definition versioning with an approval workflow (`GET/POST /reports/source-index/versions/{reportKey}`, submit/approve/reject, diff, rollback into a new draft; an approval supersedes the previous approved version), certification can require an approved version when the admin enables it, a quality monitor over source quality history (`GET /reports/source-index/quality-monitor`: trend, changes, flapping, critical-since and stale-measurement alerts), and the full governance settings (`GET/PUT /reports/source-index/governance/settings`, System Admin, reason, If-Match, audit). Certification, lineage and current quality status (10321) are not rebuilt.
     - 0.15.9611 (2026-12-09): no hard cap on the number of sites (migration 9611, mirror `db/sql/9611_no_site_caps.sql`). No path or schema changes; only limits go. A selection of sites for a workflow-version migration, the sites of a wiki page, the sites of a forecast request, a `multi_site` field value and the sites of a workflow lock or unlock are accepted at any count, and the Master sheet is staged at any row count. The errors `too_many_rows` (selection), `invalid_length` (`/site_ids` of a wiki page) and `template_rejected` (more than 5000 rows) for those counts no longer occur. An empty lock selection still answers 422 `required`.
     - 0.15.4296 (2026-12-06): FT-27/39/34/42/43, external integrations and releases (migration 4296, mirror `db/sql/4296_external_integrations_releases.sql`; RLS 9178). Additive, every integration off by default. Settings > Integrations (System Admin, 403 `action_forbidden` otherwise; reason 3 to 1000 characters, audited): `GET /settings/integrations/external` and `PUT /settings/integrations/external/{kind}` (`ext_integration_save`; kind `scim`, `esign`, `erp`, `jira` or `release`; enable, config, secret; `clear_secret` drops it), plus the sync links `GET`/`POST /settings/integrations/external/{kind}/sync/links` and `POST /settings/integrations/external/{kind}/sync/links/{link_id}/push` (push one linked entity out now). E-signature (FT-39): `POST /integrations/esign/envelopes` (subject, document ref, optional register record, 1 to 20 signers; reason), `GET /integrations/esign/envelopes`, `GET /integrations/esign/envelopes/{envelope_id}`, `POST /integrations/esign/envelopes/{envelope_id}/send`, and the public provider callback `POST /integrations/esign/callback` (HMAC `X-Signature`; 401 on a bad one). Inbound ERP/tracker sync (FT-34/42): the public `POST /integrations/sync/{kind}/webhook`, HMAC-signed with the configured secret (`X-Signature`, `X-Delivery-Id`; 401 on a bad signature). Releases (FT-43): `GET /releases`, `GET /releases/hub`, `POST /releases`, `PUT /releases/{release_id}` and `POST /releases/{release_id}/items` (reason, audited). The public SCIM/esign/sync doors run only as their signed job: a call past the signature check runs with the door's own job context, never the caller's. No role or grant change beyond the new tables.
     - 0.15.8109 (2026-12-06): M365 SSO user provisioning over SCIM 2.0 (migration 8109, mirror `db/sql/8109_m365_sso_scim.sql`). Additive, off by default. Public SCIM doors (no session; the bearer token is the configured secret of the `scim` integration, 401 on a bad one): `POST /scim/v2/Users` (create or upsert by `externalId`), `GET /scim/v2/Users` (optional `filter`), `GET`/`PUT`/`PATCH`/`DELETE /scim/v2/Users/{id}` (the DELETE deactivates, never deletes) and `GET /scim/v2/Groups`. Runs only as the signed job context of the door, never the caller's.
@@ -11811,6 +11812,128 @@ paths:
         '409': {$ref: '#/components/responses/Conflict'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/governance/settings:
+    get:
+      tags: [reports]
+      operationId: getReportGovernanceSettings
+      summary: Report governance settings (0.15.11711)
+      description: 0.15.11711. Versioning, approval and quality-monitor settings, with the version for If-Match.
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [reports]
+      operationId: saveReportGovernanceSettings
+      summary: Save report governance settings (0.15.11711)
+      description: 0.15.11711. System Admin only, with a reason and If-Match; before/after audit.
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '200': {description: The settings., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/versions/{reportKey}:
+    get:
+      tags: [reports]
+      operationId: listReportVersions
+      summary: Definition versions of a report (0.15.11711)
+      description: 0.15.11711. Every version with its status, the approved version and the full log.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      responses:
+        '200': {description: The versions., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [reports]
+      operationId: createReportVersion
+      summary: Create a draft definition version (0.15.11711)
+      description: 0.15.11711. The same definition as the latest version answers that version instead of creating a duplicate.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/versions/{reportKey}/diff:
+    get:
+      tags: [reports]
+      operationId: diffReportVersions
+      summary: Diff two definition versions (0.15.11711)
+      description: 0.15.11711. Added, removed and changed definition keys between two versions.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      - {name: from, in: query, required: true, schema: {type: integer}}
+      - {name: to, in: query, required: true, schema: {type: integer}}
+      responses:
+        '200': {description: The diff., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/versions/{reportKey}/rollback:
+    post:
+      tags: [reports]
+      operationId: rollbackReportVersion
+      summary: Roll back to a definition version (0.15.11711)
+      description: 0.15.11711. Copies the old version into a new draft; it goes through approval again.
+      parameters:
+      - {name: reportKey, in: path, required: true, schema: {type: string, maxLength: 120}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The new draft version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /reports/source-index/version/{id}/submit:
+    post:
+      tags: [reports]
+      operationId: submitReportVersion
+      summary: Submit a definition version for review (0.15.11711)
+      description: 0.15.11711. Draft or rejected versions only.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/version/{id}/approve:
+    post:
+      tags: [reports]
+      operationId: approveReportVersion
+      summary: Approve a definition version (0.15.11711)
+      description: 0.15.11711. reports.certify or System Admin, with a reason; supersedes the previous approved version.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/version/{id}/reject:
+    post:
+      tags: [reports]
+      operationId: rejectReportVersion
+      summary: Reject a definition version (0.15.11711)
+      description: 0.15.11711. reports.certify or System Admin, with a reason.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody: {required: true, content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+      responses:
+        '201': {description: The version., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /reports/source-index/quality-monitor:
+    get:
+      tags: [reports]
+      operationId: getReportQualityMonitor
+      summary: Source quality monitor (0.15.11711)
+      description: 0.15.11711. Per-source quality history with trend, change count, flapping, critical-since and stale-measurement alerts.
+      parameters:
+      - {name: days, in: query, required: false, schema: {type: integer, minimum: 1, maximum: 3650}}
+      responses:
+        '200': {description: The monitor., content: {application/json: {schema: {type: object, additionalProperties: true}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
   /reports/contractor-performance:
     get:
       tags: [registers]

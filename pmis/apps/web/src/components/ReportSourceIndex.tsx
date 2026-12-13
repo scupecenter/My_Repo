@@ -1,6 +1,14 @@
 import { useState } from 'react';
 import {
   useCertification,
+  useCreateReportVersion,
+  useDecideReportVersion,
+  useGovernanceSettings,
+  useQualityMonitor,
+  useReportVersions,
+  useRollbackReportVersion,
+  useSaveGovernanceSettings,
+  useSubmitReportVersion,
   useGrantCertification,
   useLineage,
   useRefreshSource,
@@ -130,6 +138,130 @@ export function SourceIndex({ visibleKeys }: { visibleKeys?: string[] }) {
       <h3>Data sources</h3>
       {data.sources.map((s) => <SourceCard key={s.source_key} source={s} staleDays={data.settings.stale_days} />)}
       {data.sources.length === 0 ? <p>No sources yet — refresh a source to populate the index.</p> : null}
+    </section>
+  );
+}
+
+const GOV_LABELS = {
+  en: {
+    versions: 'Definition versions and approval', approved: 'Approved version', none: 'No versions yet.',
+    create: 'Create draft version', submit: 'Submit for review', approve: 'Approve', reject: 'Reject',
+    rollback: 'Rollback to this version', reason: 'Reason', note: 'Note',
+    quality: 'Quality monitor', qualityNone: 'No quality history yet.',
+    settings: 'Governance settings', saveReason: 'Reason (at least 3 characters)',
+    setting: {
+      versioning_enabled: 'Versioning', approval_required: 'Approval required',
+      separation_of_duties: 'Separation of duties',
+      require_approved_for_certification: 'Certification needs an approved version',
+      quality_monitor_enabled: 'Quality monitor',
+    } as Record<string, string>,
+  },
+  ar: {
+    versions: 'إصدارات التعريف والاعتماد', approved: 'الإصدار المعتمد', none: 'لا إصدارات بعد.',
+    create: 'إنشاء إصدار مسودة', submit: 'إرسال للمراجعة', approve: 'اعتماد', reject: 'رفض',
+    rollback: 'الرجوع إلى هذا الإصدار', reason: 'السبب', note: 'ملاحظة',
+    quality: 'مراقبة الجودة', qualityNone: 'لا سجل جودة بعد.',
+    settings: 'إعدادات الحوكمة', saveReason: 'السبب (3 أحرف على الأقل)',
+    setting: {
+      versioning_enabled: 'الإصدارات', approval_required: 'الاعتماد مطلوب',
+      separation_of_duties: 'فصل المهام',
+      require_approved_for_certification: 'الاعتماد يحتاج إصداراً معتمداً',
+      quality_monitor_enabled: 'مراقبة الجودة',
+    } as Record<string, string>,
+  },
+} as const;
+
+/**
+ * Governance (11711): definition versions with the approval workflow
+ * (draft -> in review -> approved/rejected, rollback copies into a new
+ * draft), the quality monitor over source history, and the full governance
+ * settings. Certification itself stays the panel above.
+ */
+export function ReportGovernancePanel({ reportKey, definition, lang = 'en' }: {
+  reportKey: string; definition: Record<string, unknown>; lang?: 'en' | 'ar';
+}) {
+  const L = GOV_LABELS[lang];
+  const toast = useToast();
+  const versions = useReportVersions(reportKey);
+  const settings = useGovernanceSettings();
+  const saveSettings = useSaveGovernanceSettings();
+  const create = useCreateReportVersion(reportKey);
+  const submit = useSubmitReportVersion(reportKey);
+  const decide = useDecideReportVersion(reportKey);
+  const rollback = useRollbackReportVersion(reportKey);
+  const monitor = useQualityMonitor(30);
+  const [reason, setReason] = useState('');
+  const [note, setNote] = useState('');
+  const fail = () => toast(lang === 'ar' ? 'فشلت العملية.' : 'The operation failed.');
+  const needReason = () => {
+    if (reason.trim().length < 3) { toast(L.saveReason); return false; }
+    return true;
+  };
+  const cfg = settings.data;
+  const toggle = (key: 'versioning_enabled' | 'approval_required' | 'separation_of_duties' | 'require_approved_for_certification' | 'quality_monitor_enabled') => {
+    if (!cfg || !needReason()) return;
+    const { version, can_edit: _can, ...rest } = cfg;
+    void _can;
+    saveSettings.mutate({ version, reason: reason.trim(), settings: { ...rest, [key]: !cfg[key] } }, { onError: fail });
+  };
+  return (
+    <section aria-label={L.versions} data-testid="report-governance">
+      <h3>{L.versions}</h3>
+      <p data-testid="gov-approved">{L.approved}: {versions.data?.approved_version ?? '—'}</p>
+      <label>{L.note}<input data-testid="gov-note" value={note} onChange={(e) => setNote(e.target.value)} /></label>
+      <label>{L.reason}<input data-testid="gov-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
+      <button type="button" data-testid="gov-create" disabled={create.isPending}
+        onClick={() => create.mutate({ definition, note: note.trim() || undefined }, { onError: fail })}>
+        {L.create}
+      </button>
+      <ul>
+        {(versions.data?.items ?? []).map((v) => (
+          <li key={v.id} data-testid={`gov-version-${v.version}`}>
+            <span>v{v.version} — {v.status}</span>
+            {(v.status === 'draft' || v.status === 'rejected') && (
+              <button type="button" data-testid={`gov-submit-${v.version}`}
+                onClick={() => submit.mutate(v.id as never, { onError: fail })}>{L.submit}</button>
+            )}
+            {v.status === 'in_review' && (
+              <>
+                <button type="button" data-testid={`gov-approve-${v.version}`}
+                  onClick={() => needReason() && decide.mutate({ id: v.id, approve: true, note: note.trim() || undefined, reason: reason.trim() } as never, { onError: fail })}>{L.approve}</button>
+                <button type="button" data-testid={`gov-reject-${v.version}`}
+                  onClick={() => needReason() && decide.mutate({ id: v.id, approve: false, note: note.trim() || undefined, reason: reason.trim() } as never, { onError: fail })}>{L.reject}</button>
+              </>
+            )}
+            <button type="button" data-testid={`gov-rollback-${v.version}`}
+              onClick={() => needReason() && rollback.mutate({ version: v.version, reason: reason.trim() } as never, { onError: fail })}>{L.rollback}</button>
+          </li>
+        ))}
+      </ul>
+      {versions.data && versions.data.items.length === 0 ? <p>{L.none}</p> : null}
+
+      <h3>{L.quality}</h3>
+      {monitor.data && monitor.data.sources.length === 0 ? <p>{L.qualityNone}</p> : (
+        <ul>
+          {(monitor.data?.sources ?? []).map((src) => (
+            <li key={src.source_key} data-testid={`gov-quality-${src.source_key}`}>
+              {src.register_key}: {qualityLabel(src.current_status)}
+              {src.summary.alerts.length ? ` — ${src.summary.alerts.join(', ')}` : ''}
+              {` (${src.measurements})`}
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {cfg?.can_edit && (
+        <div data-testid="gov-settings">
+          <h3>{L.settings}</h3>
+          {(['versioning_enabled', 'approval_required', 'separation_of_duties', 'require_approved_for_certification', 'quality_monitor_enabled'] as const).map((key) => (
+            <label key={key}>
+              <input type="checkbox" checked={cfg[key]} disabled={reason.trim().length < 3 || saveSettings.isPending}
+                data-testid={`gov-setting-${key}`} onChange={() => toggle(key)} />
+              {L.setting[key]}
+            </label>
+          ))}
+        </div>
+      )}
     </section>
   );
 }

@@ -102,3 +102,58 @@ export const useLineage = (reportKey: string, visible?: string[], enabled = true
         `/reports/source-index/lineage/${reportKey}${visible?.length ? `?visible=${visible.join(',')}` : ''}`,
       ),
   });
+
+/** Governance (11711): definition versions, approval workflow, quality monitor. */
+export interface GovernanceSettings {
+  versioning_enabled: boolean; approval_required: boolean; separation_of_duties: boolean;
+  require_approved_for_certification: boolean; max_versions_per_report: number;
+  quality_monitor_enabled: boolean; quality_history_days: number; quality_flap_changes: number;
+  quality_stale_warning_days: number; version: number; can_edit: boolean;
+}
+export interface ReportVersion {
+  id: string; report_key: string; version: number; definition: Record<string, unknown>;
+  definition_hash: string; status: 'draft' | 'in_review' | 'approved' | 'rejected' | 'superseded';
+  author_id: string | null; note: string | null; decided_by: string | null; decided_at: string | null;
+  decision_note: string | null; created_at: string;
+}
+export const useGovernanceSettings = () => useQuery({
+  queryKey: ['report-governance-settings'], retry: false,
+  queryFn: () => api.get<GovernanceSettings>('/reports/source-index/governance/settings'),
+});
+export const useSaveGovernanceSettings = () => {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: { version: number; reason: string; settings: Omit<GovernanceSettings, 'version' | 'can_edit'> }) =>
+      api.put<GovernanceSettings>('/reports/source-index/governance/settings', { version: body.version, body: { ...body.settings, reason: body.reason } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-governance-settings'] }),
+  });
+};
+export const useReportVersions = (reportKey: string, enabled = true) => useQuery({
+  queryKey: ['report-versions', reportKey], enabled: enabled && reportKey.length > 0, retry: false,
+  queryFn: () => api.get<{ report_key: string; approved_version: number | null; items: ReportVersion[]; log: { action: string; created_at: string; note: string | null }[] }>(
+    `/reports/source-index/versions/${reportKey}`),
+});
+const versionMutation = (reportKey: string, fn: (body: never) => Promise<ReportVersion>) => {
+  const qc = useQueryClient();
+  return useMutation({ mutationFn: fn, onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-versions', reportKey] }) });
+};
+export const useCreateReportVersion = (reportKey: string) =>
+  versionMutation(reportKey, (body: { definition: Record<string, unknown>; note?: string }) =>
+    api.post<ReportVersion>(`/reports/source-index/versions/${reportKey}`, { body }));
+export const useSubmitReportVersion = (reportKey: string) =>
+  versionMutation(reportKey, (id: string) => api.post<ReportVersion>(`/reports/source-index/version/${id}/submit`, { body: {} }));
+export const useDecideReportVersion = (reportKey: string) =>
+  versionMutation(reportKey, (body: { id: string; approve: boolean; note?: string; reason: string }) =>
+    api.post<ReportVersion>(`/reports/source-index/version/${body.id}/${body.approve ? 'approve' : 'reject'}`, { body: { note: body.note, reason: body.reason } }));
+export const useRollbackReportVersion = (reportKey: string) =>
+  versionMutation(reportKey, (body: { version: number; reason: string }) =>
+    api.post<ReportVersion>(`/reports/source-index/versions/${reportKey}/rollback`, { body }));
+export interface QualityMonitorSource {
+  source_key: string; register_key: string; current_status: 'ok' | 'warning' | 'critical';
+  measurements: number; changes: number;
+  summary: { current: string | null; changes: number; flapping: boolean; critical_since: string | null; alerts: string[] };
+}
+export const useQualityMonitor = (days = 30) => useQuery({
+  queryKey: ['report-quality-monitor', days], retry: false,
+  queryFn: () => api.get<{ days: number; sources: QualityMonitorSource[] }>(`/reports/source-index/quality-monitor?days=${days}`),
+});

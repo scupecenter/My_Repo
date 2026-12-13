@@ -62,6 +62,47 @@ export class ReportSourceGovernanceController {
     return this.svc.saveLineageSnapshot(reportKey, body);
   }
 
+  /** Governance settings (11711): versioning, approval, quality monitor. */
+  @Get('governance/settings')
+  governanceSettings() { return this.svc.governanceSettings(); }
+
+  @Put('governance/settings')
+  saveGovernanceSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.svc.saveGovernanceSettings(ifMatch, body);
+  }
+
+  /** Definition versions and the approval workflow (11711). */
+  @Get('versions/:reportKey')
+  listVersions(@Param('reportKey') reportKey: string) { return this.svc.listVersions(reportKey); }
+
+  @Post('versions/:reportKey')
+  createVersion(@Param('reportKey') reportKey: string, @Body() body: unknown) {
+    return this.svc.createVersion(reportKey, body);
+  }
+
+  @Get('versions/:reportKey/diff')
+  diffVersions(@Param('reportKey') reportKey: string, @Query('from') from?: string, @Query('to') to?: string) {
+    return this.svc.diffVersions(reportKey, from, to);
+  }
+
+  @Post('versions/:reportKey/rollback')
+  rollbackVersion(@Param('reportKey') reportKey: string, @Body() body: unknown) {
+    return this.svc.rollbackVersion(reportKey, body);
+  }
+
+  @Post('version/:id/submit')
+  submitVersion(@Param('id') id: string) { return this.svc.submitVersion(id); }
+
+  @Post('version/:id/approve')
+  approveVersion(@Param('id') id: string, @Body() body: unknown) { return this.svc.decideVersion(id, true, body); }
+
+  @Post('version/:id/reject')
+  rejectVersion(@Param('id') id: string, @Body() body: unknown) { return this.svc.decideVersion(id, false, body); }
+
+  /** Quality monitor (11711): history, trend and alerts per source. */
+  @Get('quality-monitor')
+  qualityMonitor(@Query('days') days?: string) { return this.svc.qualityMonitor(days); }
+
   @Post(':sourceKey/refresh')
   refresh(@Param('sourceKey') sourceKey: string) {
     return this.svc.refresh(sourceKey);

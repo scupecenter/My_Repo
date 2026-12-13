@@ -5,7 +5,12 @@ import { parseIfMatch } from '../common/etag';
 import { problems } from '../common/problem';
 import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
+import { mapDbError } from '../common/db-errors';
 import { buildLineage, lineageProblem, type LineageDefinition } from './report-lineage.build';
+import {
+  GOVERNANCE_DEFAULTS, definitionDiff, governanceSettingsSchema, qualitySummary,
+  versionCreateSchema, versionDecisionSchema, type GovernanceSettings,
+} from './report-governance.rules';
 
 /**
  * C1-14 (migration 10321): source index governance — freshness, quality,
@@ -28,6 +33,8 @@ const settingsBody = z.object({
 const qualityBody = z.object({ status: z.enum(['ok', 'warning', 'critical']), reason }).strict();
 const noteBody = z.object({ note: z.string().trim().max(2000).optional(), reason }).strict();
 const requestBody = z.object({ note: z.string().trim().max(2000).optional() }).strict();
+const governanceBody = governanceSettingsSchema.extend({ reason }).strict();
+const rollbackBody = z.object({ version: z.number().int().min(1), reason }).strict();
 const snapshotBody = z.object({
   run_id: z.string().trim().max(80).optional(),
   definition: z.object({
@@ -70,16 +77,27 @@ export class ReportSourceGovernanceService {
   /** POST /reports/source-index/:sourceKey/refresh: recompute one source's cached metrics (approximate count, last update). */
   async refresh(sourceKey: string) {
     if (!/^src_[a-z][a-z0-9_]{1,60}$/.test(sourceKey)) throw problems.notFound();
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+    const out = (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT report_source_stats_refresh_one(${sourceKey}::text) AS j`))[0]!.j;
+    await this.recordQuality(sourceKey, 'refresh');
+    return out;
+  }
+
+  /** Quality monitor (11711): keep the measured status as history; never breaks the caller. */
+  private async recordQuality(sourceKey: string, why: string): Promise<void> {
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_quality_monitor_record(${sourceKey}::text, ${why}::text)`);
+    } catch { /* history is monitoring, not the operation itself */ }
   }
 
   /** POST /reports/source-index/:sourceKey/quality: set a source's quality status (System Admin). Critical suspends certified reports that use it. */
   async setQuality(sourceKey: string, raw: unknown) {
     if (!/^src_[a-z][a-z0-9_]{1,60}$/.test(sourceKey)) throw problems.notFound();
     const b = parse(qualityBody, raw);
-    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+    const out = (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT report_source_quality_set(${sourceKey}::text, ${b.status}::text, ${b.reason}::text) AS j`))[0]!.j;
+    await this.recordQuality(sourceKey, b.reason);
+    return out;
   }
 
   /** GET /reports/source-index/certifications/:reportKey: the certification state of one report, with its log. */
@@ -135,5 +153,91 @@ export class ReportSourceGovernanceService {
     const snapshot = buildLineage(b.definition as LineageDefinition, b.visible_sources ?? null);
     return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
       SELECT report_lineage_snapshot_save(${reportKey}::text, ${b.run_id ?? null}::text, ${JSON.stringify(snapshot)}::jsonb) AS j`))[0]!.j;
+  }
+
+  /** GET /reports/source-index/governance/settings (11711): versioning, approval and quality-monitor settings. */
+  async governanceSettings(): Promise<GovernanceSettings & { version: number; can_edit: boolean }> {
+    try {
+      return (await this.db.tx.$queryRaw<{ j: GovernanceSettings & { version: number; can_edit: boolean } }[]>(
+        Prisma.sql`SELECT reports_governance_state() AS j`))[0]!.j;
+    } catch { return { ...GOVERNANCE_DEFAULTS, version: 0, can_edit: false }; }
+  }
+
+  async saveGovernanceSettings(ifMatch: string | undefined, raw: unknown) {
+    const { reason: r, ...cfg } = parse(governanceBody, raw);
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    try {
+      return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+        SELECT admin_set_reports_governance(${JSON.stringify(cfg)}::jsonb, ${r}::text, ${version}::int) AS j`))[0]!.j;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  /** Definition versions of one report, with the approved version and the full log (11711). */
+  async listVersions(reportKey: string) {
+    if (!reportKey || reportKey.length > 120) throw problems.notFound();
+    return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+      SELECT report_version_list(${reportKey}::text) AS j`))[0]!.j;
+  }
+
+  async createVersion(reportKey: string, raw: unknown) {
+    if (!reportKey || reportKey.length > 120) throw problems.notFound();
+    const b = parse(versionCreateSchema, raw);
+    try {
+      return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+        SELECT report_version_create(${reportKey}::text, ${JSON.stringify(b.definition)}::jsonb, ${b.note ?? null}::text) AS j`))[0]!.j;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  async submitVersion(id: string) {
+    if (!z.string().uuid().safeParse(id).success) throw problems.notFound();
+    try {
+      return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+        SELECT report_version_submit(${id}::uuid) AS j`))[0]!.j;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  async decideVersion(id: string, approve: boolean, raw: unknown) {
+    if (!z.string().uuid().safeParse(id).success) throw problems.notFound();
+    const b = parse(versionDecisionSchema, raw);
+    try {
+      return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+        SELECT report_version_decide(${id}::uuid, ${approve}::boolean, ${b.note ?? null}::text, ${b.reason}::text) AS j`))[0]!.j;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  async rollbackVersion(reportKey: string, raw: unknown) {
+    if (!reportKey || reportKey.length > 120) throw problems.notFound();
+    const b = parse(rollbackBody, raw);
+    try {
+      return (await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`
+        SELECT report_version_rollback(${reportKey}::text, ${b.version}::int, ${b.reason}::text) AS j`))[0]!.j;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  /** Diff two definition versions of one report (11711). */
+  async diffVersions(reportKey: string, fromRaw?: string, toRaw?: string) {
+    const list = await this.listVersions(reportKey) as { items: { version: number; definition: Record<string, unknown> }[] };
+    const from = list.items.find((v) => v.version === Number(fromRaw));
+    const to = list.items.find((v) => v.version === Number(toRaw));
+    if (!from || !to) throw problems.notFound();
+    return { report_key: reportKey, from: from.version, to: to.version, ...definitionDiff(from.definition, to.definition) };
+  }
+
+  /** Quality monitor (11711): trend, changes, flapping, critical and stale alerts per source. */
+  async qualityMonitor(daysRaw?: string) {
+    const days = daysRaw === undefined ? 30 : Number(daysRaw);
+    if (!Number.isInteger(days) || days < 1 || days > 3650) {
+      throw problems.validation([{ path: '/days', code: 'invalid', message: 'days is a whole number from 1 to 3650.' }]);
+    }
+    const out = (await this.db.tx.$queryRaw<{ j: { days: number; settings: GovernanceSettings; sources: Record<string, unknown>[] } }[]>(
+      Prisma.sql`SELECT report_quality_monitor_json(${days}::int) AS j`))[0]!.j;
+    const cfg = { ...GOVERNANCE_DEFAULTS, ...out.settings };
+    return {
+      ...out,
+      sources: out.sources.map((s) => ({
+        ...s,
+        summary: qualitySummary((s.history as { status: 'ok' | 'warning' | 'critical'; measured_at: string }[]) ?? [], cfg),
+      })),
+    };
   }
 }
