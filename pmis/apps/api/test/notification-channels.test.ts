@@ -3,7 +3,7 @@ import { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { MockAdapter, createAdapters, type FetchLike } from "../src/integrations/channels";
 import { OutboundService } from "../src/integrations/outbound.service";
-import { loggedIn, makeAdmin, makeUser, startApp, superDb, type Api } from "./helpers";
+import { loggedIn, makeAdmin, makeUser, notificationSettingsLock, releaseNotificationSettingsLock, startApp, superDb, type Api } from "./helpers";
 
 /**
  * N-063 (migration 4038, contract 0.15.4038): the messenger channels on the outbound engine. Everything is off by default; nothing is queued while the master switch or the
@@ -11,6 +11,7 @@ import { loggedIn, makeAdmin, makeUser, startApp, superDb, type Api } from "./he
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let admin: Api;
 const mock = new MockAdapter();
 const wire: { url: string; body: string }[] = [];
@@ -22,16 +23,20 @@ const B = "/settings/integrations/outbound";
 let seq = 0;
 
 beforeAll(async () => {
+  // Serialise with the other suites that switch the shared notification settings (see helpers):
+  // this file turns alert grouping and the quiet summary on globally, and reads allow_personal.
+  settingsLock = await notificationSettingsLock();
   app = await startApp();
   db = await superDb();
   admin = await loggedIn(app, await makeAdmin(db));
   app.get(OutboundService).useAdapters(createAdapters(fakeFetch, mock));
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   await setMaster(false);
   await db.query(`UPDATE outbound_channels SET enabled = false`);
   await db.end();
   await app.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 const channel = async (key: string) => ((await admin.call("get", `${B}/channels`)).body.channels as Record<string, any>[]).find((c) => c.channel === key)!;
@@ -436,13 +441,11 @@ describe("personal digest schedule and escalation steps (migration 9652)", () =>
     const api = await loggedIn(app, u);
     const mine = async () => (await api.call("get", "/me/notification-prefs")).body;
     expect([(await mine()).digest_hour ?? null, (await mine()).digest_weekday ?? null]).toEqual([null, null]);  // absent on the wire = null (organisation policy)
-    // A parallel file briefly switches allow_personal off (notification-personal.test.ts); retry
-    // through that window instead of flaking on the shared settings row.
-    let put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
-    for (let i = 0; put.status === 403 && i < 240; i++) {
-      await new Promise((r) => setTimeout(r, 500));
-      put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
-    }
+    // Under the notification-settings lock no parallel suite can switch allow_personal off
+    // (notification-personal.test.ts holds the same lock while it does); state it explicitly so a
+    // crashed suite that left it off cannot 403 this PUT either.
+    await db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('notifications.personal', '{"version": 0, "allow_personal": true}'::jsonb, 'test', now()) ON CONFLICT (key) DO UPDATE SET value = settings.value || '{"allow_personal": true}'::jsonb`);
+    const put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
     expect(put.status).toBe(200);
     expect([put.body.digest_hour, put.body.digest_weekday, put.body.channel_optout]).toEqual([9, 2, ["telegram"]]);
     const due = async (kind: string, at: string) =>
@@ -454,7 +457,7 @@ describe("personal digest schedule and escalation steps (migration 9652)", () =>
     expect(await due("daily", "2026-12-16T08:00:00Z")).toBe(true);
     const clear = await api.call("put", "/me/notification-prefs", { digest_hour: null, digest_weekday: null, channel_optout: [] }, { "If-Match": `"${(await mine()).version}"` });
     expect([clear.body.digest_hour ?? null, clear.body.digest_weekday ?? null]).toEqual([null, null]);
-  }, 150_000);   // the 240 x 500 ms allow_personal retry above needs more than the 30 s default test timeout
+  });
 
   it("escalation steps default to in-app only with quiet hours not respected, and store the full per-step settings", async () => {
     const g = (await admin.call("get", "/admin/notification-escalation")).body;

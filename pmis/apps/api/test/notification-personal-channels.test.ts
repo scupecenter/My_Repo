@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { loggedIn, makeUser, startApp, superDb, type Api } from "./helpers";
+import { loggedIn, makeUser, notificationSettingsLock, releaseNotificationSettingsLock, startApp, superDb, type Api } from "./helpers";
 
 /**
  * Migration 9651 (contract 0.15.9651): the personal per-type choice covers every channel
@@ -10,6 +10,7 @@ import { loggedIn, makeUser, startApp, superDb, type Api } from "./helpers";
  */
 let app: NestExpressApplication;
 let db: PgClient;
+let settingsLock: PgClient;
 let api: Api;
 let userId: string;
 
@@ -20,16 +21,21 @@ const channelOn = async (user: string, kind: string, channel: string): Promise<b
   (await db.query("SELECT public.notif_personal_channel_on($1, $2, $3) AS on", [user, kind, channel])).rows[0].on as boolean;
 
 beforeAll(async () => {
+  // Serialise with the suites that switch the shared notification settings (see helpers): while
+  // notification-personal.test.ts has allow_personal off, every PUT below would 403.
+  settingsLock = await notificationSettingsLock();
   app = await startApp();
   db = await superDb();
+  await db.query(`INSERT INTO settings (key, value, description, updated_at) VALUES ('notifications.personal', '{"version": 0, "allow_personal": true}'::jsonb, 'test', now()) ON CONFLICT (key) DO UPDATE SET value = settings.value || '{"allow_personal": true}'::jsonb`);
   const u = await makeUser(db, { status: "active", assigned: true });
   userId = u.id;
   api = await loggedIn(app, u);
-});
+}, 600_000);   // waiting for the notification-settings lock can outlast the 120 s hook timeout
 afterAll(async () => {
   await db.query("DELETE FROM notification_user_prefs WHERE user_id = $1", [userId]);
   await db.end();
   await app.close();
+  await releaseNotificationSettingsLock(settingsLock);
 });
 
 describe("personal choice for every channel (9651)", () => {
