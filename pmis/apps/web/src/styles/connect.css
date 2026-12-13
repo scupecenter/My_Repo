@@ -1,0 +1,111 @@
+/* Connect / Ask / presence presentation (adapted Primer visual language, lane: Connect/mobile).
+   Presentation only: no feature, data, API, permission or settings change lives here.
+   Identity consumption: every colour, corner and type value is read from the existing semantic
+   tokens (--bg --card --ink --line --accent --font --radius-* --shadow-*), so the chosen design,
+   brand accent, dark theme, Arabic RTL and Cairo face keep governing this surface exactly as
+   before, and the fixed status colours (--done --open --wait --late --lock) are never redefined.
+   Where a Primer token is present in the page it is consumed first, with the semantic token as
+   the fallback, so this surface follows the shared foundation when it lands without a rewrite.
+   Density consumption: html[data-ui-density] (lib/appearance.ts) sizes desktop controls and
+   rows; on a narrow or coarse-pointer (touch) screen that desktop density is NOT imposed -
+   every interactive target is at least 44px whatever density was chosen. Logical properties
+   only, so Arabic RTL mirrors without a second stylesheet. */
+
+[data-connect-surface]{
+  --connect-border:var(--borderColor-default,var(--line));
+  --connect-border-muted:var(--borderColor-muted,var(--line2));
+  --connect-bg:var(--bgColor-default,var(--card));
+  --connect-bg-muted:var(--bgColor-muted,var(--card2));
+  --connect-bg-hover:var(--control-bgColor-hover,var(--hover));
+  --connect-fg:var(--fgColor-default,var(--ink));
+  --connect-fg-muted:var(--fgColor-muted,var(--mute));
+  --connect-accent:var(--fgColor-accent,var(--accentText));
+  --connect-accent-bg:var(--bgColor-accent-muted,var(--accentSoft));
+  --connect-radius:var(--borderRadius-medium,var(--radius-4));
+  --connect-radius-lg:var(--borderRadius-large,var(--radius-6));
+  --connect-shadow:var(--shadow-resting-medium,var(--shadow-md));
+  --connect-control-h:32px;
+  --connect-control-px:12px;
+  --connect-row-min-h:40px;
+  --connect-gap:8px;
+  font-family:var(--font);
+  color:var(--connect-fg);
+}
+/* Desktop density: compact tightens, comfortable loosens (standard = the values above). */
+html[data-ui-density=compact] [data-connect-surface]{--connect-control-h:28px;--connect-control-px:10px;--connect-row-min-h:34px;--connect-gap:6px}
+html[data-ui-density=comfortable] [data-connect-surface]{--connect-control-h:36px;--connect-control-px:14px;--connect-row-min-h:46px;--connect-gap:10px}
+
+/* Menus, lists, cards: one bordered, softly shadowed container language. */
+[data-connect-surface] .card,
+[data-connect-surface].card{border:1px solid var(--connect-border);border-radius:var(--connect-radius-lg);background:var(--connect-bg)}
+[data-connect-surface][data-testid=ask-panel],
+[data-connect-surface][data-testid=presence-menu]{box-shadow:var(--connect-shadow);border-radius:var(--connect-radius-lg)}
+[data-connect-surface] [role=menu],
+[data-connect-surface] [role=listbox]{border:1px solid var(--connect-border);border-radius:var(--connect-radius-lg);background:var(--connect-bg);box-shadow:var(--connect-shadow);padding:6px}
+[data-connect-surface] [role=menuitem],
+[data-connect-surface] [role=option]{border-radius:var(--connect-radius);min-height:var(--connect-control-h);padding-inline:var(--connect-control-px);display:flex;align-items:center;gap:var(--connect-gap)}
+[data-connect-surface] [role=menuitem]:hover,
+[data-connect-surface] [role=option]:hover{background:var(--connect-bg-hover)}
+
+/* Buttons: Primer control height, radius, border and hover; accent stays the identity accent. */
+[data-connect-surface] .btn,
+[data-connect-surface] .btn-ghost,
+[data-connect-surface].btn{min-height:var(--connect-control-h);padding-inline:var(--connect-control-px);border-radius:var(--connect-radius);gap:var(--connect-gap)}
+[data-connect-surface] .btn{border:1px solid var(--connect-border);background:var(--button-default-bgColor-rest,var(--connect-bg));color:var(--connect-fg)}
+[data-connect-surface] .btn:hover{background:var(--button-default-bgColor-hover,var(--connect-bg-hover))}
+[data-connect-surface] .btn-accent,
+[data-connect-surface] .btn-primary{border-color:transparent;background:var(--button-primary-bgColor-rest,var(--accent));color:var(--accentInk)}
+[data-connect-surface] .btn-accent:hover,
+[data-connect-surface] .btn-primary:hover{background:var(--button-primary-bgColor-hover,var(--accentHover))}
+[data-connect-surface] .btn-ghost{border:1px solid transparent;background:transparent;color:var(--connect-fg-muted)}
+[data-connect-surface] .btn-ghost:hover{background:var(--connect-bg-hover);color:var(--connect-fg)}
+[data-connect-surface] .btn-sm{min-height:calc(var(--connect-control-h) - 4px)}
+[data-connect-surface] :focus-visible{outline:2px solid var(--focus-outlineColor,var(--accent));outline-offset:2px}
+
+/* Search and fields (including the advanced collective message filter): same control language,
+   a muted inset ground, and an accent focus ring. No filter control is hidden or reordered. */
+[data-connect-surface] .input,
+[data-connect-surface] input[type=search],
+[data-connect-surface] select.input,
+[data-connect-surface] textarea.input{min-height:var(--connect-control-h);border:1px solid var(--connect-border);border-radius:var(--connect-radius);background:var(--control-bgColor-rest,var(--connect-bg));color:var(--connect-fg);padding-inline:var(--connect-control-px)}
+[data-connect-surface] .input:focus,
+[data-connect-surface] input[type=search]:focus{border-color:var(--accent);box-shadow:0 0 0 3px var(--connect-accent-bg);outline:none}
+[data-connect-surface] [data-testid=msg-search-input]{background:var(--connect-bg-muted)}
+[data-connect-surface] [data-testid=msg-search-filters]{border:1px solid var(--connect-border-muted);border-radius:var(--connect-radius-lg);background:var(--connect-bg-muted);padding:var(--connect-gap)}
+[data-connect-surface] [data-testid=msg-search-results] > *,
+[data-connect-surface] [data-testid=thread-list] > *{border-radius:var(--connect-radius)}
+
+/* Tabs: one underline language, scrollable instead of wrapping away on narrow screens. */
+[data-connect-surface] [data-testid=connect-tabs]{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+[data-connect-surface] [data-testid=connect-tabs]::-webkit-scrollbar{display:none}
+[data-connect-surface] [data-testid^=connect-tab-]{min-height:var(--connect-control-h);padding-inline:var(--connect-control-px);white-space:nowrap;border-radius:var(--connect-radius) var(--connect-radius) 0 0}
+[data-connect-surface] [data-testid^=connect-tab-]:hover{background:var(--connect-bg-hover)}
+
+/* Lists: thread, meeting, Ask-conversation and member rows share the row height and hover. */
+[data-connect-surface] [data-testid=thread-list] button,
+[data-connect-surface] [data-testid^=ask-thread-],
+[data-connect-surface] [data-testid=channel-member-list] > *,
+[data-connect-surface] [data-testid=meet-participants] > *{min-height:var(--connect-row-min-h)}
+[data-connect-surface] .chip{border:1px solid var(--connect-border-muted);border-radius:999px;min-height:24px;padding-inline:8px}
+
+/* Mobile / touch: larger targets win over every desktop density choice. */
+@media (max-width:767px),(pointer:coarse){
+  html[data-ui-density] [data-connect-surface],
+  [data-connect-surface]{--connect-control-h:44px;--connect-control-px:14px;--connect-row-min-h:52px;--connect-gap:10px}
+  [data-connect-surface] .btn-sm{min-height:44px;min-width:44px}
+  [data-connect-surface] button,
+  [data-connect-surface] [role=radio],
+  [data-connect-surface] [data-testid=presence-open],
+  [data-connect-surface] [data-testid^=pres-pick-]{min-height:44px}
+  [data-connect-surface] input[type=checkbox],
+  [data-connect-surface] input[type=radio]{width:20px;height:20px;flex:none}
+  /* 16px field text stops focus zoom on mobile browsers; layout and data are unchanged. */
+  [data-connect-surface] .input,
+  [data-connect-surface] input,
+  [data-connect-surface] select,
+  [data-connect-surface] textarea{font-size:max(16px,1em)}
+  [data-connect-surface][data-testid=ask-panel]{max-height:calc(100dvh - 24px)}
+}
+@media (prefers-reduced-motion:reduce){
+  [data-connect-surface] *{transition:none!important;animation-duration:.01ms!important}
+}

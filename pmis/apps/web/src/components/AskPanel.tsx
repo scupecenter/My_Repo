@@ -8,6 +8,7 @@ import { ApiError } from '@/api/client';
 import { useAskFeatures, useAskMessages, useAskQuestion, useAskThreads, useDropAskThread, useShareAskAnswer } from '@/api/ask';
 import { useMessageThreads } from '@/api/msg';
 import { EmptyState, LoadingSkeleton } from './States';
+import '../styles/connect.css';
 
 /**
  * 8080 (design docs/spec/connect-ask.md): the top-bar Ask button and its panel. A conversation, not a page: questions
@@ -23,12 +24,12 @@ export function AskButton() {
   return (
     <Popover.Root open={open} onOpenChange={setOpen}>
       <Popover.Trigger asChild>
-        <button className="btn" data-testid="topbar-ask" aria-label={t('ask.title')} title={t('ask.title')}>
+        <button className="btn" data-connect-surface data-testid="topbar-ask" aria-label={t('ask.title')} title={t('ask.title')}>
           <Sparkles size={16} />{t('ask.title')}
         </button>
       </Popover.Trigger>
       <Popover.Portal>
-        <Popover.Content align="end" sideOffset={6} data-testid="ask-panel" className={`card z-50 ${PANEL_W} flex max-h-[70vh] flex-col p-2`}>
+        <Popover.Content align="end" sideOffset={6} data-testid="ask-panel" data-connect-surface className={`card z-50 ${PANEL_W} flex max-h-[70vh] flex-col p-2`}>
           {open && <AskPanel />}
         </Popover.Content>
       </Popover.Portal>

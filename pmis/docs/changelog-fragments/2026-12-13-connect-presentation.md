@@ -1,0 +1,1 @@
+- Connect, Ask and the presence menu share one presentation language for menus, lists, tabs, buttons and search, reading the existing design, density and identity settings; touch screens keep larger targets.

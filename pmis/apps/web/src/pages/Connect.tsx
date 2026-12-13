@@ -6,6 +6,7 @@ import { useMe } from '@/api/hooks';
 import { useMeetingsFeatures, usePresenceOf, useSetMyPresence } from '@/api/mt';
 import { usePresenceFeatures } from '@/api/msg';
 import { errText, FormDialog } from '@/components/FormDialog';
+import '../styles/connect.css';
 import { Messages } from './Messages';
 import { Meetings } from './Meetings';
 
@@ -82,7 +83,7 @@ export function Connect() {
     { key: 'attendance', to: '/connect/attendance', icon: UserCheck, on: false },
   ] as const;
   return (
-    <div data-testid="page-connect">
+    <div data-testid="page-connect" data-connect-surface>
       <div className="mb-3 flex items-center gap-1 border-b border-line">
         <nav className="flex flex-1 flex-wrap gap-1" aria-label={t('connect.title')} data-testid="connect-tabs">
           {tabs.filter((x) => x.on).map((x) => (
