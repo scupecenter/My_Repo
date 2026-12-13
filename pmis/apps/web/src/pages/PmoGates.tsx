@@ -214,7 +214,7 @@ export function PmoGates() {
                   {decisions.map((d) => (
                     <li key={d.id} className="text-sm" data-testid={`pmo-gates-log-${d.id}`}>
                       <span className="font-semibold">
-                        {d.gate_key} · {t(`stageGates.decision_${d.decision}`)}
+                        {`${d.gate_key} · ${t(`stageGates.decision_${d.decision}`)}`}
                       </span>
                       <span className="block text-mute">
                         {d.decided_by_name ?? '—'} · {fmtDateTime(d.decided_at, ar ? 'ar' : 'en')} · {d.note}
