@@ -17,10 +17,10 @@ export type { ProjectStatusSnapshot } from './dashboard';
  */
 
 export type PmoType = 'supportive' | 'controlling' | 'directive' | 'strategic';
-export const PMO_TYPES: readonly PmoType[] = ['supportive', 'controlling', 'directive', 'strategic'];
+const PMO_TYPES: readonly PmoType[] = ['supportive', 'controlling', 'directive', 'strategic'];
 
 /** The governance behavior of one PMO type (PMO-13 #3865: pmo_governance). No type ever gates a feature or a setting. */
-export interface PmoGovernance {
+interface PmoGovernance {
   type: PmoType;
   approval_routing: 'project' | 'pmo_approval' | 'pmo_decides' | 'portfolio_board';
   compliance_mandatory: boolean;
@@ -31,7 +31,7 @@ export interface PmoGovernance {
 }
 
 /** GET /settings/pmo-type (PMO-13 #3865: pmo_type_get). */
-export interface PmoTypeSetting {
+interface PmoTypeSetting {
   type: PmoType;
   governance: PmoGovernance;
   source: 'global' | 'default';
@@ -51,12 +51,12 @@ export const pmoTabAllowed = (granted: readonly string[] | null | undefined): bo
 
 // ------------------------------------------------------------------ the portfolio rollup contract (0.15.2003 / 0.15.9343)
 
-export interface PortfolioSiteRef {
+interface PortfolioSiteRef {
   site_code: string;
   progress_pct: number | null;
 }
 
-export interface PortfolioRegion {
+interface PortfolioRegion {
   region_id: number;
   code: string;
   name_en: string;
@@ -81,13 +81,13 @@ export interface PortfolioProject {
 }
 
 /** 0.15.2003 (N-133): the portfolio rollup — one entry per project of the caller's dashboard regions. */
-export interface PortfolioRollup {
+interface PortfolioRollup {
   ref_date: string;
   weight_set_id?: string | null;
   projects: PortfolioProject[];
 }
 
-export interface PortfolioProjectRef {
+interface PortfolioProjectRef {
   code: string | null;
   progress_pct: number | null;
 }
@@ -104,7 +104,7 @@ export interface PortfolioEntry {
   worst_project: PortfolioProjectRef | null;
 }
 
-export interface PortfolioUnassigned {
+interface PortfolioUnassigned {
   sites: number;
   progress_pct: number | null;
   planned_pct: number | null;
@@ -113,7 +113,7 @@ export interface PortfolioUnassigned {
 }
 
 /** 0.15.9343 (P-03): the same figures rolled one layer up, per portfolio of the caller's dashboard regions. */
-export interface PortfoliosRollup {
+interface PortfoliosRollup {
   ref_date: string;
   weight_set_id?: string | null;
   portfolios: PortfolioEntry[];
@@ -121,7 +121,7 @@ export interface PortfoliosRollup {
 }
 
 /** The on/off switch of the portfolio rollup (setting dashboard.portfolio). Read only here; the switch itself belongs to the portfolio work. */
-export interface PortfolioSettings {
+interface PortfolioSettings {
   enabled: boolean;
   version: number;
   updated_at?: string | null;
@@ -164,7 +164,7 @@ export const PMO_TOTAL_METRIC_KEYS = {
   red: 'rag_red_projects',
 } as const;
 
-export interface PmoTotals {
+interface PmoTotals {
   projects: number;
   sites: number;
   /** Site-weighted progress (percent), null when no project has a figure. */
@@ -228,7 +228,7 @@ export function pmoTotals(projects: PortfolioProject[]): PmoTotals {
 
 // ------------------------------------------------------------------ the programme trend from the frozen snapshots
 
-export interface PmoTrendPoint {
+interface PmoTrendPoint {
   date: string;
   progress: number;
   planned: number | null;

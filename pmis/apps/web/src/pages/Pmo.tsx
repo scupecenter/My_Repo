@@ -36,8 +36,8 @@ const isLevel = (v: string | null): v is PmoLevel => !!v && (LEVELS as readonly 
  * glob: while pages/PmoDashboard.tsx is absent the entry page renders exactly
  * as before, and once it lands the next build mounts it here with no edit.
  */
-export type PmoFoundationModule = { PmoDashboard?: ComponentType };
-export type PmoFoundationLoader = () => Promise<PmoFoundationModule>;
+type PmoFoundationModule = { PmoDashboard?: ComponentType };
+type PmoFoundationLoader = () => Promise<PmoFoundationModule>;
 
 export function pickPmoFoundation(mods: Record<string, PmoFoundationLoader>): ComponentType | null {
   const load = mods['./PmoDashboard.tsx'];
