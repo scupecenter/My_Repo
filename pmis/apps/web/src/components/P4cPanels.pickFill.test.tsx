@@ -35,7 +35,7 @@ describe('C3-03 order/advance pickers report the pick (onPicked)', () => {
     const onChange = vi.fn();
     const onPicked = vi.fn();
     const u = userEvent.setup();
-    const { rerender } = renderApp(
+    const { unmount } = renderApp(
       <WarehouseOrderSelect siteId={null} value="" onChange={onChange} onPicked={onPicked} editable />,
     );
     await u.selectOptions(screen.getByTestId('reg-field-procurement_order_id'), 'order-1');
@@ -45,7 +45,8 @@ describe('C3-03 order/advance pickers report the pick (onPicked)', () => {
 
     onChange.mockClear();
     onPicked.mockClear();
-    rerender(
+    unmount();
+    renderApp(
       <WarehouseOrderSelect siteId={null} value="order-1" onChange={onChange} onPicked={onPicked} editable />,
     );
     await u.selectOptions(screen.getByTestId('reg-field-procurement_order_id'), '');
@@ -57,7 +58,7 @@ describe('C3-03 order/advance pickers report the pick (onPicked)', () => {
     const onChange = vi.fn();
     const onPicked = vi.fn();
     const u = userEvent.setup();
-    const { rerender } = renderApp(
+    const { unmount } = renderApp(
       <AdvanceSelect siteId={null} value="" onChange={onChange} onPicked={onPicked} editable />,
     );
     await u.selectOptions(screen.getByTestId('reg-field-advance_id'), 'advance-1');
@@ -67,7 +68,8 @@ describe('C3-03 order/advance pickers report the pick (onPicked)', () => {
 
     onChange.mockClear();
     onPicked.mockClear();
-    rerender(
+    unmount();
+    renderApp(
       <AdvanceSelect siteId={null} value="advance-1" onChange={onChange} onPicked={onPicked} editable />,
     );
     await u.selectOptions(screen.getByTestId('reg-field-advance_id'), '');
