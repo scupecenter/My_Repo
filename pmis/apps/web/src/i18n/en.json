@@ -14040,6 +14040,15 @@
     "language_auto": "Automatic",
     "language_ar": "Arabic",
     "language_en": "English",
-    "engine_ai": "AI answer"
+    "engine_ai": "AI answer",
+    "extensions_title": "Ask extensions (all off by default)",
+    "ext_multi_step": "Multi-step",
+    "ext_compare": "Compare",
+    "ext_report_from_chat": "Report from chat",
+    "ext_convert": "Convert to task/issue/decision proposal",
+    "ext_glossary": "Arabic telecom glossary",
+    "ext_save_share": "Save / share chat",
+    "ext_research": "Research mode",
+    "ext_allow_share": "Allow sharing saved chats"
   }
 }

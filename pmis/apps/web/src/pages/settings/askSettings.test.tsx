@@ -26,11 +26,10 @@ describe('Ask settings', () => {
     expect(screen.getByTestId('ask-settings-enabled')).toBeChecked();
   }, 30_000);
 
-  it('the server refuses a bad tier, a plain-http endpoint, a missing reason and a stale version', async () => {
+  it('the server refuses a bad tier, a missing reason and a stale version (no Ask-side endpoint, 3240)', async () => {
     await signIn('pm');
     const cur = await api.get<{ version: number }>('/settings/ask-features');
     expect(await errCode(api.put('/settings/ask-features', { version: cur.version, body: { tier: 'cloud', reason: 'Tier test' } }))).toBe('422:validation_failed');
-    expect(await errCode(api.put('/settings/ask-features', { version: cur.version, body: { model_endpoint: 'http://model.local', reason: 'Endpoint test' } }))).toBe('422:validation_failed');
     expect(await errCode(api.put('/settings/ask-features', { version: cur.version, body: { enabled: true, reason: '' } }))).toBe('422:validation_failed');
     expect(await errCode(api.put('/settings/ask-features', { version: cur.version + 5, body: { enabled: true, reason: 'Stale test' } }))).toBe('412:precondition_failed');
   });

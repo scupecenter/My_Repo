@@ -11,10 +11,10 @@
  */
 
 export interface AiAskSettingsLike {
+  // AI-side model tuning only. Citations, answer language and the Ask caps live once in
+  // ask.features (3210/3240) and are read from there, never from ai.config.ask.
   max_records: number;
   max_answer_chars: number;
-  require_citations: boolean;
-  answer_language: 'auto' | 'ar' | 'en';
   allow_unanchored: boolean;
   scope_kinds: string[];
   temperature: number;

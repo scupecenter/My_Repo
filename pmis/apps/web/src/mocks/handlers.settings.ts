@@ -710,9 +710,9 @@ const wxDays = (i: number) => Array.from({ length: wxState.days }, (_, k) => {
 let csState = { version: 0, source: 'snapshots', updated_at: null as string | null, updated_by: null as null };
 const csView = () => ({ ...csState });
 /** N-140 Ask (migration 3210, contract 0.15.3210): off by default; the door needs If-Match and a reason, like the API. */
-let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, model_endpoint: null as string | null, max_question_chars: 2000, daily_questions_per_user: 100, require_citations: true, answer_language: 'auto' as 'auto' | 'ar' | 'en', updated_at: null as string | null };
-const askPublic = () => ({ enabled: askState.enabled, tier: askState.tier, confirm_query: askState.confirm_query, max_question_chars: askState.max_question_chars, daily_questions_per_user: askState.daily_questions_per_user, require_citations: askState.require_citations, answer_language: askState.answer_language });
-const askView = () => ({ ...askPublic(), audit_all: askState.audit_all, model_endpoint: askState.model_endpoint, updated_at: askState.updated_at, updated_by: null, version: askState.version, can_edit: isAdmin() });
+let askState = { version: 0, enabled: false, tier: 'deterministic' as 'deterministic' | 'local_model', audit_all: true, confirm_query: true, max_question_chars: 2000, daily_questions_per_user: 100, require_citations: true, answer_language: 'auto' as 'auto' | 'ar' | 'en', extensions: { multi_step: { enabled: false, max_steps: 5 }, compare: { enabled: false, max_items: 4 }, report_from_chat: { enabled: false, formats: ['markdown'] as ('markdown' | 'text')[] }, convert: { enabled: false, targets: ['task', 'issue', 'decision'] as ('task' | 'issue' | 'decision')[] }, glossary: { enabled: false, custom_terms: [] as { term: string; ar: string; en: string }[] }, save_share: { enabled: false, allow_share: false, retention_days: 90 }, research: { enabled: false, max_subquestions: 5, require_sources: true } }, updated_at: null as string | null };
+const askPublic = () => ({ enabled: askState.enabled, tier: askState.tier, confirm_query: askState.confirm_query, max_question_chars: askState.max_question_chars, daily_questions_per_user: askState.daily_questions_per_user, require_citations: askState.require_citations, answer_language: askState.answer_language, extensions: askState.extensions });
+const askView = () => ({ ...askPublic(), audit_all: askState.audit_all, updated_at: askState.updated_at, updated_by: null, version: askState.version, can_edit: isAdmin() });
 let fmState = { version: 0, method: 'mean', updated_at: null as string | null, updated_by: null as null };
 const fmView = () => ({ ...fmState });
 let bandsState = { version: 0, green: 85, amber: 70, updated_at: null as string | null, updated_by: null as null };
@@ -4130,13 +4130,10 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
     const p = ver(request, askState.version); if (p) return p;
-    const b = (await request.json()) as { enabled?: boolean; tier?: string; audit_all?: boolean; confirm_query?: boolean; model_endpoint?: string | null; max_question_chars?: number; daily_questions_per_user?: number; require_citations?: boolean; answer_language?: 'auto' | 'ar' | 'en'; reason?: string };
+    const b = (await request.json()) as { enabled?: boolean; tier?: string; audit_all?: boolean; confirm_query?: boolean; max_question_chars?: number; daily_questions_per_user?: number; require_citations?: boolean; answer_language?: 'auto' | 'ar' | 'en'; extensions?: typeof askState.extensions; reason?: string };
     const errs: { path: string; code: string }[] = [];
     if (b.tier !== undefined && b.tier !== 'deterministic' && b.tier !== 'local_model') errs.push({ path: '/tier', code: 'invalid' });
-    if (b.model_endpoint !== undefined && b.model_endpoint !== null && !b.model_endpoint.startsWith('https://')) errs.push({ path: '/model_endpoint', code: 'invalid' });
-    // 3220: tier local_model needs an https endpoint in the merged state (the database door refuses otherwise)
-    const mergedTier = b.tier ?? askState.tier, mergedEndpoint = b.model_endpoint === undefined ? askState.model_endpoint : b.model_endpoint;
-    if (mergedTier === 'local_model' && !mergedEndpoint) errs.push({ path: '/model_endpoint', code: 'required' });
+    // 3240: local_model runs through AI only; no Ask-side endpoint is required or stored.
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
     if (errs.length) return fields(...errs);
     askState = {
@@ -4145,7 +4142,7 @@ export const settingsHandlers = [
       tier: (b.tier ?? askState.tier) as 'deterministic' | 'local_model',
       audit_all: b.audit_all ?? askState.audit_all,
       confirm_query: b.confirm_query ?? askState.confirm_query,
-      model_endpoint: b.model_endpoint === undefined ? askState.model_endpoint : b.model_endpoint,
+      extensions: b.extensions ?? askState.extensions,
       max_question_chars: b.max_question_chars ?? askState.max_question_chars,
       daily_questions_per_user: b.daily_questions_per_user ?? askState.daily_questions_per_user,
       require_citations: b.require_citations ?? askState.require_citations,

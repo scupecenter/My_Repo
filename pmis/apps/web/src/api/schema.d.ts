@@ -29140,10 +29140,12 @@ export interface components {
             require_citations: boolean;
             /** @enum {string} */
             answer_language: "auto" | "ar" | "en";
+            extensions?: {
+                [key: string]: unknown;
+            };
         };
         AskFeaturesState: components["schemas"]["AskFeatures"] & {
             audit_all: boolean;
-            model_endpoint: string | null;
             updated_at: string | null;
             updated_by: components["schemas"]["UserRef"];
             version: number;
@@ -29155,7 +29157,9 @@ export interface components {
             tier?: "deterministic" | "local_model";
             audit_all?: boolean;
             confirm_query?: boolean;
-            model_endpoint?: string | null;
+            extensions?: {
+                [key: string]: unknown;
+            };
             max_question_chars?: number;
             daily_questions_per_user?: number;
             require_citations?: boolean;

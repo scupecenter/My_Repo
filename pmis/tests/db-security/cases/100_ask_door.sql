@@ -122,30 +122,31 @@ SELECT CASE WHEN ask_open() = false
             AND ask_features() ->> 'tier' = 'deterministic'
             AND (ask_features() ->> 'audit_all')::boolean
             AND (ask_features() ->> 'confirm_query')::boolean
-            AND ask_features() ->> 'model_endpoint' IS NULL THEN 1 ELSE 0 END;
+            AND ask_features() -> 'model_endpoint' IS NULL
+            AND (ask_features() #>> '{extensions,multi_step,enabled}')::boolean = false THEN 1 ELSE 0 END;
 -- @end
 
 -- ---------------------------------------------------------------------------------------------------------------------
--- 3220: the local-model tier needs an https endpoint
+-- 3240: the local-model tier runs through AI only; no Ask-side endpoint
 -- ---------------------------------------------------------------------------------------------------------------------
 -- @case ASK-13
--- @title The door refuses tier local_model without an https endpoint
--- @category ask-door
--- @actor ADMIN
--- @expect error P0001 validation_failed
-SET app.user_id = '{{ADMIN}}';
-SET app.region_ids = '*';
-SELECT admin_set_ask_features('{"enabled": true, "tier": "local_model", "model_endpoint": null}'::jsonb, 'Stage B without endpoint', NULL);
--- @end
-
--- @case ASK-14
--- @title The door takes tier local_model with an https endpoint
+-- @title The door takes tier local_model with no endpoint and drops a sent one
 -- @category ask-door
 -- @actor ADMIN
 -- @expect ok
 SET app.user_id = '{{ADMIN}}';
 SET app.region_ids = '*';
-SELECT admin_set_ask_features('{"enabled": true, "tier": "local_model", "model_endpoint": "https://llm.internal/ask"}'::jsonb, 'Stage B with endpoint', NULL);
+SELECT admin_set_ask_features('{"enabled": true, "tier": "local_model", "model_endpoint": "https://llm.internal/ask"}'::jsonb, 'Stage B via AI', NULL);
+-- @end
+
+-- @case ASK-14
+-- @title ask_model_config reports via ai with no endpoint while local_model is on
+-- @category ask-door
+-- @actor ADMIN
+-- @expect output 1
+SET app.user_id = '{{ADMIN}}';
+SET app.region_ids = '*';
+SELECT CASE WHEN ask_model_config() ->> 'via' = 'ai' AND ask_model_config() ->> 'endpoint' IS NULL THEN 1 ELSE 0 END;
 -- @end
 
 -- @case ASK-15
@@ -155,7 +156,7 @@ SELECT admin_set_ask_features('{"enabled": true, "tier": "local_model", "model_e
 -- @expect ok
 SET app.user_id = '{{ADMIN}}';
 SET app.region_ids = '*';
-SELECT admin_set_ask_features('{"enabled": false, "tier": "deterministic", "model_endpoint": null}'::jsonb, 'Reset after the stage B cases', NULL);
+SELECT admin_set_ask_features('{"enabled": false, "tier": "deterministic"}'::jsonb, 'Reset after the stage B cases', NULL);
 -- @end
 
 -- ---------------------------------------------------------------------------------------------------------------------

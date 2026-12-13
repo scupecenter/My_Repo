@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useAskSettings, useSetAskSettings } from '@/api/ask';
+import { ASK_EXTENSIONS_DEFAULTS, useAskSettings, useSetAskSettings, type AskExtensions } from '@/api/ask';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -10,13 +10,14 @@ const TIERS = ['deterministic', 'local_model'] as const;
 type Tier = (typeof TIERS)[number];
 const asTier = (v: string | undefined): Tier => (v === 'local_model' ? 'local_model' : 'deterministic');
 
-type Draft = { enabled: boolean; tier: Tier; audit_all: boolean; confirm_query: boolean; model_endpoint: string; max_question_chars: number; daily_questions_per_user: number; require_citations: boolean; answer_language: 'auto' | 'ar' | 'en' };
+type Draft = { enabled: boolean; tier: Tier; audit_all: boolean; confirm_query: boolean; max_question_chars: number; daily_questions_per_user: number; require_citations: boolean; answer_language: 'auto' | 'ar' | 'en'; extensions: AskExtensions };
 
 /**
  * Settings > Screens > Ask (N-140 stage A, migration 3210, contract 0.15.3210): the guarded setting `ask.features`, off by
  * default. Saved through the audited door with a reason and If-Match (audit `ask_features_update`); only a System Admin (or
- * an all-regions delegate of admin.settings) may save - everyone else reads. `tier` and `model_endpoint` are the study's
- * stage-B shape and stay inert while the tier is deterministic; the endpoint accepts https only.
+ * an all-regions delegate of admin.settings) may save - everyone else reads. The local_model tier
+ * reaches a model only through the AI system (3240); Ask holds no model endpoint. Extensions
+ * (multi-step, compare, report, convert, glossary, save/share, research) are off by default.
  */
 export function AskSettings() {
   const { t } = useTranslation();
@@ -37,21 +38,21 @@ export function AskSettings() {
     tier: asTier(s.tier),
     audit_all: s.audit_all,
     confirm_query: s.confirm_query,
-    model_endpoint: s.model_endpoint ?? '',
     max_question_chars: s.max_question_chars ?? 2000,
     daily_questions_per_user: s.daily_questions_per_user ?? 100,
     require_citations: s.require_citations !== false,
     answer_language: s.answer_language ?? 'auto',
+    extensions: { ...ASK_EXTENSIONS_DEFAULTS, ...((s as { extensions?: AskExtensions }).extensions ?? {}) },
   };
   const can = s.can_edit;
   const changed =
-    cur.enabled !== s.enabled || cur.tier !== asTier(s.tier) || cur.audit_all !== s.audit_all || cur.confirm_query !== s.confirm_query || cur.model_endpoint !== (s.model_endpoint ?? '') || cur.max_question_chars !== (s.max_question_chars ?? 2000) || cur.daily_questions_per_user !== (s.daily_questions_per_user ?? 100) || cur.require_citations !== (s.require_citations !== false) || cur.answer_language !== (s.answer_language ?? 'auto');
+    cur.enabled !== s.enabled || cur.tier !== asTier(s.tier) || cur.audit_all !== s.audit_all || cur.confirm_query !== s.confirm_query || JSON.stringify(cur.extensions) !== JSON.stringify({ ...ASK_EXTENSIONS_DEFAULTS, ...((s as { extensions?: AskExtensions }).extensions ?? {}) }) || cur.max_question_chars !== (s.max_question_chars ?? 2000) || cur.daily_questions_per_user !== (s.daily_questions_per_user ?? 100) || cur.require_citations !== (s.require_citations !== false) || cur.answer_language !== (s.answer_language ?? 'auto');
   const body = (reason: string) => ({
     enabled: cur.enabled,
     tier: cur.tier,
     audit_all: cur.audit_all,
     confirm_query: cur.confirm_query,
-    model_endpoint: cur.model_endpoint.trim() === '' ? null : cur.model_endpoint.trim(),
+    extensions: cur.extensions,
     max_question_chars: cur.max_question_chars,
     daily_questions_per_user: cur.daily_questions_per_user,
     require_citations: cur.require_citations,
@@ -84,10 +85,6 @@ export function AskSettings() {
         {t('ask.confirm_query')}
       </label>
       <label className="block text-sm">
-        {t('ask.model_endpoint')}
-        <input className="input mt-1 w-full max-w-md" dir="ltr" disabled={!can} data-testid="ask-settings-endpoint" value={cur.model_endpoint} placeholder="https://…" onChange={(e) => setDraft({ ...cur, model_endpoint: e.target.value })} />
-      </label>
-      <label className="block text-sm">
         {t('ask.max_question_chars')}
         <input type="number" min={50} max={2000} className="input mt-1 w-32" disabled={!can} data-testid="ask-settings-max-question" value={cur.max_question_chars} onChange={(e) => setDraft({ ...cur, max_question_chars: Number(e.target.value) })} />
       </label>
@@ -107,6 +104,21 @@ export function AskSettings() {
           <option value="en">{t('ask.language_en')}</option>
         </select>
       </label>
+      <fieldset className="space-y-2 rounded-md border border-line p-3" data-testid="ask-settings-extensions">
+        <legend className="px-1 text-sm font-semibold">{t('ask.extensions_title')}</legend>
+        {(['multi_step', 'compare', 'report_from_chat', 'convert', 'glossary', 'save_share', 'research'] as const).map((k) => (
+          <label key={k} className="flex items-center gap-2 text-sm">
+            <input type="checkbox" disabled={!can} data-testid={`ask-settings-ext-${k}`} checked={cur.extensions[k].enabled}
+              onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, [k]: { ...cur.extensions[k], enabled: e.target.checked } } })} />
+            {t(`ask.ext_${k}`)}
+          </label>
+        ))}
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="ask-settings-ext-allow-share" checked={cur.extensions.save_share.allow_share}
+            onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, save_share: { ...cur.extensions.save_share, allow_share: e.target.checked } } })} />
+          {t('ask.ext_allow_share')}
+        </label>
+      </fieldset>
       {!can && <p className="text-sm text-mute" data-testid="ask-settings-read-only">{t('tstd.settings_read_only')}</p>}
       {can && (
         <>

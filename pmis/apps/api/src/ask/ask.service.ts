@@ -15,7 +15,12 @@ import { FilterCatalogService } from '../views/filter-catalog.service';
 import { SearchService } from '../search/search.service';
 import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
-import { callModel, modelPayload, type GeneratedQuery } from './ask-model';
+import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
+import {
+  compareItems, convertProposal, glossaryMatches, multiStepPlan, normalizeExtensions,
+  reportFromChat, researchPlan, type AskExtensions,
+} from './ask-extensions';
+import { createHash, randomBytes } from 'node:crypto';
 import { citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AskSource } from './ai-interface';
 
 type Json = Record<string, unknown>;
@@ -40,6 +45,15 @@ const saveSchema = z
     daily_questions_per_user: z.number().int().min(0).max(1000).optional(),
     require_citations: z.boolean().optional(),
     answer_language: z.enum(['auto', 'ar', 'en']).optional(),
+    extensions: z.object({
+      multi_step: z.object({ enabled: z.boolean(), max_steps: z.number().int().min(1).max(10) }).strict(),
+      compare: z.object({ enabled: z.boolean(), max_items: z.number().int().min(2).max(10) }).strict(),
+      report_from_chat: z.object({ enabled: z.boolean(), formats: z.array(z.enum(['markdown', 'text'])).min(1).max(2) }).strict(),
+      convert: z.object({ enabled: z.boolean(), targets: z.array(z.enum(['task', 'issue', 'decision'])).min(1).max(3) }).strict(),
+      glossary: z.object({ enabled: z.boolean(), custom_terms: z.array(z.object({ term: z.string().min(1).max(80), ar: z.string().min(1).max(300), en: z.string().min(1).max(300) }).strict()).max(100) }).strict(),
+      save_share: z.object({ enabled: z.boolean(), allow_share: z.boolean(), retention_days: z.number().int().min(1).max(3650) }).strict(),
+      research: z.object({ enabled: z.boolean(), max_subquestions: z.number().int().min(1).max(10), require_sources: z.boolean() }).strict(),
+    }).strict().optional(),
     reason: z.string().min(3).max(500),
   })
   .strict();
@@ -92,6 +106,7 @@ export class AskService {
       daily_questions_per_user: Number(f.daily_questions_per_user ?? 100),
       require_citations: f.require_citations !== false,
       answer_language: String(f.answer_language ?? 'auto'),
+      extensions: normalizeExtensions(f.extensions),
     };
   }
 
@@ -101,7 +116,9 @@ export class AskService {
 
   save(version: number | null, raw: unknown): Promise<Json> {
     const b = parse(saveSchema, raw);
-    const { reason, ...value } = b;
+    // 3240 unification: model_endpoint is accepted from old clients and dropped -- the local_model
+    // tier reaches a model only through the AI system (AiInterface), never an Ask-side endpoint.
+    const { reason, model_endpoint: _droppedEndpoint, ...value } = b;
     return this.run<Json>(Prisma.sql`SELECT admin_set_ask_features(${JSON.stringify(value)}::jsonb, ${reason}::text, ${version}::integer) AS r`);
   }
 
@@ -171,16 +188,18 @@ export class AskService {
     if (confirmed) {
       gen = confirmed;
     } else {
-      const cfg = await this.run<Json>(Prisma.sql`SELECT ask_model_config() AS r`);
-      const endpoint = typeof cfg.endpoint === 'string' ? cfg.endpoint : null;
-      if (!endpoint) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The local model endpoint is not configured.' });
+      // 3240: local_model via AI only -- provider/key/egress/DLP/governance/audit are AI's.
+      const ai = await loadAiInterface(this.moduleRef);
+      if (!ai) throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine is not available for the local-model tier.' });
       const desc = (await this.filters.describe('sites')) as { items: { key: string; type: string; label_en: string }[] };
       const fields = desc.items.filter((x) => !/^[fc]:/.test(x.key)).map((x) => ({ key: x.key, type: x.type, label_en: x.label_en }));
       let reply;
       try {
-        reply = await callModel(endpoint, modelPayload(question, fields));
+        const payload = modelPayload(question, fields);
+        const r = await ai.runFeature('ask', `${String(payload.instruction)}\n${JSON.stringify({ question: payload.question, screens: payload.screens })}`);
+        reply = parseModelReply(r.text);
       } catch {
-        throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The local model endpoint did not answer. Try again, or ask a simpler question.' });
+        throw new ProblemException(503, 'ask_model_unavailable', { detail: 'The AI engine did not answer with a reliable query. Try again, or ask a simpler question.' });
       }
       if (reply.kind === 'none') {
         await this.syslog.write('info', 'ask_query', f.audit_all !== false ? { engine: 'none', question } : { engine: 'none' }, auth.user.id);
@@ -343,10 +362,14 @@ export class AskService {
     const lines = [
       'You answer a question inside a project management system. Answer from the records below only; when they do not hold the answer, say so plainly. Do not invent facts.',
     ];
-    const requireCitations = f.require_citations !== false && cfg.require_citations;
+    // Citations + language: ask.features is the single source (3240); ai.config.ask is tuning only.
+    const requireCitations = f.require_citations !== false;
     if (requireCitations) lines.push('Cite every record you use exactly as [kind:id]; citations that do not name a record below are removed.');
-    if (cfg.answer_language === 'ar' || lang === 'ar') lines.push('Answer in Arabic.');
-    if (cfg.answer_language === 'en') lines.push('Answer in English.');
+    if (f.answer_language === 'ar' || lang === 'ar') lines.push('Answer in Arabic.');
+    if (f.answer_language === 'en') lines.push('Answer in English.');
+    const ext = normalizeExtensions(f.extensions);
+    const glossary = ext.glossary.enabled ? glossaryMatches(ext, question) : [];
+    for (const g of glossary) lines.push(`Glossary: ${g.term} = ${g.ar} (${g.en}).`);
     if (cfg.system_prompt_extra.trim()) lines.push(cfg.system_prompt_extra.trim());
     for (const r of read.records) {
       lines.push(`Record ${r.kind} "${redactSensitive(r.display)}" (id ${r.id}):`);
@@ -398,6 +421,98 @@ export class AskService {
       return r?.matched ? `${r.matched}: ${r.href ?? ''}` : (ar ? 'افتح قوالب التقارير لاختيار تقرير.' : 'Open the report templates to choose a report.');
     }
     return ar ? 'لا توجد إجابة موثقة لهذا السؤال.' : 'No sourced answer for this question.';
+  }
+
+  /** The extensions in force, or a plain refusal while the named extension is off. */
+  private extensionGate(f: Json, key: keyof AskExtensions): AskExtensions {
+    const ext = normalizeExtensions(f.extensions);
+    if (!ext[key].enabled) throw new ProblemException(403, 'action_forbidden', { detail: `The Ask ${key} extension is off. An administrator can turn it on in Settings > Ask.` });
+    return ext;
+  }
+
+  /**
+   * Ask extensions (3240, each off by default): multi_step / research (plan, optionally executed
+   * step by step through the one answer path), compare, report_from_chat, convert (proposal only),
+   * glossary, save_share (persisted through the 3240 door; share token hashed at rest).
+   */
+  async extension(auth: AuthContext, raw: unknown): Promise<Json> {
+    const f = await this.open();
+    const b = parse(z.object({
+      action: z.enum(['multi_step', 'research', 'compare', 'report_from_chat', 'convert', 'glossary', 'save_share']),
+      question: z.string().trim().min(2).max(ASK_MAX_QUESTION_CHARS).optional(),
+      answer: z.string().max(50000).optional(),
+      title: z.string().trim().max(200).optional(),
+      execute: z.boolean().optional(),
+      format: z.enum(['markdown', 'text']).optional(),
+      target: z.enum(['task', 'issue', 'decision']).optional(),
+      share: z.boolean().optional(),
+      items: z.array(z.object({ label: z.string().min(1).max(120), fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])) }).strict()).max(10).optional(),
+      sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).max(50).optional(),
+    }).strict(), raw);
+    const ext = this.extensionGate(f, b.action);
+    const lang = f.answer_language === 'ar' || (f.answer_language !== 'en' && /[\u0600-\u06FF]/.test(b.question ?? '')) ? 'ar' : 'en';
+    const needQuestion = () => {
+      if (!b.question) throw new ProblemException(422, 'validation_failed', { detail: 'A question is required for this extension.' });
+      this.checkQuestionCap(f, b.question);
+      return b.question;
+    };
+    let out: Json;
+    if (b.action === 'glossary') {
+      out = { action: b.action, matches: glossaryMatches(ext, needQuestion()) as unknown as Json[] };
+    } else if (b.action === 'compare') {
+      const items = b.items ?? [];
+      if (items.length < 2 || items.length > ext.compare.max_items)
+        throw new ProblemException(422, 'validation_failed', { detail: `Compare needs 2 to ${ext.compare.max_items} items.` });
+      out = { action: b.action, ...(compareItems(items) as unknown as Json) };
+    } else if (b.action === 'report_from_chat') {
+      const format = b.format ?? 'markdown';
+      if (!ext.report_from_chat.formats.includes(format))
+        throw new ProblemException(422, 'validation_failed', { detail: `Report format ${format} is not enabled.` });
+      out = { action: b.action, format, report: reportFromChat({ title: b.title, question: needQuestion(), answer: b.answer ?? '', sources: b.sources, format }) };
+    } else if (b.action === 'convert') {
+      const target = b.target ?? 'task';
+      if (!ext.convert.targets.includes(target))
+        throw new ProblemException(422, 'validation_failed', { detail: `Convert target ${target} is not enabled.` });
+      out = { action: b.action, proposal: convertProposal({ target, question: needQuestion(), answer: b.answer ?? '', sources: b.sources }) as unknown as Json };
+    } else if (b.action === 'save_share') {
+      const question = needQuestion();
+      const share = b.share === true && ext.save_share.allow_share;
+      const token = share ? randomBytes(24).toString('base64url') : null;
+      const hash = token ? createHash('sha256').update(token).digest('hex') : null;
+      const saved = await this.run<Json>(Prisma.sql`SELECT ask_save_chat(${b.title ?? null}::text, ${question}::text, ${(b.answer ?? '')}::text, ${JSON.stringify(b.sources ?? [])}::jsonb, ${hash}::text, ${ext.save_share.retention_days}::integer) AS r`);
+      out = { action: b.action, saved, ...(token ? { share_token: token, share_path: `/ask/shared/${token}` } : {}) };
+    } else {
+      const question = needQuestion();
+      const steps = b.action === 'research'
+        ? researchPlan(question, ext.research.max_subquestions, lang)
+        : multiStepPlan(question, ext.multi_step.max_steps);
+      if (!b.execute) {
+        out = { action: b.action, steps, require_sources: b.action === 'research' ? ext.research.require_sources : undefined };
+      } else {
+        await this.checkDailyCap(f);
+        const results: Json[] = [];
+        for (const step of steps) {
+          const a = await this.answerQuestion(auth, { question: step }, f);
+          if (b.action === 'research' && ext.research.require_sources && a.sources.length === 0)
+            results.push({ step, engine: a.engine, text: a.text, sources: [], unsourced: true });
+          else results.push({ step, engine: a.engine, text: a.text, sources: a.sources as unknown as Json[] });
+        }
+        out = { action: b.action, steps, results };
+      }
+    }
+    await this.syslog.write('info', 'ask_extension', f.audit_all !== false ? { action: b.action, question: b.question ?? null } : { action: b.action }, auth.user.id);
+    return out;
+  }
+
+  /** A shared saved chat by its token (hash lookup; expired or unknown tokens read as not found). */
+  async sharedChat(token: string): Promise<Json> {
+    const f = await this.open();
+    const ext = this.extensionGate(f, 'save_share');
+    if (!ext.save_share.allow_share) throw new ProblemException(403, 'action_forbidden', { detail: 'Ask sharing is off.' });
+    const hash = createHash('sha256').update(token).digest('hex');
+    const row = await this.run<Json | null>(Prisma.sql`SELECT ask_shared_chat(${hash}::text) AS r`);
+    if (!row) throw new ProblemException(404, 'not_found', { detail: 'This shared Ask chat does not exist or has expired.' });
+    return row;
   }
 
   /**

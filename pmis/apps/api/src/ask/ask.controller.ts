@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Headers, HttpCode, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Get, Headers, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
 import type { Response } from 'express';
 import type { AuthContext } from '../auth/auth.types';
 import { Auth } from '../auth/decorators';
@@ -26,6 +26,17 @@ export class AskController {
   @HttpCode(200)
   ask(@Auth() auth: AuthContext, @Body() body: unknown) {
     return this.svc.ask(auth, body);
+  }
+
+  @Post('ask/extensions')
+  @HttpCode(200)
+  extension(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.extension(auth, body);
+  }
+
+  @Get('ask/shared/:token')
+  shared(@Param('token') token: string) {
+    return this.svc.sharedChat(token);
   }
 
   @Get('settings/ask-features')

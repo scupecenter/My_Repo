@@ -20,7 +20,7 @@ afterAll(async () => {
   await db.end();
 });
 
-const ASK_ON = { enabled: true, tier: 'deterministic', audit_all: true, confirm_query: true, model_endpoint: null };
+const ASK_ON = { enabled: true, tier: 'deterministic', audit_all: true, confirm_query: true };
 const askOn = (over: Record<string, unknown> = {}) =>
   db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'ask.features'`, [JSON.stringify({ ...ASK_ON, ...over })]);
 const askOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'ask.features'`);
@@ -134,19 +134,17 @@ describe('Ask (N-140 stage A)', () => {
   });
 });
 
-describe('Ask stage B (local model, migration 3220)', () => {
-  const MODEL_ON = { tier: 'local_model', model_endpoint: 'https://model.invalid/ask' };
+describe('Ask stage B (local model via AI, migrations 3220/3240)', () => {
+  const MODEL_ON = { tier: 'local_model' };
 
-  it('the door refuses tier local_model without an https endpoint, and takes a valid one', async () => {
+  it('the door takes tier local_model with no Ask-side endpoint (3240: via AI only) and drops a sent endpoint', async () => {
     await askOff();
     const { aApi } = await pair();
     const g = await aApi.call('get', '/settings/ask-features');
-    const noEndpoint = await aApi.call('put', '/settings/ask-features', { enabled: true, tier: 'local_model', reason: 'try' }, { 'If-Match': `"${g.body.version}"` });
-    expect(noEndpoint.status).toBe(422);
-    const http = await aApi.call('put', '/settings/ask-features', { enabled: true, tier: 'local_model', model_endpoint: 'http://llm.internal/ask', reason: 'try' }, { 'If-Match': `"${g.body.version}"` });
-    expect(http.status).toBe(422);
-    const ok = await aApi.call('put', '/settings/ask-features', { enabled: true, tier: 'local_model', model_endpoint: 'https://llm.internal/ask', reason: 'endpoint' }, { 'If-Match': `"${g.body.version}"` });
+    const ok = await aApi.call('put', '/settings/ask-features', { enabled: true, tier: 'local_model', model_endpoint: 'https://llm.internal/ask', reason: 'via ai' }, { 'If-Match': `"${g.body.version}"` });
     expect(ok.status).toBe(200);
+    expect(ok.body.model_endpoint).toBeUndefined();
+    expect(ok.body.extensions.multi_step.enabled).toBe(false);
     await askOff();
   });
 
@@ -177,18 +175,39 @@ describe('Ask stage B (local model, migration 3220)', () => {
     expect(r.status).toBe(422);
   });
 
-  it('an unreachable endpoint answers 503, never a made-up answer', async () => {
+  it('an unavailable AI engine answers 503, never a made-up answer', async () => {
     await askOn(MODEL_ON);
     const { uApi } = await pair();
     const r = await uApi.call('post', '/ask', { question: '??' });
     expect(r.status).toBe(503);
   });
 
-  it('tier local_model with no endpoint configured answers 503', async () => {
-    await askOn({ tier: 'local_model', model_endpoint: null });
+  it('tier local_model with the AI engine unavailable answers 503', async () => {
+    await askOn({ tier: 'local_model' });
     const { uApi } = await pair();
     const r = await uApi.call('post', '/ask', { question: '??' });
     expect(r.status).toBe(503);
+    await askOff();
+  });
+});
+
+describe('Ask extensions (migration 3240, off by default)', () => {
+  it('refuses while the extension is off, then glossary/report/convert run while on', async () => {
+    await askOn();
+    const { aApi, uApi } = await pair();
+    const off = await uApi.call('post', '/ask/extensions', { action: 'glossary', question: 'VSWR at the site' });
+    expect(off.status).toBe(403);
+    const g = await aApi.call('get', '/settings/ask-features');
+    const ext = { ...g.body.extensions, glossary: { enabled: true, custom_terms: [] }, report_from_chat: { enabled: true, formats: ['markdown'] }, convert: { enabled: true, targets: ['task'] } };
+    const on = await aApi.call('put', '/settings/ask-features', { extensions: ext, reason: 'extensions on' }, { 'If-Match': `"${g.body.version}"` });
+    expect(on.status).toBe(200);
+    const gloss = await uApi.call('post', '/ask/extensions', { action: 'glossary', question: 'VSWR at الموقع' });
+    expect(gloss.status).toBe(200);
+    expect(gloss.body.matches.map((m: { term: string }) => m.term)).toContain('VSWR');
+    const report = await uApi.call('post', '/ask/extensions', { action: 'report_from_chat', question: 'q?', answer: 'a', format: 'markdown' });
+    expect(report.body.report).toContain('# q?');
+    const conv = await uApi.call('post', '/ask/extensions', { action: 'convert', target: 'task', question: 'Fix VSWR', answer: 'do it' });
+    expect(conv.body.proposal).toMatchObject({ target: 'task', status: 'draft', requires_confirmation: true });
     await askOff();
   });
 });

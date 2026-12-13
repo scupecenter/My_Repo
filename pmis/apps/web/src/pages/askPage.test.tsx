@@ -37,7 +37,7 @@ describe('Ask page, local-model tier (stage B, migration 3220)', () => {
     const cur = await api.get<{ version: number }>('/settings/ask-features');
     await api.put('/settings/ask-features', {
       version: cur.version,
-      body: { enabled: true, tier: 'local_model', model_endpoint: 'https://llm.internal/ask', reason: 'Stage B page test' },
+      body: { enabled: true, tier: 'local_model', reason: 'Stage B page test' },
     });
     const u = userEvent.setup();
     open();
@@ -50,7 +50,7 @@ describe('Ask page, local-model tier (stage B, migration 3220)', () => {
     expect(await screen.findByTestId('ask-count-total')).toBeInTheDocument();
     expect(screen.queryByTestId('ask-pending')).not.toBeInTheDocument();
     const end = await api.get<{ version: number }>('/settings/ask-features');
-    await api.put('/settings/ask-features', { version: end.version, body: { enabled: false, tier: 'deterministic', model_endpoint: null, reason: 'Reset after the page test' } });
+    await api.put('/settings/ask-features', { version: end.version, body: { enabled: false, tier: 'deterministic', reason: 'Reset after the page test' } });
   }, 30_000);
 });
 

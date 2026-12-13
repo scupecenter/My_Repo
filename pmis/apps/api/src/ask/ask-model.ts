@@ -4,12 +4,13 @@ import { z } from 'zod';
 import { redactSensitive } from './ai-interface';
 
 /**
- * N-140 "Ask" stage B (migration 3220, contract 0.15.3220): the local-model gateway. A free-form question goes to the
- * self-hosted endpoint named in `ask.features.model_endpoint` (operator-chosen, https only) with a compact description
- * of the governed semantic layer; the model answers with strict JSON: a filter tree of one list screen (validated
- * against the filter catalogue before anything runs) or an explicit "no reliable answer". The model never sees raw
- * schema SQL and never reaches the database: its output is data, validated like any client input, and executed as the
- * asking user through the existing scoped read paths.
+ * N-140 "Ask" stage B (migration 3220, contract 0.15.3220; unified 3240): the local-model tier's
+ * prompt/parse shape. The model is reached ONLY through the AI system (the one AiInterface in
+ * ai-interface.ts): Ask holds no model endpoint of its own, so provider, sealed key, egress lock,
+ * DLP redaction, registry/routing governance and the ai_calls audit all apply. The model answers
+ * with strict JSON: a filter tree of one list screen (validated against the filter catalogue before
+ * anything runs) or an explicit "no reliable answer". The guardedHttps/callModel pair below is kept
+ * only as the SSRF-guard reference implementation under test; AskService no longer calls it.
  */
 export const MODEL_SCREENS = ['sites'] as const;
 export type ModelScreen = (typeof MODEL_SCREENS)[number];
@@ -130,6 +131,17 @@ export function modelPayload(question: string, fields: { key: string; type: stri
 }
 
 export type ModelReply = { kind: 'generated'; query: GeneratedQuery } | { kind: 'none'; note: string | null };
+
+/** Parse one model answer text (via AiInterface) into the strict contract JSON; throws SyntaxError otherwise. */
+export function parseModelReply(text: string): ModelReply {
+  const cleaned = text.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '');
+  const raw: unknown = JSON.parse(cleaned);
+  const none = noAnswerSchema.safeParse(raw);
+  if (none.success) return { kind: 'none', note: none.data.note ?? null };
+  const gen = generatedSchema.safeParse(raw);
+  if (gen.success) return { kind: 'generated', query: gen.data };
+  throw new SyntaxError('the model answer is not the contract JSON');
+}
 
 /** One https call. Throws on transport failure (the caller maps it to 503 ask_model_unavailable); a 2xx with a body that is not the contract's JSON throws SyntaxError. */
 export async function callModel(endpoint: string, payload: Record<string, unknown>): Promise<ModelReply> {

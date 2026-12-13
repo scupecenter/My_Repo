@@ -14153,6 +14153,15 @@
     "language_auto": "تلقائي",
     "language_ar": "العربية",
     "language_en": "الإنجليزية",
-    "engine_ai": "إجابة الذكاء الاصطناعي"
+    "engine_ai": "إجابة الذكاء الاصطناعي",
+    "extensions_title": "إضافات Ask (الكل مغلق افتراضيًا)",
+    "ext_multi_step": "متعدد الخطوات",
+    "ext_compare": "المقارنة",
+    "ext_report_from_chat": "تقرير من المحادثة",
+    "ext_convert": "تحويل إلى مقترح مهمة/مشكلة/قرار",
+    "ext_glossary": "مسرد الاتصالات العربي",
+    "ext_save_share": "حفظ / مشاركة المحادثة",
+    "ext_research": "وضع البحث",
+    "ext_allow_share": "السماح بمشاركة المحادثات المحفوظة"
   }
 }

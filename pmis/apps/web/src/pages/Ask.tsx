@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useAsk, useAskFeatures, type AskAnswer } from '@/api/ask';
+import { useAsk, useAskExtension, useAskFeatures, type AskAnswer, type AskExtensions } from '@/api/ask';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 
@@ -15,6 +15,8 @@ export function Ask() {
   const { t } = useTranslation();
   const feats = useAskFeatures();
   const ask = useAsk();
+  const ext = useAskExtension();
+  const [extOut, setExtOut] = useState('');
   const [q, setQ] = useState('');
   const [answer, setAnswer] = useState<AskAnswer | null>(null);
   if (!feats.data) return <QueryFallback queries={[feats]} testid="ask-loading" />;
@@ -175,6 +177,24 @@ export function Ask() {
               </ul>
             </div>
           )}
+          {(() => {
+            const flags = (feats.data as { extensions?: AskExtensions }).extensions;
+            if (!flags) return null;
+            const run = (body: Record<string, unknown>) => ext.mutate(
+              { question: q.trim(), answer: answer.text ?? '', sources: answer.sources ?? [], ...body },
+              { onSuccess: (r) => setExtOut(JSON.stringify(r, null, 2)) });
+            return (
+              <div className="flex flex-wrap gap-2" data-testid="ask-extensions">
+                {flags.report_from_chat.enabled && <button type="button" className="btn" data-testid="ask-ext-report" onClick={() => run({ action: 'report_from_chat', format: 'markdown' })}>{t('ask.ext_report_from_chat')}</button>}
+                {flags.convert.enabled && <button type="button" className="btn" data-testid="ask-ext-convert" onClick={() => run({ action: 'convert', target: 'task' })}>{t('ask.ext_convert')}</button>}
+                {flags.glossary.enabled && <button type="button" className="btn" data-testid="ask-ext-glossary" onClick={() => run({ action: 'glossary' })}>{t('ask.ext_glossary')}</button>}
+                {flags.research.enabled && <button type="button" className="btn" data-testid="ask-ext-research" onClick={() => run({ action: 'research' })}>{t('ask.ext_research')}</button>}
+                {flags.multi_step.enabled && <button type="button" className="btn" data-testid="ask-ext-multi" onClick={() => run({ action: 'multi_step', execute: true })}>{t('ask.ext_multi_step')}</button>}
+                {flags.save_share.enabled && <button type="button" className="btn" data-testid="ask-ext-save" onClick={() => run({ action: 'save_share', share: flags.save_share.allow_share })}>{t('ask.ext_save_share')}</button>}
+              </div>
+            );
+          })()}
+          {extOut && <pre className="max-h-64 overflow-auto whitespace-pre-wrap rounded bg-panel p-2 text-xs" data-testid="ask-ext-output">{extOut}</pre>}
           {answer.links && answer.links.length > 0 && (
             <p className="flex flex-wrap gap-3 text-sm" data-testid="ask-links">
               {answer.links.map((l) => (

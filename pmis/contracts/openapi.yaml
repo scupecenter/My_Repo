@@ -2128,7 +2128,7 @@ paths:
       operationId: askAsk
       summary: Ask a question (deterministic engine; the local-model tier takes what it cannot resolve)
       description: |
-        0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on. 0.15.3220 (migration 3220): with tier `local_model`, a question the deterministic engine cannot resolve goes to the self-hosted endpoint of `ask.features.model_endpoint` (https only, 15 s timeout; unreachable answers 503 `ask_model_unavailable`); the model's JSON (a filter tree of one list screen, validated against the filter catalogue before anything runs, or an explicit "no reliable answer") is never executed raw. With `confirm_query` on, the answer is `engine: model, pending: true, generated`; the caller echoes it back as `confirmed` to run it. Every model prompt, generated query and executed row count is written to the system log, whatever `audit_all` says.
+        0.15.3210 (migration 3210): read-only. The question resolves onto one existing engine - the KPI catalogue (`kpi`), a scoped Sites count over the filter catalogue (`count`), the on-demand alert checks (`check`), the saved views (`view`), the global search (`search`) or a report link (`report`) - and the answer is computed as the caller, so row security and region scope apply literally. `resolved` names the engine and parameters (shown while `confirm_query` is on). `none` returns the capability hints. 403 while the module is off; every answered question is written to the system log while `audit_all` is on. 0.15.3220 (migration 3220): with tier `local_model`, a question the deterministic engine cannot resolve goes through the AI system via the one AiInterface (3240: no Ask-side model endpoint; AI provider/key/egress/DLP/governance/audit apply; unavailable answers 503 `ask_model_unavailable`); the model's JSON (a filter tree of one list screen, validated against the filter catalogue before anything runs, or an explicit "no reliable answer") is never executed raw. With `confirm_query` on, the answer is `engine: model, pending: true, generated`; the caller echoes it back as `confirmed` to run it. Every model prompt, generated query and executed row count is written to the system log, whatever `audit_all` says.
       requestBody:
         required: true
         content:
@@ -2161,6 +2161,60 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '403': { $ref: '#/components/responses/Forbidden' }
         '422': { $ref: '#/components/responses/Unprocessable' }
+  /ask/extensions:
+    post:
+      tags: [ask]
+      operationId: askExtension
+      summary: One Ask extension action (multi-step, compare, report, convert, glossary, save/share, research)
+      description: '0.15.3240 (migration 3240): every extension is off by default in ask.features.extensions; 403 while the named extension (or Ask itself) is off. Convert returns a draft proposal only (Ask has no write door). Save/share persists through the 3240 door with the share token hashed at rest. Multi-step/research execute step by step through the one Ask answer path when execute is true.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              additionalProperties: false
+              properties:
+                action: { type: string, enum: [multi_step, research, compare, report_from_chat, convert, glossary, save_share] }
+                question: { type: string, maxLength: 2000 }
+                answer: { type: string, maxLength: 50000 }
+                title: { type: string, maxLength: 200 }
+                execute: { type: boolean }
+                format: { type: string, enum: [markdown, text] }
+                target: { type: string, enum: [task, issue, decision] }
+                share: { type: boolean }
+                items: { type: array, maxItems: 10, items: { type: object, required: [label, fields], properties: { label: { type: string }, fields: { type: object, additionalProperties: true } } } }
+                sources: { type: array, maxItems: 50, items: { type: object, required: [entity, id, display], properties: { entity: { type: string }, id: { type: string }, display: { type: string }, href: { type: string } } } }
+      responses:
+        '200':
+          description: The extension result.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
+  /ask/shared/{token}:
+    get:
+      tags: [ask]
+      operationId: getAskShared
+      summary: A shared saved Ask chat by token
+      description: '0.15.3240: only while save_share and allow_share are on; expired or unknown tokens are 404.'
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: The saved chat.
+          content:
+            application/json:
+              schema: { type: object, additionalProperties: true }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
   /ask/features:
     get:
       tags: [ask]
@@ -39812,14 +39866,24 @@ components:
         daily_questions_per_user: { type: integer, minimum: 0, maximum: 1000, description: '0 = unlimited.' }
         require_citations: { type: boolean }
         answer_language: { type: string, enum: [auto, ar, en] }
+        extensions:
+          type: object
+          description: 'Ask extensions (3240), each off by default.'
+          properties:
+            multi_step: { type: object, properties: { enabled: { type: boolean }, max_steps: { type: integer } } }
+            compare: { type: object, properties: { enabled: { type: boolean }, max_items: { type: integer } } }
+            report_from_chat: { type: object, properties: { enabled: { type: boolean }, formats: { type: array, items: { type: string, enum: [markdown, text] } } } }
+            convert: { type: object, properties: { enabled: { type: boolean }, targets: { type: array, items: { type: string, enum: [task, issue, decision] } } } }
+            glossary: { type: object, properties: { enabled: { type: boolean }, custom_terms: { type: array, items: { type: object, properties: { term: { type: string }, ar: { type: string }, en: { type: string } } } } } }
+            save_share: { type: object, properties: { enabled: { type: boolean }, allow_share: { type: boolean }, retention_days: { type: integer } } }
+            research: { type: object, properties: { enabled: { type: boolean }, max_subquestions: { type: integer }, require_sources: { type: boolean } } }
     AskFeaturesState:
       allOf:
         - $ref: '#/components/schemas/AskFeatures'
         - type: object
-          required: [audit_all, model_endpoint, updated_at, updated_by, version, can_edit]
+          required: [audit_all, updated_at, updated_by, version, can_edit]
           properties:
             audit_all: { type: boolean }
-            model_endpoint: { type: [string, 'null'] }
             updated_at: { type: [string, 'null'] }
             updated_by: { $ref: '#/components/schemas/UserRef' }
             version: { type: integer }
@@ -39833,7 +39897,7 @@ components:
         tier: { type: string, enum: [deterministic, local_model] }
         audit_all: { type: boolean }
         confirm_query: { type: boolean }
-        model_endpoint: { type: [string, 'null'], maxLength: 500 }
+        extensions: { type: object, additionalProperties: true, description: 'Ask extensions (3240), each off by default; model_endpoint is dropped -- local_model runs through AI only.' }
         max_question_chars: { type: integer, minimum: 50, maximum: 2000 }
         daily_questions_per_user: { type: integer, minimum: 0, maximum: 1000 }
         require_citations: { type: boolean }
