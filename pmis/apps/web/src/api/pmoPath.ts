@@ -81,9 +81,6 @@ export const usePmoPortfolioReviews = () =>
 export const usePmoGateDue = () =>
   useQuery({ queryKey: [KEY, "gate-due"], queryFn: () => api.get<PmoGateDue>("/pmo/gate-due") });
 
-export const usePmoReconciliationRuns = () =>
-  useQuery({ queryKey: [KEY, "reconciliation-runs"], queryFn: () => api.get<PmoReconciliationRuns>("/pmo/reconciliation-runs") });
-
 function usePmoMutation<T, V>(fn: (v: V) => Promise<T>, keys: string[][] = []) {
   const qc = useQueryClient();
   return useMutation<T, ApiError, V>({
@@ -101,34 +98,6 @@ export function useSavePmoPathSettings(version: number) {
   );
 }
 
-export function useAcceptPmoDemand(demandId: string, version: number) {
-  return usePmoMutation<PmoDemandProject, PmoDemandAcceptInput>((body) =>
-    api.post(`/pmo/demands/${demandId}/accept`, { body, version }),
-  );
-}
-
-export function useDrainPmoProjects() {
-  return usePmoMutation<{ drained: number; still_queued: number }, Record<string, never>>(() =>
-    api.post("/pmo/demands/project-drain", { body: {} }),
-  );
-}
-
-export function useNotifyPmoGateDecision(decisionId: string) {
-  return usePmoMutation<PmoGateNotify, Record<string, never>>(() =>
-    api.post(`/pmo/gate-decisions/${decisionId}/notify`, { body: {} }),
-  );
-}
-
-export function useCompletePmoGateExecution(decisionId: string) {
-  return usePmoMutation<PmoGateExecution, PmoReasonInput>((body) =>
-    api.post(`/pmo/gate-decisions/${decisionId}/execution-complete`, { body }),
-  );
-}
-
-export function useSavePmoGateDue() {
-  return usePmoMutation<PmoGateDueRow, PmoGateDueInput>((body) => api.post("/pmo/gate-due", { body }));
-}
-
 export function useRegisterPmoAutomationFlow() {
   return usePmoMutation<PmoAutomationFlow, PmoAutomationRegisterInput>((body) =>
     api.post("/pmo/automation/flows", { body }),
@@ -139,10 +108,6 @@ export function useSetPmoAutomationFlowEnabled(flowId: string) {
   return usePmoMutation<{ id: string; code: string; enabled: boolean; version: number }, PmoEnableInput>((body) =>
     api.post(`/pmo/automation/flows/${flowId}/enable`, { body }),
   );
-}
-
-export function useEmitPmoAutomation() {
-  return usePmoMutation<PmoAutomationEmit, PmoAutomationEmitInput>((body) => api.post("/pmo/automation/emit", { body }));
 }
 
 export function useDecidePmoPortfolioReview(id: string) {
@@ -161,22 +126,6 @@ export function useRunPmoTick(code: string) {
 
 export function useSetPmoTickEnabled(code: string) {
   return usePmoMutation<{ code: string; enabled: boolean }, PmoEnableInput>((body) => api.post(`/pmo/ticks/${code}/enable`, { body }));
-}
-
-export function useSavePmoBoardMember(portfolioId: string) {
-  return usePmoMutation<PmoBoardMember, PmoBoardSaveInput>((body) =>
-    api.post(`/pmo/portfolios/${portfolioId}/board`, { body }),
-  );
-}
-
-export function useRemovePmoBoardMember(portfolioId: string) {
-  return usePmoMutation<{ portfolio_id: string; user_id: string; removed: boolean }, PmoReasonInput & { user_id: string }>((body) =>
-    api.post(`/pmo/portfolios/${portfolioId}/board/remove`, { body }),
-  );
-}
-
-export function useAssessPmoMaturity() {
-  return usePmoMutation<PmoMaturityAssessment, PmoMaturityAssessInput>((body) => api.post("/pmo/maturity/assess", { body }));
 }
 
 export function useSettlePmoSettlement(settlementId: string) {
