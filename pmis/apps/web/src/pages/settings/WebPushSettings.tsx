@@ -88,7 +88,7 @@ export function WebPushSettings() {
             { onSuccess: () => { setChecked(true); setPrivateKey(''); toast(t('wps.saved')); },
               onError: (err) => toast(errText(err, t)) })}>{t('wps.save')}</button>
         {saveStored.isError && <p className="text-xs text-danger" data-testid="wps-save-error">{errText(saveStored.error, t)}</p>}
-        {checked && !bad && (
+        {checked && (
           <div className="text-sm" data-testid="wps-checked">
             <p className="font-semibold">{t('wps.checked_ok')}</p>
             <p className="text-xs text-mute">{t('wps.activation')}</p>
