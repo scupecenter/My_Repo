@@ -27,7 +27,7 @@ export class SiteHealthService {
   async list(_auth: AuthContext, raw: unknown) {
     const regions = await this.access.requireRegions("dashboard", "view");
     const q = parse(siteHealthQuerySchema, raw);
-    const search = q.q?.trim() ? `%${q.q.trim()}%` : null;
+    const search = q.q?.trim() ? `%${q.q.trim().replace(/[\\%_]/g, "\\$&")}%` : null;
     const placed = await this.db.tx.$queryRaw<
       { site_id: string; site_code: string; site_name: string; region_id: number; col: string | null; closed: boolean }[]
     >(Prisma.sql`
@@ -37,7 +37,7 @@ export class SiteHealthService {
         WHERE s.is_active AND s.overall_status <> 'cancelled'
           ${regions === null ? Prisma.empty : Prisma.sql`AND s.region_id = ANY(${regions}::int[])`}
           ${q.region_id === undefined ? Prisma.empty : Prisma.sql`AND s.region_id = ${q.region_id}::int`}
-          ${search === null ? Prisma.empty : Prisma.sql`AND (s.site_code ILIKE ${search} OR s.name ILIKE ${search})`}
+          ${search === null ? Prisma.empty : Prisma.sql`AND (s.site_code ILIKE ${search} ESCAPE '\' OR s.name ILIKE ${search} ESCAPE '\')`}
       ), ${siteStageCtes()}
       SELECT vis.id::text AS site_id, vis.site_code, vis.name AS site_name, vis.region_id,
         CASE WHEN vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false)) THEN NULL
