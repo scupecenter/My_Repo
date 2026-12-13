@@ -30,7 +30,7 @@ SELECT set_config('app.region_ids', '*', true);
 -- not redefine the catalogue. It attaches its decision tables to the engine below.
 -- The PMO areas, for the API read. approval_areas() itself stays revoked from pmis_app; this
 -- SECURITY DEFINER wrapper is the API's read door. Before the engine carrier merges it answers
--- the PMO area keys with engine='unavailable_until_4026' instead of failing.
+-- the PMO area keys with the engine marked unavailable until 4026, instead of failing.
 CREATE OR REPLACE FUNCTION public.pmo_approval_areas_json() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE areas jsonb;
