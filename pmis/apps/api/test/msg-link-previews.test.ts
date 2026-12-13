@@ -127,7 +127,7 @@ describe('the cards ride the thread payload', () => {
     const u1 = 'https://one.example/1';
     const u2 = 'https://two.example/2';
     const u3 = 'https://three.example/3';
-    await storeRow(u1, {}); await storeRow(u2, {}); await storeRow(u3, {});
+    await storeRow(u1); await storeRow(u2); await storeRow(u3);
     const th = await sendThread(q, `${u1} ${u2} ${u3}`);
     let full = await threadOf(q, th.id);
     expect(full.original.link_previews.map((c) => c.url)).toEqual([normalizeUrl(u1), normalizeUrl(u2)]);
