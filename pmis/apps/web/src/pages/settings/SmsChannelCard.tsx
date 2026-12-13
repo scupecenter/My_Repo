@@ -67,7 +67,7 @@ export function SmsChannelCard() {
   const c = q.data.row;
   const master = q.data.overview.master_enabled;
   const canSend = master && c.enabled && c.has_key;
-  const smsDests = (ob.data?.destinations ?? []).filter((d) => d.kind === "sms" && d.active && !d.archived_at);
+  const smsDests = (ob.data?.destinations ?? []).filter((d) => (d.kind as string) === "sms" && d.active && !d.archived_at);
   const dead = (dq.data?.items ?? []).filter((r) => r.kind === "sms" && r.status === "dead");
   const open = () => {
     setRow(c);
