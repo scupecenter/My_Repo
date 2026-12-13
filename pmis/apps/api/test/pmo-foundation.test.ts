@@ -163,9 +163,9 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const regionSites = await admin.api.call("get", "/pmo/regions/5/sites");
     expect(regionSites.status).toBe(200);
     expect(regionSites.body.return_to).toBe("/pmo");
-    const rows = regionSites.body.sites as { id: string; project_code: string | null }[];
-    expect(rows.map((s) => s.id)).toContain(a.site.id);
-    expect(rows.find((s) => s.id === a.site.id)?.project_code).toBe("PRJ-1");
+    const rows = regionSites.body.sites as { site_id: string; project_code: string | null }[];
+    expect(rows.map((s) => s.site_id)).toContain(a.site.id);
+    expect(rows.find((s) => s.site_id === a.site.id)?.project_code).toBe("PRJ-1");
 
     // the strategic layer: a goal with a key result, linked to the strategy and to the first project
     const goal = await db.query(
