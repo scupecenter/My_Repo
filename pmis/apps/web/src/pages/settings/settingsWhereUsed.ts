@@ -2,6 +2,11 @@
  * Settings search and "where used" (spec docs/spec/settings-search-where-used.md): for each section of SETTINGS_TABS, the screens, reports and rules that
  * read it, in English and Arabic, with the screen to open when one exists. The search also matches this text, so a person can find a setting by what it does.
  * A test fails when a section has no entry.
+ *
+ * The registry (migration 9640) is the single source: each key declares its consumers and editor section there,
+ * and GET /settings/engine/where-used generates the where-used view from it. `whereUsedFromRegistry` builds the
+ * section map from that generated view; the static entries below are the section text seed the generated view
+ * overrides per section, so a new key needs a registry row and a screen only, never an edit here.
  */
 export interface WhereUsed { en: string; ar: string; to?: string }
 
@@ -130,8 +135,33 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/projects': { en: 'The project picker after sign-in, the project switcher in the top bar, the default project and the cross-project and portfolio rules (all off until switched on here).', ar: 'اختيار المشروع بعد تسجيل الدخول ومبدّل المشروع في الشريط العلوي والمشروع الافتراضي وقواعد الروابط بين المشاريع والمحفظة (كلها متوقفة حتى تُفعَّل هنا).', to: '/projects' },
   'screens/rag': { en: 'The RAG thresholds: the green, amber and red bands of every threshold context of the app, in one store.', ar: 'عتبات الألوان: نطاقات الأخضر والكهرماني والأحمر لكل سياقات العتبات في التطبيق، في مخزن واحد.', to: '/dashboard' },
   'screens/weather': { en: 'The weather forecast per site on the site map and the Daily Plan: on or off, the free source, forecast days, refresh interval and the rain, wind and heat limits.', ar: 'توقعات الطقس لكل موقع على خريطة المواقع وفي الخطة اليومية: التشغيل أو الإيقاف والمصدر المجاني وأيام التوقع وفترة التحديث وحدود المطر والرياح والحرارة.', to: '/dashboard' },
+  'data/registry': { en: 'The settings registry: every declared settings key with its scopes, default, current value and where it is used; an administrator edits a layer here with a reason. System administrators only.', ar: 'سجل الإعدادات: كل مفتاح إعداد معلن مع نطاقاته وافتراضيه وقيمته الحالية وأين يُستخدم؛ يحرّر المدير طبقة هنا مع سبب. لمديري النظام فقط.' },
+  'data/external-services': { en: 'The external services checklist: which outside services the system is connected to and what each one still needs before it can be switched on. System administrators only.', ar: 'قائمة الخدمات الخارجية: ما الخدمات الخارجية المرتبطة بالنظام وما الذي ينقص كل واحدة قبل تفعيلها. لمديري النظام فقط.' },
+  'data/settings-health': { en: 'Settings health: the completeness of the settings registry and the declared defaults that differ from the shipped ones. System administrators only.', ar: 'صحة الإعدادات: اكتمال سجل الإعدادات والافتراضيات المعلنة التي تختلف عن الافتراضيات المشحونة. لمديري النظام فقط.' },
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
   'connect/mobile': { en: 'The Connect Mobile app for every employee: distribution (APK/AAB and IPA), sign-in and device rules, offline work, GPS attendance, push notifications, the marketplace cards and the release settings. Off by default; nothing changes for anyone while it is off.', ar: 'تطبيق Connect Mobile لكل موظف: التوزيع (APK/AAB وIPA) وقواعد تسجيل الدخول والأجهزة والعمل دون اتصال وحضور GPS وإشعارات الدفع وبطاقات المتجر وإعدادات الإصدار. متوقف افتراضيًا؛ لا يتغير شيء لأي شخص ما دام متوقفًا.', to: '/admin/settings/connect/mobile' },
 };
 
+/** One generated where-used row of GET /settings/engine/where-used (9640). */
+interface RegistryWhereUsedRow {
+  key: string;
+  group: string;
+  section: string | null;
+  screen: string | null;
+  consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[];
+}
+
+/** Build the section where-used map from the registry-generated rows, overriding the static seed per section. */
+export function whereUsedFromRegistry(rows: readonly RegistryWhereUsedRow[]): Readonly<Record<string, WhereUsed>> {
+  const out: Record<string, WhereUsed> = { ...WHERE_USED };
+  for (const row of rows) {
+    if (!row.section) continue;
+    const en = row.consumers.map((c) => c.en).filter(Boolean).join(' ');
+    const ar = row.consumers.map((c) => c.ar).filter(Boolean).join(' ');
+    if (!en && !ar) continue;
+    const to = row.consumers.find((c) => c.route)?.route ?? undefined;
+    out[row.section] = { en: en || out[row.section]?.en || '', ar: ar || out[row.section]?.ar || '', ...(to ? { to } : {}) };
+  }
+  return out;
+}
