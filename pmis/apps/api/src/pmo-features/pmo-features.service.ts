@@ -3,7 +3,14 @@ import { z } from "zod";
 import { AccessService } from "../access/access.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
+import { problems } from "../common/problem";
 import { parse, uuidSchema } from "../common/zod";
+import {
+  analyseDependencies,
+  crossProjectImpact,
+  dependencyCycle,
+  type ProjectDependencyEdge,
+} from "./pmo-dependency-graph";
 import { DbService } from "../db/db.service";
 import {
   aiAssistLinkSchema,
@@ -235,10 +242,34 @@ export class PmoFeaturesService {
     );
   }
 
+  /** The permission-filtered active edges, the input to the one graph engine (#4028). */
+  private async dependencyEdges(auth: AuthContext): Promise<ProjectDependencyEdge[]> {
+    const r = await this.one<{ edges: ProjectDependencyEdge[] }>(
+      this.db.tx.$queryRaw<{ j: { edges: ProjectDependencyEdge[] } }[]>`
+        SELECT pmo_dependency_edges_json(${this.userId(auth)}::uuid) AS j`,
+    );
+    return r.edges;
+  }
+
+  /** A link that closes a cycle is refused by the graph engine, with the closed path named. */
+  private async assertAcyclic(auth: AuthContext, candidate: ProjectDependencyEdge): Promise<void> {
+    if ((candidate.status ?? "active") !== "active") return;
+    const cycle = dependencyCycle(await this.dependencyEdges(auth), candidate);
+    if (cycle) {
+      throw problems.validation([
+        { path: "/target_project_id", code: "cycle", message: `This dependency would close a cycle: ${cycle.join(" -> ")}` },
+      ]);
+    }
+  }
+
   /** POST /pmo-features/dependencies */
-  async createDependency(_auth: AuthContext, raw: unknown) {
+  async createDependency(auth: AuthContext, raw: unknown) {
     await this.admin();
     const b = parse(dependencyCreateSchema, raw);
+    await this.assertAcyclic(auth, {
+      source_project_id: b.source_project_id, target_project_id: b.target_project_id,
+      link_type: b.link_type, lag_days: b.lag_days ?? 0, status: b.status ?? "active",
+    });
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_project_dependency_save(NULL::uuid, ${b.source_project_id}::uuid, ${b.target_project_id}::uuid, ${b.link_type}::text, ${b.lag_days ?? 0}::integer, ${b.status ?? "active"}::text, ${b.reason}::text, NULL::int) AS j`,
@@ -254,24 +285,43 @@ export class PmoFeaturesService {
   }
 
   /** PUT /pmo-features/dependencies/:id */
-  async updateDependency(_auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
+  async updateDependency(auth: AuthContext, id: string, ifMatch: string | undefined, raw: unknown) {
     await this.admin();
     const version = parseIfMatch(ifMatch);
     const b = parse(dependencyPutSchema, raw);
+    await this.assertAcyclic(auth, {
+      id: parse(uuidSchema, id),
+      source_project_id: b.source_project_id, target_project_id: b.target_project_id,
+      link_type: b.link_type, lag_days: b.lag_days, status: b.status,
+    });
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_project_dependency_save(${parse(uuidSchema, id)}::uuid, ${b.source_project_id}::uuid, ${b.target_project_id}::uuid, ${b.link_type}::text, ${b.lag_days}::integer, ${b.status}::text, ${b.reason}::text, ${version}::int) AS j`,
     );
   }
 
-  /** POST /pmo-features/dependencies/:id/propagate */
-  async propagateDependency(_auth: AuthContext, id: string, raw: unknown) {
+  /**
+   * POST /pmo-features/dependencies/:id/propagate: the cross-project impact set is computed by
+   * the one graph engine (bounded, cycle-safe); the database door only persists it.
+   */
+  async propagateDependency(auth: AuthContext, id: string, raw: unknown) {
     await this.admin();
     const b = parse(z.object({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
-    return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-        SELECT pmo_dependency_propagate(${parse(uuidSchema, id)}::uuid, ${b.reason}::text) AS j`,
+    const dep = await this.one<{ source_project_id: string; target_project_id: string }>(
+      this.db.tx.$queryRaw<{ j: { source_project_id: string; target_project_id: string } }[]>`
+        SELECT pmo_project_dependency_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
+    const edges = await this.dependencyEdges(auth);
+    const downstream = crossProjectImpact(edges, dep.target_project_id)
+      .filter((x) => x.project_id !== dep.source_project_id)
+      .map((x) => ({ project_id: x.project_id, depth: x.depth + 1 }));
+    const impacts = [{ project_id: dep.target_project_id, depth: 1 }, ...downstream];
+    const recorded = await this.one<Record<string, unknown>>(
+      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
+        SELECT pmo_dependency_impacts_record(${parse(uuidSchema, id)}::uuid, ${JSON.stringify(impacts)}::jsonb, ${b.reason}::text) AS j`,
+    );
+    const graph = analyseDependencies(edges);
+    return { ...recorded, graph: { cycle: graph.cycle, order: graph.order, critical_path: graph.criticalPath, critical_length: graph.criticalLength } };
   }
 
   /** GET /pmo-features/dependencies/board?portfolio= */
@@ -289,10 +339,15 @@ export class PmoFeaturesService {
       this.db.tx.$queryRaw<{ j: { source_project_id: string } }[]>`
         SELECT pmo_project_dependency_json(${parse(uuidSchema, id)}::uuid, ${this.userId(auth)}::uuid) AS j`,
     );
-    return this.one<Record<string, unknown>>(
-      this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
-        SELECT pmo_dependency_closure_json(${this.userId(auth)}::uuid, ${dep.source_project_id}::uuid) AS j`,
-    );
+    const edges = await this.dependencyEdges(auth);
+    const reached = crossProjectImpact(edges, dep.source_project_id);
+    const graph = analyseDependencies(edges);
+    return {
+      project_id: dep.source_project_id,
+      reached,
+      total: reached.length,
+      graph: { cycle: graph.cycle, order: graph.order, critical_path: graph.criticalPath, critical_length: graph.criticalLength },
+    };
   }
 
   /** GET /pmo-features/change-boards?portfolio= */

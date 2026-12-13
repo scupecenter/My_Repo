@@ -127,22 +127,20 @@ BEGIN
     'board_basis', CASE WHEN to_regclass('public.projects') IS NULL THEN 'unresolved_until_j1' ELSE 'resolved' END);
 END $$;
 
--- The transitive closure of a project: every project reached through active dependencies, with depth and path.
-CREATE OR REPLACE FUNCTION public.pmo_dependency_closure_json(p_user uuid, p_project uuid) RETURNS jsonb
+-- The active dependency edges the caller may see (both ends viewable, decision Q-1). This is the
+-- permission-filtered input to the ONE graph engine (src/engines/graph.ts, #4028): cycle, order,
+-- critical chain and cross-project impact are computed there, not in SQL.
+CREATE OR REPLACE FUNCTION public.pmo_dependency_edges_json(p_user uuid) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE rows jsonb;
+DECLARE vis uuid[]; rows jsonb;
 BEGIN
-  IF NOT public.pmo_features_can_view_project(p_user, p_project) THEN PERFORM public.wf_err('not_found'); END IF;
-  WITH RECURSIVE walk (project_id, depth, path) AS (
-    SELECT p_project, 0, ARRAY[p_project]
-    UNION ALL
-    SELECT d.target_project_id, w.depth + 1, w.path || d.target_project_id
-      FROM walk w JOIN public.pmo_project_dependencies d ON d.source_project_id = w.project_id
-      WHERE d.status = 'active' AND NOT (d.target_project_id = ANY (w.path)) AND w.depth < 50
-  )
-  SELECT coalesce(jsonb_agg(jsonb_build_object('project_id', project_id, 'depth', depth, 'path', path) ORDER BY depth, project_id), '[]'::jsonb)
-    INTO rows FROM walk WHERE depth > 0;
-  RETURN jsonb_build_object('project_id', p_project, 'reached', rows, 'total', jsonb_array_length(rows));
+  vis := public.pmo_features_visible_project_ids(p_user);
+  SELECT coalesce(jsonb_agg(jsonb_build_object(
+      'id', d.id, 'source_project_id', d.source_project_id, 'target_project_id', d.target_project_id,
+      'link_type', d.link_type, 'lag_days', d.lag_days, 'status', d.status) ORDER BY d.created_at), '[]'::jsonb)
+    INTO rows FROM public.pmo_project_dependencies d
+    WHERE d.status = 'active' AND d.source_project_id = ANY (vis) AND d.target_project_id = ANY (vis);
+  RETURN jsonb_build_object('edges', rows, 'total', jsonb_array_length(rows));
 END $$;
 
 -- The writer (admin.settings edit, a reason, If-Match). A link from a project to itself is refused; the same
@@ -192,11 +190,10 @@ BEGIN
   RETURN after;
 END $$;
 
--- Impact propagation: walk the chain from the dependency target (recursive, cycles cut, depth at most 50)
--- and record one impact row per reached project. The kind follows the link: a finish-start or
--- start-start link delays the target, a finish-finish link delays it too, and every hop also carries a
--- scope note. Needs the dependencies board on (dependencies.board_enabled, default OFF).
-CREATE OR REPLACE FUNCTION public.pmo_dependency_propagate(p_dependency uuid, p_reason text) RETURNS jsonb
+-- Impact recording: the impact set itself is computed by the ONE graph engine in the API layer
+-- (graphImpact over pmo_dependency_edges_json); this door only persists it (admin, reason, board
+-- switch, audit) so the propagation log stays a definer write. No graph walk lives in SQL.
+CREATE OR REPLACE FUNCTION public.pmo_dependency_impacts_record(p_dependency uuid, p_impacts jsonb, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE d public.pmo_project_dependencies%ROWTYPE; rows jsonb; n int;
 BEGIN
@@ -207,29 +204,26 @@ BEGIN
   END IF;
   SELECT * INTO d FROM public.pmo_project_dependencies WHERE id = p_dependency;
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
+  IF p_impacts IS NULL OR jsonb_typeof(p_impacts) <> 'array' OR jsonb_array_length(p_impacts) > 500 THEN
+    PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(public.reg_err_item('/impacts', 'invalid', 'An impact array of at most 500 projects.'))));
+  END IF;
   DELETE FROM public.pmo_dependency_impacts WHERE dependency_id = p_dependency;
-  WITH RECURSIVE walk (project_id, depth, path) AS (
-    SELECT d.target_project_id, 1, ARRAY[d.source_project_id, d.target_project_id]
-    UNION ALL
-    SELECT dep.target_project_id, w.depth + 1, w.path || dep.target_project_id
-      FROM walk w JOIN public.pmo_project_dependencies dep ON dep.source_project_id = w.project_id
-      WHERE dep.status = 'active' AND NOT (dep.target_project_id = ANY (w.path)) AND w.depth < 50
-  )
   INSERT INTO public.pmo_dependency_impacts (dependency_id, impacted_project_id, impact_kind, depth, note, computed_by)
-  SELECT p_dependency, w.project_id,
+  SELECT p_dependency, (x ->> 'project_id')::uuid,
     CASE WHEN d.link_type IN ('FS', 'SS', 'FF') THEN 'delay' ELSE 'scope' END,
-    w.depth,
-    CASE WHEN w.depth = 1 THEN 'Direct impact of the ' || d.link_type || ' link (lag ' || d.lag_days || ' working days).'
-      ELSE 'Transitive impact through the dependency chain (depth ' || w.depth || ').' END,
+    greatest(coalesce((x ->> 'depth')::int, 1), 1),
+    CASE WHEN coalesce((x ->> 'depth')::int, 1) <= 1 THEN 'Direct impact of the ' || d.link_type || ' link (lag ' || d.lag_days || ' working days).'
+      ELSE 'Transitive impact through the dependency chain (depth ' || (x ->> 'depth') || ').' END,
     public.app_actor()
-  FROM walk w;
+  FROM jsonb_array_elements(p_impacts) x
+  WHERE (x ->> 'project_id') ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
   GET DIAGNOSTICS n = ROW_COUNT;
   SELECT coalesce(jsonb_agg(jsonb_build_object(
       'impacted_project_id', i.impacted_project_id, 'impact_kind', i.impact_kind, 'depth', i.depth,
       'note', i.note, 'computed_at', i.computed_at) ORDER BY i.depth, i.computed_at), '[]'::jsonb)
     INTO rows FROM public.pmo_dependency_impacts i WHERE i.dependency_id = p_dependency;
   PERFORM public.log_audit_write('pmo_dependency_propagate', 'project_dependency', p_dependency::text, NULL,
-    jsonb_build_object('dependency_id', p_dependency, 'impacted', n), btrim(p_reason));
+    jsonb_build_object('dependency_id', p_dependency, 'impacted', n, 'engine', 'graph'), btrim(p_reason));
   RETURN jsonb_build_object('dependency_id', p_dependency, 'impacted', n, 'impacts', rows);
 END $$;
 
@@ -275,18 +269,18 @@ DO $$
 DECLARE f text;
 BEGIN
   FOREACH f IN ARRAY ARRAY['pmo_project_dependency_json(uuid,uuid)', 'pmo_project_dependencies_json(uuid,uuid)',
-                           'pmo_dependency_board_json(uuid,uuid)', 'pmo_dependency_closure_json(uuid,uuid)',
+                           'pmo_dependency_board_json(uuid,uuid)', 'pmo_dependency_edges_json(uuid)',
                            'pmo_project_dependency_save(uuid,uuid,uuid,text,integer,text,text,integer)',
-                           'pmo_dependency_propagate(uuid,text)'] LOOP
+                           'pmo_dependency_impacts_record(uuid,jsonb,text)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
     EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
   END LOOP;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     FOREACH f IN ARRAY ARRAY['pmo_project_dependency_json(uuid,uuid)', 'pmo_project_dependencies_json(uuid,uuid)',
-                             'pmo_dependency_board_json(uuid,uuid)', 'pmo_dependency_closure_json(uuid,uuid)',
+                             'pmo_dependency_board_json(uuid,uuid)', 'pmo_dependency_edges_json(uuid)',
                              'pmo_project_dependency_save(uuid,uuid,uuid,text,integer,text,text,integer)',
-                             'pmo_dependency_propagate(uuid,text)'] LOOP
+                             'pmo_dependency_impacts_record(uuid,jsonb,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
   END IF;

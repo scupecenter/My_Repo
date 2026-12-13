@@ -146,6 +146,14 @@ describe("pmo features (contract 0.15.9690)", () => {
     const closure = await admin.api.call("get", `/pmo-features/dependencies/${depId}/closure`);
     expect(closure.status).toBe(200);
     expect(closure.body.total).toBe(2);
+    expect(closure.body.graph.cycle).toBe(null);
+    expect(closure.body.graph.critical_path).toEqual([projectA, projectB, projectC]);
+    // P0-4: a link closing a cycle is refused by the one graph engine, path named.
+    const cyclic = await admin.api.call("post", "/pmo-features/dependencies", {
+      reason: REASON, source_project_id: projectC, target_project_id: projectA, link_type: "FS", lag_days: 0,
+    });
+    expect(cyclic.status).toBe(422);
+    expect(JSON.stringify(cyclic.body)).toContain("cycle");
 
     // H-07 change control: board, change, decision, enforcement (blocked until J-1), change log
     const ccb = await admin.api.call("post", "/pmo-features/change-boards", {
