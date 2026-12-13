@@ -198,6 +198,7 @@ export class PmoFoundationService {
 
   /** GET /pmo/metrics/definitions */
   async metricDefinitions(auth: AuthContext) {
+    await this.access.requireModuleView(auth, "dashboard");
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_metric_definitions_json() AS j`,
@@ -206,6 +207,7 @@ export class PmoFoundationService {
 
   /** GET /pmo/metrics/:key/value?scope=&ref_date= */
   async metricValue(auth: AuthContext, key: string, scope: unknown, refDate: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
     const scopeKey = parse(scopeKeySchema, scope ?? "all");
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -215,6 +217,7 @@ export class PmoFoundationService {
 
   /** POST /pmo/metrics/compute */
   async metricsCompute(auth: AuthContext, raw: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
     const b = parse(metricsComputeSchema, raw);
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -224,6 +227,7 @@ export class PmoFoundationService {
 
   /** GET /pmo/reconciliation?scope=&ref_date= */
   async reconciliation(auth: AuthContext, scope: unknown, refDate: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
     const scopeKey = parse(scopeKeySchema, scope ?? "all");
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
@@ -233,6 +237,7 @@ export class PmoFoundationService {
 
   /** GET /pmo/benefit-goal-links?benefit_id= */
   async benefitGoalLinks(auth: AuthContext, benefitId: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_benefit_goal_links_json(${parse(uuidSchema, benefitId)}::uuid) AS j`,
@@ -241,6 +246,7 @@ export class PmoFoundationService {
 
   /** GET /pmo/benefit-reviews?benefit_id= */
   async benefitReviews(auth: AuthContext, benefitId: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_benefit_reviews_json(${parse(uuidSchema, benefitId)}::uuid) AS j`,
@@ -249,6 +255,7 @@ export class PmoFoundationService {
 
   /** GET /pmo/contractor-check?record_id= */
   async contractorCheck(auth: AuthContext, recordId: unknown) {
+    await this.access.requireModuleView(auth, "dashboard");
     return this.one<Record<string, unknown>>(
       this.db.tx.$queryRaw<{ j: Record<string, unknown> }[]>`
         SELECT pmo_contractor_check(${parse(uuidSchema, recordId)}::uuid) AS j`,

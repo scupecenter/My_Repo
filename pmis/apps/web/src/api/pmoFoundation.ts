@@ -34,13 +34,6 @@ export const usePmoPortfolios = () =>
     queryFn: () => api.get<PmoPortfolioList>("/pmo/portfolios"),
   });
 
-export const usePmoPortfolio = (id: string) =>
-  useQuery({
-    queryKey: ["pmoPortfolio", id],
-    queryFn: () => api.get<PmoPortfolio>(`/pmo/portfolios/${id}`),
-    enabled: !!id,
-  });
-
 export const usePmoRollup = (id: string, refDate?: string) =>
   useQuery({
     queryKey: ["pmoRollup", id, refDate ?? ""],
@@ -76,19 +69,6 @@ export const usePmoRegionSites = (regionId: number) =>
     queryFn: () => api.get<PmoRegionSites>(`/pmo/regions/${regionId}/sites`),
   });
 
-export const usePmoStrategies = () =>
-  useQuery({
-    queryKey: ["pmoStrategies"],
-    queryFn: () => api.get<PmoStrategyList>("/pmo/strategies"),
-  });
-
-export const usePmoStrategicFit = (projectId: string) =>
-  useQuery({
-    queryKey: ["pmoStrategicFit", projectId],
-    queryFn: () => api.get<PmoStrategicFit>(`/pmo/projects/${projectId}/strategic-fit`),
-    enabled: !!projectId,
-  });
-
 export const usePmoMetricDefinitions = () =>
   useQuery({
     queryKey: ["pmoMetricDefinitions"],
@@ -122,7 +102,7 @@ export const usePmoSettings = () =>
     queryFn: () => api.get<PmoSettings>("/settings/pmo"),
   });
 
-export type PmoSettingsBody = {
+type PmoSettingsBody = {
   reason: string;
   export?: { default_format?: "xlsx" | "csv"; notify_on_done?: boolean; include_audit?: boolean };
   allocation?: { default_weekly_hours?: number; allow_overload?: boolean };
@@ -155,45 +135,3 @@ export function useComputePmoMetrics() {
   });
 }
 
-export function useCreatePmoPortfolio() {
-  const qc = useQueryClient();
-  return useMutation<PmoPortfolio, ApiError, { reason: string; code: string; name_en: string; name_ar?: string | null; is_default?: boolean }>({
-    mutationFn: (body) => api.post("/pmo/portfolios", { body }),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["pmoPortfolios"] });
-    },
-  });
-}
-
-export function useSavePmoPortfolio() {
-  const qc = useQueryClient();
-  return useMutation<PmoPortfolio, ApiError, { id: string; version: number; body: { reason: string; code: string; name_en: string; name_ar?: string | null; is_default?: boolean } }>({
-    mutationFn: ({ id, version, body }) => api.put(`/pmo/portfolios/${id}`, { version, body }),
-    onSettled: (_d, _e, { id }) => {
-      void qc.invalidateQueries({ queryKey: ["pmoPortfolios"] });
-      void qc.invalidateQueries({ queryKey: ["pmoPortfolio", id] });
-    },
-  });
-}
-
-export function useCreatePmoProject() {
-  const qc = useQueryClient();
-  return useMutation<PmoProject, ApiError, { reason: string; code: string; name_en: string; name_ar?: string | null; status?: string; portfolio_id?: string | null }>({
-    mutationFn: (body) => api.post("/pmo/projects", { body }),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["pmoProjects"] });
-      void qc.invalidateQueries({ queryKey: ["pmoPortfolios"] });
-    },
-  });
-}
-
-export function useTerminatePmoProject() {
-  const qc = useQueryClient();
-  return useMutation<PmoTermination, ApiError, { id: string; reason: string }>({
-    mutationFn: ({ id, reason }) => api.post(`/pmo/projects/${id}/terminate`, { body: { reason } }),
-    onSettled: () => {
-      void qc.invalidateQueries({ queryKey: ["pmoProjects"] });
-      void qc.invalidateQueries({ queryKey: ["pmoPortfolios"] });
-    },
-  });
-}
