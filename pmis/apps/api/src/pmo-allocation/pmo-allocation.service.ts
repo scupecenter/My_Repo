@@ -240,7 +240,7 @@ export class PmoAllocationService {
     await this.limit(auth);
     const b = parse(previewSchema, body ?? {});
     const settings = await this.getSettings();
-    const proposals = b.candidates.map(({ go_live_date: _goLive, ...p }) => p);
+    const proposals = b.candidates.map((c) => { const { go_live_date, ...p } = c; void go_live_date; return p; });
     const sim = (await this.call(
       Prisma.sql`SELECT pmo_alloc_simulate(${JSON.stringify(proposals)}::jsonb, ${b.region_id ?? null}::integer) AS j`,
     )) as { as_of: string; totals: unknown; rows: { person_id: string | null; person_name: string | null; week: string; capacity_hours: number; load_pct: number; status: string }[] };
