@@ -89,6 +89,6 @@ describe('channel chat integration (9620)', () => {
     expect(list.status).toBe(200);
     const inbound = (list.body.items as Record<string, unknown>[]).filter((m) => m.direction === 'inbound');
     expect(inbound.length).toBe(1);
-    expect(inbound[0].status).toBe('processed');
+    expect(inbound[0]?.status).toBe('processed');
   });
 });
