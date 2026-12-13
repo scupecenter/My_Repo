@@ -705,7 +705,7 @@ BEGIN
   wk := public.cal_today() - extract(dow FROM public.cal_today())::int;
   IF r.trigger ->> 'kind' = 'weekly_status_missing' THEN
     region := p_target::int;
-  ELSIF r.trigger ->> 'kind' IN ('pmo_event', 'engine_event', 'scheduled') THEN
+  ELSIF r.trigger ->> 'kind' IN ('pmo_event', 'engine_event', 'scheduled', 'settings_changed', 'record_event') THEN
     region := nullif(subj ->> 'region_id', '')::int;
     lbl := coalesce(subj ->> 'label', subj ->> 'project_id', subj ->> 'demand_id', p_target);
     mod := coalesce(subj ->> 'module_key', 'sites');
@@ -733,10 +733,10 @@ BEGIN
         t_ar := replace(replace(replace(replace(replace(replace(replace(replace(a ->> 'title_ar', rep, coalesce(lbl, '')), rgp, coalesce((SELECT coalesce(name_ar, name_en) FROM public.regions WHERE id = region), '')), stp, coalesce(rec.state, '')), dap, coalesce(r.trigger ->> 'days', r.trigger ->> 'days_before', '')), dup, coalesce(rec.data ->> (r.trigger ->> 'date_field'), '')), fip, coalesce(r.trigger ->> 'date_field', '')), rnp, coalesce(reg, '')), wkp, wk::text);
         b_en := replace(replace(replace(replace(replace(replace(replace(replace(a ->> 'body_en', rep, coalesce(lbl, '')), rgp, coalesce((SELECT name_en FROM public.regions WHERE id = region), '')), stp, coalesce(rec.state, '')), dap, coalesce(r.trigger ->> 'days', r.trigger ->> 'days_before', '')), dup, coalesce(rec.data ->> (r.trigger ->> 'date_field'), '')), fip, coalesce(r.trigger ->> 'date_field', '')), rnp, coalesce(reg, '')), wkp, wk::text);
         b_ar := replace(replace(replace(replace(replace(replace(replace(replace(a ->> 'body_ar', rep, coalesce(lbl, '')), rgp, coalesce((SELECT coalesce(name_ar, name_en) FROM public.regions WHERE id = region), '')), stp, coalesce(rec.state, '')), dap, coalesce(r.trigger ->> 'days', r.trigger ->> 'days_before', '')), dup, coalesce(rec.data ->> (r.trigger ->> 'date_field'), '')), fip, coalesce(r.trigger ->> 'date_field', '')), rnp, coalesce(reg, '')), wkp, wk::text);
-        t_en := replace(replace(replace(replace(replace(t_en, '{{event}}', coalesce(r.trigger ->> 'event', '')), '{{source}}', coalesce(r.trigger ->> 'source', 'pmo')), '{{decision}}', coalesce(subj ->> 'decision', '')), '{{gate}}', coalesce(subj ->> 'gate_key', '')), '{{project}}', coalesce(subj ->> 'project_id', ''));
-        t_ar := replace(replace(replace(replace(replace(t_ar, '{{event}}', coalesce(r.trigger ->> 'event', '')), '{{source}}', coalesce(r.trigger ->> 'source', 'pmo')), '{{decision}}', coalesce(subj ->> 'decision', '')), '{{gate}}', coalesce(subj ->> 'gate_key', '')), '{{project}}', coalesce(subj ->> 'project_id', ''));
-        b_en := replace(replace(replace(replace(replace(b_en, '{{event}}', coalesce(r.trigger ->> 'event', '')), '{{source}}', coalesce(r.trigger ->> 'source', 'pmo')), '{{decision}}', coalesce(subj ->> 'decision', '')), '{{gate}}', coalesce(subj ->> 'gate_key', '')), '{{project}}', coalesce(subj ->> 'project_id', ''));
-        b_ar := replace(replace(replace(replace(replace(b_ar, '{{event}}', coalesce(r.trigger ->> 'event', '')), '{{source}}', coalesce(r.trigger ->> 'source', 'pmo')), '{{decision}}', coalesce(subj ->> 'decision', '')), '{{gate}}', coalesce(subj ->> 'gate_key', '')), '{{project}}', coalesce(subj ->> 'project_id', ''));
+        t_en := replace(replace(replace(replace(replace(replace(t_en, '{{setting_key}}', coalesce(subj ->> 'setting_key', '')), '{{event}}', coalesce(r.trigger ->> 'event', '')), '{{source}}', coalesce(r.trigger ->> 'source', 'pmo')), '{{decision}}', coalesce(subj ->> 'decision', '')), '{{gate}}', coalesce(subj ->> 'gate_key', '')), '{{project}}', coalesce(subj ->> 'project_id', ''));
+        t_ar := replace(replace(replace(replace(replace(replace(t_ar, '{{setting_key}}', coalesce(subj ->> 'setting_key', '')), '{{event}}', coalesce(r.trigger ->> 'event', '')), '{{source}}', coalesce(r.trigger ->> 'source', 'pmo')), '{{decision}}', coalesce(subj ->> 'decision', '')), '{{gate}}', coalesce(subj ->> 'gate_key', '')), '{{project}}', coalesce(subj ->> 'project_id', ''));
+        b_en := replace(replace(replace(replace(replace(replace(b_en, '{{setting_key}}', coalesce(subj ->> 'setting_key', '')), '{{event}}', coalesce(r.trigger ->> 'event', '')), '{{source}}', coalesce(r.trigger ->> 'source', 'pmo')), '{{decision}}', coalesce(subj ->> 'decision', '')), '{{gate}}', coalesce(subj ->> 'gate_key', '')), '{{project}}', coalesce(subj ->> 'project_id', ''));
+        b_ar := replace(replace(replace(replace(replace(replace(b_ar, '{{setting_key}}', coalesce(subj ->> 'setting_key', '')), '{{event}}', coalesce(r.trigger ->> 'event', '')), '{{source}}', coalesce(r.trigger ->> 'source', 'pmo')), '{{decision}}', coalesce(subj ->> 'decision', '')), '{{gate}}', coalesce(subj ->> 'gate_key', '')), '{{project}}', coalesce(subj ->> 'project_id', ''));
         IF a ->> 'type' = 'email' THEN
           IF public.automation_orchestration_enabled('email') THEN
             FOR u IN SELECT * FROM public.automation_flow_recipients(a -> 'audience', region, rec.ball_in_court_user_id, subj) LOOP
@@ -755,7 +755,7 @@ BEGIN
             n := public.automation_flow_notify(p_rule, p_period, p_target, region,
                   jsonb_build_object('en', t_en, 'ar', t_ar), jsonb_build_object('en', b_en, 'ar', b_ar),
                   coalesce(a ->> 'link', CASE WHEN r.trigger ->> 'kind' = 'weekly_status_missing' THEN '/status-updates'
-                    WHEN rec.register_key IS NOT NULL THEN '/registers/' || rec.register_key ELSE '/admin/settings/alerts/automations' END),
+                    WHEN rec.register_key IS NOT NULL THEN '/registers/' || rec.register_key ELSE '/admin/settings/alerts/automation-flows' END),
                   coalesce(mod, 'sites'), a -> 'audience', rec.ball_in_court_user_id, subj);
             total := total + n;
             IF a ->> 'type' = 'escalate' AND n > 0 THEN
@@ -862,7 +862,7 @@ CREATE OR REPLACE FUNCTION automation_emit_dispatch(p_source text, p_event text,
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE
   f public.automation_flows; subj jsonb := coalesce(p_subject, '{}'::jsonb);
-  target text; period_key text; flows_n int := 0; fired_n int := 0; actions_n int := 0; n int;
+  v_target text; v_period_key text; flows_n int := 0; fired_n int := 0; actions_n int := 0; n int;
   errs jsonb := '[]'::jsonb;
 BEGIN
   IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
@@ -877,10 +877,10 @@ BEGIN
     RETURN jsonb_build_object('status', 'off', 'source', p_source, 'event', p_event, 'flows', 0, 'fired', 0, 'actions', 0);
   END IF;
   PERFORM set_config('app.automation_emit', '1', true);
-  target := coalesce(nullif(subj ->> 'record_id', ''), nullif(subj ->> 'decision_id', ''), nullif(subj ->> 'demand_id', ''),
+  v_target := coalesce(nullif(subj ->> 'record_id', ''), nullif(subj ->> 'decision_id', ''), nullif(subj ->> 'demand_id', ''),
                      nullif(subj ->> 'project_id', ''), nullif(subj ->> 'subject_id', ''), nullif(subj ->> 'target', ''), p_dedupe);
   -- Canonical, layer-free occurrence identity (P4): occurrence_key wins; source/event never split it.
-  period_key := 'event:' || coalesce(nullif(btrim(subj ->> 'occurrence_key'), ''), btrim(p_dedupe));
+  v_period_key := 'event:' || coalesce(nullif(btrim(subj ->> 'occurrence_key'), ''), btrim(p_dedupe));
   FOR f IN SELECT * FROM public.automation_flows x WHERE x.enabled AND (
       (x.trigger ->> 'kind' = 'pmo_event' AND p_source = 'pmo' AND x.trigger ->> 'event' = p_event
         AND (NOT (x.trigger ? 'project_id') OR x.trigger ->> 'project_id' = subj ->> 'project_id')
@@ -896,19 +896,19 @@ BEGIN
     ) ORDER BY x.code LOOP
     flows_n := flows_n + 1;
     BEGIN
-      n := public.automation_flow_fire(f.id, period_key, target, subj || jsonb_build_object('source', p_source, 'event', p_event));
+      n := public.automation_flow_fire(f.id, v_period_key, v_target, subj || jsonb_build_object('source', p_source, 'event', p_event));
       IF n > 0 THEN fired_n := fired_n + 1; actions_n := actions_n + n; END IF;
     EXCEPTION WHEN OTHERS THEN
-      DELETE FROM public.automation_flow_fires WHERE rule_id = f.id AND automation_flow_fires.period_key = period_key AND automation_flow_fires.target = target;
+      DELETE FROM public.automation_flow_fires WHERE rule_id = f.id AND automation_flow_fires.period_key = v_period_key AND automation_flow_fires.target = v_target;
       errs := errs || jsonb_build_object('flow', f.code, 'error', left(SQLERRM, 500));
     END;
   END LOOP;
   IF flows_n > 0 THEN
     PERFORM public.log_audit_write('automation_event_emit', 'automation_flow', NULL, NULL,
-      jsonb_build_object('source', p_source, 'event', p_event, 'target', target, 'flows', flows_n, 'fired', fired_n, 'actions', actions_n, 'errors', errs),
+      jsonb_build_object('source', p_source, 'event', p_event, 'target', v_target, 'flows', flows_n, 'fired', fired_n, 'actions', actions_n, 'errors', errs),
       'orchestration event intake');
   END IF;
-  RETURN jsonb_build_object('status', 'ok', 'source', p_source, 'event', p_event, 'target', target,
+  RETURN jsonb_build_object('status', 'ok', 'source', p_source, 'event', p_event, 'target', v_target,
                             'flows', flows_n, 'fired', fired_n, 'actions', actions_n, 'errors', errs);
 END $$;
 

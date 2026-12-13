@@ -165,7 +165,7 @@ BEGIN
   SELECT coalesce(sum(public.notify_emit(u.ids,'alert_rule',
     CASE WHEN u.locale='ar' THEN 'أتمتة الحوكمة: '||p_kind ELSE 'Governance automation: '||p_kind END,
     CASE WHEN u.locale='ar' THEN 'نُفذ '||p_count||' وفشل '||p_failed||'.' ELSE p_count||' done, '||p_failed||' failed.' END,
-    '/admin/settings/alerts/automations',NULL,NULL,'admin.settings','none',NULL)),0)::int INTO n
+    '/admin/settings/alerts/automation-flows',NULL,NULL,'admin.settings','none',NULL)),0)::int INTO n
   FROM (SELECT array_agg(r.user_id) ids,r.locale FROM public.automation_flow_recipients('{"type":"system_admin"}'::jsonb,NULL,NULL) r GROUP BY r.locale) u;
   RETURN n;
 END $$;
@@ -429,7 +429,7 @@ BEGIN
               jsonb_build_object('valid_to',r.valid_to),jsonb_build_object('valid_to',r.valid_to+make_interval(days=>(s->>'extend_days')::int)),
               'governance automation setting enabled by System Admin');
             PERFORM public.notify_emit(ARRAY[r.user_id],'alert_rule','Permission renewed','Your role assignment was renewed by governance automation.',
-              '/admin/settings/alerts/automations',NULL,NULL,'admin.settings','none',NULL);
+              '/admin/settings/alerts/automation-flows',NULL,NULL,'admin.settings','none',NULL);
             PERFORM public.governance_automation_finish('permission','assignment:'||r.id::text,period,'done','{}'::jsonb);
             done := done+1;
           END IF;
