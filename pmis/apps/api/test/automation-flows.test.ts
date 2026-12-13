@@ -60,7 +60,7 @@ describe('automation-flows routes (4297)', () => {
     const res = await admin.api.call('get', PATH);
     expect(res.status).toBe(200);
     expect(Array.isArray(res.body.rules)).toBe(true);
-    expect(res.body.catalogue.triggers.map((t: { kind: string }) => t.kind)).toEqual(['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled']);
+    expect(res.body.catalogue.triggers.map((t: { kind: string }) => t.kind)).toEqual(['state_changed', 'date_reached', 'record_idle', 'weekly_status_missing', 'pmo_event', 'engine_event', 'record_event', 'scheduled', 'settings_changed']);
     expect(res.body.catalogue.states).toEqual(['submitted', 'in_review', 'approved', 'returned']);
     expect(res.body.catalogue.audiences).toContain('ball_holder');
     expect(res.body.catalogue.registers.some((r: { register_key: string }) => r.register_key === 'issues')).toBe(true);
@@ -264,6 +264,62 @@ describe('automation-flows routes (4297)', () => {
       outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, reason: 'Restore orchestration OFF',
     });
     expect(restore.status).toBe(200);
+  });
+
+  it('settings_changed (P0-6): unified trigger, auditable, deduped, off by default', async () => {
+    const made = await admin.api.call('post', PATH, {
+      code: `${PREFIX}-settings`, name_en: 'PMO type changed', name_ar: 'تغيّر نوع مكتب إدارة المشاريع',
+      trigger: { kind: 'settings_changed', setting_key: 'pmo.type' }, conditions: null,
+      actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'Setting {{setting_key}} changed', title_ar: 'تغيّر إعداد', body_en: 'Changed fields are in the audit log.', body_ar: 'الحقول المتغيرة في سجل التدقيق.' }],
+      enabled: true, reason: 'settings_changed rule',
+    });
+    expect(made.status, JSON.stringify(made.body)).toBe(201);
+    const bad = await admin.api.call('post', PATH, {
+      code: `${PREFIX}-settings-bad`, name_en: 'Bad', name_ar: 'سيئ',
+      trigger: { kind: 'settings_changed', setting_key: 'pmo.type', key_prefix: 'pmo.' }, conditions: null,
+      actions: [{ type: 'notify', audience: { type: 'system_admin' }, title_en: 'x', title_ar: 'x', body_en: 'x', body_ar: 'x' }],
+      enabled: false, reason: 'both key and prefix',
+    });
+    expect(bad.status).toBe(422);
+    const emit = async (occurrence: string) => {
+      await db.query('BEGIN');
+      try {
+        await beginAs(db, admin.user.id, {});
+        const r = await db.query(
+          'SELECT automation_settings_changed_emit($1, $2::jsonb, $3::jsonb, $4, $5) AS j',
+          ['pmo.type', '{"type":"controlling"}', '{"type":"directive"}', occurrence, 'P0-6 test emit']);
+        await db.query('COMMIT');
+        return r.rows[0].j;
+      } catch (e) { await db.query('ROLLBACK'); throw e; }
+    };
+    // Intake OFF by default: no-op, nothing fired.
+    expect((await emit(`${PREFIX}-settings-1`)).status).toBe('off');
+    const put = await admin.api.call('put', `${PATH}/orchestration-settings`, {
+      enabled: true, assign: false, transition: false, create: false, fill: false, comment: false,
+      escalate: false, email: false, webhook: false, event_intake: true, outbox: true,
+      outbox_max_attempts: 3, outbox_retry_minutes: 5, outbox_batch: 50, reason: 'Enable intake for settings_changed',
+    });
+    expect(put.status, JSON.stringify(put.body)).toBe(200);
+    try {
+      const first = await emit(`${PREFIX}-settings-1`);
+      expect(first).toMatchObject({ setting_key: 'pmo.type', changed_fields: ['type'] });
+      expect(first.status).toBe('queued');
+      // Same occurrence again: deduped, fires nothing.
+      expect((await emit(`${PREFIX}-settings-1`)).status).toBe('duplicate');
+      // Auditable: the emit wrote an audit row naming the key, without values.
+      const audit = await q<{ action: string; after: unknown }>(db,
+        `SELECT action, after FROM audit_log WHERE action='automation_settings_changed' ORDER BY id DESC LIMIT 1`);
+      expect(audit[0]?.action).toBe('automation_settings_changed');
+      expect(JSON.stringify(audit[0]?.after)).toContain('pmo.type');
+      expect(JSON.stringify(audit[0]?.after)).not.toContain('directive');
+    } finally {
+      const restore = await admin.api.call('put', `${PATH}/orchestration-settings`, {
+        enabled: false, assign: false, transition: false, create: false, fill: false, comment: false,
+        escalate: false, email: false, webhook: false, event_intake: false, outbox: false,
+        outbox_max_attempts: 5, outbox_retry_minutes: 15, outbox_batch: 100, reason: 'Restore orchestration OFF',
+      });
+      expect(restore.status).toBe(200);
+    }
   });
 
   it('governance: five automations OFF by default, complete settings save, preview and off run', async () => {

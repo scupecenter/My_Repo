@@ -14513,6 +14513,9 @@
     "kind_engine_event": "Engine event",
     "kind_record_event": "Record event",
     "kind_scheduled": "Scheduled",
+    "kind_settings_changed": "Setting changed",
+    "setting_key": "Setting key (exact)",
+    "key_prefix": "Setting key prefix"
     "event": "Event",
     "source": "Source engine",
     "every_hours": "Every (hours)",

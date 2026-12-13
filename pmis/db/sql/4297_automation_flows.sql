@@ -317,6 +317,18 @@ BEGIN
     IF (p_trigger ->> 'event') <> 'field_changed' AND (p_trigger ? 'field') THEN
       errs := errs || jsonb_build_object('path', '/trigger/field', 'code', 'unknown_key', 'message', 'field is only for field_changed.');
     END IF;
+  ELSIF k = 'settings_changed' THEN
+    keys := ARRAY(SELECT jsonb_object_keys(p_trigger));
+    IF NOT (keys <@ ARRAY['kind', 'setting_key', 'key_prefix']) THEN errs := errs || jsonb_build_object('path', '/trigger', 'code', 'unknown_key', 'message', 'settings_changed takes kind, setting_key and key_prefix.'); END IF;
+    IF (p_trigger ? 'setting_key') AND (p_trigger ? 'key_prefix') THEN
+      errs := errs || jsonb_build_object('path', '/trigger', 'code', 'invalid', 'message', 'setting_key or key_prefix, not both.');
+    END IF;
+    IF (p_trigger ? 'setting_key') AND coalesce(p_trigger ->> 'setting_key', '') !~ '^[a-z][a-z0-9_.-]{1,120}$' THEN
+      errs := errs || jsonb_build_object('path', '/trigger/setting_key', 'code', 'invalid', 'message', 'A setting key.');
+    END IF;
+    IF (p_trigger ? 'key_prefix') AND coalesce(p_trigger ->> 'key_prefix', '') !~ '^[a-z][a-z0-9_.-]{1,120}$' THEN
+      errs := errs || jsonb_build_object('path', '/trigger/key_prefix', 'code', 'invalid', 'message', 'A setting key prefix.');
+    END IF;
   ELSIF k = 'scheduled' THEN
     keys := ARRAY(SELECT jsonb_object_keys(p_trigger));
     IF NOT (keys <@ ARRAY['kind', 'every_hours']) THEN errs := errs || jsonb_build_object('path', '/trigger', 'code', 'unknown_key', 'message', 'scheduled takes kind and every_hours.'); END IF;
@@ -366,12 +378,12 @@ BEGIN
         END IF;
       ELSIF au ->> 'type' = 'ball_holder' THEN
         IF NOT (ARRAY(SELECT jsonb_object_keys(au)) <@ ARRAY['type']) THEN errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience', 'code', 'unknown_key', 'message', 'ball_holder takes no other key.'); END IF;
-        IF p_trigger ->> 'kind' IN ('weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled') THEN
+        IF p_trigger ->> 'kind' IN ('weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed') THEN
           errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience/type', 'code', 'invalid', 'message', 'This trigger has no record, so no ball holder.');
         END IF;
       ELSIF au ->> 'type' = 'explicit' THEN
         IF NOT (ARRAY(SELECT jsonb_object_keys(au)) <@ ARRAY['type']) THEN errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience', 'code', 'unknown_key', 'message', 'explicit takes no other key.'); END IF;
-        IF p_trigger ->> 'kind' NOT IN ('pmo_event', 'engine_event', 'record_event') THEN
+        IF p_trigger ->> 'kind' NOT IN ('pmo_event', 'engine_event', 'record_event', 'settings_changed') THEN
           errs := errs || jsonb_build_object('path', '/actions/' || i || '/audience/type', 'code', 'invalid', 'message', 'An explicit audience needs an event trigger (the subject carries recipient_ids).');
         END IF;
       ELSE
@@ -387,7 +399,7 @@ BEGIN
     ELSIF t = 'link_proposal' THEN
       keys := ARRAY(SELECT jsonb_object_keys(a));
       IF NOT (keys <@ ARRAY['type', 'link_trigger_id']) THEN errs := errs || jsonb_build_object('path', '/actions/' || i, 'code', 'unknown_key', 'message', 'link_proposal takes type and link_trigger_id.'); END IF;
-      IF p_trigger ->> 'kind' IN ('weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled') THEN
+      IF p_trigger ->> 'kind' IN ('weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed') THEN
         errs := errs || jsonb_build_object('path', '/actions/' || i || '/type', 'code', 'invalid', 'message', 'This trigger has no record to propose from.');
       ELSIF coalesce(a ->> 'link_trigger_id', '') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$'
          OR NOT EXISTS (SELECT 1 FROM public.link_triggers x WHERE x.id::text = a ->> 'link_trigger_id') THEN
@@ -505,7 +517,7 @@ BEGIN
   IF (p_rule ? 'conditions') AND jsonb_typeof(p_rule -> 'conditions') NOT IN ('object', 'null') THEN
     errs := errs || jsonb_build_object('path', '/conditions', 'code', 'invalid', 'message', 'conditions is a filter tree object.');
   END IF;
-  IF (trig ->> 'kind') IN ('weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled') AND (p_rule ? 'conditions') AND jsonb_typeof(p_rule -> 'conditions') = 'object' THEN
+  IF (trig ->> 'kind') IN ('weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed') AND (p_rule ? 'conditions') AND jsonb_typeof(p_rule -> 'conditions') = 'object' THEN
     errs := errs || jsonb_build_object('path', '/conditions', 'code', 'invalid', 'message', 'This trigger has no record to filter.');
   END IF;
   errs := errs || public.automation_flow_action_errs(coalesce(p_rule -> 'actions', '[]'::jsonb), trig);
@@ -874,6 +886,9 @@ BEGIN
         AND (NOT (x.trigger ? 'project_id') OR x.trigger ->> 'project_id' = subj ->> 'project_id')
         AND (NOT (x.trigger ? 'portfolio_id') OR x.trigger ->> 'portfolio_id' = subj ->> 'portfolio_id'))
       OR (x.trigger ->> 'kind' = 'engine_event' AND x.trigger ->> 'source' = p_source AND x.trigger ->> 'event' = p_event)
+      OR (x.trigger ->> 'kind' = 'settings_changed' AND p_source = 'settings' AND p_event = 'settings_changed'
+          AND (NOT (x.trigger ? 'setting_key') OR x.trigger ->> 'setting_key' = subj ->> 'setting_key')
+          AND (NOT (x.trigger ? 'key_prefix') OR subj ->> 'setting_key' LIKE (x.trigger ->> 'key_prefix') || '%'))
       OR (x.trigger ->> 'kind' = 'record_event' AND p_source = 'register'
           AND x.trigger ->> 'register_key' = subj ->> 'register_key'
           AND x.trigger ->> 'event' = p_event
@@ -974,6 +989,70 @@ BEGIN
   RETURN jsonb_build_object('status', CASE WHEN inserted THEN 'queued' ELSE 'duplicate' END,
     'source', p_source, 'event', p_event, 'dedupe_key', key, 'outbox', drain);
 END $$;
+
+
+-- SETTINGS CHANGED (P0 point 6): every settings save enters the ONE orchestration intake as
+-- source 'settings', event 'settings_changed', through this door only. The subject carries the
+-- setting key and the changed top-level field NAMES, never values (a setting may hold a secret).
+-- Deduped by occurrence_key (key + save instant + value hash): a repeat emit of the same save
+-- fires nothing, a later save fires again. Auditable: one audit row per accepted emit while the
+-- event intake is on; OFF by default (automation.orchestration event_intake), and while off this
+-- door is a no-op that writes nothing. The automation.orchestration key itself never emits (no loop).
+CREATE OR REPLACE FUNCTION automation_settings_changed_emit(p_key text, p_before jsonb, p_after jsonb,
+  p_occurrence text DEFAULT NULL, p_reason text DEFAULT NULL) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE
+  changed text[]; occurrence text; subj jsonb;
+BEGIN
+  IF coalesce(p_key, '') !~ '^[a-z][a-z0-9_.-]{1,120}$' OR p_key = 'automation.orchestration' THEN
+    RETURN jsonb_build_object('status', 'skipped', 'setting_key', p_key, 'fired', 0);
+  END IF;
+  IF public.app_actor() IS NULL AND coalesce(public.app_ctx_get('job_name'), '') = '' THEN
+    RETURN jsonb_build_object('status', 'skipped', 'setting_key', p_key, 'fired', 0);
+  END IF;
+  IF NOT public.automation_orchestration_enabled('event_intake') THEN
+    RETURN jsonb_build_object('status', 'off', 'setting_key', p_key, 'fired', 0);
+  END IF;
+  IF jsonb_typeof(p_before) = 'object' AND jsonb_typeof(p_after) = 'object' THEN
+    SELECT coalesce(array_agg(k ORDER BY k), '{}') INTO changed FROM (
+      SELECT k FROM jsonb_object_keys(p_before) k WHERE (p_before -> k) IS DISTINCT FROM (p_after -> k)
+      UNION
+      SELECT k FROM jsonb_object_keys(p_after) k WHERE (p_before -> k) IS DISTINCT FROM (p_after -> k)) u;
+  ELSE
+    changed := ARRAY['value'];
+  END IF;
+  occurrence := coalesce(nullif(btrim(p_occurrence), ''),
+    'settings:' || p_key || ':' || md5(coalesce(p_before::text, '') || '->' || coalesce(p_after::text, '')));
+  subj := jsonb_build_object('setting_key', p_key, 'changed_fields', to_jsonb(changed),
+    'actor_id', public.app_actor(), 'target', p_key, 'occurrence_key', occurrence,
+    'label_en', 'Setting changed: ' || p_key, 'label_ar', 'تغيّر إعداد: ' || p_key, 'link', '/settings');
+  PERFORM public.log_audit_write('automation_settings_changed', 'setting', p_key, NULL,
+    subj - 'occurrence_key', coalesce(nullif(btrim(p_reason), ''), 'settings_changed event intake'));
+  RETURN public.automation_emit_event('settings', 'settings_changed', subj, occurrence)
+         || jsonb_build_object('setting_key', p_key, 'changed_fields', to_jsonb(changed), 'dedupe_key', occurrence);
+END $$;
+
+-- The settings table is the one place every settings door writes, so the event is raised there:
+-- no settings surface can forget to emit, and none emits twice. Never fails the save.
+CREATE OR REPLACE FUNCTION automation_settings_changed_trg() RETURNS trigger
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+BEGIN
+  BEGIN
+    IF TG_OP = 'UPDATE' AND OLD.value IS NOT DISTINCT FROM NEW.value THEN RETURN NULL; END IF;
+    IF coalesce(current_setting('app.automation_emit', true), '') = '1' THEN RETURN NULL; END IF;
+    PERFORM public.automation_settings_changed_emit(NEW.key,
+      CASE WHEN TG_OP = 'UPDATE' THEN OLD.value END, NEW.value,
+      'settings:' || NEW.key || ':' || coalesce(extract(epoch FROM NEW.updated_at)::bigint::text, '0')
+        || ':' || md5(coalesce(NEW.value::text, '')));
+  EXCEPTION WHEN OTHERS THEN
+    RAISE WARNING 'automation settings_changed emit % failed: %', NEW.key, SQLERRM;
+  END;
+  RETURN NULL;
+END $$;
+
+DROP TRIGGER IF EXISTS zz_automation_settings_changed ON public.settings;
+CREATE TRIGGER zz_automation_settings_changed AFTER INSERT OR UPDATE OF value ON public.settings
+  FOR EACH ROW EXECUTE FUNCTION public.automation_settings_changed_trg();
 
 -- One PM draft from a schedule of a rule that fired: claimed once per rule, schedule and due date, so a second run (or a second target) adds
 -- nothing. The draft is an entry record as the internal System actor, cleaned as the person-press path cleans it; then the schedule moves on.
@@ -1096,6 +1175,8 @@ BEGIN
   ALTER FUNCTION automation_emit_dispatch(text, text, jsonb, text) OWNER TO pmis_definer;
   ALTER FUNCTION automation_outbox_drain(integer) OWNER TO pmis_definer;
   ALTER FUNCTION automation_flow_pm_draft(uuid, text) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_settings_changed_emit(text, jsonb, jsonb, text, text) OWNER TO pmis_definer;
+  ALTER FUNCTION automation_settings_changed_trg() OWNER TO pmis_definer;
   ALTER FUNCTION automation_flow_log_json(uuid, integer) OWNER TO pmis_definer;
   REVOKE ALL ON FUNCTION automation_flow_live_record(text), automation_flow_trigger_errs(jsonb), automation_flow_action_errs(jsonb, jsonb), automation_flows_json(),
     admin_automation_flow_save(jsonb, text, uuid, integer), automation_flow_pending(uuid, date), automation_flows_pending(date),
@@ -1104,7 +1185,8 @@ BEGIN
     automation_flow_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid, jsonb), automation_flow_fire(uuid, text, text, jsonb),
     automation_emit_event(text, text, jsonb, text), automation_emit_dispatch(text, text, jsonb, text),
     automation_outbox_drain(integer),
-    automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer) FROM PUBLIC;
+    automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer),
+    automation_settings_changed_emit(text, jsonb, jsonb, text, text), automation_settings_changed_trg() FROM PUBLIC;
   GRANT EXECUTE ON FUNCTION automation_flow_live_record(text), automation_flow_trigger_errs(jsonb), automation_flow_action_errs(jsonb, jsonb), automation_flows_json(),
     admin_automation_flow_save(jsonb, text, uuid, integer), automation_flow_pending(uuid, date), automation_flows_pending(date),
     automation_orchestration_enabled(text), automation_orchestration_settings_json(), admin_set_automation_orchestration_settings(jsonb, text),
@@ -1112,11 +1194,13 @@ BEGIN
     automation_flow_notify(uuid, text, text, integer, jsonb, jsonb, text, text, jsonb, uuid, jsonb), automation_flow_fire(uuid, text, text, jsonb),
     automation_emit_event(text, text, jsonb, text), automation_emit_dispatch(text, text, jsonb, text),
     automation_outbox_drain(integer),
-    automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer) TO pmis_definer;
+    automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer),
+    automation_settings_changed_emit(text, jsonb, jsonb, text, text), automation_settings_changed_trg() TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION automation_flows_json(), admin_automation_flow_save(jsonb, text, uuid, integer), automation_flow_pending(uuid, date),
       automation_flows_pending(date), automation_flow_fire(uuid, text, text, jsonb), automation_flow_pm_draft(uuid, text), automation_flow_log_json(uuid, integer),
       automation_orchestration_settings_json(), admin_set_automation_orchestration_settings(jsonb, text),
-      automation_emit_event(text, text, jsonb, text), automation_outbox_drain(integer) TO pmis_app;
+      automation_emit_event(text, text, jsonb, text), automation_outbox_drain(integer),
+      automation_settings_changed_emit(text, jsonb, jsonb, text, text) TO pmis_app;
   END IF;
 END $$;

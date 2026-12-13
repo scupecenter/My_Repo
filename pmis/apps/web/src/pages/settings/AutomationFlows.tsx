@@ -50,6 +50,8 @@ interface Form {
   source: string;
   every_hours: string;
   field: string;
+  setting_key: string;
+  key_prefix: string;
   escalate: boolean;
   email: boolean;
   webhook: boolean;
@@ -70,7 +72,7 @@ const EMPTY: Form = {
   id: null, version: 0, code: '', name_en: '', name_ar: '', kind: 'state_changed', register_key: '', to: ['approved'], date_field: '', days_before: '7', days_after: '', state: 'entry', days: '7', conditions: '',
   notify: true, audience: 'system_admin', module: '', group_id: '', role: '', n_title_en: '', n_title_ar: '', n_body_en: '', n_body_ar: '', n_link: '',
   linkProposal: false, link_trigger_id: '', pmDraft: false, schedule_id: '', enabled: false,
-  event: 'gate_decided', source: 'pmo', every_hours: '24', field: '',
+  event: 'gate_decided', source: 'pmo', every_hours: '24', field: '', setting_key: '', key_prefix: '',
   escalate: false, email: false, webhook: false, assign: false, assign_user_id: '',
   transition: false, to_state: 'review', create: false, create_register_key: '',
   fill: false, fill_field: '', fill_value: '', comment: false, comment_text: '',
@@ -108,6 +110,7 @@ const toForm = (r: AutomationFlow): Form => {
     enabled: r.enabled,
     event: String(t.event ?? 'gate_decided'), source: String(t.source ?? 'pmo'),
     every_hours: String(t.every_hours ?? '24'), field: String(t.field ?? ''),
+    setting_key: String(t.setting_key ?? ''), key_prefix: String(t.key_prefix ?? ''),
     escalate: esc !== undefined, email: em !== undefined, webhook: firstOf(r, 'webhook') !== undefined,
     assign: asg !== undefined, assign_user_id: String(asg?.user_id ?? ''),
     transition: trn !== undefined, to_state: String(trn?.to_state ?? 'review'),
@@ -132,6 +135,7 @@ const toBody = (f: Form): AutomationFlowInput | null => {
     : f.kind === 'engine_event' ? { kind: f.kind, source: f.source, event: f.event }
     : f.kind === 'record_event' ? { kind: f.kind, register_key: f.register_key, event: f.event, ...(f.event === 'field_changed' ? { field: f.field } : {}) }
     : f.kind === 'scheduled' ? { kind: f.kind, every_hours: Number(f.every_hours) }
+    : f.kind === 'settings_changed' ? { kind: f.kind, ...(f.setting_key.trim() !== '' ? { setting_key: f.setting_key.trim() } : {}), ...(f.key_prefix.trim() !== '' ? { key_prefix: f.key_prefix.trim() } : {}) }
     : { kind: f.kind };
   const actions: Record<string, unknown>[] = [];
   const audience: Record<string, unknown> = f.audience === 'module' ? { type: 'module', module: f.module }
@@ -383,7 +387,7 @@ export function AutomationFlows() {
     || (v.fill && (v.fill_field === '' || v.fill_value === '')) || (v.comment && v.comment_text.trim() === '')
     || (v.linkProposal && v.link_trigger_id === '')
     || (v.pmDraft && v.schedule_id === '')
-    || (['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled'].includes(v.kind) && (v.linkProposal || ((v.notify || v.escalate || v.email) && v.audience === 'ball_holder')));
+    || (['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed'].includes(v.kind) && (v.linkProposal || ((v.notify || v.escalate || v.email) && v.audience === 'ball_holder')));
   const fe = (p: string) => errs[p] ? <p role="alert" className="text-xs text-lateInk">{t(`fieldError.${errs[p]}`, { defaultValue: errs[p] })}</p> : null;
   const save = (reason: string) => {
     if (!v) return;
@@ -544,6 +548,14 @@ export function AutomationFlows() {
                 <input className="input mt-1 font-normal" data-testid="am-event" dir="ltr" value={v.event} onChange={(e) => setF({ ...v, event: e.target.value })} /></label>
             </div>
           )}
+          {v.kind === 'settings_changed' && (
+            <div className="flex flex-wrap gap-3">
+              <label className="text-sm font-semibold">{t('automationFlows.setting_key')}
+                <input className="input mt-1 font-normal" data-testid="am-setting-key" dir="ltr" value={v.setting_key} onChange={(e) => setF({ ...v, setting_key: e.target.value, key_prefix: '' })} /></label>
+              <label className="text-sm font-semibold">{t('automationFlows.key_prefix')}
+                <input className="input mt-1 font-normal" data-testid="am-key-prefix" dir="ltr" value={v.key_prefix} onChange={(e) => setF({ ...v, key_prefix: e.target.value, setting_key: '' })} /></label>
+            </div>
+          )}
           {v.kind === 'record_event' && (
             <div className="flex flex-wrap gap-3">
               <label className="text-sm font-semibold">{t('automationFlows.event')}
@@ -667,7 +679,7 @@ export function AutomationFlows() {
                 <input className="input mt-1 font-normal" data-testid="am-comment-text" value={v.comment_text} onChange={(e) => setF({ ...v, comment_text: e.target.value })} /></label>
             )}
             <label className="flex items-center gap-2 text-sm font-semibold">
-              <input type="checkbox" data-testid="am-act-propose" checked={v.linkProposal} disabled={['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled'].includes(v.kind)} onChange={(e) => setF({ ...v, linkProposal: e.target.checked })} />{t('automationFlows.act_propose')}</label>
+              <input type="checkbox" data-testid="am-act-propose" checked={v.linkProposal} disabled={['weekly_status_missing', 'pmo_event', 'engine_event', 'scheduled', 'settings_changed'].includes(v.kind)} onChange={(e) => setF({ ...v, linkProposal: e.target.checked })} />{t('automationFlows.act_propose')}</label>
             {v.linkProposal && (
               <label className="block ps-6 text-sm font-semibold">{t('automationFlows.link_trigger')}
                 <select className="input mt-1 font-normal" data-testid="am-link-trigger" value={v.link_trigger_id} onChange={(e) => setF({ ...v, link_trigger_id: e.target.value })}>
