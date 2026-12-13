@@ -20,6 +20,8 @@ const GROUPS: ReportLibrary['groups'] = [
 ];
 const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T-103', 2], ['in_review', 'T-104', 2]] as const;
 let DESIGNS: ReportDesign[] = [];
+interface CatalogueEntry { key: string; register: string; group: string; title_en: string; title_ar: string; group_by: string; default_view: string; enabled: boolean; sort_order: number }
+let CATALOGUE: CatalogueEntry[] = [];
 
 export const reportsHandlers = [
   http.get(`${B}/reports/ready`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ groups: GROUPS, items: ITEMS } satisfies ReportLibrary); }),
@@ -44,6 +46,20 @@ export const reportsHandlers = [
       rows, truncated: false, groups: list, totals: { count: rows.length, sums: {} }, chart: { type: 'bar', series: list.map((x) => ({ label: x.label, value: x.count })) },
     };
     return HttpResponse.json(out);
+  }),
+  http.get(`${B}/reports/catalogue`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: CATALOGUE }); }),
+  http.put(`${B}/reports/catalogue`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as CatalogueEntry & { reason?: string };
+    if (!b.key?.trim() || !b.reason?.trim()) return problem(422, 'validation_failed', 'A key and a reason are required.');
+    const item: CatalogueEntry = { key: b.key, register: b.register ?? '', group: b.group ?? 'projects', title_en: b.title_en ?? '', title_ar: b.title_ar ?? '', group_by: b.group_by ?? 'state', default_view: b.default_view ?? 'table', enabled: b.enabled ?? false, sort_order: b.sort_order ?? 100 };
+    CATALOGUE = [...CATALOGUE.filter((e) => e.key !== item.key), item];
+    return HttpResponse.json(item);
+  }),
+  http.delete(`${B}/reports/catalogue/:key`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    CATALOGUE = CATALOGUE.filter((e) => e.key !== params.key);
+    return new HttpResponse(null, { status: 204 });
   }),
   http.get(`${B}/reports/designs`, ({ request }) => {
     const g = guard(); if (g) return g;
