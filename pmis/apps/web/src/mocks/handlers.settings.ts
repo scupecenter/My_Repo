@@ -2820,8 +2820,11 @@ export const settingsHandlers = [
     return HttpResponse.json({ key: b.key, scope: b.scope, deleted: true });
   // ------------------------------------------------------------------ PMO type (PMO-13, decision PMO-D01)
   http.get(`${B}/settings/pmo-type`, () => {
+    const g = needAdmin(); if (g) return g;
     return HttpResponse.json(pmoTypeView());
+  }),
   http.put(`${B}/settings/pmo-type`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
     const b = (await request.json()) as { reason?: string; type?: string };
     const errs: { path: string; code: string }[] = [];
     if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
