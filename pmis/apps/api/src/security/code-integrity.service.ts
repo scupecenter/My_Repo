@@ -19,7 +19,7 @@ import {
 /**
  * Start-up + interval code-integrity verification and the immediate alert on tampering or an
  * unsigned update attempt. Settings live in the central registry keys security.code_integrity and
- * security.integrity_alerts (migration 10961, bilingual, admin-edited in Settings > Registry);
+ * security.integrity_alerts (migration 9656, bilingual, admin-edited in Settings > Registry);
  * alerts go through the central notifications door integrity_record_alert (audit row + notify()
  * to the configured recipients/channels, throttled in the database). Strict mode refuses to start
  * when findings exist. A missing manifest before packaging has generated one is a warning only

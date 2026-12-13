@@ -45,7 +45,7 @@ export class SettingsEngineService {
     return r[0]!.j;
   }
 
-  /** GET /settings/engine/constants (10940): the five main-constants groups declared in the registry, override off by default. */
+  /** GET /settings/engine/constants (9655): the five main-constants groups declared in the registry, override off by default. */
   async constants(_auth: AuthContext) {
     void _auth;
     await this.access.requireAdmin("admin.settings", "view");

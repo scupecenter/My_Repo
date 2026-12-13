@@ -65,8 +65,9 @@ DO $$ BEGIN
 END $$;
 
 DO $$ BEGIN
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON settings_registry FROM pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON settings_registry FROM sham_app, pmis_app;
   END IF;
 END $$;
 

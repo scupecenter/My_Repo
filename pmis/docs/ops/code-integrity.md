@@ -1,4 +1,4 @@
-# Code integrity fingerprint and immediate alert (migration 10961)
+# Code integrity fingerprint and immediate alert (migration 9656)
 
 Sham fingerprint over **all code files**: a vendor-signed manifest lists the SHA-256 of every code
 file; the installed copy verifies the Ed25519 signature and every hash at start-up and on the

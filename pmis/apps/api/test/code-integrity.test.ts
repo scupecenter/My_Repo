@@ -14,7 +14,7 @@ import {
   verifyIntegrity,
 } from '../src/security/code-integrity';
 
-/** Code integrity (migration 10961): signed manifest over all code files, tamper detection, immediate bilingual alert. */
+/** Code integrity (migration 9656): signed manifest over all code files, tamper detection, immediate bilingual alert. */
 describe('code integrity fingerprint', () => {
   let root: string;
   let privatePem: string;
