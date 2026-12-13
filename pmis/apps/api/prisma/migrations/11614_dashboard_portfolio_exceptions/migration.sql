@@ -109,3 +109,14 @@ BEGIN
     END IF;
   END LOOP;
 END $$;
+
+-- Settings registry (9639): declare dashboard.portfolio_exceptions once with its seed
+-- default so the completeness check stays empty and an admin sees it in one place.
+-- Off by default.
+SELECT set_config('app.region_ids', '*', true);
+
+INSERT INTO public.settings_registry
+  (key, group_name, kind, default_value, owner_door, screen, description, source, updated_at, scopes, validation, editor, audit_policy, consumers) VALUES
+  ('dashboard.portfolio_exceptions', 'dashboard', 'object', '{"enabled":false,"spi_threshold":0.9,"lag_pp_threshold":10,"site_lag_pp_threshold":25,"decision_window_days":7,"max_items":10,"ordering":"severity","include_regions":true,"include_unassigned":true,"freshness_warn_days":7,"perf_p95_budget_ms":300}'::jsonb, 'admin_save_portfolio_exceptions', '/settings/dashboard', 'Exception-first portfolio dashboard (migration 11614): thresholds, decision window, ordering and budgets. Off by default.',
+   'dashboard portfolio exceptions (11614): key declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"screens/dashboard","label_en":"Portfolio exceptions","label_ar":"استثناءات المحفظة","order":151}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/dashboard","en":"Dashboard settings screen","ar":"شاشة إعدادات لوحة المعلومات"}]'::jsonb)
+ON CONFLICT (key) DO NOTHING;
