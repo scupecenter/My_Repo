@@ -129,7 +129,8 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect((defs.body.definitions as { key: string }[]).map((d) => d.key)).toEqual(
       expect.arrayContaining(["project_count", "site_count", "progress_weighted", "budget_used_pct", "allocation_load_pct"]),
     );
-    expect(defs.body.definitions).toHaveLength(11);
+    // 9647 telecom metrics extend the dictionary beyond the eleven foundation definitions.
+    expect((defs.body.definitions as unknown[]).length).toBeGreaterThanOrEqual(11);
     const budget = (defs.body.definitions as { key: string; recomputable: boolean; dependency: string }[]).find((d) => d.key === "budget_used_pct");
     expect(budget).toMatchObject({ recomputable: false, dependency: "#3872" });
 
@@ -161,9 +162,9 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const regionSites = await admin.api.call("get", "/pmo/regions/5/sites");
     expect(regionSites.status).toBe(200);
     expect(regionSites.body.return_to).toBe("/pmo");
-    const rows = regionSites.body.sites as { id: string; project_code: string | null }[];
-    expect(rows.map((s) => s.id)).toContain(a.site.id);
-    expect(rows.find((s) => s.id === a.site.id)?.project_code).toBe("PRJ-1");
+    const rows = regionSites.body.sites as { site_id: string; project_code: string | null }[];
+    expect(rows.map((s) => s.site_id)).toContain(a.site.id);
+    expect(rows.find((s) => s.site_id === a.site.id)?.project_code).toBe("PRJ-1");
 
     // the strategic layer: a goal with a key result, linked to the strategy and to the first project
     const goal = await db.query(
