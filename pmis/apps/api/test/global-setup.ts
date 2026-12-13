@@ -85,9 +85,26 @@ async function buildTemplate(adminUrl: string, tplName: string, appPassword: str
       }
     }
     await db.query(readFileSync(join(REPO_SHAM, 'db', 'sql', 'app_grants.sql'), 'utf8'));
-    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds them; this insert keeps the suites working on a database built without it.
-    await db.query(`INSERT INTO regions (id, code, name_en) VALUES (1,'TRIPOLI','Tripoli'),(2,'MIDDLE','Middle'),(3,'WM','WM'),(4,'ZAWIA','Zawia'),
-      (5,'BENGHAZI','Benghazi'),(6,'GM','GM'),(7,'SEBHA','Sebha') ON CONFLICT (id) DO NOTHING`);
+    // The 7 regions are seed data (owner-answers-2026-11-04.md). Migration 0013 seeds seven regions, 0948 gives them the generic
+    // names Region 1 to Region 7 (codes unchanged) and 5060 trims a fresh install to one placeholder; the suites use regions 1 to 7
+    // under the generic names, so this insert sets all seven exactly as 0013 + 0948 leave them.
+    await db.query(`INSERT INTO regions (id, code, name_en, name_ar, sort_order, is_active) VALUES (1,'TRIPOLI','Region 1','منطقة 1',10,true),(2,'MIDDLE','Region 2','منطقة 2',20,true),(3,'WM','Region 3','منطقة 3',30,true),(4,'ZAWIA','Region 4','منطقة 4',40,true),
+      (5,'BENGHAZI','Region 5','منطقة 5',50,true),(6,'GM','Region 6','منطقة 6',60,true),(7,'SEBHA','Region 7','منطقة 7',70,true)
+      ON CONFLICT (id) DO UPDATE SET code = EXCLUDED.code, name_en = EXCLUDED.name_en, name_ar = EXCLUDED.name_ar, sort_order = EXCLUDED.sort_order, is_active = true`);
+    // Migration 0060 derives the region aliases from the regions it finds (neutral seed: only the placeholder), so the suites seed the
+    // aliases of the seven test regions the same way (name, code and the Master "Area" names), idempotently.
+    await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
+      SELECT lower(x.alias), x.alias, r.id, x.note
+      FROM regions r CROSS JOIN LATERAL (VALUES (r.code, 'region code'), (r.name_en, 'English name'), (r.name_ar, 'Arabic name')) AS x(alias, note)
+      WHERE x.alias IS NOT NULL
+      ON CONFLICT (alias) DO UPDATE SET label = EXCLUDED.label, region_id = EXCLUDED.region_id, is_active = true`);
+    await db.query(`INSERT INTO region_aliases (alias, label, region_id, note)
+      SELECT lower(v.alias), v.alias, r.id, 'Master Setting list Region'
+      FROM (VALUES ('Tripoli Area', 'TRIPOLI'), ('Middle Area', 'MIDDLE'), ('WM Area', 'WM'), ('Zawia Area', 'ZAWIA'), ('Benghazi Area', 'BENGHAZI'), ('GM Area', 'GM'), ('Sebha Area', 'SEBHA'),
+        ('Tripoli', 'TRIPOLI'), ('Middle', 'MIDDLE'), ('Zawia', 'ZAWIA'), ('Benghazi', 'BENGHAZI'), ('Sebha', 'SEBHA'),
+        ('طرابلس', 'TRIPOLI'), ('الوسطى', 'MIDDLE'), ('الجبل الغربي', 'WM'), ('الزاوية', 'ZAWIA'), ('بنغازي', 'BENGHAZI'), ('الجبل الأخضر', 'GM'), ('سبها', 'SEBHA')) AS v(alias, code)
+      JOIN regions r ON upper(r.code) = v.code
+      ON CONFLICT (alias) DO UPDATE SET label = EXCLUDED.label, region_id = EXCLUDED.region_id, is_active = true`);
   } finally {
     // CREATE DATABASE ... TEMPLATE refuses a source that still has a connection.
     await db.end();
