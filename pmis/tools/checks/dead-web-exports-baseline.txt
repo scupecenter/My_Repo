@@ -4,9 +4,7 @@ apps/web/src/api/admin.ts:EffectiveAccess
 apps/web/src/api/adminEdit.ts:AdminOverride
 apps/web/src/api/advancedOps.ts:AdvancedOpsArea
 apps/web/src/api/advancedOps.ts:QuorumPolicyInput
-apps/web/src/api/ai.ts:AiSource
 apps/web/src/api/annotations.ts:AnnotationStatus
-apps/web/src/api/attendance.ts:AttendanceHolidays
 apps/web/src/api/attendance.ts:AttendanceReason
 apps/web/src/api/auth.ts:LoginResult
 apps/web/src/api/calendarFeed.ts:CalendarFeedLink
@@ -54,8 +52,6 @@ apps/web/src/api/dueDateEscalation.ts:DueDateEscalation
 apps/web/src/api/dueDates.ts:useDueDates
 apps/web/src/api/entityLocks.ts:EntityColumnLock
 apps/web/src/api/entityLocks.ts:EntityLock
-apps/web/src/api/fileSources.ts:RecordFiles
-apps/web/src/api/fileSources.ts:useRecordFiles
 apps/web/src/api/fleet.ts:FleetQuery
 apps/web/src/api/fleet.ts:FleetVehicle
 apps/web/src/api/fleet.ts:TripBlockers
@@ -78,8 +74,6 @@ apps/web/src/api/labels.ts:LabelLinkRow
 apps/web/src/api/library.ts:ArchiveRowsPage
 apps/web/src/api/library.ts:TemplateUpload
 apps/web/src/api/library.ts:useVoidDocument
-apps/web/src/api/linkTypes.ts:RecordLinks
-apps/web/src/api/linkTypes.ts:useRecordLinks
 apps/web/src/api/logs.ts:AlertSettingsInput
 apps/web/src/api/logs.ts:INTEGRITY_POLL_MS
 apps/web/src/api/logs.ts:PagedList
@@ -147,7 +141,6 @@ apps/web/src/api/timeTracking.ts:RunningTimer
 apps/web/src/api/timeTracking.ts:TIME_TRACKING_KEYS
 apps/web/src/api/timeTracking.ts:TeamWeek
 apps/web/src/api/timeTracking.ts:WeekState
-apps/web/src/api/types.ts:AiProviderCfg
 apps/web/src/api/types.ts:NavHeadingT
 apps/web/src/api/types.ts:NavSubHeadingT
 apps/web/src/api/types.ts:PastedSearchResult
@@ -190,6 +183,7 @@ apps/web/src/components/Board.tsx:CARD_SIZE_CLASS
 apps/web/src/components/BottomTabBar.tsx:TAB_KEYS
 apps/web/src/components/CalendarGrid.tsx:CalView
 apps/web/src/components/ChangePreview.tsx:previewOn
+apps/web/src/components/ChangedBadge.tsx:ResetToDefault
 apps/web/src/components/ColumnDialog.tsx:codeFrom
 apps/web/src/components/Comments.tsx:CommentSendOpts
 apps/web/src/components/DashViewMenu.tsx:DashViewMenu
@@ -200,6 +194,7 @@ apps/web/src/components/DrawerFrame.tsx:DRAWER_MIN
 apps/web/src/components/EChart.tsx:readPalette
 apps/web/src/components/EntityPicker.tsx:EntityHit
 apps/web/src/components/HubWidget.tsx:HubIds
+apps/web/src/components/InfoBanner.tsx:BannerTone
 apps/web/src/components/InlineCell.tsx:InlineCellProps
 apps/web/src/components/LabelPicker.tsx:LABEL_TONE
 apps/web/src/components/MediaViewer.tsx:fmtCoord
@@ -235,7 +230,6 @@ apps/web/src/components/TableStandard.tsx:HeaderRun
 apps/web/src/components/TableStandard.tsx:ROWNO_ID
 apps/web/src/components/TableStandard.tsx:pasteAsTokens
 apps/web/src/components/TasksBoard.tsx:BOARD_COLUMNS
-apps/web/src/components/TemplateChanges.tsx:ChangeList
 apps/web/src/components/TemplateQuickBar.tsx:QuickAction
 apps/web/src/components/TwoFactor.tsx:enrolCodeComplete
 apps/web/src/components/TwoFactor.tsx:formatEnrolCode
@@ -257,7 +251,6 @@ apps/web/src/lib/avatar.ts:AvatarLook
 apps/web/src/lib/avatar.ts:AvatarPalette
 apps/web/src/lib/batchDraft.ts:BatchChange
 apps/web/src/lib/batchDraft.ts:BatchRecord
-apps/web/src/lib/brands.ts:BrandSwatch
 apps/web/src/lib/cardNotes.ts:CARD_NOTES_KEY
 apps/web/src/lib/cardNotes.ts:CardNote
 apps/web/src/lib/chartTones.ts:CHART_TONES_SEED
@@ -272,6 +265,9 @@ apps/web/src/lib/condFormat.ts:RULE_OPS
 apps/web/src/lib/condFormat.ts:RagResolver
 apps/web/src/lib/condFormat.ts:ragRuleTone
 apps/web/src/lib/configDiff.ts:DiffLine
+apps/web/src/lib/confirmPrefs.ts:COUNTDOWN_DEFAULT
+apps/web/src/lib/confirmPrefs.ts:COUNTDOWN_MAX
+apps/web/src/lib/confirmPrefs.ts:SHOW_CONFIRM_KEY
 apps/web/src/lib/contractorWatch.ts:WatchFlag
 apps/web/src/lib/contractorWatch.ts:WatchRow
 apps/web/src/lib/contractorWatch.ts:WatchSettings
@@ -492,17 +488,21 @@ apps/web/src/pages/settings/DataResetCategories.tsx:CATEGORIES
 apps/web/src/pages/settings/DataResetCategories.tsx:CategoryId
 apps/web/src/pages/settings/DataResetCategories.tsx:registerParts
 apps/web/src/pages/settings/FormTemplates.tsx:parseBindings
-apps/web/src/pages/settings/Identity.tsx:BrandPreview
+apps/web/src/pages/settings/Identity.tsx:brandDesc
+apps/web/src/pages/settings/Identity.tsx:brandLabel
 apps/web/src/pages/settings/Settings.tsx:RequireSecurity
 apps/web/src/pages/settings/Settings.tsx:SettingsSection
-apps/web/src/pages/settings/Settings.tsx:SettingsTab
 apps/web/src/pages/settings/Settings.tsx:useSecurityVisible
 apps/web/src/pages/settings/Settings.tsx:useSettingsMode
+apps/web/src/pages/settings/SettingsGroupPage.tsx:liveValues
 apps/web/src/pages/settings/SettingsSearch.tsx:SettingsHit
 apps/web/src/pages/settings/SettingsSearch.tsx:settingsIndex
 apps/web/src/pages/settings/StructureByTemplate.tsx:StructureReviewPanel
 apps/web/src/pages/settings/SystemValues.tsx:SYSTEM_VALUE_GROUPS
 apps/web/src/pages/settings/WorkflowStructure.tsx:useStructureErr
+apps/web/src/pages/settings/settingsGroups.ts:PmoSettingsArea
+apps/web/src/pages/settings/settingsGroups.ts:SettingsGoal
+apps/web/src/pages/settings/settingsGroups.ts:SettingsGroup
 apps/web/src/pages/settings/settingsWhereUsed.ts:whereUsedFromRegistry
 apps/web/src/pages/settings/studio/StudioColumns.tsx:COLUMN_TYPE_LIST
 apps/web/src/pages/settings/studio/StudioForms.tsx:baseOf
