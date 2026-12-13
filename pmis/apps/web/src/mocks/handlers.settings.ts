@@ -673,7 +673,6 @@ const mpDirectory = () => ({
 });
 // N-133 (0.15.2003): the portfolio rollup switch and its figures.
 let portfolioState: { enabled: boolean; version: number; updated_at: string | null; updated_by: null } = { enabled: false, version: 0, updated_at: null, updated_by: null };
-const portfolioView = () => ({ enabled: portfolioState.enabled, version: portfolioState.version, updated_at: portfolioState.updated_at, updated_by: null });
 const ragView = () => ({
   items: RAG_CAT.map((c) => ({ ...c, enabled: ragState.saved[c.code]?.enabled ?? false, green: ragState.saved[c.code]?.green ?? c.default_green, amber: ragState.saved[c.code]?.amber ?? c.default_amber })),
   version: ragState.version, updated_at: ragState.updated_at, updated_by: null,
