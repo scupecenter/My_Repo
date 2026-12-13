@@ -135,6 +135,19 @@ registry/tree mismatches all fail).
 | 9938 | engine_settings_registry | #4029 |
 | 9939 | pmo_project_save_guard_settings_registry | #4028, #4029 |
 | 9887 | pmo_demand_registry_isolation | #3863 |
+| 9888 | pmo_type_registry_guard | #3865 |
+| 9889 | pmo_finance_registry_guard | #3872 |
+| 9890 | portfolios_unify_registry_guard | #3488 |
+| 9891 | pmo_reports_registry_guard | #3874 |
+| 9892 | pmo_benefits_registry_guard | #3864 |
+| 9893 | task_due_registry_guard | #3885 |
+| 9894 | schedule_sync_registry_guard | #3886 |
+| 9895 | calendar_sync_registry_guard | #3884 |
+| 9896 | channel_chat_registry_guard | #3883 |
+| 9897 | team_chat_registry_guard | #3882 |
+| 9898 | notification_matrix_registry_guard | #3889 |
+| 9899 | pmo_allocation_registry_guard | #3868 |
+| 9900 | pmo_stage_gates_registry_guard | #3871 |
 | 10260 | report_folders_tags | main |
 | 10261 | report_templates | main |
 | 10281 | report_instant_alerts | #3942 (after #3989, the one report_alert_hits definition) |
