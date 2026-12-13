@@ -37,18 +37,25 @@ describe('site health inputs (dashboard-perf)', () => {
     expect(siteHealthContexts(null).healthOn).toBe(false);
   });
 
-  it('while off, only the contexts are read: the timing and snag queries do not run', async () => {
+  it('while off, the snag query does not run; the timing query still feeds the sites board', async () => {
     const f = fakeTx(off);
     const sh = await fetchSiteHealthInputs(f.tx as never, open);
-    expect(f.queries).toBe(1);
+    expect(f.queries).toBe(2); // contexts + timing, no snags
     expect(sh.healthOn).toBe(false);
-    expect(sh.tm.size).toBe(0);
     expect(sh.snagsOf.size).toBe(0);
   });
 
-  it('with the resolved contexts already in hand and off, no query runs at all', async () => {
+  it('healthOnly while off: only the contexts are read, the timing query does not run', async () => {
+    const f = fakeTx(off);
+    const sh = await fetchSiteHealthInputs(f.tx as never, open, undefined, { healthOnly: true });
+    expect(f.queries).toBe(1);
+    expect(sh.healthOn).toBe(false);
+    expect(sh.tm.size).toBe(0);
+  });
+
+  it('with the resolved contexts already in hand, healthOnly and off, no query runs at all', async () => {
     const f = fakeTx(undefined);
-    const sh = await fetchSiteHealthInputs(f.tx as never, open, off);
+    const sh = await fetchSiteHealthInputs(f.tx as never, open, off, { healthOnly: true });
     expect(f.queries).toBe(0);
     expect(sh.healthOn).toBe(false);
   });

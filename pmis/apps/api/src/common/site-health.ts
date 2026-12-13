@@ -49,13 +49,15 @@ export function siteHealthContexts(resolved: unknown): SiteHealthContexts {
 
 /**
  * The timing of the open current-stage tasks of each site, its open snags and the enabled site-health contexts.
- * The contexts are read first (or taken from `resolved`, a rag_contexts_resolved() answer the caller already has):
- * while every site-health context is off the timing and snag queries would only be discarded, so they do not run.
- * On 1000 sites that discarded work was most of the dashboard time over its 2 s budget (nightly 2026-12-13).
+ * The contexts are read first (or taken from `resolved`, a rag_contexts_resolved() answer the caller already has).
+ * The snag query only feeds the health colour, so it does not run while every context is off. The timing query also
+ * feeds the sites board (SLA colour, at_l1/at_l2, late count), so it always runs there; a caller that only needs the
+ * health colour (`healthOnly`, the dashboard region rollup) skips it too while off — on 1000 sites that discarded
+ * work was most of the dashboard time over its 2 s budget (nightly 2026-12-13).
  */
-export async function fetchSiteHealthInputs(tx: Tx, open: { id: string; col: string }[], resolved?: unknown): Promise<SiteHealthInputs> {
+export async function fetchSiteHealthInputs(tx: Tx, open: { id: string; col: string }[], resolved?: unknown, opts?: { healthOnly?: boolean }): Promise<SiteHealthInputs> {
   const contexts = siteHealthContexts(resolved !== undefined ? resolved : (await tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`))[0]?.j);
-  if (!contexts.healthOn) return { tm: new Map(), snagsOf: new Map(), ...contexts };
+  if (!contexts.healthOn && opts?.healthOnly) return { tm: new Map(), snagsOf: new Map(), ...contexts };
   const timing = open.length ? await tx.$queryRaw<SiteHealthTimingRow[]>(Prisma.sql`
     WITH cur AS (SELECT * FROM unnest(${open.map((r) => r.id)}::uuid[], ${open.map((r) => r.col)}::text[]) AS c(site_id, col)),
     ot AS (
@@ -87,7 +89,7 @@ export async function fetchSiteHealthInputs(tx: Tx, open: { id: string; col: str
       coalesce(max(d.required), 0) AS slots_required, coalesce(max(d.filled), 0) AS slots_filled
     FROM x LEFT JOIN docs d ON d.site_id = x.site_id GROUP BY x.site_id`) : [];
   // the open snags of the sites (the dashboard quality rule: open, fix_uploaded, in_review)
-  const snagRows = open.length ? await tx.$queryRaw<{ id: string; open: bigint }[]>(Prisma.sql`
+  const snagRows = contexts.healthOn && open.length ? await tx.$queryRaw<{ id: string; open: bigint }[]>(Prisma.sql`
     SELECT sn.site_id::text AS id, count(*) AS open FROM snags sn
     WHERE sn.site_id = ANY(${open.map((r) => r.id)}::uuid[]) AND sn.status::text IN ('open', 'fix_uploaded', 'in_review')
     GROUP BY 1`) : [];

@@ -295,7 +295,7 @@ export class DashboardService {
         (vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false))) AS closed
       FROM vis LEFT JOIN ss ON ss.site_id = vis.id`);
     const open = placed.filter((x) => !x.closed && x.col !== null);
-    const sh = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })), ragResolved);
+    const sh = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })), ragResolved, { healthOnly: true });
     if (!sh.healthOn) return items.map((x) => ({ ...x, site_health: null }));
     const RANK = { green: 1, amber: 2, red: 3 } as const;
     const worst = new Map<number, 'green' | 'amber' | 'red'>();
