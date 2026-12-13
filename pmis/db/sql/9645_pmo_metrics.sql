@@ -199,6 +199,8 @@ DECLARE scope_portfolio uuid;
 DECLARE visible uuid[];
 DECLARE bound numeric := coalesce((public.pmo_setting('rounding.deviation_bound'))::text::numeric, 0.01);
 DECLARE checks jsonb := '[]'::jsonb;
+DECLARE sections jsonb := '[]'::jsonb;
+DECLARE section_checks jsonb;
 DECLARE a numeric; b numeric;
 BEGIN
   IF actor IS NULL THEN PERFORM public.wf_err('action_forbidden'); END IF;
@@ -233,8 +235,62 @@ BEGIN
   SELECT CASE WHEN count(*) = 0 THEN 0 ELSE round(100.0 * count(*) FILTER (WHERE overall_status = 'completed') / count(*), 2) END INTO b
   FROM public.sites s WHERE s.project_id = ANY (visible);
   checks := checks || jsonb_build_object('metric', 'progress_weighted', 'pmo_value', a, 'site_value', b, 'deviation', abs(a - b), 'within_bound', abs(a - b) <= bound);
+  -- Expanded reconciliation (P0-9): finance, risk and benefits sections beside the portfolio
+  -- checks. A section whose carrier is not merged answers basis='unavailable_until_<carrier>'
+  -- with no checks and never a made-up number; live sections compute each figure two ways.
+  -- FINANCE (#3872 funding sources/disbursements, scoped through sites of visible projects).
+  IF to_regclass('public.pmo_funding_sources') IS NULL OR to_regclass('public.pmo_funding_disbursements') IS NULL THEN
+    sections := sections || jsonb_build_object('section', 'finance', 'basis', 'unavailable_until_3872', 'checks', '[]'::jsonb);
+  ELSE
+    section_checks := '[]'::jsonb;
+    EXECUTE $q$SELECT coalesce(sum(f.committed_amount), 0) FROM public.pmo_funding_sources f
+      JOIN public.sites s ON s.id = f.site_id WHERE s.project_id = ANY ($1)$q$ INTO a USING visible;
+    EXECUTE $q$SELECT coalesce(sum(z.c), 0) FROM (SELECT sum(f.committed_amount) AS c
+      FROM public.pmo_funding_sources f JOIN public.sites s ON s.id = f.site_id
+      WHERE s.project_id = ANY ($1) GROUP BY s.project_id) z$q$ INTO b USING visible;
+    section_checks := section_checks || jsonb_build_object('metric', 'finance_committed', 'pmo_value', a, 'site_value', b,
+      'deviation', abs(a - b), 'within_bound', abs(a - b) <= bound);
+    EXECUTE $q$SELECT coalesce(sum(d.amount), 0) FROM public.pmo_funding_disbursements d
+      JOIN public.pmo_funding_sources f ON f.id = d.source_id
+      JOIN public.sites s ON s.id = f.site_id WHERE s.project_id = ANY ($1)$q$ INTO b USING visible;
+    section_checks := section_checks || jsonb_build_object('metric', 'finance_disbursed_within_committed',
+      'pmo_value', b, 'site_value', a, 'deviation', greatest(b - a, 0), 'within_bound', b <= a + bound);
+    checks := checks || section_checks;
+    sections := sections || jsonb_build_object('section', 'finance', 'basis', 'live', 'checks', section_checks);
+  END IF;
+  -- RISK (the risks register on main): current records counted two ways, voided excluded.
+  IF NOT EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = 'risks') THEN
+    sections := sections || jsonb_build_object('section', 'risk', 'basis', 'unavailable_until_risks_register', 'checks', '[]'::jsonb);
+  ELSE
+    section_checks := '[]'::jsonb;
+    SELECT count(*)::numeric INTO a FROM public.register_records r
+     WHERE r.register_key = 'risks' AND r.is_current AND r.state <> 'voided';
+    SELECT count(DISTINCT r.entity_id)::numeric INTO b FROM public.register_records r
+     WHERE r.register_key = 'risks' AND r.is_current AND r.state <> 'voided';
+    section_checks := section_checks || jsonb_build_object('metric', 'risk_current_count', 'pmo_value', a, 'site_value', b,
+      'deviation', abs(a - b), 'within_bound', abs(a - b) <= bound);
+    checks := checks || section_checks;
+    sections := sections || jsonb_build_object('section', 'risk', 'basis', 'live', 'checks', section_checks);
+  END IF;
+  -- BENEFITS (#3864 benefits_realization register + this carrier's goal links): every link must
+  -- point at a live benefit; orphan links are the deviation.
+  IF to_regclass('public.pmo_benefit_goal_links') IS NULL
+     OR NOT EXISTS (SELECT 1 FROM public.register_definitions d WHERE d.register_key = 'benefits_realization') THEN
+    sections := sections || jsonb_build_object('section', 'benefits', 'basis', 'unavailable_until_3864', 'checks', '[]'::jsonb);
+  ELSE
+    section_checks := '[]'::jsonb;
+    EXECUTE $q$SELECT count(*)::numeric FROM public.pmo_benefit_goal_links$q$ INTO a;
+    EXECUTE $q$SELECT count(*)::numeric FROM public.pmo_benefit_goal_links l
+      WHERE EXISTS (SELECT 1 FROM public.register_records r
+                     WHERE r.register_key = 'benefits_realization' AND r.entity_id = l.benefit_id
+                       AND r.is_current AND r.state <> 'voided')$q$ INTO b;
+    section_checks := section_checks || jsonb_build_object('metric', 'benefits_goal_links_resolved',
+      'pmo_value', a, 'site_value', b, 'deviation', abs(a - b), 'within_bound', abs(a - b) <= bound);
+    checks := checks || section_checks;
+    sections := sections || jsonb_build_object('section', 'benefits', 'basis', 'live', 'checks', section_checks);
+  END IF;
   RETURN jsonb_build_object('scope_key', p_scope_key, 'ref_date', ref, 'bound', bound, 'computed_at', now(),
-    'checks', checks,
+    'checks', checks, 'sections', sections,
     'reconciled', NOT EXISTS (SELECT 1 FROM jsonb_array_elements(checks) c WHERE (c ->> 'within_bound')::boolean IS DISTINCT FROM true));
 END $$;
 

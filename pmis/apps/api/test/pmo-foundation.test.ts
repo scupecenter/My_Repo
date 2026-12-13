@@ -149,6 +149,10 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     const rec = await admin.api.call("get", `/pmo/reconciliation?scope=portfolio:${portfolioId}&ref_date=2026-12-11`);
     expect(rec.status).toBe(200);
     expect(rec.body).toMatchObject({ reconciled: true, bound: 0.01 });
+    // P0-9: finance/risk/benefits sections are present; unmerged carriers say so, never invent.
+    const sections = Object.fromEntries((rec.body.sections as { section: string; basis: string }[]).map((x) => [x.section, x.basis]));
+    expect(Object.keys(sections).sort()).toEqual(['benefits', 'finance', 'risk']);
+    for (const basis of Object.values(sections)) expect(basis === 'live' || String(basis).startsWith('unavailable_until_')).toBe(true);
     const checks = rec.body.checks as { metric: string; deviation: number; within_bound: boolean }[];
     expect(checks.map((c) => c.metric)).toEqual(expect.arrayContaining(["project_count", "site_count", "progress_weighted"]));
     expect(checks.every((c) => c.within_bound && Number(c.deviation) === 0)).toBe(true);
