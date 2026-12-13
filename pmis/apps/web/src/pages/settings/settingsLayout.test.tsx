@@ -1,4 +1,4 @@
-import { screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { Route, Routes } from 'react-router-dom';
 import { describe, expect, it } from 'vitest';
@@ -6,6 +6,8 @@ import { renderApp, signIn } from '@/test/utils';
 import { SETTINGS_TABS, SettingsRoutes } from './Settings';
 import { SETTINGS_GOALS, SETTINGS_GROUPS } from './settingsGroups';
 import { sectionInfo } from './SettingsHome';
+import { BRANDS, type Brand } from '@/lib/brands';
+import { BrandPreview, brandSwatch, PRIMER_PREVIEW_SWATCH } from './Identity';
 
 const open = (path = '') => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: `/admin/settings${path}` });
 
@@ -66,5 +68,25 @@ describe('Settings layout (grouped sidebar, start page, cards, goals)', () => {
     await screen.findByTestId('settings-search-input');
     await u.keyboard('/');
     expect(screen.getByTestId('settings-search-input')).toHaveFocus();
+  });
+
+  it('identity profiles list generically from BRANDS, Primer preview is safe before its swatch lands, and density is a clear menu row', async () => {
+    // A profile listed before its own swatch lands (Primer, from the design foundation) still previews.
+    expect(brandSwatch('primer' as unknown as Brand)).toBeDefined();
+    expect(brandSwatch('__missing__' as unknown as Brand)).toBe(PRIMER_PREVIEW_SWATCH);
+    for (const b of BRANDS) expect(brandSwatch(b).accent).toBeTruthy();
+    render(<BrandPreview brand={'primer' as unknown as Brand} />);
+    expect(screen.getByTestId('identity-preview-primer')).toBeInTheDocument();
+    await signIn('pm');
+    open('/identity');
+    for (const b of BRANDS) {
+      expect(await screen.findByTestId(`identity-card-${b}`)).toBeInTheDocument();
+      expect(screen.getByTestId(`identity-preview-${b}`)).toBeInTheDocument();
+    }
+    const density = await screen.findByTestId('identity-def-density');
+    expect(density.closest('label')).toHaveClass('sui-menu-row');
+    expect(density.closest('label')).toHaveAttribute('data-dimension', 'density');
+    expect([...density.querySelectorAll('option')].map((o) => o.value)).toEqual(['', 'comfortable', 'standard', 'compact']);
+    expect(screen.getByTestId('identity-status-locked')).toBeInTheDocument();
   });
 });

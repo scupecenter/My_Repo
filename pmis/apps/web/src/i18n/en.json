@@ -8759,7 +8759,9 @@
     "obsidian": "Obsidian",
     "sahara": "Sahara",
     "obsidian_desc": "A near-black sidebar with a gold accent. A control-room look, best in the dark theme.",
-    "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme."
+    "sahara_desc": "A warm sand page with an emerald accent and a deep green sidebar. Calm for long reading, best in the light theme.",
+    "primer": "Primer",
+    "primer_desc": "Clean Primer-style menus: plain surfaces, clear borders and a blue accent. Status colours stay as they are."
   },
   "apitokens": {
     "title": "API tokens",

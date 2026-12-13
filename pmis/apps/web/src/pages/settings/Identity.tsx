@@ -4,10 +4,11 @@ import { Lock } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { usePutUiLogo, useSetUiIdentity, useSetUiProductName, useUiProductName, useSetUiLogoDisplay, useSetUiLogoEnabled, useUiIdentity } from '@/api/settings';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
-import { BRAND_SWATCHES, BRANDS, type Brand } from '@/lib/brands';
+import { BRAND_SWATCHES, BRANDS, type Brand, type BrandSwatch } from '@/lib/brands';
 import { APPEARANCE_OPTIONS, type Appearance, type AppearanceKey } from '@/lib/appearance';
 import { fmtDateTime } from '@/lib/time';
 import { API_BASE } from '@/api/client';
@@ -48,9 +49,38 @@ function ProductNameCard({ canEdit }: { canEdit: boolean }) {
   );
 }
 
+/**
+ * Preview colours of the Primer colour/identity profile, in its light form: plain surfaces, clear
+ * borders and a blue accent. The profile itself is added by the design foundation; until a profile
+ * carries its own swatch in BRAND_SWATCHES, its preview falls back to these colours, so a profile
+ * listed from BRANDS never renders without a preview. Status colours are never part of a profile.
+ */
+export const PRIMER_PREVIEW_SWATCH: BrandSwatch = {
+  side: '#F6F8FA', sideInk: '#1F2328', sideMute: '#59636E', sideSel: '#EAEEF2', sideActive: '#1F2328', sideMark: '#FD8C73',
+  accent: '#0969DA', accentInk: '#FFFFFF', accentSoft: '#DDF4FF', accentText: '#0550AE',
+  bg: '#FFFFFF', card: '#FFFFFF', line: '#D1D9E0', ink: '#1F2328', mute: '#59636E',
+};
+
+/** The preview swatch of a profile, with the Primer preview as the safe fallback for a profile whose own swatch has not landed yet. */
+export function brandSwatch(brand: Brand): BrandSwatch {
+  return (BRAND_SWATCHES as Partial<Record<Brand, BrandSwatch>>)[brand] ?? PRIMER_PREVIEW_SWATCH;
+}
+
+/** A profile's name and description; a profile whose words have not landed yet still shows a clear name (Primer keeps its own name). */
+export function brandLabel(t: TFunction, brand: Brand): string {
+  return t(`brand.${brand}`, { defaultValue: (brand as string) === 'primer' ? 'Primer' : brand });
+}
+export function brandDesc(t: TFunction, brand: Brand, ar: boolean): string {
+  const fallback = (brand as string) === 'primer'
+    ? (ar ? 'قوائم بسيطة واضحة بأسلوب Primer: أسطح هادئة وحدود واضحة ولون مميز أزرق، وألوان الحالات تبقى كما هي.'
+      : 'Clean Primer-style menus: plain surfaces, clear borders and a blue accent. Status colours stay as they are.')
+    : '';
+  return t(`brand.${brand}_desc`, { defaultValue: fallback });
+}
+
 /** A small picture of a design (its light tokens): a sidebar with an active entry, a page with a card, an accent button and a soft chip. */
 export function BrandPreview({ brand }: { brand: Brand }) {
-  const s = BRAND_SWATCHES[brand];
+  const s = brandSwatch(brand);
   const bar = (w: string, c: string) => <span className="block h-1.5 rounded" style={{ width: w, background: c }} />;
   return (
     <div aria-hidden className="flex h-24 overflow-hidden rounded-md border border-line" data-testid={`identity-preview-${brand}`} dir="ltr">
@@ -110,15 +140,15 @@ export function Identity() {
             const on = v.brand === b;
             return (
               <label key={b} data-testid={`identity-card-${b}`} data-selected={on || undefined}
-                className={`card flex cursor-pointer flex-col gap-2 p-3 ${on ? 'ring-2 ring-accent' : ''} ${ro ? 'cursor-default' : ''}`}>
+                className={`card sui-profile-card flex cursor-pointer flex-col gap-2 p-3 ${on ? 'ring-2 ring-accent' : ''} ${ro ? 'cursor-default' : ''}`}>
                 <BrandPreview brand={b} />
                 <span className="flex items-center gap-2">
                   <input type="radio" name="identity-default" value={b} checked={on} disabled={ro} data-testid={`identity-default-${b}`}
                     onChange={() => setDraft({ ...v, brand: b })} />
-                  <span className="font-semibold">{t(`brand.${b}`)}</span>
+                  <span className="font-semibold">{brandLabel(t, b)}</span>
                   {b === cur.default_brand && <span className="chip bg-accentSoft text-accentText" data-testid={`identity-current-${b}`}>{t('identity.in_force')}</span>}
                 </span>
-                <span className="text-xs text-mute">{t(`brand.${b}_desc`)}</span>
+                <span className="text-xs text-mute">{brandDesc(t, b, ar)}</span>
               </label>
             );
           })}
@@ -127,10 +157,10 @@ export function Identity() {
       <fieldset>
         <legend className="mb-1 text-sm font-semibold">{t('identity.defaults_title')}</legend>
         <p className="mb-2 text-xs text-mute">{t('identity.defaults_note')}</p>
-        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4" data-testid="identity-defaults">
+        <div className="sui-menu-list" data-testid="identity-defaults">
           {(Object.keys(APPEARANCE_OPTIONS) as AppearanceKey[]).map((k) => (
-            <label key={k} className="block text-sm font-semibold">{t(`appearance.dim.${k}`)}
-              <select className="input mt-1 font-normal" data-testid={`identity-def-${k}`} disabled={ro}
+            <label key={k} className="sui-menu-row text-sm font-semibold" data-dimension={k}><span>{t(`appearance.dim.${k}`)}</span>
+              <select className="input sui-menu-select font-normal" data-testid={`identity-def-${k}`} disabled={ro}
                 value={v.defaults[k] ?? ''} onChange={(e) => setDraft({ ...v, defaults: { ...v.defaults, [k]: e.target.value === '' ? undefined : e.target.value } })}>
                 <option value="">{t('identity.defaults_builtin', { name: t(`appearance.opt.${k}.standard`) })}</option>
                 {APPEARANCE_OPTIONS[k].map((opt) => <option key={opt} value={opt}>{t(`appearance.opt.${k}.${opt}`)}</option>)}
@@ -197,7 +227,7 @@ export function Identity() {
           onSubmit={(reason) => set.mutate({ version: cur.version, default_brand: v.brand, allow_user_choice: v.allow, defaults: v.defaults, reason },
             { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); } })}>
           <p className="text-sm text-mute" data-testid="identity-confirm">
-            {t('identity.confirm', { name: t(`brand.${v.brand}`), choice: t(v.allow ? 'identity.choice_on' : 'identity.choice_off') })}
+            {t('identity.confirm', { name: brandLabel(t, v.brand), choice: t(v.allow ? 'identity.choice_on' : 'identity.choice_off') })}
           </p>
         </FormDialog>
       )}
