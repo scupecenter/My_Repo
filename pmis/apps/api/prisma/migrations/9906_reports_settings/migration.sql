@@ -317,6 +317,7 @@ DECLARE
   dict boolean := to_regclass('public.pmo_metric_definitions') IS NOT NULL;
   q text := coalesce(nullif(btrim(p_q), ''), NULL);
   reg jsonb; pmo jsonb;
+  dict_keys jsonb := '[]'::jsonb; rollup_keys jsonb := '[]'::jsonb; evm_keys jsonb := '[]'::jsonb; finance_keys jsonb := '[]'::jsonb;
 BEGIN
   IF me IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
   IF NOT public.app_has_permission(me, 'reports', 'view'::"PermissionAction") THEN
@@ -325,6 +326,12 @@ BEGIN
   SELECT value INTO cfg FROM public.settings WHERE key = 'reports.config';
   hidden := coalesce(cfg -> 'hidden', '[]'::jsonb);
   certified := coalesce(cfg -> 'certified_sources', '[]'::jsonb);
+  IF dict THEN
+    EXECUTE 'SELECT coalesce(jsonb_agg(key ORDER BY key), ''[]''::jsonb) FROM public.pmo_metric_definitions' INTO dict_keys;
+    EXECUTE 'SELECT coalesce(jsonb_agg(key ORDER BY key), ''[]''::jsonb) FROM public.pmo_metric_definitions WHERE key IN (''project_count'', ''site_count'', ''progress_weighted'', ''on_track_count'', ''at_risk_count'', ''not_started_count'', ''sites_per_project_avg'', ''regions_covered'', ''sites_active'', ''sites_cancelled'', ''sites_with_phase'', ''sites_without_progress'', ''portfolio_progress'', ''portfolio_planned'', ''portfolio_ahead'', ''metrics_coverage'', ''health_score'')' INTO rollup_keys;
+    EXECUTE 'SELECT coalesce(jsonb_agg(key ORDER BY key), ''[]''::jsonb) FROM public.pmo_metric_definitions WHERE key IN (''spi'', ''cpi'', ''eac'')' INTO evm_keys;
+    EXECUTE 'SELECT coalesce(jsonb_agg(key ORDER BY key), ''[]''::jsonb) FROM public.pmo_metric_definitions WHERE key IN (''budget_used_pct'', ''funding_committed'')' INTO finance_keys;
+  END IF;
   reg := coalesce((SELECT jsonb_agg(jsonb_build_object(
       'key', 'src_' || d.register_key, 'kind', 'register', 'source', d.register_key,
       'name_en', d.name_en, 'name_ar', d.name_ar,
@@ -346,7 +353,7 @@ BEGIN
       'rows', NULL::bigint, 'updated_at', NULL::timestamptz,
       'available', dict,
       'dependency', 'Metrics dictionary tables (#3913)',
-      'metric_keys', CASE WHEN dict THEN (SELECT coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb) FROM public.pmo_metric_definitions) ELSE '[]'::jsonb END,
+      'metric_keys', dict_keys,
       'dictionary_source', 'pmo_metric_definitions'),
     jsonb_build_object('key', 'pmo_portfolio_rollup', 'kind', 'pmo', 'source', 'portfolio_rollup',
       'name_en', 'Portfolio rollups', 'name_ar', 'تجميعات المحفظة',
@@ -354,18 +361,18 @@ BEGIN
       'module_key', 'reports', 'certified', 'pmo_portfolio_rollup' = ANY (SELECT jsonb_array_elements_text(certified)),
       'hidden', 'pmo_portfolio_rollup' = ANY (SELECT jsonb_array_elements_text(hidden)),
       'rows', NULL::bigint, 'updated_at', NULL::timestamptz,
-      'available', dict AND EXISTS (SELECT 1 FROM public.pmo_metric_definitions WHERE key IN ('project_count', 'site_count', 'progress_weighted')),
+      'available', dict AND rollup_keys @> '["project_count", "site_count", "progress_weighted"]'::jsonb,
       'dependency', 'J-1 metric dictionary',
-      'metric_keys', CASE WHEN dict THEN (SELECT coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb) FROM public.pmo_metric_definitions WHERE key IN ('project_count', 'site_count', 'progress_weighted', 'on_track_count', 'at_risk_count', 'not_started_count', 'sites_per_project_avg', 'regions_covered', 'sites_active', 'sites_cancelled', 'sites_with_phase', 'sites_without_progress', 'portfolio_progress', 'portfolio_planned', 'portfolio_ahead', 'metrics_coverage', 'health_score')) ELSE '[]'::jsonb END, 'dictionary_source', 'pmo_metric_definitions'),
+      'metric_keys', rollup_keys, 'dictionary_source', 'pmo_metric_definitions'),
     jsonb_build_object('key', 'pmo_evm', 'kind', 'pmo', 'source', 'evm',
       'name_en', 'Earned value and forecasting', 'name_ar', 'القيمة المكتسبة والتنبؤ',
       'description', 'SPI and CPI, the S-curve and the EAC range from the approved baseline.',
       'module_key', 'reports', 'certified', 'pmo_evm' = ANY (SELECT jsonb_array_elements_text(certified)),
       'hidden', 'pmo_evm' = ANY (SELECT jsonb_array_elements_text(hidden)),
       'rows', NULL::bigint, 'updated_at', NULL::timestamptz,
-      'available', dict AND EXISTS (SELECT 1 FROM public.pmo_metric_definitions WHERE key IN ('spi', 'cpi', 'eac')),
+      'available', dict AND evm_keys @> '["spi", "cpi", "eac"]'::jsonb,
       'dependency', 'J-3 baseline and measurement (SPI/CPI/EAC metric keys)',
-      'metric_keys', CASE WHEN dict THEN (SELECT coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb) FROM public.pmo_metric_definitions WHERE key IN ('spi', 'cpi', 'eac')) ELSE '[]'::jsonb END),
+      'metric_keys', evm_keys),
     jsonb_build_object('key', 'pmo_baselines', 'kind', 'pmo', 'source', 'baselines',
       'name_en', 'Baselines', 'name_ar', 'خطوط الأساس',
       'description', 'Approved baselines and their entries.',
@@ -417,9 +424,9 @@ BEGIN
       'module_key', 'reports', 'certified', 'pmo_finance' = ANY (SELECT jsonb_array_elements_text(certified)),
       'hidden', 'pmo_finance' = ANY (SELECT jsonb_array_elements_text(hidden)),
       'rows', NULL::bigint, 'updated_at', NULL::timestamptz,
-      'available', dict AND EXISTS (SELECT 1 FROM public.pmo_metric_definitions WHERE key IN ('budget_used_pct', 'funding_committed')),
+      'available', dict AND finance_keys @> '["budget_used_pct", "funding_committed"]'::jsonb,
       'dependency', 'J-1 metric dictionary',
-      'metric_keys', CASE WHEN dict THEN (SELECT coalesce(jsonb_agg(key ORDER BY key), '[]'::jsonb) FROM public.pmo_metric_definitions WHERE key IN ('budget_used_pct', 'funding_committed')) ELSE '[]'::jsonb END));
+      'metric_keys', finance_keys));
   IF q IS NOT NULL THEN
     pmo := (SELECT coalesce(jsonb_agg(x), '[]'::jsonb) FROM jsonb_array_elements(pmo) x
       WHERE x ->> 'key' ILIKE '%' || q || '%' OR x ->> 'name_en' ILIKE '%' || q || '%' OR coalesce(x ->> 'name_ar', '') ILIKE '%' || q || '%');
@@ -495,4 +502,17 @@ BEGIN
   EXECUTE def;
 END $$;
 
+DO $$
+DECLARE def text; anchor text := '''team_scope_checks'', ''comment_mentions'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''report_favourites''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || '''report_favourites'', ''report_recent_views'', ');
+  END IF;
+END $$;
+
+ALTER TABLE public.report_favourites OWNER TO pmis_definer;
+ALTER TABLE public.report_recent_views OWNER TO pmis_definer;
+REVOKE ALL ON public.report_favourites, public.report_recent_views FROM PUBLIC;
 GRANT SELECT, DELETE ON public.report_favourites, public.report_recent_views TO pmis_reset_owner;

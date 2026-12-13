@@ -1,7 +1,6 @@
 import { Injectable } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { AccessService } from "../access/access.service";
-import { StepUpService } from "../auth/step-up.service";
 import type { AuthContext } from "../auth/auth.types";
 import { parseIfMatch } from "../common/etag";
 import { parse } from "../common/zod";
@@ -27,7 +26,6 @@ export class ReportsSettingsService {
   constructor(
     private readonly db: DbService,
     private readonly access: AccessService,
-    private readonly stepUp: StepUpService,
   ) {}
 
   private async dto(j: ReportsConfigJson) {
@@ -52,9 +50,8 @@ export class ReportsSettingsService {
   }
 
   /** PUT /settings/reports */
-  async put(auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
+  async put(_auth: AuthContext, ifMatch: string | undefined, raw: unknown) {
     await this.access.requireAdmin("admin.settings", "edit");
-    await this.stepUp.require(auth);
     const version = parseIfMatch(ifMatch);
     const { reason, ...config } = parse(reportsSettingsPutSchema, raw);
     const r = await this.db.tx.$queryRaw<{ j: ReportsConfigJson }[]>(Prisma.sql`
