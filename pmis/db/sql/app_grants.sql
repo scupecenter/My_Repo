@@ -210,4 +210,10 @@ REVOKE ALL ON connect_mobile_push_secrets FROM sham_app, pmis_app; -- 9732: the 
 REVOKE ALL ON connect_mobile_signing_secret FROM sham_app, pmis_app; -- 9732: the sealed mobile signing secret only through mobile_signing_key_store / mobile_signing_key_state / mobile_signing_key_sealed (owner pmis_definer)
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON change_requests, as_built_type_sources FROM sham_app, pmis_app; -- 0062: the typed projections of Change Control, RF & Design, Acquisition, Readiness & Handover and As-Built are written only by the approval feeds (p4a_feed_*, owner pmis_definer); the item-type sources of As-Built are configuration
 REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON projects, project_members FROM sham_app, pmis_app;  -- 2640 / 7226 / 9183: projects and their membership are written only by the seed path and the migration role; reads are row-scoped to the member
+REVOKE ALL ON pmo_portfolios, pmo_portfolio_projects, pmo_portfolio_members, pmo_strategies, pmo_strategy_goals, pmo_rebalance_runs, pmo_rebalance_items, pmo_terminations, pmo_termination_steps, pmo_metric_definitions, pmo_metric_values, pmo_metric_inputs, pmo_benefit_goal_links FROM sham_app, pmis_app;  -- 9643-9646: the PMO foundation tables only through the pmo_* definer functions (owner pmis_definer)
+DO $$ BEGIN
+  -- 9643: the portfolio-site view is a view, so the blanket grant on all tables would reach it on every deploy; it is read only through the pmo_* definer functions.
+  EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM sham_app, pmis_app';
+  EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM sham_app, pmis_app';
+END $$;
 REVOKE ALL ON pmo_business_cases FROM sham_app, pmis_app;  -- 11624: business case register only through definer doors (owner pmis_definer)
