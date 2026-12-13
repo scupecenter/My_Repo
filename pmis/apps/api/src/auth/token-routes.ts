@@ -16,7 +16,17 @@ export const TOKEN_SCOPE_PREFIXES: Record<string, readonly string[]> = {
 /** Parts of a read prefix that stay closed: file downloads, exports and anything that hands out a file. */
 const READ_DENY = /\/(download|downloads|export|exports|zip|files|documents\/[^/]+\/(download|content))(\/|$)/;
 
+/** The complete write allowlist of the Connect Mobile bearer scope (9732): briefcase sync and push registration only. */
+export const CONNECT_MOBILE_WRITE_PATHS: readonly string[] = [
+  '/connect-mobile/sync/actions',
+  '/connect-mobile/push/register',
+  '/connect-mobile/push/unregister',
+];
+
 export function tokenMayCall(scopes: readonly string[], method: string, path: string): boolean {
+  // The one write scope: Connect Mobile sync and push registration, exact paths only. The service additionally
+  // requires the bearer_write_enabled switch (off by default); every other write stays closed to tokens.
+  if (method === 'POST' && scopes.includes('connect-mobile.write') && CONNECT_MOBILE_WRITE_PATHS.includes(path)) return true;
   if (method !== 'GET' && method !== 'HEAD') return false;
   if (READ_DENY.test(path)) return false;
   return scopes.some((s) => (TOKEN_SCOPE_PREFIXES[s] ?? []).some((p) => path === p || path.startsWith(p + '/')));
