@@ -135,17 +135,16 @@ export function PmoAllocation() {
     }
     if (!list.data.items.length) return <EmptyState title={t('pmo_allocation.empty')} hint={t('pmo_allocation.empty_hint')} testid="pmoalloc-empty" />;
     return (
-      <table className="w-full text-sm">
-        <thead><tr><th scope="col" className="p-1 text-start">{t('pmo_allocation.person')}</th><th scope="col" className="p-1 text-start">{t('pmo_allocation.skill')}</th><th scope="col" className="p-1 text-start">{t('pmo_allocation.dates')}</th><th scope="col" className="p-1 text-start">{t('pmo_allocation.amount')}</th><th scope="col" className="p-1 text-start">{t('pmo_allocation.status')}</th><th scope="col" className="p-1 text-start">{t('pmo_allocation.actions')}</th></tr></thead>
-        <tbody>
+      <div className="space-y-2 text-sm" role="table" aria-label={t('pmo_allocation.title')}>
+        <div className="grid grid-cols-6 gap-2 font-semibold" role="row"><span className="p-1">{t('pmo_allocation.person')}</span><span className="p-1">{t('pmo_allocation.skill')}</span><span className="p-1">{t('pmo_allocation.dates')}</span><span className="p-1">{t('pmo_allocation.amount')}</span><span className="p-1">{t('pmo_allocation.status')}</span><span className="p-1">{t('pmo_allocation.actions')}</span></div>
           {list.data.items.map((a) => (
-            <tr key={a.id} data-testid={`pmoalloc-row-${a.id}`}>
-              <td className="p-1">{a.person_name ?? a.person_id}</td>
-              <td className="p-1">{a.skill_name ?? a.skill_code}</td>
-              <td className="p-1">{a.start_date} – {a.end_date}</td>
-              <td className="p-1">{a.mode === 'hours' ? t('pmo_allocation.hours_n', { n: a.hours }) : t('pmo_allocation.pct_n', { n: a.pct })}</td>
-              <td className="p-1"><span className={`chip ${TONE[a.status] ?? ''}`}>{t(`pmo_allocation.status_${a.status}`)}</span>{a.expired && <span className="chip bg-lateBg text-lateInk">{t('pmo_allocation.expired')}</span>}</td>
-              <td className="p-1">
+            <div key={a.id} data-testid={`pmoalloc-row-${a.id}`} className="grid grid-cols-6 items-start gap-2" role="row">
+              <span className="p-1">{a.person_name ?? a.person_id}</span>
+              <span className="p-1">{a.skill_name ?? a.skill_code}</span>
+              <span className="p-1">{a.start_date} – {a.end_date}</span>
+              <span className="p-1">{a.mode === 'hours' ? t('pmo_allocation.hours_n', { n: a.hours }) : t('pmo_allocation.pct_n', { n: a.pct })}</span>
+              <span className="p-1"><span className={`chip ${TONE[a.status] ?? ''}`}>{t(`pmo_allocation.status_${a.status}`)}</span>{a.expired && <span className="chip bg-lateBg text-lateInk">{t('pmo_allocation.expired')}</span>}</span>
+              <span className="p-1">
                 <span className="flex flex-wrap gap-1">
                   {a.status === 'requested' && <button type="button" className="btn" data-testid={`pmoalloc-commit-${a.id}`} onClick={() => void decide(a, 'commit')}>{t('pmo_allocation.commit')}</button>}
                   {a.status === 'requested' && <button type="button" className="btn" data-testid={`pmoalloc-cancel-${a.id}`} onClick={() => void decide(a, 'cancel')}>{t('pmo_allocation.cancel')}</button>}
@@ -172,11 +171,10 @@ export function PmoAllocation() {
                     <button type="button" className="btn" data-testid={`pmoalloc-resolve-apply-${a.id}`} onClick={() => void resolve(a)}>{t('pmo_allocation.apply')}</button>
                   </span>
                 )}
-              </td>
-            </tr>
+              </span>
+            </div>
           ))}
-        </tbody>
-      </table>
+        </div>
     );
   };
   return (

@@ -214,7 +214,7 @@ describe('the side menu with a shared layout', () => {
     expect(screen.getByTestId('nav-editor')).toBeInTheDocument();
     expect(editItems('work').slice(0, 4)).toEqual(['my_work', 'daily_plan', 'inbox', 'mail']);
     key('i:approvals', ' ');
-    expect(live()).toMatch(/Approvals picked up: position 5 of 13 in Work/);
+    expect(live()).toMatch(/Approvals picked up: position 5 of 14 in Work/);
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
     key('i:approvals', 'ArrowUp');
