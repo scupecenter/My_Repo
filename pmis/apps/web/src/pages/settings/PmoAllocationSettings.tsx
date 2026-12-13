@@ -13,6 +13,11 @@ interface Values {
   request_ttl_days: number;
   simulation_weeks: number;
   notify_decisions: boolean;
+  reallocation_enabled: boolean;
+  reallocation_go_live_weight: number;
+  reallocation_capacity_weight: number;
+  reallocation_min_score: number;
+  reallocation_horizon_weeks: number;
 }
 interface Doc { version?: number; can_edit?: boolean; settings?: Record<string, unknown>; [k: string]: unknown }
 
@@ -35,7 +40,7 @@ export function PmoAllocationSettings() {
   if (q.isError) return <p role="alert" className="card p-4 text-lateInk" data-testid="pmoAllocSet-error">{errText(q.error, t)}</p>;
   if (!q.data) return <QueryFallback queries={[q]} testid="pmoAllocSet-loading" />;
   const src = q.data as unknown as Record<string, unknown>;
-  const loaded: Values = { default_mode: (src.default_mode as never) ?? 'hours', default_weekly_hours: (src.default_weekly_hours as never) ?? 40, over_allocation_pct: (src.over_allocation_pct as never) ?? 100, request_ttl_days: (src.request_ttl_days as never) ?? 14, simulation_weeks: (src.simulation_weeks as never) ?? 12, notify_decisions: (src.notify_decisions as never) ?? false };
+  const loaded: Values = { default_mode: (src.default_mode as never) ?? 'hours', default_weekly_hours: (src.default_weekly_hours as never) ?? 40, over_allocation_pct: (src.over_allocation_pct as never) ?? 100, request_ttl_days: (src.request_ttl_days as never) ?? 14, simulation_weeks: (src.simulation_weeks as never) ?? 12, notify_decisions: (src.notify_decisions as never) ?? false, reallocation_enabled: (src.reallocation_enabled as never) ?? false, reallocation_go_live_weight: (src.reallocation_go_live_weight as never) ?? 60, reallocation_capacity_weight: (src.reallocation_capacity_weight as never) ?? 40, reallocation_min_score: (src.reallocation_min_score as never) ?? 50, reallocation_horizon_weeks: (src.reallocation_horizon_weeks as never) ?? 8 };
   const v = draft ?? loaded;
   const set = (next: Values) => setDraft(next);
   const canEdit = q.data.can_edit !== false;
@@ -73,6 +78,30 @@ export function PmoAllocationSettings() {
       <label className="flex items-center gap-2 text-sm font-semibold">
         <input type="checkbox" disabled={!canEdit} data-testid="pmoAllocSet-notify_decisions" checked={v.notify_decisions === true} onChange={(e) => set({ ...v, notify_decisions: e.target.checked })} />
         <span>{t('pmoAllocSet.notify_decisions')}<span className="block text-xs font-normal text-mute">{t('pmoAllocSet.notify_decisions_hint')}</span></span>
+      </label>
+      <label className="flex items-center gap-2 text-sm font-semibold">
+        <input type="checkbox" disabled={!canEdit} data-testid="pmoAllocSet-reallocation_enabled" checked={v.reallocation_enabled === true} onChange={(e) => set({ ...v, reallocation_enabled: e.target.checked })} />
+        <span>{t('pmoAllocSet.reallocation_enabled')}<span className="block text-xs font-normal text-mute">{t('pmoAllocSet.reallocation_enabled_hint')}</span></span>
+      </label>
+      <label className="block text-sm font-semibold">{t('pmoAllocSet.reallocation_go_live_weight')}
+        <input type="number" min={0} max={100} className="input mt-1 w-32 font-normal" disabled={!canEdit}
+          data-testid="pmoAllocSet-reallocation_go_live_weight" value={v.reallocation_go_live_weight} onChange={(e) => set({ ...v, reallocation_go_live_weight: Number(e.target.value) })} />
+        <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.reallocation_go_live_weight_hint')}</span>
+      </label>
+      <label className="block text-sm font-semibold">{t('pmoAllocSet.reallocation_capacity_weight')}
+        <input type="number" min={0} max={100} className="input mt-1 w-32 font-normal" disabled={!canEdit}
+          data-testid="pmoAllocSet-reallocation_capacity_weight" value={v.reallocation_capacity_weight} onChange={(e) => set({ ...v, reallocation_capacity_weight: Number(e.target.value) })} />
+        <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.reallocation_capacity_weight_hint')}</span>
+      </label>
+      <label className="block text-sm font-semibold">{t('pmoAllocSet.reallocation_min_score')}
+        <input type="number" min={0} max={100} className="input mt-1 w-32 font-normal" disabled={!canEdit}
+          data-testid="pmoAllocSet-reallocation_min_score" value={v.reallocation_min_score} onChange={(e) => set({ ...v, reallocation_min_score: Number(e.target.value) })} />
+        <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.reallocation_min_score_hint')}</span>
+      </label>
+      <label className="block text-sm font-semibold">{t('pmoAllocSet.reallocation_horizon_weeks')}
+        <input type="number" min={1} max={26} className="input mt-1 w-32 font-normal" disabled={!canEdit}
+          data-testid="pmoAllocSet-reallocation_horizon_weeks" value={v.reallocation_horizon_weeks} onChange={(e) => set({ ...v, reallocation_horizon_weeks: Number(e.target.value) })} />
+        <span className="block text-xs font-normal text-mute">{t('pmoAllocSet.reallocation_horizon_weeks_hint')}</span>
       </label>
       {canEdit ? (
         <div className="flex gap-2">

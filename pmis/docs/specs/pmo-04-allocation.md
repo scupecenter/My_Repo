@@ -47,6 +47,11 @@ setting is available in every type. The other values:
   tells the requester and the allocated person in the inbox (kind
   `pmo_allocation`, registered in the notification catalogue), linking to
   the allocation page.
+- `reallocation_enabled` (default off), `reallocation_go_live_weight`
+  (0-100, default 60), `reallocation_capacity_weight` (0-100, default 40;
+  at least one weight above zero), `reallocation_min_score` (0-100,
+  default 50) and `reallocation_horizon_weeks` (1-26, default 8): the
+  capacity reallocation preview below.
 
 Guarded like `capacity.plan` (`settings_guarded_keys`): a System Admin edits it
 with a reason, a step-up and If-Match; the save is audited `pmo_allocation_update`.
@@ -91,7 +96,23 @@ Decisions are audited (`pmo_allocation_applied`).
    A run can be saved as a scenario (`GET`/`POST /pmo/allocation-simulations`,
    `GET`/`PUT /pmo/allocation-simulations/{id}`, `DELETE` hides it);
    saving needs `overrides.reassign` administer.
-7. **Export.** `GET /pmo/allocations/export` downloads the list (the same
+7. **Reallocation preview.** `POST /pmo/allocations/reallocation-preview`
+   ranks up to 20 candidate site allocations (each with its go-live date) by
+   go-live urgency and the actual team capacity from the simulation door,
+   using the settings weights, minimum score and horizon. It returns a
+   ranked recommendation (`protect`, `resolve_first`, `defer_or_reassign`,
+   `schedule_after`) plus baseline (input order, manual) vs recommended
+   metrics: booking conflicts, replan minutes (45 per manual conflict + 15
+   review per displaced candidate) and go-live hit %. Preview only:
+   `applied` is always false, nothing is written, and an authorized human
+   decides through commit/resolve (audited there). Off by default: while
+   disabled it returns `enabled: false` with no recommendations.
+   Deterministic benchmark (`apps/api/test/pmo-allocation-reallocation.test.ts`,
+   6 telecom sites, 2 teams at 40 h/week, triple-booked weeks 0-1, same
+   sample both sides): before 4 booking conflicts, 320 excess hours, 240
+   replan minutes, go-live hit 2/6 = 33.33%; after 0 conflicts, 0 excess
+   hours, 60 replan minutes, go-live hit 6/6 = 100%.
+8. **Export.** `GET /pmo/allocations/export` downloads the list (the same
    region scope and filters) as CSV.
 
 ## Weekly load
@@ -114,6 +135,10 @@ through the guarded settings dialog).
   commit, commit refused while over, resolve (move, reduce), release, cancel,
   conflicts, skills, simulation (no write), saved scenarios (save, list, 412,
   hide, 404), settings doors.
+- `apps/api/test/pmo-allocation-reallocation.test.ts`: deterministic
+  before/after benchmark (conflicts, replan minutes, go-live hit %). The
+  preview door itself is covered in `pmo-allocation.test.ts` (off by
+  default, ranked when enabled, no write).
 - `apps/web/src/pages/PmoAllocation.test.tsx`: the seeded conflict, commit of
   the seeded request, a new request plus simulation, saving the PMO type.
 - `tests/db-security/cases/F5_grants_rls_inventory.sql` case RL-INV-12: the
@@ -126,6 +151,7 @@ through the guarded settings dialog).
 `POST /pmo/allocations/{id}/commit`, `/release`, `/cancel`, `/resolve`,
 `GET /pmo/allocations/conflicts`,
 `GET /pmo/allocations/skills/{person_id}/{skill}`,
-`POST /pmo/allocations/simulate`, `GET /pmo/allocations/export`,
+`POST /pmo/allocations/simulate`,
+`POST /pmo/allocations/reallocation-preview`, `GET /pmo/allocations/export`,
 `GET`/`POST /pmo/allocation-simulations`,
 `GET`/`PUT`/`DELETE /pmo/allocation-simulations/{id}`.

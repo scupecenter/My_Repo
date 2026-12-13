@@ -148,6 +148,7 @@ export type PmoAllocationSkills = S['PmoAllocationSkills'];
 export type PmoAllocationSimulation = S['PmoAllocationSimulation'];
 export type PmoAllocationSimulationList = S['PmoAllocationSimulationList'];
 export type PmoAllocationSimulationResult = S['PmoAllocationSimulationResult'];
+export type PmoAllocationReallocationPreview = S['PmoAllocationReallocationPreview'];
 export type CapacityCell = S['CapacityCell'];
 export type LoginPage = S['LoginPage'];
 export type LoginPagePublic = S['LoginPagePublic'];

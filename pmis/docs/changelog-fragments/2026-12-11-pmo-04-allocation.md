@@ -32,3 +32,11 @@ anything and is never applied before approval.
 Migration 9647 (`db/sql/9647_pmo_allocation.sql`, mirror
 `apps/api/prisma/migrations/9647_pmo_allocation/migration.sql`). Spec
 `docs/specs/pmo-04-allocation.md`.
+
+- Capacity reallocation preview (`POST /pmo/allocations/reallocation-preview`,
+  off by default): ranks candidate site allocations by go-live urgency and
+  simulated actual team capacity with admin weights, minimum score and
+  horizon in the same audited setting. Recommendation only, never
+  auto-applied; an authorized human decides through commit/resolve.
+  Benchmark on one deterministic sample (6 sites, 2 teams): booking
+  conflicts 4 -> 0, replan minutes 240 -> 60, go-live hit 33.33% -> 100%.

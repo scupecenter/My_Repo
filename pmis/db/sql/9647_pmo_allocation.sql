@@ -24,6 +24,9 @@
 -- NOTIFY. With the `notify_decisions` setting on (off by default), a commit, release, cancel or resolve tells the requester and the
 --   allocated person through notify_emit (kind pmo_allocation, registered in notif_catalogue below, link to the allocation page).
 --   The CSV export door reads the same region scope as the list.
+-- REALLOCATION PREVIEW. With `reallocation_enabled` on (off by default), POST /pmo/allocations/reallocation-preview ranks candidate
+--   site allocations by go-live urgency and the simulated actual team capacity (weights, minimum score and horizon are settings).
+--   Preview/recommendation only: it never writes or applies; an authorized human decides through commit/resolve (audited there).
 -- SETTING. `pmo.allocation` holds allocation defaults only. PMO type is owned solely by #3865; state reads it read-only. The
 --   allocation defaults. The type is a setting only: no feature is gated by it and no behaviour changes with it. Changed only through
 --   admin_set_pmo_allocation (System Admin, reason, step-up, If-Match, audited).
@@ -41,8 +44,8 @@ GRANT SELECT, INSERT, UPDATE ON settings TO pmis_definer;
 
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('pmo.allocation',
-        '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb,
-        'PMO allocation (9647): {default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions}. Changed only through admin_set_pmo_allocation.', now())
+        '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8}'::jsonb,
+        'PMO allocation (9647): {default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks}. Changed only through admin_set_pmo_allocation.', now())
 ON CONFLICT (key) DO NOTHING;
 
 DROP TRIGGER IF EXISTS b_settings_pmo_allocation ON settings;
@@ -58,7 +61,7 @@ CREATE TRIGGER b_settings_pmo_allocation_delete BEFORE DELETE ON settings FOR EA
 -- The setting as stored (only the door writes it); a damaged value reads as the default.
 CREATE OR REPLACE FUNCTION public.pmo_allocation_cfg() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE v jsonb; d jsonb := '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb;
+DECLARE v jsonb; d jsonb := '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8}'::jsonb;
 BEGIN
   SELECT value INTO v FROM public.settings WHERE key = 'pmo.allocation';
   IF v IS NULL OR jsonb_typeof(v) <> 'object' THEN RETURN d; END IF;
@@ -90,7 +93,7 @@ BEGIN
     PERFORM public.wfe_err1('/', 'invalid', 'The allocation settings must be an object.');
   END IF;
   SELECT string_agg(key, ', ' ORDER BY key COLLATE "C") INTO bad FROM jsonb_object_keys(p_body) key
-   WHERE key NOT IN ('default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions');
+   WHERE key NOT IN ('default_mode', 'default_weekly_hours', 'over_allocation_pct', 'request_ttl_days', 'simulation_weeks', 'notify_decisions', 'reallocation_enabled', 'reallocation_go_live_weight', 'reallocation_capacity_weight', 'reallocation_min_score', 'reallocation_horizon_weeks');
   IF bad IS NOT NULL THEN PERFORM public.wfe_err1('/', 'unknown_field', format('Unknown keys: %s', bad)); END IF;
   IF NOT (p_body ->> 'default_mode') IN ('hours', 'percentages') THEN
     PERFORM public.wfe_err1('/default_mode', 'invalid', 'The default allocation mode is hours or percentages.');
@@ -114,15 +117,42 @@ BEGIN
   IF jsonb_typeof(p_body -> 'notify_decisions') <> 'boolean' THEN
     PERFORM public.wfe_err1('/notify_decisions', 'invalid', 'Decision notifications are on or off.');
   END IF;
+  IF jsonb_typeof(p_body -> 'reallocation_enabled') <> 'boolean' THEN
+    PERFORM public.wfe_err1('/reallocation_enabled', 'invalid', 'The capacity reallocation preview is on or off.');
+  END IF;
+  IF jsonb_typeof(p_body -> 'reallocation_go_live_weight') <> 'number' OR (p_body ->> 'reallocation_go_live_weight')::numeric NOT BETWEEN 0 AND 100
+     OR (p_body ->> 'reallocation_go_live_weight')::numeric <> trunc((p_body ->> 'reallocation_go_live_weight')::numeric) THEN
+    PERFORM public.wfe_err1('/reallocation_go_live_weight', 'invalid', 'The go-live ranking weight is a whole number from 0 to 100.');
+  END IF;
+  IF jsonb_typeof(p_body -> 'reallocation_capacity_weight') <> 'number' OR (p_body ->> 'reallocation_capacity_weight')::numeric NOT BETWEEN 0 AND 100
+     OR (p_body ->> 'reallocation_capacity_weight')::numeric <> trunc((p_body ->> 'reallocation_capacity_weight')::numeric) THEN
+    PERFORM public.wfe_err1('/reallocation_capacity_weight', 'invalid', 'The capacity ranking weight is a whole number from 0 to 100.');
+  END IF;
+  IF (p_body ->> 'reallocation_go_live_weight')::int + (p_body ->> 'reallocation_capacity_weight')::int = 0 THEN
+    PERFORM public.wfe_err1('/reallocation_capacity_weight', 'invalid', 'At least one ranking weight is above zero.');
+  END IF;
+  IF jsonb_typeof(p_body -> 'reallocation_min_score') <> 'number' OR (p_body ->> 'reallocation_min_score')::numeric NOT BETWEEN 0 AND 100
+     OR (p_body ->> 'reallocation_min_score')::numeric <> trunc((p_body ->> 'reallocation_min_score')::numeric) THEN
+    PERFORM public.wfe_err1('/reallocation_min_score', 'invalid', 'The minimum recommendation score is a whole number from 0 to 100.');
+  END IF;
+  IF jsonb_typeof(p_body -> 'reallocation_horizon_weeks') <> 'number' OR (p_body ->> 'reallocation_horizon_weeks')::numeric NOT BETWEEN 1 AND 26
+     OR (p_body ->> 'reallocation_horizon_weeks')::numeric <> trunc((p_body ->> 'reallocation_horizon_weeks')::numeric) THEN
+    PERFORM public.wfe_err1('/reallocation_horizon_weeks', 'invalid', 'The reallocation horizon is a whole number of weeks from 1 to 26.');
+  END IF;
   nxt := jsonb_build_object('default_mode', p_body ->> 'default_mode',
                             'default_weekly_hours', (p_body ->> 'default_weekly_hours')::int,
                             'over_allocation_pct', (p_body ->> 'over_allocation_pct')::int,
                             'request_ttl_days', (p_body ->> 'request_ttl_days')::int,
                             'simulation_weeks', (p_body ->> 'simulation_weeks')::int,
-                            'notify_decisions', (p_body -> 'notify_decisions')::boolean);
+                            'notify_decisions', (p_body -> 'notify_decisions')::boolean,
+                            'reallocation_enabled', (p_body -> 'reallocation_enabled')::boolean,
+                            'reallocation_go_live_weight', (p_body ->> 'reallocation_go_live_weight')::int,
+                            'reallocation_capacity_weight', (p_body ->> 'reallocation_capacity_weight')::int,
+                            'reallocation_min_score', (p_body ->> 'reallocation_min_score')::int,
+                            'reallocation_horizon_weeks', (p_body ->> 'reallocation_horizon_weeks')::int);
   INSERT INTO public.settings (key, value, description, updated_at)
   VALUES ('pmo.allocation',
-          '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false}'::jsonb,
+          '{"default_mode": "hours", "default_weekly_hours": 40, "over_allocation_pct": 100, "request_ttl_days": 7, "simulation_weeks": 8, "notify_decisions": false, "reallocation_enabled": false, "reallocation_go_live_weight": 60, "reallocation_capacity_weight": 40, "reallocation_min_score": 50, "reallocation_horizon_weeks": 8}'::jsonb,
           'PMO allocation (9647). Changed only through admin_set_pmo_allocation.', now())
   ON CONFLICT (key) DO NOTHING;
   PERFORM 1 FROM public.settings WHERE key = 'pmo.allocation' FOR UPDATE;

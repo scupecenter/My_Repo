@@ -10,6 +10,7 @@ import { StepUpService } from '../auth/step-up.service';
 import { DbService } from '../db/db.service';
 import type { AuthContext } from '../auth/auth.types';
 import { RateLimiter } from '../auth/rate-limiter';
+import { evaluatePlan, rankCandidates, type ReallocationCandidate } from './reallocation';
 
 const dateRe = /^\d{4}-\d{2}-\d{2}$/;
 const date = z.string().regex(dateRe);
@@ -61,6 +62,25 @@ const simulateSchema = z.object({
   region_id: z.number().int().min(1).max(999999).nullable().optional(),
   proposals,
 }).strict();
+const candidate = z.object({
+  site_id: uuidSchema,
+  person_id: uuidSchema.nullable().optional(),
+  person_name: z.string().trim().min(1).max(120).nullable().optional(),
+  skill_code: z.string().regex(/^[a-z0-9_]{2,30}$/),
+  mode,
+  hours: z.number().gt(0).max(10000).nullable().optional(),
+  pct: z.number().int().min(1).max(100).nullable().optional(),
+  start_date: date,
+  end_date: date,
+  go_live_date: date,
+  note: z.string().max(1000).nullable().optional(),
+}).strict().refine((p) => (p.mode === 'hours' ? p.hours !== undefined && p.hours !== null : p.pct !== undefined && p.pct !== null), {
+  message: 'hours mode needs hours, percentages mode needs pct.',
+});
+const previewSchema = z.object({
+  region_id: z.number().int().min(1).max(999999).nullable().optional(),
+  candidates: z.array(candidate).min(1).max(20),
+}).strict();
 const saveSchema = z.object({
   name: z.string(),
   note: z.string().nullable().optional(),
@@ -76,8 +96,15 @@ const settingsBody = z.object({
   request_ttl_days: z.number().int().min(1).max(30),
   simulation_weeks: z.number().int().min(1).max(26),
   notify_decisions: z.boolean(),
+  reallocation_enabled: z.boolean(),
+  reallocation_go_live_weight: z.number().int().min(0).max(100),
+  reallocation_capacity_weight: z.number().int().min(0).max(100),
+  reallocation_min_score: z.number().int().min(0).max(100),
+  reallocation_horizon_weeks: z.number().int().min(1).max(26),
   reason: z.string().trim().min(3).max(1000),
-}).strict();
+}).strict().refine((b) => b.reallocation_go_live_weight + b.reallocation_capacity_weight > 0, {
+  message: 'At least one ranking weight is above zero.',
+});
 
 export interface PmoAllocationSettingsDto {
   pmo_type: string | null; // read-only from #3865 settings key; never written here
@@ -87,11 +114,22 @@ export interface PmoAllocationSettingsDto {
   request_ttl_days: number;
   simulation_weeks: number;
   notify_decisions: boolean;
+  reallocation_enabled: boolean;
+  reallocation_go_live_weight: number;
+  reallocation_capacity_weight: number;
+  reallocation_min_score: number;
+  reallocation_horizon_weeks: number;
   updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null;
   version: number;
   can_edit: boolean;
 }
+
+const metricJson = (m: ReturnType<typeof evaluatePlan>) => ({
+  candidates: m.candidates, booking_conflicts: m.bookingConflicts, excess_hours: m.excessHours,
+  scheduled_conflicts: m.scheduledConflicts, displaced: m.displaced, replan_minutes: m.replanMinutes,
+  go_live_hits: m.goLiveHits, go_live_hit_pct: m.goLiveHitPct,
+});
 
 /**
  * PMO-04 (migration 9647): dated resource allocation by hours or percentages, with skills matching, a request-and-commit workflow,
@@ -190,6 +228,82 @@ export class PmoAllocationService {
     await this.limit(auth);
     const b = parse(simulateSchema, body ?? {});
     return this.call(Prisma.sql`SELECT pmo_alloc_simulate(${JSON.stringify(b.proposals)}::jsonb, ${b.region_id ?? null}::integer) AS j`);
+  }
+
+  /**
+   * Capacity reallocation preview: ranks candidate site allocations by go-live
+   * urgency and the actual team capacity from the existing simulation door.
+   * Recommendation only (applied: false); the authorized human decides through
+   * the existing commit/resolve doors. Off by default via settings.
+   */
+  async reallocationPreview(auth: AuthContext, body: unknown): Promise<unknown> {
+    await this.limit(auth);
+    const b = parse(previewSchema, body ?? {});
+    const settings = await this.getSettings();
+    const proposals = b.candidates.map(({ go_live_date: _goLive, ...p }) => p);
+    const sim = (await this.call(
+      Prisma.sql`SELECT pmo_alloc_simulate(${JSON.stringify(proposals)}::jsonb, ${b.region_id ?? null}::integer) AS j`,
+    )) as { as_of: string; totals: unknown; rows: { person_id: string | null; person_name: string | null; week: string; capacity_hours: number; load_pct: number; status: string }[] };
+    if (!settings.reallocation_enabled) {
+      return { enabled: false, applied: false, decision: 'authorized_human', as_of: sim.as_of, simulation_totals: sim.totals, recommendations: [], metrics: null };
+    }
+    const monday = (d: string) => {
+      const dt = new Date(`${d}T00:00:00Z`);
+      dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7));
+      return dt.getTime();
+    };
+    const weekMs = 7 * 24 * 3600 * 1000;
+    const origin = Math.min(...b.candidates.map((c) => monday(c.start_date)));
+    const weights = {
+      goLive: settings.reallocation_go_live_weight,
+      capacity: settings.reallocation_capacity_weight,
+      minScore: settings.reallocation_min_score,
+      horizonWeeks: settings.reallocation_horizon_weeks,
+    };
+    const abstract: ReallocationCandidate[] = b.candidates.map((c, i) => {
+      const rows = sim.rows.filter(
+        (r) => (c.person_id ? r.person_id === c.person_id : r.person_name === c.person_name)
+          && monday(r.week) >= monday(c.start_date) && monday(r.week) <= monday(c.end_date),
+      );
+      const capacity = rows[0]?.capacity_hours ?? settings.default_weekly_hours;
+      const durationWeeks = Math.max(1, Math.round((monday(c.end_date) - monday(c.start_date)) / weekMs) + 1);
+      return {
+        id: `${c.site_id}#${i}`,
+        team: c.person_id ?? c.person_name ?? '',
+        weeklyHours: c.mode === 'percentages' ? Math.round(((c.pct ?? 0) * capacity) / 100 * 100) / 100 : Math.round(((c.hours ?? 0) / durationWeeks) * 100) / 100,
+        capacityHours: capacity,
+        startWeek: Math.round((monday(c.start_date) - origin) / weekMs),
+        durationWeeks,
+        goLiveWeek: Math.round((monday(c.go_live_date) - origin) / weekMs),
+        maxLoadPct: rows.length ? Math.max(...rows.map((r) => r.load_pct)) : 0,
+        overWeeks: rows.filter((r) => r.status === 'over').length,
+      };
+    });
+    const ranked = rankCandidates(abstract, weights);
+    const byId = new Map(b.candidates.map((c, i) => [`${c.site_id}#${i}`, c]));
+    return {
+      enabled: true,
+      applied: false,
+      decision: 'authorized_human',
+      as_of: sim.as_of,
+      horizon_weeks: weights.horizonWeeks,
+      simulation_totals: sim.totals,
+      recommendations: ranked.map((r) => {
+        const c = byId.get(r.id)!;
+        const slackDays = Math.round((Date.parse(c.go_live_date) - Date.parse(c.end_date)) / 86400000);
+        return {
+          rank: r.rank, site_id: c.site_id, person_id: c.person_id ?? null, person_name: c.person_name ?? null,
+          skill_code: c.skill_code, start_date: c.start_date, end_date: c.end_date, go_live_date: c.go_live_date,
+          slack_days: slackDays, within_horizon: slackDays <= weights.horizonWeeks * 7,
+          score: r.score, go_live_score: r.goLiveScore, capacity_score: r.capacityScore,
+          max_load_pct: r.maxLoadPct, over_weeks: r.overWeeks, recommendation: r.recommendation,
+        };
+      }),
+      metrics: {
+        baseline: metricJson(evaluatePlan(abstract)),
+        recommended: metricJson(evaluatePlan(ranked, { manual: false })),
+      },
+    };
   }
 
   async listSimulations(): Promise<unknown> {

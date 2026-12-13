@@ -12000,6 +12000,22 @@
     "notify_decisions": "Notify the requester and the person of decisions",
     "export_csv": "Export CSV",
     "save_settings": "Save settings",
+    "go_live": "Go-live date",
+    "realloc_preview": "Reallocation preview",
+    "realloc_note": "Recommendation only: nothing is applied. An authorized person decides through commit or resolve.",
+    "realloc_off": "The reallocation preview is off. An admin can enable it in the allocation settings.",
+    "realloc_score": "score {{score}}",
+    "realloc_slack": "{{days}} days to go-live",
+    "realloc_protect": "protect first",
+    "realloc_resolve_first": "resolve the conflict first",
+    "realloc_defer_or_reassign": "defer or reassign",
+    "realloc_schedule_after": "schedule after the ranked sites",
+    "realloc_metrics": "Go-live hit {{before}}% before, {{after}}% recommended; {{conflicts}} booking conflicts, {{minutes}} replan minutes.",
+    "realloc_enabled": "Capacity reallocation preview (off by default)",
+    "realloc_go_live_weight": "Go-live ranking weight (0-100)",
+    "realloc_capacity_weight": "Capacity ranking weight (0-100)",
+    "realloc_min_score": "Minimum recommendation score (0-100)",
+    "realloc_horizon": "Reallocation horizon (weeks)",
     "save": "Save"
   },
   "loginPage": {
@@ -14107,6 +14123,16 @@
     "simulation_weeks": "Simulation horizon (weeks)",
     "simulation_weeks_hint": "How far the simulation looks ahead.",
     "notify_decisions": "Notify allocation decisions",
-    "notify_decisions_hint": "Off by default."
+    "notify_decisions_hint": "Off by default.",
+    "reallocation_enabled": "Capacity reallocation preview",
+    "reallocation_enabled_hint": "Off by default. Ranks sites by go-live impact and team capacity; recommendation only, never auto-applied.",
+    "reallocation_go_live_weight": "Go-live ranking weight",
+    "reallocation_go_live_weight_hint": "0 to 100. At least one weight above zero.",
+    "reallocation_capacity_weight": "Capacity ranking weight",
+    "reallocation_capacity_weight_hint": "0 to 100. At least one weight above zero.",
+    "reallocation_min_score": "Minimum recommendation score",
+    "reallocation_min_score_hint": "0 to 100. Below it a site is deferred or scheduled after.",
+    "reallocation_horizon_weeks": "Reallocation horizon (weeks)",
+    "reallocation_horizon_weeks_hint": "1 to 26 weeks ahead."
   }
 }

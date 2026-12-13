@@ -12104,6 +12104,22 @@
     "notify_decisions": "إشعار الطالب والشخص بالقرارات",
     "export_csv": "تصدير CSV",
     "save_settings": "حفظ الإعدادات",
+    "go_live": "تاريخ الإطلاق",
+    "realloc_preview": "معاينة إعادة التخصيص",
+    "realloc_note": "توصية فقط: لا يُطبَّق شيء. يقرر شخص مخوَّل عبر الالتزام أو التسوية.",
+    "realloc_off": "معاينة إعادة التخصيص مغلقة. يمكن للمسؤول تفعيلها في إعدادات التخصيص.",
+    "realloc_score": "النتيجة {{score}}",
+    "realloc_slack": "{{days}} يوم حتى الإطلاق",
+    "realloc_protect": "احمِ أولاً",
+    "realloc_resolve_first": "سوِّ التعارض أولاً",
+    "realloc_defer_or_reassign": "أجِّل أو أعد الإسناد",
+    "realloc_schedule_after": "جدوِل بعد المواقع المرتبة",
+    "realloc_metrics": "إصابة الإطلاق {{before}}% قبل، {{after}}% بالتوصية؛ {{conflicts}} تعارض حجز، {{minutes}} دقيقة إعادة تخطيط.",
+    "realloc_enabled": "معاينة إعادة تخصيص السعة (مغلقة افتراضياً)",
+    "realloc_go_live_weight": "وزن ترتيب الإطلاق (0-100)",
+    "realloc_capacity_weight": "وزن ترتيب السعة (0-100)",
+    "realloc_min_score": "الحد الأدنى لنتيجة التوصية (0-100)",
+    "realloc_horizon": "أفق إعادة التخصيص (أسابيع)",
     "save": "حفظ"
   },
   "loginPage": {
@@ -14220,6 +14236,16 @@
     "simulation_weeks": "أفق المحاكاة (أسابيع)",
     "simulation_weeks_hint": "إلى أي مدى تنظر المحاكاة.",
     "notify_decisions": "إشعار بقرارات التخصيص",
-    "notify_decisions_hint": "مغلق افتراضياً."
+    "notify_decisions_hint": "مغلق افتراضياً.",
+    "reallocation_enabled": "معاينة إعادة تخصيص السعة",
+    "reallocation_enabled_hint": "مغلقة افتراضياً. ترتّب المواقع حسب أثر الإطلاق وسعة الفريق؛ توصية فقط ولا تُطبَّق تلقائياً أبداً.",
+    "reallocation_go_live_weight": "وزن ترتيب الإطلاق",
+    "reallocation_go_live_weight_hint": "من 0 إلى 100. وزن واحد على الأقل فوق الصفر.",
+    "reallocation_capacity_weight": "وزن ترتيب السعة",
+    "reallocation_capacity_weight_hint": "من 0 إلى 100. وزن واحد على الأقل فوق الصفر.",
+    "reallocation_min_score": "الحد الأدنى لنتيجة التوصية",
+    "reallocation_min_score_hint": "من 0 إلى 100. دونها يُؤجَّل الموقع أو يُجدوَل بعد غيره.",
+    "reallocation_horizon_weeks": "أفق إعادة التخصيص (أسابيع)",
+    "reallocation_horizon_weeks_hint": "من 1 إلى 26 أسبوعاً قادماً."
   }
 }

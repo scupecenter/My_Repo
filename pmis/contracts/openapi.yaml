@@ -16562,6 +16562,27 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/allocations/reallocation-preview:
+    post:
+      tags: [pmo]
+      operationId: previewPmoAllocationReallocation
+      summary: Preview capacity reallocation ranking (0.15.9647)
+      description: 'Ranks candidate site allocations by go-live urgency and the simulated actual team capacity (settings weights, minimum score and horizon). Recommendation only: applied is always false and an authorized human decides through commit or resolve. Off by default (enabled false, no recommendations). Reads need `sites` view on the region. At most 20 candidates.'
+      x-db-path: pmo_alloc_simulate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoAllocationReallocationInput'}
+      responses:
+        '200':
+          description: The ranked preview with baseline vs recommended metrics.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAllocationReallocationPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /pmo/allocation-simulations:
     get:
       tags: [pmo]
@@ -42924,7 +42945,7 @@ components:
     PmoAllocationSettings:
       type: object
       description: '0.15.9647. Setting `pmo.allocation` (migration 9647). The PMO type is a setting; it gates no feature.'
-      required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, version, can_edit]
+      required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks, version, can_edit]
       properties:
         pmo_type: { type: [string, 'null'], description: 'Read-only PMO type from #3865 (null until it merges); never written here.' }
         default_mode: { type: string, enum: [hours, percentages] }
@@ -42933,6 +42954,11 @@ components:
         request_ttl_days: { type: integer, minimum: 1, maximum: 30 }
         simulation_weeks: { type: integer, minimum: 1, maximum: 26 }
         notify_decisions: { type: boolean, description: 'Tell the requester and the allocated person of a commit, release, cancel or resolve (off by default).' }
+        reallocation_enabled: { type: boolean, description: 'Capacity reallocation preview on or off (off by default; recommendation only, never auto-applied).' }
+        reallocation_go_live_weight: { type: integer, minimum: 0, maximum: 100 }
+        reallocation_capacity_weight: { type: integer, minimum: 0, maximum: 100, description: 'At least one ranking weight is above zero.' }
+        reallocation_min_score: { type: integer, minimum: 0, maximum: 100 }
+        reallocation_horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
         updated_at: { type: [string, 'null'], format: date-time }
         updated_by: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         version: { type: integer, description: The ETag value. }
@@ -42941,7 +42967,7 @@ components:
       allOf:
         - $ref: '#/components/schemas/WithReason'
         - type: object
-          required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions]
+          required: [default_mode, default_weekly_hours, over_allocation_pct, request_ttl_days, simulation_weeks, notify_decisions, reallocation_enabled, reallocation_go_live_weight, reallocation_capacity_weight, reallocation_min_score, reallocation_horizon_weeks]
           properties:
             default_mode: { type: string, enum: [hours, percentages] }
             default_weekly_hours: { type: integer, minimum: 1, maximum: 168 }
@@ -42949,6 +42975,11 @@ components:
             request_ttl_days: { type: integer, minimum: 1, maximum: 30 }
             simulation_weeks: { type: integer, minimum: 1, maximum: 26 }
             notify_decisions: { type: boolean }
+            reallocation_enabled: { type: boolean }
+            reallocation_go_live_weight: { type: integer, minimum: 0, maximum: 100 }
+            reallocation_capacity_weight: { type: integer, minimum: 0, maximum: 100 }
+            reallocation_min_score: { type: integer, minimum: 0, maximum: 100 }
+            reallocation_horizon_weeks: { type: integer, minimum: 1, maximum: 26 }
     PmoAllocation:
       type: object
       description: '0.15.9647. A dated allocation (migration 9647).'
@@ -43095,6 +43126,81 @@ components:
             tight: { type: integer }
             ok: { type: integer }
         rows: { type: array, items: { $ref: '#/components/schemas/PmoAllocationSimulationRow' } }
+    PmoAllocationReallocationCandidate:
+      allOf:
+        - $ref: '#/components/schemas/PmoAllocationProposal'
+        - type: object
+          required: [go_live_date]
+          properties:
+            go_live_date: { type: string, format: date, description: The site go-live date the candidate protects. }
+    PmoAllocationReallocationInput:
+      type: object
+      required: [candidates]
+      properties:
+        region_id: { oneOf: [{ $ref: '#/components/schemas/RegionId' }, { type: 'null' }] }
+        candidates:
+          type: array
+          minItems: 1
+          maxItems: 20
+          items: { $ref: '#/components/schemas/PmoAllocationReallocationCandidate' }
+    PmoAllocationPlanMetrics:
+      type: object
+      required: [candidates, booking_conflicts, excess_hours, scheduled_conflicts, displaced, replan_minutes, go_live_hits, go_live_hit_pct]
+      properties:
+        candidates: { type: integer }
+        booking_conflicts: { type: integer, description: Team-weeks double-booked above capacity requiring manual resolution. }
+        excess_hours: { type: number }
+        scheduled_conflicts: { type: integer }
+        displaced: { type: integer }
+        replan_minutes: { type: integer, description: 'Planning-effort proxy: 45 minutes per manual booking conflict plus 15 minutes review per displaced candidate.' }
+        go_live_hits: { type: integer }
+        go_live_hit_pct: { type: number }
+    PmoAllocationReallocationPreview:
+      type: object
+      required: [enabled, applied, decision, as_of, recommendations]
+      properties:
+        enabled: { type: boolean }
+        applied: { type: boolean, description: Always false; the preview never applies anything. }
+        decision: { type: string, enum: [authorized_human] }
+        as_of: { type: string, format: date }
+        horizon_weeks: { type: integer }
+        simulation_totals:
+          type: object
+          properties:
+            people: { type: integer }
+            over: { type: integer }
+            tight: { type: integer }
+            ok: { type: integer }
+        recommendations:
+          type: array
+          items:
+            type: object
+            required: [rank, site_id, skill_code, start_date, end_date, go_live_date, slack_days, within_horizon, score, go_live_score, capacity_score, max_load_pct, over_weeks, recommendation]
+            properties:
+              rank: { type: integer }
+              site_id: { type: string, format: uuid }
+              person_id: { type: [string, 'null'], format: uuid }
+              person_name: { type: [string, 'null'] }
+              skill_code: { type: string }
+              start_date: { type: string, format: date }
+              end_date: { type: string, format: date }
+              go_live_date: { type: string, format: date }
+              slack_days: { type: integer }
+              within_horizon: { type: boolean }
+              score: { type: number }
+              go_live_score: { type: number }
+              capacity_score: { type: number }
+              max_load_pct: { type: number }
+              over_weeks: { type: integer }
+              recommendation: { type: string, enum: [protect, resolve_first, defer_or_reassign, schedule_after] }
+        metrics:
+          oneOf:
+            - type: object
+              required: [baseline, recommended]
+              properties:
+                baseline: { $ref: '#/components/schemas/PmoAllocationPlanMetrics' }
+                recommended: { $ref: '#/components/schemas/PmoAllocationPlanMetrics' }
+            - type: 'null'
     PmoAllocationSimulation:
       type: object
       required: [id, name, version, proposals, summary, created_by_name, created_at, updated_at]

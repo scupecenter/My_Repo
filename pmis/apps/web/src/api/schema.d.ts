@@ -11048,6 +11048,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/pmo/allocations/reallocation-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Preview capacity reallocation ranking (0.15.9647)
+         * @description Ranks candidate site allocations by go-live urgency and the simulated actual team capacity. Recommendation only; off by default.
+         */
+        post: operations["previewPmoAllocationReallocation"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/pmo/allocation-simulations": {
         parameters: {
             query?: never;
@@ -31973,6 +31993,13 @@ export interface components {
             simulation_weeks: number;
             /** @description Tell the requester and the allocated person of a commit, release, cancel or resolve (off by default). */
             notify_decisions: boolean;
+            /** @description Capacity reallocation preview on or off (off by default; recommendation only, never auto-applied). */
+            reallocation_enabled: boolean;
+            reallocation_go_live_weight: number;
+            /** @description At least one ranking weight is above zero. */
+            reallocation_capacity_weight: number;
+            reallocation_min_score: number;
+            reallocation_horizon_weeks: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -31990,6 +32017,11 @@ export interface components {
             request_ttl_days: number;
             simulation_weeks: number;
             notify_decisions: boolean;
+            reallocation_enabled: boolean;
+            reallocation_go_live_weight: number;
+            reallocation_capacity_weight: number;
+            reallocation_min_score: number;
+            reallocation_horizon_weeks: number;
         };
         PmoAllocation: {
             id: string;
@@ -32126,6 +32158,66 @@ export interface components {
                 ok: number;
             };
             rows: components["schemas"]["PmoAllocationSimulationRow"][];
+        };
+        PmoAllocationReallocationCandidate: components["schemas"]["PmoAllocationProposal"] & {
+            /** Format: date */
+            go_live_date: string;
+        };
+        PmoAllocationReallocationInput: {
+            region_id?: components["schemas"]["RegionId"] | null;
+            candidates: components["schemas"]["PmoAllocationReallocationCandidate"][];
+        };
+        PmoAllocationReallocationPreview: {
+            enabled: boolean;
+            /** @description Always false; the preview never applies anything. */
+            applied: boolean;
+            /** @enum {string} */
+            decision: "authorized_human";
+            /** Format: date */
+            as_of: string;
+            horizon_weeks?: number;
+            simulation_totals?: {
+                people?: number;
+                over?: number;
+                tight?: number;
+                ok?: number;
+            };
+            recommendations: {
+                rank: number;
+                site_id: string;
+                person_id?: string | null;
+                person_name?: string | null;
+                skill_code: string;
+                /** Format: date */
+                start_date: string;
+                /** Format: date */
+                end_date: string;
+                /** Format: date */
+                go_live_date: string;
+                slack_days: number;
+                within_horizon: boolean;
+                score: number;
+                go_live_score: number;
+                capacity_score: number;
+                max_load_pct: number;
+                over_weeks: number;
+                /** @enum {string} */
+                recommendation: "protect" | "resolve_first" | "defer_or_reassign" | "schedule_after";
+            }[];
+            metrics?: {
+                baseline: components["schemas"]["PmoAllocationPlanMetrics"];
+                recommended: components["schemas"]["PmoAllocationPlanMetrics"];
+            } | null;
+        };
+        PmoAllocationPlanMetrics: {
+            candidates: number;
+            booking_conflicts: number;
+            excess_hours: number;
+            scheduled_conflicts: number;
+            displaced: number;
+            replan_minutes: number;
+            go_live_hits: number;
+            go_live_hit_pct: number;
         };
         PmoAllocationSimulation: {
             id: string;
@@ -57966,6 +58058,33 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PmoAllocationSimulationResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    previewPmoAllocationReallocation: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PmoAllocationReallocationInput"];
+            };
+        };
+        responses: {
+            /** @description The ranked preview with baseline vs recommended metrics. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PmoAllocationReallocationPreview"];
                 };
             };
             401: components["responses"]["Unauthorized"];

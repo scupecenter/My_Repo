@@ -29,7 +29,7 @@ const CAP = {
   efforts: [{ task_code: 'civil_works', skill: 'civil', person_days: 2 }],
   days_per_week: 5, utilization_pct: 80, horizon_weeks: 6,
 };
-const SETTINGS = { default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false };
+const SETTINGS = { default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8 };
 
 beforeAll(async () => {
   app = await startApp();
@@ -68,7 +68,7 @@ describe('pmo allocation', () => {
   it('reads the settings default, refuses bad requests and enforces the region scope', async () => {
     const settings = await reader.api.call('get', '/settings/pmo-allocation');
     expect(settings.status).toBe(200);
-    expect(settings.body).toMatchObject({ default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false });
+    expect(settings.body).toMatchObject({ default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8 });
     expect((await req(reader, base())).status).toBe(403);
     expect((await req(outsider, base())).status).toBe(403);
     expect((await req(requester, base({ skill_code: 'nope' }))).status).toBe(422);
@@ -159,6 +159,34 @@ describe('pmo allocation', () => {
     expect((await admin.api.call('put', `/pmo/allocation-simulations/${simId}`, { name: 'December cover', region_id: REGION, version: 99, proposals: [{ site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 100, start_date: '2026-12-14', end_date: '2026-12-18' }] })).status).toBe(412);
     expect((await admin.api.call('delete', `/pmo/allocation-simulations/${simId}`)).status).toBe(204);
     expect((await reader.api.call('get', `/pmo/allocation-simulations/${simId}`)).status).toBe(404);
+  });
+
+  it('previews capacity reallocation only when enabled, ranks by go-live and never writes', async () => {
+    const candidates = [
+      { site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 80, start_date: '2027-02-01', end_date: '2027-02-12', go_live_date: '2027-03-26' },
+      { site_id: siteId, person_id: personId, skill_code: 'civil', mode: 'hours', hours: 80, start_date: '2027-02-01', end_date: '2027-02-12', go_live_date: '2027-02-12' },
+    ];
+    const off = await reader.api.call('post', '/pmo/allocations/reallocation-preview', { region_id: REGION, candidates });
+    expect(off.status).toBe(200);
+    expect(off.body).toMatchObject({ enabled: false, applied: false, recommendations: [] });
+    const cur = await admin.api.call('get', '/settings/pmo-allocation');
+    const on = await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, reallocation_enabled: true, reason: REASON }, { 'If-Match': String(cur.headers.etag) });
+    expect(on.status).toBe(200);
+    expect(on.body.reallocation_enabled).toBe(true);
+    const before = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
+    const preview = await reader.api.call('post', '/pmo/allocations/reallocation-preview', { region_id: REGION, candidates });
+    expect(preview.status).toBe(200);
+    expect(preview.body).toMatchObject({ enabled: true, applied: false, decision: 'authorized_human' });
+    // The nearer go-live ranks first even though it was second in the input.
+    expect(preview.body.recommendations[0]).toMatchObject({ rank: 1, go_live_date: '2027-02-12', slack_days: 0 });
+    expect(preview.body.recommendations[1].go_live_date).toBe('2027-03-26');
+    expect(preview.body.metrics.baseline.candidates).toBe(2);
+    expect(preview.body.metrics.recommended.go_live_hits).toBe(2);
+    const after = (await q<{ n: number }>(db, `SELECT count(*)::int AS n FROM pmo_allocations WHERE region_id = ${REGION}`))[0]?.n;
+    expect(after).toBe(before);
+    const back = await admin.api.call('put', '/settings/pmo-allocation', { ...SETTINGS, reason: REASON }, { 'If-Match': String(on.headers.etag) });
+    expect(back.status).toBe(200);
+    expect(back.body.reallocation_enabled).toBe(false);
   });
 
   it('guards the settings door', async () => {

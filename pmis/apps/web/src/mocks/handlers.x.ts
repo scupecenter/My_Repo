@@ -25,7 +25,7 @@ const PMO_WEEK_CAP = 40;
 const pmoMonday = (d: string) => { const dt = new Date(`${d}T00:00:00Z`); dt.setUTCDate(dt.getUTCDate() - ((dt.getUTCDay() + 6) % 7)); return dt.toISOString().slice(0, 10); };
 const pmoWeeks = (a: string, b: string) => { const out: string[] = []; const d = new Date(`${pmoMonday(a)}T00:00:00Z`); const end = new Date(`${pmoMonday(b)}T00:00:00Z`); while (d <= end) { out.push(d.toISOString().slice(0, 10)); d.setUTCDate(d.getUTCDate() + 7); } return out; };
 const pmoWeekly = (x: { mode: string; hours?: number | null; pct?: number | null; start_date: string; end_date: string }) => x.mode === 'percentages' ? Math.round(((x.pct ?? 0) * PMO_WEEK_CAP) / 100 * 100) / 100 : Math.round(((x.hours ?? 0) / Math.max(1, pmoWeeks(x.start_date, x.end_date).length)) * 100) / 100;
-const pmoAllocSettingsView = () => ({ pmo_type: null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
+const pmoAllocSettingsView = () => ({ pmo_type: null, default_mode: 'hours', default_weekly_hours: 40, over_allocation_pct: 100, request_ttl_days: 7, simulation_weeks: 8, notify_decisions: false, reallocation_enabled: false, reallocation_go_live_weight: 60, reallocation_capacity_weight: 40, reallocation_min_score: 50, reallocation_horizon_weeks: 8, updated_at: null, updated_by: null, version: 1, can_edit: isLead() });
 const pmoAllocations: PmoAllocRow[] = [
   { id: 'a0000000-0000-4000-8000-000000000001', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1003'), person_name: 'Omar Khalid', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 40, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'requested', note: null, decision_reason: null, version: 1, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: null, decided_at: null, created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T10:00:00.000Z', expired: false },
   { id: 'a0000000-0000-4000-8000-000000000002', site_id: siteIdOf(0), site_code: 'TR101', region_id: 1, person_id: uid('1004'), person_name: 'Layla Mansour', skill_code: 'civil', skill_name: 'Civil', mode: 'hours', hours: 100, pct: null, start_date: '2026-12-14', end_date: '2026-12-18', status: 'committed', note: null, decision_reason: 'December cover', version: 2, requested_by_id: uid('1002'), requested_by_name: 'Sara Ahmed', decided_by_name: 'Admin', decided_at: '2026-12-10T11:00:00.000Z', created_at: '2026-12-10T10:00:00.000Z', updated_at: '2026-12-10T11:00:00.000Z', expired: false },
@@ -527,6 +527,16 @@ export const xHandlers = [
     const errs = pmoProposalErrors(b.proposals);
     if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
     return HttpResponse.json(pmoSimulate(b.proposals, b.region_id ?? null));
+  }),
+  http.post(`${B}/pmo/allocations/reallocation-preview`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { region_id?: number | null; candidates?: (PmoProposal & { go_live_date: string })[] };
+    if (!Array.isArray(b.candidates) || b.candidates.length === 0) return invalid('/candidates');
+    const errs = pmoProposalErrors(b.candidates);
+    if (errs.length) return problem(422, 'validation_failed', 'Validation failed', { errors: errs });
+    const sim = pmoSimulate(b.candidates, b.region_id ?? null);
+    // The mock settings door owns the toggle; the preview mock stays off unless a test enables it there.
+    return HttpResponse.json({ enabled: false, applied: false, decision: 'authorized_human', as_of: sim.as_of, simulation_totals: sim.totals, recommendations: [], metrics: null });
   }),
   http.get(`${B}/pmo/allocation-simulations`, () => {
     const g = guard(); if (g) return g;

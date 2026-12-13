@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { api, ApiError, downloadFile } from '@/api/client';
 import { useCapacitySettings, usePmoAllocConflicts, usePmoAllocations, usePmoAllocationSettings, usePmoAllocSimulations, useSetPmoAllocationSettings } from '@/api/settings';
 import { useRegions } from '@/api/sites';
-import type { PmoAllocation, PmoAllocationSimulationResult } from '@/api/types';
+import type { PmoAllocation, PmoAllocationReallocationPreview, PmoAllocationSimulationResult } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
 import { EmptyState, ErrorState, LoadingSkeleton, NoPermission, QueryFallback } from '@/components/States';
@@ -50,7 +50,9 @@ export function PmoAllocation() {
   const [sim, setSim] = useState<PmoAllocationSimulationResult | null>(null);
   const [simName, setSimName] = useState('');
   const [setOpen, setSetOpen] = useState(false);
-  const [draft, setDraft] = useState<{ default_weekly_hours: number; over_allocation_pct: number; request_ttl_days: number; simulation_weeks: number; notify_decisions: boolean } | null>(null);
+  const [draft, setDraft] = useState<{ default_weekly_hours: number; over_allocation_pct: number; request_ttl_days: number; simulation_weeks: number; notify_decisions: boolean; reallocation_enabled: boolean; reallocation_go_live_weight: number; reallocation_capacity_weight: number; reallocation_min_score: number; reallocation_horizon_weeks: number } | null>(null);
+  const [fGoLive, setFGoLive] = useState('');
+  const [preview, setPreview] = useState<PmoAllocationReallocationPreview | null>(null);
   const lang = i18n.language;
   const refresh = () => {
     void qc.invalidateQueries({ queryKey: ['pmo-allocations'] });
@@ -62,7 +64,7 @@ export function PmoAllocation() {
   }
   const cur = settings.data;
   const skills = capset.data.skills;
-  const effDraft = draft ?? { default_weekly_hours: cur.default_weekly_hours, over_allocation_pct: cur.over_allocation_pct, request_ttl_days: cur.request_ttl_days, simulation_weeks: cur.simulation_weeks, notify_decisions: cur.notify_decisions };
+  const effDraft = draft ?? { default_weekly_hours: cur.default_weekly_hours, over_allocation_pct: cur.over_allocation_pct, request_ttl_days: cur.request_ttl_days, simulation_weeks: cur.simulation_weeks, notify_decisions: cur.notify_decisions, reallocation_enabled: cur.reallocation_enabled, reallocation_go_live_weight: cur.reallocation_go_live_weight, reallocation_capacity_weight: cur.reallocation_capacity_weight, reallocation_min_score: cur.reallocation_min_score, reallocation_horizon_weeks: cur.reallocation_horizon_weeks };
   const decide = async (a: PmoAllocation, action: 'commit' | 'release' | 'cancel') => {
     if (reason.trim().length < 3) { toast(t('pmo_allocation.reason_short')); return; }
     try {
@@ -104,6 +106,15 @@ export function PmoAllocation() {
       setSim(r);
     } catch (e) { toast(errText(e, t)); }
   };
+  const runPreview = async () => {
+    try {
+      const r = await api.post<PmoAllocationReallocationPreview>('/pmo/allocations/reallocation-preview', { body: {
+        region_id: region ? Number(region) : null,
+        candidates: [{ site_id: fSite.trim(), person_id: null, person_name: fPerson.trim() || null, skill_code: fSkill, mode: fMode, hours: fMode === 'hours' ? Number(fHours) : null, pct: fMode === 'percentages' ? Number(fPct) : null, start_date: fStart || null, end_date: fEnd || null, go_live_date: fGoLive || fEnd || null }],
+      } });
+      setPreview(r);
+    } catch (e) { toast(errText(e, t)); }
+  };
   const saveSim = async () => {
     if (!simName.trim()) { toast(t('pmo_allocation.sim_name_required')); return; }
     try {
@@ -116,7 +127,7 @@ export function PmoAllocation() {
       refresh();
     } catch (e) { toast(errText(e, t)); }
   };
-  const saveSettings = (why: string) => setSettings.mutate({ version: cur.version, default_mode: cur.default_mode, default_weekly_hours: effDraft.default_weekly_hours, over_allocation_pct: effDraft.over_allocation_pct, request_ttl_days: effDraft.request_ttl_days, simulation_weeks: effDraft.simulation_weeks, notify_decisions: effDraft.notify_decisions, reason: why }, { onSuccess: () => { toast(t('settings.audited')); setSetOpen(false); setDraft(null); } });
+  const saveSettings = (why: string) => setSettings.mutate({ version: cur.version, default_mode: cur.default_mode, default_weekly_hours: effDraft.default_weekly_hours, over_allocation_pct: effDraft.over_allocation_pct, request_ttl_days: effDraft.request_ttl_days, simulation_weeks: effDraft.simulation_weeks, notify_decisions: effDraft.notify_decisions, reallocation_enabled: effDraft.reallocation_enabled, reallocation_go_live_weight: effDraft.reallocation_go_live_weight, reallocation_capacity_weight: effDraft.reallocation_capacity_weight, reallocation_min_score: effDraft.reallocation_min_score, reallocation_horizon_weeks: effDraft.reallocation_horizon_weeks, reason: why }, { onSuccess: () => { toast(t('settings.audited')); setSetOpen(false); setDraft(null); } });
   const body = () => {
     if (list.isError || conflicts.isError) {
       if ((list.error ?? conflicts.error) instanceof ApiError && ((list.error ?? conflicts.error) as ApiError).status === 403) return <NoPermission testid="pmoalloc-forbidden" />;
@@ -228,11 +239,22 @@ export function PmoAllocation() {
           <button type="button" className="btn" data-testid="pmoalloc-sim-run" onClick={() => void runSim()}>{t('pmo_allocation.simulate')}</button>
           <input className="input" placeholder={t('pmo_allocation.sim_name')} aria-label={t('pmo_allocation.sim_name')} data-testid="pmoalloc-sim-name" value={simName} onChange={(e) => setSimName(e.target.value)} />
           <button type="button" className="btn" data-testid="pmoalloc-sim-save" onClick={() => void saveSim()}>{t('pmo_allocation.sim_save')}</button>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.go_live')}<input type="date" className="input mt-1 w-full" data-testid="pmoalloc-req-golive" value={fGoLive} onChange={(e) => setFGoLive(e.target.value)} /></label>
+          <button type="button" className="btn" data-testid="pmoalloc-realloc-run" onClick={() => void runPreview()}>{t('pmo_allocation.realloc_preview')}</button>
         </div>
         {sim && (
           <p className="text-sm" data-testid="pmoalloc-sim-result">
             {t('pmo_allocation.sim_totals', { over: sim.totals.over, tight: sim.totals.tight, ok: sim.totals.ok })} · {sim.rows.filter((r) => r.status === 'over').map((r) => `${r.person_name} ${r.week} ${r.load_pct}%`).join(', ') || t('pmo_allocation.sim_none_over')}
           </p>
+        )}
+        {preview && (
+          <div className="space-y-1 text-sm" data-testid="pmoalloc-realloc-result">
+            <p>{preview.enabled ? t('pmo_allocation.realloc_note') : t('pmo_allocation.realloc_off')}</p>
+            {preview.recommendations.map((r) => (
+              <p key={`${r.site_id}-${r.rank}`}>#{r.rank} {r.person_name ?? r.site_id} · {t('pmo_allocation.realloc_score', { score: r.score })} · {t(`pmo_allocation.realloc_${r.recommendation}`)} · {t('pmo_allocation.realloc_slack', { days: r.slack_days })}</p>
+            ))}
+            {preview.metrics && <p>{t('pmo_allocation.realloc_metrics', { before: preview.metrics.baseline.go_live_hit_pct, after: preview.metrics.recommended.go_live_hit_pct, conflicts: preview.metrics.recommended.booking_conflicts, minutes: preview.metrics.recommended.replan_minutes })}</p>}
+          </div>
         )}
         {sims.data && sims.data.items.length > 0 && (
           <ul className="space-y-1 text-sm" data-testid="pmoalloc-sim-list">
@@ -243,7 +265,7 @@ export function PmoAllocation() {
       <section className="card space-y-3 p-3" data-testid="pmoalloc-settings">
         <h2 className="font-bold">{t('pmo_allocation.settings_title')}</h2>
         {/* Decision 11: the settings draft is edited inline on this page and saved through the reason dialog; leaving with unsaved settings asks first. */}
-        <UnsavedGuard scope="settings" dirty={() => draft !== null} needsReason label={t('pmo_allocation.settings_title')} onSave={async (reason) => { try { await setSettings.mutateAsync({ version: cur.version, default_mode: cur.default_mode, default_weekly_hours: effDraft.default_weekly_hours, over_allocation_pct: effDraft.over_allocation_pct, request_ttl_days: effDraft.request_ttl_days, simulation_weeks: effDraft.simulation_weeks, notify_decisions: effDraft.notify_decisions, reason }); toast(t('settings.audited')); setSetOpen(false); setDraft(null); return true; } catch { return false; } }} />
+        <UnsavedGuard scope="settings" dirty={() => draft !== null} needsReason label={t('pmo_allocation.settings_title')} onSave={async (reason) => { try { await setSettings.mutateAsync({ version: cur.version, default_mode: cur.default_mode, default_weekly_hours: effDraft.default_weekly_hours, over_allocation_pct: effDraft.over_allocation_pct, request_ttl_days: effDraft.request_ttl_days, simulation_weeks: effDraft.simulation_weeks, notify_decisions: effDraft.notify_decisions, reallocation_enabled: effDraft.reallocation_enabled, reallocation_go_live_weight: effDraft.reallocation_go_live_weight, reallocation_capacity_weight: effDraft.reallocation_capacity_weight, reallocation_min_score: effDraft.reallocation_min_score, reallocation_horizon_weeks: effDraft.reallocation_horizon_weeks, reason }); toast(t('settings.audited')); setSetOpen(false); setDraft(null); return true; } catch { return false; } }} />
         <p className="text-sm text-mute">{t('pmo_allocation.settings_note')}</p>
         <div className="grid gap-2 sm:grid-cols-3">
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.default_weekly_hours')}<input type="number" min={1} max={168} className="input mt-1 w-full" data-testid="pmoalloc-set-hours" disabled={!cur.can_edit} value={effDraft.default_weekly_hours} onChange={(e) => setDraft({ ...effDraft, default_weekly_hours: Number(e.target.value) })} /></label>
@@ -251,6 +273,11 @@ export function PmoAllocation() {
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.request_ttl')}<input type="number" min={1} max={30} className="input mt-1 w-full" data-testid="pmoalloc-set-ttl" disabled={!cur.can_edit} value={effDraft.request_ttl_days} onChange={(e) => setDraft({ ...effDraft, request_ttl_days: Number(e.target.value) })} /></label>
           <label className="text-xs font-semibold text-mute">{t('pmo_allocation.sim_weeks')}<input type="number" min={1} max={26} className="input mt-1 w-full" data-testid="pmoalloc-set-weeks" disabled={!cur.can_edit} value={effDraft.simulation_weeks} onChange={(e) => setDraft({ ...effDraft, simulation_weeks: Number(e.target.value) })} /></label>
           <label className="flex items-center gap-2 text-xs font-semibold text-mute"><input type="checkbox" data-testid="pmoalloc-set-notify" disabled={!cur.can_edit} checked={effDraft.notify_decisions} onChange={(e) => setDraft({ ...effDraft, notify_decisions: e.target.checked })} />{t('pmo_allocation.notify_decisions')}</label>
+          <label className="flex items-center gap-2 text-xs font-semibold text-mute"><input type="checkbox" data-testid="pmoalloc-set-realloc" disabled={!cur.can_edit} checked={effDraft.reallocation_enabled} onChange={(e) => setDraft({ ...effDraft, reallocation_enabled: e.target.checked })} />{t('pmo_allocation.realloc_enabled')}</label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.realloc_go_live_weight')}<input type="number" min={0} max={100} className="input mt-1 w-full" data-testid="pmoalloc-set-realloc-golive-weight" disabled={!cur.can_edit} value={effDraft.reallocation_go_live_weight} onChange={(e) => setDraft({ ...effDraft, reallocation_go_live_weight: Number(e.target.value) })} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.realloc_capacity_weight')}<input type="number" min={0} max={100} className="input mt-1 w-full" data-testid="pmoalloc-set-realloc-capacity-weight" disabled={!cur.can_edit} value={effDraft.reallocation_capacity_weight} onChange={(e) => setDraft({ ...effDraft, reallocation_capacity_weight: Number(e.target.value) })} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.realloc_min_score')}<input type="number" min={0} max={100} className="input mt-1 w-full" data-testid="pmoalloc-set-realloc-min-score" disabled={!cur.can_edit} value={effDraft.reallocation_min_score} onChange={(e) => setDraft({ ...effDraft, reallocation_min_score: Number(e.target.value) })} /></label>
+          <label className="text-xs font-semibold text-mute">{t('pmo_allocation.realloc_horizon')}<input type="number" min={1} max={26} className="input mt-1 w-full" data-testid="pmoalloc-set-realloc-horizon" disabled={!cur.can_edit} value={effDraft.reallocation_horizon_weeks} onChange={(e) => setDraft({ ...effDraft, reallocation_horizon_weeks: Number(e.target.value) })} /></label>
         </div>
         <div className="flex flex-wrap gap-2">
           <button type="button" className="btn" data-testid="pmoalloc-set-save" disabled={!cur.can_edit} onClick={() => setSetOpen(true)}>{t('pmo_allocation.save_settings')}</button>

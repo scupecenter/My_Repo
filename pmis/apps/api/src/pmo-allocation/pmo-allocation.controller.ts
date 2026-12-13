@@ -34,6 +34,12 @@ export class PmoAllocationController {
     return this.svc.simulate(auth, body);
   }
 
+  @Post('reallocation-preview')
+  @HttpCode(200)
+  reallocationPreview(@Auth() auth: AuthContext, @Body() body: unknown) {
+    return this.svc.reallocationPreview(auth, body);
+  }
+
   @Get('skills/:person_id/:skill')
   skills(@Param('person_id') personId: string, @Param('skill') skill: string) {
     return this.svc.skills(personId, skill);
