@@ -398,6 +398,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | register_link_fills | KEEP | Link fill rules (0772): which field of an approved record fills the empty field of the record it links to. Configuration, seeded empty. |
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
+| automation_flows | KEEP | Automation rules (configuration, 4297): one rule = trigger + conditions + actions, a Settings row a System Admin manages; rules start OFF. |
 | ai_provider | KEEP | AI foundation (1661): the encrypted provider keys, one row per provider (local, external). |
 | ai_calls | KEEP | AI foundation (1661): the per-use audit of AI calls (who, feature, provider and model actually used, byte counts, status; prompt text only while keep_text is on). Door table, written only by ai_call_begin()/ai_call_finish(); rows older than ai.config retention_days are deleted by the daily sweep ai_retention (1662). |
 | audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
@@ -407,6 +408,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | sla_e2e_bounds | KEEP | The three fixed end-to-end CW bounds E2E-B1 / B2 / B3 (D40, 5080): configuration. |
 | sla_e2e_state | KEEP | Version of the end-to-end CW bounds (5080): configuration. |
 | link_trigger_proposals | LOG | Proposals made by the link triggers (0629): a journal, one row per source version and rule. |
+| automation_event_outbox | LOG | Transactional event outbox (4297, P4): one row per canonical occurrence across layers, with attempts/backoff/dead state; drained by the automation job. |
+| automation_flow_fires | LOG | Automation-rule firing journal: one fire per rule, period key and target (4297), as alert_rule_fires. |
+| governance_automation_runs | LOG | Governance automation journal: one claim per kind, target and period (10930); settings stay in `settings`. |
 | work_calendars | KEEP | Calendar (weekend). |
 | holidays | KEEP | Holidays. |
 | dlp_versions | KEEP | Versions of the Defects Liability Period months (migration 0145): configuration; a PAC keeps the version in force on its date. |
@@ -443,6 +447,19 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | master_header_aliases | KEEP | Accepted Master header aliases. |
 | regions | KEEP | Regions (seed). |
 | projects | KEEP | Projects (2640 seed `program`): configuration, row-level security on and forced; the carrier of the project access scope. |
+| pmo_portfolios | KEEP | PMO portfolios (9643): portfolio configuration, kept with the projects. |
+| pmo_portfolio_projects | DELETE | PMO portfolio membership of projects (9643). |
+| pmo_portfolio_members | KEEP | PMO portfolio members and levels (9643). |
+| pmo_strategies | KEEP | PMO strategies (9644): configuration. |
+| pmo_strategy_goals | KEEP | PMO strategy-to-goal links (9644). |
+| pmo_rebalance_runs | DELETE | PMO rebalance runs (9644): operational records. |
+| pmo_rebalance_items | DELETE | PMO rebalance items (9644). |
+| pmo_terminations | DELETE | PMO project terminations (9644): operational records. |
+| pmo_termination_steps | DELETE | PMO termination steps (9644). |
+| pmo_metric_definitions | KEEP | PMO metrics dictionary (9645): the single source of metric definitions, configuration. |
+| pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
+| pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
+| pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
 | project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
 | region_aliases | KEEP | Region aliases (reference). |
 | register_definitions | KEEP | Registers. |
