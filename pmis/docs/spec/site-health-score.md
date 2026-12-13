@@ -12,4 +12,4 @@ Choices recorded
 - Migration 9999 (mirror `db/sql/9999_site_health_card.sql`) is catalogue only: it adds the `site_health` card to `dashboard_settings_catalogue()`. No table, setting, function, grant or permission.
 
 Tests
-- API: `test/site-health.test.ts` (shape, colour vocabulary, counts reconcile, worst first, filters, catalogue, no weights setting). Web: `pages/dashboardSiteHealth.test.tsx` (card, counts, colour filter).
+- API: `test/dashboard-site-health.test.ts` (shape, colour vocabulary, counts reconcile, worst first, filters, catalogue, no weights setting). Web: `pages/dashboardSiteHealth.test.tsx` (card, counts, colour filter).

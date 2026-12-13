@@ -45,7 +45,7 @@ export class SiteHealthService {
         (vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false))) AS closed
       FROM vis LEFT JOIN ss ON ss.site_id = vis.id`);
     const open = placed.filter((x) => !x.closed && x.col !== null);
-    const sh = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })));
+    const sh = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })), undefined, { healthOnly: true });
     const RANK: Record<string, number> = { red: 0, amber: 1, green: 2 };
     const all = placed
       .map((x) => ({
