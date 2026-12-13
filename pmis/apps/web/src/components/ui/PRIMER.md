@@ -32,10 +32,16 @@ Preserved exactly:
   (`comfortable|normal|compact`, Settings > Display, default comfortable) and appearance
   density (`html[data-ui-density]`) are only mapped to foundation spacing, never rewritten.
 
-Primitives in this folder (Primer core, adapted): Button, Input, SearchInput, Select,
-Textarea, Checkbox, Radio/RadioGroup, Switch, Badge, Label, StatusChip, Avatar (the
-existing generated avatar, re-exported), Breadcrumb, Pagination, Progress, Tooltip,
-Popover, Banner/Flash, Blankslate, Toolbar, Chooser (existing), Tabs, Menu, Dialog,
-Table/THead/TBody/Tr/Th/Td and `density.ts`. Screens adopt them lane by lane; no screen
-is converted here, so nothing can lose a feature. Evidence: `primer.test.tsx`,
-`primer-core.test.tsx` plus the existing ui/stage2/chooser and styles contrast suites in CI.
+Primitives in this folder (Primer core, adapted): Button, IconButton, ButtonGroup, Input,
+SearchInput, Select, Textarea, FormControl, Checkbox, CheckboxGroup, Radio/RadioGroup,
+Switch, Badge, CounterLabel, Label, StatusChip, Token, Avatar (the existing generated
+avatar, re-exported), Breadcrumb, Pagination, Progress, Spinner, Skeleton, Tooltip,
+Popover, Banner/Flash, Blankslate, Details, Toolbar, Chooser (existing), Tabs,
+SegmentedControl, Menu, ActionList, Dialog, Link, Heading/Text, VisuallyHidden,
+Table/THead/TBody/Tr/Th/Td and `density.ts`. Shared lengths live in the `--ui-*` tokens
+(control heights, focus ring, layering `--ui-z-*`, motion, icon/avatar sizes, density
+spacing); colours stay in the layer-2 tokens of each design. Screens adopt the primitives
+lane by lane; no screen is converted here, so nothing can lose a feature. Shell/top/side
+menus, Dashboard/tables and Connect/mobile adopt this foundation in their own carriers.
+Evidence: `primer.test.tsx`, `primer-core.test.tsx`, `primer-foundation.test.tsx` plus the
+existing ui/stage2/chooser and styles contrast suites in CI.

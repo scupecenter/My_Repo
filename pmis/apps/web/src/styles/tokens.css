@@ -967,3 +967,38 @@
   --ui-menu-item-pad-block:5px;
   --ui-tab-h:32px;
 }
+
+/* Adapted Primer foundation, completion tokens: the shared lengths every ui/ primitive reads,
+   so focus, layering, motion, icon and avatar sizes are decided once here and never per screen.
+   Colour-free on purpose: every brand design (including primer) and the status colours keep
+   their own values; these only size, layer and time the presentation. */
+:root{
+  --ui-control-h-lg:48px;
+  --ui-border-width:1px;
+  --ui-focus-ring-width:2px;
+  --ui-focus-ring-offset:2px;
+  --ui-focus-ring-color:var(--accent);
+  --ui-z-dropdown:60;
+  --ui-z-tooltip:70;
+  --ui-z-dialog:80;
+  --ui-z-toast:90;
+  --ui-motion-fast:120ms;
+  --ui-motion-base:200ms;
+  --ui-motion-ease:ease;
+  --ui-icon-sm:14px;
+  --ui-icon-md:16px;
+  --ui-icon-lg:20px;
+  --ui-avatar-sm:24px;
+  --ui-avatar-md:32px;
+  --ui-avatar-lg:40px;
+  --ui-segment-pad-block:6px;
+  --ui-action-list-pad-block:8px;
+  --ui-font-weight-normal:400;
+  --ui-font-weight-semibold:600;
+  --ui-font-weight-bold:700;
+}
+[data-density=compact],html[data-ui-density=compact]{
+  --ui-control-h-lg:40px;
+  --ui-segment-pad-block:4px;
+  --ui-action-list-pad-block:5px;
+}
