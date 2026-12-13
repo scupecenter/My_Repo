@@ -4,7 +4,7 @@
  * the two copies identical.
  */
 
-export type TemplateScopeType = 'organisation' | 'team' | 'project';
+type TemplateScopeType = 'organisation' | 'team' | 'project';
 
 export interface TemplateDefinition {
   screen_key: string;

@@ -13451,7 +13451,9 @@
       "reason_default": "Report template",
       "save": "Save template",
       "saved": "Template saved.",
-      "instantiated": "Report created from the template."
+      "instantiated": "Report created from the template.",
+      "versions": "Versions",
+      "uses": "Reports created from it"
     }
   },
   "health": {

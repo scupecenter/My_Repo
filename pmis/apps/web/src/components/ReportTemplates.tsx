@@ -4,7 +4,7 @@ import { errText } from '@/components/FormDialog';
 import { useToast } from '@/components/Toast';
 import {
   useArchiveTemplate, useInstantiateTemplate, usePublishTemplate, useReapplyTemplate, useReportTemplate,
-  useReportTemplates, useSaveTemplate, useSetTemplateDefault,
+  useReportTemplates, useReportTemplateUses, useReportTemplateVersions, useSaveTemplate, useSetTemplateDefault,
 } from '@/api/reportTemplates';
 import { validateTemplateDefinition, type TemplateDefinition, type TemplateDto } from '@/reports/report-template';
 
@@ -24,6 +24,8 @@ export function ReportTemplates({ definition, reportId, onInstantiated }: {
   const templates = useReportTemplates();
   const [previewId, setPreviewId] = useState<string | null>(null);
   const preview = useReportTemplate(previewId);
+  const versions = useReportTemplateVersions(previewId);
+  const uses = useReportTemplateUses(previewId);
   const [name, setName] = useState('');
   const [scopeType, setScopeType] = useState<'organisation' | 'team' | 'project'>('team');
   const [scopeKey, setScopeKey] = useState('');
@@ -40,7 +42,7 @@ export function ReportTemplates({ definition, reportId, onInstantiated }: {
   const ok = (msg: string) => { setErr(null); toast(msg); };
   const items = templates.data ?? [];
 
-  const useTemplate = (tpl: TemplateDto) => {
+  const applyTemplate = (tpl: TemplateDto) => {
     instantiate.mutate({ id: tpl.id, reason: why() }, {
       onSuccess: (r) => { ok(t('reports.templates.instantiated')); onInstantiated?.(r.report); },
       onError: fail,
@@ -59,7 +61,7 @@ export function ReportTemplates({ definition, reportId, onInstantiated }: {
                 {tpl.name} <span className="font-normal text-mute">v{tpl.version} · {tpl.scope_type} · {tpl.status}{tpl.is_default ? ` · ${t('reports.templates.default_badge')}` : ''}</span>
               </button>
               {tpl.status === 'published' && (
-                <button type="button" className="btn px-2" disabled={instantiate.isPending} onClick={() => useTemplate(tpl)} data-testid={`reports-templates-use-${tpl.id}`}>
+                <button type="button" className="btn px-2" disabled={instantiate.isPending} onClick={() => applyTemplate(tpl)} data-testid={`reports-templates-use-${tpl.id}`}>
                   {t('reports.templates.use')}
                 </button>
               )}
@@ -92,6 +94,12 @@ export function ReportTemplates({ definition, reportId, onInstantiated }: {
           <p><strong>{preview.data.name}</strong> — {preview.data.definition.screen_key}</p>
           <p className="text-mute">{t('reports.templates.preview_format')}: {preview.data.definition.default_format ?? '—'} · {t('reports.templates.preview_cadence')}: {preview.data.definition.schedule?.cadence ?? '—'} · {t('reports.templates.preview_columns')}: {((preview.data.definition.columns as { order?: unknown[] } | undefined)?.order?.length ?? 0)}</p>
           <p className="text-mute">{t('reports.templates.preview_note')}</p>
+          {(versions.data?.length ?? 0) > 0 && (
+            <p className="text-mute">{t('reports.templates.versions')}: {versions.data?.map((v) => `v${v.version}`).join(', ')}</p>
+          )}
+          {(uses.data?.length ?? 0) > 0 && (
+            <p className="text-mute">{t('reports.templates.uses')}: {uses.data?.map((u) => `${u.report_name} (v${u.template_version})`).join(', ')}</p>
+          )}
         </div>
       )}
       <details className="border-t border-line pt-3 text-sm">
