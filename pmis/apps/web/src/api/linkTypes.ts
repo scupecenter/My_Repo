@@ -26,25 +26,3 @@ export function useSaveLinkType() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['link-types'] }); },
   });
 }
-
-type RecordLinks = Array<{
-  link_type: string;
-  link_name_en: string;
-  link_name_ar: string | null;
-  type_order: string;
-  direction: 'out' | 'in';
-  source_ref: string | null;
-  kind: string;
-  id: string;
-  label: string | null;
-  state: string | null;
-  site_id: string | null;
-  region_id: number | null;
-  register_key: string | null;
-  is_global: boolean;
-  module_key: string | null;
-  href: string | null;
-}>;
-/** The links of one record, both directions (contract 0.15.922). */
-export const useRecordLinks = (kind: string, id: string) =>
-  useQuery({ queryKey: ['record-links', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<RecordLinks>(`/record-links?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`) });

@@ -2,7 +2,7 @@
 -- registry audit, registered in the central registry.
 -- Mirror: db/sql/9657_settings_registry_main_keys.sql (kept byte-identical).
 --
--- Main-in union: while this carrier was open, main seeded eleven settings keys the registry (9639-9654)
+-- Main-in union: while this carrier was open, main seeded thirteen settings keys the registry (9639-9654)
 -- does not declare, so the completeness check would flag them in in_settings_missing and an admin could
 -- not see or edit them in one place. Each key below is declared once with the default its main seed
 -- carries today, global scope only (every reader reads the settings table), an editor with Arabic and
@@ -17,7 +17,10 @@
 --   Report library through admin_save_setting);
 --   ai.config (1661, admin_set_ai_config, Settings > AI > Config, off by default);
 --   privacy.masked_fields (1843, admin_set_masked_fields, Settings > Data > Masking);
---   registers.link_derive (8020, admin_save_link_derive, Settings > Registers > Links).
+--   registers.link_derive (8020, admin_save_link_derive, Settings > Registers > Links);
+--   dashboard.portfolio (2640, admin_save_portfolio, Settings > Screens > Dashboard, off by default);
+--   multi_project.config (7226 and 9445, admin_save_multi_project, Settings > Screens > Projects,
+--   off by default, the isolation switch included).
 -- No default value changes and an admin-set value is never touched. No permission, role or grant
 -- change; RLS on settings_registry is unchanged (9639).
 
@@ -46,10 +49,14 @@ INSERT INTO public.settings_registry
   ('privacy.masked_fields', 'privacy', 'object', '{"fields": []}'::jsonb, 'admin_set_masked_fields', '/settings/data/masking', 'Masked fields omitted from the AI context and the BI feed per scope (migration 1843).',
    'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{"required_keys":["fields"]}'::jsonb, '{"control":"json","section":"data/masking","label_en":"Masked fields","label_ar":"الحقول المقنّعة","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/data/masking","en":"Masked fields screen","ar":"شاشة الحقول المقنّعة"}]'::jsonb),
   ('registers.link_derive', 'registers', 'array', '[]'::jsonb, 'admin_save_link_derive', '/settings/registers/links', 'Auto-fill rules (migration 8020): copy a field of the linked record into an empty field of the record that holds the link. A rule is switched off, never removed.',
-   'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"registers/links","label_en":"Link auto-fill rules","label_ar":"قواعد التعبئة التلقائية من الروابط","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registers/links","en":"Register links screen","ar":"شاشة روابط السجلات"}]'::jsonb)
+   'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"registers/links","label_en":"Link auto-fill rules","label_ar":"قواعد التعبئة التلقائية من الروابط","order":100}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/registers/links","en":"Register links screen","ar":"شاشة روابط السجلات"}]'::jsonb),
+  ('dashboard.portfolio', 'dashboard', 'object', '{}'::jsonb, 'admin_save_portfolio', '/settings/dashboard', 'The portfolio rollup switch (migration 2640): the portfolio screen and its dashboard hub tile show only while enabled. Off by default.',
+   'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"screens/dashboard","label_en":"Portfolio rollup","label_ar":"تجميع المحفظة","order":150}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/dashboard","en":"Dashboard settings screen","ar":"شاشة إعدادات لوحة المعلومات"}]'::jsonb),
+  ('multi_project.config', 'projects', 'object', '{}'::jsonb, 'admin_save_multi_project', '/settings/projects', 'Multi Project (migrations 7226 and 9445): picker after login, switcher, default project, cross-project rules and the isolation switch. Off by default; changing isolation is System Admin only.',
+   'settings registry main keys (9657): key seeded on main, declared with its seed default', now(), ARRAY['global'], '{}'::jsonb, '{"control":"json","section":"screens/projects","label_en":"Multi-project settings","label_ar":"إعدادات تعدد المشاريع","order":100}'::jsonb, '{"reason_required":true,"step_up":true,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/projects","en":"Multi-project settings screen","ar":"شاشة إعدادات تعدد المشاريع"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
 
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('settings_registry_main_keys_applied', 'workflow', NULL,
-        jsonb_build_object('migration', 9657, 'registered', 11),
+        jsonb_build_object('migration', 9657, 'registered', 13),
         'The settings keys seeded on main registered in the central registry (migration 9657, contract 0.15.9657).');

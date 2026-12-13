@@ -24,18 +24,3 @@ export function useSaveFileSource() {
     onSuccess: () => { void qc.invalidateQueries({ queryKey: ['file-sources'] }); },
   });
 }
-
-type RecordFiles = Array<{
-  source: string;
-  id: string;
-  name: string | null;
-  mime_type: string | null;
-  size_bytes: number | null;
-  sha256: string | null;
-  uploaded_at: string | null;
-  scan_status: string;
-  module_key: string | null;
-}>;
-/** The live files of one record from every file source (contract 0.15.923). */
-export const useRecordFiles = (kind: string, id: string) =>
-  useQuery({ queryKey: ['record-files', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<RecordFiles>(`/files?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`) });

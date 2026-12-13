@@ -1,9 +1,9 @@
 /**
  * Migration 9657: the settings keys seeded on main since the registry audit (approvals.limits,
  * logs.legal_hold, connector_sms, connector_calendar, rag.thresholds, attendance.config, reports.library.suggest_tags,
- * reports.library.show_counts, ai.config, privacy.masked_fields, registers.link_derive) registered
+ * reports.library.show_counts, ai.config, privacy.masked_fields, registers.link_derive, dashboard.portfolio, multi_project.config) registered
  * in the central registry, so the completeness check stays empty after the main-in union. Proves the
- * mirror is identical, the eleven are declared once with their seed defaults, owner door, screen and
+ * mirror is identical, the thirteen are declared once with their seed defaults, owner door, screen and
  * consumers, and completeness is empty overall.
  */
 import { readFileSync } from 'node:fs';
@@ -30,6 +30,8 @@ const LIVE: Record<string, Record<string, unknown>> = {
   'ai.config': { group: 'ai', kind: 'object', owner_door: 'admin_set_ai_config', screen: '/settings/ai/config', scopes: ['global'] },
   'privacy.masked_fields': { group: 'privacy', kind: 'object', owner_door: 'admin_set_masked_fields', screen: '/settings/data/masking', scopes: ['global'] },
   'registers.link_derive': { group: 'registers', kind: 'array', owner_door: 'admin_save_link_derive', screen: '/settings/registers/links', scopes: ['global'] },
+  'dashboard.portfolio': { group: 'dashboard', kind: 'object', default: {}, owner_door: 'admin_save_portfolio', screen: '/settings/dashboard', scopes: ['global'] },
+  'multi_project.config': { group: 'projects', kind: 'object', default: {}, owner_door: 'admin_save_multi_project', screen: '/settings/projects', scopes: ['global'] },
 };
 
 type RegItem = Record<string, unknown> & {
@@ -58,7 +60,7 @@ describe('settings registry main keys (9657)', () => {
     expect(mig).toBe(mirror);
   });
 
-  it('the six main-seeded keys are declared once with labels and consumers', async () => {
+  it('the main-seeded keys are declared once with labels and consumers', async () => {
     const r = await admin.api.call('get', '/settings/registry');
     expect(r.status).toBe(200);
     const byKey = new Map<string, RegItem>(r.body.items.map((i: RegItem) => [i.key, i]));
