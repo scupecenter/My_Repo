@@ -132,6 +132,7 @@ registry/tree mismatches all fail).
 | 9935 | license_entitlements_support | #3912 (renumbered from 9927, construction_pack #3867 keeper) |
 | 9936 | construction_registers | #3335 (renumbered from 9928, pmo_content_library #4011 keeper) |
 | 9937 | ai_ask_settings | #3799 (renumbered from 9929, benefit_owner_after_closure #3864 keeper) |
+| 9938 | engine_settings_registry | #4029 |
 | 9939 | pmo_project_save_guard_settings_registry | #4028, #4029 |
 | 9887 | pmo_demand_registry_isolation | #3863 |
 | 10260 | report_folders_tags | main |
