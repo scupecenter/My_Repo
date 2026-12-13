@@ -118,7 +118,7 @@ export function useSaveInboundPull() {
     onSettled: () => void qc.invalidateQueries({ queryKey: KEY }),
   });
 }
-export interface InboundRetryPolicyInput {
+interface InboundRetryPolicyInput {
   retry_policy_enabled: boolean;
   retry_max_attempts: number;
   retry_backoff_base_seconds: number;

@@ -10602,7 +10602,7 @@
     "run_title": "Run the reset",
     "run_hint": "The project data of {{db}} is deleted in one transaction. Everyone else is signed out.",
     "started_toast": "The reset is running.",
-      "retry_files": "Move the remaining files",
+    "retry_files": "Move the remaining files",
     "progress_db": "Deleting the project data (one transaction). Other screens answer 'maintenance' meanwhile.",
     "progress_files": "The data is reset. Moving the files: {{done}} of {{total}}.",
     "stalled": "The run stopped before its commit (the server restarted): nothing was reset. Cancel it to close it.",
