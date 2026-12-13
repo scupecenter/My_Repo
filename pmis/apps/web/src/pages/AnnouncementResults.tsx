@@ -11,6 +11,9 @@ import { LoadingSkeleton } from '@/components/States';
 
 const TONE: Record<string, string> = { agree: 'bg-doneBg text-doneInk', disagree: 'bg-lateBg text-lateInk', pending: 'bg-waitBg text-waitInk' };
 
+/** Whole-percent rate, 0 when there are no recipients. */
+const pct = (n: number, of: number) => (of > 0 ? Math.round((n / of) * 100) : 0);
+
 export function AnnouncementResults() {
   const { t, i18n } = useTranslation();
   const { id = '' } = useParams();
@@ -45,9 +48,12 @@ export function AnnouncementResults() {
       <div className="card whitespace-pre-wrap break-words p-4" dir="auto" data-testid="ann-detail-body">{d.body}</div>
       <section><h2 className="mb-1 text-sm font-semibold text-mute">{t('ann.audience')}</h2>
         <div className="flex flex-wrap gap-1" data-testid="ann-audience">{chips.map((c) => <span key={c.key} className="chip bg-openBg text-openInk">{c.label}</span>)}</div></section>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
-        {stat('recipients', d.recipient_count)}{stat('agree', d.agree_count)}{stat('disagree', d.disagree_count)}{stat('pending', d.pending_count)}
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+        {stat('recipients', d.recipient_count)}{stat('agree', d.agree_count)}{stat('disagree', d.disagree_count)}{stat('pending', d.pending_count)}{stat('read', d.read_count)}
       </div>
+      <p className="text-sm text-mute" data-testid="ann-rates" title={t('ann.read_note')}>
+        {t('ann.rates', { read: pct(d.read_count, d.recipient_count), answer: pct(d.agree_count + d.disagree_count, d.recipient_count) })}
+      </p>
       <div className="flex flex-wrap items-center gap-2">
         <label className="flex items-center gap-2 text-sm font-semibold">{t('ann.decision')}
           <select className="input w-auto font-normal" data-testid="ann-filter" value={decision} onChange={(e) => setDecision(e.target.value)}>

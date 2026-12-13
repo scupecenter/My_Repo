@@ -32,3 +32,7 @@ Settings > Connect > Channels: master switch, member cap (3-500), who may add me
 ## Tests
 
 Web `connectChannels.test.tsx` (8) plus the M1 suites; API `messages-channels.test.ts` (7); db-security case `62_msg_channels.sql` (8 cases). CI is the first run for API and db-security.
+
+## Announcement read analytics (GAP-5, migration 3903, contract 0.15.3903)
+
+Read and answer rates per announcement, read only, from the existing results data (MSG-1 umbrella GAP-5, `docs/plans/2026-12-02-msg1-integrated-communication.md`). A recipient counts as read once any session of theirs was active after the send (`ann_read_count`, from `user_sessions`): the pop-up cannot be dismissed without answering (ADR 0013), so an active recipient was shown it. The results screen shows the read count and the read/answer rates, and a card in Settings > Connect > Announcements lists them per announcement. The same results right as the other counts (`ann_can_read_results`: the sender or a System Admin); anyone else reads 0. No write, no read marker, no new table, role or permission key.

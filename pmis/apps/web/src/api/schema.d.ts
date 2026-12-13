@@ -23330,6 +23330,8 @@ export interface components {
             valid_from: string;
             /** Format: date-time */
             valid_to?: string | null;
+            /** @description 0.15.3903. Recipients shown the announcement (session activity after the send; the pop-up cannot be dismissed without answering). 0 without the results right. */
+            read_count: number;
             /** @enum {string} */
             state: "active" | "scheduled" | "expired" | "revoked";
             reason?: string | null;
