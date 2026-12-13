@@ -169,9 +169,7 @@ export class DashboardSettingsService {
       const u = await this.db.tx.$queryRaw<{ display_name: string; employee_id: string | null }[]>`SELECT display_name, employee_id FROM users WHERE id = ${j.updated_by}::uuid`;
       updated_by = { id: j.updated_by, display_name: u[0]?.display_name ?? "", employee_id: u[0]?.employee_id?.trim() ?? null };
     }
-    const rest: Record<string, unknown> = { ...j };
-    delete rest.updated_by;
-    return { ...rest, updated_by };
+    return { ...j, updated_by };
   }
 
   /** GET /settings/dashboard/portfolio-exceptions (0.15.11614): the exception-first settings, off by default. */

@@ -125,7 +125,9 @@ export function Pmo() {
       exceptionSettings.data ?? undefined,
       new Date().toISOString().slice(0, 10),
     );
-    setComputeMs(performance.now() - started);
+    const elapsed = performance.now() - started;
+    const raf = requestAnimationFrame(() => setComputeMs(elapsed));
+    return () => cancelAnimationFrame(raf);
   }, [rollup.data, exceptionSettings.data]);
   const model = useMemo(() => {
     if (!rollup.data) return null;
