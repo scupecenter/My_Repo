@@ -105,3 +105,6 @@ post-closure follow-up existed on main, and none of the studied platforms has a 
 - Link enforcement: the three declared links run with `enforce` false; switch them on in Settings > Register links after the orphan
   check (`register_link_orphans()`).
 - The `next_review_date` link trigger is seeded off; enabling it is the admin's call in Settings > Link triggers.
+
+
+One benefits model (P0): `benefits_realization` / `benefit_reviews` in this carrier are the survivor. The PMO foundation (#3913) keeps only the benefit-to-goal link, checks benefit existence against this register (`register_records`, current, non-voided), reads reviews through an adapter over `benefit_reviews`, and writes no parallel review table. `portfolio_code` names a portfolio of the one portfolio model (`pmo_portfolios`, #3913).
