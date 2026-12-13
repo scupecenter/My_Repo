@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiError } from '@/api/client';
 import { DraftRegion } from '@/components/DraftRegion';
-import { useDecideIntake, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
+import { exportInboxLog, useDecideIntake, useInboxLog, useIntakeQueue, useStageIntake, type IntakeRow } from '@/api/masterImport';
 import { EmptyState, ErrorState, LoadingSkeleton } from '@/components/States';
 import { useToast } from '@/components/Toast';
 import { registerErrorMessage } from '@/lib/registerErrors';
@@ -19,12 +19,21 @@ export function IntakeReview() {
   const { t } = useTranslation();
   const toast = useToast();
   const [status, setStatus] = useState<(typeof STATUSES)[number]>('pending');
-  const q = useIntakeQueue(status);
+  const [queueBatch, setQueueBatch] = useState<string | undefined>(undefined);
+  const q = useIntakeQueue(status, queueBatch);
   const stage = useStageIntake();
   const decide = useDecideIntake();
   const [kind, setKind] = useState<(typeof KINDS)[number]>('site');
   const [names, setNames] = useState('');
+  const [fileName, setFileName] = useState('');
   const [reason, setReason] = useState('');
+  // C5-6: the inbox log filters (one row per staged file).
+  const [logSender, setLogSender] = useState('');
+  const [logKind, setLogKind] = useState('');
+  const [logStatus, setLogStatus] = useState('');
+  const [logFrom, setLogFrom] = useState('');
+  const [logTo, setLogTo] = useState('');
+  const logQ = useInboxLog({ sender: logSender || undefined, kind: logKind || undefined, status: logStatus || undefined, from: logFrom || undefined, to: logTo || undefined });
   const [sel, setSel] = useState<Record<string, boolean>>({});
   const [errs, setErrs] = useState<string[]>([]);
   const onError = (e: unknown) => setErrs(errorLines(e).length ? errorLines(e) : [registerErrorMessage(t, e)]);
@@ -42,8 +51,8 @@ export function IntakeReview() {
   const send = () => {
     const values = names.split('\n').map((x) => x.trim()).filter(Boolean);
     if (!values.length) return;
-    stage.mutate({ kind, values }, {
-      onSuccess: (r) => { toast(t('tmap.review_staged', { staged: r.staged, known: r.already_known, waiting: r.already_waiting })); setNames(''); setErrs([]); },
+    stage.mutate({ kind, values, ...(fileName.trim() ? { file_name: fileName.trim() } : {}) }, {
+      onSuccess: (r) => { toast(t('tmap.review_staged', { staged: r.staged, known: r.already_known, waiting: r.already_waiting })); setNames(''); setFileName(''); setErrs([]); },
       onError,
     });
   };
@@ -61,6 +70,9 @@ export function IntakeReview() {
           <textarea className="input mt-1 w-full" rows={3} data-testid="intake-names" value={names} onChange={(e) => setNames(e.target.value)} />
         </label>
         <button className="btn btn-primary self-end px-3 py-1 text-sm" data-testid="intake-stage" disabled={stage.isPending || !names.trim()}>{t('tmap.review_stage')}</button>
+        <label className="text-sm sm:col-span-3">{t('tmap.review_file')}
+          <input className="input mt-1 w-full" data-testid="intake-file-name" value={fileName} onChange={(e) => setFileName(e.target.value)} />
+        </label>
       </form>
       <div role="tablist" className="flex flex-wrap items-center gap-1">
         {STATUSES.map((s) => (
@@ -79,6 +91,12 @@ export function IntakeReview() {
             onClick={() => run({ action: 'accept', ids: chosen.map((r) => r.id), reason })}>{t('tmap.review_accept_sel', { n: chosen.length })}</button>
           <button className="btn px-3 py-1 text-sm" data-testid="intake-reject-sel" disabled={decide.isPending || !chosen.length || reason.trim().length < 3}
             onClick={() => run({ action: 'reject', ids: chosen.map((r) => r.id), reason })}>{t('tmap.review_reject_sel', { n: chosen.length })}</button>
+        </div>
+      )}
+      {queueBatch && (
+        <div className="card flex flex-wrap items-center gap-2 p-3" data-testid="intake-batch-filter">
+          <span className="text-sm">{t('tmap.inbox_log_batch')}: <strong>{queueBatch}</strong></span>
+          <button className="btn px-2 py-1 text-xs" data-testid="intake-batch-clear" onClick={() => setQueueBatch(undefined)}>{t('tmap.inbox_log_clear')}</button>
         </div>
       )}
       {errs.length > 0 && <ul className="text-sm text-lateInk" role="alert">{errs.map((e) => <li key={e}>{e}</li>)}</ul>}
@@ -103,6 +121,65 @@ export function IntakeReview() {
           </tbody>
         </table>
         {!items.length && <EmptyState title={t('tmap.review_empty')} />}
+      </div>
+      <div className="card space-y-2 p-3" data-testid="inbox-log">
+        <h3 className="text-sm font-semibold">{t('tmap.inbox_log_title')}</h3>
+        <p className="text-sm text-mute">{t('tmap.inbox_log_hint')}</p>
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="text-sm">{t('tmap.inbox_log_sender')}
+            <input className="input mt-1 w-full" data-testid="inbox-log-sender" value={logSender} onChange={(e) => setLogSender(e.target.value)} />
+          </label>
+          <label className="text-sm">{t('tmap.review_col_kind')}
+            <select className="input mt-1 w-full" data-testid="inbox-log-kind" value={logKind} onChange={(e) => setLogKind(e.target.value)}>
+              <option value="">—</option>
+              {KINDS.map((k) => <option key={k} value={k}>{t(`tmap.tab_${k}`)}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">{t('tmap.inbox_log_status')}
+            <select className="input mt-1 w-full" data-testid="inbox-log-status" value={logStatus} onChange={(e) => setLogStatus(e.target.value)}>
+              <option value="">—</option>
+              {(['stored', 'partial', 'rejected'] as const).map((s) => <option key={s} value={s}>{t(`tmap.inbox_log_status_${s}`)}</option>)}
+            </select>
+          </label>
+          <label className="text-sm">{t('tmap.inbox_log_from')}
+            <input type="date" className="input mt-1 w-full" data-testid="inbox-log-from" value={logFrom} onChange={(e) => setLogFrom(e.target.value)} />
+          </label>
+          <label className="text-sm">{t('tmap.inbox_log_to')}
+            <input type="date" className="input mt-1 w-full" data-testid="inbox-log-to" value={logTo} onChange={(e) => setLogTo(e.target.value)} />
+          </label>
+          <button className="btn px-3 py-1 text-sm" data-testid="inbox-log-export" onClick={() => exportInboxLog({ sender: logSender || undefined, kind: logKind || undefined, status: logStatus || undefined, from: logFrom || undefined, to: logTo || undefined })}>{t('tmap.inbox_log_export')}</button>
+        </div>
+        {logQ.isLoading ? <LoadingSkeleton /> : logQ.error instanceof ApiError && logQ.error.status === 403 ? <EmptyState title={t('tmap.review_forbidden')} /> : !logQ.data ? <ErrorState onRetry={() => void logQ.refetch()} /> : (
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[720px] text-sm" data-testid="inbox-log-table">
+              <thead className="bg-card2 text-mute"><tr>
+                <th className="p-2 text-start">{t('tmap.inbox_log_file')}</th>
+                <th className="p-2 text-start">{t('tmap.inbox_log_sender')}</th>
+                <th className="p-2 text-start">{t('tmap.inbox_log_when')}</th>
+                <th className="p-2 text-start">{t('tmap.review_col_kind')}</th>
+                <th className="p-2 text-start">{t('tmap.inbox_log_stored')}</th>
+                <th className="p-2 text-start">{t('tmap.inbox_log_matched')}</th>
+                <th className="p-2 text-start">{t('tmap.inbox_log_status')}</th>
+                <th className="p-2 text-start">{t('tmap.inbox_log_batch')}</th>
+              </tr></thead>
+              <tbody>
+                {logQ.data.items.map((r) => (
+                  <tr key={r.id} className="border-t border-line" data-testid={`inbox-log-row-${r.id}`}>
+                    <td className="p-2 font-semibold">{r.file_name ?? '—'}</td>
+                    <td className="p-2">{r.sender_name ?? r.sender_email ?? '—'}</td>
+                    <td className="p-2">{new Date(r.created_at).toLocaleString()}</td>
+                    <td className="p-2">{t(`tmap.tab_${r.kind}`)}</td>
+                    <td className="p-2">{r.staged}</td>
+                    <td className="p-2">{r.matched}</td>
+                    <td className="p-2">{t(`tmap.inbox_log_status_${r.status}`)}</td>
+                    <td className="p-2"><button className="btn px-2 py-1 text-xs" data-testid={`inbox-log-queue-${r.id}`} onClick={() => { setQueueBatch(r.batch); setStatus('pending'); }}>{r.batch}</button></td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {!logQ.data.items.length && <EmptyState title={t('tmap.inbox_log_empty')} />}
+          </div>
+        )}
       </div>
       </DraftRegion>
     </section>

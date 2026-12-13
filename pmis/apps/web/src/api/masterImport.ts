@@ -122,15 +122,31 @@ export function useSaveAlias() {
 }
 
 /** DI-3: the review queue of the data intake. Staging and deciding both refresh the queue and the alias lists (an accepted row is an alias). */
-export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict') =>
-  useQuery({ queryKey: ['import-intake', status], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status } }) });
+export const useIntakeQueue = (status: 'pending' | 'accepted' | 'rejected' | 'conflict', batch?: string) =>
+  useQuery({ queryKey: ['import-intake', status, batch ?? null], retry: false, queryFn: () => api.get<IntakeQueue>('/import-intake', { query: { status, ...(batch ? { batch } : {}) } }) });
 export function useStageIntake() {
   const qc = useQueryClient();
-  return useMutation<IntakeStageResult, ApiError, IntakeStageInput>({
+  // C5-6: the stage input also carries the optional file name for the inbox log. It is not in the generated
+  // contract types yet (openapi.yaml follow-up); the extra field posts through as-is.
+  return useMutation<IntakeStageResult, ApiError, IntakeStageInput & { file_name?: string }>({
     mutationFn: (body) => api.post('/import-intake/stage', { body }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: ['import-intake'] }),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['import-intake'] }); void qc.invalidateQueries({ queryKey: ['inbox-log'] }); },
   });
 }
+
+/** C5-6: the inbox log — one row per staged file. Local types (not from the generated contract yet; see above). */
+export interface InboxLogRow {
+  id: string; batch: string; file_name: string | null; kind: 'site' | 'contractor' | 'user';
+  sender_id: string | null; sender_name: string | null; sender_email: string | null;
+  staged: number; already_known: number; already_waiting: number; skipped: number; matched: number;
+  status: 'stored' | 'partial' | 'rejected'; created_at: string;
+}
+export interface InboxLog { items: InboxLogRow[]; counts: Record<string, number>; }
+export type InboxLogFilters = { sender?: string; from?: string; to?: string; kind?: string; status?: string };
+export const useInboxLog = (f: InboxLogFilters) =>
+  useQuery({ queryKey: ['inbox-log', f], retry: false, queryFn: () => api.get<InboxLog>('/import-intake/inbox/log', { query: { ...f, limit: 100 } }) });
+/** The inbox log as CSV (same filters as the screen). */
+export const exportInboxLog = (f: Partial<InboxLogFilters>) => downloadFile('/import-intake/inbox/log/export', Object.fromEntries(Object.entries(f).filter(([, v]) => !!v)));
 export function useDecideIntake() {
   const qc = useQueryClient();
   return useMutation<IntakeDecideResult, ApiError, IntakeDecideInput>({
