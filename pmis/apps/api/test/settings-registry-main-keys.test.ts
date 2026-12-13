@@ -1,8 +1,9 @@
 /**
  * Migration 9657: the settings keys seeded on main since the registry audit (approvals.limits,
- * logs.legal_hold, connector_sms, connector_calendar, rag.thresholds, attendance.config) registered
+ * logs.legal_hold, connector_sms, connector_calendar, rag.thresholds, attendance.config, reports.library.suggest_tags,
+ * reports.library.show_counts) registered
  * in the central registry, so the completeness check stays empty after the main-in union. Proves the
- * mirror is identical, the six are declared once with their seed defaults, owner door, screen and
+ * mirror is identical, the eight are declared once with their seed defaults, owner door, screen and
  * consumers, and completeness is empty overall.
  */
 import { readFileSync } from 'node:fs';
@@ -24,6 +25,8 @@ const LIVE: Record<string, Record<string, unknown>> = {
   connector_calendar: { group: 'connectors', kind: 'object', default: { enabled: false }, owner_door: 'admin_save_setting', screen: '/settings/registry', scopes: ['global'] },
   'rag.thresholds': { group: 'rag', kind: 'object', default: {}, owner_door: 'admin_save_rag_thresholds', screen: '/settings/screens/rag', scopes: ['global'] },
   'attendance.config': { group: 'attendance', kind: 'object', owner_door: 'attendance_config_set', screen: '/settings/screens/attendance', scopes: ['global'] },
+  'reports.library.suggest_tags': { group: 'reports', kind: 'boolean', default: true, owner_door: 'admin_save_setting', screen: '/settings/data/report-library', scopes: ['global'] },
+  'reports.library.show_counts': { group: 'reports', kind: 'boolean', default: true, owner_door: 'admin_save_setting', screen: '/settings/data/report-library', scopes: ['global'] },
 };
 
 type RegItem = Record<string, unknown> & {
