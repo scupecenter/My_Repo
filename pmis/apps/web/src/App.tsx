@@ -14,6 +14,7 @@ import { PeopleAdminLayout } from '@/components/PeopleAdmin';
 import { StaffRegistry } from '@/pages/StaffRegistry';
 import { Approvals } from '@/pages/Approvals';
 import { Field } from '@/pages/Field';
+import { Attendance } from '@/pages/Attendance';
 import { Inbox } from '@/pages/Inbox';
 import { LinkProposals } from '@/pages/LinkProposals';
 import { StatusUpdates } from '@/pages/StatusUpdates';
@@ -46,6 +47,7 @@ import { ReportBuilderPage } from '@/pages/ReportBuilder';
 import { FinanceHubPage } from '@/pages/FinanceHub';
 import { CustomRegistersHub } from './pages/CustomRegistersHub';
 import { TemplatesPage } from '@/pages/Templates';
+import { DataHubMapping } from '@/pages/DataHubMapping';
 import { LibraryForms } from '@/pages/library/Forms';
 import { LibraryTemplates } from '@/pages/library/Templates';
 import { ArchiveList, LibraryArchive } from '@/pages/library/Archive';
@@ -96,9 +98,15 @@ export function SettingsAlias() {
 }
 
 /** The template mapping screen now lives in Settings > Data > Mapping (one home for settings); the old address keeps working. */
+/** An old Templates-area route sent to its tab of the Data hub (the query string is kept). */
+export function LegacyDataHubRedirect({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: to, search }} replace />;
+}
+
 export function MappingRedirect() {
   const { search } = useLocation();
-  return <Navigate to={{ pathname: '/admin/settings/data/mapping', search }} replace />;
+  return <Navigate to={{ pathname: '/data-hub/mapping', search }} replace />;
 }
 
 function Soon() {
@@ -165,6 +173,7 @@ function staffRoutes() {
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
+        <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
         <Route path="capacity" element={<Capacity />} />
         <Route path="companies" element={<Companies />} />
@@ -190,7 +199,11 @@ function staffRoutes() {
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
-        <Route path="templates" element={<TemplatesPage />} />
+        <Route path="data-hub/templates" element={<TemplatesPage />} />
+        <Route path="data-hub/master-import" element={<ReconciliationPage />} />
+        <Route path="data-hub/mapping" element={<DataHubMapping />} />
+        {/* decision 4: the old routes of the three screens now live under the Data hub */}
+        <Route path="templates" element={<Navigate to="/data-hub/templates" replace />} />
         {/* W5: Library (Forms and Archive) */}
         <Route path="library" element={<Navigate to="/library/forms" replace />} />
         <Route path="library/forms" element={<LibraryForms />} />
@@ -200,7 +213,7 @@ function staffRoutes() {
         <Route path="library/knowledge" element={<LibraryKnowledge />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
-        <Route path="templates/master-import" element={<ReconciliationPage />} />
+        <Route path="templates/master-import" element={<LegacyDataHubRedirect to="/data-hub/master-import" />} />
         <Route path="templates/mapping" element={<MappingRedirect />} />
         <Route path="absence" element={<Absence />} />
         <Route path="messages" element={<Messages />} />
