@@ -131,8 +131,8 @@ export function Notifications() {
                       <td className="p-2">{lock && <Lock size={12} className="me-1 inline" aria-label={t('np.locked')} data-testid={`np-lock-${c.code}`} />}{ar ? c.label_ar : c.label_en}{c.system_admins_only && <span className="ms-2 text-xs text-mute">{t('np.admins_only')}</span>}</td>
                       {(['in_app', 'email'] as const).map((ch) => (
                         <td key={ch} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${ch}`} data-testid={`np-ch-${c.code}-${ch}`} disabled={lock && c.default_channels[ch]} checked={r.channels[ch]} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [ch]: e.target.checked } }))} /></td>))}
-                      {customCols.map((c) => (
-                        <td key={c.channel} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${customLabel(c)}`} data-testid={`np-ch-${c.code}-${c.channel}`} disabled={lock} checked={(r.channels as Record<string, boolean>)[c.channel] ?? false} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [c.channel]: e.target.checked } as typeof x.channels }))} /></td>))}
+                      {customCols.map((cc) => (
+                        <td key={cc.channel} className="p-2 text-center"><input type="checkbox" aria-label={`${c.label_en} ${customLabel(cc)}`} data-testid={`np-ch-${c.code}-${cc.channel}`} disabled={lock} checked={(r.channels as Record<string, boolean>)[cc.channel] ?? false} onChange={(e) => patchRow(c.code, (x) => ({ ...x, channels: { ...x.channels, [cc.channel]: e.target.checked } as typeof x.channels }))} /></td>))}
                       {p.columns.map((col) => (
                         <td key={col.id} className="p-2">
                           {c.system_admins_only && col.kind !== 'group' ? <span className="text-mute">—</span>

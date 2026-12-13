@@ -89,7 +89,7 @@ describe("admin-defined notification channels", () => {
     });
     const r = await new CustomChannelAdapter(discordLike, fetchFn as never).testSend("");
     expect(r).toMatchObject({ ok: false, retry: true, http: 503 });
-    expect(JSON.parse(seen[0].body)).toEqual({ content: "Test notification" });
+    expect(JSON.parse(seen[0]?.body ?? "{}")).toEqual({ content: "Test notification" });
     const okFetch = vi.fn(async () => ({ status: 200, json: async () => ({ id: "m-1" }) }));
     await expect(new CustomChannelAdapter(discordLike, okFetch as never).testSend("")).resolves.toMatchObject({ ok: true, id: "m-1" });
   });

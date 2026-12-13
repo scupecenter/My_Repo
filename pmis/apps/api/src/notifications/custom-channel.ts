@@ -63,7 +63,7 @@ const FORBIDDEN_HEADERS = ["host", "cookie", "authorization", "content-length", 
 const HEADER_NAME = /^[A-Za-z0-9-]{1,64}$/;
 
 function placeholdersOf(tpl: string): string[] {
-  return [...tpl.matchAll(/\{([A-Za-z_]+)\}/g)].map((m) => m[1]);
+  return [...tpl.matchAll(/\{([A-Za-z_]+)\}/g)].map((m) => m[1] ?? "");
 }
 
 /** Render a payload template: placeholders sit inside JSON strings and are JSON-escaped, so a quote or
@@ -145,7 +145,7 @@ export function validateCustomChannel(def: Partial<CustomChannelDefinition>): st
 /** True when the channel may be turned on: a valid definition, and a sealed secret unless auth is `none`. */
 export function customChannelReady(def: CustomChannelDefinition, hasKey: boolean): string | null {
   const errs = validateCustomChannel(def);
-  if (errs.length) return errs[0];
+  if (errs.length) return errs[0] ?? null;
   if (def.auth !== "none" && !hasKey) return "/secret: enter the key of the provider before turning the channel on.";
   return null;
 }
@@ -206,7 +206,7 @@ export class CustomChannelAdapter {
   }
   validate(): string | null {
     const errs = validateCustomChannel(this.def);
-    return errs.length ? errs[0] : null;
+    return errs.length ? (errs[0] ?? null) : null;
   }
   validateSecret(secret: string): string | null {
     if (this.def.auth === "none") return null;
