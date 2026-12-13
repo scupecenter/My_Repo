@@ -8,7 +8,7 @@ import { useToast } from '@/components/Toast';
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
 /**
- * M9 (contract 0.15.2260): the off-site approval queue. The punches waiting for a decision with their age, an overdue chip (setting approval_sla_hours), one decision for the
+ * M9 (contract 0.15.9418): the off-site approval queue. The punches waiting for a decision with their age, an overdue chip (setting approval_sla_hours), one decision for the
  * ticked punches with one reason, and the decided ones of the last 30 days. Nothing is decided by itself. The decision is the M4 door (admin.settings, audited).
  */
 export function AttendanceApprovals() {

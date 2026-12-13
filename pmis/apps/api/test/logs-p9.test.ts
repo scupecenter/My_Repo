@@ -20,7 +20,7 @@ import { API, Api, PASSWORD, adminApi, assign, beginAs, delegate, grantProfile, 
  */
 let app: NestExpressApplication;
 let db: PgClient;
-const anchorDir = mkdtempSync(join(tmpdir(), 'pmis-anchor-'));
+const anchorDir = mkdtempSync(join(tmpdir(), 'sham-anchor-'));
 
 beforeAll(async () => {
   app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_P9 as string, anchorDir });
@@ -88,7 +88,7 @@ describe('Q165: role capabilities decide the full readers and the Team Leads', (
     expect((await uapi.call('get', '/audit-log?limit=1')).status).toBe(403);
   });
 
-  it('a delegate holding roles edit cannot set capabilities; the database refuses pmis_app without a System Admin', async () => {
+  it('a delegate holding roles edit cannot set capabilities; the database refuses sham_app without a System Admin', async () => {
     const roleId = await makeRole(db);
     const d = await makeUser(db, { assigned: true });
     await delegate(db, d.id, [['roles', 'edit']]);
@@ -259,7 +259,7 @@ describe('Q169: the monthly activity workbook', () => {
     });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/spreadsheetml/);
-    expect(res.headers['content-disposition']).toContain(`GSDN_ActivityReport_${month}.xlsx`);
+    expect(res.headers['content-disposition']).toContain(`PMIS_ActivityReport_${month}.xlsx`);
     const wb = new ExcelJS.Workbook();
     await wb.xlsx.load(res.body as never);
     expect(wb.worksheets.map((w) => w.name)).toEqual(['Summary', 'User Activity', 'Module Activity', 'Exports', 'Exceptions', 'About']);

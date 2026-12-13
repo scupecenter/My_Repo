@@ -4,7 +4,7 @@ import { login } from './helpers';
 // 0.15.245 (item 16): the pinned views card on the dashboard, EN/light and AR/dark (RTL).
 for (const c of [{ locale: 'en', theme: 'light', suffix: 'en' }, { locale: 'ar', theme: 'dark', suffix: 'ar' }] as const) {
   test(`pinned views card (${c.suffix})`, async ({ page }) => {
-    await page.addInitScript(([l, t]) => { localStorage.setItem('pmis.locale', l); localStorage.setItem('pmis.theme', t); }, [c.locale, c.theme]);
+    await page.addInitScript(([l, t]) => { localStorage.setItem('sham.locale', l); localStorage.setItem('sham.theme', t); }, [c.locale, c.theme]);
     await login(page, 'pm');
     await expect(page.getByTestId('nav-dashboard')).toBeVisible();
     // Create the view through the mock API (in-browser fetch is intercepted by MSW); a full page load would reset the mock state,
@@ -25,7 +25,7 @@ for (const c of [{ locale: 'en', theme: 'light', suffix: 'en' }, { locale: 'ar',
     // The dashboard block renders after the dashboard read returns; on a loaded runner that read can pass the 5 s default.
     await expect(card).toBeVisible({ timeout: 20_000 });
     await expect(page.getByTestId(`pin-row-${id}`)).toContainText('Late issues');
-    await expect(page.getByTestId(`pin-count-${id}`)).toContainText(/[0-9]/);
+    await expect(page.getByTestId(`pin-count-${id}`)).toContainText(/[0-9]/, { timeout: 20_000 });
     await card.scrollIntoViewIfNeeded();
     await card.screenshot({ path: `test-results/pins-1-card-${c.suffix}.png` });
 

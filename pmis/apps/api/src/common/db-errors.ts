@@ -68,8 +68,17 @@ export function mapWfError(message: string): ProblemException | null {
       });
     case 'precondition_failed':
       return new ProblemException(412, 'precondition_failed', { detail: detail ?? 'The task changed since you read it. Reload and try again.' });
+    case 'mail_off':
+      // 2200 (0.15.75): the Mail section switch is off; the person may still ask for the section (the same shape as the module switches)
+      return new ProblemException(409, 'mail_off', { detail: detail ?? 'The Mail section is off for this company. A System Admin turns it on in Settings → Mail.' });
     case 'action_forbidden':
       return new ProblemException(403, 'action_forbidden', { detail: detail ?? 'You are not allowed to do this.' });
+    case 'email_in_disabled':
+    case 'email_in_unauthorized':
+    case 'email_in_sender_blocked':
+    case 'email_in_auth_failed':
+      // 0901: the inbound-mail door refuses (off, wrong token, sender not allowlisted, SPF/DKIM not pass)
+      return new ProblemException(403, m[1], { detail: detail ?? 'The message was not accepted.' });
     case 'not_eligible_holder':
       return new ProblemException(403, 'not_eligible_holder', { detail: detail ?? 'You are not a holder of the level the task is at.' });
     case 'already_claimed':
@@ -78,8 +87,15 @@ export function mapWfError(message: string): ProblemException | null {
       return new ProblemException(409, 'invalid_transition', {
         detail: detail ?? 'This is not possible in the current state.',
         // 0122: the Master file was already applied by another run; a System Admin may re-apply it with direct approval
-        extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id } : undefined,
+        extra: extra.already_applied === true && typeof extra.applied_run_id === 'string' ? { already_applied: true, applied_run_id: extra.applied_run_id }
+          : extra.reason === 'approval_limit_exceeded' ? { reason: 'approval_limit_exceeded', limit: extra.limit, next_level: extra.next_level ?? null } : undefined,
       });
+    case 'legal_hold':
+      // 1370: a file or a site under a legal hold cannot be withdrawn, moved or voided until the hold is released
+      return new ProblemException(409, 'legal_hold', { detail: detail ?? 'This is under a legal hold.', extra: typeof extra.hold_id === 'string' ? { hold_id: extra.hold_id } : undefined });
+    case 'restricted_document':
+      // 1902: a restricted file opens for its uploader, the holders of its task, document_types viewers and the System Admin only
+      return new ProblemException(403, 'restricted_document', { detail: detail ?? 'This document is restricted.' });
     case 'register_locked':
       // 0103 (0.15.22): a locked register record or column: only a System Admin changes it until it is unlocked
       return new ProblemException(403, 'register_locked', { detail: detail ?? 'This is locked: only a System Admin can change it.', extra: typeof extra.field === 'string' ? { field: extra.field } : undefined });
@@ -226,6 +242,11 @@ export function mapWfError(message: string): ProblemException | null {
         extra: Object.keys(rest).length > 0 ? rest : undefined,
       });
     }
+    case 'last_admin':
+      // 9103: deactivating the registry row of the last active System Admin
+      return new ProblemException(409, 'last_admin', { detail: detail ?? 'At least one active System Admin must remain.' });
+    case 'self_beneficiary':
+      return new ProblemException(403, 'self_beneficiary', { detail: detail ?? 'You cannot do this to your own account or rights.' });
     case 'validation_failed':
       return new ProblemException(422, 'validation_failed', {
         detail: detail ?? 'The request is not valid.',

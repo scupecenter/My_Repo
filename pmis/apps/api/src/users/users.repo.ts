@@ -20,9 +20,9 @@ export interface UserDto extends UserRef {
   locale: string;
   theme: string;
   /** 0130: the stored personal UI design; null = the organization default. */
-  ui_brand: 'current' | 'aljeel' | 'executive' | 'field' | 'obsidian' | 'sahara' | null;
+  ui_brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara' | null;
   /** 0130: the design the user sees (ui_effective_brand). */
-  brand: 'current' | 'aljeel' | 'executive' | 'field' | 'obsidian' | 'sahara';
+  brand: 'current' | 'sham' | 'executive' | 'field' | 'obsidian' | 'sahara';
   /** 0241: the stored personal appearance choices; {} = the organization defaults. 0197: may carry the key `sidebar` (the personal side menu). */
   ui_prefs: ProfileUiPrefs;
   /** 0241: the appearance the user sees (ui_effective_prefs: own choices, else the organization defaults). */
@@ -103,7 +103,7 @@ interface UserDbRow {
 }
 
 /**
- * Columns of the contract's User. local_sign_in and must_change_password come from auth_local_lookup (pmis_app cannot read
+ * Columns of the contract's User. local_sign_in and must_change_password come from auth_local_lookup (sham_app cannot read
  * local_credentials). `version` is the microsecond epoch of users.updated_at: an integer that changes with every write to the row.
  */
 const USER_SELECT = Prisma.sql`u.id::text AS id, u.email, u.display_name, trim(u.employee_id) AS employee_id, u.phone, u.status::text AS status,
@@ -271,7 +271,10 @@ export class UsersRepo {
     // Soft-deleted users (B14) are listed only by listDeleted.
     // Permanently deleted users (0089) are tombstones kept for history: they are listed nowhere.
     const where: Prisma.Sql[] = [filter.deleted ? Prisma.sql`u.deleted_at IS NOT NULL AND u.purged_at IS NULL` : Prisma.sql`u.deleted_at IS NULL`];
-    if (like) where.push(Prisma.sql`(u.display_name ILIKE ${like} OR u.email ILIKE ${like} OR u.employee_id ILIKE ${like} OR u.phone ILIKE ${like})`);
+    // The pattern arrives normalised (search_norm, by the caller, as global search does): match the indexed search text so the
+    // users_search_trgm GIN index (0098) serves the filter, and the phone with the same normalisation (users_phone_search_trgm, 8614).
+    // LIKE, not ILIKE: both sides are already normalised to lower case.
+    if (like) where.push(Prisma.sql`(search_user_text(u.display_name, u.email, u.employee_id) LIKE ${like} OR search_norm(u.phone) LIKE ${like})`);
     if (filter.status) where.push(Prisma.sql`u.status = ${filter.status}::"UserStatus"`);
     if (filter.groupId) where.push(Prisma.sql`EXISTS (SELECT 1 FROM group_members gm WHERE gm.user_id = u.id AND gm.group_id = ${filter.groupId}::uuid)`);
     if (filter.roleId) {

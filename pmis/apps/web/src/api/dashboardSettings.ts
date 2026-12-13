@@ -77,6 +77,31 @@ export function useSetTabActivities() {
   });
 }
 
+/** 0.15.4682 (DAY1-16): the site-complexity weighting switch (default on). Kept in the setting dashboard.site_complexity_weighting. */
+export type SiteComplexityWeighting = S["SiteComplexityWeighting"];
+
+export const useSiteComplexityWeighting = () =>
+  useQuery({
+    queryKey: ["siteComplexityWeighting"],
+    queryFn: () => api.get<SiteComplexityWeighting>("/settings/dashboard/site-complexity-weighting"),
+  });
+
+export function useSetSiteComplexityWeighting() {
+  const qc = useQueryClient();
+  return useMutation<
+    SiteComplexityWeighting,
+    ApiError,
+    { version: number; body: { enabled: boolean; min_coefficient?: number; max_coefficient?: number; reason: string } }
+  >({
+    mutationFn: ({ version, body }) =>
+      api.put("/settings/dashboard/site-complexity-weighting", { version, body }),
+    onSettled: () => {
+      void qc.invalidateQueries({ queryKey: ["siteComplexityWeighting"] });
+      void qc.invalidateQueries({ queryKey: ["dashboard"] });
+    },
+  });
+}
+
 /** 0.15.435 (settings review gap 8): the health index bands, green and amber. Kept in the setting dashboard.health_bands. */
 export type HealthBands = S["HealthBands"];
 

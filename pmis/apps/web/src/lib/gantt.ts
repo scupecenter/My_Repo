@@ -1,4 +1,5 @@
 import type { components } from '@/api/schema';
+import { computeCpm, type CpmTask } from './cpm';
 
 type Node = components['schemas']['PipelineNode'];
 
@@ -122,4 +123,36 @@ export function whatIf(model: GanttModel, code: string, delta: number): WhatIf |
     varianceDays: finish !== null && base !== null ? finish - base : null,
     conflicts,
   };
+}
+
+/** GAP2-03: the settings of the critical path method (ui.features, section cpm). */
+export interface CpmSettings { enabled: boolean; show_float: boolean; near_days: number; deadline: 'baseline' | 'none'; deadline_offset_days: number; min_duration_days: number }
+export const CPM_DEFAULTS: CpmSettings = { enabled: true, show_float: true, near_days: 5, deadline: 'baseline', deadline_offset_days: 0, min_duration_days: 0 };
+export interface StageFloat { code: string; es: number; ef: number; totalFloat: number; state: 'critical' | 'near' | 'ok' }
+
+/**
+ * The float of every open dated stage, by the critical path method. The stages are the chain the site already has (each waits for the one before it).
+ * A stage's duration is the days since the stage before it (at least `min_duration_days`); done stages are fixed in the past. The finish it is measured
+ * against is the last baseline plus the offset (`deadline: baseline`), or the site's own finish (`deadline: none`, so a plain chain shows no float).
+ * Negative float means the stage is already past the date it needed to meet. Display only; nothing is saved.
+ */
+export function stageFloats(model: GanttModel, cfg: CpmSettings = CPM_DEFAULTS): Record<string, StageFloat> | null {
+  const dated = model.rows.filter((r) => rowDay(r) !== null);
+  if (!cfg.enabled || dated.length === 0) return null;
+  const tasks: CpmTask[] = dated.map((r, i) => {
+    const d = rowDay(r)!;
+    const prev = i > 0 ? rowDay(dated[i - 1]!)! : d;
+    return { id: r.code, duration: Math.max(cfg.min_duration_days, d - prev), preds: i > 0 ? [{ id: dated[i - 1]!.code }] : [], notBefore: i === 0 ? d - Math.max(cfg.min_duration_days, 0) : undefined };
+  });
+  const base = model.critical.baselineFinish;
+  const deadline = cfg.deadline === 'baseline' && base !== null ? base + cfg.deadline_offset_days : undefined;
+  const res = computeCpm(tasks, { deadline, criticalAt: 0 });
+  if (!res.ok) return null;
+  const out: Record<string, StageFloat> = {};
+  for (const r of dated) {
+    const x = res.rows[r.code]!;
+    if (r.actual !== null) continue;
+    out[r.code] = { code: r.code, es: x.es, ef: x.ef, totalFloat: x.totalFloat, state: x.totalFloat <= 0 ? 'critical' : x.totalFloat <= cfg.near_days ? 'near' : 'ok' };
+  }
+  return out;
 }

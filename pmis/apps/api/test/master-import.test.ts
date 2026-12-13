@@ -83,7 +83,7 @@ async function issueCells(siteId: string): Promise<Record<string, unknown>> {
   }
 }
 
-function uploadMaster(api: Api, buf: Buffer, name = 'GSDN_Site_Master.xlsx'): request.Test {
+function uploadMaster(api: Api, buf: Buffer, name = 'PMIS_Site_Master.xlsx'): request.Test {
   const t = api.raw('post', '/master-import/runs');
   if (api.csrf) t.set('X-CSRF-Token', api.csrf);
   return t.attach('file', buf, { filename: name, contentType: 'application/octet-stream' });
@@ -107,7 +107,7 @@ async function fixture(): Promise<Fixture> {
 }
 
 describe('legacy Master import: identification, preview and the comparison report (Q1, Q211)', () => {
-  it('identifies the file by its sheets and headers, compares every cell with GSDN Workspace, writes nothing, keeps the original and logs the use', async () => {
+  it('identifies the file by its sheets and headers, compares every cell with Sham PMIS, writes nothing, keeps the original and logs the use', async () => {
     const admin = await plainAdmin(app, db);
     const f = await fixture();
     const buf = await masterFile([
@@ -118,7 +118,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     const res = await uploadMaster(admin.api, buf);
     expect(res.status).toBe(201);
     const run = res.body;
-    expect(run).toMatchObject({ status: 'previewed', file_sha256: sha(buf), file_size: buf.length, has_file: true, file_name: 'GSDN_Site_Master.xlsx' });
+    expect(run).toMatchObject({ status: 'previewed', file_sha256: sha(buf), file_size: buf.length, has_file: true, file_name: 'PMIS_Site_Master.xlsx' });
     expect(run.structure).toMatchObject({ identified: true, columns_expected: 187, columns_found: 187, has_tpl: false });
     expect(run.structure.register_sheets_missing).toContain('GECOL');
     expect(run.summary).toMatchObject({ rows: 3, sites_matched: 2, sites_unknown: 1 });
@@ -126,10 +126,10 @@ describe('legacy Master import: identification, preview and the comparison repor
     const d = await diffsOf(admin.api, run.id);
     const one = (col: string, code = f.site.code) => d.find((x) => x.master_col === col && x.site_code === code);
     // a typed task column that differs: applicable through the batch flow
-    expect(one('AO')).toMatchObject({ kind: 'diff', reason: 'value_differs', applicable: true, master_value: '2026-02-03', pmis_value: null, source_ref: 'Master!5', field: 'B4:actual_date' });
+    expect(one('AO')).toMatchObject({ kind: 'diff', reason: 'value_differs', applicable: true, master_value: '2026-02-03', sham_value: null, source_ref: 'Master!5', field: 'B4:actual_date' });
     expect(one('AM')).toMatchObject({ kind: 'diff', reason: 'value_differs', master_value: 'Eng Legacy' });
     // a calculated column is compared with the cached Master value, never applied
-    expect(one('V')).toMatchObject({ kind: 'diff', reason: 'calculated', applicable: false, master_value: '2026-01-05', pmis_value: '2026-01-02' });
+    expect(one('V')).toMatchObject({ kind: 'diff', reason: 'calculated', applicable: false, master_value: '2026-01-05', sham_value: '2026-01-02' });
     // the region goes through the alias table (Q10): "WM Area" is the site's region; an unknown value is an exception
     expect(one('E')).toBeUndefined();
     expect(one('E', f.other.code)).toMatchObject({ kind: 'exception', reason: 'region_alias_unknown', master_value: 'Nowhere Area' });
@@ -141,11 +141,11 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect((await diffsOf(admin.api, run.id, '&kind=exception')).every((x) => x.kind === 'exception')).toBe(true);
     expect((await diffsOf(admin.api, run.id, `&site_code=${f.other.code}`)).every((x) => x.site_code === f.other.code)).toBe(true);
 
-    // nothing changed in GSDN Workspace
+    // nothing changed in Sham PMIS
     expect(await taskRow(db, f.b4)).toMatchObject({ state: 'open', actual_date: null });
     // the use is audited and in the System Log; the original is kept as uploaded
     const au = await q<{ after: Record<string, any> }>(db, `SELECT after FROM audit_log WHERE action = 'master_import.preview' AND entity_id = $1`, [run.id]);
-    expect(au[0]!.after).toMatchObject({ file_sha256: sha(buf), file_name: 'GSDN_Site_Master.xlsx' });
+    expect(au[0]!.after).toMatchObject({ file_sha256: sha(buf), file_name: 'PMIS_Site_Master.xlsx' });
     const sl = await q<{ context: Record<string, unknown> }>(db, `SELECT context FROM system_log WHERE source = 'master-import' AND context ->> 'run_id' = $1`, [run.id]);
     expect(sl).toHaveLength(1);
     const file = await getBinary(admin.api, `/master-import/runs/${run.id}/file`);
@@ -204,7 +204,7 @@ describe('legacy Master import: identification, preview and the comparison repor
     expect(done).toMatchObject({ status: 'done' });
     const dl = await getBinary(admin.api, `/exports/master/${start.body.id}/download`);
     expect(dl.status).toBe(200);
-    expect(dl.headers['content-disposition']).toMatch(/GSDN_Site_Master_\d{8}\.xlsx/);
+    expect(dl.headers['content-disposition']).toMatch(/PMIS_Site_Master_\d{8}\.xlsx/);
     const res = await uploadMaster(admin.api, dl.buffer);
     expect(res.status).toBe(201);
     expect(res.body.structure).toMatchObject({ identified: true, columns_found: 187, missing: [], moved: [] });
@@ -273,7 +273,7 @@ describe('legacy Master import: refusals', () => {
     const deleg = await actor(app, db, { grants: [...G('templates', 'view', 'administer')], regions: null, modules: null });
     expect((await deleg.api.call('get', '/master-import/runs')).status).toBe(200);
 
-    const macro = await uploadMaster(admin.api, good, 'GSDN_Site_Master.xlsm');
+    const macro = await uploadMaster(admin.api, good, 'PMIS_Site_Master.xlsm');
     expect(macro.status).toBe(422);
     expect(macro.body).toMatchObject({ code: 'template_rejected', reason: 'macros_not_allowed' });
     const none = await uploadMaster(admin.api, await masterFile([], { noMaster: true }));

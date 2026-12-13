@@ -5,14 +5,15 @@ import { NoAccess } from "@/components/NoAccess";
 import { OnAirBoardCard } from "@/components/OnAirBoardCard";
 import { ChangeChip, PeriodCompareSelect } from "./dashboardPeriod";
 import { changeOf, compareRefDate, parseCompare } from "@/lib/periodCompare";
+import { RAG_TONE } from "@/lib/rag";
 import { Sparkline } from "./dashboardSpark";
 import { ActivityCalendarCard } from "./dashboardActivity";
 import { PipelineFunnelBody, SitesTreemapBody } from "./dashboardCharts";
 import { PIPE_STYLES, PipelineFlow, PipelineList, effectivePipeStyle, isPhoneWidth, type PipeStyle } from "./dashboardPipelineStyles";
 import { Check, ChevronDown, Download, Link2, MonitorPlay, PencilLine, Printer, RotateCcw, Share2 } from "lucide-react";
 import { loadPref, savePref } from "@/lib/localPref";
-import { useDashPrefs } from "@/lib/dashPrefs";
-import { DashViewMenu } from "@/components/DashViewMenu";
+import { DASH_DENSITIES, useDashPrefs, type DashDensity } from "@/lib/dashPrefs";
+import { LayoutPanel } from "@/components/LayoutPanel";
 import { useDownloadGate } from '@/lib/downloadGate';
 import { useDashPrintSettings } from "@/api/dashPrint";
 import { filterSummary } from "@/lib/dashPrint";
@@ -87,7 +88,7 @@ import { OpsScorecardCard } from "./dashboardScorecard";
 import { OpsQualityCard } from "./dashboardQuality";
 import { OpsApprovalsCard } from "./dashboardApprovals";
 import { OpsChangesCard } from "./dashboardChanges";
-import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard } from "./dashboardL4";
+import { OpsInvoicesCard, OpsStaleCard, OpsWarehouseCard, type OpsCompare } from "./dashboardL4";
 import { HubCardsCard } from "./dashboardHubCards";
 import { AttendanceCard } from "./dashboardAttendance";
 import { OpsFinanceCard } from "./dashboardFinance";
@@ -112,6 +113,7 @@ import {
 } from "./dashboardTabs";
 import { DateInput } from '@/components/DateInput';
 import { ShareDashboardButton } from "@/components/DashboardShare";
+import { LoadingSkeleton } from '@/components/States';
 
 type DashMilestone = Dash["pipeline"]["nodes"][number];
 const STATUSES = [
@@ -156,13 +158,7 @@ function CountersPanel({ ex }: { ex: DashboardExtras | undefined }) {
   const { t, i18n } = useTranslation();
   if (!ex)
     return (
-      <p
-        className="text-mute"
-        role="status"
-        data-testid="dash-counters-loading"
-      >
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-counters-loading" height={206} />
     );
   const c = ex.counters;
   if (!c.available) {
@@ -291,9 +287,7 @@ function F13Panel({
   const { t } = useTranslation();
   if (!ex)
     return (
-      <p className="text-mute" role="status" data-testid="dash-f13-loading">
-        {t("common.loading")}
-      </p>
+      <LoadingSkeleton rows={3} testid="dash-f13-loading" height={683} />
     );
   const rm = ex.risk_matrix;
   const dq = ex.data_quality;
@@ -603,7 +597,7 @@ export function Dashboard() {
   const nav = useNavigate();
   const [sp, setSp] = useSearchParams();
   const me = useMe(true);
-  const { prefs: dashPrefs } = useDashPrefs();
+  const { prefs: dashPrefs, set: setDashPrefs, reset: resetDashPrefs } = useDashPrefs();
   const today = tripoliToday();
   const userId = me.data?.user?.id;
   // F6: the tab (PMO, CW, TE) is the view filter; an explicit ?tab= wins, then the team, then the last tab used
@@ -679,6 +673,12 @@ export function Dashboard() {
   const prevStream = (code: string) => pd?.streams.items.find((x) => x.code === code);
   const extras = useDashboardExtras(q, !!d);
   const ops = useDashboardOps(q, !!d);
+  // DB-P10b: the finance and operations cards read the same ops endpoint for the earlier day, only while a period is chosen and the option all_cards is on
+  const opsCmpOn = !!cmp && cmpAll.all_cards;
+  const opsPrev = useDashboardOps(q, opsCmpOn && !!d, opsCmpOn && cmp ? compareRefDate(refDate, cmp) : "");
+  const opsCompare: OpsCompare | undefined = opsCmpOn
+    ? { prev: opsPrev.data, chip: (testid, cur, prev, goodUp) => cmpChip(testid, cur, prev, "", goodUp) }
+    : undefined;
   const issuesTrend = useIssuesTrend(12, !!d && issuesBy === "trend");
   const sparks = useSparklines(!!d);
   const snaps = useProjectStatusSnapshots(!!d);
@@ -1349,7 +1349,20 @@ export function Dashboard() {
           />
         </label>
         <PeriodCompareSelect value={cmp} onChange={(v) => { if (cmpAll.remember && userId) savePref(`dash.compare.${userId}`, v); setParam({ cmp: v }); }} />
-        <DashViewMenu />
+        {/* the one Layout panel (decision of 2026-11-27): the dashboard's own look (density) lives here like on every other screen; still saved in this browser via useDashPrefs */}
+        <LayoutPanel
+          testid="dash-view"
+          display={{
+            density: { value: dashPrefs.density, options: DASH_DENSITIES, onChange: (v) => setDashPrefs({ density: v as DashDensity }) },
+            extra: (
+              <>
+                <p className="text-xs text-mute">{t("dashView.density_hint")}</p>
+                <p className="text-xs text-mute">{t("dashView.saved_here")}</p>
+              </>
+            ),
+            onReset: resetDashPrefs,
+          }}
+        />
         <button
           type="button"
           className="btn"
@@ -1564,9 +1577,7 @@ export function Dashboard() {
       )}
 
       {!d ? (
-        <p className="text-mute" role="status" data-testid="dash-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-loading" />
       ) : (
         <>
           {/* F20 (owner default 2026-11-15): the counters card is on the PMO tab only, until the tab's layout is saved in the settings. */}
@@ -1693,7 +1704,7 @@ export function Dashboard() {
               ops_finance: (
                 <>
                   {/* 0.15.206 (owner approval 2026-11-26, item 9): restricted financial summary; renders nothing unless the caller is a configured reader */}
-                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} />
+                  <OpsFinanceCard ops={ops.data} listed={savedCodes.has("ops_finance")} compare={opsCompare} />
                 </>
               ),
 
@@ -1732,14 +1743,14 @@ export function Dashboard() {
                 </>
               ),
 
-              ops_invoices: <OpsInvoicesCard ops={ops.data} />,
-              ops_warehouse: <OpsWarehouseCard ops={ops.data} />,
-              ops_stale: <OpsStaleCard ops={ops.data} />,
+              ops_invoices: <OpsInvoicesCard ops={ops.data} compare={opsCompare} />,
+              ops_warehouse: <OpsWarehouseCard ops={ops.data} compare={opsCompare} />,
+              ops_stale: <OpsStaleCard ops={ops.data} compare={opsCompare} />,
 
               ops_changes: (
                 <>
                   {/* 0.15.205 (owner approval 2026-11-26, item 8): pending change requests and overdue meeting actions */}
-                  <OpsChangesCard ops={ops.data} />
+                  <OpsChangesCard ops={ops.data} compare={opsCompare} />
                 </>
               ),
 
@@ -1861,6 +1872,7 @@ export function Dashboard() {
                         <div className="w-32 shrink-0" title={t("dash.card_tools.drill")}>
                           <EChart
                             build={statusRing}
+                            kind="pie"
                             height={128}
                             label={t("dash.kpi.status_chart", {
                               list: STATUSES.filter((s) => s !== "cancelled")
@@ -2083,6 +2095,17 @@ export function Dashboard() {
                           if (!n) return null;
                           return (
                             <span data-testid={`dash-node-${m.code}`}>
+                              {/* ENG-19 (0.15.4918): the milestone colour from the milestone_late_days context (null while off) */}
+                              {n.rag && (
+                                <span
+                                  className={`chip ${RAG_TONE[n.rag]}`}
+                                  data-testid={`dash-node-rag-${m.code}`}
+                                  data-colour={n.rag}
+                                  title={t("dash.pipeline.rag_title")}
+                                >
+                                  {t("dash.pipeline.rag", { days: n.late_days })}
+                                </span>
+                              )}{" "}
                               <span className="mono">
                                 {n.completed}/{n.sites_total}
                               </span>
@@ -2152,6 +2175,7 @@ export function Dashboard() {
                         <div className="text-center">
                           <EChart
                             build={gauge}
+                            kind="pie"
                             height={150}
                             label={t("dash.health.chart", {
                               score: d.health.score ?? na(),
@@ -2795,7 +2819,7 @@ export function Dashboard() {
                               <h3 className="mb-1 text-sm font-semibold">{t("dash.issues.by_trend")}</h3>
                               <p className="mb-1 text-xs text-mute">{t("dash.issues.trend_hint")}</p>
                               {!issuesTrend.data ? (
-                                <p className="text-mute" role="status">{t("common.loading")}</p>
+                                <LoadingSkeleton rows={3} />
                               ) : issuesTrend.data.items.length === 0 ? (
                                 <p className="text-mute" data-testid="dash-issues-trend-empty">{t("dash.issues.trend_empty")}</p>
                               ) : (
@@ -2945,6 +2969,17 @@ export function Dashboard() {
                               data-testid={`dash-region-${r.region_id}`}
                             >
                               <td className="py-1">
+                                {/* ENG-19 (0.15.4918): the worst site health of the region (null while every site-health context is off) */}
+                                {r.site_health && r.site_health !== "null" && (
+                                  <span
+                                    className={`chip me-1 ${RAG_TONE[r.site_health]}`}
+                                    data-testid={`dash-region-site-health-${r.region_id}`}
+                                    data-colour={r.site_health}
+                                    title={t("dash.regions.site_health_hint")}
+                                  >
+                                    {t("dash.regions.site_health")}
+                                  </span>
+                                )}
                                 <Link
                                   className="font-semibold hover:underline"
                                   to={`/sites?region_id=${r.region_id}`}
@@ -3076,9 +3111,7 @@ function RegionHealthCard({ d }: { d: Dash }) {
           <SitesTreemapBody d={d} />
         </div>
       ) : !q.data ? (
-        <p className="text-mute" role="status" data-testid="dash-region-health-loading">
-          {t("common.loading")}
-        </p>
+        <LoadingSkeleton rows={3} testid="dash-region-health-loading" height={144} />
       ) : (
         <>
           <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">

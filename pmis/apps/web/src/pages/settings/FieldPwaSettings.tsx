@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { QueryFallback } from '@/components/States';
 import { useTranslation } from 'react-i18next';
 import { useMe } from '@/api/hooks';
+import { useRegisterDefs } from '@/api/registers';
+import { entrySupported } from '@/lib/fieldRegisters';
 import { FIELD_PWA_SEED, type UiFieldPwa } from '@/api/fieldPwa';
 import { UI_FEATURES_SEED, useSaveUiFeatures, useUiFeaturesSetting, type UiFeatures } from '@/api/uiFeatures';
 import { errText, FormDialog } from '@/components/FormDialog';
@@ -19,11 +21,13 @@ const NUMS: { key: 'cache_hours' | 'max_queue' | 'max_photo_mb' | 'sync_seconds'
  * Saved with a reason, If-Match and an audit row, like the other interface features (ui.features, section field_pwa).
  */
 export function FieldPwaSettings() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const toast = useToast();
   const me = useMe(true).data;
   const q = useUiFeaturesSetting(), save = useSaveUiFeatures();
   const [f, setF] = useState<UiFieldPwa | null>(null);
+  const [fk, setFk] = useState<string[] | null>(null);
+  const defs = useRegisterDefs();
   const [open, setOpen] = useState(false);
   const can = canEditDisplayDefaults(me);
   const errs = fieldErrors(save.error);
@@ -31,6 +35,8 @@ export function FieldPwaSettings() {
   if (!q.data) return <QueryFallback queries={[q]} />;
   const saved = q.data.sections as Partial<UiFeatures>;
   const v: UiFieldPwa = f ?? { ...FIELD_PWA_SEED, ...saved.field_pwa };
+  const keys = fk ?? saved.field_registers?.keys ?? [];
+  const dirty = !!f || fk !== null;
   return (
     <div className="space-y-4" data-testid="page-fps">
       <section className="card space-y-3 p-4">
@@ -61,16 +67,33 @@ export function FieldPwaSettings() {
           </label>
         ))}
       </section>
+      <section className="card space-y-2 p-4" data-testid="fps-registers">
+        <div><h2 className="font-bold">{t('fps.registers')}</h2><p className="text-sm text-mute">{t('fps.registers_note')}</p></div>
+        {defs.data && defs.data.length === 0 && <p className="text-sm text-mute">{t('fps.registers_none')}</p>}
+        {(defs.data ?? []).map((d) => {
+          const ok = entrySupported(d);
+          return (
+            <label key={d.register_key} className="flex items-center gap-2 text-sm">
+              <input type="checkbox" disabled={!can || !ok} data-testid={`fps-reg-${d.register_key}`} checked={keys.includes(d.register_key)}
+                onChange={(e) => setFk(e.target.checked ? [...keys, d.register_key].slice(0, 20) : keys.filter((k) => k !== d.register_key))} />
+              {(i18n.language === 'ar' && d.name_ar) || d.name_en}{!ok && <span className="text-xs text-mute"> ({t('fps.reg_online_only')})</span>}
+            </label>
+          );
+        })}
+        <FieldErr errs={errs} path="/sections/field_registers/keys" />
+      </section>
       {q.data.updated_by && <p className="text-xs text-mute">{t('tstd.settings_updated', { name: q.data.updated_by.display_name, at: q.data.updated_at ?? '' })}</p>}
       {can ? (
         <div className="flex gap-2">
-          <button type="button" className="btn btn-accent" data-testid="fps-save" disabled={!f} onClick={() => setOpen(true)}>{t('common.save')}</button>
-          <button type="button" className="btn" data-testid="fps-discard" disabled={!f} onClick={() => setF(null)}>{t('common.cancel')}</button>
+          <button type="button" className="btn btn-accent" data-testid="fps-save" disabled={!dirty} onClick={() => setOpen(true)}>{t('common.save')}</button>
+          <button type="button" className="btn" data-testid="fps-discard" disabled={!dirty} onClick={() => { setF(null); setFk(null); }}>{t('common.cancel')}</button>
+
         </div>
       ) : <p className="text-sm text-mute" data-testid="fps-read-only">{t('tstd.settings_read_only')}</p>}
       {open && (
         <FormDialog open onClose={() => setOpen(false)} testid="fps-dialog" title={t('fps.title')} busy={save.isPending} error={save.isError && !Object.keys(errs).length ? errText(save.error, t) : null}
-          onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); } })} />
+          onSubmit={(reason) => save.mutate({ sections: { ...UI_FEATURES_SEED, ...saved, field_pwa: v, field_registers: { keys } }, reason, version: q.data.version }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setF(null); setFk(null); } })} />
+
       )}
     </div>
   );

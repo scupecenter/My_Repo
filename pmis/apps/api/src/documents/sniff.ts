@@ -52,7 +52,27 @@ const startsWith = (b: Buffer, sig: number[], at = 0): boolean => b.length >= at
 const ascii = (b: Buffer, from: number, to: number): string => b.subarray(from, to).toString('latin1');
 
 const HEIC_BRANDS = new Set(['heic', 'heix', 'hevc', 'hevx', 'heim', 'heis', 'mif1', 'msf1']);
-const SCRIPTY = /<script[\s>]|\son[a-z]+\s*=|javascript:|<foreignobject|<iframe|<embed|<object|<link[\s>]|<!entity/i;
+const SCRIPTY = /<script[\s>]|\son[a-z]+\s*=|javascript:|vbscript:|<foreignobject|<iframe|<embed|<object|<link[\s>]|<!entity/i;
+const NAMED_ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", tab: '\t', newline: '\n', colon: ':' };
+/** XML parsers decode character references in attribute values, so `&#106;avascript:` is a javascript: URL to the
+ *  browser while a plain text scan sees no scheme. Decode (repeatedly, for nested encodings) before scanning, and
+ *  also scan with tab/newline removed, which URL parsing strips inside a scheme. */
+export function decodeEntities(text: string): string {
+  let out = text;
+  for (let round = 0; round < 3; round++) {
+    const next = out.replace(/&#(x[0-9a-f]+|\d+);?/gi, (_m, body: string) => {
+      const code = body[0]!.toLowerCase() === 'x' ? parseInt(body.slice(1), 16) : parseInt(body, 10); // the regex body is x.. or one digit minimum, so [0] always exists
+      return Number.isFinite(code) && code >= 0 && code <= 0x10ffff ? String.fromCodePoint(code) : _m;
+    }).replace(/&([a-z]+);/gi, (m, name: string) => NAMED_ENTITIES[name.toLowerCase()] ?? m);
+    if (next === out) break;
+    out = next;
+  }
+  return out;
+}
+const scripty = (text: string): boolean => {
+  const decoded = decodeEntities(text);
+  return SCRIPTY.test(decoded) || SCRIPTY.test(decoded.replace(/[\t\r\n]/g, ''));
+};
 
 function sniffZip(data: Buffer): SniffResult {
   let names: string[] = [];
@@ -80,7 +100,8 @@ function sniffText(data: Buffer): SniffResult {
   const trimmed = (text.charCodeAt(0) === 0xfeff ? text.slice(1) : text).trimStart();
   const lower = trimmed.slice(0, 2000).toLowerCase();
   if (/^<svg[\s>]/.test(lower) || (/^<\?xml/.test(lower) && /<svg[\s>]/.test(lower))) {
-    if (SCRIPTY.test(text)) return no('script', 'SVG files with scripts are not accepted.');
+    // Scan the whole file, not only the head: a script after 64 KB is still a script.
+    if (scripty(data.toString('utf8'))) return no('script', 'SVG files with scripts are not accepted.');
     return ok('svg');
   }
   if (/^(<!doctype\s+html|<html|<head|<body|<script|<iframe|<meta)/.test(lower) || /<script[\s>]/i.test(trimmed.slice(0, 5000))) {

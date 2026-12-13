@@ -1,3 +1,4 @@
+import { useLibraryForms } from '@/api/library';
 import { MENU_W } from '@/lib/popoverWidth';
 import { useExtra } from '@/lib/uiExtras';
 import * as Popover from '@radix-ui/react-popover';
@@ -5,7 +6,7 @@ import { AutoHints } from './AutoHints';
 import { PageTitle } from './PageTitle';
 import { useQueryClient } from '@tanstack/react-query';
 import { WhatsNewDot } from '@/pages/WhatsNew';
-import { BookOpen, Download, GraduationCap, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
+import { BookOpen, Download, GraduationCap, ShieldAlert, Palette, Sparkles, Plus, Menu, Moon, PanelLeftClose, PanelLeftOpen, Pin, PinOff, Search, Sun, LogOut, Lock, UserRound, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, Outlet, useLocation, useNavigate } from 'react-router-dom';
@@ -43,18 +44,19 @@ import { NavGadgets } from './NavGadgets';
 import { useFocusMode } from '@/lib/navGadgets';
 import { PEOPLE_TABS } from './PeopleAdmin';
 import { permittedNavItems, visibleNavItems } from '@/lib/visibleNav';
-import { NAV } from './navItems';
+import { isDataHubPath, NAV } from './navItems';
 import { BottomTabBar } from './BottomTabBar';
 import { PullToRefresh } from './PullToRefresh';
 import { SIDEBAR_DEFAULT, SIDEBAR_MAX, SIDEBAR_MIN, SidebarBody, SidebarSplitter } from './Sidebar';
+import { useProductNameText } from '@/lib/useProductName';
 import { useToast } from './Toast';
 
 export { NAV };
-const WIDTH_KEY = 'pmis.nav.width';
-const LOGO_KEY = 'pmis.identity.logo';
-const ICONS_KEY = 'pmis.nav.icons';
+const WIDTH_KEY = 'sham.nav.width';
+const LOGO_KEY = 'sham.identity.logo';
+const ICONS_KEY = 'sham.nav.icons';
 /** The menu hides by itself (a narrow rail that opens on hover) unless it is pinned; kept in the browser like the width and the icons-only choice. */
-const AUTO_KEY = 'pmis.nav.auto';
+const AUTO_KEY = 'sham.nav.auto';
 
 /** The signed-in frame. The unsaved-changes guard (Decision 11) wraps everything inside it: links, the Back button and every screen's dirty state. */
 export function Shell() {
@@ -70,6 +72,7 @@ function RouteAnnouncer() {
 }
 
 function ShellFrame() {
+  const product = useProductNameText();
   const skipOn = useExtra("skip_link");
   const { t } = useTranslation();
   const toast = useToast();
@@ -128,7 +131,7 @@ function ShellFrame() {
   useEffect(() => { if (userAppearance) applyAppearance(userAppearance); }, [userAppearance]);
 
   // 0242 (proposal item 4): the personal sidebar of the profile. The pins of a browser that had them only locally
-  // (pmis.nav.favs) move into the profile once, so they follow the user to every device.
+  // (sham.nav.favs) move into the profile once, so they follow the user to every device.
   const side: UiNav = sanitizeUiNav(me.data?.user.ui_prefs?.sidebar ?? {});
   const updateProfile = useUpdateMyProfile();
   const savePins = (pins: string[]) => {
@@ -143,7 +146,7 @@ function ShellFrame() {
     const stored = me.data.user.ui_prefs?.sidebar;
     if (stored?.pins !== undefined) return;
     let local: string[] = [];
-    try { const raw = JSON.parse(localStorage.getItem('pmis.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
+    try { const raw = JSON.parse(localStorage.getItem('sham.nav.favs') ?? '[]'); if (Array.isArray(raw)) local = raw.filter((x): x is string => typeof x === 'string'); } catch { /* nothing to move */ }
     if (local.length) savePins(local.slice(0, 20));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me.data?.user.id]);
@@ -152,8 +155,8 @@ function ShellFrame() {
   const userTheme = me.data?.user.theme;
   const userLocale = me.data?.user.locale;
   // a choice already made in this browser stays; a browser with none (a new device) takes the saved one
-  const theme: 'light' | 'dark' = localStorage.getItem('pmis.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
-  const lang: 'en' | 'ar' = localStorage.getItem('pmis.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
+  const theme: 'light' | 'dark' = localStorage.getItem('sham.theme') === null && (userTheme === 'light' || userTheme === 'dark') ? userTheme : currentTheme();
+  const lang: 'en' | 'ar' = localStorage.getItem('sham.locale') === null && (userLocale === 'en' || userLocale === 'ar') ? userLocale : currentLocale();
   useEffect(() => { if (theme !== currentTheme()) applyTheme(theme); }, [theme]);
   useEffect(() => { if (lang !== currentLocale()) applyLocale(lang); }, [lang]);
 
@@ -166,8 +169,10 @@ function ShellFrame() {
   const inPeople = PEOPLE_TABS.some((p) => loc.pathname === p.to || loc.pathname.startsWith(`${p.to}/`));
   // Field mode (0411): its menu entry shows only while a System Admin has turned it on
   const fieldOn = useFieldPwaSettings().enabled;
+  // Document templates: the same condition as the Templates tab of the Library (the server's can_configure)
+  const libTemplates = useLibraryForms().data?.can_configure === true;
   const timeOn = useTimeTrackingSettings().enabled;
-  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'timesheet' || timeOn));
+  const sideItems = visibleNavItems(me.data).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn));
   const ff = useUiFeatures().field_first;
   // the Field page has its own bottom tabs (tasks, snags, queue), so the shell bar steps aside there instead of stacking on it
   const barOn = !!ff?.tab_bar && loc.pathname !== '/field' && !loc.pathname.startsWith('/field/');
@@ -175,9 +180,9 @@ function ShellFrame() {
   useEffect(() => { if (barOn) document.documentElement.setAttribute('data-tabbar', ''); else document.documentElement.removeAttribute('data-tabbar'); return () => document.documentElement.removeAttribute('data-tabbar'); }, [barOn]);
   // the search box follows the personal menu: screens the person hid are left out unless they turned on "also search hidden screens" (Profile, My sidebar)
   const paletteAll = loadPref<boolean>(PALETTE_HIDDEN_KEY, false) === true;
-  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'timesheet' || timeOn));
+  const paletteItems = (paletteAll ? permittedNavItems(me.data) : withoutHidden(permittedNavItems(me.data), side)).filter((n) => (n.key !== 'field' || fieldOn) && (n.key !== 'library.templates' || libTemplates) && (n.key !== 'timesheet' || timeOn));
   const pending = notes.data?.unread_count ?? 0;
-  const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
+  const current = inPeople ? NAV.find((n) => n.key === 'admin.users') : isDataHubPath(loc.pathname) ? NAV.find((n) => n.key === 'data_hub') : [...NAV].sort((a, b) => b.to.length - a.to.length).find((n) => loc.pathname.startsWith(n.to));
   // saved on the server (PATCH /me/preferences, 0.15.42); the cached /me is updated so the effects above do not switch it back
   const savePref = (p: { locale?: 'en' | 'ar'; theme?: 'light' | 'dark' }) => {
     qc.setQueryData<typeof me.data>(['me'], (d) => (d ? { ...d, user: { ...d.user, ...p } } : d));
@@ -222,7 +227,7 @@ function ShellFrame() {
   const groupFirst = current ? sideItems.find((i) => i.group === current.group) : undefined;
   const brand = (
     <div className="flex items-center gap-2 px-4 py-4 font-bold">
-      {brandMark}{!rail && t('app.name')}
+      {brandMark}{!rail && product}
       {!rail && <button className="btn ms-auto hidden min-h-8 min-w-8 md:inline-flex" data-testid="sidebar-pin" aria-pressed={!auto} aria-label={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} title={t(auto ? 'nav.pin_menu' : 'nav.autohide_menu')} onClick={togglePin}>{auto ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />}</button>}
     </div>
   );
@@ -269,7 +274,7 @@ function ShellFrame() {
           <button className="absolute inset-0 bg-scrim" aria-label={t('nav.close_menu')} tabIndex={-1} onClick={() => setDrawer(false)} />
           <div role="dialog" aria-modal="true" aria-label={t('nav.sidebar_label')} data-testid="sidebar-drawer" className="absolute inset-y-0 start-0 flex w-72 max-w-[85vw] flex-col border-e border-line bg-card">
             <div className="flex items-center justify-between pe-2">
-              <div className="flex items-center gap-2 px-4 py-4 font-bold">{brandMark}{t('app.name')}</div>
+              <div className="flex items-center gap-2 px-4 py-4 font-bold">{brandMark}{product}</div>
               <button ref={closeRef} className="btn min-h-11 min-w-11" data-testid="drawer-close" aria-label={t('nav.close_menu')} onClick={() => setDrawer(false)}><X size={16} aria-hidden /></button>
             </div>
             <SidebarBody items={sideItems} compact={false} unread={unread} alerts={alerts} counts={counts} activeKey={activeKey} onNavigate={() => setDrawer(false)} side={side} onPinsChange={savePins} />
@@ -278,13 +283,14 @@ function ShellFrame() {
       )}
       <div className="min-w-0 flex-1">
         <TrainingBanner />
+        <MfaBanner />
         {!focus && <header className="sticky top-0 z-30 flex flex-wrap items-center gap-2 border-b border-line bg-card px-4 py-2">
           <button className="btn min-h-11 min-w-11 md:hidden" data-testid="topbar-menu" aria-label={t('nav.open_menu')} aria-expanded={drawer} onClick={() => setDrawer(true)}><Menu size={16} aria-hidden /></button>
           <button className="btn hidden md:inline-flex" data-testid="topbar-collapse" aria-label={t(compact ? 'nav.full_menu' : 'nav.icons_only')} title={t(compact ? 'nav.full_menu' : 'nav.icons_only')} aria-pressed={compact} onClick={toggleCompact}>{compact ? <PanelLeftOpen size={16} aria-hidden className="rtl:-scale-x-100" /> : <PanelLeftClose size={16} aria-hidden className="rtl:-scale-x-100" />}</button>
           <TrainingPill />
           <nav aria-label="breadcrumb" data-testid="breadcrumb" className="min-w-0 text-sm text-mute">
             <ol className="flex flex-wrap items-center gap-1">
-              <li><Link className="hover:text-ink" to="/my-work">{t('app.name')}</Link></li>
+              <li><Link className="hover:text-ink" to="/my-work">{product}</Link></li>
               {current && groupFirst && t(`nav.group_${current.group}`) !== t(`nav.${current.key}`) && <li className="flex gap-1"><span aria-hidden>/</span><Link className="hover:text-ink" to={groupFirst.to}>{t(`nav.group_${current.group}`)}</Link></li>}
               {current && <li className="flex gap-1"><span aria-hidden>/</span>{view || stream
                 ? <Link className="hover:text-ink" to={sideItems.find((i) => i.key === current.key)?.to ?? current.to}>{t(`nav.${current.key}`)}</Link>
@@ -388,6 +394,25 @@ function TrainingBanner() {
       <span className="inline-flex items-center gap-2 uppercase tracking-wide"><GraduationCap size={18} aria-hidden />{t('training.label')}</span>
       <span>{text}</span>
       {q.data.can_edit && <Link className="text-sm font-semibold underline" data-testid="training-banner-off" to="/admin/settings/data/training">{t('training.turn_off')}</Link>}
+    </div>
+  );
+}
+
+/**
+ * SUP-40 (decSM1; the server part is migration 1852 and tools/install/reset-two-factor.sh): while a System Admin's own two-factor
+ * is off, a slim banner on every screen says so and links to My Profile, where the two-factor card enrols. Pure UI: it reads the
+ * session and /me and changes nothing. Shown in the user's language; local and M365 sessions alike (the session carries the state).
+ */
+function MfaBanner() {
+  const { t } = useTranslation();
+  const s = useSession();
+  const me = useMe(!!s.data?.authenticated);
+  const tf = s.data?.two_factor;
+  if (!s.data?.authenticated || !isAdmin(me.data) || !tf || tf.enabled) return null;
+  return (
+    <div role="status" aria-live="polite" data-testid="mfa-banner" className="flex flex-wrap items-center justify-center gap-x-3 gap-y-1 border-b border-warnText bg-warnSoft px-4 py-1.5 text-center text-sm text-warnText">
+      <span className="inline-flex items-center gap-2 font-semibold"><ShieldAlert size={16} aria-hidden />{t('mfa_banner.title')}</span>
+      <Link className="font-semibold underline" data-testid="mfa-banner-cta" to="/profile">{t('mfa_banner.cta')}</Link>
     </div>
   );
 }

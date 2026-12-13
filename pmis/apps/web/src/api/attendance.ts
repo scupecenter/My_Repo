@@ -1,20 +1,27 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, type ApiError } from './client';
 
-/** Contract 0.15.2150: M4 Attendance (clock-in and clock-out with GPS at the site). The database decides every rule. */
+/** Contract 0.15.9416: M4 Attendance (clock-in and clock-out with GPS at the site). The database decides every rule. */
 export interface AttendanceEntry {
-  id: string; user_id: string; display_name?: string; site_id: string; site_code: string | null; task_id: string | null; shift_code: string | null; local_date: string;
+  id: string; user_id: string; display_name?: string; site_id: string | null; site_code: string | null; task_id: string | null; shift_code: string | null; local_date: string;
   in_at: string; out_at: string | null; raw_in_at: string; raw_out_at: string | null;
-  in_distance_m: number; in_radius_m: number; in_on_site: boolean; in_accuracy_m: number;
+  in_distance_m: number | null; in_radius_m: number; in_on_site: boolean; in_accuracy_m: number;
   out_distance_m: number | null; out_on_site: boolean | null; out_accuracy_m: number | null;
+  in_reason?: string | null; in_captured_at?: string | null; in_client_action_id?: string | null;
+  out_reason?: string | null; out_captured_at?: string | null; out_client_action_id?: string | null;
+  decided_by?: string | null; decided_at?: string | null; decision_note?: string | null;
   approval: 'none' | 'pending' | 'approved' | 'rejected'; adjusted: boolean; open: boolean; minutes?: number | null; late_min?: number;
 }
-export interface AttendanceToday { enabled: boolean; open: AttendanceEntry | null; recent: AttendanceEntry[] }
+export interface AttendanceToday { enabled: boolean; off_site_clock_enabled?: boolean; open: AttendanceEntry | null; recent: AttendanceEntry[] }
 export interface AttendanceSite { site_id: string; site_code: string; latitude: number | null; longitude: number | null; has_coords: boolean; radius_m: number; open_tasks: number; can_clock: boolean; reason?: 'no_plan' | 'outside_dates' | null; plan_start?: string | null; plan_end?: string | null }
 export interface AttendanceShift { code: string; start: string; end: string; grace_min?: number; name_en?: string | null; name_ar?: string | null }
 export interface AttendanceConfig {
-  version: number; enabled: boolean; radius_m: number; site_radius: Record<string, number>; beyond_radius: 'refuse' | 'mark_off_site'; off_site_approval: boolean;
-  accuracy_floor_m: number; shifts: AttendanceShift[]; shift_assign: Record<string, string>; holiday_clock_in: 'allow' | 'flag'; approval_sla_hours: number; approval_notify: boolean;
+  version: number; enabled: boolean; clock_in_enabled: boolean; clock_out_enabled: boolean;
+  radius_m: number; site_radius: Record<string, number>; beyond_radius: 'refuse' | 'mark_off_site';
+  off_site_clock_enabled: boolean; off_site_approval: boolean; off_site_reason_required: boolean; accuracy_floor_m: number;
+  offline_queue_enabled: boolean; offline_max_age_hours: number; captured_at_future_tolerance_min: number;
+  notifications_enabled: boolean; notify_approver_on_off_site: boolean; notify_employee_on_decision: boolean;
+  audit_enabled: true; shifts: AttendanceShift[]; shift_assign: Record<string, string>; holiday_clock_in: 'allow' | 'flag'; approval_sla_hours: number; approval_notify: boolean;
 }
 export type AttendanceConfigInput = Partial<Omit<AttendanceConfig, 'version'>>;
 export interface AttendanceDaily {
@@ -22,7 +29,7 @@ export interface AttendanceDaily {
   not_punched?: { user_id: string; display_name: string; shift_code: string }[] | null;
 }
 export interface AttendanceHolidays { year: number; items: { date: string; name: string; name_ar?: string | null; kind?: string | null; tentative: boolean }[] }
-export interface AttendancePosition { site_id?: string; latitude: number; longitude: number; accuracy_m: number }
+export interface AttendancePosition { site_id?: string; latitude: number; longitude: number; accuracy_m: number; reason?: string; captured_at?: string; client_action_id?: string }
 
 export const useAttendanceToday = () => useQuery({ queryKey: ['attendance', 'today'], queryFn: () => api.get<AttendanceToday>('/me/attendance') });
 export const useAttendanceSites = (enabled: boolean) => useQuery({ queryKey: ['attendance', 'sites'], enabled, queryFn: () => api.get<{ items: AttendanceSite[] }>('/me/attendance/sites') });
@@ -32,12 +39,6 @@ export interface AttendanceExceptionItem extends AttendanceEntry { reasons: Atte
 export const useAttendanceExceptions = (from: string, to: string) => useQuery({ queryKey: ['attendance', 'exceptions', from, to], queryFn: () => api.get<{ from: string; to: string; items: AttendanceExceptionItem[] }>('/admin/attendance/exceptions', { query: { from, to } }) });
 export const useAttendanceDaily = (date: string) => useQuery({ queryKey: ['attendance', 'daily', date], queryFn: () => api.get<AttendanceDaily>('/admin/attendance/daily', { query: { date } }) });
 export const useAttendanceHolidays = (year: number) => useQuery({ queryKey: ['attendance', 'holidays', year], queryFn: () => api.get<AttendanceHolidays>('/admin/attendance/holidays', { query: { year: String(year) } }) });
-export interface AttendanceApprovalItem extends AttendanceEntry { age_hours: number | null; overdue: boolean; decided_by_name: string | null; decided_at: string | null; decision_note: string | null }
-export interface AttendanceApprovals { status: 'pending' | 'decided' | 'all'; sla_hours: number; pending: number; overdue: number; items: AttendanceApprovalItem[] }
-export const useAttendanceApprovals = (status: 'pending' | 'decided', from: string, to: string) => useQuery({
-  queryKey: ['attendance', 'approvals', status, from, to],
-  queryFn: () => api.get<AttendanceApprovals>('/admin/attendance/approvals', { query: status === 'pending' ? { status } : { status, from, to } }),
-});
 
 const useInvalidate = () => { const qc = useQueryClient(); return () => { void qc.invalidateQueries({ queryKey: ['attendance'] }); }; };
 export const useClockIn = () => { const inv = useInvalidate(); return useMutation<AttendanceEntry, ApiError, AttendancePosition>({ mutationFn: (body) => api.post('/me/attendance/clock-in', { body }), onSettled: inv }); };
@@ -46,6 +47,19 @@ export const useSaveAttendanceConfig = () => {
   const inv = useInvalidate();
   return useMutation<AttendanceConfig, ApiError, { version: number; body: AttendanceConfigInput & { reason: string } }>({
     mutationFn: ({ version, body }) => api.put('/admin/attendance/config', { version, body }),
+    onSettled: inv,
+  });
+};
+export interface AttendanceApprovalItem extends AttendanceEntry { age_hours: number | null; overdue: boolean; decided_by_name: string | null; decided_at: string | null; decision_note: string | null }
+export interface AttendanceApprovals { status: 'pending' | 'decided' | 'all'; sla_hours: number; pending: number; overdue: number; items: AttendanceApprovalItem[] }
+export const useAttendanceApprovals = (status: 'pending' | 'decided', from: string, to: string) => useQuery({
+  queryKey: ['attendance', 'approvals', status, from, to],
+  queryFn: () => api.get<AttendanceApprovals>('/admin/attendance/approvals', { query: status === 'pending' ? { status } : { status, from, to } }),
+});
+export const useDecideManyAttendance = () => {
+  const inv = useInvalidate();
+  return useMutation<{ decided: number; items: AttendanceEntry[] }, ApiError, { ids: string[]; approve: boolean; note: string }>({
+    mutationFn: (body) => api.post('/admin/attendance/entries/decide-many', { body }),
     onSettled: inv,
   });
 };
@@ -64,10 +78,3 @@ export const useAdjustAttendance = () => {
   });
 };
 export const attendanceCsvUrl = (apiBase: string, month: string) => `${apiBase}/admin/attendance/payroll.csv?month=${encodeURIComponent(month)}`;
-export const useDecideManyAttendance = () => {
-  const inv = useInvalidate();
-  return useMutation<{ decided: number; items: AttendanceEntry[] }, ApiError, { ids: string[]; approve: boolean; note: string }>({
-    mutationFn: (body) => api.post('/admin/attendance/entries/decide-many', { body }),
-    onSettled: inv,
-  });
-};

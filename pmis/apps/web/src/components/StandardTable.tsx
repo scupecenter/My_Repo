@@ -102,7 +102,7 @@ export function StandardTable<T>({ screen, testid, cols, rows, rowId, rowTestId,
     <div data-testid={testid}>
       {bar}
       {children}
-      <div className="card overflow-x-auto" role="table" aria-label={testid} {...displayAttrs(tbl.display)}>
+      <div className="card overflow-x-auto focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-accent" role="table" tabIndex={0} aria-label={testid} {...displayAttrs(tbl.display)}>
         <HeaderRow api={tbl} label={label} testid={`${testid}-head`} colTestId={headTestId} />
         <div role="rowgroup" data-testid={`${testid}-body`}>
           {shown.map((r) => {

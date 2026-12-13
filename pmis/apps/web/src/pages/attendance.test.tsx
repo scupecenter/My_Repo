@@ -70,6 +70,7 @@ describe('M4 Attendance', () => {
     await enable({ beyond: 'mark_off_site' });
     third.unmount();
     renderApp(<App />, { route: '/attendance' });
+    await u.type(await screen.findByTestId('att-reason-input'), 'client site visit');
     await u.click(await screen.findByTestId('att-in'));
     expect(await screen.findByTestId('att-since')).toBeTruthy();
     await waitFor(() => expect(screen.getByText(/Out of range, \d+ m/)).toBeTruthy());
@@ -136,7 +137,9 @@ describe('M4 Attendance', () => {
     first.unmount();
     at(MOCK_ATT_SITE.latitude + 0.01, MOCK_ATT_SITE.longitude);
     const page = renderApp(<App />, { route: '/attendance' });
-    await userEvent.setup().click(await screen.findByTestId('att-in'));
+    const u = userEvent.setup();
+    await u.type(await screen.findByTestId('att-reason-input'), 'client site visit');
+    await u.click(await screen.findByTestId('att-in'));
     await screen.findByTestId('att-since');
     page.unmount();
     renderApp(<App />, { route: '/admin/settings/screens/attendance' });

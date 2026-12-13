@@ -16,7 +16,7 @@ import type { NavItem } from './navItems';
 export const SIDEBAR_MIN = 200;
 export const SIDEBAR_MAX = 400;
 export const SIDEBAR_DEFAULT = 240;
-const K = { collapsed: 'pmis.nav.collapsed', sites: 'pmis.nav.sites_open', favs: 'pmis.nav.favs', recent: 'pmis.nav.recent' };
+const K = { collapsed: 'sham.nav.collapsed', sites: 'sham.nav.sites_open', favs: 'sham.nav.favs', recent: 'sham.nav.recent' };
 const RECENT_MAX = 5;
 
 /** Stored list of strings, tolerant of anything else that may sit in localStorage. */
@@ -291,6 +291,13 @@ export function SidebarBody({ items, compact, unread, alerts = 0, counts = {}, a
           </>
         )}
       </nav>
+      {!compact && (
+        <div className="px-3 pt-2">
+          <Link to="/profile#sidebar" className="btn btn-sm w-full justify-center" data-testid="nav-edit-mine" onClick={onNavigate}>
+            <Pencil size={14} aria-hidden />{t('nav_side.my_menu')}
+          </Link>
+        </div>
+      )}
       {!compact && navQ.data?.can_edit && (
         <div className="px-3 pt-2">
           <button type="button" className="btn btn-sm w-full justify-center" data-testid="nav-edit" onClick={() => { setQ(''); setEditing(true); }}>

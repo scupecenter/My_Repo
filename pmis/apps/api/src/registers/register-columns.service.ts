@@ -23,11 +23,14 @@ const autoNumber = z.object({ prefix: z.string().max(12).regex(/^[A-Za-z0-9_./-]
 const reason = z.string().trim().min(3).max(1000);
 const label = z.string().trim().min(1).max(200);
 const code = z.string().regex(/^[a-z][a-z0-9_]{0,40}$/);
-type ExprNode = { field: string } | { const: number } | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round'; args: ExprNode[]; digits?: number };
+type ExprNode = { field: string } | { const: number | string } | { date: string } | { link: { field: string; source: string } }
+  | { op: 'add' | 'sub' | 'mul' | 'div' | 'min' | 'max' | 'round' | 'abs' | 'days_between' | 'date_part' | 'len' | 'length' | 'add_days' | 'date_add' | 'date_diff' | 'concat' | 'lower' | 'upper' | 'trim' | 'left' | 'right' | 'substr' | 'today' | 'year' | 'month' | 'day' | 'eq' | 'ne' | 'gt' | 'ge' | 'lt' | 'le' | 'and' | 'or' | 'not' | 'if'; args: ExprNode[]; digits?: number; part?: 'year' | 'month' | 'day' | 'dow'; as?: 'number' | 'text' | 'date' | 'bool' };
 const exprNode: z.ZodType<ExprNode> = z.lazy(() => z.union([
   z.object({ field: code }).strict(),
-  z.object({ const: z.number().finite() }).strict(),
-  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round']), args: z.array(exprNode).min(1).max(8), digits: z.number().int().min(0).max(6).optional() }).strict(),
+  z.object({ const: z.union([z.number().finite(), z.string().max(200)]) }).strict(),
+  z.object({ date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/) }).strict(),
+  z.object({ link: z.object({ field: z.string().min(1), source: z.string().min(1) }).strict() }).strict(),
+  z.object({ op: z.enum(['add', 'sub', 'mul', 'div', 'min', 'max', 'round', 'abs', 'days_between', 'date_part', 'len', 'length', 'add_days', 'date_add', 'date_diff', 'concat', 'lower', 'upper', 'trim', 'left', 'right', 'substr', 'today', 'year', 'month', 'day', 'eq', 'ne', 'gt', 'ge', 'lt', 'le', 'and', 'or', 'not', 'if']), args: z.array(exprNode).min(0).max(8), digits: z.number().int().min(0).max(6).optional(), part: z.enum(['year', 'month', 'day', 'dow']).optional(), as: z.enum(['number', 'text', 'date', 'bool']).optional() }).strict(),
 ]));
 // The two-column form of 0095 or an expression tree (0954); the database checks depth, size and the columns.
 const formula = z.union([
@@ -49,6 +52,7 @@ const createBody = z.object({ ...fieldBase, label_en: label, code, field_type: z
 const patchBody = z.object({ field_type: z.enum(COLUMN_TYPES).optional(), is_active: z.boolean().optional(), new_list: newList.optional(), confirm_conversion: z.boolean().optional(), reason, ...fieldBase }).strict();
 const defaultBody = z.object({ value: z.union([z.string().max(2000), z.number(), z.boolean(), z.array(z.string().max(200)).max(200), z.null()]), reason }).strict();
 const prefillBody = z.object({ enabled: z.boolean(), reason }).strict();
+const warnDuplicatesBody = z.object({ enabled: z.boolean(), reason }).strict();
 const deleteBody = z.object({ reason }).strict();
 const orderBody = z.object({ codes: z.array(code).min(1).max(500), reason }).strict();
 const sectionCreate = z.object({ name_en: label, name_ar: label.nullable().optional(), sort_order: z.number().int().min(0).max(100000).optional(), reason }).strict();
@@ -154,6 +158,13 @@ export class RegisterColumnsService {
     const b = parse(prefillBody, raw);
     await this.access.requireAdmin('fields', 'edit');
     return this.door(Prisma.sql`SELECT admin_reg_field_prefill_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
+  }
+
+  /** 8005 (C3-19): the warn_duplicates flag of a text column; the form and the record warn when another current record of the register holds the same value (warn only). */
+  async setWarnDuplicates(key: string, field: string, ifMatch: string | undefined, raw: unknown): Promise<Json> {
+    const b = parse(warnDuplicatesBody, raw);
+    await this.access.requireAdmin('fields', 'edit');
+    return this.door(Prisma.sql`SELECT admin_reg_field_warn_duplicates_set(${key}::text, ${field}::text, ${b.enabled}::boolean, ${b.reason}::text, ${this.optionalVersion(ifMatch)}::int) AS r`);
   }
 
   /** Hard delete when no record ever held a value; otherwise the column is deactivated with the reason (the answer says which). */

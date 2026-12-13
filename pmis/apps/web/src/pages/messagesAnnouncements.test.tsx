@@ -194,11 +194,11 @@ describe('announcement pop-up', () => {
     expect(screen.getByTestId('ann-popup-note')).toHaveValue('Not workable');
   });
 
-  it('polls with X-PMIS-Live, and shows for a pending-assignment account too', async () => {
+  it('polls with X-Sham-Live, and shows for a pending-assignment account too', async () => {
     await signIn('pending');
     const seen: (string | null)[] = [];
     server.use(http.get(`${API_BASE}/me/announcements/pending`, ({ request }) => {
-      seen.push(request.headers.get('X-PMIS-Live'));
+      seen.push(request.headers.get('X-Sham-Live'));
       return HttpResponse.json({ items: [{ id: A1, title: 'For everyone', body: 'Body', created_at: '2026-10-27T08:00:00Z', created_by: { id: uid('1001'), display_name: 'Demo User 01', employee_id: '1001' } }] });
     }));
     renderApp(<App />, { route: '/' });
@@ -299,7 +299,7 @@ describe('departments and manager', () => {
     renderApp(<App />, { route: '/admin/users' });
     expect(await screen.findByTestId('user-dept-1103')).toHaveTextContent('RF & Design'); // department column
     // P1: one tab strip; Deleted is a Status value, Email and Phone changes sit in the Invitations menu
-    expect(screen.getAllByRole('tab').map((x) => x.getAttribute('data-testid'))).toEqual(['people-tab-users', 'people-tab-roles', 'people-tab-groups', 'people-tab-delegation', 'people-tab-matrix', 'people-tab-assignments', 'users-tab-departments', 'users-tab-invitations', 'users-tab-online']);
+    expect(screen.getAllByRole('tab').map((x) => x.getAttribute('data-testid'))).toEqual(['people-tab-users', 'people-tab-roles', 'people-tab-groups', 'people-tab-delegation', 'people-tab-matrix', 'people-tab-assignments', 'people-tab-staff_registry', 'users-tab-departments', 'users-tab-invitations', 'users-tab-online']);
     await u.click(screen.getByTestId('users-tab-departments'));
     expect(await screen.findByTestId('dept-row-CIVIL')).toHaveTextContent('Civil Works');
     expect(screen.getByTestId('dept-status-LEGACY')).toHaveTextContent('Inactive');
