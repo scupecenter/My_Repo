@@ -10,6 +10,7 @@ import { CompanyScoreService } from '../contractors/company-score.service';
 import { RegistersService } from '../registers/registers.service';
 import { REPORT_GROUPS, REPORTS, reportByKey, sourceKindOf, type ReportBy, type ReportDef } from './report-catalogue';
 import { joinRuns, joinSchema } from './report-join';
+import { ADVANCED_DEFAULTS, applyCalculatedFields, applyLayout, calculatedFieldProblem, calculatedFieldsSchema, reportLayoutSchema, type AdvancedSettings } from './report-advanced.rules';
 
 /** One report run reads at most this many rows (the row limit of Settings > Reports caps it lower in step 5). */
 export const MAX_ROWS = 5000;
@@ -36,6 +37,10 @@ const runBody = z.object({
   company_id: z.string().uuid().optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
   join: joinSchema.optional(),
+  // 11710: visual-builder calculated fields (allow-listed tree, no free text)
+  // and the one saved layout applied to screen, print, export and schedule.
+  calculated_fields: calculatedFieldsSchema.optional(),
+  layout: reportLayoutSchema.optional(),
 }).strict();
 
 type Col = { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' };
@@ -48,6 +53,8 @@ export interface ReportRun {
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
   warnings?: string[];
+  layout: ReturnType<typeof import('./report-advanced.rules').layoutDescriptor>;
+  consistency: { screen: string; print: string; export: string; schedule: string };
 }
 
 const BUILT_IN: Col[] = [
@@ -97,20 +104,65 @@ export class ReportsService {
   }
 
   async run(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
+    const started = Date.now();
+    try {
+      const out = await this.runInner(auth, key, raw);
+      await this.recordTelemetry(key, Date.now() - started, out.rows.length, out.truncated, 'ok');
+      return out;
+    } catch (e) {
+      await this.recordTelemetry(key, Date.now() - started, 0, false, 'failed');
+      throw e;
+    }
+  }
+
+  /** Advanced settings (11710); defaults stand until the migration has landed. */
+  async advancedCfg(): Promise<AdvancedSettings> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: AdvancedSettings }[]>(Prisma.sql`SELECT reports_advanced_state() AS r`);
+      return { ...ADVANCED_DEFAULTS, ...rows[0]!.r };
+    } catch { return ADVANCED_DEFAULTS; }
+  }
+
+  /** Performance telemetry: counts and durations only, never row values; never breaks a run. */
+  private async recordTelemetry(key: string, ms: number, rows: number, truncated: boolean, status: 'ok' | 'failed'): Promise<void> {
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_run_telemetry_record(${key}::text, ${ms}::int, ${rows}::int, ${truncated}::boolean, ${status}::text)`);
+    } catch { /* analytics never break a report run */ }
+  }
+
+  private async runInner(auth: AuthContext, key: string, raw: unknown): Promise<ReportRun> {
     const entry = reportByKey(key) ? undefined : (await this.catalogueEntries()).find((e) => e.key === key && e.enabled);
     const def: ReportDef | undefined = reportByKey(key) ?? (entry ? { key: entry.key, register: entry.register, group: entry.group, title_en: entry.title_en, title_ar: entry.title_ar, group_by: entry.group_by, default_view: entry.default_view } : undefined);
     if (!def) throw problems.notFound();
     const p = parse(runBody, raw ?? {});
     const by: ReportBy = p.group_by ?? def.group_by;
+    let base: ReportRun;
     if (def.source) {
       if (p.join) throw problems.validation([{ path: '/join', code: 'invalid', message: 'This report cannot be joined.' }]);
-      if (def.source === 'company_score') return this.rankingRun(auth, def, by);
-      if (def.source === 'sites') return this.sitesRun(def, p, by);
-      return this.pmoMetricsRun(def, p, by);
+      if (def.source === 'company_score') base = await this.rankingRun(auth, def, by);
+      else if (def.source === 'sites') base = await this.sitesRun(def, p, by);
+      else base = await this.pmoMetricsRun(def, p, by);
+    } else {
+      base = await this.runBase(auth, key, p, by);
+      if (p.join) base = await this.joinRun(auth, key, base, p);
     }
-    let base = await this.runBase(auth, key, p, by);
-    if (p.join) base = await this.joinRun(auth, key, base, p);
-    return base;
+    // 11710: calculated fields and the saved layout are applied once, here, so
+    // the screen, the print sheet, the CSV export and a schedule payload all
+    // carry the same columns and the same layout descriptor.
+    const cfg = await this.advancedCfg();
+    const fields = p.calculated_fields ?? [];
+    if (fields.length) {
+      if (!cfg.calculated_enabled) {
+        throw problems.validation([{ path: '/calculated_fields', code: 'disabled', message: 'Calculated fields are off in Settings > Reports > Advanced.' }]);
+      }
+      const problem = calculatedFieldProblem(fields, base.columns, cfg.max_calculated_fields);
+      if (problem) throw problems.validation([{ path: '/calculated_fields', code: 'invalid', message: problem }]);
+      base = applyCalculatedFields(base, fields) as ReportRun;
+    }
+    if (p.layout && !cfg.layout_consistency_enabled) {
+      throw problems.validation([{ path: '/layout', code: 'disabled', message: 'Saved layouts are off in Settings > Reports > Advanced.' }]);
+    }
+    return applyLayout(base, p.layout, fields) as ReportRun;
   }
 
   /** Join: the right source is read like any report, under the caller's own access, with the same region and period; then rows are matched in memory. */
@@ -165,6 +217,7 @@ export class ReportsService {
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
       columns, rows, truncated, groups: list, totals,
       chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+      layout: undefined as never, consistency: undefined as never,
     };
   }
 
@@ -197,6 +250,7 @@ export class ReportsService {
       params: { region_id: p.region_id ?? null, from: p.from ?? null, to: p.to ?? null, company_id: p.company_id ?? null, group_by: by },
       columns, rows, truncated, groups: list, totals,
       chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+      layout: undefined as never, consistency: undefined as never,
     };
   }
 
@@ -305,6 +359,7 @@ export class ReportsService {
       params: { region_id: null, from: null, to: null, company_id: null, group_by: by },
       columns, rows, truncated: r.items.length > rows.length, groups: list, totals: { count: rows.length, sums: {} },
       chart: { type: 'bar', series: list.map((g) => ({ label: g.label, value: g.count })) },
+      layout: undefined as never, consistency: undefined as never,
     };
   }
 

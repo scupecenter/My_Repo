@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
 import { Download, Eye } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
-import { useReportLibrary, useRunReport, type ReportJoin, type ReportRun } from '@/api/reports';
+import { useReportLibrary, useRunReport, type CalculatedField, type ReportJoin, type ReportLayout, type ReportRun } from '@/api/reports';
+import { ReportAdvancedPanel } from '@/components/ReportAdvancedPanel';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesignsPanel';
 import { ReportJoinPanel } from '@/components/ReportJoinPanel';
@@ -15,10 +16,18 @@ const GROUP_BY = ['state', 'region', 'record_type', 'site_code'] as const;
 const csvCell = (v: unknown) => `"${String(v ?? '').replace(/"/g, '""')}"`;
 
 /** The CSV of the rows on screen. It carries the as-of stamp on its first line so a saved file says when its figures were read. */
-export function reportCsv(run: ReportRun, lang: string): string {
+export function reportCsv(run: ReportRun, lang: string, view: View = 'table'): string {
+  const stamp = run.layout && !run.layout.show_as_of ? '' : `${csvCell(`as of ${run.as_of}`)}\n`;
+  if (view === 'grouped') {
+    const numeric = run.columns.filter((c) => c.kind === 'number');
+    const head = ['group', 'count', ...numeric.map((c) => (lang === 'ar' ? c.label_ar : c.label_en))].map(csvCell).join(',');
+    const lines = run.groups.map((g) => [g.label, g.count, ...numeric.map((c) => g.sums[c.code] ?? 0)].map(csvCell).join(','));
+    if (run.layout?.show_totals ?? true) lines.push(['total', run.totals.count, ...numeric.map((c) => run.totals.sums[c.code] ?? 0)].map(csvCell).join(','));
+    return `\uFEFF${stamp}${[head, ...lines].join('\n')}\n`;
+  }
   const head = run.columns.map((c) => csvCell(lang === 'ar' ? c.label_ar : c.label_en)).join(',');
   const lines = run.rows.map((r) => run.columns.map((c) => csvCell(r[c.code])).join(','));
-  return `\uFEFF${csvCell(`as of ${run.as_of}`)}\n${[head, ...lines].join('\n')}\n`;
+  return `\uFEFF${stamp}${[head, ...lines].join('\n')}\n`;
 }
 
 /**
@@ -38,6 +47,8 @@ export function ReportCenter() {
   const [to, setTo] = useState('');
   const [by, setBy] = useState('');
   const [join, setJoin] = useState<ReportJoin | undefined>(undefined);
+  const [calculated, setCalculated] = useState<CalculatedField[]>([]);
+  const [layout, setLayout] = useState<ReportLayout>({ orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true });
   const [search, setSearch] = useState('');
   const allItems = lib.data?.items ?? [];
   const items = search.trim() ? allItems.filter((i) => `${i.title_en} ${i.title_ar} ${i.key}`.toLowerCase().includes(search.trim().toLowerCase())) : allItems;
@@ -48,11 +59,11 @@ export function ReportCenter() {
   const result = run.data && run.data.key === key ? run.data : undefined;
   const title = result ? (ar ? result.title_ar : result.title_en) : '';
   const filters = useMemo(() => [from && `${t('reportCenter.from')} ${from}`, to && `${t('reportCenter.to')} ${to}`, by && `${t('reportCenter.group_by')} ${t(`reportCenter.by.${by}`)}`].filter(Boolean) as string[], [from, to, by, t]);
-  const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}) } });
+  const doRun = () => run.mutate({ key, params: { ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } } });
   const download = () => {
     if (!result) return;
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([reportCsv(result, i18n.language)], { type: 'text/csv;charset=utf-8' }));
+    a.href = URL.createObjectURL(new Blob([reportCsv(result, i18n.language, view)], { type: 'text/csv;charset=utf-8' }));
     a.download = `${result.key}-${result.as_of.slice(0, 10)}.csv`;
     a.click();
     URL.revokeObjectURL(a.href);
@@ -70,7 +81,7 @@ export function ReportCenter() {
           <div className="flex flex-wrap items-end gap-3">
             <label className="text-sm">{t('reportCenter.search')}<input className="input block" data-testid="rc-search" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('reportCenter.search_hint')} /></label>
             <label className="text-sm">{t('reportCenter.report')}
-              <select className="input block" data-testid="rc-report" value={key} onChange={(e) => { setPicked(e.target.value); setPickedView(''); setJoin(undefined); }}>
+              <select className="input block" data-testid="rc-report" value={key} onChange={(e) => { setPicked(e.target.value); setPickedView(''); setJoin(undefined); setCalculated([]); setLayout({ orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true }); }}>
                 {lib.data!.groups.map((g) => {
                   const own = items.filter((i) => i.group === g.key);
                   return own.length ? <optgroup key={g.key} label={ar ? g.label_ar : g.label_en}>{own.map((i) => <option key={i.key} value={i.key}>{ar ? i.title_ar : i.title_en}</option>)}</optgroup> : null;
@@ -101,11 +112,19 @@ export function ReportCenter() {
           join={join} onChange={setJoin} />
       )}
       <ReportDesignsPanel reportKey={key}
-        current={() => ({ view, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}) })}
-        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setJoin(o.join); }} />
+        current={() => ({ view, ...(from ? { from } : {}), ...(to ? { to } : {}), ...(by ? { group_by: by as (typeof GROUP_BY)[number] } : {}), ...(join ? { join } : {}), ...(calculated.length ? { calculated_fields: calculated } : {}), layout: { ...layout, view } })}
+        onOpen={(o: DesignOptions) => { setPickedView((o.view ?? '') as View | ''); setFrom(o.from ?? ''); setTo(o.to ?? ''); setBy(o.group_by ?? ''); setJoin(o.join); setCalculated(o.calculated_fields ?? []); if (o.layout) setLayout(o.layout); }} />
+
+      {!!allItems.length && (
+        <ReportAdvancedPanel reportKey={key}
+          columns={result?.columns ?? [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }, { code: 'region', label_en: 'Region', label_ar: 'المنطقة', kind: 'number' }]}
+          calculated={calculated} onCalculated={setCalculated}
+          layout={layout} onLayout={setLayout} from={from} to={to}
+          reportKeys={allItems.map((i) => ({ key: i.key, label: ar ? i.title_ar : i.title_en }))} />
+      )}
 
       {result && (
-        <PrintSheet title={title} filters={filters} orientation="landscape" testId="rc-sheet">
+        <PrintSheet title={title} filters={filters} orientation={result.layout?.orientation === 'portrait' ? 'portrait' : 'landscape'} testId="rc-sheet">
           <div className="flex flex-wrap items-center gap-2 print:hidden" data-testid="rc-actions">
             <div role="group" aria-label={t('reportCenter.display')} className="flex gap-1">
               {VIEWS.map((v) => <button key={v} type="button" className={`btn ${view === v ? 'btn-primary' : ''}`} aria-pressed={view === v} data-testid={`rc-mode-${v}`} onClick={() => setView(v)}>{t(`reportCenter.mode.${v}`)}</button>)}
@@ -117,7 +136,7 @@ export function ReportCenter() {
               <PrintButton testId="rc-print" />
             </span>
           </div>
-          <p className="text-sm text-mute" data-testid="rc-asof">{t('reportCenter.as_of', { when: new Date(result.as_of).toLocaleString(ar ? 'ar' : 'en-GB') })} · {t('reportCenter.freshness_live')}{result.truncated ? ` · ${t('reportCenter.truncated')}` : ''}</p>
+          {(result.layout?.show_as_of ?? true) && <p className="text-sm text-mute" data-testid="rc-asof">{t('reportCenter.as_of', { when: new Date(result.as_of).toLocaleString(ar ? 'ar' : 'en-GB') })} · {t('reportCenter.freshness_live')}{result.truncated ? ` · ${t('reportCenter.truncated')}` : ''}{result.layout ? ` · ${t('reportAdvanced.layout_hash', { hash: result.layout.hash })}` : ''}</p>}
 
           {view === 'table' && (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-table">
@@ -127,14 +146,14 @@ export function ReportCenter() {
           )}
           {view === 'cards' && (
             <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3" data-testid="rc-cards">
-              {result.rows.map((r, i) => <div key={i} className="card p-3 text-sm">{result.columns.slice(0, 6).map((c) => <div key={c.code}><span className="text-mute">{ar ? c.label_ar : c.label_en}: </span>{String(r[c.code] ?? '')}</div>)}</div>)}
+              {result.rows.map((r, i) => <div key={i} className="card p-3 text-sm">{result.columns.map((c) => <div key={c.code}><span className="text-mute">{ar ? c.label_ar : c.label_en}: </span>{String(r[c.code] ?? '')}</div>)}</div>)}
             </div>
           )}
           {view === 'grouped' && (
             <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="rc-groups">
               <thead className="text-mute"><tr><th className="p-2 text-start">{t('reportCenter.group')}</th><th className="p-2 text-start">{t('reportCenter.count')}</th>{numeric.map((c) => <th key={c.code} className="p-2 text-start">{ar ? c.label_ar : c.label_en}</th>)}</tr></thead>
               <tbody>{result.groups.map((g) => <tr key={g.key} className="border-t border-line"><td className="p-2">{g.label}</td><td className="p-2">{g.count}</td>{numeric.map((c) => <td key={c.code} className="p-2">{g.sums[c.code] ?? 0}</td>)}</tr>)}</tbody>
-              <tfoot><tr className="border-t border-line font-bold" data-testid="rc-total"><td className="p-2">{t('reportCenter.total')}</td><td className="p-2">{result.totals.count}</td>{numeric.map((c) => <td key={c.code} className="p-2">{result.totals.sums[c.code] ?? 0}</td>)}</tr></tfoot>
+              {(result.layout?.show_totals ?? true) && <tfoot><tr className="border-t border-line font-bold" data-testid="rc-total"><td className="p-2">{t('reportCenter.total')}</td><td className="p-2">{result.totals.count}</td>{numeric.map((c) => <td key={c.code} className="p-2">{result.totals.sums[c.code] ?? 0}</td>)}</tr></tfoot>}
             </table></div>
           )}
           {view === 'chart' && (

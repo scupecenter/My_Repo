@@ -374,6 +374,7 @@ import { MasterImportService } from './master-import/master-import.service';
 import { ContractorsController } from './contractors/contractors.controller';
 import { CompanyScoreController } from './contractors/company-score.controller';
 import { CompanyScoreService } from './contractors/company-score.service';
+import { ReportAdvancedService } from './reports/report-advanced.service';
 import { ReportDesignsService } from './reports/report-designs.service';
 import { ReportsController } from './reports/reports.controller';
 import { ReportsService } from './reports/reports.service';
@@ -593,7 +594,7 @@ GuestAccessService,
       CompanyRecordsService, CompanyOnboardingService,
       ContractorPerformanceService,
       CompanyScoreService,
-      ReportsService, ReportDesignsService, // 0.15.10810 (own line)
+      ReportsService, ReportDesignsService, ReportAdvancedService, // 0.15.10810, 0.15.11710 (own line)
       AdvancedOpsService, // 9120 GAP2-06..09
       SavedViewsService, FilterCatalogService,
       ReportLibraryService, // C1-1 (migration 10260)

@@ -7,6 +7,7 @@ import { parse } from '../common/zod';
 import { DbService } from '../db/db.service';
 import { reportByKey } from './report-catalogue';
 import { joinSchema } from './report-join';
+import { calculatedFieldsSchema, reportLayoutSchema } from './report-advanced.rules';
 
 const optionsSchema = z.object({
   view: z.enum(['table', 'cards', 'grouped', 'chart']).optional(),
@@ -15,6 +16,10 @@ const optionsSchema = z.object({
   to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
   group_by: z.enum(['state', 'region', 'record_type', 'site_code']).optional(),
   join: joinSchema.optional(),
+  // 11710: the visual-builder calculated fields and the one saved layout, so
+  // opening a design prints and exports exactly as it was saved.
+  calculated_fields: calculatedFieldsSchema.optional(),
+  layout: reportLayoutSchema.optional(),
 }).strict();
 const fromViewSchema = z.object({
   view_id: z.string().uuid(), report_key: z.string().min(1).max(60),
@@ -32,7 +37,7 @@ const itemSchema = z.object({
  * Saved report designs (Report Center, migration 10810). A design is the options of one ready report (display, period, grouping and join),
  * private or shared read only. It holds no figures: opening it fills the options in and the run reads the register under the reader's own grants, regions and row
  * rules, so a shared design never widens what anyone sees. Only the owner changes or hides it.
- * Calculated columns and colour rules are not options here yet: they arrive with their own step and join the schema then.
+ * Calculated fields (11710, visual builder only) and the saved layout are options too; colour rules are not.
  */
 @Injectable()
 export class ReportDesignsService {

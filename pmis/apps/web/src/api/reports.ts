@@ -10,9 +10,20 @@ interface ReportLibraryItem {
 }
 export interface ReportLibrary { groups: ReportGroup[]; items: ReportLibraryItem[] }
 export interface ReportJoin { source: string; left: string; right: string; type?: 'inner' | 'left' }
+export type CalcOp = 'add' | 'sub' | 'mul' | 'div' | 'pct' | 'avg' | 'min' | 'max' | 'coalesce';
+export type CalcOperand = { kind: 'column'; code: string } | { kind: 'const'; value: number } | { kind: 'expr'; op: CalcOp; left: CalcOperand; right: CalcOperand };
+export interface CalculatedField { code: string; label_en: string; label_ar: string; op: CalcOp; left: CalcOperand; right: CalcOperand; decimals?: number }
+export interface ReportLayout {
+  view?: 'table' | 'cards' | 'grouped' | 'chart';
+  columns?: { code: string; visible: boolean; width?: number }[];
+  orientation?: 'portrait' | 'landscape'; paper?: 'A4' | 'A3' | 'Letter';
+  show_totals?: boolean; show_as_of?: boolean; repeat_header?: boolean;
+}
+export interface LayoutDescriptor { hash: string; view: string; columns: string[]; orientation: string; paper: string; show_totals: boolean; show_as_of: boolean; repeat_header: boolean; calculated: string[] }
 interface ReportRunInput {
   region_id?: number; from?: string; to?: string; company_id?: string;
   group_by?: 'state' | 'region' | 'record_type' | 'site_code'; join?: ReportJoin;
+  calculated_fields?: CalculatedField[]; layout?: ReportLayout;
 }
 interface ReportColumn { code: string; label_en: string; label_ar: string; kind: 'text' | 'number' | 'date' }
 export interface ReportRun {
@@ -22,6 +33,8 @@ export interface ReportRun {
   groups: { key: string; label: string; count: number; sums: Record<string, number> }[];
   totals: { count: number; sums: Record<string, number> };
   chart: { type: 'bar'; series: { label: string; value: number }[] };
+  layout?: LayoutDescriptor;
+  consistency?: { screen: string; print: string; export: string; schedule: string };
 }
 
 export const useReportLibrary = () => useQuery({ queryKey: ['report-library'], queryFn: () => api.get<ReportLibrary>('/reports/ready') });
@@ -33,6 +46,7 @@ export const useRunReport = () => useMutation<ReportRun, ApiError, { key: string
 interface ReportDesignOptions {
   view?: 'table' | 'cards' | 'grouped' | 'chart'; region_id?: number; from?: string; to?: string;
   group_by?: 'state' | 'region' | 'record_type' | 'site_code'; join?: ReportJoin;
+  calculated_fields?: CalculatedField[]; layout?: ReportLayout;
 }
 export interface ReportDesign {
   id: string; report_key: string; name: string; options: ReportDesignOptions; shared: boolean;
@@ -56,3 +70,62 @@ export function useRemoveReportDesign() {
     onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-designs'] }),
   });
 }
+
+/** Advanced (11710): settings, comparison, custom packs, performance analytics. */
+export interface AdvancedSettings {
+  calculated_enabled: boolean; max_calculated_fields: number; compare_enabled: boolean; compare_max_rows: number;
+  packs_enabled: boolean; max_packs_per_owner: number; max_pack_sections: number; layout_consistency_enabled: boolean;
+  performance_enabled: boolean; performance_retention_days: number; slow_run_ms: number; unused_days: number;
+  version: number; can_edit: boolean;
+}
+export const useAdvancedSettings = () => useQuery({ queryKey: ['report-advanced-settings'], retry: false, queryFn: () => api.get<AdvancedSettings>('/reports/advanced/settings') });
+export function useSaveAdvancedSettings() {
+  const qc = useQueryClient();
+  return useMutation<AdvancedSettings, ApiError, { version: number; reason: string; settings: Omit<AdvancedSettings, 'version' | 'can_edit'> }>({
+    mutationFn: ({ version, reason, settings }) => api.put<AdvancedSettings>('/reports/advanced/settings', { version, body: { ...settings, reason } }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-advanced-settings'] }),
+  });
+}
+export interface ReportCompare {
+  key: string; added: Record<string, unknown>[]; removed: Record<string, unknown>[];
+  changed: { key: string; changes: { column: string; before: unknown; after: unknown }[] }[];
+  unchanged: number; totals_delta: { count: number; sums: Record<string, number> };
+  groups_delta: { key: string; label: string; before: number; after: number; delta: number }[];
+  truncated: boolean; diff_truncated: boolean;
+}
+export const useCompareReport = () => useMutation<ReportCompare, ApiError, { key: string; left: ReportRunInput; right: ReportRunInput; key_column?: string }>({
+  mutationFn: ({ key, ...body }) => api.post<ReportCompare>(`/reports/ready/${key}/compare`, { body }),
+});
+export interface PackSection {
+  key: string; title_en: string; title_ar: string; report_key: string | null;
+  narrative?: string; required: boolean; params?: ReportRunInput;
+}
+export interface ReportPack { id: string; name: string; name_ar: string | null; sections: PackSection[]; shared: boolean; mine: boolean; owner_name: string | null }
+export const useReportPacks = () => useQuery({ queryKey: ['report-packs'], retry: false, queryFn: () => api.get<{ items: ReportPack[] }>('/reports/packs') });
+export function useSaveReportPack() {
+  const qc = useQueryClient();
+  return useMutation<ReportPack, ApiError, { id?: string; name: string; name_ar?: string; sections: PackSection[]; shared?: boolean }>({
+    mutationFn: (body) => api.put<ReportPack>('/reports/packs', { body }),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-packs'] }),
+  });
+}
+export function useRemoveReportPack() {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del<void>(`/reports/packs/${id}`),
+    onSuccess: () => void qc.invalidateQueries({ queryKey: ['report-packs'] }),
+  });
+}
+export interface PackRun {
+  id: string; name: string; name_ar: string | null; as_of: string; complete: boolean; missing_required: string[];
+  sections: { key: string; title_en: string; title_ar: string; report_key: string | null; present: boolean; required: boolean; narrative?: string; run?: ReportRun; error?: string }[];
+  schedule_payload: { pack_id: string; sections: { key: string; layout_hash: string | null }[] };
+}
+export const useRunReportPack = () => useMutation<PackRun, ApiError, string>({
+  mutationFn: (id) => api.post<PackRun>(`/reports/packs/${id}/run`, { body: {} }),
+});
+export interface PerformanceRow { report_key: string; runs: number; failures: number; truncated_runs: number; users: number; avg_ms: number; p95_ms: number; max_ms: number; avg_rows: number; last_run_at: string | null; flags: string[] }
+export const useReportPerformance = (days = 30) => useQuery({
+  queryKey: ['report-performance', days], retry: false,
+  queryFn: () => api.get<{ days: number; items: PerformanceRow[] }>('/reports/performance', { query: { days } }),
+});

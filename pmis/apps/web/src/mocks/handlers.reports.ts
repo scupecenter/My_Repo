@@ -2,7 +2,7 @@
 // shape the real API gives over a small fixed sample (the grouping, totals and chart are computed the same way the server does).
 import { http, HttpResponse } from 'msw';
 import { API_BASE } from '@/api/client';
-import type { ReportDesign, ReportDesignInput, ReportLibrary, ReportRun } from '@/api/reports';
+import type { AdvancedSettings, PackRun, ReportCompare, ReportDesign, ReportDesignInput, ReportLibrary, ReportPack, ReportRun } from '@/api/reports';
 import { guard, problem } from './handlers';
 
 const B = API_BASE;
@@ -22,6 +22,8 @@ const SAMPLE = [['entry', 'T-101', 1], ['approved', 'T-102', 1], ['approved', 'T
 let DESIGNS: ReportDesign[] = [];
 interface CatalogueEntry { key: string; register: string; group: string; title_en: string; title_ar: string; group_by: string; default_view: string; enabled: boolean; sort_order: number }
 let CATALOGUE: CatalogueEntry[] = [];
+let ADVANCED: AdvancedSettings = { calculated_enabled: false, max_calculated_fields: 20, compare_enabled: true, compare_max_rows: 5000, packs_enabled: false, max_packs_per_owner: 30, max_pack_sections: 20, layout_consistency_enabled: true, performance_enabled: true, performance_retention_days: 180, slow_run_ms: 3000, unused_days: 90, version: 1, can_edit: true };
+let PACKS: ReportPack[] = [];
 
 export const reportsHandlers = [
   http.get(`${B}/reports/ready`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ groups: GROUPS, items: ITEMS } satisfies ReportLibrary); }),
@@ -44,6 +46,8 @@ export const reportsHandlers = [
         ...(b.join ? [{ code: 'r_state', label_en: 'Joined: State', label_ar: 'المرتبط: الحالة', kind: 'text' as const }] : []),
       ],
       rows, truncated: false, groups: list, totals: { count: rows.length, sums: {} }, chart: { type: 'bar', series: list.map((x) => ({ label: x.label, value: x.count })) },
+      layout: { hash: 'mock0001', view: 'table', columns: ['site_code', 'region', 'state', 'created_at'], orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true, repeat_header: true, calculated: [] },
+      consistency: { screen: 'mock0001', print: 'mock0001', export: 'mock0001', schedule: 'mock0001' },
     };
     return HttpResponse.json(out);
   }),
@@ -81,4 +85,44 @@ export const reportsHandlers = [
     DESIGNS = DESIGNS.filter((d) => d.id !== params.id);
     return new HttpResponse(null, { status: 204 });
   }),
+  http.get(`${B}/reports/advanced/settings`, () => { const g = guard(); if (g) return g; return HttpResponse.json(ADVANCED); }),
+  http.put(`${B}/reports/advanced/settings`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as Partial<AdvancedSettings> & { reason?: string };
+    if (!b.reason?.trim()) return problem(422, 'validation_failed', 'A reason is required.');
+    ADVANCED = { ...ADVANCED, ...b, version: ADVANCED.version + 1, can_edit: true };
+    return HttpResponse.json(ADVANCED);
+  }),
+  http.post(`${B}/reports/ready/:key/compare`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!ITEMS.some((i) => i.key === params.key)) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({ key: params.key, added: [], removed: [], changed: [], unchanged: SAMPLE.length, totals_delta: { count: 0, sums: {} }, groups_delta: [], truncated: false, diff_truncated: false } satisfies ReportCompare);
+  }),
+  http.get(`${B}/reports/packs`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ items: PACKS }); }),
+  http.put(`${B}/reports/packs`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (!ADVANCED.packs_enabled) return problem(422, 'validation_failed', 'Custom packs are off.');
+    const b = (await request.json().catch(() => ({}))) as Partial<ReportPack>;
+    if (!b.name?.trim() || !b.sections?.length) return problem(422, 'validation_failed', 'A name and sections are required.');
+    const item: ReportPack = { id: b.id ?? `00000000-0000-4000-8000-${String(PACKS.length + 401).padStart(12, '0')}`, name: b.name.trim(), name_ar: b.name_ar ?? null, sections: b.sections, shared: b.shared ?? false, mine: true, owner_name: 'Me' };
+    PACKS = b.id ? PACKS.map((x) => (x.id === b.id ? item : x)) : [...PACKS, item];
+    return HttpResponse.json(item);
+  }),
+  http.delete(`${B}/reports/packs/:id`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    if (!PACKS.some((x) => x.id === params.id)) return problem(404, 'not_found', 'Not found');
+    PACKS = PACKS.filter((x) => x.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post(`${B}/reports/packs/:id/run`, ({ params }) => {
+    const g = guard(); if (g) return g;
+    const pack = PACKS.find((x) => x.id === params.id);
+    if (!pack) return problem(404, 'not_found', 'Not found');
+    return HttpResponse.json({
+      id: pack.id, name: pack.name, name_ar: pack.name_ar, as_of: new Date().toISOString(), complete: true, missing_required: [],
+      sections: pack.sections.map((sec) => ({ key: sec.key, title_en: sec.title_en, title_ar: sec.title_ar, report_key: sec.report_key, present: true, required: sec.required, narrative: sec.narrative })),
+      schedule_payload: { pack_id: pack.id, sections: pack.sections.map((sec) => ({ key: sec.key, layout_hash: 'mock0001' })) },
+    } satisfies PackRun);
+  }),
+  http.get(`${B}/reports/performance`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ days: 30, items: [] }); }),
 ];

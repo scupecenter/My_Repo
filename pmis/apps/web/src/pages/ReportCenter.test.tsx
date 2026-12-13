@@ -60,6 +60,24 @@ describe('Report Center', () => {
     expect(screen.queryByTestId('rc-join-active')).toBeNull();
   });
 
+  it('advanced panel is present and grouped CSV exports groups with totals (11710)', async () => {
+    await signIn('pm');
+    page();
+    expect(await screen.findByTestId('rc-advanced')).toBeInTheDocument();
+    expect(screen.getByTestId('rc-calc')).toBeInTheDocument();
+    expect(screen.getByTestId('rc-layout')).toBeInTheDocument();
+    const csv = reportCsv({
+      as_of: '2026-12-13T10:00:00.000Z',
+      columns: [{ code: 'done', label_en: 'Done', label_ar: 'منجز', kind: 'number' }],
+      rows: [], groups: [{ key: 'open', label: 'open', count: 2, sums: { done: 3 } }],
+      totals: { count: 2, sums: { done: 3 } },
+      layout: { hash: 'abc', view: 'grouped', columns: ['done'], orientation: 'landscape', paper: 'A4', show_totals: true, show_as_of: true, repeat_header: true, calculated: [] },
+    } as never, 'en', 'grouped');
+    expect(csv).toContain('"group","count","Done"');
+    expect(csv).toContain('"open","2","3"');
+    expect(csv).toContain('"total","2","3"');
+  });
+
   it('the CSV starts with the as-of line and quotes cells', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');
