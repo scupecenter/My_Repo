@@ -53,14 +53,17 @@ DO $$ BEGIN
 END $$;
 
 
-CREATE UNIQUE INDEX IF NOT EXISTS pmo_risk_exposure_snapshots_day
-  ON pmo_risk_exposure_snapshots (snapshot_date, scope,
-    COALESCE(site_id, '00000000-0000-0000-0000-000000000000'::uuid),
-    COALESCE(portfolio_id, '00000000-0000-0000-0000-000000000000'::uuid));
-
-CREATE UNIQUE INDEX IF NOT EXISTS pmo_ledger_entries_source_ref ON pmo_ledger_entries (source, entry_ref);
-
-CREATE UNIQUE INDEX IF NOT EXISTS pmo_ledger_matches_entry_invoice ON pmo_ledger_matches (entry_id, invoice_entity_id);
+DO $g$ BEGIN
+  IF to_regclass('public.pmo_risk_exposure_snapshots') IS NOT NULL THEN
+    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS pmo_risk_exposure_snapshots_day ON public.pmo_risk_exposure_snapshots (snapshot_date, scope, COALESCE(site_id, ''00000000-0000-0000-0000-000000000000''::uuid), COALESCE(portfolio_id, ''00000000-0000-0000-0000-000000000000''::uuid))';
+  END IF;
+  IF to_regclass('public.pmo_ledger_entries') IS NOT NULL THEN
+    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS pmo_ledger_entries_source_ref ON public.pmo_ledger_entries (source, entry_ref)';
+  END IF;
+  IF to_regclass('public.pmo_ledger_matches') IS NOT NULL THEN
+    EXECUTE 'CREATE UNIQUE INDEX IF NOT EXISTS pmo_ledger_matches_entry_invoice ON public.pmo_ledger_matches (entry_id, invoice_entity_id)';
+  END IF;
+END $g$;
 
 -- The six ticks: the registry. Every tick is OFF when seeded; a System Admin switches it on.
 CREATE TABLE IF NOT EXISTS public.pmo_ticks (
@@ -106,7 +109,7 @@ CREATE INDEX IF NOT EXISTS pmo_tick_runs_tick_idx ON public.pmo_tick_runs (tick_
 -- allocation is released or cancelled.
 CREATE TABLE IF NOT EXISTS public.pmo_settlements (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  allocation_id uuid NOT NULL UNIQUE REFERENCES public.pmo_allocations(id),
+  allocation_id uuid NOT NULL UNIQUE,
   site_id uuid NOT NULL REFERENCES public.sites(id),
   status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'settled', 'voided')),
   amount numeric(19,2) CHECK (amount IS NULL OR amount > 0),
@@ -135,7 +138,7 @@ CREATE TABLE IF NOT EXISTS public.pmo_reconciliation_runs (
 -- Gate due dates: one open due date per gate and subject. The gate_due tick reads these.
 CREATE TABLE IF NOT EXISTS public.pmo_gate_due_dates (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  gate_key text NOT NULL REFERENCES public.pmo_stage_gate_definitions(gate_key),
+  gate_key text NOT NULL,
   subject_kind text NOT NULL CHECK (subject_kind IN ('project', 'site')),
   subject_id uuid NOT NULL,
   due_date date NOT NULL,
@@ -146,6 +149,22 @@ CREATE TABLE IF NOT EXISTS public.pmo_gate_due_dates (
   UNIQUE (gate_key, subject_kind, subject_id)
 );
 CREATE INDEX IF NOT EXISTS pmo_gate_due_dates_due_idx ON public.pmo_gate_due_dates (due_date) WHERE status <> 'closed';
+
+-- The allocation and gate foreign keys bind only where the owning carriers'
+-- tables exist (this layer is a consumer of both).
+DO $$
+BEGIN
+  IF to_regclass('public.pmo_allocations') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_settlements_allocation_id_fk') THEN
+    ALTER TABLE public.pmo_settlements ADD CONSTRAINT pmo_settlements_allocation_id_fk
+      FOREIGN KEY (allocation_id) REFERENCES public.pmo_allocations (id);
+  END IF;
+  IF to_regclass('public.pmo_stage_gate_definitions') IS NOT NULL
+     AND NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_gate_due_dates_gate_key_fk') THEN
+    ALTER TABLE public.pmo_gate_due_dates ADD CONSTRAINT pmo_gate_due_dates_gate_key_fk
+      FOREIGN KEY (gate_key) REFERENCES public.pmo_stage_gate_definitions (gate_key);
+  END IF;
+END $$;
 
 -- One whole-portfolio review per portfolio per cadence period. portfolio_id is
 -- NULL for the estate-wide review while the portfolio table (J-1) is unmerged.
@@ -856,7 +875,7 @@ END $$;
 -- gate due dates are site data (DELETE); ledger entries and matches are financial records (DELETE).
 -- Idempotent: a table already in the plan is left alone, so an owning PR's later patch is a no-op.
 DO $$
-DECLARE def text;
+DECLARE def text; add text := ''; t text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''pmo_ticks''' IN def) = 0 THEN
@@ -864,15 +883,27 @@ BEGIN
     EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules'', ''pmo_ticks''');
   END IF;
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''pmo_risk_exposure_snapshots''' IN def) = 0 THEN
+  add := '';
+  FOREACH t IN ARRAY ARRAY['pmo_risk_exposure_snapshots', 'pmo_tick_runs', 'pmo_reconciliation_runs'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL AND position('''' || t || '''' IN def) = 0 THEN
+      add := add || ', ''' || t || '''';
+    END IF;
+  END LOOP;
+  IF add <> '' THEN
     IF position('''job_runs''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log list anchor was not found'; END IF;
-    EXECUTE replace(def, '''job_runs''', '''job_runs'', ''pmo_risk_exposure_snapshots'', ''pmo_tick_runs'', ''pmo_reconciliation_runs''');
+    EXECUTE replace(def, '''job_runs''', '''job_runs''' || add);
   END IF;
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''pmo_allocations''' IN def) = 0 THEN
+  add := '';
+  FOREACH t IN ARRAY ARRAY['pmo_allocations', 'pmo_contracts', 'pmo_settlements',
+                           'pmo_gate_due_dates', 'pmo_ledger_entries', 'pmo_ledger_matches'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL AND position('''' || t || '''' IN def) = 0 THEN
+      add := add || format('(%L, ''delete'', ''sites'', ''ARRAY[''''sites'''']''), ', t);
+    END IF;
+  END LOOP;
+  IF add <> '' THEN
     IF position('(''baseline_entries'', ''delete''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the delete list anchor was not found'; END IF;
-    EXECUTE replace(def, '(''baseline_entries'', ''delete''',
-      '(''pmo_allocations'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_contracts'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_settlements'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_gate_due_dates'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_ledger_entries'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''pmo_ledger_matches'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''baseline_entries'', ''delete''');
+    EXECUTE replace(def, '(''baseline_entries'', ''delete''', add || '(''baseline_entries'', ''delete''');
   END IF;
 END $$;
 
