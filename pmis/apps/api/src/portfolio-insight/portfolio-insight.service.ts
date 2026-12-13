@@ -75,7 +75,7 @@ export class PortfolioInsightService {
   }
 
   /** GET /portfolio/insight/benchmark?metric=&period= */
-  benchmark(auth: AuthContext, metric: string | undefined, period: string | undefined) {
+  async benchmark(auth: AuthContext, metric: string | undefined, period: string | undefined) {
     if (!metric?.trim() || !period?.trim()) {
       throw new ProblemException(422, "validation_failed", {
         detail: "The metric and period query parameters are required.",
@@ -104,7 +104,7 @@ export class PortfolioInsightService {
   }
 
   /** GET /portfolio/insight/lessons?project=&category= */
-  lessons(auth: AuthContext, project: string | undefined, category: string | undefined) {
+  async lessons(auth: AuthContext, project: string | undefined, category: string | undefined) {
     if (!project?.trim()) {
       throw new ProblemException(422, "validation_failed", {
         detail: "The project query parameter is required.",
