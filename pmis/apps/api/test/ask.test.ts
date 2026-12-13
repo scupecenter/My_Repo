@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // The Connect Ask assistant surface (migration 8080, contract 0.15.9881; design docs/spec/connect-ask.md): the guarded
 // master door connect.features.ask (OFF by default: no Ask entry, no question processed), the ask_ask door (a missing
@@ -14,8 +14,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CASK as string });
+  db = await superDbFor('CASK');
 });
 afterAll(async () => {
   await app.close();
@@ -165,7 +165,7 @@ describe('the answer writer (the engine callback door)', () => {
     expect(msgs.map((m) => m.role)).toEqual(['question', 'answer', 'answer']);
     expect(msgs[1]!.citations).toEqual([]);
     expect(msgs[2]!.citations[0]!.href).toBe('/registers/incidents?state=open');
-    const audit = await db.query(`SELECT actor_id, after FROM audit_log WHERE action = 'ask_answer' AND entity_id = $1`, [tid]);
+    const audit = await db.query(`SELECT actor_id, after FROM audit_log WHERE action = 'ask_answer' AND entity_id = $1 ORDER BY created_at DESC, id DESC`, [tid]);
     expect(audit.rows[0]?.actor_id).toBeNull();
     expect(audit.rows[0]?.after?.citations?.[0]?.label).toBe('Incidents register');
   });

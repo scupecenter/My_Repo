@@ -62,9 +62,9 @@ export function ConnectExternalAccept() {
           {weak.length > 0 && <ul className="mt-1 list-inside list-disc text-sm text-lateInk" data-testid="ext-accept-weak">{weak.map((r, i) => <li key={i}>{t(ruleKey(r))}</li>)}</ul>}
         </div>
         <div>
-          <label className="block text-sm font-semibold" htmlFor="ext-accept-again">{t('changePw.again')}</label>
+          <label className="block text-sm font-semibold" htmlFor="ext-accept-again">{t('changePw.confirm')}</label>
           <input id="ext-accept-again" data-testid="ext-accept-again" type="password" dir="ltr" className="input mt-1" autoComplete="new-password" value={again} onChange={(e) => setAgain(e.target.value)} />
-          {mismatch && <p className="mt-1 text-sm text-lateInk" data-testid="ext-accept-mismatch">{t('changePw.mismatch')}</p>}
+          {mismatch && <p className="mt-1 text-sm text-lateInk" data-testid="ext-accept-mismatch">{t('changePw.err_mismatch')}</p>}
         </div>
         {conflict && <p role="alert" className="text-sm text-lateInk" data-testid="ext-accept-conflict">{t('ext_accept.conflict')}</p>}
         {limited && <p role="alert" className="text-sm text-lateInk" data-testid="ext-accept-rate">{t('login.rate')}</p>}

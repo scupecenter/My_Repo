@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Connect advanced (8082, contract 0.15.9882): moderation/reporting, eDiscovery consuming legal hold,
 // DLP + attachment security, meeting recording/transcription/notes/action items, project-channel
@@ -10,7 +10,7 @@ import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from 
 
 let app: NestExpressApplication;
 let db: Pg;
-beforeAll(async () => { app = await startApp(); db = await superDb(); });
+beforeAll(async () => { app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CADV as string }); db = await superDbFor('CADV'); });
 afterAll(async () => { await app.close(); await db.end(); });
 
 const ALL_ON: Record<string, unknown> = {

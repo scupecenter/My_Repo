@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // M3 (migration 2120, contract 0.15.2120): meetings in Connect behind the meetings.features switch - create, RSVP, update,
 // cancel, minutes, decisions, link-task, the settings door, availability status. OFF by default. Stacked on M2 (2110).
@@ -10,8 +10,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CMTG as string });
+  db = await superDbFor('CMTG');
 });
 afterAll(async () => {
   await app.close();
@@ -27,8 +27,11 @@ async function trio(): Promise<Trio> {
 }
 
 const MEETINGS_ON = { enabled: true, allow_join_links: true, allow_maybe: true, minutes_edit: 'organizer' };
-const meetingsOn = (over: Record<string, unknown> = {}) =>
-  db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'meetings.features'`, [JSON.stringify({ ...MEETINGS_ON, ...over })]);
+const meetingsOn = async (over: Record<string, unknown> = {}) => {
+  await db.query(`UPDATE settings SET value = $1::jsonb, updated_at = now() WHERE key = 'meetings.features'`, [JSON.stringify({ ...MEETINGS_ON, ...over })]);
+  // Availability (PUT /me/presence) is also gated by connect.features.presence (8072).
+  await db.query(`UPDATE settings SET value = '{"enabled": true}'::jsonb, updated_at = now() WHERE key = 'connect.features.presence'`);
+};
 const meetingsOff = () => db.query(`UPDATE settings SET value = '{"enabled": false}'::jsonb, updated_at = now() WHERE key = 'meetings.features'`);
 
 const START = '2027-02-02T09:00:00Z', END = '2027-02-02T10:00:00Z';

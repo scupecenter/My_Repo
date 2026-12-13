@@ -7,8 +7,8 @@ const auth = { user: { id: 'u-1' } } as unknown as AuthContext;
 // depends on the Ask module carrier having merged.
 
 describe('callAskBridge (guarded Connect surface -> Ask module call)', () => {
-  it('reports written:false ask_module_not_merged while the Ask module is absent', async () => {
-    expect(await callAskBridge(async () => null, auth, 't-1', 'open incidents?')).toEqual({ written: false, reason: 'ask_module_not_merged' });
+  it('reports written:false ai_engine_not_merged while the Ask module is absent', async () => {
+    expect(await callAskBridge(async () => null, auth, 't-1', 'open incidents?')).toEqual({ written: false, reason: 'ai_engine_not_merged' });
   });
 
   it('passes a written answer and its message id through', async () => {

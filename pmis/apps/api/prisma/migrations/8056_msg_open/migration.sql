@@ -99,6 +99,30 @@ BEGIN
 END $$;
 
 -- The record chips of one message, validated and labelled at send time (labels are snapshots, not live joins).
+-- A label-only chip is the sender's own text: the live key is optional, so the 2100 checks that forced
+-- site_id / register_key are relaxed to the cross-field shape only.
+ALTER TABLE public.message_links DROP CONSTRAINT IF EXISTS message_links_check;
+ALTER TABLE public.message_links DROP CONSTRAINT IF EXISTS message_links_check1;
+ALTER TABLE public.message_links DROP CONSTRAINT IF EXISTS message_links_check2;
+ALTER TABLE public.message_links ADD CONSTRAINT message_links_shape CHECK (
+  (link_kind <> 'site' OR (register_key IS NULL AND entity_id IS NULL))
+  AND (link_kind <> 'register' OR (site_id IS NULL AND entity_id IS NULL))
+  AND (link_kind <> 'record' OR (register_key IS NOT NULL AND entity_id IS NOT NULL AND site_id IS NULL)));
+
+-- Claiming refuses a file that is not the sender's unsent upload, so no door can silently drop or re-send one.
+CREATE OR REPLACE FUNCTION msg_attachments_claim(p_message uuid, p_ids uuid[]) RETURNS void
+LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+DECLARE a uuid := public.app_actor();
+BEGIN
+  IF p_ids IS NULL OR coalesce(array_length(p_ids, 1), 0) = 0 THEN RETURN; END IF;
+  IF (SELECT count(*) FROM public.message_attachments WHERE id = ANY (p_ids) AND uploaded_by = a AND message_id IS NULL)
+     <> (SELECT count(DISTINCT x) FROM unnest(p_ids) AS x) THEN
+    RAISE EXCEPTION 'an attachment is not yours or was already sent' USING ERRCODE = 'check_violation';
+  END IF;
+  UPDATE public.message_attachments SET message_id = p_message
+   WHERE id = ANY (p_ids) AND uploaded_by = a AND message_id IS NULL;
+END $$;
+
 CREATE OR REPLACE FUNCTION msg_links_write(p_message uuid, p_links jsonb) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE f jsonb := public.messaging_features(); e jsonb; n int := 0; lbl text; sid uuid; rkey text; eid text; rreg int;

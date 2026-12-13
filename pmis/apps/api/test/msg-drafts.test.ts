@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Message drafts (migration 8077, contract 0.15.9878; design docs/spec/connect-external-drafts.md): the guarded master
 // door connect.features.drafts (OFF by default: no draft saves, no payload carries one), one draft per thread per author
@@ -14,8 +14,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CDRF as string });
+  db = await superDbFor('CDRF');
 });
 afterAll(async () => {
   await app.close();

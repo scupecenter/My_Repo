@@ -196,6 +196,19 @@ BEGIN
   END IF;
 END $$;
 
+-- The reaction kind joins mail_kind_catalogue() (the 1070/9885 in-place pattern), so Settings can offer it for mail;
+-- not recommended, nothing is mailed until an admin lists it.
+DO $$
+DECLARE def text;
+BEGIN
+  def := pg_get_functiondef('public.mail_kind_catalogue()'::regprocedure);
+  IF position('''message_reaction''' IN def) = 0 THEN
+    IF def !~ E'\n\s*\]\) WITH ORDINALITY' THEN RAISE EXCEPTION 'mail_kind_catalogue: the end of the kind list was not found'; END IF;
+    def := regexp_replace(def, E'(\n\s*)\]\) WITH ORDINALITY', E',\1  ''message_reaction''\1]) WITH ORDINALITY');
+    EXECUTE def;
+  END IF;
+END $$;
+
 -- Data reset plan (house pattern 0370): message_reactions are KEEP like their messages siblings (0011/2110). Without a row in
 -- data_reset_plan() the coverage guard of data_reset_core refuses any reset ("tables without a decision"). The stored function text
 -- is patched in place, idempotent; the anchor must be found exactly once.

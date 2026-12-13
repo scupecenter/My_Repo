@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 // Presence (migration 8072, contract 0.15.9875; design docs/spec/connect-presence.md): the guarded master door
 // connect.features.presence (OFF by default: nothing collected, nothing carried), the heartbeat (touch; a held Busy/DND
@@ -13,8 +13,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp();
-  db = await superDb();
+  app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_CPRE as string });
+  db = await superDbFor('CPRE');
 });
 afterAll(async () => {
   await app.close();

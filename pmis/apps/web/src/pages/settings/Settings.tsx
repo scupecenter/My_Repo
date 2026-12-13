@@ -195,7 +195,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'emailin', adminOnly: true }, { key: 'signinblock', adminOnly: true }] },
   // Screens: what users see by default (Dashboard, Display menu of the tables, My Work Daily Plan). Records (V5) is personal: each user sets their own
   // Connect Mobile (9732): the one settings screen of the Connect Mobile module (full contract). The other Connect sections (messaging, channels, meetings, calls) join with their modules.
-  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'meetings' }, { key: 'mobile' }] },
+  { key: 'connect', sections: [{ key: 'messaging' }, { key: 'channels' }, { key: 'reactions' }, { key: 'search' }, { key: 'pins' }, { key: 'channel-threads' }, { key: 'presence' }, { key: 'link-previews' }, { key: 'drafts' }, { key: 'ask' }, { key: 'external' }, { key: 'advanced' }, { key: 'meetings' }, { key: 'mobile' }] },
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }, { key: 'projects' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
   { key: 'pmo', sections: [{ key: 'overview' }, { key: 'export' }, { key: 'allocation' }, { key: 'reports' }, { key: 'advanced' }] },
@@ -383,7 +383,23 @@ export function SettingsRoutes() {
           <Route path="config" element={<AiSettings />} />
         </Route>
         <Route path="access" element={<AccessHub />} />
-        <Route path="connect/mobile" element={<ConnectMobileSettings />} />
+        <Route path="connect" element={<TabFrame tab="connect" />}>
+          <Route index element={<Navigate to="messaging" replace />} />
+          <Route path="messaging" element={<MessagingSettings />} />
+          <Route path="channels" element={<ChannelsSettings />} />
+          <Route path="reactions" element={<ReactionsSettings />} />
+          <Route path="search" element={<ConnectSearchSettings />} />
+          <Route path="pins" element={<ConnectPinsSettings />} />
+          <Route path="channel-threads" element={<ConnectChannelThreadsSettings />} />
+          <Route path="presence" element={<ConnectPresenceSettings />} />
+          <Route path="link-previews" element={<ConnectLinkPreviewsSettings />} />
+          <Route path="drafts" element={<ConnectDraftsSettings />} />
+          <Route path="ask" element={<ConnectAskSettings />} />
+          <Route path="external" element={<ConnectExternalSettings />} />
+          <Route path="advanced" element={<ConnectAdvancedSettings />} />
+          <Route path="meetings" element={<MeetingsSettings />} />
+          <Route path="mobile" element={<ConnectMobileSettings />} />
+        </Route>
         <Route path="identity" element={<><WhereUsed id="identity" /><Identity /></>} />
         <Route path="screens" element={<TabFrame tab="screens" />}>
           <Route index element={<Navigate to="dashboard" replace />} />
@@ -428,19 +444,6 @@ export function SettingsRoutes() {
           <Route path="overview" element={<AlertsOverview sections={(SETTINGS_TABS.find((x) => x.key === 'alerts')?.sections ?? []).map((x) => x.key)} />} />
           <Route path="policy" element={<><Notifications /><NotifyAdminsCooldownCard /></>} />
           <Route path="threads" element={<CommentThreadsSettings />} />
-          <Route path="connect/messaging" element={<MessagingSettings />} />
-          <Route path="connect/channels" element={<ChannelsSettings />} />
-          <Route path="connect/reactions" element={<ReactionsSettings />} />
-          <Route path="connect/search" element={<ConnectSearchSettings />} />
-          <Route path="connect/pins" element={<ConnectPinsSettings />} />
-          <Route path="connect/advanced" element={<ConnectAdvancedSettings />} />
-          <Route path="connect/channel-threads" element={<ConnectChannelThreadsSettings />} />
-          <Route path="connect/presence" element={<ConnectPresenceSettings />} />
-          <Route path="connect/link-previews" element={<ConnectLinkPreviewsSettings />} />
-          <Route path="connect/drafts" element={<ConnectDraftsSettings />} />
-          <Route path="connect/ask" element={<ConnectAskSettings />} />
-          <Route path="connect/external" element={<ConnectExternalSettings />} />
-          <Route path="connect/meetings" element={<MeetingsSettings />} />
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />

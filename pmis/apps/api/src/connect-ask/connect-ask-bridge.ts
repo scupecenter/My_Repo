@@ -32,7 +32,7 @@ export async function callAskBridge(
   if (question.length > ASK_BRIDGE_MAX_QUESTION) return { written: false, reason: 'question_too_long_for_bridge' };
   try {
     const fn = await load();
-    if (!fn) return { written: false, reason: 'ask_module_not_merged' };
+    if (!fn) return { written: false, reason: 'ai_engine_not_merged' };
     const r = await fn(auth, { thread_id: threadId, question });
     if (!r || typeof r.written !== 'boolean') return { written: false, reason: 'bridge_unavailable' };
     return r.written ? { written: true, ...(r.id ? { id: r.id } : {}) } : { written: false, reason: r.reason ?? 'bridge_unavailable' };

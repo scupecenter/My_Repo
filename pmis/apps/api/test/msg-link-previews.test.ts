@@ -1,7 +1,7 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as Pg } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDb, TestUser } from './helpers';
+import { Api, grantProfile, loggedIn, makeAdmin, makeUser, startApp, superDbFor, TestUser } from './helpers';
 
 const BASE = 'https://pmis.test';
 import { extractUrls, fetchPreview, isPrivateAddress, normalizeUrl, refusedReason, urlHash } from '../src/messages/link-previews';
@@ -16,8 +16,8 @@ let app: NestExpressApplication;
 let db: Pg;
 
 beforeAll(async () => {
-  app = await startApp({ appBaseUrl: BASE });
-  db = await superDb();
+  app = await startApp({ appBaseUrl: BASE, databaseUrl: process.env.TEST_DATABASE_URL_CLPR as string });
+  db = await superDbFor('CLPR');
 });
 afterAll(async () => {
   await app.close();
