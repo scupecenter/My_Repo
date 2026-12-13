@@ -335,6 +335,7 @@ export const REAL_API_AUTH_USERS = [
   ['put', '/settings/automation-flows/:id'],
   ['put', '/settings/automation-flows/governance-settings'],
   ['get', '/settings/automation-flows/governance-preview'],
+  ['put', '/settings/automation-flows/orchestration-settings'],
   ['post', '/settings/link-triggers'],
   ['put', '/settings/link-triggers/:id'],
   ['post', '/settings/link-triggers/:id/preview'],
