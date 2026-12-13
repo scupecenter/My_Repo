@@ -65,5 +65,11 @@ describe('Save bar on a real Settings page', () => {
     expect(row).toHaveTextContent(/Off/);
     expect(row).toHaveTextContent(/On/);
     expect(document.querySelector('[data-sui-bar] [data-sui-save]')).not.toBeNull();
+    // the reason typed in the bar is kept (it is not itself a recorded change) and Save runs the page's own save
+    await u.type(screen.getByTestId('settings-save-bar-reason'), 'field teams');
+    expect(screen.getByTestId('settings-save-bar-reason')).toHaveValue('field teams');
+    await u.click(screen.getByTestId('settings-save-bar-save'));
+    await waitFor(() => expect(screen.queryByTestId('settings-save-bar')).toBeNull());
+    expect(await screen.findByText('1 setting saved')).toBeInTheDocument();
   });
 });
