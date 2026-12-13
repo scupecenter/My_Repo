@@ -490,6 +490,13 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_sources | KEEP | Inbound push sources and their field maps (Settings > Integrations). |
 | inbound_keys | KEEP | The signing keys of the inbound sources. |
 | settings_scoped | KEEP | Scoped settings (system, project, user, device), migration 9152: configuration, kept by a reset. |
+| search_corpora | KEEP | Search corpus registry (engine package H): configuration. |
+| score_profiles | KEEP | Score profiles and bands (engine package H): configuration. |
+| score_factors | KEEP | Score factors (engine package H): configuration. |
+| contract_schemas | KEEP | Contract schema registry (engine package H): configuration. |
+| contract_schema_versions | KEEP | Contract schema versions (engine package H): configuration history. |
+| label_catalogue | KEEP | Label catalogue (engine package H): configuration. |
+| attachment_profiles | KEEP | Attachment profiles (engine package H): configuration. |
 | settings_registry | KEEP | The central settings catalogue (group, kind, default, owner door, screen), migration 9639: configuration, kept by a reset. |
 
 ### Master data of companies, between users, preferences (KEEP)
@@ -506,6 +513,31 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | messages | KEEP | Messages between users (append-only). |
 | message_threads | KEEP | Message threads. |
 | message_participants | KEEP | Thread participants. |
+| message_attachments | KEEP | Message attachment records: name, type, size, uploader (2100, written only through the message doors). |
+| message_links | KEEP | Links from a message to a site, register or record (2100). |
+| message_versions | KEEP | Earlier versions of an edited message (2100). |
+| message_reads | KEEP | Per-user read marks of a message (2100). |
+| message_thread_prefs | KEEP | Per-user thread mute and mute-until (2110). |
+| message_reactions | KEEP | One emoji reaction per person per message (8067): kept with their messages. |
+| message_pins | KEEP | A message pin in a thread's Pinned panel (8069): kept with its message. |
+| link_previews | KEEP | The global link-preview cache (8074): one row per URL, kept like the messages it serves. |
+| message_link_hides | KEEP | A sender's per-link preview removal (8074): kept with its message. |
+| message_drafts | KEEP | An unsent message draft, one per thread per author (8077, personal): kept with its thread; a send clears it, a reset does not. |
+| external_channel_invites | KEEP | An external-channel guest invite (8078): the invited email, who invited, and the accept/revoke state; kept with its channel. The token itself is never stored. |
+| ask_threads | KEEP | An Ask assistant conversation, per person and private (8080): kept with its asker; the retention sweep drops old ones, a reset does not. |
+| ask_messages | KEEP | A question or a cited answer in an Ask conversation (8080): kept with its thread; the retention sweep drops old ones, a reset does not. |
+| message_reports | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_ediscovery_exports | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_dlp_events | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_meeting_artifacts | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_meeting_action_items | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_thread_contexts | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_e2e_keys | KEEP | Connect advanced (8082): kept with its thread/meeting/owner. |
+| connect_moderation_actions | KEEP | Connect advanced completion (8083): kept with its user/report. |
+| connect_meetings | KEEP | Meetings: title, time, optional site (the site link is set to null if the site goes), join link, minutes (2120). Communication, kept like messages. |
+| connect_meeting_participants | KEEP | Meeting participants and their answers (2120). |
+| connect_meeting_decisions | KEEP | Decisions recorded on a meeting (2120). |
+| user_presence | KEEP | Per-user status and status message (2120, personal). |
 | announcements | KEEP | Announcements. |
 | announcement_targets | KEEP | Announcement targets. |
 | announcement_recipients | KEEP | Announcement recipients. |
@@ -602,6 +634,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | site_weather | The weather forecast cache per site (migrations 2770, 5067): a copy of public forecast data, deleted with the sites part. |
 | site_drafts | Proposed sites. |
 | baseline_versions | Baseline plan versions (the project plan; no seed). |
+| search_index_entries | Search index entries; deleted with the sites part. |
+| score_history | Score evaluations; deleted with the sites part. |
+| attachments | Attachment records; deleted with the sites part. |
+| attachment_downloads | Attachment download register; deleted with the sites part. |
+| label_drafts | Arabic label draft queue (migration 10970); deleted with the sites part. |
 | baseline_entries | Baseline dates per site. |
 | plan_freezes | Frozen plans (a named copy of the baseline dates). |
 | plan_freeze_rows | The frozen baseline dates per site and milestone. |

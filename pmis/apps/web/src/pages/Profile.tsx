@@ -1,3 +1,4 @@
+import { InfoBanner } from '@/components/InfoBanner';
 import { useLibraryForms } from '@/api/library';
 import { ChevronDown, ChevronUp, Eye, EyeOff, KeyRound, Lock, Mail, Palette, PanelLeft, Phone, ShieldCheck, ShieldOff, UserRound } from 'lucide-react';
 import { UnsavedGuard } from '@/lib/unsavedGuard';
@@ -191,7 +192,7 @@ function Details({ p }: { p: MyProfile }) {
           <dt className="text-mute">{t('profile.department')}</dt><dd>{ro.department ? (ar && ro.department.name_ar) || ro.department.name_en : '—'}</dd>
           <dt className="text-mute">{t('profile.manager')}</dt><dd>{ro.manager?.display_name ?? '—'}</dd>
         </dl>
-        <p className="mt-2 text-xs text-mute">{t('profile.admin_owned_note')}</p>
+        <div className="mt-2"><InfoBanner tone="notice" inline testid="profile-locked-banner">{t('profile.admin_owned_note')}</InfoBanner></div>
       </div>
     </Section>
   );
