@@ -100,7 +100,7 @@ CREATE TRIGGER report_folder_no_cycle BEFORE INSERT OR UPDATE OF parent_id ON re
 -- The canonical slug of a folder or tag name: lower case, spaces and punctuation become one dash, no leading or trailing dash.
 CREATE OR REPLACE FUNCTION public.report_slug(p_name text) RETURNS text
 LANGUAGE sql IMMUTABLE STRICT AS $$
-  SELECT nullif(btrim(regexp_replace(regexp_replace(lower(coalesce(p_name, '')), '[^a-z0-9]+', '-', 'g'), '(^-+|-+$)', '', 'g'), '')
+  SELECT nullif(btrim(regexp_replace(regexp_replace(lower(coalesce(p_name, '')), '[^a-z0-9]+', '-', 'g'), '(^-+|-+$)', '', 'g')), '')
 $$;
 
 -- The manage gate of the library (action reports.manage_folders): saved-view managers and System Admins.
@@ -376,17 +376,17 @@ INSERT INTO public.settings (key, value) VALUES
 ON CONFLICT (key) DO NOTHING;
 
 -- Data reset coverage (0152): library organisation is configuration tied to reports (which are never deleted by
--- a reset except through their own rules), so KEEP, next to marketplace_releases.
+-- a reset except through their own rules), so KEEP, next to saved_views (the reports themselves).
 -- data_reset_plan() is patched in place (0361 pattern), never redefined.
 DO $$
 DECLARE def text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''report_folders''' IN def) = 0 THEN
-    IF position('''marketplace_releases''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: marketplace_releases anchor was not found'; END IF;
-    def := replace(def, '''marketplace_releases''', '''marketplace_releases'', ''report_folders'', ''report_tags'', ''report_folder_assignments'', ''report_tag_links''');
+    IF position('''saved_views''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: saved_views anchor was not found'; END IF;
+    def := replace(def, '''saved_views''', '''saved_views'', ''report_folders'', ''report_tags'', ''report_folder_assignments'', ''report_tag_links''');
   END IF;
   EXECUTE def;
 END $$;
 
-GRANT SELECT ON public.report_folders, public.report_tags, public.report_folder_assignments, public.report_tag_links TO pmis_reset_owner;
+GRANT SELECT, UPDATE ON public.report_folders, public.report_tags, public.report_folder_assignments, public.report_tag_links TO pmis_reset_owner;

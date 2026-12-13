@@ -227,6 +227,16 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/reports/team-calendar'],
   ['get', '/reports/site-compare'],
   ['get', '/reports/workload'],
+  // Migration 10260 (C1-1): report library folders and tags (apps/api: reports/report-library.controller).
+  ['get', '/reports/library'],
+  ['get', '/reports/library/suggest'],
+  ['post', '/reports/library/folders'],
+  ['post', '/reports/library/folders/:id/delete'],
+  ['post', '/reports/library/tags'],
+  ['post', '/reports/library/tags/merge'],
+  ['post', '/reports/library/tags/:id/delete'],
+  ['post', '/reports/library/assign-folder'],
+  ['post', '/reports/library/assign-tags'],
   ['get', '/status-updates'],
   ['get', '/status-updates/region-health'], // 0.15.241, item 12
   ['post', '/status-updates'],
