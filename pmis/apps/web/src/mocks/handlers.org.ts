@@ -57,6 +57,9 @@ const searchFeaturesDefault = { enabled: false, fuzzy: true, max_results: 25, mi
 /** 8069 default: pins are OFF until a System Admin turns them on; tests enable them with server.use. */
 const pinsFeaturesDefault = { enabled: false, max_pinned_messages_per_thread: 20, max_pinned_threads_per_user: 10, channel_pinners: 'admins' as 'admins' | 'everyone', show_pin_event_in_thread: true };
 const pinsFeaturesState = () => ({ ...pinsFeaturesDefault, ...(O().pinsFeatures ?? {}), version: O().pinsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().pinsFeaturesUpdated?.at ?? null, updated_by: O().pinsFeaturesUpdated?.by ? refOf(O().pinsFeaturesUpdated!.by) : null });
+/** 8067 default: reactions are OFF until a System Admin turns them on; tests enable them with server.use. */
+const reactionsFeaturesDefault = { enabled: false, allowed_emojis: ['👍', '❤️', '😂', '🎉', '😮', '😢', '🙏'], max_reactors_per_message: 20, notify_author: true };
+const reactionsFeaturesState = () => ({ ...reactionsFeaturesDefault, ...(O().reactionsFeatures ?? {}), version: O().reactionsFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().reactionsFeaturesUpdated?.at ?? null, updated_by: O().reactionsFeaturesUpdated?.by ? refOf(O().reactionsFeaturesUpdated!.by) : null });
 /** 8082 default: advanced points are OFF (master + sub-switches) until a System Admin turns them on. */
 const advancedFeaturesDefault: Record<string, unknown> = { enabled: false, moderation_enabled: false, moderation_categories: ['spam', 'abuse', 'harassment', 'other'], moderation_auto_hide_threshold: 3, moderation_hide_reporter_from_author: true, ediscovery_enabled: false, ediscovery_max_messages: 1000, ediscovery_include_attachments: true, ediscovery_include_edit_history: false, ediscovery_require_reason: true, dlp_enabled: false, dlp_action: 'block', dlp_keywords: [], dlp_blocked_extensions: [], dlp_blocked_hashes: [], dlp_max_attachment_mb: 25, dlp_scan_attachments: true, meeting_artifacts_enabled: false, recording_enabled: false, transcription_enabled: false, meeting_notes_enabled: false, action_items_enabled: false, artifact_retention_days: 365, transcription_languages: ['en', 'ar'], require_participant_consent: true, project_channels_enabled: false, project_channel_auto_create: false, project_channel_name_template: '{site} project', project_channel_welcome: '', contextual_enabled: false, contextual_kinds: ['site', 'register', 'record', 'meeting', 'task', 'report'], meeting_to_action_enabled: false, action_default_due_days: 7, action_require_owner: true, analytics_enabled: false, analytics_min_group_size: 3, analytics_max_days: 90, edit_history_enabled: false, edit_history_show_bodies_to: 'author_admin', edit_history_max_versions: 20, moderation_suspend_days: 7, moderation_appeal_window_days: 30, dlp_pattern_ids: true, dlp_pattern_keys: true, dlp_pattern_phones: true, meeting_summary_enabled: false, project_channel_archive_on_close: true, project_channel_sync_members: true, analytics_unanswered_hours: 24, analytics_inactive_days: 14, edit_history_retention_days: 365, e2e_enabled: false, e2e_allowed_kinds: ['direct', 'channel'], e2e_require_for_external: false, e2e_metadata_only_export: true, e2e_allow_moderation_metadata: true };
 const advancedFeaturesState = () => ({ ...advancedFeaturesDefault, ...(O().advancedFeatures ?? {}), version: O().advancedFeaturesVersion ?? 1, can_edit: isAdmin(), updated_at: O().advancedFeaturesUpdated?.at ?? null, updated_by: O().advancedFeaturesUpdated?.by ? refOf(O().advancedFeaturesUpdated!.by) : null });
@@ -411,6 +414,22 @@ export const orgHandlers = [
     O().advancedFeaturesVersion = (O().advancedFeaturesVersion ?? 1) + 1;
     O().advancedFeaturesUpdated = { by: meId(), at: now() }; save();
     return HttpResponse.json(advancedFeaturesState());
+  }),
+  http.get(`${B}/settings/messaging-reactions`, () => {
+    const g = guard(); if (g) return g;
+    return HttpResponse.json(reactionsFeaturesState());
+  }),
+  http.put(`${B}/settings/messaging-reactions`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!stepUpValid()) return stepUp();
+    const b = (await request.json()) as { reason?: string; value?: Record<string, unknown> };
+    if ((b.reason ?? '').trim().length < 3) return bad('/reason', 'required', 'A reason is required');
+    const want = Number((request.headers.get('if-match') ?? '').replace(/"/g, ''));
+    if (want !== (O().reactionsFeaturesVersion ?? 1)) return problem(412, 'version_conflict', 'The settings changed since you opened them');
+    O().reactionsFeatures = { ...reactionsFeaturesDefault, ...(O().reactionsFeatures ?? {}), ...(b.value ?? {}) };
+    O().reactionsFeaturesVersion = (O().reactionsFeaturesVersion ?? 1) + 1;
+    O().reactionsFeaturesUpdated = { by: meId(), at: now() }; save();
+    return HttpResponse.json(reactionsFeaturesState());
   }),
   http.get(`${B}/settings/connect-pins`, () => {
     const g = guard(); if (g) return g;

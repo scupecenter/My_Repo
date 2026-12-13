@@ -89,6 +89,8 @@ export function initOrg() {
     advancedFeatures: undefined as Record<string, unknown> | undefined, advancedFeaturesVersion: undefined as number | undefined,
     advancedFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     pinsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
+    reactionsFeatures: undefined as Record<string, unknown> | undefined, reactionsFeaturesVersion: undefined as number | undefined,
+    reactionsFeaturesUpdated: undefined as { by: string; at: string } | undefined,
     channelThreadsFeatures: undefined as Record<string, unknown> | undefined, channelThreadsFeaturesVersion: undefined as number | undefined,
     channelThreadsFeaturesUpdated: undefined as { by: string; at: string } | undefined, threadFollows: {} as Record<string, string[]>,
     messagePins: [] as MockPin[], threadPins: {} as Record<string, string[]>,
