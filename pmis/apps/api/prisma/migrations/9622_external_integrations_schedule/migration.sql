@@ -241,7 +241,10 @@ END $$;
 CREATE OR REPLACE FUNCTION public.schedule_links_json(p_provider text, p_project text) RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
-  PERFORM public.ext_require_read();
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+       OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
+    PERFORM public.wf_err('action_forbidden');
+  END IF;
   RETURN jsonb_build_object('items', COALESCE((
     SELECT jsonb_agg(public.schedule_link_json(l) ORDER BY l.updated_at DESC)
     FROM public.schedule_links l
@@ -305,7 +308,10 @@ CREATE OR REPLACE FUNCTION public.schedule_export_json(p_provider text, p_projec
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 BEGIN
   PERFORM public.ext_require_enabled('schedule');
-  PERFORM public.ext_require_read();
+  IF NOT (public.app_actor_is_admin('admin.settings', 'view'::"PermissionAction")
+       OR public.app_actor_is_admin('admin.settings', 'edit'::"PermissionAction")) THEN
+    PERFORM public.wf_err('action_forbidden');
+  END IF;
   RETURN jsonb_build_object('provider', p_provider, 'project_key', p_project,
     'exported_at', now(),
     'tasks', COALESCE((
