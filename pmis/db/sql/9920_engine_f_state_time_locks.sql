@@ -556,8 +556,45 @@ BEGIN
      WHERE d.status::text = 'in_approval'
        AND (d.created_by = actor OR 'approve' = ANY (public.site_draft_actions(d.id)))
      ORDER BY waiting_since LIMIT lim) x;
+  -- PMO pending decisions join the same inbox when their carriers are merged (guarded: a missing
+  -- table contributes nothing). PMO deciders are boards/office, so these rows are for a System
+  -- Admin; the decision itself still happens on the PMO surface and records through the one
+  -- approval_decisions trigger (approval_engine_attach in each consumer carrier).
+  IF public.app_user_is_system_admin(actor) THEN
+    DECLARE pmo_items jsonb := '[]'::jsonb; part jsonb;
+    BEGIN
+      IF to_regclass('public.pmo_change_requests') IS NOT NULL THEN
+        EXECUTE $q$SELECT coalesce(jsonb_agg(jsonb_build_object('subject_id', id::text, 'area', 'change_control',
+          'state', status, 'stage_seq', NULL, 'region_id', NULL, 'due_date', NULL, 'is_holder', true,
+          'quorum', false, 'waiting_since', created_at,
+          'waiting_workdays', public.cal_workdays_between(created_at::date, public.cal_today())) ORDER BY created_at), '[]'::jsonb)
+          FROM public.pmo_change_requests WHERE status IN ('submitted', 'under_review')$q$ INTO part;
+        pmo_items := pmo_items || coalesce(part, '[]'::jsonb);
+      END IF;
+      IF to_regclass('public.pmo_contract_amendments') IS NOT NULL THEN
+        EXECUTE $q$SELECT coalesce(jsonb_agg(jsonb_build_object('subject_id', id::text, 'area', 'contract_amendment',
+          'state', status, 'stage_seq', NULL, 'region_id', NULL, 'due_date', NULL, 'is_holder', true,
+          'quorum', false, 'waiting_since', created_at,
+          'waiting_workdays', public.cal_workdays_between(created_at::date, public.cal_today())) ORDER BY created_at), '[]'::jsonb)
+          FROM public.pmo_contract_amendments WHERE status = 'draft'$q$ INTO part;
+        pmo_items := pmo_items || coalesce(part, '[]'::jsonb);
+      END IF;
+      IF to_regclass('public.pmo_demands') IS NOT NULL
+         AND EXISTS (SELECT 1 FROM information_schema.columns c WHERE c.table_schema = 'public'
+                      AND c.table_name = 'pmo_demands' AND c.column_name = 'status') THEN
+        EXECUTE $q$SELECT coalesce(jsonb_agg(jsonb_build_object('subject_id', id::text, 'area', 'funding',
+          'state', status, 'stage_seq', NULL, 'region_id', NULL, 'due_date', NULL, 'is_holder', true,
+          'quorum', false, 'waiting_since', created_at,
+          'waiting_workdays', public.cal_workdays_between(created_at::date, public.cal_today())) ORDER BY created_at), '[]'::jsonb)
+          FROM public.pmo_demands WHERE status IN ('submitted', 'in_review', 'pending')$q$ INTO part;
+        pmo_items := pmo_items || coalesce(part, '[]'::jsonb);
+      END IF;
+      items := items || pmo_items;
+    END;
+  END IF;
   RETURN jsonb_build_object('enabled', (public.approval_engine_cfg() ->> 'enabled')::boolean,
-                            'items', items, 'count', jsonb_array_length(items));
+                            'items', items, 'count', jsonb_array_length(items),
+                            'areas', public.approval_areas());
 END $$;
 
 CREATE OR REPLACE FUNCTION approval_escalation_tick(p_now timestamptz DEFAULT now()) RETURNS integer
@@ -629,14 +666,18 @@ BEGIN
   PERFORM public.ent_lock_check(p_kind, p_id, NULL);
 END $$;
 
-INSERT INTO job_registry (code, label_en, label_ar, cadence) VALUES
-  ('task_due', 'Task due reminders', 'تذكير بموعد استحقاق المهام', 'hourly'),
-  ('pmo_ticks', 'PMO ticks', 'نبضات مكتب إدارة المشاريع', 'daily'),
-  ('client_setup_overdue', 'Client setup checklist overdue', 'تأخر خطوات إعداد العميل', 'daily'),
-  ('pmo_report_schedules', 'PMO scheduled reports', 'تقارير مكتب إدارة المشاريع المجدولة', 'hourly'),
-  ('ext_sync', 'External system sync (ERP)', 'مزامنة النظام الخارجي', 'hourly'),
-  ('jira_sync', 'Jira sync', 'مزامنة Jira', 'hourly'),
-  ('approval_escalation', 'Approval escalation', 'تصعيد الاعتمادات المنتظرة', 'hourly')
+-- The ONE scheduler registry: every consumer tick code is registered here once, and only here
+-- (consumer carriers drop their own seed; #3916's duplicate pmo_ticks registration is removed).
+-- New PMO/approval loops start OFF (is_active false) until a System Admin switches them on in
+-- Settings > Logs > Scheduler; codes that already ran ungated keep their running state.
+INSERT INTO job_registry (code, label_en, label_ar, cadence, is_active) VALUES
+  ('task_due', 'Task due reminders', 'تذكير بموعد استحقاق المهام', 'hourly', true),
+  ('pmo_ticks', 'PMO ticks', 'نبضات مكتب إدارة المشاريع', 'daily', false),
+  ('client_setup_overdue', 'Client setup checklist overdue', 'تأخر خطوات إعداد العميل', 'daily', true),
+  ('pmo_report_schedules', 'PMO scheduled reports', 'تقارير مكتب إدارة المشاريع المجدولة', 'hourly', false),
+  ('ext_sync', 'External system sync (ERP)', 'مزامنة النظام الخارجي', 'hourly', false),
+  ('jira_sync', 'Jira sync', 'مزامنة Jira', 'hourly', false),
+  ('approval_escalation', 'Approval escalation', 'تصعيد الاعتمادات المنتظرة', 'hourly', false)
 ON CONFLICT (code) DO NOTHING;
 
 DO $$
