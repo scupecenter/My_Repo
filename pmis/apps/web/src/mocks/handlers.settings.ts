@@ -898,7 +898,7 @@ const PP = () => (C() as ReturnType<typeof C> & { pmoPath?: {
   dues: [{ id: "00000000-0000-0000-0000-000000000005", gate_key: "plan", subject_kind: "site", subject_id: "00000000-0000-0000-0000-000000000004", due_date: "2026-12-14", status: "at_risk", computed_status: "at_risk", days_until: 3 }],
   recRuns: [],
   reviews: [{ id: "00000000-0000-0000-0000-000000000006", portfolio_id: null, cycle_key: "estate:2026-10-01:90", period_start: "2026-10-01", period_end: "2026-12-29", due_date: "2026-12-29", status: "open", scope: { benefits: { basis: "live", due: 1 }, gates: { basis: "live", due_or_late: 1 } }, outcome: null, rationale: null, conditions: null, decided_by: null, decided_at: null }],
-});
+};
 const ppTicks = () => ({ ticks: PP().ticks, runs_24h: PP().ticks.reduce((n, t) => n + (t.last_run_at ? 1 : 0), 0) });
 const ppFlows = () => ({ flows: PP().flows, kinds: ppKinds() });
 const ppKinds = () => ([
