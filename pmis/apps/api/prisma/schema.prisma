@@ -315,6 +315,49 @@ model Region {
   @@map("regions")
 }
 
+// One project model (2640 portfolio layer + 9643 PMO foundation): the project is an access scope
+// (project_members, member-scoped read policy) and the PMO container (status, type, portfolio
+// membership). One seeded row `program` holds every site until projects are assigned.
+model Project {
+  id           String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code         String   @unique
+  name_en      String
+  name_ar      String?
+  is_active    Boolean  @default(true)
+  status       String   @default("draft") // draft | active | on_hold | terminated | complete
+  project_type String   @default("delivery") // delivery | program | operations | strategic
+  region_id    Int?
+  created_by   String?  @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+  updated_at   DateTime @updatedAt @db.Timestamptz(6)
+  row_version  Int      @default(1)
+
+  sites             Site[]
+  members           ProjectMember[]
+  portfolioProjects PmoPortfolioProject[]
+  rebalanceItems    PmoRebalanceItem[]
+  terminations      PmoTermination[]
+
+  @@map("projects")
+}
+
+// Multi Project (7226): membership drives the post-login picker and the switcher. One default per user.
+model ProjectMember {
+  project_id String   @db.Uuid
+  user_id    String   @db.Uuid
+  is_default Boolean  @default(false)
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  created_by String?  @db.Uuid
+
+  project Project @relation(fields: [project_id], references: [id], onDelete: Restrict)
+  user    User    @relation("ProjectMemberships", fields: [user_id], references: [id], onDelete: Cascade)
+  creator User?   @relation("ProjectMembershipCreator", fields: [created_by], references: [id], onDelete: SetNull)
+
+  @@id([project_id, user_id])
+  @@index([user_id])
+  @@map("project_members")
+}
+
 // Fully admin-defined and flat: no main/sub-role split (owner decision 2026-10-29, migration 0016 dropped parent_role_id). Never deleted while assigned (FK + trigger).
 model Role {
   id                     String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
@@ -416,6 +459,9 @@ model User {
   @@index([status])
   @@index([manager_id], map: "users_manager_idx")
   @@index([department_id], map: "users_department_idx")
+  project_memberships ProjectMember[] @relation("ProjectMemberships")
+  project_memberships_created ProjectMember[] @relation("ProjectMembershipCreator")
+
   @@map("users")
 }
 
@@ -688,6 +734,7 @@ model Site {
   name                    String
   name_ar                 String? // 0070 (G9): the Arabic site name; name stays the English one
   region_id               Int
+  project_id              String?           @db.Uuid // N-133 (2640): the project this site rolls up to
   workflow_version_id     String            @db.Uuid // the workflow version this site runs on; changed only by migration
   sub_region              String?
   cluster_id              String?           @db.Uuid
@@ -724,6 +771,7 @@ model Site {
   updated_at              DateTime          @updatedAt @db.Timestamptz(6)
 
   region               Region                 @relation(fields: [region_id], references: [id])
+  project              Project?               @relation(fields: [project_id], references: [id])
   workflow             WorkflowDefinition     @relation(fields: [workflow_version_id], references: [id])
   cluster              Cluster?               @relation(fields: [cluster_id], references: [id])
   tasks                TaskInstance[]
@@ -742,6 +790,198 @@ model Site {
   @@index([project_phase, delivery_batch])
   @@index([custom], type: Gin)
   @@map("sites")
+}
+
+// PMO foundation (migrations 9643-9646, bundle J-1): one portfolio model over the unified Project
+// model above, with enforced membership levels, the strategic layer over the goals object of
+// migration 4245, the shared metrics dictionary, and the benefit-to-goal links (benefit reviews live in the benefit_reviews register, no parallel table).
+// The pmo_* tables are RLS-closed; reads and writes go only through the SECURITY DEFINER functions
+// of the same migrations (owner pmis_definer).
+model PmoPortfolio {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String   @unique
+  name_en     String
+  name_ar     String?
+  is_default  Boolean  @default(false)
+  created_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @updatedAt @db.Timestamptz(6)
+  row_version Int      @default(1)
+
+  projects PmoPortfolioProject[]
+  members  PmoPortfolioMember[]
+
+  @@map("pmo_portfolios")
+}
+
+model PmoPortfolioProject {
+  portfolio_id String   @db.Uuid
+  project_id   String   @db.Uuid
+  created_by   String?  @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  portfolio PmoPortfolio @relation(fields: [portfolio_id], references: [id], onDelete: Cascade)
+  project   Project      @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@id([portfolio_id, project_id])
+  @@unique([project_id])
+  @@index([portfolio_id])
+  @@map("pmo_portfolio_projects")
+}
+
+model PmoPortfolioMember {
+  portfolio_id String   @db.Uuid
+  user_id      String   @db.Uuid
+  level        String // executive | pmo | delivery | operator (operator manages the own portfolio only, within the portfolio settings)
+  created_by   String?  @db.Uuid
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  portfolio PmoPortfolio @relation(fields: [portfolio_id], references: [id], onDelete: Cascade)
+
+  @@id([portfolio_id, user_id])
+  @@index([user_id])
+  @@map("pmo_portfolio_members")
+}
+
+model PmoStrategy {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  code        String   @unique
+  name_en     String
+  name_ar     String?
+  horizon     String?
+  status      String   @default("draft") // draft | active | archived
+  created_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+  updated_at  DateTime @updatedAt @db.Timestamptz(6)
+  row_version Int      @default(1)
+
+  goals          PmoStrategyGoal[]
+  rebalanceRuns  PmoRebalanceRun[]
+
+  @@map("pmo_strategies")
+}
+
+model PmoStrategyGoal {
+  strategy_id String   @db.Uuid
+  goal_id     String   @db.Uuid
+  created_by  String?  @db.Uuid
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  strategy PmoStrategy @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
+
+  @@id([strategy_id, goal_id])
+  @@index([goal_id])
+  @@map("pmo_strategy_goals")
+}
+
+model PmoRebalanceRun {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  strategy_id String   @db.Uuid
+  status      String   @default("decided") // decided | applied
+  decided_by  String?  @db.Uuid
+  reason      String
+  created_at  DateTime @default(now()) @db.Timestamptz(6)
+
+  strategy PmoStrategy       @relation(fields: [strategy_id], references: [id], onDelete: Cascade)
+  items    PmoRebalanceItem[]
+
+  @@map("pmo_rebalance_runs")
+}
+
+model PmoRebalanceItem {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  run_id     String   @db.Uuid
+  project_id String   @db.Uuid
+  action     String // increase | decrease | hold | terminate
+  reason     String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+
+  run     PmoRebalanceRun @relation(fields: [run_id], references: [id], onDelete: Cascade)
+  project Project         @relation(fields: [project_id], references: [id], onDelete: Cascade)
+
+  @@unique([run_id, project_id])
+  @@index([project_id])
+  @@map("pmo_rebalance_items")
+}
+
+model PmoTermination {
+  id         String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  project_id String   @db.Uuid
+  decision   String   @default("terminate")
+  status     String   @default("requested") // requested | blocked | complete
+  decided_by String?  @db.Uuid
+  reason     String
+  created_at DateTime @default(now()) @db.Timestamptz(6)
+  updated_at DateTime @updatedAt @db.Timestamptz(6)
+
+  project Project               @relation(fields: [project_id], references: [id], onDelete: Cascade)
+  steps   PmoTerminationStep[]
+
+  @@index([project_id])
+  @@map("pmo_terminations")
+}
+
+model PmoTerminationStep {
+  id             String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  termination_id String   @db.Uuid
+  step           String // project_status | funding_release | allocations_release | demand_close
+  status         String   @default("pending") // pending | done | blocked
+  dependency     String?
+  carrier_pr     Int?
+  detail         Json     @default("{}") @db.JsonB
+  created_at     DateTime @default(now()) @db.Timestamptz(6)
+  updated_at     DateTime @updatedAt @db.Timestamptz(6)
+
+  termination PmoTermination @relation(fields: [termination_id], references: [id], onDelete: Cascade)
+
+  @@unique([termination_id, step])
+  @@map("pmo_termination_steps")
+}
+
+model PmoMetricDefinition {
+  key          String   @id
+  name_en      String
+  name_ar      String?
+  formula      String
+  unit         String   @default("count") // count | percent | ratio | days
+  scope        String   @default("portfolio") // portfolio | all
+  recomputable Boolean  @default(true)
+  dependency   String?
+  created_at   DateTime @default(now()) @db.Timestamptz(6)
+
+  values PmoMetricValue[]
+
+  @@map("pmo_metric_definitions")
+}
+
+model PmoMetricValue {
+  scope_key   String
+  metric_key  String
+  ref_date    DateTime @db.Date
+  value       Decimal
+  inputs_hash String
+  computed_at DateTime @default(now()) @db.Timestamptz(6)
+  computed_by String?  @db.Uuid
+
+  definition PmoMetricDefinition @relation(fields: [metric_key], references: [key], onDelete: Cascade)
+
+  @@id([scope_key, metric_key, ref_date])
+  @@index([scope_key, ref_date])
+  @@map("pmo_metric_values")
+}
+
+model PmoBenefitGoalLink {
+  id                 String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  benefit_id         String   @db.Uuid // logical reference to the benefits register of #3864 (no FK by design)
+  goal_id            String   @db.Uuid
+  measurement_source String
+  created_by         String?  @db.Uuid
+  created_at         DateTime @default(now()) @db.Timestamptz(6)
+
+  @@unique([benefit_id, goal_id])
+  @@index([benefit_id])
+  @@index([goal_id])
+  @@map("pmo_benefit_goal_links")
 }
 
 // ============================================================================
