@@ -1759,7 +1759,8 @@ export const settingsHandlers = [
   http.get(`${B}/ui/public/client-branding`, () => {
     if (!clientBranding.enabled) return HttpResponse.json({ enabled: false, version: clientBranding.version }, tag(clientBranding.version));
     const { version, updated_at: _u, updated_by: _b, ...rest } = clientBranding;
-    const logo = clientBranding.show_on_login && identity().logo?.enabled && identity().logo?.show_on_login ? { version: identity().logo.version, mime: identity().logo.mime } : null;
+    const logoAsset = identity().logo;
+    const logo = clientBranding.show_on_login && logoAsset?.enabled && logoAsset.show_on_login ? { version: logoAsset.version, mime: logoAsset.mime } : null;
     return HttpResponse.json({ ...rest, logo, version }, tag(version));
   }),
 

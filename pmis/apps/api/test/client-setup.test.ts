@@ -2,9 +2,9 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import type { Client as PgClient } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { q } from './calc-helpers';
-import { actor, plainAdmin, startApp, superDb } from './helpers';
+import { startApp, superDb } from './helpers';
 import { G } from './reg-helpers';
-import { Actor } from './wf-helpers';
+import { actor, plainAdmin, type Actor } from './wf-helpers';
 
 /**
  * Settings, Client Setup (migration 10860, contract 0.15.10860): client branding (white-label) and the trial period,

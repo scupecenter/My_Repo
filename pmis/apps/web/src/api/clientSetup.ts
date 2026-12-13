@@ -3,14 +3,14 @@ import { api, ApiError } from './client';
 import type { UiAsset } from './types';
 
 /** 0.15.10860 (migration 10860): Settings > Client Setup — client branding (white-label) and the trial period, off by default. */
-export interface ClientBranding {
+interface ClientBranding {
   enabled: boolean; client_name: string; short_name: string; primary_color: string; accent_color: string;
   show_on_login: boolean; show_in_app: boolean; show_in_reports: boolean; show_in_emails: boolean;
   footer_text: string; support_email: string; website: string;
   logo: UiAsset | null; updated_at: string | null;
   updated_by: { id: string; display_name: string; employee_id: string | null } | null; version: number;
 }
-export interface ClientTrial {
+interface ClientTrial {
   enabled: boolean; duration_days: number; started_at: string | null; ends_at: string | null;
   days_remaining: number | null; status: 'disabled' | 'not_started' | 'active' | 'expiring' | 'expired';
   demo_data: 'none' | 'sample' | 'full'; demo_seeded_at: string | null;
