@@ -59,17 +59,18 @@ CREATE TRIGGER b_settings_pmo_maturity_delete BEFORE DELETE ON settings FOR EACH
 
 
 -- One documented gate decision. Append-only: the latest decision per gate is the state.
-CREATE INDEX IF NOT EXISTS pmo_stage_gate_decisions_subject_idx
-  ON public.pmo_stage_gate_decisions (subject_kind, subject_id, decided_at);
-CREATE INDEX IF NOT EXISTS pmo_stage_gate_decisions_goal_idx
-  ON public.pmo_stage_gate_decisions (goal_id) WHERE goal_id IS NOT NULL;
+DO $g$ BEGIN IF to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL THEN
+  EXECUTE 'CREATE INDEX IF NOT EXISTS pmo_stage_gate_decisions_subject_idx ON public.pmo_stage_gate_decisions (subject_kind, subject_id, decided_at)';
+  EXECUTE 'CREATE INDEX IF NOT EXISTS pmo_stage_gate_decisions_goal_idx ON public.pmo_stage_gate_decisions (goal_id) WHERE goal_id IS NOT NULL';
+END IF; END $g$;
 
 -- The maturity ladder. criteria is an object of {key: description} per level.
 
 
 -- One maturity assessment of a project or a site.
-CREATE INDEX IF NOT EXISTS pmo_maturity_assessments_subject_idx
-  ON public.pmo_maturity_assessments (subject_kind, subject_id, assessed_at);
+DO $g$ BEGIN IF to_regclass('public.pmo_maturity_assessments') IS NOT NULL THEN
+  EXECUTE 'CREATE INDEX IF NOT EXISTS pmo_maturity_assessments_subject_idx ON public.pmo_maturity_assessments (subject_kind, subject_id, assessed_at)';
+END IF; END $g$;
 
 CREATE OR REPLACE FUNCTION pmo_stage_gates_touch() RETURNS trigger
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -79,6 +80,7 @@ DO $$
 DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['pmo_maturity_levels'] LOOP
+    CONTINUE WHEN to_regclass('public.' || t) IS NULL;
     EXECUTE format('DROP TRIGGER IF EXISTS %I ON %I', t || '_touch', t);
     EXECUTE format('CREATE TRIGGER %I BEFORE UPDATE ON %I FOR EACH ROW EXECUTE FUNCTION pmo_stage_gates_touch()',
       t || '_touch', t);
@@ -104,6 +106,7 @@ DECLARE t text;
 BEGIN
   FOREACH t IN ARRAY ARRAY['pmo_stage_gate_decisions',
     'pmo_maturity_assessments'] LOOP
+    CONTINUE WHEN to_regclass('public.' || t) IS NULL;
     EXECUTE format('ALTER TABLE %I ENABLE ROW LEVEL SECURITY', t);
     EXECUTE format('ALTER TABLE %I FORCE ROW LEVEL SECURITY', t);
     EXECUTE format('DROP POLICY IF EXISTS %I ON %I', t || '_definer', t);
@@ -117,7 +120,7 @@ END $$;
 -- kill or hold decision is recorded, not executed: the change to live execution state is manual.
 CREATE TABLE IF NOT EXISTS public.pmo_gate_decision_deliveries (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
-  decision_id uuid NOT NULL REFERENCES public.pmo_stage_gate_decisions (id) ON DELETE CASCADE,
+  decision_id uuid NOT NULL,
   recipient_id uuid NOT NULL REFERENCES public.users (id),
   kind text NOT NULL CHECK (kind IN ('pmo_gate_decision', 'pmo_gate_kill_escalation')),
   dedupe_key text NOT NULL,
@@ -132,7 +135,7 @@ CREATE INDEX IF NOT EXISTS pmo_gate_decision_deliveries_decision ON public.pmo_g
 -- A kill or hold decision waiting for its manual execution: one row per decision, completed by
 -- pmo_gate_execution_complete(), whose explicit confirmation applies the live state change.
 CREATE TABLE IF NOT EXISTS public.pmo_gate_execution_queue (
-  decision_id uuid PRIMARY KEY REFERENCES public.pmo_stage_gate_decisions (id) ON DELETE CASCADE,
+  decision_id uuid PRIMARY KEY,
   subject_kind text NOT NULL CHECK (subject_kind IN ('project', 'site')),
   subject_id uuid NOT NULL,
   requested_action text NOT NULL CHECK (requested_action IN ('kill', 'hold')),
@@ -144,6 +147,22 @@ CREATE TABLE IF NOT EXISTS public.pmo_gate_execution_queue (
   execution_note text CHECK (execution_note IS NULL OR char_length(execution_note) BETWEEN 3 AND 1000)
 );
 CREATE INDEX IF NOT EXISTS pmo_gate_execution_queue_state ON public.pmo_gate_execution_queue (state, requested_at);
+
+-- The decision foreign keys bind only where the gate decisions table exists
+-- (it is the stage-gates carrier's table; this layer is a consumer).
+DO $$
+BEGIN
+  IF to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL THEN
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_gate_decision_deliveries_decision_id_fk') THEN
+      ALTER TABLE public.pmo_gate_decision_deliveries ADD CONSTRAINT pmo_gate_decision_deliveries_decision_id_fk
+        FOREIGN KEY (decision_id) REFERENCES public.pmo_stage_gate_decisions (id) ON DELETE CASCADE;
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conname = 'pmo_gate_execution_queue_decision_id_fk') THEN
+      ALTER TABLE public.pmo_gate_execution_queue ADD CONSTRAINT pmo_gate_execution_queue_decision_id_fk
+        FOREIGN KEY (decision_id) REFERENCES public.pmo_stage_gate_decisions (id) ON DELETE CASCADE;
+    END IF;
+  END IF;
+END $$;
 
 DO $$
 DECLARE t text;
@@ -412,13 +431,18 @@ END $$;
 -- 'phase_gate_rules' — #3871's patch used 'approval_quorum_policies', which is not in the plan on main
 -- and cannot apply; #3871 must be rebased onto this anchor.
 DO $$
-DECLARE def text;
+DECLARE def text; add text := ''; t text;
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''pmo_stage_gate_definitions''' IN def) = 0 THEN
+  FOREACH t IN ARRAY ARRAY['pmo_stage_gate_definitions', 'pmo_stage_gate_decisions',
+                           'pmo_maturity_levels', 'pmo_maturity_assessments'] LOOP
+    IF to_regclass('public.' || t) IS NOT NULL AND position('''' || t || '''' IN def) = 0 THEN
+      add := add || ', ''' || t || '''';
+    END IF;
+  END LOOP;
+  IF add <> '' THEN
     IF position('''phase_gate_rules''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-    EXECUTE replace(def, '''phase_gate_rules''',
-      '''phase_gate_rules'', ''pmo_stage_gate_definitions'', ''pmo_stage_gate_decisions'', ''pmo_maturity_levels'', ''pmo_maturity_assessments''');
+    EXECUTE replace(def, '''phase_gate_rules''', '''phase_gate_rules''' || add);
   END IF;
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
   IF position('''pmo_gate_decision_deliveries''' IN def) = 0 THEN
