@@ -85,8 +85,8 @@ the current 4038 text at #2819 head (custom channels included):
 - No table, no row, no grant, no permission key, no role. The seeded rows keep provider
   `default`. The mirror `pmis/db/sql/9650_sms_channel_providers.sql` is byte-identical to the
   Prisma migration.
-- **9650 renumber**: this migration was 9620, which collided with #3885 (task due reminder, created
-  first, keeps 9620); it is now 9650, after 9626/9627 of #2819, and preserves the `custom` provider
+- **9650 renumber**: this migration was 9620, which collided with #3883 (Slack, created first,
+  keeps 9620) and #3885 (task due reminder, renumbered to 9629); it is now 9650, after 9626/9627 of #2819, and preserves the `custom` provider
   those added. No `9650` migration on main. It applies after 4038: on a database without
   4038 it fails at the `ALTER TABLE`, which is the correct order check, not a silent pass.
 - Merge order: **#2819 first, then #3881, then this PR**.

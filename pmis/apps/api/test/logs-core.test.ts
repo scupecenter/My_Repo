@@ -365,17 +365,17 @@ describe('retention', () => {
     const api = await loggedIn(app, admin);
     const cur = await api.call('get', '/settings/log-retention');
     expect(cur.status).toBe(200);
-    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_years: 10 });
+    expect(cur.body).toMatchObject({ system_log_days: 365, security_log_days: 730, audit_log_days: 365 });
     const etag = cur.headers.etag as string;
-    const low = await api.call('put', '/settings/log-retention', { reason: 'too short', system_log_days: 30, security_log_days: 100 }, { 'If-Match': etag });
+    const low = await api.call('put', '/settings/log-retention', { reason: 'too short', system_log_days: 30, security_log_days: 100, audit_log_days: 365 }, { 'If-Match': etag });
     expect(low.status).toBe(422);
     expect(low.body.errors.map((e: { path: string }) => e.path)).toEqual(expect.arrayContaining(['/system_log_days', '/security_log_days']));
-    expect((await api.call('put', '/settings/log-retention', { reason: 'x years', system_log_days: 365, security_log_days: 730, audit_log_years: 5 }, { 'If-Match': etag })).status).toBe(422);
-    const noStep = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730 }, { 'If-Match': etag });
+    expect((await api.call('put', '/settings/log-retention', { reason: 'below the audit floor', system_log_days: 365, security_log_days: 730, audit_log_days: 300 }, { 'If-Match': etag })).status).toBe(422);
+    const noStep = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': etag });
     expect(noStep.status).toBe(401);
     expect(noStep.body.code).toBe('step_up_required');
     expect((await api.stepUp(admin.password)).status).toBe(200);
-    const reduced = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730 }, { 'If-Match': etag });
+    const reduced = await api.call('put', '/settings/log-retention', { reason: 'save disk space', system_log_days: 200, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': etag });
     expect(reduced.status).toBe(200);
     expect(reduced.body.system_log_days).toBe(200);
     const audit = await lastAudit('log_retention_reduced');
@@ -384,7 +384,7 @@ describe('retention', () => {
     expect((await db.query(`SELECT 1 FROM security_alerts WHERE rule = 'retention_reduced' AND severity = 'critical' AND (detail ->> 'audit_id')::bigint = $1`, [audit.id])).rowCount).toBe(1);
     // raising needs no step-up
     const fresh = await loggedIn(app, admin);
-    const raised = await fresh.call('put', '/settings/log-retention', { reason: 'back to a year', system_log_days: 365, security_log_days: 730 }, { 'If-Match': String(reduced.headers.etag) });
+    const raised = await fresh.call('put', '/settings/log-retention', { reason: 'back to a year', system_log_days: 365, security_log_days: 730, audit_log_days: 365 }, { 'If-Match': String(reduced.headers.etag) });
     expect(raised.status).toBe(200);
     expect((await lastAudit('log_retention_set')).after.system_log_days).toBe(365);
 
@@ -392,7 +392,7 @@ describe('retention', () => {
     await app.get(JobRunsService).purge();
     const left = await db.query(`SELECT message FROM system_log WHERE source = 'test' ORDER BY message`);
     expect(left.rows.map((r) => r.message)).toEqual(['young row']);
-    // the security log loses nothing younger than its retention, and the audit log is never purged
+    // the security log loses nothing younger than its retention; the audit purge archives only the expired prefix (1844)
     expect((await api.call('get', '/security-log/integrity')).body.status).toBe('ok');
     const runs = await api.call('get', '/admin/job-runs?name=log_purge');
     expect(runs.body.items[0]).toMatchObject({ name: 'log_purge', outcome: 'ok' });

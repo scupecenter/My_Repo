@@ -14,6 +14,9 @@ const ALLOW = new Set([
   'bifeed.guide_excel_t',
   'bifeed.guide_excel',
   'mailbox.provider_graph',
+  // Connect Mobile (9732): provider labels for the external channels; the external systems keep their own names, these are not our product naming.
+  'cmset.f.connect.whatsappEnabled',
+  'cmset.f.connect.telegramEnabled',
   'sms.provider_twilio',
   'sms.provider_vonage',
 ]);

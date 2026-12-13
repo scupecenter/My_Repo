@@ -17,6 +17,16 @@ const navOk = (v: unknown): boolean => {
       if (!Array.isArray(x) || x.length > (k === 'pins' ? 20 : 200) || x.some((e) => typeof e !== 'string' || !NAV_KEY.test(e))) return false;
       continue;
     }
+    if (k === 'mode') { if (x !== 'pinned' && x !== 'autohide') return false; continue; }
+    if (k === 'moves') {
+      if (x === null || typeof x !== 'object' || Array.isArray(x) || Object.keys(x).length > 200) return false;
+      if (Object.entries(x as Record<string, unknown>).some(([mk, h]) => !NAV_KEY.test(mk) || typeof h !== 'string' || !/^[a-z0-9_.-]{1,60}$/.test(h))) return false;
+      continue;
+    }
+    if (k === 'heading_order') {
+      if (!Array.isArray(x) || x.length > 100 || x.some((e) => typeof e !== 'string' || !/^[a-z0-9_.-]{1,60}$/.test(e))) return false;
+      continue;
+    }
     return false;
   }
   return true;

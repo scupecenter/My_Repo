@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { Link } from 'react-router-dom';
 import { useTemplates, downloadTemplate } from '@/api/registers';
 import { downloadStructureDifferences, useDecideStructure, useRevertStructure, useStructureProposals, useUploadStructure, type StructureItem, type StructureProposal } from '@/api/structureProposals';
@@ -14,7 +15,7 @@ import { fmtDateTime } from '@/lib/time';
 const STATUS_CLS: Record<string, string> = { pending: 'text-warn', applied: 'text-ok', rejected: 'text-bad', reverted: 'text-mute', approved: 'text-ok' };
 
 /** What an item does to the data, in words: the rows holding a value, and a type change that cannot convert. */
-function effectOf(i: StructureItem, t: (k: string, o?: Record<string, unknown>) => string): string {
+function effectOf(i: StructureItem, t: TFunction<'translation', undefined>): string {
   const imp = (i.impact ?? {}) as { usage?: { records_with_value?: number }; conversion?: { failed?: number; convertible?: number } | null };
   const parts: string[] = [];
   if (i.create) return t('struct.effect_new');
