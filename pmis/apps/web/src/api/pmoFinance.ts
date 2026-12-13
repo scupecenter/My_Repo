@@ -25,7 +25,7 @@ export type PmoLedgerEntryInput = S["PmoLedgerEntryInput"];
 export type PmoLedgerMatchInput = S["PmoLedgerMatchInput"];
 export type PmoLedgerUnmatchInput = S["PmoLedgerUnmatchInput"];
 export type PmoLedgerUnmatchResult = S["PmoLedgerUnmatchResult"];
-export type PmoReconciliation = S["PmoReconciliation"];
+export type PmoReconciliation = S["PmoFinanceReconciliation"];
 
 export const PMO_FINANCE_CURRENCIES = ["LYD", "USD", "EUR", "GBP"] as const;
 export const usePmoFinanceSettings = () =>
