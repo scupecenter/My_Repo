@@ -16,6 +16,7 @@ import {
   usePmoReconciliation,
   pmoReconciliationSummary,
   usePmoPortfoliosRollup,
+  PMO_TYPES,
   usePmoTypeSetting,
   type PmoDashboardModel,
   type PmoException,
@@ -269,7 +270,7 @@ export function Pmo() {
     );
   };
 
-  const type = typeQ.data?.type as PmoType | undefined;
+  const type = typeQ.data && (PMO_TYPES as readonly string[]).includes(typeQ.data.type) ? (typeQ.data.type as PmoType) : undefined;
   return (
     <div className="mx-auto max-w-7xl p-3" data-testid="page-pmo" data-density={prefs.density}>
       <PageHeader

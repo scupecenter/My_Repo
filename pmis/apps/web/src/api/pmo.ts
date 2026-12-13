@@ -16,7 +16,7 @@ export type { ProjectStatusSnapshot } from './dashboard';
  * every feature and every setting. Until #3865 lands the read answers 404 and the chip stays hidden.
  */
 
-const PMO_TYPES = ['supportive', 'controlling', 'directive', 'strategic'] as const;
+export const PMO_TYPES = ['supportive', 'controlling', 'directive', 'strategic'] as const;
 export type PmoType = (typeof PMO_TYPES)[number];
 
 /** The governance behavior of one PMO type (PMO-13 #3865: pmo_governance). No type ever gates a feature or a setting. */
@@ -117,7 +117,7 @@ interface PortfolioUnassigned {
 }
 
 /** 0.15.9343 (P-03): the same figures rolled one layer up, per portfolio of the caller's dashboard regions. */
-export interface PortfoliosRollup {
+interface PortfoliosRollup {
   ref_date: string;
   weight_set_id?: string | null;
   portfolios: PortfolioEntry[];
@@ -275,10 +275,10 @@ export function pmoTrend(items: ProjectStatusSnapshot[] | undefined): PmoTrendPo
  * If-Match version, version/updated_at/updated_by audit fields). Off by default;
  * the defaults below mirror the seeded document and apply until it is read.
  */
-export type PmoExceptionOrdering = 'severity' | 'next_date' | 'lag';
-export type PmoExceptionKind = 'behind_plan' | 'late_site' | 'region_behind' | 'unassigned_sites';
+type PmoExceptionOrdering = 'severity' | 'next_date' | 'lag';
+type PmoExceptionKind = 'behind_plan' | 'late_site' | 'region_behind' | 'unassigned_sites';
 
-export interface PmoExceptionSettings {
+interface PmoExceptionSettings {
   enabled: boolean;
   spi_threshold: number;
   lag_pp_threshold: number;
@@ -343,20 +343,20 @@ export const usePmoExceptionSettings = (enabled: boolean) =>
   });
 
 /** Expanded reconciliation (P0-9): finance/risk/benefits sections from GET /pmo/reconciliation (#3913). */
-export interface PmoReconciliationCheck {
+interface PmoReconciliationCheck {
   metric: string;
   pmo_value: number;
   site_value: number;
   deviation: number;
   within_bound: boolean;
 }
-export interface PmoReconciliationSection {
+interface PmoReconciliationSection {
   section: 'finance' | 'risk' | 'benefits';
   /** 'live', or 'unavailable_until_<carrier>' while that carrier is not merged — never invented. */
   basis: string;
   checks: PmoReconciliationCheck[];
 }
-export interface PmoReconciliation {
+interface PmoReconciliation {
   scope_key: string;
   ref_date: string;
   bound: number;
@@ -411,10 +411,10 @@ const dayMs = 86_400_000;
 const parseDay = (iso: string): number => Date.parse(`${iso.slice(0, 10)}T00:00:00Z`);
 export const addDays = (iso: string, days: number): string =>
   new Date(parseDay(iso) + days * dayMs).toISOString().slice(0, 10);
-export const diffDays = (fromIso: string, toIso: string): number =>
+const diffDays = (fromIso: string, toIso: string): number =>
   Math.round((parseDay(toIso) - parseDay(fromIso)) / dayMs);
 
-export interface PmoExceptionMetrics {
+interface PmoExceptionMetrics {
   total: number;
   overdue: number;
   /** Overdue exceptions as a percent of all exceptions (0 when there are none). */
@@ -424,7 +424,7 @@ export interface PmoExceptionMetrics {
   mean_age_days: number;
 }
 
-export interface PmoReconcile {
+interface PmoReconcile {
   detail_projects: number;
   detail_sites: number;
   /** Totals-vs-details differences; every value must be 0 (same source, same pass). */
@@ -577,7 +577,7 @@ export function pmoDashboardModel(
   };
 }
 
-export interface PmoHierarchyCheck {
+interface PmoHierarchyCheck {
   code: 'region_sites' | 'rag_total' | 'duplicate_projects' | 'portfolio_sites' | 'portfolio_projects' | 'unassigned_sites';
   expected: number;
   actual: number;
