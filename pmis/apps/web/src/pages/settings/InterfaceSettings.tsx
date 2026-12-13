@@ -192,6 +192,21 @@ export function InterfaceSettings() {
         </label>
         <FieldErr errs={errs} path="/sections/triage" />
       </section>
+      <section className="card space-y-3 p-4" data-testid="ui-notify-bundle">
+        <div>
+          <h2 className="font-bold">{t('ui.nb_title')}</h2>
+          <p className="text-sm text-mute">{t('ui.nb_note')}</p>
+        </div>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-nb-enabled" checked={v.notify_bundle?.enabled === true} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, enabled: e.target.checked })} />{t('ui.nb_enabled')}</label>
+        <label className="block text-sm font-semibold">{t('ui.nb_min_count')}
+          <input type="number" min={2} max={20} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-nb-min-count" value={v.notify_bundle?.min_count ?? 3} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, min_count: Math.min(20, Math.max(2, Math.trunc(Number(e.target.value) || 3))) })} />
+        </label>
+        <label className="block text-sm font-semibold">{t('ui.nb_window')}
+          <input type="number" min={1} max={168} className="input mt-1 w-28 font-normal" disabled={!can} data-testid="ui-nb-window" value={v.notify_bundle?.window_hours ?? 24} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, window_hours: Math.min(168, Math.max(1, Math.trunc(Number(e.target.value) || 24))) })} />
+        </label>
+        <label className="flex items-center gap-2 text-sm font-semibold"><input type="checkbox" disabled={!can} data-testid="ui-nb-mark-all" checked={v.notify_bundle?.mark_all_on_open !== false} onChange={(e) => set('notify_bundle', { ...v.notify_bundle, mark_all_on_open: e.target.checked })} />{t('ui.nb_mark_all')}</label>
+        <FieldErr errs={errs} path="/sections/notify_bundle" />
+      </section>
       <section className="card space-y-3 p-4" data-testid="ui-cpm">
         <div>
           <h2 className="font-bold">{t('ui.cpm_title')}</h2>

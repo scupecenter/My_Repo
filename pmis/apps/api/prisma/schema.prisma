@@ -598,6 +598,7 @@ model GroupMember {
   group_id String   @db.Uuid
   user_id  String   @db.Uuid
   added_at DateTime @default(now()) @db.Timestamptz(6)
+  ends_on  DateTime? @db.Date
   group    Group    @relation(fields: [group_id], references: [id], onDelete: Cascade)
   user     User     @relation(fields: [user_id], references: [id])
 
@@ -732,7 +733,6 @@ model Site {
   ChangeRequest        ChangeRequest[]
   WarehouseSerial      WarehouseSerial[]
   WarehouseSiteQty     WarehouseSiteQty[]
-  Issue                Issue[]
   custom               Json                   @default("{}") @db.JsonB // admin-defined fields, validated by trigger
 
   @@unique([id, region_id]) // target of composite FKs (site_id, region_id)
@@ -1588,12 +1588,14 @@ model RoleAlias {
   @@map("role_aliases")
 }
 
+// U-26 (4030): kind master_header names a Master column by letter (target_key, no target_id).
 // DI-1 (0930): a written name (normalised by alias_norm) and the site, contractor or user it means. Never a grant. Written only by imp_entity_alias_save.
 model EntityAlias {
   kind       String
   alias      String
   label      String
-  target_id  String   @db.Uuid
+  target_id  String?  @db.Uuid
+  target_key String?
   source     String   @default("manual")
   is_active  Boolean  @default(true)
   note       String?
@@ -2350,56 +2352,6 @@ model WarehouseSiteQty {
   @@unique([site_id, item_id])
   @@index([region_id])
   @@map("warehouse_site_qty")
-}
-
-model Issue {
-  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  site_id     String         @db.Uuid
-  region_id   Int
-  site        Site           @relation(fields: [site_id, region_id], references: [id, region_id], onUpdate: Cascade)
-  title       String
-  detail      String?
-  owner_id    String?        @db.Uuid
-  owner_text  String?
-  party_id    String?        @db.Uuid
-  raised_date DateTime       @db.Date
-  due_date    DateTime?      @db.Date
-  status      RegisterStatus @default(open)
-  closed_date DateTime?      @db.Date
-  delay_days  Int?
-  custom      Json           @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([site_id, status])
-  @@index([region_id, status])
-  @@index([custom], type: Gin)
-  @@map("issues")
-}
-
-model Risk {
-  id             String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
-  risk_code      String         @unique
-  statement      String
-  category       String?
-  scope          String?
-  affected_sites Int?
-  probability    Int
-  impact         Int
-  response       String?
-  mitigation     String?
-  risk_owner     String?
-  action_owner   String?
-  target_date    DateTime?      @db.Date
-  status         RegisterStatus @default(open)
-  trend          String?
-  last_review    DateTime?      @db.Date
-  next_review    DateTime?      @db.Date
-  region_id      Int?
-  is_global      Boolean        @default(false) // explicit global row; NULL region alone never means global
-  custom         Json           @default("{}") @db.JsonB // admin-defined fields, validated by trigger
-
-  @@index([status])
-  @@index([custom], type: Gin)
-  @@map("risks")
 }
 
 // ============================================================================
