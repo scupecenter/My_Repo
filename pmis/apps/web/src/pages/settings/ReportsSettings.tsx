@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { errText } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
@@ -23,9 +23,8 @@ export function ReportsSettingsScreen() {
   const [f, setF] = useState<ReportsConfig | null>(null);
   const [reason, setReason] = useState('');
   const ar = i18n.language.startsWith('ar');
-  useEffect(() => { if (q.data && !f) setF(q.data.config); }, [q.data, f]);
-  if (!q.data || !f) return <section className="card p-4" data-testid="page-reports-settings"><QueryFallback queries={[q]} testid="reports-settings-loading" /></section>;
-  const cfg = f;
+  if (!q.data || !(f ?? q.data.config)) return <section className="card p-4" data-testid="page-reports-settings"><QueryFallback queries={[q]} testid="reports-settings-loading" /></section>;
+  const cfg = f ?? q.data.config;
   const set = (patch: Partial<ReportsConfig>) => setF({ ...cfg, ...patch });
   const setScope = (patch: Partial<ReportsConfig['scope']>) => setF({ ...cfg, scope: { ...cfg.scope, ...patch } });
   const toggleHidden = (key: string) => set({ hidden: cfg.hidden.includes(key) ? cfg.hidden.filter((k) => k !== key) : [...cfg.hidden, key] });

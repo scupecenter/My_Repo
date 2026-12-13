@@ -9812,7 +9812,7 @@ paths:
           description: The library.
           content:
             application/json:
-              schema: {$ref: '#/components/schemas/ReportLibrary'}
+              schema: {$ref: '#/components/schemas/ReportLibraryIndex'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /exports/library/favourite:
@@ -32700,7 +32700,7 @@ components:
         label: { type: string }
         created_at: { type: string, format: date-time }
         viewed_at: { type: string, format: date-time }
-    ReportLibrary:
+    ReportLibraryIndex:
       type: object
       required: [sources, favourites, recent]
       properties:

@@ -18,7 +18,7 @@ export interface ReportSource {
   metric_keys: string[];
 }
 
-export interface ReportLibraryEntry { report_key: string; label: string; created_at?: string; viewed_at?: string }
+interface ReportLibraryEntry { report_key: string; label: string; created_at?: string; viewed_at?: string }
 
 export interface ReportLibrary {
   sources: ReportSource[];

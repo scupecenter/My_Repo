@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router-dom';
-import { useExportsLibrary, useSetReportFavourite, type ReportSource } from '@/api/reportSources';
+import { useExportsLibrary, useSetReportFavourite, useTouchReportRecent, type ReportSource } from '@/api/reportSources';
 import { PageHeader } from '@/components/PageHeader';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -17,6 +17,7 @@ export function ReportLibraryPage() {
   const [q, setQ] = useState('');
   const lib = useExportsLibrary(q.trim());
   const fav = useSetReportFavourite();
+  const touch = useTouchReportRecent();
   const ar = i18n.language.startsWith('ar');
   if (!lib.data) return <div data-testid="page-report-library"><PageHeader title={t('reportLibrary.title')} subtitle={t('reportLibrary.subtitle')} /><QueryFallback queries={[lib]} testid="report-library-loading" /></div>;
   const nameOf = (s: { name_en: string; name_ar: string | null }) => (ar && s.name_ar ? s.name_ar : s.name_en);
@@ -41,7 +42,7 @@ export function ReportLibraryPage() {
               {lib.data.sources.map((s) => (
                 <li key={s.key} className="flex flex-wrap items-center gap-2 rounded border border-line p-2 text-sm" data-testid={`report-library-source-${s.key}`}>
                   <div className="min-w-0 flex-1">
-                    <Link to={openSource(s)} className="font-semibold text-link hover:underline">{nameOf(s)}</Link>
+                    <Link to={openSource(s)} onClick={() => touch.mutate({ report_key: s.key, label: nameOf(s) })} className="font-semibold text-link hover:underline">{nameOf(s)}</Link>
                     <span className="ms-2 text-mute">{s.kind === 'pmo' ? t('reportLibrary.pmo') : t('reportLibrary.register')}</span>
                     {s.certified && <span className="ms-2 rounded bg-okBg px-1 text-okInk" data-testid={`report-library-certified-${s.key}`}>{t('reportLibrary.certified')}</span>}
                     {s.hidden && <span className="ms-2 text-mute">({t('reportLibrary.hidden')})</span>}

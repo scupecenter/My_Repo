@@ -22,7 +22,7 @@ export interface ReportsConfig {
   certified_sources: string[];
 }
 
-export interface ReportsSettingsDto {
+interface ReportsSettingsDto {
   config: ReportsConfig;
   version: number;
   updated_at: string | null;
