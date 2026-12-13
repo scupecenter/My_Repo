@@ -17,18 +17,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_te
   SELECT '{"version": 0, "enabled": false, "clock_in_enabled": true, "clock_out_enabled": true, "radius_m": 50, "site_radius": {}, "beyond_radius": "refuse", "off_site_clock_enabled": false, "off_site_approval": false, "off_site_reason_required": true, "accuracy_floor_m": 100, "offline_queue_enabled": true, "offline_max_age_hours": 72, "captured_at_future_tolerance_min": 5, "notifications_enabled": true, "notify_approver_on_off_site": true, "notify_employee_on_decision": true, "audit_enabled": true, "shifts": [{"code": "day", "start": "08:00", "end": "16:00", "grace_min": 15}], "shift_assign": {}, "holiday_clock_in": "allow", "approval_sla_hours": 48, "approval_notify": true}'::jsonb
          || coalesce((SELECT value FROM public.settings WHERE key = 'attendance.config'), '{}'::jsonb) $$;
 
--- The shift of a punch: the shift assigned to the person (setting shift_assign), else the shift whose start is nearest to the clock-in time.
-CREATE OR REPLACE FUNCTION attendance_pick_shift(p_user uuid, p_lt time) RETURNS text
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
-DECLARE cfg jsonb := public.attendance_cfg(); a text := cfg -> 'shift_assign' ->> p_user::text; sh jsonb; best text; bestd integer := 100000; d integer;
-BEGIN
-  IF a IS NOT NULL AND EXISTS (SELECT 1 FROM jsonb_array_elements(cfg -> 'shifts') s WHERE s ->> 'code' = a) THEN RETURN a; END IF;
-  FOR sh IN SELECT x FROM jsonb_array_elements(cfg -> 'shifts') x LOOP
-    d := abs(extract(hour FROM (sh ->> 'start')::time)::integer * 60 + extract(minute FROM (sh ->> 'start')::time)::integer - (extract(hour FROM p_lt)::integer * 60 + extract(minute FROM p_lt)::integer));
-    IF d < bestd THEN bestd := d; best := sh ->> 'code'; END IF;
-  END LOOP;
-  RETURN best;
-END $$;
 
 CREATE OR REPLACE FUNCTION attendance_config_set(p_cfg jsonb, p_version integer, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
