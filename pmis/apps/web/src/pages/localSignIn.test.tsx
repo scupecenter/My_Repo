@@ -359,7 +359,7 @@ describe('hybrid mode list', () => {
       // contract 0.12.6 (P8): email code, phone change and its decision
       'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change', 'DELETE /me/phone-change', 'GET /me/attendance',
       'GET /me/attendance/sites', 'POST /me/attendance/clock-in', 'POST /me/attendance/clock-out',
-      'GET /admin/attendance/config', 'PUT /admin/attendance/config', 'GET /admin/attendance/daily',
+      'GET /admin/attendance/config', 'PUT /admin/attendance/config', 'GET /admin/attendance/daily', 'GET /admin/attendance/holidays',
       'GET /admin/attendance/exceptions', 'GET /admin/attendance/approvals', 'GET /admin/attendance/payroll', 'GET /admin/attendance/payroll.csv',
       'POST /admin/attendance/entries/:id/decide', 'POST /admin/attendance/entries/:id/adjust', 'GET /phone-change-requests',
       'POST /phone-change-requests/:id/decide',
@@ -421,7 +421,7 @@ describe('hybrid mode list', () => {
       // contract 0.15.292: the media gallery
       'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files', 'DELETE /photo-slots/daily-plan/:id/files/:fid', 'GET /photo-slots/status-update', 'POST /photo-slots/status-update/files',
       'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /media/settings',
-      'GET /admin/attendance/holidays',       'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
+            'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
       'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',
       'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',
       'GET /media/annotations', 'GET /media/annotations/:id', 'POST /media/annotations', 'POST /media/annotations/:id/decide', 'POST /media/annotations/:id/resolve', 'POST /media/annotations/:id/link-task',
