@@ -2,8 +2,6 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, ApiError } from "./client";
 
 /** SMS channel settings (N-063): the `sms` row of the channels doors of open PR #2819. Every channel is off by default and has no key; the key is write-only (has_key only). */
-type SmsProvider = "default" | "twilio" | "vonage";
-
 export interface SmsChannelRow {
   channel: "sms";
   enabled: boolean;
