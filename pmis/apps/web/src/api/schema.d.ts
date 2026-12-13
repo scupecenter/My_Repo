@@ -918,12 +918,12 @@ export interface paths {
         };
         /**
          * Repeated-alert grouping switches (System Admin)
-         * @description 0.15.9659. The complete settings of the alert grouping on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping. The ETag is the version.
+         * @description 0.15.9688. The complete settings of the alert grouping on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping. The ETag is the version.
          */
         get: operations["getNotificationAlertDedupe"];
         /**
          * Change the switches (audited, reason required)
-         * @description 0.15.9659. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
+         * @description 0.15.9688. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
          */
         put: operations["setNotificationAlertDedupe"];
         post?: never;

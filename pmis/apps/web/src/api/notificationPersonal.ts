@@ -84,7 +84,7 @@ export const useSetNotificationChannelFailure = () => {
   });
 };
 
-/** Contract 0.15.9659: grouping of repeated same-state alerts (System Admin, audited, off by default; urgent/escalation always bypass). */
+/** Contract 0.15.9688: grouping of repeated same-state alerts (System Admin, audited, off by default; urgent/escalation always bypass). */
 export interface NotificationAlertDedupe { version: number; enabled: boolean; window_minutes: number; grouping_keys: string[]; urgent_bypass: boolean; metrics?: { hours: number; delivered: number; grouped: number; noise_removed_pct: number; escalation_delivered: number; escalation_grouped: number; lost_escalation: number } }
 export const useNotificationAlertDedupe = () => useQuery({ queryKey: ['notificationAlertDedupe'], queryFn: () => api.get<NotificationAlertDedupe>('/admin/notification-alert-dedupe') });
 export const useSetNotificationAlertDedupe = () => {

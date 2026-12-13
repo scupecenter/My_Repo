@@ -277,7 +277,7 @@ export class NotificationCenterService {
     return escalationPlan(step, opts);
   }
 
-  /** The stored alert grouping settings (9659, setting notifications.alert_dedupe; the admin door
+  /** The stored alert grouping settings (9688, setting notifications.alert_dedupe; the admin door
    *  writes it, audited). Absent row: off by default, urgent/escalation bypass always on. */
   async alertDedupeSettings(): Promise<AlertDedupeSettings> {
     const rows = await this.db.tx.$queryRaw<{ cfg: unknown }[]>(
@@ -292,7 +292,7 @@ export class NotificationCenterService {
     };
   }
 
-  /** The one grouping decision over a sample of alerts (9659): repeats of the same state inside the
+  /** The one grouping decision over a sample of alerts (9688): repeats of the same state inside the
    *  window are grouped, urgent alerts and required escalation always pass. Enforcement on live
    *  inserts is the zz_notifications_alert_dedupe trigger on the same central table. */
   async dedupePlan(alerts: DedupeAlert[]) {
