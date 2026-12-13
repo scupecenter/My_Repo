@@ -11,6 +11,11 @@
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'pmo/overview': { en: 'The PMO settings landing: portfolios, projects, metrics and rollup on the PMO dashboard.', ar: 'صفحة إعدادات مكتب إدارة المشاريع: المحافظ والمشاريع والمقاييس والتجميع في لوحة المكتب.', to: '/pmo' },
+  'pmo/export': { en: 'The default format and contents of the PMO export file from the PMO dashboard.', ar: 'الصيغة الافتراضية ومحتويات ملف تصدير مكتب إدارة المشاريع من لوحة المكتب.', to: '/pmo' },
+  'pmo/allocation': { en: 'Allocation limits and overload rules for PMO portfolio planning.', ar: 'حدود التخصيص وقواعد الحمل الزائد لتخطيط محافظ مكتب إدارة المشاريع.', to: '/pmo' },
+  'pmo/reports': { en: 'What PMO reports include, including unverified figures, on the PMO dashboard and exports.', ar: 'ما تشمله تقارير مكتب إدارة المشاريع، بما فيه الأرقام غير الموثقة، في اللوحة والتصدير.', to: '/pmo' },
+  'pmo/advanced': { en: 'Rounding bound, reconciliation, strategy fit weight, contractor freshness and metrics scope for PMO.', ar: 'حد التقريب والمطابقة ووزن الملاءمة الاستراتيجية وحداثة المقاولين ونطاق المقاييس لمكتب إدارة المشاريع.', to: '/pmo' },
   'mail/mailbox': { en: 'The personal company mailbox on the Mail screen: its address, provider and sync state.', ar: 'البريد الشخصي للموظف في شاشة البريد: العنوان والمزود وحالة المزامنة.', to: '/mail' },
   'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
   'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },
@@ -85,6 +90,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'alerts/inbound': { en: 'Lets another system send records to a register through a signed address. Off until turned on, and in dry run first. System administrators only.', ar: 'يتيح لنظام آخر إرسال سجلات إلى سجل عبر عنوان موقّع. متوقف حتى يتم تفعيله، وبتجربة أولا. لمديري النظام فقط.' },
   'alerts/access-requests': { en: 'The wording shown to a person who asks for access to a page, and the texts of the decision notice. System administrators only.', ar: 'الصياغة التي تظهر لمن يطلب الوصول إلى صفحة، ونصوص إشعار القرار. لمديري النظام فقط.' },
   'alerts/rules': { en: 'Alert rules that watch the data and notify people when a condition holds.', ar: 'قواعد تنبيه تراقب البيانات وتُبلغ الناس عند تحقق شرط.' },
+  'alerts/automation-flows': { en: 'Rules of the form "when a record reaches a state or a date, then notify", built from a closed list of triggers and one action, with a log of each run. System administrators only.', ar: 'قواعد بصيغة «عندما يصل سجل إلى حالة أو تاريخ، أبلغ» تُبنى من قائمة مغلقة من المحفزات وإجراء واحد، مع سجل لكل تشغيل. مديرو النظام فقط.' },
   'alerts/automation': { en: 'Ready-made "when ... then" automations over the alert rules, with a log of each run. The only action is a notification. System administrators only.', ar: 'أتمتة جاهزة بصيغة «عندما ... إذن» فوق قواعد التنبيه مع سجل لكل تشغيل. الإجراء الوحيد إشعار. مديرو النظام فقط.' },
   'alerts/triggers': { en: 'Per declared link, a daily proposal of a new version of the linked record when a date or list field differs. It never writes a record. System administrators only.', ar: 'لكل رابط معلن، اقتراح يومي لإصدار جديد من السجل المرتبط عندما يختلف حقل تاريخ أو قائمة. لا يكتب أي سجل بنفسه. مديرو النظام فقط.' },
   'alerts/push': { en: 'Web push: the keys and whether browsers can subscribe.', ar: 'الدفع عبر المتصفح: المفاتيح وإمكانية اشتراك المتصفحات.' },
