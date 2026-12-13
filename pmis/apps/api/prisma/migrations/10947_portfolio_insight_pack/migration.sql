@@ -346,6 +346,12 @@ END $$;
 
 -- Settings registry (9639): declare portfolio.insight once with its seed default so the
 -- completeness check stays empty and an admin sees it in one place. Off by default.
+-- Guarded: on a fresh install this migration runs before the registry (9639) in lexical
+-- order, so 9657 declares the key there; on an existing install the insert below runs.
+DO $$
+BEGIN
+  IF to_regclass('public.settings_registry') IS NOT NULL THEN
+    EXECUTE $reg$
 SELECT set_config('app.region_ids', '*', true);
 
 INSERT INTO public.settings_registry
@@ -353,3 +359,6 @@ INSERT INTO public.settings_registry
   ('portfolio.insight', 'portfolio', 'object', '{"enabled": false, "benchmark_min_sample": 3, "capability_target_maturity": 3, "coverage_default_radius_km": 5, "engagement_overdue_days": 7, "contractor360_min_sample": 3, "notify_admins": true}'::jsonb, 'admin_set_portfolio_insight_settings', '/settings/dashboard', 'Portfolio insight pack (migration 10947): stakeholder engagement, benchmarking, capability map, contractor 360, coverage layer, lessons. Off by default.',
    'portfolio insight pack (10947): key declared with its seed default', now(), ARRAY['global'], '{"required_keys":["enabled"]}'::jsonb, '{"control":"json","section":"screens/dashboard","label_en":"Portfolio insight","label_ar":"رؤى المحفظة","order":160}'::jsonb, '{"reason_required":true,"step_up":false,"confirm":true}'::jsonb, '[{"surface":"web","route":"/admin/settings/screens/dashboard","en":"Dashboard settings screen","ar":"شاشة إعدادات لوحة المعلومات"}]'::jsonb)
 ON CONFLICT (key) DO NOTHING;
+    $reg$;
+  END IF;
+END $$;
