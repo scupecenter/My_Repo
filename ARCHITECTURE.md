@@ -105,7 +105,7 @@ flowchart TB
 - **Dates and SLA.** Calendars, gates and suspension windows are calculated in the database. ADR [0015](pmis/docs/adr/0015-gate-date-conditions.md).
 - **Notifications.** A notification policy decides who is told what; each user has personal settings. See [`pmis/docs/ops/notification-policy.md`](pmis/docs/ops/notification-policy.md).
 - **Templates and import.** Governed Excel templates, batch import with reconciliation, export. ADR [0005](pmis/docs/adr/0005-template-versioning-and-import.md).
-- **Settings.** Every behaviour that a customer may tune has a Settings page; the settings are versioned. ADR [0007](pmis/docs/adr/0007-configuration-versioning.md).
+- **Settings.** Every behaviour that an administrator may tune has a Settings page; the settings are versioned. ADR [0007](pmis/docs/adr/0007-configuration-versioning.md).
 - **Reports and exports.** Dashboards and exports honour the `disable_export` lock and the user's rights. The Report Center decisions are in ADR [0016](pmis/docs/adr/0016-report-center.md).
 - **Languages.** Every text has an English and an Arabic key (`pmis/apps/web/src/i18n`). Arabic is written in standard formal Arabic.
 
