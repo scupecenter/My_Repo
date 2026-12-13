@@ -215,5 +215,6 @@ DO $$ BEGIN
   -- 9643: the portfolio-site view is a view, so the blanket grant on all tables would reach it on every deploy; it is read only through the pmo_* definer functions.
   EXECUTE 'REVOKE ALL ON public.pmo_portfolio_sites FROM sham_app, pmis_app';
   EXECUTE 'REVOKE ALL ON public.pmo_project_membership FROM sham_app, pmis_app';
+  -- 9343/9643: project_portfolios / project_portfolio_projects are adapter views over pmo_portfolios; written only through the definer doors.
+  EXECUTE 'REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.project_portfolios, public.project_portfolio_projects FROM sham_app, pmis_app';
 END $$;
-REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON project_portfolios, project_portfolio_projects FROM sham_app, pmis_app;  -- 9343: portfolios are written only by the migration role
