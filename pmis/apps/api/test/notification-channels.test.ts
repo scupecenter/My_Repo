@@ -454,7 +454,7 @@ describe("personal digest schedule and escalation steps (migration 9652)", () =>
     expect(await due("daily", "2026-12-16T08:00:00Z")).toBe(true);
     const clear = await api.call("put", "/me/notification-prefs", { digest_hour: null, digest_weekday: null, channel_optout: [] }, { "If-Match": `"${(await mine()).version}"` });
     expect([clear.body.digest_hour ?? null, clear.body.digest_weekday ?? null]).toEqual([null, null]);
-  });
+  }, 150_000);   // the 240 x 500 ms allow_personal retry above needs more than the 30 s default test timeout
 
   it("escalation steps default to in-app only with quiet hours not respected, and store the full per-step settings", async () => {
     const g = (await admin.call("get", "/admin/notification-escalation")).body;
