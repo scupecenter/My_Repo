@@ -140,10 +140,10 @@ test('portfolio insight stays unmounted while off and renders its six areas once
   await api.put('/settings/dashboard/portfolio-insight', { version: s.version, body: { ...s.settings, enabled: true, reason: 'test' } });
   open();
   expect(await screen.findByTestId('pmo-insight')).toHaveTextContent('Portfolio insight');
-  expect(screen.getByTestId('pmo-insight-stakeholder')).toHaveTextContent('Stakeholder engagement');
-  expect(screen.getByTestId('pmo-insight-benchmarking')).toHaveTextContent('Internal benchmarking');
-  expect(screen.getByTestId('pmo-insight-capability')).toHaveTextContent('Telecom capability map');
-  expect(screen.getByTestId('pmo-insight-contractor360')).toHaveTextContent('Contractor 360');
-  expect(screen.getByTestId('pmo-insight-coverage')).toHaveTextContent('Coverage layer');
-  expect(screen.getByTestId('pmo-insight-lessons')).toHaveTextContent('Lessons for new projects');
+  expect(await screen.findByTestId('pmo-insight-stakeholder')).toHaveTextContent('Stakeholder engagement');
+  expect(await screen.findByTestId('pmo-insight-benchmarking')).toHaveTextContent('Internal benchmarking');
+  expect(await screen.findByTestId('pmo-insight-capability')).toHaveTextContent('Telecom capability map');
+  expect(await screen.findByTestId('pmo-insight-contractor360')).toHaveTextContent('Contractor 360');
+  expect(await screen.findByTestId('pmo-insight-coverage')).toHaveTextContent('Coverage layer');
+  expect(await screen.findByTestId('pmo-insight-lessons')).toHaveTextContent('Lessons for new projects');
 });
