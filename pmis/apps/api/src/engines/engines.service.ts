@@ -23,6 +23,21 @@ import {
   searchIndexRemoveSchema,
   searchIndexUpsertSchema,
 } from './engines.schema';
+import {
+  expandSearchTerm,
+  mergeUnifiedSearchHits,
+  unifiedSearchCoverage,
+  type CorpusRegistration,
+  type SearchCoverage,
+  type UnifiedSearchCompletionSettings,
+  type UnifiedSearchHit,
+} from './unified-search-completion';
+import {
+  matrixCoverage,
+  requiredMatrixCases,
+  type MatrixCoverage,
+  type PlatformIntegrationTestMatrixSettings,
+} from './platform-integration-test-matrix';
 
 /**
  * Engine package H (migrations 9930-9934, contracts 0.15.9930-0.15.9934): the one API door
@@ -235,5 +250,41 @@ export class EnginesService {
     return this.call(
       Prisma.sql`SELECT attachment_set_status(${parsedId}::uuid, ${b.status}, ${b.scan_status ?? null}, ${b.reason}) AS j`,
     );
+  }
+
+  /** Unified search completion (off by default): required-corpus coverage by name; the corpus
+   *  registry and index doors stay with the search engine above. */
+  searchCoverage(
+    settings: Partial<UnifiedSearchCompletionSettings> | null | undefined,
+    registered: CorpusRegistration[],
+  ): SearchCoverage {
+    return unifiedSearchCoverage(settings, registered);
+  }
+
+  /** Admin synonym expansion for one query term (identity while the setting is off). */
+  expandSearchTerm(settings: Partial<UnifiedSearchCompletionSettings> | null | undefined, term: string): string[] {
+    return expandSearchTerm(settings, term);
+  }
+
+  /** One cross-corpus merge: weights, de-duplication and region scope (input order while off). */
+  mergeSearchHits(
+    settings: Partial<UnifiedSearchCompletionSettings> | null | undefined,
+    hits: UnifiedSearchHit[],
+    callerRegions: number[] | null,
+  ): UnifiedSearchHit[] {
+    return mergeUnifiedSearchHits(settings, hits, callerRegions);
+  }
+
+  /** Platform integration test matrix: required case ids (none while the setting is off). */
+  integrationTestMatrixCases(settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined): string[] {
+    return requiredMatrixCases(settings);
+  }
+
+  /** Platform integration test matrix coverage over executed case ids; runs nothing itself. */
+  integrationTestMatrixCoverage(
+    settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
+    executedCaseIds: string[],
+  ): MatrixCoverage {
+    return matrixCoverage(settings, executedCaseIds);
   }
 }
