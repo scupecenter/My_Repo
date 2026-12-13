@@ -75,8 +75,9 @@ describe('Settings layout (grouped sidebar, start page, cards, goals)', () => {
     expect(brandSwatch('primer' as unknown as Brand)).toBeDefined();
     expect(brandSwatch('__missing__' as unknown as Brand)).toBe(PRIMER_PREVIEW_SWATCH);
     for (const b of BRANDS) expect(brandSwatch(b).accent).toBeTruthy();
-    render(<BrandPreview brand={'primer' as unknown as Brand} />);
+    const preview = render(<BrandPreview brand={'primer' as unknown as Brand} />);
     expect(screen.getByTestId('identity-preview-primer')).toBeInTheDocument();
+    preview.unmount();
     await signIn('pm');
     open('/identity');
     for (const b of BRANDS) {

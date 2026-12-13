@@ -77,8 +77,8 @@ describe('portfolio insight HTTP surface (10947)', () => {
     expect(off.calls).toEqual([]);
   });
   it('refuses a region-scoped dashboard.view: insight aggregations span every region', async () => {
-    await expect(svc({ regions: [1] }).s.contractor360(auth)).rejects.toThrow('all regions');
-    await expect(svc({ regions: [1, 5] }).s.coverageLayer(auth)).rejects.toThrow('all regions');
+    await expect(svc({ regions: [1] }).s.contractor360(auth)).rejects.toMatchObject({ code: 'action_forbidden', opts: { detail: expect.stringContaining('all regions') } });
+    await expect(svc({ regions: [1, 5] }).s.coverageLayer(auth)).rejects.toMatchObject({ code: 'action_forbidden', opts: { detail: expect.stringContaining('all regions') } });
     await expect(svc({ regions: null }).s.coverageLayer(auth)).resolves.toMatchObject({ ok: true });
   });
   it('on-path reads and writes go through the permission doors', async () => {
