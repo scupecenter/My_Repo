@@ -7,8 +7,8 @@
 export interface SettingsGroup { key: 'core' | 'experience' | 'administration' | 'pmo'; tabs: readonly string[] }
 export const SETTINGS_GROUPS: readonly SettingsGroup[] = [
   { key: 'core', tabs: ['workflow', 'sla', 'registers', 'documents'] },
-  { key: 'experience', tabs: ['screens', 'alerts', 'mail'] },
-  { key: 'administration', tabs: ['data', 'access', 'identity', 'security'] },
+  { key: 'experience', tabs: ['screens', 'alerts', 'mail', 'connect'] },
+  { key: 'administration', tabs: ['data', 'access', 'identity', 'security', 'ai'] },
   // P2-1: the PMO group has no tabs yet — its pages arrive with the PMO packages (see PMO_SETTINGS_AREAS).
   // The group still shows in the sidebar as a header linking to its landing page.
   { key: 'pmo', tabs: [] },

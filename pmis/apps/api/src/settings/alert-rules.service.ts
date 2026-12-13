@@ -106,7 +106,7 @@ export class AlertRulesService {
           { kind: 'link_empty', params: ['register_key', 'field_code', 'min_rows'] },
           { kind: 'dlp_ending', params: ['days_before'] },
           { kind: 'result_failed', params: ['register_key', 'field_code', 'fail_values', 'snag_field', 'auto_snag'] },
-          { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before'] },
+          { kind: 'date_approaching', params: ['register_key', 'date_field', 'days_before', 'overdue_days'] },
           { kind: 'wiki_verification_due', params: ['days_before'] },
           { kind: 'stock_below_reorder', params: ['draft_pr'] },
           { kind: 'region_progress_drop', params: ['points', 'days'] },

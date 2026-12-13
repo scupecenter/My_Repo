@@ -1,4 +1,5 @@
 import { InfoBanner } from '@/components/InfoBanner';
+import { DataHubTabs } from '@/components/DataHubTabs';
 import { FormDialog } from '@/components/FormDialog';
 import { FileDown, FileSpreadsheet, FileUp, Play, RotateCcw } from 'lucide-react';
 import { useState } from 'react';
@@ -56,6 +57,7 @@ export function ReconciliationPage() {
   return (
     <div data-testid="page-reconciliation">
       <PageHeader title={t('mi.title')} subtitle={t('mi.subtitle')} settings="master_import" />
+      <DataHubTabs />
       {forbidden ? <EmptyState testid="mi-forbidden" title={t('mi.forbidden')} /> : (
         <>
           <section className="card mb-4 space-y-2 p-4" aria-labelledby="mi-up">
