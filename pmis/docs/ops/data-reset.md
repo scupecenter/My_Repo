@@ -528,6 +528,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
 | legal_holds | KEEP | The legal holds of Documents (migration 1370): who placed and who released each hold, when and why. Evidence, never deleted by a reset. While any hold is active a real reset is refused (a dry run is not). Written only by the definer doors `legal_hold_place` and `legal_hold_release`. |
 | inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |
+| inbound_files | KEEP | Held inbound files log (4086, append-only). |
 
 ### MIXED
 

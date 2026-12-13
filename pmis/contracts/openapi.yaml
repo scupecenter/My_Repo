@@ -4,6 +4,7 @@ info:
   version: 0.15.9433
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.9417 (2026-12-02): M8 Attendance shifts and the holiday calendar (migration 9417, mirror `db/sql/9417_attendance_shifts_holidays.sql`; spec `docs/plans/specs/m8-attendance-shifts-holidays.md`). Additive, no new table, no new permission key. `AttendanceShift` gains `name_en` and `name_ar`; the attendance setting gains `shift_assign` (person to shift code) and `holiday_clock_in` (allow or flag, default allow). A punch takes the assigned shift of the person, else the shift whose start is nearest. `GET /admin/attendance/daily` gains `holiday_ar`, `holiday_kind`, `weekend` and `not_punched` (people with an assigned shift and no punch on a working day); the exceptions queue gains the reason `on_holiday` when `holiday_clock_in` is flag. New `GET /admin/attendance/holidays?year=` (admin.settings or attendance.read): the holidays of the default work calendar, EN and AR.
     - 0.15.9732 (2026-12-10): Connect Mobile (migration 9732, mirror `db/sql/9732_connect_mobile.sql`). Additive, off by default. `mobile.features` {`enabled` (default false), `install_prompt`, `android_capacitor`, `ios_capacitor` (default true), `settings` (the full Connect Mobile contract: communication, employee services, auth/device, offline, capture, location, Arabic/English/RTL, kill switch, push, bearer-token scope, distribution)} with `GET`/`PUT /settings/connect-mobile-features` (System Admin or an all-regions delegate of `admin.settings`; reason, step-up, If-Match, audited `mobile_features_update`; the PUT merges the sent keys and the contract replaces whole). Capacitor is the one native wrapper (Android APK/AAB, iOS IPA, bundle id `app.sham.connect`, marketplace cards `mobile:connect-mobile-android` / `mobile:connect-mobile-ios`); external channels, location tracking and the bearer-token write scope are off by default and locked invariants cannot be weakened. While off, the Connect manifest is not served to the app. Server doors: the device token registry (`POST /connect-mobile/push/register`, `POST /connect-mobile/push/unregister`, `GET /connect-mobile/devices`; own devices only, tokens never returned), admin-entered APNs/FCM provider keys (`GET`/`PUT /settings/connect-mobile-push-keys`; sealed AES-256-GCM, write-only, reason + step-up, audited `connect_mobile_push_key_update`, environment fallback; provider switches `push_apns_enabled`/`push_fcm_enabled`/`push_apns_sandbox` and identifiers `push_apns_team_id`/`push_apns_key_id`/`push_fcm_project_id` merge beside the contract, all off/empty by default), the APNs/FCM sender over the central notifications unit with IDs-and-type-only payloads and quiet-hours holding, and the offline sync ledger (`POST /connect-mobile/sync/actions`; idempotent, approvals online-only). The bearer scope `connect-mobile.write` may write only the sync and push-registration paths while the contract bearer switch is on.
     - 0.15.9421 (2026-12-08, migration 9421, mirror `db/sql/9421_inbound_job_gates.sql`): the inbound receiver doors of 0.15.4084 carry their proof in the database: `inbound_receive` and `inbound_reject` answer only the signed `inbound_receive` job context (opened after the key, timestamp and HMAC are verified), and `inbound_overview_json` needs the System Admin right. No path or schema change; tighten-only.
     - 0.15.9472 (FR-2 follow-up, migration 9472, mirror `db/sql/9472_record_links_sync_door.sql`): door and worker for `record_links_sync` (grant-gate, tighten-only). No table, no grant to pmis_app, no behaviour change for a record save.
@@ -58,6 +59,7 @@ info:
     Owner: tech-lead. This file is the single source of truth for the HTTP API (owner-answers-2026-11-04.md "Contract first").
     The web app generates its types and MSW mocks from it (`packages/contracts`, ADR 0001).
 
+    - 0.15.4086 (2026-12-03): inbound integrations, attachments (migration 4086, mirror `db/sql/4086_inbound_files.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source's system can send each file of an accepted push to `POST /inbound/{code}/files` (signed, raw bytes, 8 MB); the file is held and an administrator attaches it to a record's document slot (`GET .../sources/{id}/files`, `POST .../files/{id}/attach`, `POST .../files/{id}/discard`) or discards it. Held files not decided in 30 days are removed.
     - 0.15.4085 (2026-12-03): inbound integrations, extensions (migration 4085, mirror `db/sql/4085_inbound_extensions.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive. A source can stage a change to an existing record found by a match field (`POST .../sources/{id}/mode`, `GET .../sources/{id}/proposals`, `POST .../proposals/{id}/decide`); a person applies or declines it. User (by e-mail) and external team (by name) fields can be mapped. Overview items gain mode, match_field and pending_proposals.
     - 0.15.2000 (2026-12-02): overdue notifications for the date alert (m048, migration 2000, mirror `db/sql/2000_alert_date_overdue.sql`). Additive. `date_approaching` takes one more optional param `overdue_days` 0..365 (default 0, saved rules unchanged): the rule also fires for current approved records whose date passed up to that many days ago, once per record and date, and `{{days}}` is negative for them (422 `invalid` at `/params/overdue_days`). No new kind, table, grant or role.
     - 0.15.4084 (2026-12-03): inbound integrations (migration 4084, mirror `db/sql/4084_inbound_integrations.sql`; spec `docs/plans/specs/inbound-integrations.md`). Additive: `POST /inbound/{code}` (public, HMAC signed, replay protected) and the admin doors under `/settings/integrations/inbound`. Off by default; opens entry drafts only.
@@ -1671,6 +1673,22 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/AttendanceDaily'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /admin/attendance/holidays:
+    get:
+      tags: [attendance]
+      operationId: getAttendanceHolidays
+      summary: The holidays the attendance reports use
+      description: 0.15.9417. admin.settings, or attendance.read. The holidays of one year in the default work calendar (managed in Settings > Calendar), names in EN and AR. Read only.
+      parameters:
+        - { name: year, in: query, required: true, schema: { type: string, pattern: '^(20[0-9]{2}|2100)$' } }
+      responses:
+        '200':
+          description: The year.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AttendanceHolidays'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
   /admin/attendance/exceptions:
@@ -21003,6 +21021,52 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/sources/{id}/files:
+    get:
+      tags: [settings]
+      operationId: listInboundFiles
+      summary: "The files held for a source (latest 100, never the bytes)"
+      description: "0.15.4086. `admin.settings` view."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/files/{id}/attach:
+    post:
+      tags: [settings]
+      operationId: attachInboundFile
+      summary: "Attach a held file to a document slot of its record"
+      description: "0.15.4086. `admin.settings` edit. Body is slot_id and reason. Stored through the normal record upload under the caller's own rights (size, format and holder checks apply). Audited `inbound_file_attached`."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/inbound/files/{id}/discard:
+    post:
+      tags: [settings]
+      operationId: discardInboundFile
+      summary: "Discard a held file"
+      description: "0.15.4086. `admin.settings` edit. Body is reason. Audited `inbound_file_discarded`."
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {type: object, additionalProperties: true}
+      responses:
+        '200': {description: OK.}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /settings/integrations/inbound/sources/{id}/requests:
     get:
       tags: [settings]
@@ -21049,6 +21113,32 @@ paths:
         '200': {description: OK.}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /inbound/{code}/files:
+    post:
+      tags: [settings]
+      operationId: receiveInboundFile
+      summary: "One file of an accepted inbound push, held for a person to attach (public, signed)"
+      description: |
+        0.15.4086. No session. Body is the raw bytes (application/octet-stream, at most 8 MB). Headers `X-Sham-Key`, `X-Sham-Timestamp`, `X-Sham-Nonce`,
+        `X-Inbound-Request` (the nonce of an accepted push of this source, at most a day old), `X-Inbound-Filename` (URL-encoded), `X-Inbound-Sha256` (hex SHA-256 of the bytes) and
+        `X-Sham-Signature` = `sha256=` + hex HMAC-SHA256 of `<timestamp>.<nonce>.<push nonce>.<sha256 hex>` with the key secret. At most 5 files and 20 MB per push. The file is only held.
+        401 for any failed check, 404 unknown push, 409 duplicate, 413 size, 422 type, name or hash, 429 limit.
+      security: []
+      parameters:
+      - {name: code, in: path, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/octet-stream:
+            schema: {type: string, format: binary}
+      responses:
+        '202': {description: Held.}
+        '401': {description: Not accepted.}
+        '404': {description: Unknown push.}
+        '409': {description: Duplicate or push too old.}
+        '413': {description: Too large.}
+        '422': {description: Rejected.}
+        '429': {description: Limit.}
   /inbound/{code}:
     post:
       tags: [settings]
@@ -32236,9 +32326,11 @@ components:
         start: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
         end: { type: string, pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$' }
         grace_min: { type: integer, minimum: 0, maximum: 120 }
+        name_en: { type: [string, 'null'], maxLength: 60 }
+        name_ar: { type: [string, 'null'], maxLength: 60 }
     AttendanceConfig:
       type: object
-      required: [version, enabled, clock_in_enabled, clock_out_enabled, radius_m, site_radius, beyond_radius, off_site_clock_enabled, off_site_approval, off_site_reason_required, accuracy_floor_m, offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site, notify_employee_on_decision, audit_enabled, shifts]
+      required: [version, enabled, clock_in_enabled, clock_out_enabled, radius_m, site_radius, beyond_radius, off_site_clock_enabled, off_site_approval, off_site_reason_required, accuracy_floor_m, offline_queue_enabled, offline_max_age_hours, captured_at_future_tolerance_min, notifications_enabled, notify_approver_on_off_site, notify_employee_on_decision, audit_enabled, shifts, shift_assign, holiday_clock_in]
       properties:
         version: { type: integer }
         enabled: { type: boolean, description: 'Default false.' }
@@ -32259,6 +32351,8 @@ components:
         notify_employee_on_decision: { type: boolean }
         audit_enabled: { type: boolean, enum: [true], description: 'Always on; cannot be weakened.' }
         shifts: { type: array, items: {$ref: '#/components/schemas/AttendanceShift'} }
+        shift_assign: { type: object, additionalProperties: { type: string }, description: 'Person id to shift code.' }
+        holiday_clock_in: { type: string, enum: [allow, flag] }
     AttendanceConfigInput:
       type: object
       additionalProperties: false
@@ -32282,6 +32376,8 @@ components:
         notify_employee_on_decision: { type: boolean }
         audit_enabled: { type: boolean, enum: [true], description: 'Always on; cannot be weakened.' }
         shifts: { type: array, minItems: 1, maxItems: 6, items: {$ref: '#/components/schemas/AttendanceShift'} }
+        shift_assign: { type: object, additionalProperties: { type: string, pattern: '^[a-z][a-z0-9_]{0,23}$' } }
+        holiday_clock_in: { type: string, enum: [allow, flag] }
         reason: { type: string, minLength: 3, maxLength: 500 }
     AttendanceDaily:
       type: object
@@ -32290,14 +32386,44 @@ components:
         date: { type: string, format: date }
         is_workday: { type: boolean }
         holiday: { type: [string, 'null'] }
+        holiday_ar: { type: [string, 'null'] }
+        holiday_kind: { type: [string, 'null'] }
+        weekend: { type: boolean }
         rows: { type: array, items: {$ref: '#/components/schemas/AttendanceEntry'} }
+        not_punched:
+          type: array
+         
+          description: 'People with an assigned shift and no punch on a working day. Null when the day is not a working day or the reader is limited to regions or one site.'
+          items:
+            type: object
+            required: [user_id, display_name, shift_code]
+            properties:
+              user_id: { type: string, format: uuid }
+              display_name: { type: string }
+              shift_code: { type: string }
     AttendanceExceptionItem:
       allOf:
         - $ref: '#/components/schemas/AttendanceEntry'
         - type: object
           required: [reasons]
           properties:
-            reasons: { type: array, items: { type: string, enum: [pending_decision, out_of_range, missing_clock_out, late, on_absence] } }
+            reasons: { type: array, items: { type: string, enum: [pending_decision, out_of_range, missing_clock_out, late, on_absence, on_holiday] } }
+    AttendanceHolidays:
+      type: object
+      required: [year, items]
+      properties:
+        year: { type: integer }
+        items:
+          type: array
+          items:
+            type: object
+            required: [date, name, tentative]
+            properties:
+              date: { type: string, format: date }
+              name: { type: string }
+              name_ar: { type: [string, 'null'] }
+              kind: { type: [string, 'null'] }
+              tentative: { type: boolean }
     AttendanceExceptions:
       type: object
       required: [from, to, items]
