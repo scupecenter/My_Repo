@@ -1,11 +1,13 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.9657
+  version: 0.15.10930
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9620 (2026-12-11): Channel chat as an external integration kind (migration 9620, mirror db/sql/9620_external_integrations_slack.sql). Additive, off by default. Settings > Security > Integrations: kind slack joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, workspace_name, notify_on, message_format, optional base_url; secret JSON envelope {webhook_url, bot_token?, signing_secret?} stored encrypted, never returned). POST /settings/integrations/external/slack/notify posts Block Kit (or chat.postMessage with a bot token); GET /settings/integrations/external/slack/messages lists the log; public POST /integrations/slack/events (v0 signature, url_verification challenge, signed job slack_inbound). Table slack_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
     - 0.15.9619 (2026-12-11): Team chat as an external integration kind (migration 9619, mirror db/sql/9619_external_integrations_teams.sql). Additive, off by default. Settings > Security > Integrations: kind teams joins GET /settings/integrations/external and PUT /settings/integrations/external/{kind} (config channel, team_name, notify_on, message_format; secret JSON envelope {webhook_url, security_token?} stored encrypted, never returned). POST /settings/integrations/external/teams/notify posts a MessageCard to the incoming-webhook URL; GET /settings/integrations/external/teams/messages lists the log; public POST /integrations/teams/webhook (HMAC, signed job teams_inbound). Table teams_messages; guarded trigger, RLS definer-only, data-reset KEEP. The Alerts > Outbound chat destination (5066) is unchanged.
+    - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
+    - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
     - 0.15.9657 (2026-12-13): the settings keys seeded on main registered in the central registry (migration 9657, mirror `db/sql/9657_settings_registry_main_keys.sql`). Additive, no new path. `approvals.limits`, `logs.legal_hold`, `connector_sms`, `connector_calendar`, `rag.thresholds`, `attendance.config`, `reports.library.suggest_tags`, `reports.library.show_counts`, `ai.config`, `privacy.masked_fields`, `registers.link_derive`, `dashboard.portfolio` and `multi_project.config` (with the 9445 isolation switch) are declared once with their seed defaults, owner doors and screens, so the completeness check stays empty after the main-in union. The main-constants and code-integrity migrations are renumbered 9655 and 9656 so lexical migration order runs them after 9639 creates `settings_registry`.
     - 0.15.9655 (2026-12-12): main constants declared in the settings registry (migration 9655). Additive, override off by default. `GET /settings/engine/constants` lists the five `constants.*` groups (265 fallbacks, 31 notification types, 260 messages, RAG, timers) with bilingual labels.
     - 0.15.9654 (2026-12-12): the last unregistered settings keys registered (migration 9654, mirror `db/sql/9654_settings_registry_remaining_keys.sql`). Additive, no new path. A full re-scan of the code corpus (settings seeds, calc_setting / log_setting readers, direct settings reads in SQL and TypeScript, guarded-key triggers, system_values_catalogue(), dynamic key prefixes) found ten live keys still missing from `settings_registry`; each is declared once with its verified default, validation, global scope, Arabic/English editor labels, owner door, screen and where-used consumers: `calc.rfi_not_before_gate` (bool, true), `security_alerts` (object, owner `log_set_alert_settings`), `forms.blank_rows.DN` / `.RN` / `.PAC` (int, 3), `email_change.verify_hours` (int 1 to 168, default 24), `stepup_max_age_seconds` (int 30 to 3600, default 300, the legacy step-up window), `system.contract_version` (text `0.15.<migration>`, unrecorded by default), `logs.integrity.sync_max_rows` (int, 200000) and `library.archive` (object, owner `admin_set_library_archive`). The registry key validation (table CHECK, `admin_register_settings_key`, API schema) is widened from lowercase-only to a lowercase first letter followed by letters, digits, `.` `-` and `_`, so the live uppercase-suffix keys register; every existing key still matches. The completeness check (`GET /settings/registry/completeness`) now reports empty `in_settings_missing`, `in_scoped_missing` and `in_system_values_missing`. No default changes; admin-set values are untouched. No permission, role or grant change.
@@ -14,6 +16,8 @@ info:
     - 0.15.9641 (2026-12-12): confirmation preferences as personal appearance dimensions (migration 9641, mirror `db/sql/9641_confirm_prefs.sql`). Additive. `show_confirmations` (`on`, default `on`; `off` skips the bulk-action confirmation) and `confirm_countdown` (`0`, `3`, `5`, `8`, `10`, `15`, `30` seconds, default `5`; the delay on the submit button of destructive confirmations) join `ui_pref_options()` and `ui_pref_defaults()`, so they are accepted, validated, audited, defaulted and locked like every other dimension (`PATCH /me/profile` `ui_prefs`, `PUT /settings/identity` defaults). No table, no grant change.
     - 0.15.9640 (2026-12-12): the settings engine over the central registry (migration 9640, mirror `db/sql/9640_settings_engine.sql`). Additive. Every key is declared once in `settings_registry`: kind, default, scopes, validation, editor (control, section, labels), audit policy (reason, step-up, confirmation), consumers (dashboard, PMO, Report Center, mobile, Connect, web) and sensitivity. `settings_resolve` is the one read door and falls back to the registry default (scope `default`). New `PUT`/`DELETE /settings/engine/value` (`saveSettingValue`, `deleteSettingValue`) is the one write door for every layer including global: registered key, declared scope and value rule enforced, reason required, If-Match honoured, step-up when the declared audit policy requires it, one audit row `setting_update`/`setting_delete`; the scoped doors become wrappers over it and the global layer is writable through it. New `GET /settings/engine/where-used`, `GET /settings/engine/defaults` and `GET /settings/engine/search` are generated from the registry. No permission, role or grant change beyond the new functions.
     - 0.15.9639 (2026-12-11): the central settings registry / catalogue (migration 9639, mirror `db/sql/9639_settings_registry.sql`; audit P17). Additive. New table `settings_registry` (one row per settings key: group, kind, default, owner door, screen) seeded with the 111 keys the audit found in code, including `require_mfa` and `notify_admins.cooldown_minutes` marked `no screen` until their doors land. `GET /settings/registry` (`getSettingsRegistry`, 1097, extended) now returns the catalogue rows with the value in force (`current_value`, `is_set`), the counts and the version (ETag). New `GET /settings/registry/completeness` (`getSettingsRegistryCompleteness`): the keys found in the settings table, in `system_values_catalogue()` or in `settings_scoped` but missing from the catalogue, and the rows missing an owner door or a screen. New `POST /settings/registry` (`registerSettingsKey`, 201) and `PUT /settings/registry/{key}` (`setSettingsRegistryEntry`, If-Match): register one key, or change the attribution of one registered key (System Admin, reason, audited `settings_registry_register` / `settings_registry_update`; a duplicate key is 422 `already_registered`). The value itself is never written here: values stay owned by the existing per-setting doors. No permission, role or grant change beyond the new table.
+    - 0.15.9647 (2026-12-13, migration 9647, mirror `db/sql/9647_pmo_telecom_metrics.sql`): twelve bilingual telecom definitions join the one metrics dictionary (On-Air planned/actual/rate/forecast, grid_power, optical_fiber, CW, TE, HOTO, cost per On-Air not-recomputable until finance cost, contractor share/late), nullable project owner/team/go-live fields, and the off-by-default `pmo.telecom_metrics` settings. No new path; the dictionary read serves the new rows.
+    - 0.15.9643 (2026-12-11): PMO foundation (migrations 9643-9646, mirrors `db/sql/9643_pmo_projects_portfolio.sql`, `db/sql/9644_pmo_strategy.sql`, `db/sql/9645_pmo_metrics.sql`, `db/sql/9646_pmo_benefits_contractor_alerts.sql`; spec `docs/spec/pmo-foundation.md`). Additive. One portfolio model (decision Q-1): `GET /pmo/portfolios`, `POST /pmo/portfolios`, `GET`/`PUT /pmo/portfolios/{portfolio_id}`, `GET /pmo/portfolios/{portfolio_id}/projects`, `GET /pmo/portfolios/{portfolio_id}/rollup` (`ref_date`, `partial`/`excluded`), `GET`/`POST /pmo/portfolios/{portfolio_id}/members`, `POST /pmo/portfolios/{portfolio_id}/members/remove`, `GET /pmo/portfolios/{portfolio_id}/sites`. The project object: `GET`/`POST /pmo/projects`, `GET`/`PUT /pmo/projects/{project_id}`, `POST /pmo/projects/{project_id}/sites`, `POST /pmo/projects/{project_id}/sites/remove`, `GET /pmo/member-projects` (the membership filter, F-03). The strategic layer: `GET`/`POST /pmo/strategies`, `GET`/`PUT /pmo/strategies/{strategy_id}`, `GET`/`POST /pmo/strategies/{strategy_id}/goals`, `POST /pmo/strategies/{strategy_id}/goals/remove`, `GET /pmo/projects/{project_id}/strategic-fit`, `POST /pmo/projects/{project_id}/terminate`, `GET /pmo/terminations/{termination_id}`, `POST /pmo/terminations/{termination_id}/rerun`, `POST /pmo/rebalance-runs`, `GET /pmo/rebalance-runs/{run_id}`. The shared metrics dictionary: `GET /pmo/metrics/definitions`, `GET /pmo/metrics/{key}/value`, `POST /pmo/metrics/compute`, `GET /pmo/reconciliation`, `GET /pmo/regions`, `GET /pmo/regions/{region_id}/sites` (`return_to` is `/pmo`). The benefit link: `GET`/`POST /pmo/benefit-goal-links`, `GET`/`POST /pmo/benefit-reviews` (422 `validation_failed` `unmerged_dependency` until the benefits register of #3864 merges). The contractor check `GET /pmo/contractor-check` and the alerts `GET /pmo/alerts` (budget `unavailable`, never zero). The settings document `GET`/`PUT /settings/pmo`. Reads are gated in SQL by portfolio membership; writes need `admin.settings` edit, a reason and If-Match where the row is versioned, and are audited. Dependencies on unmerged PRs (#2488, #3488, #3870, #3865, #3866, #3874, #3459/#3350) are recorded in the pull request. Merge order #2488, then #3488, then #3870.
     - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10261 (2026-12-12, migration 10261, mirror `db/sql/10261_report_templates.sql`): report definition templates (C1-2) — a complete saved report definition (screen, filter tree, columns and order, layout, default format, schedule cadence, default recipients) shared at organisation, team or project scope, with every version kept, archive instead of delete and one default template per team or project (`GET /reports/templates`, `GET /reports/templates/default`, `GET /reports/templates/{id}`, `/versions`, `/uses`; `POST /reports/templates`, `/default`, `/{id}/publish`, `/{id}/archive`, `/{id}/instantiate`, `/{id}/reapply`). Instantiating creates the caller's own saved view through sv_save and re-applying is explicit, so editing a template never changes reports already created from it; managing templates needs the reports.manage_templates action, every write needs a reason and is audited, and writes go only through the report_template_* definer doors (dual-role revoke in `app_grants.sql`). Additive; no existing report path, grant or visibility rule changes.
@@ -56,6 +60,7 @@ info:
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
+    - 0.15.4297 (2026-12-07, I-1 stage 1): the automation rules (migration 4297, mirror `db/sql/4297_automation_flows.sql`; spec I-1, PR #3070). Additive. One rule = trigger + conditions + actions, a Settings row (System Admin, reason, If-Match, audited `automation_flow_create`/`automation_flow_update`); rules start OFF. Triggers (closed): `state_changed` {register_key, to [submitted, in_review, approved, returned]} (the spec words map onto the version's lifecycle marks: submitted = submitted_at set and past entry, returned = entry with return_count > 0), `date_reached` {register_key, date_field, days_before 0..365, days_after 0..365}, `record_idle` {register_key, state, days 1..3650} (the live version, not only approved ones), `weekly_status_missing` {}. Conditions are a filter tree in the saved-views grammar on screen `register-<key>`, compiled server-side (FilterCatalogService); a weekly rule takes none. Actions (1..10): `notify` {audience system_admin|module|group|role|ball_holder, EN/AR templates with {{record}}, {{region}}, {{state}}, {{days}}, {{due}}, {{field}}, {{register}}, {{week}}} (in-app, kind `alert_rule`, so the mail opt-in applies unchanged), `link_proposal` {link_trigger_id} (what the named enabled link trigger would propose for the record, one proposal per trigger and source version, entry holders told), `pm_draft` {schedule_id} (one entry draft from a pm.schedules schedule when due, as the System actor, then the schedule moves on; claimed once per rule, schedule and due date). New `GET /settings/automation-flows` (`getAutomationFlows`, System Admin: the rules, the alert rules of the two reused kinds and the link triggers read through, plus the form catalogues), `POST /settings/automation-flows` (`createAutomationFlow`), `PUT /settings/automation-flows/{id}` (`updateAutomationFlow`, If-Match, code immutable), `GET /settings/automation-flows/{id}/preview` (`getAutomationFlowPreview`: what the rule would do today, writes nothing, targets already fired in the period left out) and `GET /settings/automation-flows/{id}/log` (`getAutomationFlowLog`: the fire log). The daily job reads the rules after the link triggers (`automation_flows` step): pending targets narrowed by the compiled conditions, fired one by one (one fire per rule, period key and target), then the PM drafts. A rule never writes an approved record in place. No new right, role, grant or mail kind.
     - 0.15.8005 (2026-12-05, C3-19): which number columns warn about a duplicate is a setting of the column (migration 8005, mirror `db/sql/8005_register_warn_duplicates.sql`). Additive. `register_fields.warn_duplicates` (false = off) is served on the register definition and on `RegisterColumn`; `PUT /registers/{register_key}/fields/{code}/warn-duplicates` switches it (System Admin or a delegate of `fields.edit`; text columns only; audited `register_field_warn_duplicates`). `GET /registers/{register_key}/duplicate-check` and the `duplicate_number` warning on a record follow the flag instead of a list in code; the three columns of B2 stay on and the GECOL meter, the vehicle plate, the equipment and serial numbers and the invoice number are seeded on. Warn only, nothing is refused.
     - 0.15.8904 (2026-12-07): GAP2-04 notification bundling (migration 8904, mirror `db/sql/8904_notify_bundle_settings.sql`). Additive. `ui.features` gains the section `notify_bundle` {enabled (false), min_count, window_hours, mark_all_on_open}. The bell folds repeated notices of one kind about one record into one row with a count; nothing is deleted or changed on the server, no endpoint, no table, no grant, no permission key.
     - 0.15.8905 (2026-12-07, GAP2-07): the contractor watchlist (migration 8905, mirror `db/sql/8905_contractor_watch_settings.sql`). Additive, no table, no endpoint. `ui.features` gains the section `contractor_watch` {enabled, include_expiring, include_missing, min_score, min_late_tasks, show_ok}: Contractors Reports lists the companies that need attention from the document compliance and the company score they already read.
@@ -11849,6 +11854,172 @@ paths:
         '412': {$ref: '#/components/responses/PreconditionFailed'}
         '422': {$ref: '#/components/responses/Unprocessable'}
         '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /settings/automation-flows:
+    get:
+      tags: [settings]
+      operationId: getAutomationFlows
+      summary: The automation rules, the reused alert rules and link triggers, and the form catalogues
+      description: |
+        0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, version); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
+      x-db-path: automation_flows_json
+      responses:
+        '200':
+          description: The rules and the catalogues.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowsResponse'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    post:
+      tags: [settings]
+      operationId: createAutomationFlow
+      summary: Create an automation rule (starts OFF)
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
+      x-db-path: admin_automation_flow_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/AutomationFlowInput'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/orchestration-settings:
+    put:
+      tags: [settings]
+      operationId: setOrchestrationSettings
+      summary: Orchestration switches (master, per action, event intake; all OFF by default)
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason. Complete settings: the admin only chooses and activates; no coding. Audited (`automation_orchestration_settings_update`).
+      x-db-path: admin_set_automation_orchestration_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/OrchestrationSettings'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OrchestrationSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/governance-settings:
+    put:
+      tags: [settings]
+      operationId: setGovernanceAutomationSettings
+      summary: Five governance automations, complete settings, all OFF by default (0.15.10930)
+      description: |
+        0.15.10930 (migration 10930): System Admin, a reason. Approval escalation/auto-approval, duplicate merge, data-quality repair, attachment quarantine release and permission renewal; thresholds, allowlists, caps and notification switches. Audited (`governance_automation_settings_update`).
+      x-db-path: admin_set_governance_automation_settings
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/GovernanceAutomationSettings'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200': {description: Saved., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationSettings'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/automation-flows/governance-preview:
+    get:
+      tags: [settings]
+      operationId: getGovernanceAutomationPreview
+      summary: Governance automation candidate counts, writes nothing (0.15.10930)
+      x-db-path: governance_automation_preview
+      responses:
+        '200': {description: The preview., content: {application/json: {schema: {$ref: '#/components/schemas/GovernanceAutomationPreview'}}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+
+  /settings/automation-flows/{id}/preview:
+    get:
+      tags: [settings]
+      operationId: getAutomationFlowPreview
+      summary: What an automation rule would do today, nothing is done (0.15.4297)
+      description: |
+        0.15.4297 (migration 4297): System Admin. Evaluates the rule as the daily run would today (same pending selection, same compiled conditions) and returns `total` and up to 50 `targets` with the `actions` that would run. Writes nothing; targets already fired in the current period are left out. Works for a switched-off rule too.
+      x-db-path: automation_flow_pending
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The preview.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowPreview'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-flows/{id}/log:
+    get:
+      tags: [settings]
+      operationId: getAutomationFlowLog
+      summary: The fire log of one automation rule (0.15.4297)
+      description: |
+        0.15.4297 (migration 4297): System Admin. The last 50 firings of the rule, newest first: `fired_at`, `period_key`, `target`.
+      x-db-path: automation_flow_log_json
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string, format: uuid } }
+      responses:
+        '200':
+          description: The log.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowLog'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /settings/automation-flows/{id}:
+    put:
+      tags: [settings]
+      operationId: updateAutomationFlow
+      summary: Update an automation rule
+      description: |
+        0.15.4297 (migration 4297): System Admin, a reason and If-Match (the rule's `version`). The whole rule is sent; the `code` does not change. Audited (`automation_flow_update`, before and after).
+      x-db-path: admin_automation_flow_save
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              allOf:
+              - {$ref: '#/components/schemas/AutomationFlowInput'}
+              - {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/AutomationFlowSaved'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/ui-features:
     get:
       tags: [settings]
@@ -21836,6 +22007,870 @@ paths:
                     items: {$ref: '#/components/schemas/GoalProgress'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /pmo/portfolios:
+    get:
+      tags: [pmo]
+      operationId: getPmoPortfolios
+      summary: The portfolios the caller belongs to (0.15.9643)
+      description: |
+        0.15.9643. One portfolio model (decision Q-1): a System Admin sees every portfolio; anyone else sees only the portfolios they belong to, with their membership level. A portfolio holds any number of projects.
+      responses:
+        '200':
+          description: The portfolios.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolioList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoPortfolio
+      summary: Create a portfolio (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_portfolio_create`.
+      x-db-path: pmo_portfolio_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPortfolioInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolio'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/portfolios/{portfolio_id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoPortfolio
+      summary: One portfolio with its projects (0.15.9643)
+      description: |
+        0.15.9643. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: portfolio_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The portfolio.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolio'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [pmo]
+      operationId: updatePmoPortfolio
+      summary: Save a portfolio (reason, If-Match, audited, versioned)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_portfolio_update`.
+      x-db-path: pmo_portfolio_save
+      parameters:
+      - {name: portfolio_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPortfolioInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolio'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo/portfolios/{portfolio_id}/projects:
+    get:
+      tags: [pmo]
+      operationId: getPmoPortfolioProjects
+      summary: The projects of one portfolio (0.15.9643)
+      description: |
+        0.15.9643. No fixed limit: every project of the portfolio is listed. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: portfolio_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The projects.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProjectList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/portfolios/{portfolio_id}/rollup:
+    get:
+      tags: [pmo]
+      operationId: getPmoPortfolioRollup
+      summary: The rollup of one portfolio for a reference date (0.15.9643)
+      description: |
+        0.15.9643. The totals are computed from the projects and their sites for `ref_date` (default today). `partial` is true when a site of the portfolio sits in a region the caller may not see; `excluded` counts those sites and lists their regions (ids only). A System Admin or a member of the portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: portfolio_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The rollup.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRollup'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/portfolios/{portfolio_id}/members:
+    get:
+      tags: [pmo]
+      operationId: getPmoPortfolioMembers
+      summary: The members of one portfolio (0.15.9643)
+      description: |
+        0.15.9643. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: portfolio_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The members.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMemberList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [pmo]
+      operationId: savePmoPortfolioMember
+      summary: Add or change a portfolio member (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The level is `executive`, `pmo` or `delivery`, and it is enforced: membership restricts what the dashboard shows. Reason 3 to 1000 characters, audited as `pmo_portfolio_member_save`.
+      x-db-path: pmo_portfolio_member_save
+      parameters:
+      - {name: portfolio_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPortfolioMemberInput'}
+      responses:
+        '201':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMemberList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/portfolios/{portfolio_id}/members/remove:
+    post:
+      tags: [pmo]
+      operationId: removePmoPortfolioMember
+      summary: Remove a portfolio member (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_portfolio_member_remove`.
+      x-db-path: pmo_portfolio_member_remove
+      parameters:
+      - {name: portfolio_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoPortfolioMemberRemoveInput'}
+      responses:
+        '201':
+          description: Removed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMemberList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/portfolios/{portfolio_id}/sites:
+    get:
+      tags: [pmo]
+      operationId: getPmoPortfolioSites
+      summary: The sites of one portfolio, through its projects (0.15.9643)
+      description: |
+        0.15.9643. A System Admin or a member of the portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: portfolio_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The sites.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoPortfolioSites'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/projects:
+    get:
+      tags: [pmo]
+      operationId: getPmoProjects
+      summary: The projects the caller may see (0.15.9643)
+      description: |
+        0.15.9643. A System Admin sees every project; anyone else sees only the projects of the portfolios they belong to. No fixed limit.
+      responses:
+        '200':
+          description: The projects.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProjectList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoProject
+      summary: Create a project (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_project_create`. `portfolio_id` assigns the project to one portfolio (a project belongs to at most one portfolio).
+      x-db-path: pmo_project_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProjectInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProject'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/projects/{project_id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoProject
+      summary: One project with its sites (0.15.9643)
+      description: |
+        0.15.9643. A System Admin or a member of the project's portfolio (404 `not_found` otherwise).
+      parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The project.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProject'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [pmo]
+      operationId: updatePmoProject
+      summary: Save a project (reason, If-Match, audited, versioned)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_project_update`.
+      x-db-path: pmo_project_save
+      parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProjectInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProject'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo/projects/{project_id}/strategic-fit:
+    get:
+      tags: [pmo]
+      operationId: getPmoStrategicFit
+      summary: The strategic fit of one project (0.15.9643)
+      description: |
+        0.15.9643. Read from the key results of the goals linked to the project (`goal_links` kind `project`): the progress of each goal is its current over its target, capped at 1; `score` is the mean progress, `weight` is the `strategy.fit_weight` setting. Null when no goal is linked.
+      parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The fit.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStrategicFit'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/projects/{project_id}/sites:
+    post:
+      tags: [pmo]
+      operationId: assignPmoProjectSite
+      summary: Assign a site to a project (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_project_assign_site`.
+      x-db-path: pmo_project_assign_site
+      parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProjectSiteInput'}
+      responses:
+        '201':
+          description: Assigned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProject'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/projects/{project_id}/sites/remove:
+    post:
+      tags: [pmo]
+      operationId: unassignPmoProjectSite
+      summary: Unassign a site from its project (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_project_unassign_site`.
+      x-db-path: pmo_project_unassign_site
+      parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoProjectSiteInput'}
+      responses:
+        '201':
+          description: Unassigned.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoProject'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/projects/{project_id}/terminate:
+    post:
+      tags: [pmo]
+      operationId: terminatePmoProject
+      summary: Terminate a project through the termination pipeline (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The project status moves to terminated now; the funding, allocations and demand steps are recorded `blocked` with their carrier PR until that PR merges. A gate kill decision is not executed here. Reason 3 to 1000 characters, audited as `pmo_project_terminate`.
+      x-db-path: pmo_terminate_project
+      parameters:
+      - {name: project_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoTerminateInput'}
+      responses:
+        '201':
+          description: Terminated.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoTermination'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/member-projects:
+    get:
+      tags: [pmo]
+      operationId: getPmoMemberProjects
+      summary: Exactly the projects the caller's memberships admit (0.15.9643)
+      description: |
+        0.15.9643. The F-03 proof: a System Admin sees every project; anyone else sees only the projects of the portfolios they belong to. No fixed limit.
+      responses:
+        '200':
+          description: The project ids.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMemberProjects'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo/regions:
+    get:
+      tags: [pmo]
+      operationId: getPmoRegions
+      summary: The regions with their site counts (0.15.9643)
+      description: |
+        0.15.9643. Only the regions the caller may see.
+      responses:
+        '200':
+          description: The regions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo/regions/{region_id}/sites:
+    get:
+      tags: [pmo]
+      operationId: getPmoRegionSites
+      summary: The sites of one region, with their project (0.15.9643)
+      description: |
+        0.15.9643. The rows of the region the dashboard links from; `return_to` is `/pmo`. Only a region the caller may see (404 `not_found` otherwise).
+      parameters:
+      - {name: region_id, in: path, required: true, schema: {type: integer, minimum: 1, maximum: 99}}
+      responses:
+        '200':
+          description: The sites.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRegionSites'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/strategies:
+    get:
+      tags: [pmo]
+      operationId: getPmoStrategies
+      summary: The strategies (0.15.9643)
+      description: |
+        0.15.9643. The strategic layer above the portfolios.
+      responses:
+        '200':
+          description: The strategies.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStrategyList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    post:
+      tags: [pmo]
+      operationId: createPmoStrategy
+      summary: Create a strategy (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_strategy_create`.
+      x-db-path: pmo_strategy_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoStrategyInput'}
+      responses:
+        '201':
+          description: Created.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStrategy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/strategies/{strategy_id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoStrategy
+      summary: One strategy (0.15.9643)
+      parameters:
+      - {name: strategy_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The strategy.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStrategy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    put:
+      tags: [pmo]
+      operationId: updatePmoStrategy
+      summary: Save a strategy (reason, If-Match, audited, versioned)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_strategy_update`.
+      x-db-path: pmo_strategy_save
+      parameters:
+      - {name: strategy_id, in: path, required: true, schema: {type: string, format: uuid}}
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoStrategyInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStrategy'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /pmo/strategies/{strategy_id}/goals:
+    get:
+      tags: [pmo]
+      operationId: getPmoStrategyGoals
+      summary: The goals linked to one strategy (0.15.9643)
+      parameters:
+      - {name: strategy_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The goals.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStrategyGoals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+    post:
+      tags: [pmo]
+      operationId: linkPmoStrategyGoal
+      summary: Link a goal to a strategy (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The goal must exist in the goals object. Reason 3 to 1000 characters, audited as `pmo_strategy_goal_link`.
+      x-db-path: pmo_strategy_goal_link
+      parameters:
+      - {name: strategy_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoStrategyGoalInput'}
+      responses:
+        '201':
+          description: Linked.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStrategyGoals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/strategies/{strategy_id}/goals/remove:
+    post:
+      tags: [pmo]
+      operationId: unlinkPmoStrategyGoal
+      summary: Unlink a goal from a strategy (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_strategy_goal_unlink`.
+      x-db-path: pmo_strategy_goal_unlink
+      parameters:
+      - {name: strategy_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoStrategyGoalInput'}
+      responses:
+        '201':
+          description: Unlinked.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoStrategyGoals'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/terminations/{termination_id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoTermination
+      summary: One termination pipeline with its steps (0.15.9643)
+      parameters:
+      - {name: termination_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The termination.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoTermination'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/terminations/{termination_id}/rerun:
+    post:
+      tags: [pmo]
+      operationId: rerunPmoTermination
+      summary: Re-run a termination pipeline (reason, audited)
+      description: |
+        0.15.9643. Idempotent: the project-status step stays done, and a blocked step completes only when its carrier objects exist. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Reason 3 to 1000 characters, audited as `pmo_termination_rerun`.
+      x-db-path: pmo_termination_rerun
+      parameters:
+      - {name: termination_id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoTerminateInput'}
+      responses:
+        '201':
+          description: Re-run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoTermination'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/rebalance-runs:
+    post:
+      tags: [pmo]
+      operationId: createPmoRebalanceRun
+      summary: Record a rebalance decision (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each item names a project, an action (`increase`, `decrease`, `hold`, `terminate`) and its own reason. Reason 3 to 1000 characters, audited as `pmo_rebalance_run`.
+      x-db-path: pmo_rebalance_run_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoRebalanceRunInput'}
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRebalanceRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/rebalance-runs/{run_id}:
+    get:
+      tags: [pmo]
+      operationId: getPmoRebalanceRun
+      summary: One rebalance run with its items (0.15.9643)
+      parameters:
+      - {name: run_id, in: path, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The run.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoRebalanceRun'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/metrics/definitions:
+    get:
+      tags: [pmo]
+      operationId: getPmoMetricDefinitions
+      summary: The shared metrics dictionary (0.15.9643)
+      description: |
+        0.15.9643. The eleven indicators every PMO dashboard reads: eight recomputable from the live data, three (`budget_used_pct`, `funding_committed`, `allocation_load_pct`) waiting on their carriers, with the carrier recorded in `dependency`. Never a zero for a missing source.
+      responses:
+        '200':
+          description: The definitions.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMetricDefinitionList'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /pmo/metrics/{key}/value:
+    get:
+      tags: [pmo]
+      operationId: getPmoMetricValue
+      summary: One stored metric value with its ref_date and computation time (0.15.9643)
+      description: |
+        0.15.9643. The read path of the shared dictionary: one stored value for a scope (`all` or `portfolio:<uuid>`), an indicator and a date. 404 `not_found` when nothing is stored yet: compute it first.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: scope, in: query, schema: {type: string, default: all}}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The value.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMetricValue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+  /pmo/metrics/compute:
+    post:
+      tags: [pmo]
+      operationId: computePmoMetrics
+      summary: Compute the shared metrics for a scope and a ref_date (0.15.9643)
+      description: |
+        0.15.9643. Recomputes every recomputable indicator for the scope (`all` or `portfolio:<uuid>`) at `ref_date` (default today), stores the values with their inputs hash, and answers the ref_date with its computation time. The three non-recomputable indicators are left out, never zeroed.
+      x-db-path: pmo_metrics_compute
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoMetricsComputeInput'}
+      responses:
+        '201':
+          description: Computed.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoMetricsComputed'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/reconciliation:
+    get:
+      tags: [pmo]
+      operationId: getPmoReconciliation
+      summary: The live reconciliation check (0.15.9643)
+      description: |
+        0.15.9643. Every compared indicator is computed twice, once through the portfolio-rollup path and once straight from the sites, and the deviation is compared with the recorded rounding bound (`pmo.rounding.deviation_bound`, default 0.01). `reconciled` is true when every check is within the bound.
+      parameters:
+      - {name: scope, in: query, schema: {type: string, default: all}}
+      - {name: ref_date, in: query, schema: {type: string, format: date}}
+      responses:
+        '200':
+          description: The check.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoReconciliation'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/benefit-goal-links:
+    get:
+      tags: [pmo]
+      operationId: getPmoBenefitGoalLinks
+      summary: The goal links of one benefit (0.15.9643)
+      parameters:
+      - {name: benefit_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The links.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBenefitGoalLinks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [pmo]
+      operationId: attachPmoBenefitGoal
+      summary: Link a benefit to a goal with its measurement source (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The goal must exist; the benefit is checked against the benefits register when it exists, otherwise 422 `validation_failed` `unmerged_dependency` (carrier #3864). Reason 3 to 1000 characters, audited as `pmo_benefit_goal_attach`.
+      x-db-path: pmo_benefit_goal_attach
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoBenefitGoalLinkInput'}
+      responses:
+        '201':
+          description: Linked.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBenefitGoalLinks'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/benefit-reviews:
+    get:
+      tags: [pmo]
+      operationId: getPmoBenefitReviews
+      summary: The reviews of one benefit (0.15.9643)
+      parameters:
+      - {name: benefit_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The reviews.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBenefitReviews'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+    post:
+      tags: [pmo]
+      operationId: savePmoBenefitReview
+      summary: Record a benefit review (reason, audited)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). The benefit is checked against the benefits register when it exists, otherwise 422 `validation_failed` `unmerged_dependency` (carrier #3864). Reason 3 to 1000 characters, audited as `pmo_benefit_review`.
+      x-db-path: pmo_benefit_review_save
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoBenefitReviewInput'}
+      responses:
+        '201':
+          description: Recorded.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoBenefitReviews'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/contractor-check:
+    get:
+      tags: [pmo]
+      operationId: getPmoContractorCheck
+      summary: The existence and freshness of one contractor record (0.15.9643)
+      description: |
+        0.15.9643. The record must exist in the contractors register, be the current version, and be approved; freshness is its age against `pmo.contracts.contractor_freshness_days` (default 365 days). A contract writer calls this before it writes a contractor link.
+      parameters:
+      - {name: record_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The check.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoContractorCheck'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /pmo/alerts:
+    get:
+      tags: [pmo]
+      operationId: getPmoAlerts
+      summary: The PMO alerts of one portfolio, with the alerts strip (0.15.9643)
+      description: |
+        0.15.9643. On-hold projects, stalled projects (active with no site in progress or complete), and unassigned sites in the viewable regions, plus the alerts strip of #3459/#3350. The budget line is `unavailable`, never a zero: there is no finance data until #3872.
+      parameters:
+      - {name: portfolio, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The alerts.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoAlerts'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/pmo:
+    get:
+      tags: [settings]
+      operationId: getPmoSettings
+      summary: The PMO settings document (0.15.9643)
+      description: |
+        0.15.9643. One versioned document over the `pmo.*` settings sections (export, allocation, reports, rounding, reconciliation, strategy, contracts, metrics). Reads need `dashboard.view`.
+      responses:
+        '200':
+          description: The settings.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [settings]
+      operationId: setPmoSettings
+      summary: Save the PMO settings document (reason, If-Match, audited, versioned)
+      description: |
+        0.15.9643. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Each section merges with the stored one, so a section left out keeps its values. Reason 3 to 1000 characters, audited as `pmo_settings_update`.
+      x-db-path: admin_save_pmo_settings
+      parameters:
+      - {$ref: '#/components/parameters/IfMatch'}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/PmoSettingsInput'}
+      responses:
+        '200':
+          description: Saved.
+          headers:
+            ETag: {$ref: '#/components/headers/ETag'}
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/PmoSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/mail-policy:
     get:
       tags: [settings]
@@ -40400,6 +41435,287 @@ components:
                 properties:
                   key: { type: string }
                   name_en: { type: string }
+    AutomationFlow:
+      type: object
+      required: [id, code, name_en, name_ar, trigger, conditions, actions, enabled, version, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
+        name_en: { type: string, maxLength: 200 }
+        name_ar: { type: string, maxLength: 200 }
+        trigger: { type: object, additionalProperties: true, description: 'Closed per kind: state_changed {register_key, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key, state, days 1..3650}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}. Event triggers fire through automation_emit_event intake.' }
+        conditions: { type: [object, 'null'], additionalProperties: true, description: 'A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule takes none.' }
+        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true }, description: 'notify/escalate/email {audience system_admin|module|group|role|ball_holder|explicit, title_en, title_ar, body_en, body_ar, link?}, webhook {}, assign {user_id}, transition {to_state entry|review}, create {register_key, record_type?, fields?}, fill {field, value}, comment {text}, link_proposal {link_trigger_id}, pm_draft {schedule_id}.' }
+        enabled: { type: boolean, description: 'Rules start OFF.' }
+        version: { type: integer, description: 'The If-Match of PUT /settings/automation-flows/{id}.' }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+    AutomationFlowInput:
+      type: object
+      required: [code, name_en, name_ar, trigger, actions]
+      properties:
+        code: { type: string, pattern: '^[a-z0-9][a-z0-9-]{1,60}$' }
+        name_en: { type: string, maxLength: 200 }
+        name_ar: { type: string, maxLength: 200 }
+        trigger: { type: object, additionalProperties: true }
+        conditions: { type: [object, 'null'], additionalProperties: true }
+        actions: { type: array, minItems: 1, maxItems: 10, items: { type: object, additionalProperties: true } }
+        enabled: { type: boolean }
+    AutomationFlowSaved:
+      type: object
+      required: [id, version]
+      properties:
+        id: { type: string, format: uuid }
+        version: { type: integer }
+    AutomationFlowsResponse:
+      type: object
+      required: [rules, alert_rules, link_triggers, catalogue, orchestration, governance]
+      properties:
+        rules:
+          type: array
+          items: { $ref: '#/components/schemas/AutomationFlow' }
+        alert_rules:
+          type: array
+          description: 'The alert rules of the two kinds the triggers reuse, read through.'
+          items: { $ref: '#/components/schemas/AlertRule' }
+        link_triggers:
+          type: object
+          additionalProperties: true
+          description: 'The link triggers, read through (links, triggers).'
+        orchestration:
+          $ref: '#/components/schemas/OrchestrationSettings'
+        governance:
+          $ref: '#/components/schemas/GovernanceAutomationSettings'
+        catalogue:
+          type: object
+          required: [triggers, pmo_events, record_events, engine_sources, states, record_states, audiences, action_types, registers, date_fields, fields, users, groups, roles, schedules, modules]
+          properties:
+            triggers:
+              type: array
+              items:
+                type: object
+                required: [kind, params]
+                properties:
+                  kind: { type: string }
+                  params: { type: array, items: { type: string } }
+            pmo_events: { type: array, items: { type: string, enum: [gate_decided, demand_accepted] } }
+            record_events: { type: array, items: { type: string, enum: [created, updated, field_changed] } }
+            engine_sources: { type: array, items: { type: string } }
+            states: { type: array, items: { type: string, enum: [submitted, in_review, approved, returned] } }
+            record_states: { type: array, items: { type: string, enum: [entry, in_review, in_approval, approved] } }
+            audiences: { type: array, items: { type: string, enum: [system_admin, module, group, role, ball_holder, explicit] } }
+            action_types: { type: array, items: { type: string, enum: [notify, escalate, email, webhook, assign, transition, create, fill, comment, link_proposal, pm_draft] } }
+            registers:
+              type: array
+              items:
+                type: object
+                required: [register_key, name_en, name_ar, module_key]
+                properties:
+                  register_key: { type: string }
+                  name_en: { type: string }
+                  name_ar: { type: [string, 'null'] }
+                  module_key: { type: string }
+            date_fields:
+              type: array
+              items:
+                type: object
+                required: [register_key, code, label_en, label_ar]
+                properties:
+                  register_key: { type: string }
+                  code: { type: string }
+                  label_en: { type: string }
+                  label_ar: { type: [string, 'null'] }
+            fields:
+              type: array
+              items:
+                type: object
+                required: [register_key, code, label_en, label_ar]
+                properties:
+                  register_key: { type: string }
+                  code: { type: string }
+                  label_en: { type: string }
+                  label_ar: { type: [string, 'null'] }
+            users:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+            groups:
+              type: array
+              items:
+                type: object
+                required: [id, name]
+                properties:
+                  id: { type: string, format: uuid }
+                  name: { type: string }
+            roles:
+              type: array
+              items:
+                type: object
+                required: [code, name_en]
+                properties:
+                  code: { type: string }
+                  name_en: { type: string }
+            schedules:
+              type: array
+              description: 'The PM schedules a pm_draft action picks from.'
+              items: { type: object, additionalProperties: true }
+            modules:
+              type: array
+              items:
+                type: object
+                required: [key, name_en]
+                properties:
+                  key: { type: string }
+                  name_en: { type: string }
+    OrchestrationSettings:
+      type: object
+      required: [enabled, assign, transition, create, fill, comment, escalate, email, webhook, event_intake, outbox, outbox_max_attempts, outbox_retry_minutes, outbox_batch, version]
+      properties:
+        enabled: { type: boolean, description: 'Master switch. All OFF by default.' }
+        assign: { type: boolean }
+        transition: { type: boolean }
+        create: { type: boolean }
+        fill: { type: boolean }
+        comment: { type: boolean }
+        escalate: { type: boolean }
+        email: { type: boolean }
+        webhook: { type: boolean }
+        event_intake: { type: boolean, description: 'automation_emit_event intake from every engine.' }
+        outbox: { type: boolean, description: 'Transactional event outbox with retry (OFF by default). Canonical occurrence dedupe applies either way.' }
+        outbox_max_attempts: { type: integer, minimum: 1, maximum: 20 }
+        outbox_retry_minutes: { type: integer, minimum: 1, maximum: 1440 }
+        outbox_batch: { type: integer, minimum: 1, maximum: 500 }
+        version: { type: integer }
+    GovernanceAutomationSettings:
+      type: object
+      required: [enabled, notify_admins, max_actions_per_run, approval, duplicate, data_quality, quarantine, permission, version]
+      properties:
+        enabled: { type: boolean, description: 'Master switch. All OFF by default.' }
+        notify_admins: { type: boolean }
+        max_actions_per_run: { type: integer, minimum: 1, maximum: 1000 }
+        approval:
+          type: object
+          required: [enabled, max_per_run, escalate_after_days, auto_approve_after_days, allow_final, registers, max_level, exclude_returned, notify_ball_holder]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            escalate_after_days: { type: integer, minimum: 0, maximum: 365 }
+            auto_approve_after_days: { type: integer, minimum: 0, maximum: 365, description: '0 = never.' }
+            allow_final: { type: boolean }
+            registers: { type: array, items: { type: string } }
+            max_level: { type: integer, minimum: 1, maximum: 9 }
+            exclude_returned: { type: boolean }
+            notify_ball_holder: { type: boolean }
+        duplicate:
+          type: object
+          required: [enabled, max_per_run, min_confidence, party_types]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            min_confidence: { type: integer, minimum: 50, maximum: 100 }
+            party_types: { type: array, items: { type: string } }
+        data_quality:
+          type: object
+          required: [enabled, max_per_run, registers, states, trim, collapse_spaces, empty_to_null, lower_email]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            registers: { type: array, items: { type: string } }
+            states: { type: array, items: { type: string, enum: [entry, in_review] } }
+            trim: { type: boolean }
+            collapse_spaces: { type: boolean }
+            empty_to_null: { type: boolean }
+            lower_email: { type: boolean }
+        quarantine:
+          type: object
+          required: [enabled, max_per_run, min_age_hours, profiles, allow_skipped]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            min_age_hours: { type: integer, minimum: 0, maximum: 8760 }
+            profiles: { type: array, items: { type: string } }
+            allow_skipped: { type: boolean }
+        permission:
+          type: object
+          required: [enabled, max_per_run, renew_within_days, extend_days, max_renewals, include_assignments, include_delegations, exclude_system_admins]
+          properties:
+            enabled: { type: boolean }
+            max_per_run: { type: integer, minimum: 1, maximum: 1000 }
+            renew_within_days: { type: integer, minimum: 0, maximum: 365 }
+            extend_days: { type: integer, minimum: 1, maximum: 365 }
+            max_renewals: { type: integer, minimum: 0, maximum: 99 }
+            include_assignments: { type: boolean }
+            include_delegations: { type: boolean }
+            exclude_system_admins: { type: boolean }
+        version: { type: integer }
+        recent_runs:
+          type: array
+          items:
+            type: object
+            required: [kind, target, period_key, status, detail, created_at]
+            properties:
+              kind: { type: string, enum: [approval, duplicate, data_quality, quarantine, permission] }
+              target: { type: string }
+              period_key: { type: string }
+              status: { type: string, enum: [claimed, done, skipped, failed] }
+              detail: { type: object, additionalProperties: true }
+              created_at: { type: string, format: date-time }
+        doors:
+          type: object
+          required: [contractor_merge, attachment_status, attachments_table]
+          properties:
+            contractor_merge: { type: boolean }
+            attachment_status: { type: boolean }
+            attachments_table: { type: boolean }
+    GovernanceAutomationPreview:
+      type: object
+      required: [dry_run, enabled, approval, duplicate, data_quality, quarantine, permission, doors]
+      properties:
+        dry_run: { type: boolean }
+        enabled: { type: boolean }
+        approval: { type: integer, minimum: 0 }
+        duplicate: { type: integer, minimum: 0 }
+        data_quality: { type: integer, minimum: 0 }
+        quarantine: { type: integer, minimum: 0 }
+        permission: { type: integer, minimum: 0 }
+        doors: { type: object, additionalProperties: { type: boolean } }
+
+    AutomationFlowPreview:
+      type: object
+      required: [rule_id, dry_run, total, targets, actions]
+      properties:
+        rule_id: { type: string, format: uuid }
+        dry_run: { type: boolean }
+        total: { type: integer, minimum: 0 }
+        targets:
+          type: array
+          items:
+            type: object
+            required: [period_key, target, target_kind, label]
+            properties:
+              period_key: { type: string }
+              target: { type: string }
+              target_kind: { type: string, enum: [record, region, schedule] }
+              label: { type: [string, 'null'] }
+        actions: { type: array, items: { type: object, additionalProperties: true } }
+    AutomationFlowLog:
+      type: object
+      required: [rule_id, fires]
+      properties:
+        rule_id: { type: string, format: uuid }
+        fires:
+          type: array
+          items:
+            type: object
+            required: [fired_at, period_key, target]
+            properties:
+              fired_at: { type: string, format: date-time }
+              period_key: { type: string }
+              target: { type: string }
     IdleTaskAlertSetting:
       type: object
       required: [enabled, working_days, version]
@@ -44663,6 +45979,676 @@ components:
           type: array
           maxItems: 50
           items: {$ref: '#/components/schemas/GoalInput'}
+    PmoPortfolio:
+      type: object
+      required: [id, code, name_en, name_ar, is_default, row_version, member_level, project_count, site_count]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        is_default: {type: boolean}
+        row_version: {type: integer}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+        member_level: {type: string, enum: [admin, executive, pmo, delivery]}
+        project_count: {type: integer}
+        site_count: {type: integer}
+        projects:
+          type: array
+          items:
+            type: object
+            required: [id, code, name_en, name_ar, status, row_version, site_count, sites_completed]
+            properties:
+              id: {type: string, format: uuid}
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              status: {type: string, enum: [draft, active, on_hold, terminated, complete]}
+              row_version: {type: integer}
+              site_count: {type: integer}
+              sites_completed: {type: integer}
+    PmoPortfolioList:
+      type: object
+      required: [portfolios]
+      properties:
+        portfolios:
+          type: array
+          items: {$ref: '#/components/schemas/PmoPortfolio'}
+    PmoProject:
+      type: object
+      required: [id, code, name_en, name_ar, status, row_version, portfolio_id, portfolio_code, site_count, sites]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        status: {type: string, enum: [draft, active, on_hold, terminated, complete]}
+        row_version: {type: integer}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+        portfolio_id: {type: [string, 'null'], format: uuid}
+        portfolio_code: {type: [string, 'null']}
+        site_count: {type: integer}
+        sites:
+          type: array
+          items:
+            type: object
+            required: [site_id, site_code, name, region_id, overall_status, current_milestone]
+            properties:
+              site_id: {type: string, format: uuid}
+              site_code: {type: string}
+              name: {type: [string, 'null']}
+              region_id: {type: integer}
+              overall_status: {type: string, enum: [not_started, in_progress, on_hold, completed, cancelled]}
+              current_milestone: {type: [string, 'null']}
+    PmoProjectList:
+      type: object
+      required: [projects, total]
+      properties:
+        projects:
+          type: array
+          items: {$ref: '#/components/schemas/PmoProject'}
+        total: {type: integer}
+    PmoRollup:
+      type: object
+      required: [portfolio_id, ref_date, computed_at, projects, totals, partial, excluded]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        ref_date: {type: string, format: date}
+        computed_at: {type: string, format: date-time}
+        projects:
+          type: array
+          items:
+            type: object
+            required: [id, code, name_en, status, sites, sites_completed, sites_in_progress, sites_not_started, sites_on_hold, sites_cancelled]
+            properties:
+              id: {type: string, format: uuid}
+              code: {type: string}
+              name_en: {type: string}
+              status: {type: string}
+              sites: {type: integer}
+              sites_completed: {type: integer}
+              sites_in_progress: {type: integer}
+              sites_not_started: {type: integer}
+              sites_on_hold: {type: integer}
+              sites_cancelled: {type: integer}
+        totals:
+          type: object
+          required: [projects, sites, sites_completed, sites_in_progress, sites_not_started, sites_on_hold, sites_cancelled]
+          properties:
+            projects: {type: integer}
+            sites: {type: integer}
+            sites_completed: {type: integer}
+            sites_in_progress: {type: integer}
+            sites_not_started: {type: integer}
+            sites_on_hold: {type: integer}
+            sites_cancelled: {type: integer}
+        partial: {type: boolean}
+        excluded:
+          type: object
+          required: [sites, regions]
+          properties:
+            sites: {type: integer}
+            regions:
+              type: array
+              items: {type: integer}
+    PmoMemberList:
+      type: object
+      required: [portfolio_id, members]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        members:
+          type: array
+          items:
+            type: object
+            required: [user_id, display_name, level, created_at]
+            properties:
+              user_id: {type: string, format: uuid}
+              display_name: {type: string}
+              level: {type: string, enum: [executive, pmo, delivery, operator]}
+              created_at: {type: string, format: date-time}
+    PmoPortfolioSites:
+      type: object
+      required: [portfolio_id, sites]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        sites:
+          type: array
+          items:
+            type: object
+            required: [site_id, site_code, project_id, region_id, overall_status]
+            properties:
+              site_id: {type: string, format: uuid}
+              site_code: {type: string}
+              project_id: {type: [string, 'null'], format: uuid}
+              region_id: {type: integer}
+              overall_status: {type: string}
+    PmoRegionList:
+      type: object
+      required: [regions]
+      properties:
+        regions:
+          type: array
+          items:
+            type: object
+            required: [region_id, code, name_en, name_ar, site_count, project_site_count, unassigned_site_count]
+            properties:
+              region_id: {type: integer}
+              code: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              site_count: {type: integer}
+              project_site_count: {type: integer}
+              unassigned_site_count: {type: integer}
+    PmoRegionSites:
+      type: object
+      required: [region_id, return_to, region_code, region_name_en, region_name_ar, sites, total, unassigned]
+      properties:
+        region_id: {type: integer}
+        return_to: {type: string}
+        region_code: {type: string}
+        region_name_en: {type: string}
+        region_name_ar: {type: [string, 'null']}
+        sites:
+          type: array
+          items:
+            type: object
+            required: [site_id, site_code, name, region_id, overall_status, current_milestone, project_id, project_code, project_name_en]
+            properties:
+              site_id: {type: string, format: uuid}
+              site_code: {type: string}
+              name: {type: [string, 'null']}
+              region_id: {type: integer}
+              overall_status: {type: string}
+              current_milestone: {type: [string, 'null']}
+              project_id: {type: [string, 'null'], format: uuid}
+              project_code: {type: [string, 'null']}
+              project_name_en: {type: [string, 'null']}
+        total: {type: integer}
+        unassigned: {type: integer}
+    PmoStrategy:
+      type: object
+      required: [id, code, name_en, name_ar, horizon, status, row_version, goals]
+      properties:
+        id: {type: string, format: uuid}
+        code: {type: string}
+        name_en: {type: string}
+        name_ar: {type: [string, 'null']}
+        horizon: {type: [string, 'null']}
+        status: {type: string, enum: [draft, active, archived]}
+        row_version: {type: integer}
+        created_at: {type: [string, 'null'], format: date-time}
+        updated_at: {type: [string, 'null'], format: date-time}
+        goals:
+          type: array
+          items:
+            type: object
+            required: [goal_id, title_en, title_ar, status, period]
+            properties:
+              goal_id: {type: string, format: uuid}
+              title_en: {type: string}
+              title_ar: {type: [string, 'null']}
+              status: {type: string}
+              period: {type: [string, 'null']}
+    PmoStrategyList:
+      type: object
+      required: [strategies]
+      properties:
+        strategies:
+          type: array
+          items: {$ref: '#/components/schemas/PmoStrategy'}
+    PmoStrategyGoals:
+      type: object
+      required: [strategy_id, goals]
+      properties:
+        strategy_id: {type: string, format: uuid}
+        goals:
+          type: array
+          items:
+            type: object
+            required: [goal_id, title_en, status]
+            properties:
+              goal_id: {type: string, format: uuid}
+              title_en: {type: string}
+              title_ar: {type: [string, 'null']}
+              status: {type: string}
+              period: {type: [string, 'null']}
+    PmoStrategicFit:
+      type: object
+      required: [project_id, weight, score, basis, goals]
+      properties:
+        project_id: {type: string, format: uuid}
+        weight: {type: number}
+        score: {type: [number, 'null']}
+        basis: {type: string}
+        goals:
+          type: array
+          items:
+            type: object
+            required: [goal_id, title_en, status, progress, key_results]
+            properties:
+              goal_id: {type: string, format: uuid}
+              title_en: {type: string}
+              status: {type: string}
+              progress: {type: [number, 'null']}
+              key_results: {type: integer}
+    PmoTermination:
+      type: object
+      required: [id, project_id, decision, status, reason, project_code, project_name_en, steps]
+      properties:
+        id: {type: string, format: uuid}
+        project_id: {type: string, format: uuid}
+        decision: {type: string}
+        status: {type: string, enum: [requested, blocked, complete]}
+        reason: {type: string}
+        created_at: {type: string, format: date-time}
+        updated_at: {type: string, format: date-time}
+        project_code: {type: string}
+        project_name_en: {type: string}
+        steps:
+          type: array
+          items:
+            type: object
+            required: [step, status, dependency, carrier_pr, detail]
+            properties:
+              step: {type: string, enum: [project_status, funding_release, allocations_release, demand_close]}
+              status: {type: string, enum: [pending, done, blocked]}
+              dependency: {type: [string, 'null']}
+              carrier_pr: {type: [integer, 'null']}
+              detail: {type: object}
+    PmoRebalanceRun:
+      type: object
+      required: [id, strategy_id, status, reason, items]
+      properties:
+        id: {type: string, format: uuid}
+        strategy_id: {type: string, format: uuid}
+        status: {type: string, enum: [decided, applied]}
+        reason: {type: string}
+        created_at: {type: string, format: date-time}
+        items:
+          type: array
+          items:
+            type: object
+            required: [project_id, project_code, action, reason]
+            properties:
+              project_id: {type: string, format: uuid}
+              project_code: {type: string}
+              action: {type: string, enum: [increase, decrease, hold, terminate]}
+              reason: {type: string}
+    PmoMetricDefinitionList:
+      type: object
+      required: [definitions]
+      properties:
+        definitions:
+          type: array
+          items:
+            type: object
+            required: [key, name_en, name_ar, formula, unit, scope, recomputable, dependency]
+            properties:
+              key: {type: string}
+              name_en: {type: string}
+              name_ar: {type: [string, 'null']}
+              formula: {type: string}
+              unit: {type: string, enum: [count, percent, ratio, days]}
+              scope: {type: string, enum: [portfolio, all]}
+              recomputable: {type: boolean}
+              dependency: {type: [string, 'null']}
+    PmoMetricValue:
+      type: object
+      required: [scope_key, metric_key, ref_date, value, inputs_hash, computed_at, recomputable, dependency]
+      properties:
+        scope_key: {type: string}
+        metric_key: {type: string}
+        ref_date: {type: string, format: date}
+        value: {type: number}
+        inputs_hash: {type: string}
+        computed_at: {type: string, format: date-time}
+        recomputable: {type: boolean}
+        dependency: {type: [string, 'null']}
+    PmoMetricsComputed:
+      type: object
+      required: [scope_key, ref_date, computed_at, inputs_hash, metrics]
+      properties:
+        scope_key: {type: string}
+        ref_date: {type: string, format: date}
+        computed_at: {type: string, format: date-time}
+        inputs_hash: {type: string}
+        metrics:
+          type: object
+          additionalProperties: {type: number}
+    PmoReconciliation:
+      type: object
+      required: [scope_key, ref_date, bound, computed_at, checks, reconciled]
+      properties:
+        scope_key: {type: string}
+        ref_date: {type: string, format: date}
+        bound: {type: number}
+        computed_at: {type: string, format: date-time}
+        checks:
+          type: array
+          items:
+            type: object
+            required: [metric, pmo_value, site_value, deviation, within_bound]
+            properties:
+              metric: {type: string}
+              pmo_value: {type: number}
+              site_value: {type: number}
+              deviation: {type: number}
+              within_bound: {type: boolean}
+        reconciled: {type: boolean}
+    PmoBenefitGoalLinks:
+      type: object
+      required: [benefit_id, links]
+      properties:
+        benefit_id: {type: string, format: uuid}
+        links:
+          type: array
+          items:
+            type: object
+            required: [id, goal_id, goal_title_en, goal_status, measurement_source, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              goal_id: {type: string, format: uuid}
+              goal_title_en: {type: string}
+              goal_status: {type: string}
+              measurement_source: {type: string}
+              created_at: {type: string, format: date-time}
+    PmoBenefitReviews:
+      type: object
+      required: [benefit_id, reviews]
+      properties:
+        benefit_id: {type: string, format: uuid}
+        reviews:
+          type: array
+          items:
+            type: object
+            required: [id, realized_value, outcome, next_review_date, reviewed_by, created_at]
+            properties:
+              id: {type: string, format: uuid}
+              realized_value: {type: number}
+              outcome: {type: string}
+              next_review_date: {type: [string, 'null'], format: date}
+              reviewed_by: {type: [string, 'null'], format: uuid}
+              created_at: {type: string, format: date-time}
+    PmoContractorCheck:
+      type: object
+      required: [record_id, exists, current, state, version_no, updated_at, age_days, freshness_days, stale, valid, detail]
+      properties:
+        record_id: {type: string, format: uuid}
+        exists: {type: boolean}
+        current: {type: boolean}
+        state: {type: [string, 'null']}
+        version_no: {type: [integer, 'null']}
+        updated_at: {type: [string, 'null'], format: date-time}
+        age_days: {type: [integer, 'null']}
+        freshness_days: {type: integer}
+        stale: {type: [boolean, 'null']}
+        valid: {type: boolean}
+        detail: {type: string}
+    PmoAlerts:
+      type: object
+      required: [portfolio_id, computed_at, budget, on_hold, stalled, unassigned_sites, strip]
+      properties:
+        portfolio_id: {type: string, format: uuid}
+        computed_at: {type: string, format: date-time}
+        budget: {type: string, enum: [unavailable]}
+        on_hold:
+          type: array
+          items:
+            type: object
+            required: [id, code, name_en]
+            properties:
+              id: {type: string, format: uuid}
+              code: {type: string}
+              name_en: {type: string}
+        stalled:
+          type: array
+          items:
+            type: object
+            required: [id, code, name_en]
+            properties:
+              id: {type: string, format: uuid}
+              code: {type: string}
+              name_en: {type: string}
+        unassigned_sites: {type: integer}
+        strip: {type: object}
+    PmoMemberProjects:
+      type: object
+      required: [project_ids]
+      properties:
+        project_ids:
+          type: array
+          items: {type: string, format: uuid}
+    PmoSettings:
+      type: object
+      required: [version, export, allocation, reports, rounding, reconciliation, strategy, contracts, metrics, portfolio, updated_at, updated_by]
+      properties:
+        version: {type: integer}
+        export:
+          type: object
+          required: [default_format, notify_on_done, include_audit]
+          properties:
+            default_format: {type: string, enum: [xlsx, csv]}
+            notify_on_done: {type: boolean}
+            include_audit: {type: boolean}
+        allocation:
+          type: object
+          required: [default_weekly_hours, allow_overload]
+          properties:
+            default_weekly_hours: {type: integer}
+            allow_overload: {type: boolean}
+        reports:
+          type: object
+          required: [default_scope, include_unverified]
+          properties:
+            default_scope: {type: string}
+            include_unverified: {type: boolean}
+        rounding:
+          type: object
+          required: [deviation_bound]
+          properties:
+            deviation_bound: {type: number}
+        reconciliation:
+          type: object
+          required: [enabled]
+          properties:
+            enabled: {type: boolean}
+        strategy:
+          type: object
+          required: [fit_weight]
+          properties:
+            fit_weight: {type: number}
+        contracts:
+          type: object
+          required: [contractor_freshness_days]
+          properties:
+            contractor_freshness_days: {type: integer}
+        metrics:
+          type: object
+          required: [scope_default]
+          properties:
+            scope_default: {type: string}
+        portfolio:
+          type: object
+          required: [operator_enabled, operator_can_manage_members, operator_can_assign_projects, operator_can_assign_sites]
+          properties:
+            operator_enabled: {type: boolean}
+            operator_can_manage_members: {type: boolean}
+            operator_can_assign_projects: {type: boolean}
+            operator_can_assign_sites: {type: boolean}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: {type: [string, 'null'], format: uuid}
+    PmoPortfolioInput:
+      type: object
+      required: [reason, code, name_en]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        code: {type: string, minLength: 1, maxLength: 40}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+        name_ar: {type: [string, 'null'], maxLength: 200}
+        is_default: {type: boolean}
+    PmoProjectInput:
+      type: object
+      required: [reason, code, name_en]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        code: {type: string, minLength: 3, maxLength: 30}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+        name_ar: {type: [string, 'null'], maxLength: 200}
+        status: {type: string, enum: [draft, active, on_hold, terminated, complete]}
+        portfolio_id: {type: [string, 'null'], format: uuid}
+    PmoPortfolioMemberInput:
+      type: object
+      required: [reason, user_id, level]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        user_id: {type: string, format: uuid}
+        level: {type: string, enum: [executive, pmo, delivery]}
+    PmoPortfolioMemberRemoveInput:
+      type: object
+      required: [reason, user_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        user_id: {type: string, format: uuid}
+    PmoProjectSiteInput:
+      type: object
+      required: [reason, site_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        site_id: {type: string, format: uuid}
+    PmoStrategyInput:
+      type: object
+      required: [reason, code, name_en]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        code: {type: string, minLength: 1, maxLength: 40}
+        name_en: {type: string, minLength: 1, maxLength: 200}
+        name_ar: {type: [string, 'null'], maxLength: 200}
+        horizon: {type: [string, 'null'], maxLength: 40}
+        status: {type: string, enum: [draft, active, archived]}
+    PmoStrategyGoalInput:
+      type: object
+      required: [reason, goal_id]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        goal_id: {type: string, format: uuid}
+    PmoTerminateInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+    PmoRebalanceRunInput:
+      type: object
+      required: [reason, strategy_id, items]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        strategy_id: {type: string, format: uuid}
+        items:
+          type: array
+          minItems: 1
+          maxItems: 500
+          items:
+            type: object
+            required: [project_id, action, reason]
+            additionalProperties: false
+            properties:
+              project_id: {type: string, format: uuid}
+              action: {type: string, enum: [increase, decrease, hold, terminate]}
+              reason: {type: string, minLength: 3, maxLength: 1000}
+    PmoMetricsComputeInput:
+      type: object
+      required: [scope_key]
+      additionalProperties: false
+      properties:
+        scope_key: {type: string, minLength: 1, maxLength: 100}
+        ref_date: {type: string, format: date}
+    PmoBenefitGoalLinkInput:
+      type: object
+      required: [reason, benefit_id, goal_id, measurement_source]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        benefit_id: {type: string, format: uuid}
+        goal_id: {type: string, format: uuid}
+        measurement_source: {type: string, minLength: 1, maxLength: 500}
+    PmoBenefitReviewInput:
+      type: object
+      required: [reason, benefit_id, realized_value, outcome]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        benefit_id: {type: string, format: uuid}
+        realized_value: {type: number, minimum: 0}
+        outcome: {type: string, minLength: 1, maxLength: 500}
+        next_review_date: {type: [string, 'null'], format: date}
+    PmoSettingsInput:
+      type: object
+      required: [reason]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        export:
+          type: object
+          additionalProperties: false
+          properties:
+            default_format: {type: string, enum: [xlsx, csv]}
+            notify_on_done: {type: boolean}
+            include_audit: {type: boolean}
+        allocation:
+          type: object
+          additionalProperties: false
+          properties:
+            default_weekly_hours: {type: integer, minimum: 1, maximum: 168}
+            allow_overload: {type: boolean}
+        reports:
+          type: object
+          additionalProperties: false
+          properties:
+            default_scope: {type: string, minLength: 1, maxLength: 100}
+            include_unverified: {type: boolean}
+        rounding:
+          type: object
+          additionalProperties: false
+          properties:
+            deviation_bound: {type: number, minimum: 0, maximum: 1}
+        reconciliation:
+          type: object
+          additionalProperties: false
+          properties:
+            enabled: {type: boolean}
+        strategy:
+          type: object
+          additionalProperties: false
+          properties:
+            fit_weight: {type: number, minimum: 0, maximum: 100}
+        contracts:
+          type: object
+          additionalProperties: false
+          properties:
+            contractor_freshness_days: {type: integer, minimum: 1, maximum: 3650}
+        metrics:
+          type: object
+          additionalProperties: false
+          properties:
+            scope_default: {type: string, minLength: 1, maxLength: 100}
+        portfolio:
+          type: object
+          additionalProperties: false
+          properties:
+            operator_enabled: {type: boolean}
+            operator_can_manage_members: {type: boolean}
+            operator_can_assign_projects: {type: boolean}
+            operator_can_assign_sites: {type: boolean}
     Goals:
       type: object
       required: [version, goals, catalogue, updated_at, updated_by]
