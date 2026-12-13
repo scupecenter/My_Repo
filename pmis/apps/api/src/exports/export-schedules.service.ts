@@ -176,7 +176,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
       await this.db.tx.$executeRaw`SAVEPOINT export_sched`;
       try {
-        const r = await this.exports.start(auth, body, key, onStarted, s.mail ? { name: s.name } : undefined);
+        const r = await this.exports.start(auth, body, key, onStarted, { name: s.name, scheduleId: s.id, mail: s.mail === true });
         await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
         await this.markAttempt(s.id, String(r.id), null, false);
       } catch (e) {
@@ -234,6 +234,12 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       await applyContext(tx, jobContext('export_schedules'));
       const lock = await tx.$queryRaw<{ ok: boolean }[]>`SELECT pg_try_advisory_xact_lock(hashtext('sham.export_schedules')) AS ok`;
       if (!lock[0]?.ok) return [] as UnattendedRow[];
+      // m-24 auto-stop: pause the schedules of owners who are no longer active before the pass (job context, no actor).
+      await tx.$executeRaw`SAVEPOINT export_autopause`;
+      try {
+        await tx.$executeRaw(Prisma.sql`SELECT export_schedule_autopause_inactive()`);
+        await tx.$executeRaw`RELEASE SAVEPOINT export_autopause`;
+      } catch { await tx.$executeRaw`ROLLBACK TO SAVEPOINT export_autopause`; }
       return (await tx.$queryRaw<{ r: UnattendedRow[] }[]>`SELECT export_schedules_due_unattended() AS r`)[0]?.r ?? [];
     }, { maxWait: 10_000, timeout: 30_000 });
     let started = 0;
@@ -254,7 +260,7 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
               await this.pruneRecipients(s.id);
               // A retry is a new attempt, not the same start: its own idempotency key, so a failed first attempt never stands in for it.
               const key = `sched-${s.id}-${new Date(s.next_due_at).toISOString()}${s.retries ? '-retry' : ''}`;
-              const r = await this.exports.start(auth, bodyOf(s.spec), key, (go) => { gos.push(go); }, s.mail ? { name: s.name } : undefined);
+              const r = await this.exports.start(auth, bodyOf(s.spec), key, (go) => { gos.push(go); }, { name: s.name, scheduleId: s.id, mail: s.mail === true });
               await this.db.tx.$executeRaw`RELEASE SAVEPOINT export_sched`;
               await this.markAttempt(s.id, String(r.id), null, false);
             } catch (e) {
