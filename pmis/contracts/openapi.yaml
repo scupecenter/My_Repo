@@ -16273,7 +16273,7 @@ paths:
       x-step-up: true
       x-db-path: admin_set_data_quality_trends
       parameters:
-      - {name: If-Match, in: header, required: true, schema: {$ref: '#/components/parameters/IfMatch'}}
+      - {$ref: '#/components/parameters/IfMatch'}
       requestBody:
         required: true
         content:
