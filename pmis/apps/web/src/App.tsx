@@ -10,7 +10,6 @@ import { Shell } from '@/components/Shell';
 import { safeNext } from '@/lib/nextPath';
 import { Home } from '@/components/Home';
 import { Portal, guestAssignment } from '@/pages/Portal';
-
 import { ChangePassword } from '@/pages/ChangePassword';
 import { InviteAccept } from '@/pages/InviteAccept';
 import { EmployeeId } from '@/pages/EmployeeId';
@@ -18,26 +17,37 @@ import { Login, USE_MOCKS } from '@/pages/Login';
 import { ForgotPassword } from '@/pages/ForgotPassword';
 import { ResetPassword } from '@/pages/ResetPassword';
 import { MockM365, MockStepUp, StepUpDone } from '@/pages/MockM365';
-
-import { Timesheet } from '@/pages/Timesheet';
 import { Pending } from '@/pages/Pending';
 import { FaviconSync } from '@/components/PublicLogo';
+import { ConnectManifestSync } from '@/components/ConnectManifestSync';
+import { ScreenSkeleton } from '@/components/States';
 
-/* N-020: every page behind the shell loads as its own chunk; the login and session-gate screens stay in the entry chunk. */
+/* Non-critical routes load as their own chunk when opened; the boot/session-gate screens above stay in the entry chunk (never lazy). */
 const PeopleAdminLayout = lazy(() => import('@/components/PeopleAdmin').then((m) => ({ default: m.PeopleAdminLayout })));
+const StaffRegistry = lazy(() => import('@/pages/StaffRegistry').then((m) => ({ default: m.StaffRegistry })));
 const Approvals = lazy(() => import('@/pages/Approvals').then((m) => ({ default: m.Approvals })));
 const Field = lazy(() => import('@/pages/Field').then((m) => ({ default: m.Field })));
+const Attendance = lazy(() => import('@/pages/Attendance').then((m) => ({ default: m.Attendance })));
 const Inbox = lazy(() => import('@/pages/Inbox').then((m) => ({ default: m.Inbox })));
 const LinkProposals = lazy(() => import('@/pages/LinkProposals').then((m) => ({ default: m.LinkProposals })));
 const StatusUpdates = lazy(() => import('@/pages/StatusUpdates').then((m) => ({ default: m.StatusUpdates })));
 const Workload = lazy(() => import('@/pages/Workload').then((m) => ({ default: m.Workload })));
 const Capacity = lazy(() => import('@/pages/Capacity').then((m) => ({ default: m.Capacity })));
 const Dashboard = lazy(() => import('@/pages/Dashboard').then((m) => ({ default: m.Dashboard })));
+const Pmo = lazy(() => import('@/pages/Pmo').then((m) => ({ default: m.Pmo })));
+const PmoDashboard = lazy(() => import('@/pages/PmoDashboard').then((m) => ({ default: m.PmoDashboard })));
+const PmoProjectSites = lazy(() => import('@/pages/PmoProjectSites').then((m) => ({ default: m.PmoProjectSites })));
+const PmoRegionSites = lazy(() => import('@/pages/PmoRegionSites').then((m) => ({ default: m.PmoRegionSites })));
+const Portfolio = lazy(() => import('@/pages/Portfolio').then((m) => ({ default: m.Portfolio })));
+const ProjectPicker = lazy(() => import('@/pages/ProjectPicker').then((m) => ({ default: m.ProjectPicker })));
 const SharedDashboard = lazy(() => import('@/components/DashboardShare').then((m) => ({ default: m.SharedDashboard })));
 const ManualItems = lazy(() => import('@/pages/ManualItems').then((m) => ({ default: m.ManualItems })));
+const PublicIntake = lazy(() => import('@/pages/PublicIntake').then((m) => ({ default: m.PublicIntake })));
 const MatrixPage = lazy(() => import('@/pages/Matrix').then((m) => ({ default: m.MatrixPage })));
 const MyWork = lazy(() => import('@/pages/MyWork').then((m) => ({ default: m.MyWork })));
 const DailyPlan = lazy(() => import('@/pages/DailyPlan').then((m) => ({ default: m.DailyPlan })));
+const Mail = lazy(() => import('@/pages/mail/MailPage').then((m) => ({ default: m.Mail })));
+const Timesheet = lazy(() => import('@/pages/Timesheet').then((m) => ({ default: m.Timesheet })));
 const RegisterPage = lazy(() => import('@/pages/Register').then((m) => ({ default: m.RegisterPage })));
 const RegisterRecordPage = lazy(() => import('@/pages/Register').then((m) => ({ default: m.RegisterRecordPage })));
 const Companies = lazy(() => import('@/pages/Companies').then((m) => ({ default: m.Companies })));
@@ -48,11 +58,13 @@ const ReportBuilderPage = lazy(() => import('@/pages/ReportBuilder').then((m) =>
 const FinanceHubPage = lazy(() => import('@/pages/FinanceHub').then((m) => ({ default: m.FinanceHubPage })));
 const CustomRegistersHub = lazy(() => import('./pages/CustomRegistersHub').then((m) => ({ default: m.CustomRegistersHub })));
 const TemplatesPage = lazy(() => import('@/pages/Templates').then((m) => ({ default: m.TemplatesPage })));
+const DataHubMapping = lazy(() => import('@/pages/DataHubMapping').then((m) => ({ default: m.DataHubMapping })));
 const LibraryForms = lazy(() => import('@/pages/library/Forms').then((m) => ({ default: m.LibraryForms })));
 const LibraryTemplates = lazy(() => import('@/pages/library/Templates').then((m) => ({ default: m.LibraryTemplates })));
 const ArchiveList = lazy(() => import('@/pages/library/Archive').then((m) => ({ default: m.ArchiveList })));
 const LibraryArchive = lazy(() => import('@/pages/library/Archive').then((m) => ({ default: m.LibraryArchive })));
 const LibraryMedia = lazy(() => import('@/pages/library/Media').then((m) => ({ default: m.LibraryMedia })));
+const LibraryKnowledge = lazy(() => import('@/pages/library/Knowledge').then((m) => ({ default: m.LibraryKnowledge })));
 const ReconciliationPage = lazy(() => import('@/pages/Reconciliation').then((m) => ({ default: m.ReconciliationPage })));
 const AsBuiltItems = lazy(() => import('@/pages/AsBuiltItems').then((m) => ({ default: m.AsBuiltItems })));
 const MenuGroup = lazy(() => import('./pages/MenuGroup').then((m) => ({ default: m.MenuGroup })));
@@ -75,6 +87,8 @@ const Users = lazy(() => import('@/pages/Users').then((m) => ({ default: m.Users
 const Profile = lazy(() => import('@/pages/Profile').then((m) => ({ default: m.Profile })));
 const WhatsNew = lazy(() => import('@/pages/WhatsNew').then((m) => ({ default: m.WhatsNew })));
 const Guide = lazy(() => import('@/pages/Guide').then((m) => ({ default: m.Guide })));
+const AiPage = lazy(() => import('@/pages/ai/AiPage').then((m) => ({ default: m.AiPage })));
+const Wiki = lazy(() => import('@/pages/Wiki').then((m) => ({ default: m.Wiki })));
 const SecurityLog = lazy(() => import('@/pages/SecurityLog').then((m) => ({ default: m.SecurityLog })));
 const ActivityReport = lazy(() => import('@/pages/logs/ActivityReport').then((m) => ({ default: m.ActivityReport })));
 const AuditLog = lazy(() => import('@/pages/logs/AuditLog').then((m) => ({ default: m.AuditLog })));
@@ -83,10 +97,6 @@ const Deployments = lazy(() => import('@/pages/logs/JobRuns').then((m) => ({ def
 const JobRuns = lazy(() => import('@/pages/logs/JobRuns').then((m) => ({ default: m.JobRuns })));
 const OnlineSessions = lazy(() => import('@/pages/logs/OnlineSessions').then((m) => ({ default: m.OnlineSessions })));
 const SecurityAlerts = lazy(() => import('@/pages/logs/SecurityAlerts').then((m) => ({ default: m.SecurityAlerts })));
-const Mail = lazy(() => import('@/pages/mail/MailPage').then((m) => ({ default: m.Mail })));
-const LibraryKnowledge = lazy(() => import('@/pages/library/Knowledge').then((m) => ({ default: m.LibraryKnowledge })));
-const Wiki = lazy(() => import('@/pages/Wiki').then((m) => ({ default: m.Wiki })));
-const PublicIntake = lazy(() => import('@/pages/PublicIntake').then((m) => ({ default: m.PublicIntake })));
 const MailDelivery = lazy(() => import('@/pages/logs/MailDelivery').then((m) => ({ default: m.MailDelivery })));
 const IntegrityRuns = lazy(() => import('@/pages/logs/IntegrityRuns').then((m) => ({ default: m.IntegrityRuns })));
 const SystemLog = lazy(() => import('@/pages/logs/SystemLog').then((m) => ({ default: m.SystemLog })));
@@ -100,9 +110,15 @@ export function SettingsAlias() {
 }
 
 /** The template mapping screen now lives in Settings > Data > Mapping (one home for settings); the old address keeps working. */
+/** An old Templates-area route sent to its tab of the Data hub (the query string is kept). */
+export function LegacyDataHubRedirect({ to }: { to: string }) {
+  const { search } = useLocation();
+  return <Navigate to={{ pathname: to, search }} replace />;
+}
+
 export function MappingRedirect() {
   const { search } = useLocation();
-  return <Navigate to={{ pathname: '/admin/settings/data/mapping', search }} replace />;
+  return <Navigate to={{ pathname: '/data-hub/mapping', search }} replace />;
 }
 
 function Soon() {
@@ -118,7 +134,7 @@ export function shareLoginTarget(loc: { pathname: string; search: string; hash: 
 
 function Gate() {
   const s = useSession();
-  if (s.isLoading) return null;
+  if (s.isLoading) return <ScreenSkeleton testid="gate-loading" />;
   const session = s.data;
   // an authenticated share link: after sign-in the person lands on the same page (their own role and permissions still apply)
   if (!session?.authenticated) return <Navigate to={shareLoginTarget(window.location)} replace />;
@@ -137,14 +153,16 @@ function gated(session: Session) {
 /** A guest account sees only the calm read-only portal (spec `docs/spec/client-readonly-portal.md`); the staff shell never renders for it. */
 function GuestOrStaff() {
   const me = useMe(true);
-  if (me.isLoading || !me.data) return null;
+  if (me.isLoading || !me.data) return <ScreenSkeleton testid="gate-loading" />;
   if (guestAssignment(me.data)) {
     return (
-      <Suspense fallback={null}><Routes>
+      <Suspense fallback={<ScreenSkeleton />}>
+      <Routes>
         <Route path="portal" element={<Portal me={me.data} />} />
         <Route path="change-password" element={<ChangePassword />} />
         <Route path="*" element={<Navigate to="/portal" replace />} />
-      </Routes></Suspense>
+      </Routes>
+      </Suspense>
     );
   }
   return staffRoutes();
@@ -152,12 +170,14 @@ function GuestOrStaff() {
 
 function staffRoutes() {
   return (
-    <Suspense fallback={null}><Routes>
+    <Suspense fallback={<ScreenSkeleton />}>
+    <Routes>
       <Route element={<Shell />}>
         <Route index element={<Home />} />
         <Route path="change-password" element={<ChangePassword />} />
         <Route path="profile" element={<Profile />} />
         <Route path="whats-new" element={<WhatsNew />} />
+          <Route path="ai" element={<AiPage />} />
         <Route path="guide" element={<Guide />} />
         <Route path="wiki" element={<Wiki />} />
         <Route path="wiki/:id" element={<Wiki />} />
@@ -169,6 +189,7 @@ function staffRoutes() {
         <Route path="inbox" element={<Inbox />} />
         <Route path="link-proposals" element={<LinkProposals />} />
         <Route path="field" element={<Field />} />
+        <Route path="attendance" element={<Attendance />} />
         <Route path="workload" element={<Workload />} />
         <Route path="capacity" element={<Capacity />} />
         <Route path="companies" element={<Companies />} />
@@ -176,6 +197,12 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="pmo" element={<Pmo />} />
+        <Route path="pmo/foundation" element={<PmoDashboard />} />
+        <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
+        <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
+        <Route path="portfolio" element={<Portfolio />} />
+        <Route path="projects" element={<ProjectPicker />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />
         <Route path="dashboard/manual-items" element={<ManualItems />} />
         <Route path="sites" element={<Sites />} />
@@ -192,7 +219,11 @@ function staffRoutes() {
         <Route path="reports" element={<ReportBuilderPage />} />
         <Route path="finance-hub" element={<FinanceHubPage />} />
         <Route path="custom-registers" element={<CustomRegistersHub />} />
-        <Route path="templates" element={<TemplatesPage />} />
+        <Route path="data-hub/templates" element={<TemplatesPage />} />
+        <Route path="data-hub/master-import" element={<ReconciliationPage />} />
+        <Route path="data-hub/mapping" element={<DataHubMapping />} />
+        {/* decision 4: the old routes of the three screens now live under the Data hub */}
+        <Route path="templates" element={<Navigate to="/data-hub/templates" replace />} />
         {/* W5: Library (Forms and Archive) */}
         <Route path="library" element={<Navigate to="/library/forms" replace />} />
         <Route path="library/forms" element={<LibraryForms />} />
@@ -202,7 +233,7 @@ function staffRoutes() {
         <Route path="library/knowledge" element={<LibraryKnowledge />} />
         <Route path="library/archive/:docCode" element={<ArchiveList />} />
         <Route path="templates/batches/:batchId" element={<RegisterBatch />} />
-        <Route path="templates/master-import" element={<ReconciliationPage />} />
+        <Route path="templates/master-import" element={<LegacyDataHubRedirect to="/data-hub/master-import" />} />
         <Route path="templates/mapping" element={<MappingRedirect />} />
         <Route path="absence" element={<Absence />} />
         <Route path="messages" element={<Messages />} />
@@ -214,6 +245,7 @@ function staffRoutes() {
           <Route path="admin/users/:userId" element={<UserDetailPage />} />
           <Route path="admin/online" element={<Users />} />
           <Route path="admin/assignments" element={<Assignments />} />
+          <Route path="admin/staff-registry" element={<StaffRegistry />} />
           <Route path="admin/roles" element={<Roles />} />
           <Route path="admin/profiles" element={<Profiles />} />
           <Route path="admin/groups" element={<Groups />} />
@@ -236,7 +268,8 @@ function staffRoutes() {
         <Route path="settings/*" element={<SettingsAlias />} />
         <Route path="*" element={<Soon />} />
       </Route>
-    </Routes></Suspense>
+    </Routes>
+    </Suspense>
   );
 }
 
@@ -250,7 +283,9 @@ export function App() {
   return (
     <>
     <FaviconSync />
-    <Suspense fallback={null}><Routes>
+    <ConnectManifestSync />
+    <Suspense fallback={<ScreenSkeleton />}>
+    <Routes>
       <Route path="/login" element={<Login />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
       <Route path="/reset-password" element={<ResetPassword />} />
@@ -260,7 +295,8 @@ export function App() {
       {USE_MOCKS && <Route path="/mock-m365" element={<MockM365 />} />}
       {USE_MOCKS && <Route path="/mock-m365/step-up" element={<MockStepUp />} />}
       <Route path="/*" element={<Gate />} />
-    </Routes></Suspense>
+    </Routes>
+    </Suspense>
     </>
   );
 }

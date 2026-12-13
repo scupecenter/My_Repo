@@ -17,7 +17,7 @@ function resolveTarget(t: string): string[] {
 
 describe('App route splitting (N-020)', () => {
   it('declares the staff-shell pages as lazy imports', () => {
-    expect(lazyDecls.length).toBeGreaterThanOrEqual(60);
+    expect(lazyDecls.length).toBeGreaterThanOrEqual(70);
   });
 
   it('every lazy import points at a file that exists', () => {
@@ -38,10 +38,11 @@ describe('App route splitting (N-020)', () => {
     expect(both).toEqual([]);
   });
 
-  it('every Routes block sits inside a Suspense boundary', () => {
+  it('every Routes block sits inside a Suspense boundary with a fixed-size skeleton, never a blank page', () => {
     const routes = src.match(/<Routes>/g)?.length ?? 0;
-    const wrapped = src.match(/<Suspense fallback=\{null\}><Routes>/g)?.length ?? 0;
+    const wrapped = src.match(/<Suspense fallback=\{<ScreenSkeleton \/>\}>/g)?.length ?? 0;
     expect(routes).toBeGreaterThan(0);
     expect(wrapped).toBe(routes);
+    expect(src).not.toContain('fallback={null}');
   });
 });

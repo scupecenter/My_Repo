@@ -1,8 +1,9 @@
 import * as Dialog from '@radix-ui/react-dialog';
-import { useEffect, useId, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
+import { useId, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router-dom';
 import { SEARCH_GROUP_ORDER, useGlobalSearch, useSiteIdLookup, type SearchHit } from '@/api/search';
+import { perfSettings, useDebouncedValue } from '@/lib/perf';
 
 const MAX_IDS = 500;
 /** A Site ID token: letters or digits with - . _ / inside, and at least one digit. */
@@ -17,15 +18,6 @@ export function siteIdTokens(text: string): string[] | null {
   if (tokens.length < 2 || !tokens.every((t) => SITE_ID_TOKEN.test(t))) return null;
   const unique = tokens.filter((t, i) => tokens.findIndex((x) => x.toUpperCase() === t.toUpperCase()) === i);
   return unique.slice(0, MAX_IDS);
-}
-
-function useDebounced<T>(value: T, ms: number): T {
-  const [shown, setShown] = useState(value);
-  useEffect(() => {
-    const handle = setTimeout(() => setShown(value), ms);
-    return () => clearTimeout(handle);
-  }, [value, ms]);
-  return shown;
 }
 
 /** The title with the matched ranges marked (ranges come from the server, offsets into the raw title). */
@@ -75,7 +67,7 @@ export function CommandPalette({ open, onOpenChange, items }: { open: boolean; o
   const [active, setActive] = useState(0);
   const term = q.trim();
   const ids = siteIdTokens(term);
-  const debounced = useDebounced(term, 250);
+  const debounced = useDebouncedValue(term, perfSettings().searchDebounceMs);
   const search = useGlobalSearch(!ids && term.length >= 2 ? debounced : '');
   const lookup = useSiteIdLookup(ids ?? []);
 

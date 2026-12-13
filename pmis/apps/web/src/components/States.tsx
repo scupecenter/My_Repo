@@ -3,21 +3,60 @@ import { useTranslation } from 'react-i18next';
 import { useState, type ReactNode } from 'react';
 import { api, ApiError } from '@/api/client';
 import { errText } from './FormDialog';
+import { perfSettings } from '@/lib/perf';
 
 const box = 'flex flex-col items-center gap-2 p-8 text-center text-mute';
 
 /** Shared page/list states (plan 2.14): loading, empty, no results, no permission, error with retry. */
-export function LoadingSkeleton({ rows = 5, testid = 'state-loading' }: { rows?: number; testid?: string }) {
+/** `height` (px) reserves the loaded height of the section it stands for, so the page does not shift when data arrives. */
+export type SkeletonVariant = 'list' | 'table' | 'cards';
+
+/**
+ * Fixed-size loading shape: every block has the height of the content it stands for, so the page does
+ * not shift when data arrives. Announced once (role=status, aria-busy); the blocks themselves are hidden.
+ */
+export function LoadingSkeleton({ rows, variant = 'list', testid = 'state-loading', height }: { rows?: number; variant?: SkeletonVariant; testid?: string; height?: number }) {
   const { t } = useTranslation();
+  const count = rows ?? perfSettings().skeletonRows;
+  const block = 'motion-shimmer rounded-md bg-card2';
   return (
-    <div role="status" aria-busy="true" aria-label={t('common.loading')} data-testid={testid} className="space-y-2 p-4">
-      {Array.from({ length: rows }, (_, i) => <div key={i} className="h-8 motion-shimmer rounded-md bg-card2" />)}
+    <div role="status" aria-busy="true" aria-live="polite" aria-label={t('common.loading')} data-testid={testid} data-variant={variant}
+      style={height ? { minHeight: height } : undefined} className="space-y-2 p-4">
+      <span className="sr-only">{t('common.loading')}</span>
+      {variant === 'cards' && (
+        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
+          {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} className={`h-24 ${block}`} />)}
+        </div>
+      )}
+      {variant === 'table' && <div className={`h-10 ${block}`} aria-hidden />}
+      {Array.from({ length: count }, (_, i) => <div key={i} aria-hidden className={`${variant === 'table' ? 'h-12' : 'h-8'} ${block}`} />)}
     </div>
   );
 }
 
-export function EmptyState({ title, hint, action, testid = 'state-empty' }: { title: string; hint?: string; action?: ReactNode; testid?: string }) {
-  return <div data-testid={testid} className={box}><Inbox size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{title}</p>{hint && <p className="text-sm">{hint}</p>}{action}</div>;
+/** The main-screen skeleton: header, key-number cards and list rows at their final sizes (route and gate fallback). */
+export function ScreenSkeleton({ testid = 'screen-loading' }: { testid?: string }) {
+  const { t } = useTranslation();
+  const block = 'motion-shimmer rounded-md bg-card2';
+  return (
+    <div role="status" aria-busy="true" aria-live="polite" aria-label={t('common.loading')} data-testid={testid} className="space-y-4 p-4" style={{ minHeight: 480 }}>
+      <span className="sr-only">{t('common.loading')}</span>
+      <div className="space-y-2" aria-hidden>
+        <div className={`h-8 w-56 max-w-full ${block}`} />
+        <div className={`h-4 w-96 max-w-full ${block}`} />
+      </div>
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-hidden>
+        {Array.from({ length: perfSettings().skeletonCards }, (_, i) => <div key={i} className={`h-24 ${block}`} />)}
+      </div>
+      <div className="space-y-2" aria-hidden>
+        {Array.from({ length: perfSettings().skeletonRows }, (_, i) => <div key={i} className={`h-12 ${block}`} />)}
+      </div>
+    </div>
+  );
+}
+
+export function EmptyState({ title, hint, action, testid = 'state-empty', height }: { title: string; hint?: string; action?: ReactNode; testid?: string; height?: number }) {
+  return <div role="status" data-testid={testid} style={height ? { minHeight: height } : undefined} className={box}><Inbox size={20} strokeWidth={1.75} aria-hidden /><p className="font-semibold text-ink">{title}</p>{hint && <p className="text-sm">{hint}</p>}{action}</div>;
 }
 
 export function NoResults({ onClear, testid = 'state-no-results' }: { onClear: () => void; testid?: string }) {
@@ -56,10 +95,10 @@ export function NoPermission({ testid = 'state-no-permission' }: { testid?: stri
   );
 }
 
-export function ErrorState({ onRetry, message, testid = 'state-error' }: { onRetry?: () => void; message?: string; testid?: string }) {
+export function ErrorState({ onRetry, message, testid = 'state-error', height }: { onRetry?: () => void; message?: string; testid?: string; height?: number }) {
   const { t } = useTranslation();
   return (
-    <div role="alert" data-testid={testid} className={box}>
+    <div role="alert" data-testid={testid} style={height ? { minHeight: height } : undefined} className={box}>
       <CircleAlert size={20} strokeWidth={1.75} aria-hidden className="text-lateInk" /><p className="font-semibold text-lateInk">{message ?? t('errors.generic')}</p>
       {onRetry && <button className="btn" data-testid={`${testid}-retry`} onClick={onRetry}>{t('states.retry')}</button>}
     </div>
@@ -87,9 +126,8 @@ export interface QueryLike { data?: unknown; isError: boolean; error: unknown; r
  * W4 of the 2026-11-23 plan: what a screen shows while one of its reads has no data yet. A failed read shows QueryError (403, 501, other); otherwise "Loading...".
  * Before, screens returned "Loading..." whenever data was missing, so a 403 or a 501 left them on "Loading..." for ever.
  */
-export function QueryFallback({ queries, testid = 'state-loading' }: { queries: QueryLike[]; testid?: string }) {
-  const { t } = useTranslation();
+export function QueryFallback({ queries, testid = 'state-loading', variant, height }: { queries: QueryLike[]; testid?: string; variant?: SkeletonVariant; height?: number }) {
   const failed = queries.find((q) => q.isError);
   if (failed) return <QueryError error={failed.error} onRetry={() => { for (const q of queries) if (q.isError) void q.refetch(); }} testid={`${testid}-error`} />;
-  return <p role="status" aria-busy="true" className="text-mute" data-testid={testid}>{t('common.loading')}</p>;
+  return <LoadingSkeleton rows={3} variant={variant} height={height} testid={testid} />;
 }

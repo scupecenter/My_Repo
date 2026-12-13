@@ -43,7 +43,8 @@ export const useGlobalSearch = (q: string) =>
     queryKey: ['global-search', q],
     enabled: q.length >= 2,
     placeholderData: keepPreviousData,
-    queryFn: () => api.get<SearchResponse>('/search', { query: { q, limit: 5 } }),
+    // The signal aborts the stale search on the network when a newer term supersedes it (only the last term's answer is used).
+    queryFn: ({ signal }) => api.get<SearchResponse>('/search', { query: { q, limit: 5 }, signal }),
   });
 
 /** Many Site IDs at once. The key is the joined list, so the same paste is answered from the cache. */
@@ -51,5 +52,5 @@ export const useSiteIdLookup = (ids: string[]) =>
   useQuery({
     queryKey: ['site-id-lookup', ids.join(',')],
     enabled: ids.length > 0,
-    queryFn: () => api.post<SiteIdLookup>('/search/site-ids', { body: { ids } }),
+    queryFn: ({ signal }) => api.post<SiteIdLookup>('/search/site-ids', { body: { ids }, signal }),
   });
