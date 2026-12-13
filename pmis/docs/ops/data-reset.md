@@ -456,6 +456,12 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | pmo_metric_inputs | KEEP | PMO metric inputs (9645): dictionary configuration, kept with pmo_metric_definitions. |
 | pmo_metric_values | DELETE | PMO computed metric values (9645): snapshots, removed with the sites part. |
 | pmo_benefit_goal_links | DELETE | PMO benefit-to-goal links (9646): operational records. |
+| pmo_stage_gate_definitions | KEEP | PMO stage gate definitions (9795): governance configuration. |
+| pmo_stage_gate_decisions | KEEP | PMO stage gate decisions (9795): decision audit trail. |
+| pmo_maturity_levels | KEEP | PMO maturity ladder levels (9795): configuration. |
+| pmo_maturity_assessments | KEEP | PMO maturity assessments (9795): governance records. |
+| pmo_gate_assurance | DELETE | PMO gate assurance register (11620): operational records. |
+| pmo_decision_register | DELETE | PMO unified decision register (11620): operational records. |
 | project_members | KEEP | Who belongs to which project and each user's default project (7226): configuration, row-level security on and forced. The reset role holds SELECT and UPDATE on it for the `LOCK ... IN SHARE MODE` of the plan. |
 | region_aliases | KEEP | Region aliases (reference). |
 | register_definitions | KEEP | Registers. |
