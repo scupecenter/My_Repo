@@ -16,9 +16,12 @@
 --      dedupe: a second delivery of the same decision to the same person writes nothing new, and the
 --      notification itself goes through notify_emit (never a raw INSERT).
 --   3. pmo_gate_execution_queue: a kill or hold decision is RECORDED here and escalated to the System
---      Admins; the change to live execution state is MANUAL with explicit confirmation (decision q-2:
---      kill is near-destructive), completed by pmo_gate_execution_complete() after the change is made.
---      Nothing in this bundle executes a kill or a hold on a project or a site.
+--      Admins; the decision alone changes nothing live. The change to live execution state happens
+--      only on the MANUAL explicit confirmation (decision q-2: kill is near-destructive):
+--      pmo_gate_execution_complete() (System Admin, reason) applies it in the same transaction --
+--      project hold -> status on_hold, kill -> terminated; site hold -> overall_status on_hold,
+--      kill -> cancelled -- and refuses, leaving the row pending, when the subject or its table
+--      is absent, so an execution is never recorded that did not happen.
 --   4. The AFTER INSERT trigger on pmo_stage_gate_decisions delivers every decision automatically, so
 --      a decision through #3871's pmo_stage_gate_decide reaches its owner the same way as a decision
 --      delivered by hand through pmo_gate_decision_notify(). A failed delivery never stops the decision
@@ -127,7 +130,7 @@ CREATE TABLE IF NOT EXISTS public.pmo_gate_decision_deliveries (
 CREATE INDEX IF NOT EXISTS pmo_gate_decision_deliveries_decision ON public.pmo_gate_decision_deliveries (decision_id, delivered_at);
 
 -- A kill or hold decision waiting for its manual execution: one row per decision, completed by
--- pmo_gate_execution_complete() after the change is made by hand with explicit confirmation.
+-- pmo_gate_execution_complete(), whose explicit confirmation applies the live state change.
 CREATE TABLE IF NOT EXISTS public.pmo_gate_execution_queue (
   decision_id uuid PRIMARY KEY REFERENCES public.pmo_stage_gate_decisions (id) ON DELETE CASCADE,
   subject_kind text NOT NULL CHECK (subject_kind IN ('project', 'site')),
@@ -282,11 +285,16 @@ DO $g$ BEGIN IF to_regclass('public.pmo_stage_gate_decisions') IS NOT NULL THEN 
   FOR EACH ROW EXECUTE FUNCTION public.pmo_gate_decision_notify_trg()'; END IF; END $g$;
 
 -- Completes the manual execution of a recorded kill or hold: System Admin only, a reason, audited.
--- This records that the change was made by hand; it never makes the change itself.
+-- The explicit confirmation IS the human gate, and it applies the live execution state in the same
+-- transaction: project hold -> status 'on_hold', kill -> 'terminated' (is_active false when the
+-- column exists); site hold -> overall_status 'on_hold', kill -> 'cancelled'. The decision alone
+-- never does this. When the subject row or its table/column is absent the completion is refused
+-- and the queue row stays pending_manual: an execution that did not happen is never recorded.
 CREATE OR REPLACE FUNCTION public.pmo_gate_execution_complete(p_decision_id uuid, p_reason text) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
 DECLARE a uuid := public.app_actor(); why text := nullif(btrim(coalesce(p_reason, '')), '');
   q public.pmo_gate_execution_queue%ROWTYPE;
+  before_status text; after_status text; set_sql text;
 BEGIN
   IF a IS NULL OR NOT public.app_actor_is_system_admin() THEN
     RAISE EXCEPTION 'pmo gate execution: System Admin only' USING ERRCODE = 'insufficient_privilege';
@@ -294,15 +302,61 @@ BEGIN
   IF why IS NULL OR char_length(why) < 3 OR char_length(why) > 1000 THEN
     PERFORM public.wf_err('validation_failed', jsonb_build_object('errors', jsonb_build_array(jsonb_build_object('path', '/reason', 'code', 'invalid', 'message', 'A reason of 3 to 1000 characters.'))));
   END IF;
-  UPDATE public.pmo_gate_execution_queue SET state = 'executed', executed_by = a, executed_at = now(), execution_note = why
-    WHERE decision_id = p_decision_id AND state = 'pending_manual' RETURNING * INTO q;
+  SELECT * INTO q FROM public.pmo_gate_execution_queue
+    WHERE decision_id = p_decision_id AND state = 'pending_manual' FOR UPDATE;
   IF NOT FOUND THEN
     PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No pending manual execution for this decision.'));
   END IF;
+  IF q.subject_kind = 'site' THEN
+    after_status := CASE WHEN q.requested_action = 'kill' THEN 'cancelled' ELSE 'on_hold' END;
+    IF to_regclass('public.sites') IS NULL OR NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'sites' AND column_name = 'overall_status') THEN
+      PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The site execution state is not available yet; the decision stays pending.'));
+    END IF;
+    EXECUTE 'SELECT overall_status::text FROM public.sites WHERE id = $1 FOR UPDATE'
+      INTO before_status USING q.subject_id;
+    IF before_status IS NULL THEN
+      PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such site; the decision stays pending.'));
+    END IF;
+    EXECUTE 'UPDATE public.sites SET overall_status = $1 WHERE id = $2'
+      USING after_status, q.subject_id;
+  ELSE
+    after_status := CASE WHEN q.requested_action = 'kill' THEN 'terminated' ELSE 'on_hold' END;
+    IF to_regclass('public.projects') IS NULL OR NOT EXISTS (
+      SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'status') THEN
+      PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'The project execution state is not available yet; the decision stays pending.'));
+    END IF;
+    EXECUTE 'SELECT status::text FROM public.projects WHERE id = $1 FOR UPDATE'
+      INTO before_status USING q.subject_id;
+    IF before_status IS NULL THEN
+      PERFORM public.wf_err('not_found', jsonb_build_object('detail', 'No such project; the decision stays pending.'));
+    END IF;
+    set_sql := 'status = $1';
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'is_active') THEN
+      set_sql := set_sql || CASE WHEN q.requested_action = 'kill' THEN ', is_active = false' ELSE '' END;
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'updated_at') THEN
+      set_sql := set_sql || ', updated_at = now()';
+    END IF;
+    IF EXISTS (SELECT 1 FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'projects' AND column_name = 'row_version') THEN
+      set_sql := set_sql || ', row_version = row_version + 1';
+    END IF;
+    EXECUTE 'UPDATE public.projects SET ' || set_sql || ' WHERE id = $2'
+      USING after_status, q.subject_id;
+  END IF;
+  UPDATE public.pmo_gate_execution_queue SET state = 'executed', executed_by = a, executed_at = now(), execution_note = why
+    WHERE decision_id = p_decision_id AND state = 'pending_manual' RETURNING * INTO q;
   PERFORM public.log_audit_write('pmo_gate_execution_complete', 'stage_gate_decision', p_decision_id::text,
-    jsonb_build_object('state', 'pending_manual'), jsonb_build_object('state', 'executed', 'executed_by', a), why);
+    jsonb_build_object('state', 'pending_manual', 'live_status', before_status),
+    jsonb_build_object('state', 'executed', 'executed_by', a, 'applied', true, 'live_status', after_status), why);
   RETURN jsonb_build_object('decision_id', p_decision_id, 'subject_kind', q.subject_kind, 'subject_id', q.subject_id,
-    'requested_action', q.requested_action, 'state', 'executed', 'executed_by', q.executed_by, 'executed_at', q.executed_at);
+    'requested_action', q.requested_action, 'state', 'executed', 'executed_by', q.executed_by, 'executed_at', q.executed_at,
+    'applied', true, 'live_status_before', before_status, 'live_status_after', after_status);
 END $$;
 
 -- One gate decision with its deliveries and its execution queue state, for the API read.
@@ -378,4 +432,4 @@ INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('pmo_path_gate_delivery_applied', 'workflow', NULL,
         jsonb_build_object('tables', jsonb_build_array('pmo_gate_decision_deliveries', 'pmo_gate_execution_queue'),
           'doors', jsonb_build_array('pmo_gate_decision_notify', 'pmo_gate_decision_recipients', 'pmo_gate_execution_complete')),
-        'PMO path: gate decisions reach their owner through notify_emit with dedupe; kill/hold is recorded and escalated, execution stays manual (migration 9671).');
+        'PMO path: gate decisions reach their owner through notify_emit with dedupe; kill/hold is recorded and escalated, and only the manual explicit confirmation applies the live state (migration 9671).');

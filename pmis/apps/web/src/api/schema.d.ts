@@ -31700,6 +31700,9 @@ export interface components {
             state: "executed";
             executed_by?: string | null;
             executed_at?: string | null;
+            applied?: boolean;
+            live_status_before?: string | null;
+            live_status_after?: string | null;
         };
         /** @description 0.15.9671. The delivery rows of a gate decision. */
         PmoGateDeliveries: components["schemas"]["PmoGateDelivery"][];

@@ -61,6 +61,7 @@ const mkDemand = async (o: {
 
 const mkDecision = async (o: {
   gate: string;
+  subjectKind?: string;
   subjectId: string;
   decision: string;
   decidedBy: string;
@@ -68,8 +69,8 @@ const mkDecision = async (o: {
 }): Promise<string> => {
   const r = await db.query(
     `INSERT INTO pmo_stage_gate_decisions (gate_key, subject_kind, subject_id, round, decision, decided_by, note, evidence)
-     VALUES ($1, 'site', $2, 1, $3, $4, $5, $6::jsonb) RETURNING id`,
-    [o.gate, o.subjectId, o.decision, o.decidedBy, `J2 ${o.decision} decision`, o.evidence],
+     VALUES ($1, $7, $2, 1, $3, $4, $5, $6::jsonb) RETURNING id`,
+    [o.gate, o.subjectId, o.decision, o.decidedBy, `J2 ${o.decision} decision`, o.evidence, o.subjectKind ?? "site"],
   );
   return r.rows[0].id as string;
 };
@@ -223,7 +224,7 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
     expect(deliveries.status).toBe(200);
     expect((deliveries.body.deliveries as unknown[]).length).toBe(1);
 
-    // a kill is recorded and escalated, and nothing is executed by the bundle
+    // a kill is recorded and escalated; the decision alone executes nothing live
     const kill = await mkDecision({ gate: "execution", subjectId: a.site.id, decision: "kill", decidedBy: admin.user.id, evidence: "{}" });
     const killRead = await admin.api.call("get", `/pmo/gate-decisions/${kill}`);
     expect(killRead.status).toBe(200);
@@ -232,11 +233,30 @@ describe("pmo path and automation (contract 0.15.9670)", () => {
       ["pmo_gate_decision", "pmo_gate_kill_escalation"],
     );
     expect((killRead.body.deliveries as { execution_state: string }[]).every((d) => d.execution_state === "recorded_not_executed")).toBe(true);
+    const siteBefore = (await db.query("SELECT overall_status::text AS s FROM sites WHERE id = $1", [a.site.id])).rows[0].s;
+    expect(siteBefore).not.toBe("cancelled");
     expect((await a.entry.api.call("post", `/pmo/gate-decisions/${kill}/execution-complete`, { reason: REASON })).status).toBe(403);
+    expect((await db.query("SELECT overall_status::text AS s FROM sites WHERE id = $1", [a.site.id])).rows[0].s).toBe(siteBefore);
+    // the manual explicit confirmation is the human gate AND applies the live state
     const completed = await admin.api.call("post", `/pmo/gate-decisions/${kill}/execution-complete`, { reason: REASON });
     expect(completed.status).toBe(200);
-    expect(completed.body).toMatchObject({ decision_id: kill, state: "executed", requested_action: "kill" });
+    expect(completed.body).toMatchObject({
+      decision_id: kill, state: "executed", requested_action: "kill",
+      applied: true, live_status_before: siteBefore, live_status_after: "cancelled",
+    });
+    expect((await db.query("SELECT overall_status::text AS s FROM sites WHERE id = $1", [a.site.id])).rows[0].s).toBe("cancelled");
     expect((await admin.api.call("post", `/pmo/gate-decisions/${kill}/execution-complete`, { reason: REASON })).status).toBe(404);
+
+    // a project hold applies the same way, and only on confirmation
+    const proj = await db.query(
+      "INSERT INTO projects (code, name_en, status) VALUES ('J2-HOLD', 'Gate hold project', 'active') RETURNING id",
+    );
+    const hold = await mkDecision({ gate: "execution", subjectKind: "project", subjectId: proj.rows[0].id, decision: "hold", decidedBy: admin.user.id, evidence: "{}" });
+    expect((await db.query("SELECT status FROM projects WHERE id = $1", [proj.rows[0].id])).rows[0].status).toBe("active");
+    const holdDone = await admin.api.call("post", `/pmo/gate-decisions/${hold}/execution-complete`, { reason: REASON });
+    expect(holdDone.status).toBe(200);
+    expect(holdDone.body).toMatchObject({ applied: true, live_status_before: "active", live_status_after: "on_hold" });
+    expect((await db.query("SELECT status FROM projects WHERE id = $1", [proj.rows[0].id])).rows[0].status).toBe("on_hold");
   });
 
   it("registers PMO automation flows, enables one, and emits each event exactly once", async () => {

@@ -18802,7 +18802,7 @@ paths:
   /pmo/gate-decisions/{id}/execution-complete:
     post:
       operationId: completePmoGateExecution
-      summary: Manually confirm a recorded kill or hold (0.15.9671).
+      summary: Manually confirm a recorded kill or hold; the confirmation applies the live execution state (0.15.9671).
       tags: [pmo]
       security: [{bearerAuth: []}]
       parameters:
@@ -41926,7 +41926,7 @@ components:
         execution: {type: string, enum: [delivered, recorded_not_executed]}
         automation_error: {type: [string, 'null']}
     PmoGateExecution:
-      description: '0.15.9671. A manually completed kill or hold.'
+      description: '0.15.9671. A manually completed kill or hold; applied is true and live_status_before/after name the execution state the confirmation moved.'
       type: object
       required: [decision_id, subject_kind, subject_id, requested_action, state]
       properties:
@@ -41937,6 +41937,9 @@ components:
         state: {type: string, enum: [executed]}
         executed_by: {type: [string, 'null'], format: uuid}
         executed_at: {type: [string, 'null'], format: date-time}
+        applied: {type: boolean}
+        live_status_before: {type: [string, 'null']}
+        live_status_after: {type: [string, 'null']}
     PmoGateDeliveries:
       description: '0.15.9671. The delivery rows of a gate decision.'
       type: array
