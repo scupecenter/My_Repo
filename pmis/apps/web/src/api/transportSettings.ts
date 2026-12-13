@@ -3,7 +3,7 @@ import { api, type ApiError } from './client';
 
 /** The sealed dormant SMTP/VAPID store (migration 9636): entered in Settings, OFF by default, secret write-only
  * (has_secret only). Saving never activates SMTP/VAPID/JOBS; effective_enabled stays false while the gate stands. */
-export interface TransportSetting {
+interface TransportSetting {
   channel: 'smtp' | 'vapid';
   enabled: boolean;
   config: Record<string, unknown>;
@@ -13,7 +13,7 @@ export interface TransportSetting {
   effective_enabled: boolean;
   activation_gate: string;
 }
-export interface TransportSettingInput {
+interface TransportSettingInput {
   enabled: boolean;
   config: Record<string, unknown>;
   secret?: string;

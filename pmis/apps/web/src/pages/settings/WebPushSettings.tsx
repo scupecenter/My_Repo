@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useAdminWebPush } from '@/api/push';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
@@ -26,14 +26,14 @@ export function WebPushSettings() {
   const [reason, setReason] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
   const [seeded, setSeeded] = useState(false);
-  useEffect(() => {
-    if (stored.data && !seeded && Object.keys(stored.data.config).length > 0) {
-      setSeeded(true);
-      setPublicKey(String(stored.data.config.public_key ?? ''));
-      setSubject(String(stored.data.config.subject ?? ''));
-      setEnabled(stored.data.enabled);
-    }
-  }, [stored.data, seeded]);
+  // Seed the form once from the stored values: adjusting state during render is the
+  // React-recommended alternative to an effect for this.
+  if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
+    setSeeded(true);
+    setPublicKey(String(stored.data.config.public_key ?? ''));
+    setSubject(String(stored.data.config.subject ?? ''));
+    setEnabled(stored.data.enabled);
+  }
   if (!q.data) return <QueryFallback queries={[q]} />;
   const d = q.data;
   const errs: Record<string, string> = {};

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useMailStatus, useSendTestMail } from '@/api/logs';
 import { useSaveTransportSetting, useTransportSetting } from '@/api/transportSettings';
@@ -34,26 +34,22 @@ export function EmailChannelSettings() {
   const [enabled, setEnabled] = useState(false);
   const [reason, setReason] = useState('');
   const [clearSecret, setClearSecret] = useState(false);
-  useEffect(() => {
-    if (stored.data && !seeded) {
-      const c = stored.data.config;
-      if (Object.keys(c).length > 0) {
-        setSeeded(true);
-        setHost(String(c.host ?? '')); setPort(c.port ? String(c.port) : ''); setTls(String(c.tls ?? 'starttls'));
-        setFrom(String(c.from ?? '')); setUsername(String(c.username ?? '')); setVerifyCert(c.verify_certificate !== false);
-        setEnabled(stored.data.enabled);
-        return;
-      }
-    }
-    if (s && !seeded) {
-      setSeeded(true);
-      setHost(s.host);
-      setPort(String(s.port));
-      setTls(s.tls);
-      setFrom(s.from);
-      setVerifyCert(s.verify_certificate);
-    }
-  }, [s, seeded, stored.data]);
+  // Seed the form once from the stored values (or the live settings): adjusting state during
+  // render is the React-recommended alternative to an effect for this.
+  if (!seeded && stored.data && Object.keys(stored.data.config).length > 0) {
+    const c = stored.data.config;
+    setSeeded(true);
+    setHost(String(c.host ?? '')); setPort(c.port ? String(c.port) : ''); setTls(String(c.tls ?? 'starttls'));
+    setFrom(String(c.from ?? '')); setUsername(String(c.username ?? '')); setVerifyCert(c.verify_certificate !== false);
+    setEnabled(stored.data.enabled);
+  } else if (!seeded && s) {
+    setSeeded(true);
+    setHost(s.host);
+    setPort(String(s.port));
+    setTls(s.tls);
+    setFrom(s.from);
+    setVerifyCert(s.verify_certificate);
+  }
   if (!q.data) return <QueryFallback queries={[q]} testid="email-channel-loading" />;
   const d = q.data;
   const portN = Number(port);
