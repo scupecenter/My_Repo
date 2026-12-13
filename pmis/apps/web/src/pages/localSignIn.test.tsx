@@ -282,7 +282,7 @@ describe('hybrid mode list', () => {
       'PUT /registers/:key/records/:id/follow', 'DELETE /registers/:key/records/:id/follow', 'GET /registers/:key/records/:id/comments', 'POST /registers/:key/records/:id/comments', 'PUT /comments/:id/reactions',
       'DELETE /comments/:id/reactions', 'PUT /comments/:id/resolved', 'DELETE /comments/:id/resolved', 'GET /plan-freezes', 'POST /plan-freezes',
       'DELETE /plan-freezes/:id', 'GET /plan-freezes/:id/report', 'GET /tasks/:id/time-in-state', 'GET /tasks/:id/blocked-by', 'GET /reports/time-in-state',
-      'GET /sites/:siteId/stage-times', 'GET /knowledge/lessons', 'GET /reports/stage-times', 'GET /reports/team-calendar', 'GET /reports/site-compare', 'GET /reports/workload', 'GET /status-updates',
+      'GET /sites/:siteId/stage-times', 'GET /knowledge/lessons', 'GET /reports/stage-times', 'GET /reports/team-calendar', 'GET /reports/site-compare', 'GET /reports/workload', 'GET /reports/library', 'GET /reports/library/suggest', 'POST /reports/library/folders', 'POST /reports/library/folders/:id/delete', 'POST /reports/library/tags', 'POST /reports/library/tags/merge', 'POST /reports/library/tags/:id/delete', 'POST /reports/library/assign-folder', 'POST /reports/library/assign-tags', 'GET /status-updates',
       // contract 0.15.402 (0561): dashboard share links
       'GET /status-updates/region-health', 'POST /status-updates', 'PATCH /status-updates/:id', 'GET /dashboard/share-links', 'POST /dashboard/share-links',
       'POST /dashboard/share-links/:id/revoke', 'GET /dashboard/shared/:token', 'GET /dashboard', 'GET /dashboard/export', 'GET /project-status', 'GET /project-status/snapshots',
