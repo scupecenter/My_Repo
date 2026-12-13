@@ -28,8 +28,6 @@ export type PmoLedgerUnmatchResult = S["PmoLedgerUnmatchResult"];
 export type PmoReconciliation = S["PmoReconciliation"];
 
 export const PMO_FINANCE_CURRENCIES = ["LYD", "USD", "EUR", "GBP"] as const;
-export const PMO_LEDGER_STATUSES = ["matched", "partial", "unmatched"] as const;
-
 export const usePmoFinanceSettings = () =>
   useQuery({ queryKey: ["pmoFinanceSettings"], queryFn: () => api.get<PmoFinanceSetting>("/settings/pmo-finance") });
 
