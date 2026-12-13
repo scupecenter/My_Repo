@@ -1,28 +1,22 @@
--- 9184_audit_log_archive: the Audit Log keeps a live window (default 12 months, set in Settings > Security > Retention); older rows are MOVED to an
--- archive table, never deleted.
+-- 9184_audit_log_archive: the Audit Log keeps a live window (default 12 months, set in Settings > Security > Retention); older rows are MOVED to the
+-- archive table, never deleted. This sits beside migration 1844 (merged first): audit_log_days retention with archive-before-purge, the
+-- audit_log_archive table, its append-only triggers, the dropped foreign keys into audit_log, audit_archive_read and the five-argument
+-- log_set_retention(system, security, audit, reason, version) all come from 1844 and are NOT recreated here.
 --
--- WHAT THIS CHANGES
---   1. audit_log_archive and audit_field_changes_archive: same columns as the live tables plus archived_at. Append-only (the same guard trigger),
---      row-level security enabled with no policy for pmis_app, REVOKE ALL from pmis_app. Read only through the System Admin door log_audit_archive_read.
---   2. The hash chain stays whole. audit_log_chain keeps every entry; log_chain_heads.purged_through moves up exactly as the security log purge does,
+-- WHAT THIS ADDS ON TOP OF 1844
+--   1. audit_field_changes_archive: same columns as audit_field_changes plus archived_at. Append-only, row-level security enabled and forced
+--      with no policy for pmis_app, REVOKE ALL from pmis_app.
+--   2. The hash chain stays whole. audit_log_chain keeps every entry; log_chain_heads.purged_through moves up exactly as the 1844 purge does,
 --      so log_verify_chain checks the live rows from the anchor. The archive keeps the full rows, so an auditor can still recompute any hash.
---      The two foreign keys that pointed at audit_log (audit_log_chain.audit_id, audit_field_changes.audit_id) are dropped: a chain entry may now outlive
---      its live row (its row is in the archive).
---   3. The append-only guard allows ONE delete path: pmis_definer, inside log_archive_audit_log(), for a row that is already in the archive.
+--   3. The append-only guard allows ONE delete path: pmis_definer, inside the archive/purge job (pmis.log_purge = 'audit_log'), for a row
+--      that is already in the archive. This replaces the 1844 age-only exception with the stricter archive-first proof, so both the 1844
+--      purge and this archive job (which copy first, in the same transaction) keep working and nothing unarchived can be deleted.
 --   4. Setting logs.audit_retention {months}: default 12, from 12 to 120. Shortening needs a recent step-up (same as the other retention settings).
---   5. log_retention_json() also returns audit_log_months. audit_log_years stays 10: the Audit Log (live plus archive) is still kept 10 years.
--- Additive. The one function body replaced is log_retention_json (one more key). The old guard function audit_log_block_mutation is kept (the truncate trigger still uses it); the delete/update triggers on audit_log and audit_field_changes now call the new audit_archive_guard.
+--   5. log_retention_json() also returns audit_log_months, beside the 1844 audit_log_days. While a legal hold covers the audit log (1844),
+--      the archive job moves nothing, exactly like the purge.
+-- Additive. The function bodies replaced are log_retention_json (one more key) and the append-only guard (archive-first proof).
 
--- 1. Archive tables
-CREATE TABLE IF NOT EXISTS audit_log_archive (LIKE audit_log INCLUDING DEFAULTS, archived_at timestamptz NOT NULL DEFAULT clock_timestamp());
-ALTER TABLE audit_log_archive ALTER COLUMN id DROP DEFAULT;
-DO $$ BEGIN
-  IF NOT EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid = 'public.audit_log_archive'::regclass AND contype = 'p') THEN
-    ALTER TABLE audit_log_archive ADD PRIMARY KEY (id);
-  END IF;
-END $$;
-CREATE INDEX IF NOT EXISTS audit_log_archive_at ON audit_log_archive (at);
-
+-- 1. The field-changes archive (audit_log_archive itself is 1844's)
 CREATE TABLE IF NOT EXISTS audit_field_changes_archive (LIKE audit_field_changes INCLUDING DEFAULTS, archived_at timestamptz NOT NULL DEFAULT clock_timestamp());
 ALTER TABLE audit_field_changes_archive ALTER COLUMN id DROP DEFAULT;
 DO $$ BEGIN
@@ -32,26 +26,18 @@ DO $$ BEGIN
 END $$;
 CREATE INDEX IF NOT EXISTS audit_field_changes_archive_audit ON audit_field_changes_archive (audit_id);
 
-DROP TRIGGER IF EXISTS audit_log_archive_no_update_delete ON audit_log_archive;
-CREATE TRIGGER audit_log_archive_no_update_delete BEFORE UPDATE OR DELETE ON audit_log_archive FOR EACH ROW EXECUTE FUNCTION log_block_mutation();
-DROP TRIGGER IF EXISTS audit_log_archive_no_truncate ON audit_log_archive;
-CREATE TRIGGER audit_log_archive_no_truncate BEFORE TRUNCATE ON audit_log_archive FOR EACH STATEMENT EXECUTE FUNCTION log_block_mutation();
 DROP TRIGGER IF EXISTS audit_field_changes_archive_no_update_delete ON audit_field_changes_archive;
 CREATE TRIGGER audit_field_changes_archive_no_update_delete BEFORE UPDATE OR DELETE ON audit_field_changes_archive FOR EACH ROW EXECUTE FUNCTION log_block_mutation();
 DROP TRIGGER IF EXISTS audit_field_changes_archive_no_truncate ON audit_field_changes_archive;
 CREATE TRIGGER audit_field_changes_archive_no_truncate BEFORE TRUNCATE ON audit_field_changes_archive FOR EACH STATEMENT EXECUTE FUNCTION log_block_mutation();
 
-ALTER TABLE audit_log_archive ENABLE ROW LEVEL SECURITY;
-ALTER TABLE audit_log_archive FORCE ROW LEVEL SECURITY;
 ALTER TABLE audit_field_changes_archive ENABLE ROW LEVEL SECURITY;
 ALTER TABLE audit_field_changes_archive FORCE ROW LEVEL SECURITY;
 
--- 2. A chain entry may outlive its live row
-ALTER TABLE audit_log_chain DROP CONSTRAINT IF EXISTS audit_log_chain_audit_id_fkey;
-ALTER TABLE audit_field_changes DROP CONSTRAINT IF EXISTS audit_field_changes_audit_id_fkey;
-
--- 3. The guard of the two live tables: a delete only by the archive job, only for a row already archived
-CREATE OR REPLACE FUNCTION audit_archive_guard() RETURNS trigger
+-- 2. The guard of the two live tables: a delete only by the archive/purge job, only for a row already archived.
+--    audit_log_block_mutation is the function both the row trigger and the truncate trigger on audit_log call (0002, widened by 1844);
+--    it now proves the archive copy instead of the row's age. audit_field_changes gets the same guard.
+CREATE OR REPLACE FUNCTION audit_log_block_mutation() RETURNS trigger
 LANGUAGE plpgsql SET search_path = pg_catalog, public AS $$
 BEGIN
   IF TG_OP = 'DELETE' AND TG_LEVEL = 'ROW' AND current_user = 'pmis_definer' AND current_setting('pmis.log_purge', true) = 'audit_log' THEN
@@ -60,12 +46,10 @@ BEGIN
   END IF;
   RAISE EXCEPTION '% is append-only (% blocked)', TG_TABLE_NAME, TG_OP USING ERRCODE = 'insufficient_privilege';
 END $$;
-DROP TRIGGER IF EXISTS audit_log_no_update_delete ON audit_log;
-CREATE TRIGGER audit_log_no_update_delete BEFORE UPDATE OR DELETE ON audit_log FOR EACH ROW EXECUTE FUNCTION audit_archive_guard();
 DROP TRIGGER IF EXISTS audit_field_changes_no_update_delete ON audit_field_changes;
-CREATE TRIGGER audit_field_changes_no_update_delete BEFORE UPDATE OR DELETE ON audit_field_changes FOR EACH ROW EXECUTE FUNCTION audit_archive_guard();
+CREATE TRIGGER audit_field_changes_no_update_delete BEFORE UPDATE OR DELETE ON audit_field_changes FOR EACH ROW EXECUTE FUNCTION audit_log_block_mutation();
 
--- 4. Setting and doors
+-- 3. Setting and doors
 INSERT INTO settings (key, value, description, updated_at)
 VALUES ('logs.audit_retention', '{"months": 12}'::jsonb, 'Months the Audit Log stays in the live table (12 to 120). Older rows move to audit_log_archive, never deleted.', now())
 ON CONFLICT (key) DO NOTHING;
@@ -78,7 +62,7 @@ $$;
 CREATE OR REPLACE FUNCTION log_retention_json() RETURNS jsonb
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog, public AS $$
   SELECT jsonb_build_object('system_log_days', coalesce((v ->> 'system_log_days')::int, 365), 'security_log_days', coalesce((v ->> 'security_log_days')::int, 730),
-    'audit_log_years', 10, 'audit_log_months', public.log_audit_retention_months(),
+    'audit_log_days', coalesce((v ->> 'audit_log_days')::int, 365), 'audit_log_months', public.log_audit_retention_months(),
     'version', coalesce((v ->> 'version')::int, 1), 'updated_at', s.updated_at, 'updated_by', s.updated_by)
   FROM (SELECT coalesce((SELECT value FROM public.settings WHERE key = 'logs.retention'), '{}'::jsonb) AS v) x
   LEFT JOIN public.settings s ON s.key = 'logs.retention'
@@ -103,20 +87,25 @@ BEGIN
   RETURN p_months;
 END $$;
 
--- 5. The archive job. Moves a PREFIX of the audit chain: every row up to the first one younger than the window. Safe to repeat.
+-- 4. The archive job. Moves a PREFIX of the audit chain: every row up to the first one younger than the window. Safe to repeat.
+--    The archive insert names its columns exactly as the 1844 purge does, so a later audit_log column cannot break the copy.
 CREATE OR REPLACE FUNCTION log_archive_audit_log_before(cutoff timestamptz) RETURNS bigint
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
 DECLARE done bigint; head bigint; upto bigint; n bigint := 0;
 BEGIN
   -- grant-gate: reviewed internal function. EXECUTE is granted to pmis_definer only (not pmis_app); it takes no caller input beyond a cut-off, only copies rows to the archive before deleting them, and the guard trigger refuses any delete of a row that is not archived.
+  IF public.log_legal_hold_active('audit_log') THEN RETURN 0; END IF;
   PERFORM pg_advisory_xact_lock(hashtext('pmis.log_chain.audit'));
   SELECT purged_through, seq INTO done, head FROM public.log_chain_heads WHERE log = 'audit' FOR UPDATE;
   SELECT coalesce(min(c.seq) - 1, head) INTO upto FROM public.audit_log_chain c JOIN public.audit_log a ON a.id = c.audit_id
   WHERE c.seq > done AND a.at >= cutoff;
   IF upto <= done THEN RETURN 0; END IF;
-  INSERT INTO public.audit_log_archive
-    SELECT a.*, clock_timestamp() FROM public.audit_log a JOIN public.audit_log_chain c ON c.audit_id = a.id WHERE c.seq > done AND c.seq <= upto
-    ON CONFLICT (id) DO NOTHING;
+  INSERT INTO public.audit_log_archive (id, "at", actor_id, on_behalf_of, action, entity_type, entity_id, site_id, region_id, "before", "after", reason,
+    is_admin_override, ip, user_agent, request_id, module_key, session_id, auth_method, mfa, stepup_verified, via, batch_id, batch_row, device, job_name)
+  SELECT a.id, a."at", a.actor_id, a.on_behalf_of, a.action, a.entity_type, a.entity_id, a.site_id, a.region_id, a."before", a."after", a.reason,
+    a.is_admin_override, a.ip, a.user_agent, a.request_id, a.module_key, a.session_id, a.auth_method, a.mfa, a.stepup_verified, a.via, a.batch_id, a.batch_row, a.device, a.job_name
+  FROM public.audit_log a JOIN public.audit_log_chain c ON c.audit_id = a.id WHERE c.seq > done AND c.seq <= upto
+  ON CONFLICT (id) DO NOTHING;
   INSERT INTO public.audit_field_changes_archive
     SELECT f.*, clock_timestamp() FROM public.audit_field_changes f JOIN public.audit_log_chain c ON c.audit_id = f.audit_id WHERE c.seq > done AND c.seq <= upto
     ON CONFLICT (id) DO NOTHING;
@@ -141,25 +130,15 @@ BEGIN
   RETURN public.log_archive_audit_log_before(now() - make_interval(months => public.log_audit_retention_months()));
 END $$;
 
--- The archive reader: System Admin only, newest first.
-CREATE OR REPLACE FUNCTION log_audit_archive_read(p jsonb, p_limit integer) RETURNS SETOF audit_log_archive
-LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
-BEGIN
-  IF NOT public.app_actor_is_system_admin() THEN RAISE EXCEPTION 'audit archive: System Admin only' USING ERRCODE = 'insufficient_privilege'; END IF;
-  RETURN QUERY SELECT a.* FROM public.audit_log_archive a
-  WHERE (p ->> 'from' IS NULL OR a.at >= (p ->> 'from')::timestamptz) AND (p ->> 'to' IS NULL OR a.at < (p ->> 'to')::timestamptz)
-    AND (p ->> 'cursor_id' IS NULL OR a.id < (p ->> 'cursor_id')::bigint)
-  ORDER BY a.id DESC LIMIT least(greatest(coalesce(p_limit, 50), 1), 200);
-END $$;
-
--- 6. Owners and grants. The job and the reader are owned by pmis_definer (BYPASSRLS); nobody else gains a privilege.
+-- 5. Owners and grants. The job is owned by pmis_definer (BYPASSRLS); nobody else gains a privilege.
+--    Reading the archive stays with the 1844 audit_archive_read door; no second reader is created here.
 DO $$
 DECLARE f text;
 BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_definer') THEN
     GRANT SELECT, INSERT ON audit_log_archive, audit_field_changes_archive TO pmis_definer;
     GRANT SELECT, DELETE ON audit_log, audit_field_changes TO pmis_definer;
-    FOREACH f IN ARRAY ARRAY['log_audit_retention_months()', 'log_set_audit_retention(integer,text)', 'log_archive_audit_log_before(timestamptz)', 'log_archive_audit_log()', 'log_audit_archive_read(jsonb,integer)', 'log_retention_json()'] LOOP
+    FOREACH f IN ARRAY ARRAY['log_audit_retention_months()', 'log_set_audit_retention(integer,text)', 'log_archive_audit_log_before(timestamptz)', 'log_archive_audit_log()', 'log_retention_json()'] LOOP
       EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
       EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_definer', f);
@@ -177,13 +156,14 @@ BEGIN
   END IF;
 END $$;
 
--- 7. Data reset: both archives are KEEP, like the Audit Log. data_reset_plan() is patched in place (anchor as in 9152).
+-- 6. Data reset: the field-changes archive is KEEP, like the Audit Log and its archive (1845 put audit_log_archive in the same list).
+--    data_reset_plan() is patched in place at the 1845 anchor, idempotently.
 DO $$
-DECLARE def text;
+DECLARE def text; n text := '''data_reset_requests'', ''data_reset_request_files'', ''data_reset_archives''';
 BEGIN
   def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
-  IF position('''link_triggers''' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the keep list anchor was not found'; END IF;
-  IF position('''audit_log_archive''' IN def) = 0 THEN def := replace(def, '''link_triggers''', '''link_triggers'', ''audit_log_archive'''); END IF;
-  IF position('''audit_field_changes_archive''' IN def) = 0 THEN def := replace(def, '''link_triggers''', '''link_triggers'', ''audit_field_changes_archive'''); END IF;
-  EXECUTE def;
+  IF position('''audit_field_changes_archive''' IN def) = 0 THEN
+    IF position(n IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the log-list anchor was not found'; END IF;
+    EXECUTE replace(def, n, n || ', ''audit_field_changes_archive''');
+  END IF;
 END $$;
