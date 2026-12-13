@@ -87,6 +87,9 @@ apps/web/src/api/mobileApp.ts:MobileAppRelease
 apps/web/src/api/mobileApp.ts:MobileAppReleases
 apps/web/src/api/mobileApp.ts:mobileCardKey
 apps/web/src/api/msg.ts:POLL_MS
+apps/web/src/api/mt.ts:MeetingCreate
+apps/web/src/api/mt.ts:PresenceInput
+apps/web/src/api/mt.ts:useUpdateMeeting
 apps/web/src/api/notificationPersonal.ts:NotificationDecision
 apps/web/src/api/notificationPersonal.ts:NotificationDnd
 apps/web/src/api/notificationPersonal.ts:NotificationPrefsInput
@@ -203,6 +206,7 @@ apps/web/src/components/P4cPanels.tsx:WarehouseOrderSelect
 apps/web/src/components/PageHeader.tsx:MoreItem
 apps/web/src/components/PageHeader.tsx:PageHelp
 apps/web/src/components/PersonTag.tsx:AvailabilityBadge
+apps/web/src/components/PresenceDot.tsx:presenceTitle
 apps/web/src/components/PublicLogo.tsx:publicLogoUrl
 apps/web/src/components/QuickTour.tsx:tourKey
 apps/web/src/components/RecordTools.tsx:DocumentsTarget
@@ -313,6 +317,7 @@ apps/web/src/lib/matrixLevels.ts:LevelCode
 apps/web/src/lib/matrixLevels.ts:LevelKind
 apps/web/src/lib/matrixLevels.ts:USED_LEVELS
 apps/web/src/lib/measureRule.ts:RuleError
+apps/web/src/lib/mentions.ts:BodySegment
 apps/web/src/lib/mobile.ts:LocationResult
 apps/web/src/lib/mobile.ts:MobilePlatform
 apps/web/src/lib/mobile.ts:NotSupported
@@ -424,7 +429,10 @@ apps/web/src/mocks/matrixData.ts:asGroup
 apps/web/src/mocks/matrixData.ts:asRole
 apps/web/src/mocks/matrixData.ts:asUser
 apps/web/src/mocks/orgData.ts:DEPARTMENTS
+apps/web/src/mocks/orgData.ts:MockAtt
 apps/web/src/mocks/orgData.ts:MockDept
+apps/web/src/mocks/orgData.ts:MockLink
+apps/web/src/mocks/orgData.ts:MockPin
 apps/web/src/mocks/orgData.ts:OrgDb
 apps/web/src/mocks/p4cData.ts:GECOL_ORDER_SEED
 apps/web/src/mocks/p4cData.ts:GecolOrderCfg

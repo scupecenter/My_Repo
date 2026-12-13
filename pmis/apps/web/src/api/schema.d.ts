@@ -478,7 +478,7 @@ export interface paths {
         };
         /**
          * The caller's notification choices, do-not-disturb and snooze
-         * @description 0.15.531. Lists every notification type of the catalogue with the caller's bell and e-mail choice (default on; a mandatory type is always on). The ETag is the version.
+         * @description 0.15.531, widened 0.15.9651. Lists every notification type of the catalogue with the caller's choice for every channel (bell, e-mail, SMS, WhatsApp, Telegram, web push, webhook, chat and admin-defined custom_*; default on; a mandatory type is always on). The ETag is the version.
          */
         get: operations["getMyNotificationPrefs"];
         /**
@@ -570,6 +570,78 @@ export interface paths {
          * @description 0.15.531. Send `If-Match`. `dedupe_minutes` 0 turns the cross-transaction dedupe off.
          */
         put: operations["setNotificationPersonalSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notification-quiet-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quiet-time summary and channel digest switches (System Admin)
+         * @description 0.15.9652. `quiet_summary`, when quiet time has ended, replaces the held channel messages of a person (2 or more, own number only, never a mandatory kind) with one summary notice (count by type, link to the bell). `channel_digest` also sends the daily and weekly digest notices to the person's own channels at their digest hour/weekday. Both off by default. The ETag is the version.
+         */
+        get: operations["getNotificationQuietSummary"];
+        /**
+         * Change the switches (audited, reason required)
+         * @description 0.15.9652. Send `If-Match`. A field left out keeps its value.
+         */
+        put: operations["setNotificationQuietSummary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notification-channel-failure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channel-failure feed to escalation switches (System Admin)
+         * @description 0.15.9652. The complete settings of the 4038 feed that sends a dead channel delivery to escalation. Off by default. The ETag is the version.
+         */
+        get: operations["getNotificationChannelFailure"];
+        /**
+         * Change the switches (audited, reason required)
+         * @description 0.15.9652. Send `If-Match`. A field left out keeps its value.
+         */
+        put: operations["setNotificationChannelFailure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notification-alert-dedupe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repeated-alert grouping switches (System Admin)
+         * @description 0.15.9688. The complete settings of the alert grouping on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping. The ETag is the version.
+         */
+        get: operations["getNotificationAlertDedupe"];
+        /**
+         * Change the switches (audited, reason required)
+         * @description 0.15.9688. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
+         */
+        put: operations["setNotificationAlertDedupe"];
         post?: never;
         delete?: never;
         options?: never;
@@ -855,78 +927,6 @@ export interface paths {
          * @description 0.15.9416. admin.settings. The raw punch is kept; the adjustment and both versions are logged.
          */
         post: operations["adjustAttendanceEntry"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/notification-quiet-summary": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Quiet-time summary and channel digest switches (System Admin)
-         * @description 0.15.9652. `quiet_summary`, when quiet time has ended, replaces the held channel messages of a person (2 or more, own number only, never a mandatory kind) with one summary notice (count by type, link to the bell). `channel_digest` also sends the daily and weekly digest notices to the person's own channels at their digest hour/weekday. Both off by default. The ETag is the version.
-         */
-        get: operations["getNotificationQuietSummary"];
-        /**
-         * Change the switches (audited, reason required)
-         * @description 0.15.9652. Send `If-Match`. A field left out keeps its value.
-         */
-        put: operations["setNotificationQuietSummary"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/notification-channel-failure": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Channel-failure feed to escalation switches (System Admin)
-         * @description 0.15.9652. The complete settings of the 4038 feed that sends a dead channel delivery to escalation. Off by default. The ETag is the version.
-         */
-        get: operations["getNotificationChannelFailure"];
-        /**
-         * Change the switches (audited, reason required)
-         * @description 0.15.9652. Send `If-Match`. A field left out keeps its value.
-         */
-        put: operations["setNotificationChannelFailure"];
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/admin/notification-alert-dedupe": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Repeated-alert grouping switches (System Admin)
-         * @description 0.15.9688. The complete settings of the alert grouping on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping. The ETag is the version.
-         */
-        get: operations["getNotificationAlertDedupe"];
-        /**
-         * Change the switches (audited, reason required)
-         * @description 0.15.9688. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
-         */
-        put: operations["setNotificationAlertDedupe"];
-        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -1731,6 +1731,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/messages/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Stage a file for the first message of a thread not yet started
+         * @description Multipart `file` (25 MB at most; the magic-bytes sniff refuses executables, scripts, archives, macros and unknown types — and it knows no audio format, so a voice file cannot arrive here; voice notes are open PR
+         */
+        post: operations["uploadStagedChatAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/messages/threads": {
         parameters: {
             query?: never;
@@ -1771,7 +1791,11 @@ export interface paths {
         delete?: never;
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Rename a channel
+         * @description 0.15.2110. Channels only. The creator or a holder of `channels.admin`, while `allow_rename`. Audited.
+         */
+        patch: operations["renameChannel"];
         trace?: never;
     };
     "/messages/threads/{thread_id}/replies": {
@@ -1806,6 +1830,2237 @@ export interface paths {
         put?: never;
         /** Mark a thread read for me */
         post: operations["markMessageThreadRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pin or unpin a thread in my own list
+         * @description 0.15.9864. Private per person, while `connect.features.pins` is on: pinned threads sit in a group at the top of the thread list. Idempotent. 403 while off or by a non-participant; 404 for an unknown thread; 422 for a full pinned group (`max_pinned_threads_per_user`).
+         */
+        post: operations["pinMessageThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/follow": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Follow or unfollow a channel thread
+         * @description 0.15.9866. Private per person, while `connect.features.channel_threads` is on: the follow feeds the Following filter of the Threads view and (the notifications surface decides) what a followed thread sends. Only a channel thread follows; a member of its channel. Idempotent: following a followed thread only re-dates it. 403 while off or by a non-member; 404 for an unknown thread; 422 for a direct thread or a top channel.
+         */
+        post: operations["followMessageThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/attachments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload a file for this thread
+         * @description Multipart `file` (25 MB at most; same sniff and clamd scan as the staged upload). The file is linked when the next message sends with `attachment_ids`.
+         */
+        post: operations["uploadChatAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/attachments/{attachment_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a linked attachment of this thread
+         * @description Participants only; a staged (unlinked) file is not downloadable.
+         */
+        get: operations["downloadChatAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start a channel with at least two other people
+         * @description 0.15.2110. Me plus `member_ids` (active users, at least 2, at most `max_members` minus me); every member gets a `message_received` notification. 403 while channels are off; 422 for a duplicate, an inactive user or too few or too many members.
+         */
+        post: operations["startMessageChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/channels/{channel_id}/threads": {
+        parameters: {
+            query?: {
+                /** @description all threads, started by me, or the ones I follow. */
+                filter?: "all" | "started" | "following";
+                /** @description The keyset cursor of the previous page (next_cursor). */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * A channel's thread roots
+         * @description 0.15.9866. A member of the channel, while `connect.features.channel_threads` is on: the channel's thread roots newest activity first, 50 a page, each with its reply count, last reply, starter and my follow flag. Reads stay allowed on an archived channel. 403 while off or by a non-member; 422 for an unknown filter or a bad cursor.
+         */
+        get: operations["listChannelThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/channels/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channels switch and its options
+         * @description 0.15.2110. Any signed-in user reads it.
+         */
+        get: operations["getChannelsFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/members": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a member to a channel
+         * @description 0.15.2110. The creator or a holder of `channels.admin`; when `member_add` = any_member, every member. A member who left earlier rejoins (the history stays). Up to `max_members`.
+         */
+        post: operations["addChannelMember"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/members/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a member from a channel
+         * @description 0.15.2110. The creator or a holder of `channels.admin` only; the creator cannot be removed. The member loses access to the channel at once. Audited.
+         */
+        delete: operations["removeChannelMember"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/leave": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Leave a channel myself
+         * @description 0.15.2110. Access ends at once; a re-add restores the history.
+         */
+        post: operations["leaveChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive or restore a channel
+         * @description 0.15.2110. The creator or a holder of `channels.admin`, while `allow_archive`. An archived channel is read only. Audited.
+         */
+        post: operations["archiveChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/prefs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Mute a thread for me (optionally until a time)
+         * @description 0.15.2110. My own row in `message_thread_prefs`; muted members are skipped by reply notifications.
+         */
+        put: operations["setThreadPrefs"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/draft": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save (or, an empty body, clear) my draft of a thread
+         * @description 0.15.9878. Only while `connect.features.drafts` is on, only for a participant; an archived channel or a muted thread keeps its draft read-only (a non-empty body refuses 422, an empty body still clears). A send clears the draft. Not an audit row.
+         */
+        put: operations["putMessageDraft"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The open-messaging switch and its options, for the composer
+         * @description 0.15.8056. Any signed-in user reads it; `can_edit` says whether the caller may change it in Settings > Connect.
+         */
+        get: operations["getMessagingFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Chat search over the messages of my threads (door-backed)
+         * @description 0.15.9863. The `connect.features.search` switch must be on (403 while off). Participation first: a message matches only for a current participant of its thread; leaving a channel ends finding its messages. Exact pass on the folded text first, the trigram fuzzy pass as the typo-tolerant fallback (the page is marked `fuzzy`). Filters compose; an unknown filter key is 422. Keyset cursor paging; tombstoned messages never match.
+         */
+        get: operations["searchMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/search/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chat search switch and paging options
+         * @description 0.15.9863. Any signed-in user reads it; while `enabled` is false the search boxes do not show.
+         */
+        get: operations["getConnectSearchFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/pins/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The pins switch and caps
+         * @description 0.15.9864. Any signed-in user reads it; while `enabled` is false no pin action shows.
+         */
+        get: operations["getConnectPinsFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/channel-threads/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channel-threads switch, the auto-follow switches and the panel cap
+         * @description 0.15.9866. Any signed-in user reads it; while `enabled` is false no thread action or flow mark shows.
+         */
+        get: operations["getConnectChannelThreadsFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/presence/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The presence switch, the thresholds and the visibility defaults
+         * @description 0.15.9875. Any signed-in user reads it; while `enabled` is false no dot, menu or hover card shows and no heartbeat is sent.
+         */
+        get: operations["getConnectPresenceFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/link-previews/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The link-previews switch, the caps and the lists
+         * @description 0.15.9876. Any signed-in user reads it; while `enabled` is false links render as plain links and no card or composer staging shows.
+         */
+        get: operations["getLinkPreviewFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The advanced switches and options
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        get: operations["getConnectAdvancedFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/messages/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a message for moderation
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["reportMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/reports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Moderation queue
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        get: operations["listMessageReports"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/reports/{id}/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Resolve a report (hide/restore/dismiss)
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["resolveMessageReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/ediscovery/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * eDiscovery export consuming legal hold
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["exportEdiscovery"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/messages/{id}/dlp-scan": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Scan a message and its attachments (DLP)
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["dlpScanMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/meetings/{id}/artifacts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Meeting artifacts
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        get: operations["listMeetingArtifacts"];
+        put?: never;
+        /**
+         * Add a recording/transcript/notes artifact
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["addMeetingArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/meetings/{id}/actions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Meeting action items
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        get: operations["listMeetingActions"];
+        put?: never;
+        /**
+         * Add a meeting action item
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["addMeetingAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/actions/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Update/link a meeting action item
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        patch: operations["updateMeetingAction"];
+        trace?: never;
+    };
+    "/connect/advanced/project-channels/ensure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create or reuse the project channel of a site
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["ensureProjectChannel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/threads/{id}/context": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Thread context links
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        get: operations["listThreadContext"];
+        put?: never;
+        /**
+         * Attach a context link to a thread
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["attachThreadContext"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/threads/{id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channel analytics
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        get: operations["channelAnalytics"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/messages/{id}/edit-history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Message edit history
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        get: operations["messageEditHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/e2e/keys": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My device keys
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        get: operations["listE2eKeys"];
+        put?: never;
+        /**
+         * Register a device public-key fingerprint
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["registerE2eKey"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/e2e/keys/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Revoke a device key
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        delete: operations["revokeE2eKey"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/threads/{id}/encryption": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the thread encryption boundary
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        post: operations["setThreadEncryption"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/threads/{id}/boundary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The E2E boundary of a thread
+         * @description 0.15.9882. Off (master or sub-switch) 403; not a participant 403; unknown id 422/404 per door.
+         */
+        get: operations["threadBoundary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/threads/{id}/report": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Report a channel/thread
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["reportThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/reports/{id}/appeal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Appeal a moderation action
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["appealReport"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/reports/{id}/appeal-decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide a moderation appeal
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["decideAppeal"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/moderation/repeat-offenders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repeat-offender view (moderator)
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        get: operations["repeatOffenders"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/ediscovery/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Permissioned eDiscovery search counts
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["ediscoverySearch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/meetings/{id}/transcript": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add a transcript with speaker/timestamp segments
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["addTranscript"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/meetings/artifacts/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search meeting artifacts (participant-scoped)
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        get: operations["searchArtifacts"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/meetings/artifacts/{id}/redact": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Redact terms from a meeting artifact
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["redactArtifact"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/meetings/artifacts/retention-sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the meeting-artifact retention sweep
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["artifactRetentionSweep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/meetings/{id}/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Store summary/decisions from a transcript or notes artifact
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["meetingSummary"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/meetings/{id}/actions/extract": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Extract proposed actions/decisions from an artifact
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["extractActions"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/actions/{id}/confirm": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Confirm/edit a proposed meeting action
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["confirmAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/actions/{id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Reject a proposed meeting action
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["rejectAction"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/project-channels/lifecycle": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Project channel membership sync/rename/archive/reopen
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["projectChannelLifecycle"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/context/open": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Open a thread from a record/site/task/report context
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["openContextThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/context/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Timeline lookup of threads by context
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        get: operations["contextThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/analytics/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channel analytics overview (moderator)
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        get: operations["analyticsOverview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/advanced/messages/edit-history/sweep": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Run the edit-history retention sweep
+         * @description 0.15.9883. Off (master or sub-switch) 403; not a participant/admin 403; unknown id or invalid input 422.
+         */
+        post: operations["editHistorySweep"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The Ask switch, the caps and the module scope
+         * @description 0.15.9881. Any signed-in user reads it; while `enabled` is false no Ask entry shows and no question is processed.
+         */
+        get: operations["getAskFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/questions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Ask a question
+         * @description 0.15.9881. Queues the question in a new conversation (`thread_id` missing) or the caller's own one, then hands it to the one AI engine through its bridge (POST /ai/ask/connect-thread) guarded: answer.written is false with a reason until the engine carrier merges and a cited answer is written through the answer-writer door; a bridge failure never fails the queued question. Off 403; past the caller's View scope the plain no-access sentence 403; over the daily cap 422; a stranger's thread 403. Audited `ask_question`.
+         */
+        post: operations["askQuestion"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My Ask conversations
+         * @description 0.15.9881. Per-person and private: only the caller's own conversations, newest activity first.
+         */
+        get: operations["listAskThreads"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/threads/{id}/messages": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The messages of one of my Ask conversations
+         * @description 0.15.9881. Row-security direct (per-person private); a stranger's id is a 404.
+         */
+        get: operations["listAskMessages"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/threads/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete one of my Ask conversations
+         * @description 0.15.9881. Deletes the conversation and its messages; a stranger's id is a 404.
+         */
+        delete: operations["dropAskThread"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/connect/ask/threads/{id}/share": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Share an answer into a Connect thread
+         * @description 0.15.9881. The answer text plus its citations as links, through the ordinary reply door into a thread the caller is in (participant checks, archived/muted refusals and E2E handling included). Needs `enabled` and `allow_share_to_thread` (403 otherwise); a stranger's conversation or a question instead of an answer is a 404.
+         */
+        post: operations["shareAskAnswer"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/drafts/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The drafts switch, the character cap and the save debounce
+         * @description 0.15.9878. Any signed-in user reads it; while `enabled` is false the composer keeps no drafts.
+         */
+        get: operations["getDraftFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/external/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The external-channels switch and its limits
+         * @description 0.15.9879. Any signed-in user reads it; while `enabled` is false no channel is external and no guest account is created.
+         */
+        get: operations["getExternalFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/external/accept": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Accept an external-channel guest invite (public)
+         * @description 0.15.9879. Public and rate-limited: the link's token is the authority (the 0.15.90 invitation convention). Creates the limited guest account and the guest participant row; a bad, used, revoked or switched-off link answers the same 400.
+         */
+        post: operations["acceptExternalInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/external/invites/{invite_id}/revoke": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Revoke a live external-channel invite
+         * @description 0.15.9879. The inviter or a qualified inviter of the channel; audited `connect_external_revoke`. The mailed link dies with it.
+         */
+        post: operations["revokeExternalInvite"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/external-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * The mail gateway posts a guest reply here (public)
+         * @description 0.15.9879. Public and rate-limited (the caller is the mail gateway, like 0.15.901's email-in): the per-channel token names the channel and the sender must be one of its guests by invited email. Plain text posts into the channel as the guest; refusals answer `refused` without saying which check failed.
+         */
+        post: operations["receiveExternalMail"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/external": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * The channel''s guests and invites (the members tab)
+         * @description 0.15.9879. Any participant of the external channel reads the guests; the invites and the inbound mail token show only to a qualified inviter.
+         */
+        get: operations["getExternalChannelGuests"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/external/invites": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Invite a guest by email
+         * @description 0.15.9879. A qualified inviter of the external channel (`allowed_inviter_roles`); the token rides the invite mail, never a response. Audited `connect_external_invite`.
+         */
+        post: operations["inviteExternalGuest"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/threads/{thread_id}/external/guests/{user_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Remove a guest from the channel
+         * @description 0.15.9879. A qualified inviter; audited `connect_external_remove`. The guest keeps their messages and loses the channel without other trace.
+         */
+        delete: operations["removeExternalGuest"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/uploads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Upload one file for a later message
+         * @description 0.15.8056. Multipart field `file`. The file waits unclaimed until a send names it in `attachment_ids`; type and size come from the messaging settings. The encrypted store and its virus-scan quarantine apply.
+         */
+        post: operations["uploadMessageAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/attachments/{attachment_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * Download a message attachment (participants only, audited)
+         * @description 0.15.8056. 409 `file_pending_scan` while the virus rescan runs; an infected file answers 404.
+         */
+        get: operations["downloadMessageAttachment"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{message_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * Delete my message inside the delete window (a tombstone stays)
+         * @description 0.15.8056. The author only, while `allow_delete` and inside `delete_window_minutes`; the text leaves the messages table, the last version stays in `message_versions`, attachments unlink from view and the delete is audited.
+         */
+        delete: operations["deleteMessage"];
+        options?: never;
+        head?: never;
+        /**
+         * Edit my message inside the edit window
+         * @description 0.15.8056. The author only, while `allow_edit` and inside `edit_window_minutes`; the replaced text is kept in `message_versions` and the edit is audited. 403 when off, not the author or not a participant; 422 when the window has closed or the message was deleted.
+         */
+        patch: operations["editMessage"];
+        trace?: never;
+    };
+    "/messages/actions/{message_id}/forward": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Forward a message to another user
+         * @description 0.15.8056. A participant copies the message (text, attachments) into the direct thread with `to_user_id`, started when needed; the copy is marked `forwarded_from`. While `allow_forward` is on.
+         */
+        post: operations["forwardMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/actions/{message_id}/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Stamp one message read by me */
+        post: operations["markMessageRead"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/reactions/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reactions switch and the emoji set
+         * @description 0.15.9861. Any signed-in user reads it.
+         */
+        get: operations["getReactionsFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/{message_id}/link-previews/hide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove a preview card from my message for everyone, or bring it back
+         * @description 0.15.9876. Only the message author, while `connect.features.link_previews` is on; `url_hash` must match a link the body carries (422 otherwise). `hidden: false` is the Undo. Not an audit row.
+         */
+        post: operations["hideLinkPreview"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/actions/{message_id}/pin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pin or unpin a message in its thread
+         * @description 0.15.9864. A participant of the thread, while `connect.features.pins` is on; in a channel only a channel admin unless `channel_pinners` is `everyone`. A pin shows in the Pinned panel and writes a content-free system line when `show_pin_event_in_thread` is on; re-pinning moves the pin to the top; unpinning removes it. 403 while off, by a non-participant, a muted non-admin against the channel rule, or on an archived channel; 404 for an unknown message; 422 for a tombstoned message or a full panel (`max_pinned_messages_per_thread`).
+         */
+        post: operations["pinMessage"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/actions/{message_id}/thread": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Start (or open) the thread of a channel flow message
+         * @description 0.15.9866. A member of the channel, while `connect.features.channel_threads` is on and the channel is not archived. The body is optional: an empty start only opens the panel. Starting the thread of a message that already has one opens it (the body then lands as a reply). follow_on_start records the starter's follow. 403 while off or by a non-member; 404 for an unknown message; 422 for a tombstoned root, a system line, or a message that is not in a top channel.
+         */
+        post: operations["startChannelThread"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/messages/actions/{message_id}/reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * React to a message
+         * @description 0.15.9861. A participant of the thread, while `messaging.reactions` is on; the emoji from the allowed set; one emoji per person per message (a different one replaces, the same one is a no-op). The author is notified in-app unless they muted the thread or `notify_author` is off. 403 while reactions are off, on an archived channel or by a non-participant; 404 for an unknown message; 422 for a disallowed emoji, a tombstoned message or a full message.
+         */
+        post: operations["reactToMessage"];
+        /**
+         * Remove my reaction from a message
+         * @description 0.15.9861. Always allowed for a participant, idempotent (works while the module is off or the channel is archived).
+         */
+        delete: operations["removeMyReaction"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/messaging-reactions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reactions switches (Settings > Connect > Reactions)
+         * @description 0.15.9861. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getMessagingReactionsSettings"];
+        /**
+         * Change the reactions switches
+         * @description 0.15.9861. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `messaging_reactions_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setMessagingReactionsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-pins": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the pins settings
+         * @description 0.15.9864. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectPinsSettings"];
+        /**
+         * Change the pins settings
+         * @description 0.15.9864. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_pins_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectPinsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-channel-threads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the channel-threads settings
+         * @description 0.15.9866. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectChannelThreadsSettings"];
+        /**
+         * Change the channel-threads settings
+         * @description 0.15.9866. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_channel_threads_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectChannelThreadsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-link-previews": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the link-previews settings
+         * @description 0.15.9876. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectLinkPreviewsSettings"];
+        /**
+         * Change the link-previews settings
+         * @description 0.15.9876. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_link_previews_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectLinkPreviewsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-external-channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the external-channels settings
+         * @description 0.15.9879. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectExternalChannelsSettings"];
+        /**
+         * Change the external-channels settings
+         * @description 0.15.9879. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_external_channels_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectExternalChannelsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-advanced": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Connect advanced settings
+         * @description 0.15.9882. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectAdvancedSettings"];
+        /**
+         * Change the Connect advanced settings
+         * @description 0.15.9882. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_advanced_update`. The PUT merges the sent keys.
+         */
+        put: operations["setConnectAdvancedSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-ask": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the Ask settings
+         * @description 0.15.9881. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectAskSettings"];
+        /**
+         * Change the Ask settings
+         * @description 0.15.9881. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_ask_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectAskSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the drafts settings
+         * @description 0.15.9878. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectDraftsSettings"];
+        /**
+         * Change the drafts settings
+         * @description 0.15.9878. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_drafts_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectDraftsSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Read the presence settings
+         * @description 0.15.9875. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectPresenceSettings"];
+        /**
+         * Change the presence settings
+         * @description 0.15.9875. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_presence_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectPresenceSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/connect-search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The chat search settings
+         * @description 0.15.9863. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getConnectSearchSettings"];
+        /**
+         * Change the chat search settings
+         * @description 0.15.9863. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `connect_search_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setConnectSearchSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/messaging-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Settings > Connect - the messaging options
+         * @description 0.15.8056. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`.
+         */
+        get: operations["getMessagingFeaturesSettings"];
+        /**
+         * Settings > Connect - change the messaging options
+         * @description 0.15.8056. A System Admin or an all-regions delegate of `admin.settings`; step-up, a reason, If-Match; audited `messaging_features_update`. The body merges: only the sent keys change.
+         */
+        put: operations["setMessagingFeaturesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * My meetings, most recent start first
+         * @description 0.15.2120. Meetings I organize or attend. `past=true` lists ended meetings; `site_id` narrows the list to one site; the read stays inside the meetings of the caller (the RLS scope is unchanged).
+         */
+        get: operations["listMeetings"];
+        put?: never;
+        /**
+         * Create a meeting and invite the participants
+         * @description 0.15.2120. Me plus at least one other active invitee; I am the organizer and answer yes. Every invitee is notified `meeting_invite`. 403 while meetings are off; 422 for an inactive invitee or a non-https join link.
+         */
+        post: operations["createMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The meetings switch and its options
+         * @description 0.15.2120. Any signed-in user reads it.
+         */
+        get: operations["getMeetingsFeatures"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The availability status of the given users
+         * @description 0.15.2120 (the M7 picker). Any signed-in user reads it for pickers; an expired until reads as available. Declared before `/meetings/{meeting_id}` so it is not read as a meeting id.
+         */
+        get: operations["getPresenceOf"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/site/{site_id}/minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The meetings of a site for any site viewer
+         * @description 0.15.2121 (owner decision 2026-12-03). Any caller whose session regions cover the site's region reads the headers of every meeting of the site (`mine` flags the caller's own); a caller without the site gets 404. Declared before `/meetings/{meeting_id}` so `site` is not read as a meeting id. One audit row (`meeting_minutes_site_list`) per read.
+         */
+        get: operations["listSiteMinutes"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/{meeting_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        /**
+         * One meeting with participants, minutes and decisions
+         * @description 0.15.2120. Participants and the organizer; 404 for anyone else (RLS).
+         */
+        get: operations["getMeeting"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /**
+         * Change a meeting
+         * @description 0.15.2120. The organizer, If-Match. Invitees are re-notified with the updated details. A cancelled meeting stays cancelled.
+         */
+        patch: operations["updateMeeting"];
+        trace?: never;
+    };
+    "/meetings/{meeting_id}/site-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One meeting of a site with its minutes, for any site viewer
+         * @description 0.15.2121 (owner decision 2026-12-03). The site-level read of the minutes: the meeting header and the minutes, no participants or decisions (those stay participant-only). One audit row (`meeting_minutes_site_read`) per read.
+         */
+        get: operations["getSiteMeetingView"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/{meeting_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Cancel a meeting
+         * @description 0.15.2120. The organizer. Invitees are notified `meeting_invite` with the cancellation.
+         */
+        post: operations["cancelMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/{meeting_id}/respond": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Answer an invitation (RSVP)
+         * @description 0.15.2120. A participant answers yes, no or maybe (`maybe` while `allow_maybe`). The organizer is notified `meeting_rsvp`.
+         */
+        post: operations["respondMeeting"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/{meeting_id}/minutes": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Write the minutes
+         * @description 0.15.2120. The organizer, or every participant while `minutes_edit` = participants; If-Match. `minutes_by` and `minutes_at` record the last writer.
+         */
+        put: operations["setMeetingMinutes"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/{meeting_id}/decisions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Record a decision of the meeting
+         * @description 0.15.2120. A participant records a decision; it can then be linked to an existing task.
+         */
+        post: operations["addMeetingDecision"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/meetings/decisions/{decision_id}/task": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Link a decision to an existing task
+         * @description 0.15.2120. A participant links the decision to a task they can see, on the same site when the meeting has one. The system has no ad-hoc task creation.
+         */
+        post: operations["linkMeetingDecisionTask"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/me/presence": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set my availability status
+         * @description 0.15.2120 (the M7 picker). Available, busy, away or dnd, an optional message and an optional until; DND acts as quiet hours (wired in M7).
+         */
+        put: operations["setMyPresence"];
+        /**
+         * The presence heartbeat
+         * @description 0.15.9875. Marks me active now (tab activity plus about 30s while visible, sent by the web client). A no-op that writes no row while the door is off; a held Busy or DND survives the touch.
+         */
+        post: operations["touchMyPresence"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/channels-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The channels switches (Settings > Connect > Channels)
+         * @description 0.15.2110. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getChannelsFeaturesSettings"];
+        /**
+         * Change the channels switches
+         * @description 0.15.2110. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `channels_features_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setChannelsFeaturesSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/meetings-features": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The meetings switches (Settings > Connect > Meetings)
+         * @description 0.15.2120. Any signed-in user reads it; `can_edit` marks a System Admin or an all-regions delegate of `admin.settings`. ETag carries the version.
+         */
+        get: operations["getMeetingsFeaturesSettings"];
+        /**
+         * Change the meetings switches
+         * @description 0.15.2120. System Admin or an all-regions delegate of `admin.settings`; a reason, If-Match and step-up are required; audited `meetings_features_update`. The PUT merges the sent keys into the shape in force.
+         */
+        put: operations["setMeetingsFeaturesSettings"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -12671,7 +14926,7 @@ export interface paths {
         put?: never;
         /**
          * Validate and analyse a dependency graph
-         * @description 0.15.10460 (package I). Pure compute, nothing stored. Typed edges FS/SS/FF/SF with lag; answers the cycle as a closed path, the topological order, the critical path and length, shape errors (unknown endpoint, self loop, duplicate), and bounded impact when `impact_from` is given. At most 500 nodes and 2000 edges.
+         * @description 0.15.10460 (package I). Pure compute, nothing stored. Typed edges FS/SS/FF/SF with lag, each type constraining earliest start/finish by its own rule (FS start after predecessor finish, SS start after predecessor start, FF finish after predecessor finish, SF finish after predecessor start); answers the cycle as a closed path, the topological order, the critical (binding) path and the earliest-finish length, shape errors (unknown endpoint, self loop, duplicate), and bounded impact when `impact_from` is given. At most 500 nodes and 2000 edges.
          */
         post: operations["validateDependencyGraph"];
         delete?: never;
@@ -23305,7 +25560,7 @@ export interface components {
             /** Format: date-time */
             snooze_until: string | null;
             quiet_now: boolean;
-            channel_optout?: ("whatsapp" | "sms" | "telegram" | "web_push")[];
+            channel_optout?: ("whatsapp" | "sms")[];
             /** @description Admin-defined channels (0.15.9651), extra personal-choice columns with their labels. */
             custom_channels?: {
                 key: string;
@@ -23341,6 +25596,7 @@ export interface components {
             enabled: boolean;
             window_minutes: number;
             grouping_keys: ("kind" | "title" | "link" | "task" | "channel" | "module" | "region")[];
+            /** @enum {boolean} */
             urgent_bypass: true;
             metrics?: {
                 hours?: number;
@@ -23362,11 +25618,17 @@ export interface components {
             max_steps?: number;
             /** @description 0.15.9652 per-step channels; default [in_app]. Own-number copies use sms/whatsapp. */
             channels?: string[];
-            /** @description 0.15.9652; default in_app_only (off). */
+            /**
+             * @description 0.15.9652; default in_app_only (off).
+             * @enum {string}
+             */
             method?: "in_app_only" | "in_app_and_channels";
             /** @description 0.15.9652; default false. */
             respect_quiet_hours?: boolean;
-            /** @description 0.15.9652; default defer. */
+            /**
+             * @description 0.15.9652; default defer.
+             * @enum {string}
+             */
             quiet_hours_action?: "defer" | "in_app_only";
         };
         NotificationEscalation: {
@@ -25225,6 +27487,8 @@ export interface components {
             stepup_valid_until?: string | null;
             /** Format: date-time */
             expires_at?: string;
+            /** @description 0.15.9879. The account is an external-channel guest: no assignment, it sees exactly its channel. The web hides every module but Connect and lands on the channel. */
+            external_guest?: boolean;
         };
         /** @description 0.5.0. The password was right; no session exists yet. The cookie `sham_2fa` (5 minutes, single use) says who is signing in. */
         PendingSignIn: {
@@ -25476,6 +27740,18 @@ export interface components {
             }[];
             nav: components["schemas"]["ModuleKey"][];
         };
+        /** @description 0.15.9875. A presence snapshot on a user ref, only while `connect.features.presence` is on and the visibility rules let the caller see it. */
+        PresenceRef: {
+            /** @enum {string} */
+            status: "available" | "away" | "busy" | "dnd";
+            /** @description The held status note (Busy or DND). */
+            message: string | null;
+            /**
+             * Format: date-time
+             * @description Only while `show_last_seen` is on.
+             */
+            last_active_at?: string | null;
+        };
         AiProviderCfg: {
             /** @description provider-compatible base URL; empty until configured. local: loopback or private addresses only. external: https, public address. */
             endpoint_url: string;
@@ -25576,6 +27852,7 @@ export interface components {
             id: string;
             display_name: string;
             employee_id?: string | null;
+            presence?: components["schemas"]["PresenceRef"];
         };
         User: components["schemas"]["UserRef"] & {
             /** Format: email */
@@ -27873,6 +30150,8 @@ export interface components {
             manager: components["schemas"]["UserRef"] | null;
             reports: components["schemas"]["UserRef"][];
             can_message_anyone: boolean;
+            /** @description 0.15.8056: open messaging is on (D1) - pick any registered user with `GET /users/picker`. */
+            open: boolean;
         };
         MessageThreadSummary: {
             /** Format: uuid */
@@ -27886,14 +30165,736 @@ export interface components {
             last_author?: components["schemas"]["UserRef"];
             reply_count?: number;
             unread: boolean;
+            /**
+             * @description A direct thread or a channel (0.15.2110).
+             * @enum {string}
+             */
+            kind?: "direct" | "channel";
+            /** @description 0.15.9879. An external channel: guests from outside the organization take part; the banner and the globe mark show. Irreversible. */
+            is_external?: boolean;
+            /** @description An archived channel is read only (0.15.2110). */
+            archived?: boolean;
+            /** @description The members of the thread (0.15.2110). */
+            member_count?: number;
+            /** @description 0.15.8056: the newest message was deleted (tombstone); the preview is empty. */
+            last_deleted?: boolean;
+            /** @description 0.15.9864: I pinned this thread; pinned threads sort in a group at the top, while connect.features.pins is on. */
+            pinned?: boolean;
+            /** @description 0.15.9878: my own unsent draft of this thread; null when there is none or while connect.features.drafts is off. */
+            draft?: components["schemas"]["MessageDraftMark"] | null;
+        };
+        MessageAttachment: {
+            /** Format: uuid */
+            id: string;
+            original_name: string;
+            ext: string;
+            mime_type: string;
+            size_bytes: number;
+        };
+        MessageLink: {
+            /** @enum {string} */
+            kind: "site" | "register" | "record";
+            /** @description A snapshot taken at send time (a site code, register key or record id), not a live join. */
+            label: string;
+            /** Format: uuid */
+            site_id?: string;
+            register_key?: string;
+            entity_id?: string;
+        };
+        MessageLinkInput: {
+            /** @enum {string} */
+            kind: "site" | "register" | "record";
+            /**
+             * Format: uuid
+             * @description kind site.
+             */
+            site_id?: string;
+            /** @description kind register or record. */
+            register_key?: string;
+            /** @description kind record. */
+            entity_id?: string;
+        };
+        MessageRead: {
+            user: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            read_at: string;
         };
         MessageItem: {
             /** Format: uuid */
             id: string;
             author: components["schemas"]["UserRef"];
+            /** @description Empty when the message was deleted (0.15.8056). */
             body: string;
             /** Format: date-time */
             created_at: string;
+            /**
+             * Format: date-time
+             * @description 0.15.8056.
+             */
+            edited_at?: string | null;
+            /** @description 0.15.8056: a tombstone. */
+            deleted?: boolean;
+            /**
+             * Format: uuid
+             * @description 0.15.8056: the message this one forwards.
+             */
+            forwarded_from?: string | null;
+            /** @description 0.15.8056. */
+            attachments?: components["schemas"]["MessageAttachment"][];
+            /** @description 0.15.8056. */
+            links?: components["schemas"]["MessageLink"][];
+            /** @description 0.15.8056; only when the show_read_state option is on. */
+            read_by?: components["schemas"]["MessageRead"][];
+            /** @description The participants this message mentions, as user refs. */
+            mentions?: components["schemas"]["UserRef"][];
+            /** @description 0.15.9861; only while the messaging.reactions switch is on; a tombstone carries none. */
+            reactions?: components["schemas"]["MessageReactionSummary"][];
+            /** @description 0.15.9864; pinned in this thread (Pinned panel), while connect.features.pins is on; a tombstone is never marked. */
+            pinned?: boolean;
+            /**
+             * @description 0.15.9864: a content-free system line (empty body) written by a pin/unpin when show_pin_event_in_thread is on.
+             * @enum {string|null}
+             */
+            system_kind?: "pin" | "unpin" | null;
+            /**
+             * Format: uuid
+             * @description 0.15.9864: the message the system line is about.
+             */
+            system_message_id?: string | null;
+            /** @description 0.15.9866: the channel thread that sprang from this message; null when there is none or the module or the flow marks are off. */
+            thread_mark?: components["schemas"]["ChannelThreadMark"] | null;
+            /** @description 0.15.9876; only while connect.features.link_previews is on; the sender-hidden and domain-filtered cards never reach the payload. */
+            link_previews?: components["schemas"]["LinkPreview"][];
+        };
+        /** @description 0.15.8056. Every key optional in a write (merged); all present in a read. */
+        MessagingFeatures: {
+            /** @description Master switch; off = the direct-manager messaging of 0.4.0. */
+            enabled?: boolean;
+            allow_edit?: boolean;
+            edit_window_minutes?: number;
+            allow_delete?: boolean;
+            delete_window_minutes?: number;
+            allow_forward?: boolean;
+            max_body_length?: number;
+            max_attachments_per_message?: number;
+            max_attachment_size_mb?: number;
+            allowed_attachment_types?: string[];
+            allow_record_links?: boolean;
+            max_record_links?: number;
+            show_read_state?: boolean;
+            /**
+             * @description What the recipient picker shows next to the name (D1).
+             * @enum {string}
+             */
+            recipient_id_display?: "employee_id" | "email";
+        };
+        MessagingFeaturesState: components["schemas"]["MessagingFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.2110 (M2). The guarded setting `channels.features` (Settings > Connect > Channels). Off by default: while off, no channel can be created or changed and existing channels stay replyable until archived. */
+        ChannelFeatures: {
+            enabled?: boolean;
+            /** @description Including the creator. */
+            max_members?: number;
+            /**
+             * @description Who may add members: only the creator and `channels.admin` holders, or every member.
+             * @enum {string}
+             */
+            member_add?: "creator_admin" | "any_member";
+            allow_rename?: boolean;
+            allow_archive?: boolean;
+        };
+        ChannelFeaturesState: components["schemas"]["ChannelFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version?: number;
+            can_edit?: boolean;
+        };
+        /** @description 0.15.9861. One emoji on one message: how many reacted, whether the caller did, and who (the thread participants only). */
+        MessageReactionSummary: {
+            emoji: string;
+            count: number;
+            /** @description Whether the caller reacted with this emoji. */
+            mine: boolean;
+            users: components["schemas"]["UserRef"][];
+        };
+        /** @description 0.15.9863. The guarded setting `connect.features.search` (Settings > Connect > Search). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectSearch: {
+            enabled?: boolean;
+            /** @description The typo-tolerant trigram second pass. */
+            fuzzy?: boolean;
+            max_results?: number;
+            min_query_length?: number;
+            /** @description Whether the history of archived channels still matches for their members. */
+            search_archived_channels?: boolean;
+        };
+        ConnectSearchState: components["schemas"]["ConnectSearch"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9866. The flow mark of a channel thread, on a channel flow message that has one, while connect.features.channel_threads and show_reply_marks_in_flow are on. */
+        ChannelThreadMark: {
+            /**
+             * Format: uuid
+             * @description Open the thread panel of this thread row.
+             */
+            thread_id: string;
+            reply_count: number;
+            /** Format: date-time */
+            last_reply_at: string;
+            /** @description The latest repliers, newest first, up to three. */
+            repliers: components["schemas"]["UserRef"][];
+        };
+        /** @description 0.15.9866. A channel thread root of the Threads view. */
+        ChannelThreadRoot: {
+            /** Format: uuid */
+            thread_id: string;
+            /**
+             * Format: uuid
+             * @description The channel flow message the thread sprang from.
+             */
+            root_message_id: string;
+            subject: string;
+            reply_count: number;
+            /** Format: date-time */
+            last_reply_at: string;
+            started_by: components["schemas"]["UserRef"];
+            /** @description I follow this thread (message_thread_prefs.followed_at). */
+            following: boolean;
+        };
+        ChannelThreadRootList: {
+            items: components["schemas"]["ChannelThreadRoot"][];
+            /** @description Pass as cursor for the next page; null at the end. */
+            next_cursor: string | null;
+        };
+        /** @description 0.15.9866. The guarded setting `connect.features.channel_threads` (Settings > Connect > Channel threads). Off by default; the three auto-follow switches ship on. Every key optional in a write (merged); all present in a read. */
+        ConnectChannelThreads: {
+            enabled?: boolean;
+            /** @description Replying in a channel thread follows it. */
+            follow_on_reply?: boolean;
+            /** @description Starting a channel thread follows it. */
+            follow_on_start?: boolean;
+            /** @description A mention in a channel thread follows it. */
+            follow_on_mention?: boolean;
+            /** @description A channel flow message with a thread carries the thread mark (MessageItem.thread_mark). */
+            show_reply_marks_in_flow?: boolean;
+            /** @description The panel pages the newest this many replies. */
+            max_thread_panel_messages?: number;
+        };
+        ConnectChannelThreadsState: components["schemas"]["ConnectChannelThreads"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9878. The guarded setting `connect.features.drafts` (Settings > Connect > Drafts). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectDrafts: {
+            enabled?: boolean;
+            max_draft_chars?: number;
+            /** @description How long the composer waits after the last keystroke before it saves. */
+            save_debounce_ms?: number;
+        };
+        ConnectDraftsState: components["schemas"]["ConnectDrafts"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9882. The guarded setting `connect.features.advanced` (Settings > Connect > Advanced). Master and every sub-switch off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectAdvanced: {
+            enabled?: boolean;
+            moderation_enabled?: boolean;
+            moderation_categories?: string[];
+            moderation_auto_hide_threshold?: number;
+            moderation_hide_reporter_from_author?: boolean;
+            ediscovery_enabled?: boolean;
+            ediscovery_max_messages?: number;
+            ediscovery_include_attachments?: boolean;
+            ediscovery_include_edit_history?: boolean;
+            ediscovery_require_reason?: boolean;
+            dlp_enabled?: boolean;
+            /** @enum {string} */
+            dlp_action?: "block" | "warn" | "quarantine";
+            dlp_keywords?: string[];
+            dlp_blocked_extensions?: string[];
+            dlp_blocked_hashes?: string[];
+            dlp_max_attachment_mb?: number;
+            dlp_scan_attachments?: boolean;
+            meeting_artifacts_enabled?: boolean;
+            recording_enabled?: boolean;
+            transcription_enabled?: boolean;
+            meeting_notes_enabled?: boolean;
+            action_items_enabled?: boolean;
+            artifact_retention_days?: number;
+            transcription_languages?: string[];
+            require_participant_consent?: boolean;
+            project_channels_enabled?: boolean;
+            project_channel_auto_create?: boolean;
+            project_channel_name_template?: string;
+            project_channel_welcome?: string;
+            contextual_enabled?: boolean;
+            contextual_kinds?: string[];
+            meeting_to_action_enabled?: boolean;
+            action_default_due_days?: number;
+            action_require_owner?: boolean;
+            analytics_enabled?: boolean;
+            analytics_min_group_size?: number;
+            analytics_max_days?: number;
+            edit_history_enabled?: boolean;
+            /** @enum {string} */
+            edit_history_show_bodies_to?: "participants" | "author_admin";
+            edit_history_max_versions?: number;
+            e2e_enabled?: boolean;
+            e2e_allowed_kinds?: string[];
+            e2e_require_for_external?: boolean;
+            e2e_metadata_only_export?: boolean;
+            e2e_allow_moderation_metadata?: boolean;
+        };
+        ConnectAdvancedState: components["schemas"]["ConnectAdvanced"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9882. A Connect advanced door result (shape per operation summary). */
+        ConnectAdvancedResult: {
+            [key: string]: unknown;
+        };
+        /** @description 0.15.9881. The guarded setting `connect.features.ask` (Settings > Connect > Ask). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectAsk: {
+            enabled?: boolean;
+            daily_questions_per_user?: number;
+            /** @description How long an idle Ask conversation is kept; the jobs tick sweeps older ones, on or off. */
+            conversation_retention_days?: number;
+            allow_share_to_thread?: boolean;
+            /** @description The register modules the assistant may read; the default is every module that owns an active register. */
+            modules_in_scope?: string[];
+        };
+        ConnectAskState: components["schemas"]["ConnectAsk"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9881. One source of an answer: a labelled link into the system, opening the real screen with the asker's own access. An answer without citations is refused by the writer door - numbers without a source row are not stated. */
+        AskCitation: {
+            /** @description An app-internal path (starts with /). */
+            href: string;
+            label: string;
+        };
+        /** @description 0.15.9881. A question or a cited answer in an Ask conversation; per-person and private. */
+        AskMessage: {
+            /** Format: uuid */
+            id: string;
+            /** @enum {string} */
+            role: "question" | "answer";
+            body: string;
+            citations: components["schemas"]["AskCitation"][];
+            /** Format: date-time */
+            created_at: string;
+        };
+        /** @description 0.15.9881. One Ask conversation of mine in the list. */
+        AskThreadSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            last_message_at: string;
+            message_count: number;
+        };
+        /** @description 0.15.9881. The queued question: the conversation, the question message, and the guarded bridge result of handing it to the one AI engine. */
+        AskQuestionResult: {
+            /** Format: uuid */
+            thread_id: string;
+            /** Format: uuid */
+            message_id: string;
+            /** @description Whether the one AI engine wrote a cited answer into the thread through its bridge; written false carries the reason and the question stays queued. */
+            answer: {
+                written: boolean;
+                /** @enum {string} */
+                reason?: "ai_engine_not_merged" | "bridge_unavailable" | "question_too_long_for_bridge" | "no_citations" | "connect_ask_surface_not_merged";
+                /** Format: uuid */
+                id?: string;
+            };
+        };
+        /** @description 0.15.9881. The shared answer: the Connect thread and the message. */
+        AskShareResult: {
+            /** Format: uuid */
+            thread_id: string;
+            /** Format: uuid */
+            message_id: string;
+        };
+        /** @description 0.15.9878. My own unsent draft of a thread: personal and private, restored into the composer on open; a send clears it. */
+        MessageDraft: {
+            body: string;
+            /** @description Files staged for the draft (FT-10 uploads). */
+            attachment_ids: string[];
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description 0.15.9878. The list-row mark of my draft: the web prefixes the row's preview with the draft label. */
+        MessageDraftMark: {
+            body: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        /** @description 0.15.9879. The guarded setting `connect.features.external_channels` (Settings > Connect > External channels). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectExternalChannels: {
+            enabled?: boolean;
+            /** @description Who may invite guests: the channel's admin and/or a System Admin. */
+            allowed_inviter_roles?: ("channel_admin" | "system_admin")[];
+            /** @description How long a guest's access lasts from acceptance; the jobs tick parts them silently. */
+            guest_session_days?: number;
+            /** @description Whether guests may take part by email (token address per channel, sender must match the invited email). */
+            email_bridge?: boolean;
+            /**
+             * @description How channel messages reach email guests; `immediate` means the next jobs tick.
+             * @enum {string}
+             */
+            digest_frequency?: "immediate" | "hourly" | "daily";
+            max_guests_per_channel?: number;
+        };
+        ConnectExternalChannelsState: components["schemas"]["ConnectExternalChannels"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9879. The members tab of an external channel: guests (active and parted) and, for a qualified inviter, the invites and the inbound mail token. */
+        ExternalChannelGuests: {
+            is_external: boolean;
+            /** @description The channel's inbound mail token (the address is `<token>@<the workspace mail domain>`); only a qualified inviter sees it, only while the bridge is on. */
+            mail_token?: string | null;
+            guests: {
+                /** Format: uuid */
+                user_id: string;
+                /** Format: email */
+                email: string;
+                display_name: string;
+                left: boolean;
+            }[];
+            invites?: {
+                /** Format: uuid */
+                id: string;
+                /** Format: email */
+                email: string;
+                /** Format: date-time */
+                created_at: string;
+                accepted: boolean;
+                revoked: boolean;
+            }[];
+        };
+        ExternalAcceptResult: {
+            created: boolean;
+            /** Format: uuid */
+            channel_id: string | null;
+        };
+        ExternalReceiveResult: {
+            /** @enum {string} */
+            status: "posted" | "refused";
+            /** @description Present on a refusal: off, bridge_off, unknown, sender, empty. */
+            reason?: string;
+            /**
+             * Format: uuid
+             * @description Present on a post.
+             */
+            message_id?: string;
+        };
+        /** @description 0.15.9876. The guarded setting `connect.features.link_previews` (Settings > Connect > Link previews). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectLinkPreviews: {
+            enabled?: boolean;
+            max_previews_per_message?: number;
+            fetch_timeout_ms?: number;
+            cache_ttl_hours?: number;
+            /** @description A link of another scheme never fetches. */
+            allowed_schemes?: ("https" | "http")[];
+            /** @description Lower-case host names; a blocked link renders as a plain link. */
+            blocked_domains?: string[];
+            /** @description Empty: every public host is allowed. Non-empty: only these hosts fetch. */
+            allowed_domains?: string[];
+            /** @description The organization default for card thumbnails; the personal switch is ui_prefs `connect.preview_images`. */
+            show_images?: boolean;
+            /** @description Whether the server fetches previews inside E2E threads at all. Ships OFF (the owner privacy rule); gates nothing until E2E threads carry their marking. */
+            previews_in_e2e_threads?: boolean;
+        };
+        ConnectLinkPreviewsState: components["schemas"]["ConnectLinkPreviews"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9876. One preview card under a message. `pending` shows a skeleton (the fetch worker is on it), `ready` shows the card, `failed` and `refused` render as a plain link. A link into the PMIS itself (`source: internal`) resolves from the app's own data at read with the reader's View checked per render: no View, a generic `no_access` card, never a leak. Own-host links are never fetched. */
+        LinkPreview: {
+            /** @description The normalized URL (lower-case scheme and host, default port and fragment dropped). */
+            url: string;
+            /** @description The cache key: sha256 of the normalized URL. The sender hide names it. */
+            url_hash: string;
+            /** @enum {string} */
+            state: "pending" | "ready" | "failed" | "refused";
+            title?: string | null;
+            description?: string | null;
+            /** @description Hotlinked from the source host when the reader shows images. */
+            image_url?: string | null;
+            site_name?: string | null;
+            /** Format: date-time */
+            fetched_at?: string | null;
+            /** @enum {string} */
+            source: "web" | "internal";
+            /** @enum {string|null} */
+            internal_kind: "thread" | "register-record" | "dashboard" | "shared-dashboard" | null;
+            no_access: boolean;
+        };
+        /** @description 0.15.9875. The guarded setting `connect.features.presence` (Settings > Connect > Presence). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectPresence: {
+            enabled?: boolean;
+            /** @description Silent past this many minutes reads Away. */
+            away_after_minutes?: number;
+            /** @description Floors the away window: one timestamp cannot tell an idle tab from a closed one. */
+            offline_grace_seconds?: number;
+            /**
+             * @description The organization default; a personal override lives in ui_prefs `connect.presence_visibility`. `everyone` and `organization` read the same until external contacts exist.
+             * @enum {string}
+             */
+            default_visibility?: "everyone" | "organization" | "nobody";
+            /** @description true: reads carry `last_active_at`. */
+            show_last_seen?: boolean;
+        };
+        ConnectPresenceState: components["schemas"]["ConnectPresence"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9864. The guarded setting `connect.features.pins` (Settings > Connect > Pins). Off by default. Every key optional in a write (merged); all present in a read. */
+        ConnectPins: {
+            enabled?: boolean;
+            max_pinned_messages_per_thread?: number;
+            max_pinned_threads_per_user?: number;
+            /**
+             * @description Who pins in a channel: channel admins only, or every member. Direct threads are always pinnable by both sides.
+             * @enum {string}
+             */
+            channel_pinners?: "admins" | "everyone";
+            /** @description A pin/unpin writes a content-free system line into the thread. */
+            show_pin_event_in_thread?: boolean;
+        };
+        ConnectPinsState: components["schemas"]["ConnectPins"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.9861. The guarded setting `messaging.reactions` (Settings > Connect > Reactions). Off by default. Every key optional in a write (merged); all present in a read. */
+        MessagingReactions: {
+            enabled?: boolean;
+            allowed_emojis?: string[];
+            max_reactors_per_message?: number;
+            /** @description The message author is told in-app (kind message_reaction), unless they muted the thread. */
+            notify_author?: boolean;
+        };
+        MessagingReactionsState: components["schemas"]["MessagingReactions"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version: number;
+            can_edit: boolean;
+        };
+        /** @description 0.15.2120 (M3). The guarded setting `meetings.features` (Settings > Connect > Meetings). Off by default: while off, no meeting can be created or changed. */
+        MeetingFeatures: {
+            enabled?: boolean;
+            /** @description Join links (Zoom, Google Meet, Teams or other) on meetings. */
+            allow_join_links?: boolean;
+            /** @description The maybe RSVP answer. */
+            allow_maybe?: boolean;
+            /**
+             * @description Who may edit the minutes.
+             * @enum {string}
+             */
+            minutes_edit?: "organizer" | "participants";
+        };
+        MeetingFeaturesState: components["schemas"]["MeetingFeatures"] & {
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+            version?: number;
+            can_edit?: boolean;
+        };
+        MeetingParticipant: {
+            user: components["schemas"]["UserRef"];
+            /** @enum {string} */
+            role: "organizer" | "required" | "optional";
+            /** @enum {string} */
+            rsvp: "pending" | "yes" | "no" | "maybe";
+            /** Format: date-time */
+            responded_at: string | null;
+        };
+        MeetingDecision: {
+            /** Format: uuid */
+            id: string;
+            position: number;
+            body: string;
+            /**
+             * Format: uuid
+             * @description An existing task this decision was linked to (the system has no ad-hoc task creation).
+             */
+            task_id: string | null;
+            created_by: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            created_at: string;
+            linked_by: components["schemas"]["UserRef"] | null;
+            /** Format: date-time */
+            linked_at: string | null;
+        };
+        MeetingSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            site_code: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @enum {string} */
+            status: "scheduled" | "cancelled";
+            /** @enum {string} */
+            provider: "none" | "zoom" | "google_meet" | "teams" | "other";
+            has_join: boolean;
+            organizer: components["schemas"]["UserRef"];
+            /** @enum {string} */
+            mine_role: "organizer" | "required" | "optional" | "none";
+            /** @enum {string} */
+            mine_rsvp: "pending" | "yes" | "no" | "maybe" | "none";
+            counts: {
+                yes: number;
+                no: number;
+                maybe: number;
+                pending: number;
+            };
+            has_minutes: boolean;
+            version: number;
+        };
+        /** @description 0.15.2121: one row of the site-level meetings list. `mine` = the caller organizes or attends it. */
+        SiteMeetingSummary: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @enum {string} */
+            status: "scheduled" | "cancelled";
+            has_minutes: boolean;
+            /** Format: date-time */
+            minutes_at: string | null;
+            mine: boolean;
+        };
+        /** @description 0.15.2121: the site-level minutes read - the meeting header and the minutes, no participants or decisions. */
+        SiteMeetingView: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            body: string;
+            /** Format: uuid */
+            site_id: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @enum {string} */
+            status: "scheduled" | "cancelled";
+            minutes: string | null;
+            /** Format: date-time */
+            minutes_at: string | null;
+            minutes_by: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+            } | null;
+        };
+        Meeting: {
+            /** Format: uuid */
+            id: string;
+            title: string;
+            body: string;
+            /** Format: uuid */
+            site_id: string | null;
+            site_code: string | null;
+            /** Format: date-time */
+            starts_at: string;
+            /** Format: date-time */
+            ends_at: string;
+            /** @enum {string} */
+            provider: "none" | "zoom" | "google_meet" | "teams" | "other";
+            /**
+             * Format: uri
+             * @description https only; while `allow_join_links`.
+             */
+            join_url: string | null;
+            location: string | null;
+            /** @enum {string} */
+            status: "scheduled" | "cancelled";
+            version: number;
+            organizer: components["schemas"]["UserRef"];
+            /** @enum {string} */
+            mine_role: "organizer" | "required" | "optional" | "none";
+            /** @enum {string} */
+            mine_rsvp: "pending" | "yes" | "no" | "maybe" | "none";
+            participants: components["schemas"]["MeetingParticipant"][];
+            minutes: string | null;
+            /** Format: date-time */
+            minutes_at: string | null;
+            minutes_by: components["schemas"]["UserRef"] | null;
+            decisions: components["schemas"]["MeetingDecision"][];
+            /** Format: date-time */
+            cancelled_at: string | null;
+        };
+        /** @description 0.15.2120 (M3; the M7 picker). One availability status. An expired `until` reads as available. */
+        PresenceEntry: {
+            /** @enum {string} */
+            status: "available" | "busy" | "away" | "dnd";
+            message: string | null;
+        };
+        /** @description 0.15.9863. One chat-search hit. `ranges` are [start, end) offsets into the raw body (the 0099 folding), empty on a fuzzy-only match; `fuzzy` marks a hit of the typo-tolerant pass. */
+        MessageSearchHit: {
+            /** Format: uuid */
+            message_id: string;
+            /** Format: uuid */
+            thread_id: string;
+            thread_subject: string | null;
+            author: components["schemas"]["UserRef"];
+            /** Format: date-time */
+            created_at: string;
+            body: string;
+            ranges: number[][];
+            fuzzy: boolean;
+            has_attachment: boolean;
+            has_link: boolean;
+            has_voice: boolean;
+        };
+        /** @description 0.15.9863. A page of chat-search hits, newest first; `fuzzy` marks the typo-tolerant fallback pass. */
+        MessageSearchPage: {
+            hits: components["schemas"]["MessageSearchHit"][];
+            next_cursor: string | null;
+            fuzzy: boolean;
         };
         MessageThread: {
             /** Format: uuid */
@@ -27908,6 +30909,33 @@ export interface components {
              * @description My last read time; replies after it are new.
              */
             last_read_at?: string | null;
+            /**
+             * @description A direct thread or a channel (0.15.2110).
+             * @enum {string}
+             */
+            kind?: "direct" | "channel";
+            /** @description 0.15.9879. An external channel: guests from outside the organization take part; the banner and the globe mark show. Irreversible. */
+            is_external?: boolean;
+            /** @description An archived channel is read only (0.15.2110). */
+            archived?: boolean;
+            /** @description I muted this thread (0.15.2110). */
+            muted?: boolean;
+            /** @description 0.15.9864: the Pinned panel, newest pin first (re-pin moves to the top); a tombstoned message drops out. Empty while connect.features.pins is off. */
+            pinned_ids?: string[];
+            /** @description 0.15.9866: I follow this channel thread; false on a direct thread or a top channel. */
+            following?: boolean;
+            /**
+             * Format: uuid
+             * @description 0.15.9866: set on a channel thread: its channel. Participation, archive state and admin rights inherit from it.
+             */
+            parent_channel_id?: string | null;
+            /**
+             * Format: uuid
+             * @description 0.15.9866: set on a channel thread: the channel flow message it sprang from; it sits on top of the panel as `original`.
+             */
+            root_message_id?: string | null;
+            /** @description 0.15.9878: my own unsent draft, for the composer restore; null when there is none or while connect.features.drafts is off. */
+            my_draft?: components["schemas"]["MessageDraft"] | null;
         };
         AnnouncementAudience: {
             /** @default false */
@@ -32918,6 +35946,20 @@ export interface components {
         UiPrefsSelf: components["schemas"]["UiPrefs"] & {
             /** @description 0.15.231 (0242): the personal sidebar. Never an organization default; a `ui_prefs` body without it keeps the stored sidebar, and a body that names only `sidebar` keeps the stored appearance dimensions. While `identity.allow_user_choice` is false a sidebar-only change stays allowed. */
             sidebar?: components["schemas"]["UiNav"];
+            /** @description 0.15.9875 (8072): the personal connect preferences. Never an organization default; a `ui_prefs` body without it keeps the stored connect preferences, and a body that names only `connect` keeps the stored appearance dimensions and sidebar. While `identity.allow_user_choice` is false a connect-only change stays allowed. An empty object clears the key. */
+            connect?: components["schemas"]["UiConnectPrefs"];
+        };
+        /** @description 0.15.9875. The personal connect preferences (`ui_prefs` key `connect`; ui_connect_check). */
+        UiConnectPrefs: {
+            /**
+             * @description Who sees my presence; overrides the organization default. `nobody` reads as absence.
+             * @enum {string}
+             */
+            presence_visibility?: "everyone" | "organization" | "nobody";
+            /** @description 0.15.9876: my own card-image switch; absent: the organization `show_images` default. */
+            preview_images?: boolean;
+            /** @description 0.15.9876: the cards I dismissed for myself (personal and silent). */
+            dismissed_previews?: string[];
         };
         /** @description 0.15.41. Settings, Identity & themes (setting `ui.identity`, migration 0130). */
         UiIdentity: {
@@ -35820,11 +38862,12 @@ export interface components {
             held_since?: string | null;
         };
         OutboundChannel: {
-            /** @enum {string} */
-            channel: "whatsapp" | "sms" | "telegram" | "mock";
+            channel: string;
             enabled: boolean;
             /** @enum {string} */
-            provider: "default";
+            provider: "default" | "custom";
+            /** @description Admin-defined channel definition (custom channels only; never the secret). */
+            definition?: Record<string, never>;
             sender: string;
             has_key: boolean;
             /** @description Send to the profile phone of the person a notice is for (whatsapp and sms). */
@@ -35855,7 +38898,7 @@ export interface components {
              * @default default
              * @enum {string}
              */
-            provider: "default";
+            provider: "default" | "custom";
             sender?: string;
             /** @description Write-only. Optional on update (kept when absent). */
             secret?: string;
@@ -35870,6 +38913,48 @@ export interface components {
             max_attempts: number;
             backoff_minutes: number[];
             version?: number;
+        };
+        OutboundCustomChannelInput: {
+            reason: string;
+            /** @description Write-only; required unless auth is none. */
+            secret?: string;
+            definition: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+                /**
+                 * @description Created OFF; the admin turns it on after a test send.
+                 * @default false
+                 * @constant
+                 */
+                enabled: false;
+                /** @description https, no credentials in the URL. */
+                endpoint: string;
+                /**
+                 * @default POST
+                 * @enum {string}
+                 */
+                method: "POST" | "PUT";
+                /** @enum {string} */
+                auth: "none" | "bearer" | "basic" | "api_key_header" | "hmac_sha256";
+                auth_header?: string;
+                timestamp_header?: string;
+                sender?: string;
+                /** @description JSON with {text} {to} {sender} {title} {event} {link} {at} {key}. */
+                payload_template: string;
+                templates?: {
+                    [key: string]: string;
+                };
+                events: string[];
+                /** @default 1000 */
+                max_text: number;
+                /** @default 3 */
+                max_attempts: number;
+                backoff_minutes?: number[];
+                headers?: {
+                    [key: string]: string;
+                };
+            };
         };
         HealthBandsInput: {
             /** @description Green from this score. */
@@ -38662,7 +41747,7 @@ export interface components {
             revoked_count: number;
         };
         /** @enum {string} */
-        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule";
+        NotificationKind: "task_assigned" | "task_returned" | "task_approved" | "approval_due" | "reassigned" | "absence_alert" | "idle_task_alert" | "no_holder" | "holiday_tentative" | "delegation" | "mfa_exemption" | "template_updated" | "import_batch" | "system" | "mention" | "followed_change" | "task_rejected" | "no_eligible_holder" | "register_assigned" | "register_rejected" | "gate_closed_again" | "sla_negative_duration" | "email_change_requested" | "email_change_decided" | "security_alert" | "snag_raised" | "snag_review" | "snag_rejected" | "snag_closed" | "levels_converted" | "permit_transferred" | "phone_change_requested" | "phone_change_decided" | "security_notice" | "site_region_moved" | "assignment_request" | "data_reset_request" | "triage_decision" | "alert_rule" | "message_received" | "meeting_invite" | "meeting_rsvp" | "message_reaction";
         Notification: {
             /** Format: uuid */
             id: string;
@@ -42151,10 +45236,6 @@ export interface operations {
                     digest_hour?: number | null;
                     /** @description 0.15.9652 personal weekly digest weekday; null = organisation policy. */
                     digest_weekday?: number | null;
-            /** @description 0.15.9652; null = organisation policy. */
-            digest_hour?: number | null;
-            /** @description 0.15.9652; null = organisation policy. */
-            digest_weekday?: number | null;
                     /** @description Per type code, the caller's choice per channel (0.15.9651): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused. */
                     types?: {
                         [key: string]: {
@@ -42330,6 +45411,188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPersonalSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationQuietSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationQuietSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationQuietSummary: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    quiet_summary?: boolean;
+                    channel_digest?: boolean;
+                    channel_digest_hour?: number;
+                    channel_digest_weekday?: number;
+                    channel_digest_channels?: ("sms" | "whatsapp" | "telegram" | "web_push")[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationQuietSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationChannelFailure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelFailure"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationChannelFailure: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    escalate_after_dead?: number;
+                    notify_system_admins?: boolean;
+                    automation_event?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelFailure"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationAlertDedupe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches and 24-hour metrics. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationAlertDedupe"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationAlertDedupe: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    window_minutes?: number;
+                    grouping_keys?: ("kind" | "title" | "link" | "task" | "channel" | "module" | "region")[];
+                    /** @enum {boolean} */
+                    urgent_bypass?: true;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationAlertDedupe"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -42738,187 +46001,6 @@ export interface operations {
             404: components["responses"]["NotFound"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
-        };
-    };
-    getNotificationQuietSummary: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The switches. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationQuietSummary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setNotificationQuietSummary: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    quiet_summary?: boolean;
-                    channel_digest?: boolean;
-                    channel_digest_hour?: number;
-                    channel_digest_weekday?: number;
-                    channel_digest_channels?: ("sms" | "whatsapp" | "telegram" | "web_push")[];
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationQuietSummary"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getNotificationChannelFailure: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The switches. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationChannelFailure"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setNotificationChannelFailure: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled?: boolean;
-                    escalate_after_dead?: number;
-                    notify_system_admins?: boolean;
-                    automation_event?: boolean;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationChannelFailure"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getNotificationAlertDedupe: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The switches and 24-hour metrics. */
-            200: {
-                headers: {
-                    ETag?: string;
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationAlertDedupe"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-        };
-    };
-    setNotificationAlertDedupe: {
-        parameters: {
-            query?: never;
-            header: {
-                "If-Match": string;
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    enabled?: boolean;
-                    window_minutes?: number;
-                    grouping_keys?: ("kind" | "title" | "link" | "task" | "channel" | "module" | "region")[];
-                    urgent_bypass?: true;
-                    reason: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Saved. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["NotificationAlertDedupe"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
-            428: components["responses"]["PreconditionRequired"];
         };
     };
     getNotificationEscalation: {
@@ -44083,6 +47165,36 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
         };
     };
+    uploadStagedChatAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Staged. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listMessageThreads: {
         parameters: {
             query?: {
@@ -44127,6 +47239,12 @@ export interface operations {
                     to_user_id: string;
                     subject: string;
                     body: string;
+                    /** @description Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept. */
+                    mention_user_ids?: string[];
+                    /** @description Files staged by POST /messages/attachments, linked to the first message. */
+                    attachment_ids?: string[];
+                    /** @description 0.15.8056: record chips (open messaging only). */
+                    links?: components["schemas"]["MessageLinkInput"][];
                 };
             };
         };
@@ -44169,6 +47287,38 @@ export interface operations {
             404: components["responses"]["NotFound"];
         };
     };
+    renameChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    subject: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The renamed channel. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     replyToMessageThread: {
         parameters: {
             query?: never;
@@ -44182,6 +47332,12 @@ export interface operations {
             content: {
                 "application/json": {
                     body: string;
+                    /** @description Explicit mentions; `@1234` tokens in the body resolve the same way. Only the thread participants are kept. */
+                    mention_user_ids?: string[];
+                    /** @description Files uploaded by POST .../attachments, linked to this reply. */
+                    attachment_ids?: string[];
+                    /** @description 0.15.8056: record chips (open messaging only). */
+                    links?: components["schemas"]["MessageLinkInput"][];
                 };
             };
         };
@@ -44220,6 +47376,3558 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    pinMessageThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The pref is in force. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    followMessageThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with the follow in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    uploadChatAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Uploaded. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadChatAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    startMessageChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    member_ids: string[];
+                    subject: string;
+                    body: string;
+                    /** @description 0.15.9879. True opens an external channel (guests by email invite), irreversible; needs `connect.features.external_channels` and the inviter right. Guests join later, by invite. */
+                    external?: boolean;
+                    attachment_ids?: string[];
+                    links?: components["schemas"]["MessageLinkInput"][];
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listChannelThreads: {
+        parameters: {
+            query?: {
+                /** @description all threads, started by me, or the ones I follow. */
+                filter?: "all" | "started" | "following";
+                /** @description The keyset cursor of the previous page (next_cursor). */
+                cursor?: string;
+            };
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One page of thread roots. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelThreadRootList"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getChannelsFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelFeatures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    addChannelMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    user_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The channel with the member added. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeChannelMember: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channel with the member removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    leaveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Left. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archiveChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    archived: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The channel with the new archived state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setThreadPrefs: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    muted: boolean;
+                    /** Format: date-time */
+                    muted_until?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with my new preference. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    putMessageDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The draft text; an empty string clears the draft. */
+                    body: string;
+                    /** @description Files staged for the draft (FT-10 uploads). */
+                    attachment_ids?: string[];
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with my draft state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMessagingFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options in force (with version, updated_at, updated_by, can_edit). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    searchMessages: {
+        parameters: {
+            query: {
+                q: string;
+                thread_id?: string;
+                from_user_id?: string;
+                date_from?: string;
+                date_to?: string;
+                has?: "attachment" | "link" | "voice";
+                cursor?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description A page of hits. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageSearchPage"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectSearchFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSearch"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getConnectPinsFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPins"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getConnectChannelThreadsFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectChannelThreads"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getConnectPresenceFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPresence"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getLinkPreviewFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectLinkPreviews"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getConnectAdvancedFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reportMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    category: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMessageReports: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resolveMessageReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    action: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    exportEdiscovery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    dlpScanMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMeetingArtifacts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addMeetingArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    kind: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMeetingActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addMeetingAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    updateMeetingAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    ensureProjectChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    site_id: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listThreadContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    attachThreadContext: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    context_kind: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    channelAnalytics: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    messageEditHistory: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listE2eKeys: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    registerE2eKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    device_id: string;
+                    fingerprint: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    revokeE2eKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setThreadEncryption: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    mode: string;
+                } & {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    threadBoundary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reportThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    appealReport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    decideAppeal: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    repeatOffenders: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    ediscoverySearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    addTranscript: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    searchArtifacts: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    redactArtifact: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    artifactRetentionSweep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    meetingSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    extractActions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    confirmAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    rejectAction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    projectChannelLifecycle: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    openContextThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The door result. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    contextThreads: {
+        parameters: {
+            query?: {
+                context_kind?: string;
+                site_id?: string;
+                register_key?: string;
+                entity_id?: string;
+                meeting_id?: string;
+                task_id?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    analyticsOverview: {
+        parameters: {
+            query?: {
+                days?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    editHistorySweep: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The door result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAskFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAsk"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    askQuestion: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    thread_id?: string | null;
+                    question: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The queued question. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskQuestionResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAskThreads: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The conversations. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskThreadSummary"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listAskMessages: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The messages, oldest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskMessage"][];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    dropAskThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    shareAskAnswer: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    message_id: string;
+                    /** Format: uuid */
+                    target_thread_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The shared message. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AskShareResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getDraftFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectDrafts"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getExternalFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectExternalChannels"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    acceptExternalInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    display_name: string;
+                    /** Format: password */
+                    password: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The account was created. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalAcceptResult"];
+                };
+            };
+            400: components["responses"]["BadRequest"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    revokeExternalInvite: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invite_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Revoked. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    receiveExternalMail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    token: string;
+                    from: string;
+                    subject?: string | null;
+                    body?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Posted or refused. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalReceiveResult"];
+                };
+            };
+            429: components["responses"]["TooManyRequests"];
+        };
+    };
+    getExternalChannelGuests: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The guests and invites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ExternalChannelGuests"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    inviteExternalGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: email */
+                    email: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The invite id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeExternalGuest: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                thread_id: string;
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Removed. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    uploadMessageAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "multipart/form-data": {
+                    /** Format: binary */
+                    file: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Registered. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageAttachment"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            413: components["responses"]["PayloadTooLarge"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadMessageAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                attachment_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/octet-stream": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+        };
+    };
+    deleteMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Deleted (tombstone). */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    editMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Edited. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    forwardMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    to_user_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread holding the forwarded copy. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    markMessageRead: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Marked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getReactionsFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingReactions"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    hideLinkPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @description The sha256 of the normalized URL, as the card carries it. */
+                    url_hash: string;
+                    hidden: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with the cards in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    pinMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    on: boolean;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with the pins in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    startChannelThread: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body?: string;
+                    mention_user_ids?: string[];
+                    attachment_ids?: string[];
+                    links?: components["schemas"]["MessageLinkInput"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The thread (parent message on top, its replies below). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reactToMessage: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    emoji: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The thread with the reactions in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeMyReaction: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                message_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The thread with the reactions in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessageThread"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMessagingReactionsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The reactions switches in force, with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingReactionsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMessagingReactionsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["MessagingReactions"];
+                };
+            };
+        };
+        responses: {
+            /** @description The reactions switches in force after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingReactionsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectPinsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPinsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectPinsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectPins"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPinsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectChannelThreadsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectChannelThreadsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectChannelThreadsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectChannelThreads"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectChannelThreadsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectLinkPreviewsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectLinkPreviewsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectLinkPreviewsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectLinkPreviews"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectLinkPreviewsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectExternalChannelsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectExternalChannelsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectExternalChannelsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectExternalChannels"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectExternalChannelsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectAdvancedSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectAdvancedSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectAdvanced"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAdvancedState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectAskSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAskState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectAskSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectAsk"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectAskState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getConnectDraftsSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectDraftsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectDraftsSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectDrafts"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectDraftsState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectPresenceSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPresenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectPresenceSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectPresence"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectPresenceState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getConnectSearchSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The settings in force, with the row state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSearchState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setConnectSearchSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ConnectSearch"];
+                };
+            };
+        };
+        responses: {
+            /** @description The new state. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ConnectSearchState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getMessagingFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options in force. ETag carries the version for If-Match. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMessagingFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["MessagingFeatures"];
+                };
+            };
+        };
+        responses: {
+            /** @description The options in force after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MessagingFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listMeetings: {
+        parameters: {
+            query?: {
+                past?: boolean;
+                site_id?: string;
+                limit?: components["parameters"]["Limit"];
+                /** @description Opaque cursor from `page.next_cursor`. */
+                cursor?: components["parameters"]["Cursor"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Meetings. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PageEnvelope"] & {
+                        items?: components["schemas"]["MeetingSummary"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    createMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    body?: string;
+                    /**
+                     * Format: uuid
+                     * @description Meetings may be linked to a site; the minutes and the join stay with it.
+                     */
+                    site_id?: string | null;
+                    /** Format: date-time */
+                    starts_at: string;
+                    /** Format: date-time */
+                    ends_at: string;
+                    /** @enum {string} */
+                    provider?: "none" | "zoom" | "google_meet" | "teams" | "other";
+                    /**
+                     * Format: uri
+                     * @description https only; while `allow_join_links`.
+                     */
+                    join_url?: string | null;
+                    location?: string | null;
+                    participants: {
+                        /** Format: uuid */
+                        user_id: string;
+                        /**
+                         * @description Default required.
+                         * @enum {string}
+                         */
+                        role?: "required" | "optional";
+                    }[];
+                };
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMeetingsFeatures: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The options in force. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingFeatures"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getPresenceOf: {
+        parameters: {
+            query: {
+                /** @description Comma-separated user ids, at most 200. */
+                users: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Status by user id. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: components["schemas"]["PresenceEntry"];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    listSiteMinutes: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                site_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meetings of the site, most recent start first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["SiteMeetingSummary"][];
+                    };
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateMeeting: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    title: string;
+                    body?: string;
+                    /**
+                     * Format: uuid
+                     * @description Meetings may be linked to a site; the minutes and the join stay with it.
+                     */
+                    site_id?: string | null;
+                    /** Format: date-time */
+                    starts_at: string;
+                    /** Format: date-time */
+                    ends_at: string;
+                    /** @enum {string} */
+                    provider?: "none" | "zoom" | "google_meet" | "teams" | "other";
+                    /**
+                     * Format: uri
+                     * @description https only; while `allow_join_links`.
+                     */
+                    join_url?: string | null;
+                    location?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description The meeting after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSiteMeetingView: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meeting header and its minutes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SiteMeetingView"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    cancelMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": {
+                    reason?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The cancelled meeting. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    respondMeeting: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    rsvp: "yes" | "no" | "maybe";
+                };
+            };
+        };
+        responses: {
+            /** @description The meeting with my answer. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMeetingMinutes: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    minutes: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The meeting with the minutes. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+        };
+    };
+    addMeetingDecision: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                meeting_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    body: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The meeting with the decision. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Meeting"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    linkMeetingDecisionTask: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                decision_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    task_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Linked. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setMyPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    status: "available" | "busy" | "away" | "dnd";
+                    message?: string | null;
+                    /** Format: date-time */
+                    until?: string | null;
+                };
+            };
+        };
+        responses: {
+            /** @description Set. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    touchMyPresence: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Touched. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    getChannelsFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The channels switches in force, with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setChannelsFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["ChannelFeatures"];
+                };
+            };
+        };
+        responses: {
+            /** @description The channels switches in force after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ChannelFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMeetingsFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The meetings switches in force, with version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setMeetingsFeaturesSettings: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    value: components["schemas"]["MeetingFeatures"];
+                };
+            };
+        };
+        responses: {
+            /** @description The meetings switches in force after the change. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MeetingFeaturesState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     listAnnouncements: {
@@ -65934,7 +72642,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                key: "whatsapp" | "sms" | "telegram" | "mock";
+                key: string;
             };
             cookie?: never;
         };
