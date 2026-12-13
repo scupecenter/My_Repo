@@ -365,29 +365,23 @@ function RegionsTable({ p, lang, testid, compact }: { p: PortfolioProject; lang:
   const { t } = useTranslation();
   if (!p.regions.length) return null;
   return (
-    <div className="overflow-x-auto rounded-md border border-line">
-      <table className="w-full text-sm">
-        <thead>
-          <tr className="border-b border-line bg-hover text-xs text-mute">
-            <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.project_region')}</th>
-            <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_sites_short')}</th>
-            <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_progress')}</th>
-            <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_planned')}</th>
-            <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_spi')}</th>
-          </tr>
-        </thead>
-        <tbody>
-          {p.regions.map((r) => (
-            <tr key={r.region_id} data-testid={`${testid}-region-${r.region_id}`} className="border-b border-line last:border-0 hover:bg-hover">
-              <th scope="row" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold`}>{(lang === 'ar' && r.name_ar) || r.name_en}</th>
-              <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{r.sites}</td>
-              <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{pct(r.progress_pct)}</td>
-              <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum text-mute`}>{pct(r.planned_pct)}</td>
-              <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{idx(r.spi)}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <div className="overflow-x-auto rounded-md border border-line" role="table" aria-label={t('pmo.project_region')}>
+      <div role="row" className="grid grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(4.5rem,auto))] border-b border-line bg-hover text-xs text-mute">
+        <span role="columnheader" className="px-2 py-1.5 text-start font-semibold">{t('pmo.project_region')}</span>
+        <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_sites_short')}</span>
+        <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_progress')}</span>
+        <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_planned')}</span>
+        <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t('pmo.project_spi')}</span>
+      </div>
+      {p.regions.map((r) => (
+        <div key={r.region_id} role="row" data-testid={`${testid}-region-${r.region_id}`} className="grid grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(4.5rem,auto))] border-b border-line text-sm last:border-0 hover:bg-hover">
+          <span role="rowheader" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold`}>{(lang === 'ar' && r.name_ar) || r.name_en}</span>
+          <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{r.sites}</span>
+          <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{pct(r.progress_pct)}</span>
+          <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum text-mute`}>{pct(r.planned_pct)}</span>
+          <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{idx(r.spi)}</span>
+        </div>
+      ))}
     </div>
   );
 }
@@ -458,27 +452,21 @@ function Executive({ compact, enabled, model, projects, portfolios, snapshots, l
         ) : trend.length === 0 ? (
           <p className="text-sm text-mute">{t('pmo.trend_empty')}</p>
         ) : (
-          <div className="overflow-x-auto rounded-md border border-line">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b border-line bg-hover text-xs text-mute">
-                  <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.trend_date')}</th>
-                  <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.trend_progress')}</th>
-                  <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.trend_planned')}</th>
-                  <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t('pmo.trend_spi')}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {trend.map((point) => (
-                  <tr key={point.date} data-testid={`pmo-trend-${point.date}`} className="border-b border-line last:border-0 hover:bg-hover">
-                    <th scope="row" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold tnum`}>{point.date}</th>
-                    <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{pct(point.progress)}</td>
-                    <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum text-mute`}>{pct(point.planned)}</td>
-                    <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{idx(point.spi)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="overflow-x-auto rounded-md border border-line" role="table" aria-label={t('pmo.trend_title')}>
+            <div role="row" className="grid grid-cols-[minmax(7rem,1fr)_repeat(3,minmax(5rem,auto))] border-b border-line bg-hover text-xs text-mute">
+              <span role="columnheader" className="px-2 py-1.5 text-start font-semibold">{t('pmo.trend_date')}</span>
+              <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t('pmo.trend_progress')}</span>
+              <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t('pmo.trend_planned')}</span>
+              <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t('pmo.trend_spi')}</span>
+            </div>
+            {trend.map((point) => (
+              <div key={point.date} role="row" data-testid={`pmo-trend-${point.date}`} className="grid grid-cols-[minmax(7rem,1fr)_repeat(3,minmax(5rem,auto))] border-b border-line text-sm last:border-0 hover:bg-hover">
+                <span role="rowheader" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold tnum`}>{point.date}</span>
+                <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{pct(point.progress)}</span>
+                <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum text-mute`}>{pct(point.planned)}</span>
+                <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-end tnum`}>{idx(point.spi)}</span>
+              </div>
+            ))}
           </div>
         )}
       </section>
@@ -552,29 +540,23 @@ function ExceptionsFirst({ compact, model }: { compact: boolean; model: PmoDashb
       {model.exceptions.length === 0 ? (
         <p className="text-sm text-mute" data-testid="pmo-exceptions-empty">{t('pmo.exceptions_empty')}</p>
       ) : (
-        <div className="overflow-x-auto rounded-md border border-line">
-          <table className="w-full text-sm">
-            <thead>
-              <tr className="border-b border-line bg-hover text-xs text-mute">
-                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_project')}</th>
-                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_reason')}</th>
-                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_owner')}</th>
-                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_next')}</th>
-                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_status')}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {model.exceptions.map((e) => (
-                <tr key={e.id} className="border-b border-line last:border-0 hover:bg-hover" data-testid={`pmo-exception-${e.id}`}>
-                  <th scope="row" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold`}>{e.project_code ?? t('pmo.unassigned')}</th>
-                  <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'}`}>{reason(e)}</td>
-                  <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-mute`}>{t('pmo.exception_owner', { owner: e.owner_code })}</td>
-                  <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'} tnum`}>{t('pmo.exception_next', { date: e.next_date })}</td>
-                  <td className={`px-2 ${compact ? 'py-1' : 'py-1.5'}`}>{e.overdue && <span className="chip" data-testid={`pmo-exception-${e.id}-overdue`}>{t('pmo.exception_overdue')}</span>}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="overflow-x-auto rounded-md border border-line" role="table" aria-label={t('pmo.exceptions_title')}>
+          <div role="row" className="grid grid-cols-[minmax(7rem,auto)_minmax(14rem,1fr)_minmax(8rem,auto)_minmax(8rem,auto)_minmax(6rem,auto)] border-b border-line bg-hover text-xs text-mute">
+            <span role="columnheader" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_project')}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_reason')}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_owner')}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_next')}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-start font-semibold">{t('pmo.exception_col_status')}</span>
+          </div>
+          {model.exceptions.map((e) => (
+            <div key={e.id} role="row" className="grid grid-cols-[minmax(7rem,auto)_minmax(14rem,1fr)_minmax(8rem,auto)_minmax(8rem,auto)_minmax(6rem,auto)] border-b border-line text-sm last:border-0 hover:bg-hover" data-testid={`pmo-exception-${e.id}`}>
+              <span role="rowheader" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-start font-semibold`}>{e.project_code ?? t('pmo.unassigned')}</span>
+              <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'}`}>{reason(e)}</span>
+              <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} text-mute`}>{t('pmo.exception_owner', { owner: e.owner_code })}</span>
+              <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'} tnum`}>{t('pmo.exception_next', { date: e.next_date })}</span>
+              <span role="cell" className={`px-2 ${compact ? 'py-1' : 'py-1.5'}`}>{e.overdue && <span className="chip" data-testid={`pmo-exception-${e.id}-overdue`}>{t('pmo.exception_overdue')}</span>}</span>
+            </div>
+          ))}
         </div>
       )}
     </section>

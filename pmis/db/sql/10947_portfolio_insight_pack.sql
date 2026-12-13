@@ -320,3 +320,26 @@ DO $$ DECLARE f text; BEGIN
 INSERT INTO audit_log (action, entity_type, entity_id, after, reason)
 VALUES ('portfolio_insight_applied','workflow',NULL,jsonb_build_object('migration',10947,'note','Stakeholder engagement, internal benchmarking, telecom capability map, contractor 360, coverage layer, lessons for new projects. Off by default.'),
  'Telecom portfolio points 29-33 and 36 (migration 10947): portfolio insight pack, off by default.');
+
+-- Data reset coverage: the five insight tables are project data, deleted with the sites part
+-- (data_reset_plan()/data_reset_core() are accumulating functions: patch the stored text
+-- once, idempotently, and raise when the anchor is gone; docs/ops/data-reset.md lists them).
+DO $$
+DECLARE def text; anchor text := '(''task_level_voters'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_plan()'::regprocedure);
+  IF position('''benchmark_metrics''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_plan: the task_level_voters row was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || ' (''benchmark_metrics'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''lesson_project_links'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''site_coverage_profiles'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''stakeholder_engagements'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''), (''telecom_capabilities'', ''delete'', ''sites'', ''ARRAY[''''sites'''']''),');
+  END IF;
+END $$;
+
+DO $$
+DECLARE def text; anchor text := '''team_scope_checks'', ''comment_mentions'', ';
+BEGIN
+  def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
+  IF position('''benchmark_metrics''' IN def) = 0 THEN
+    IF position(anchor IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the cascaded anchor was not found'; END IF;
+    EXECUTE replace(def, anchor, anchor || '''benchmark_metrics'', ''lesson_project_links'', ''site_coverage_profiles'', ''stakeholder_engagements'', ''telecom_capabilities'', ');
+  END IF;
+END $$;

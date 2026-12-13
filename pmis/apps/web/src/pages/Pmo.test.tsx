@@ -117,7 +117,7 @@ test('density is comfortable by default and compact only tightens spacing (Prime
   // comfortable is the default; the exception rows are a table with the same text
   expect(screen.getByTestId('page-pmo')).toHaveAttribute('data-density', 'comfortable');
   expect(screen.getByTestId('pmo-density-comfortable')).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByTestId('pmo-exception-behind_plan:north').tagName).toBe('TR');
+  expect(screen.getByTestId('pmo-exception-behind_plan:north').getAttribute('role')).toBe('row');
   await u.click(screen.getByTestId('pmo-density-compact'));
   expect(screen.getByTestId('page-pmo')).toHaveAttribute('data-density', 'compact');
   expect(screen.getByTestId('pmo-density-compact')).toHaveAttribute('aria-pressed', 'true');

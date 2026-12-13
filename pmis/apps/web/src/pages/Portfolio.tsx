@@ -105,29 +105,23 @@ function ProjectCard({ compact, p, lang, testid }: { compact: boolean; p: Portfo
         </p>
       )}
       {p.regions.length > 0 && (
-        <div className="overflow-x-auto rounded-md border border-line">
-          <table className="w-full text-sm" aria-label={t("portfolio.region")}>
-            <thead>
-              <tr className="border-b border-line bg-hover text-xs text-mute">
-                <th scope="col" className="px-2 py-1.5 text-start font-semibold">{t("portfolio.region")}</th>
-                <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.sites_short")}</th>
-                <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.progress")}</th>
-                <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.planned")}</th>
-                <th scope="col" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.spi")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {p.regions.map((r) => (
-                <tr key={r.region_id} className="border-b border-line last:border-0 hover:bg-hover" data-testid={`${testid}-region-${r.region_id}`}>
-                  <th scope="row" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-start font-semibold`}>{(lang === "ar" && r.name_ar) || r.name_en}</th>
-                  <td className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum`}>{r.sites}</td>
-                  <td className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum`}>{pct(r.progress_pct)}</td>
-                  <td className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum text-mute`}>{pct(r.planned_pct)}</td>
-                  <td className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum`}>{idx(r.spi)}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="overflow-x-auto rounded-md border border-line" role="table" aria-label={t("portfolio.region")}>
+          <div role="row" className="grid grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(4.5rem,auto))] border-b border-line bg-hover text-xs text-mute">
+            <span role="columnheader" className="px-2 py-1.5 text-start font-semibold">{t("portfolio.region")}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.sites_short")}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.progress")}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.planned")}</span>
+            <span role="columnheader" className="px-2 py-1.5 text-end font-semibold">{t("portfolio.spi")}</span>
+          </div>
+          {p.regions.map((r) => (
+            <div key={r.region_id} role="row" className="grid grid-cols-[minmax(8rem,1fr)_repeat(4,minmax(4.5rem,auto))] border-b border-line text-sm last:border-0 hover:bg-hover" data-testid={`${testid}-region-${r.region_id}`}>
+              <span role="rowheader" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-start font-semibold`}>{(lang === "ar" && r.name_ar) || r.name_en}</span>
+              <span role="cell" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum`}>{r.sites}</span>
+              <span role="cell" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum`}>{pct(r.progress_pct)}</span>
+              <span role="cell" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum text-mute`}>{pct(r.planned_pct)}</span>
+              <span role="cell" className={`px-2 ${compact ? "py-1" : "py-1.5"} text-end tnum`}>{idx(r.spi)}</span>
+            </div>
+          ))}
         </div>
       )}
     </section>

@@ -45,7 +45,7 @@ describe('portfolio rollup (N-133)', () => {
     await u.click(screen.getByTestId('portfolio-density-compact'));
     expect(screen.getByTestId('page-portfolio')).toHaveAttribute('data-density', 'compact');
     expect(screen.getByTestId('portfolio-project-program-0-progress')).toHaveTextContent('55.2%');
-    expect(screen.getByTestId('portfolio-project-program-0-region-1').tagName).toBe('TR');
+    expect(screen.getByTestId('portfolio-project-program-0-region-1').getAttribute('role')).toBe('row');
     await u.click(screen.getByTestId('portfolio-density-comfortable'));
   });
 
