@@ -781,6 +781,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/attendance/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The off-site approval queue
+         * @description 0.15.9418. admin.settings, or attendance.read for the regions of the grant. `pending` lists every punch waiting for a decision (any date), oldest last decided first; `decided` and `all` need `from` and `to` (at most 62 days). At most 500 rows. Read only.
+         */
+        get: operations["listAttendanceApprovals"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/attendance/entries/decide-many": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Decide many off-site punches with one reason
+         * @description 0.15.9418. admin.settings. All or nothing; a punch that is not waiting stops the whole call with 412 and nothing changes. 1 to 50 distinct punches. One audit row each.
+         */
+        post: operations["decideAttendanceMany"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/attendance/entries/{id}/decide": {
         parameters: {
             query?: never;
@@ -21357,6 +21397,10 @@ export interface components {
             };
             /** @enum {string} */
             holiday_clock_in: "allow" | "flag";
+            /** @description Default 48. A pending punch older than this is overdue. */
+            approval_sla_hours: number;
+            /** @description Default true. Gates the approval notices. */
+            approval_notify: boolean;
         };
         AttendanceConfigInput: {
             enabled?: boolean;
@@ -21376,6 +21420,8 @@ export interface components {
             };
             /** @enum {string} */
             holiday_clock_in?: "allow" | "flag";
+            approval_sla_hours?: number;
+            approval_notify?: boolean;
             reason: string;
         };
         AttendanceDaily: {
@@ -21397,6 +21443,28 @@ export interface components {
         };
         AttendanceExceptionItem: components["schemas"]["AttendanceEntry"] & {
             reasons: ("pending_decision" | "out_of_range" | "missing_clock_out" | "late" | "on_absence" | "on_holiday")[];
+        };
+        AttendanceApprovalItem: components["schemas"]["AttendanceEntry"] & {
+            display_name?: string;
+            age_hours?: number | null;
+            overdue: boolean;
+            decided_by_name?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            decision_note?: string | null;
+        };
+        AttendanceApprovals: {
+            /** @enum {string} */
+            status: "pending" | "decided" | "all";
+            sla_hours: number;
+            pending: number;
+            overdue: number;
+            items: components["schemas"]["AttendanceApprovalItem"][];
+        };
+        AttendanceDecideMany: {
+            ids: string[];
+            approve: boolean;
+            note: string;
         };
         AttendanceHolidays: {
             year: number;
@@ -26857,7 +26925,7 @@ export interface components {
         };
         ImportAlias: {
             /** @enum {string} */
-            kind: "region" | "role" | "site" | "contractor" | "user";
+            kind: "region" | "role" | "site" | "contractor" | "user" | "master_header";
             /** @description The value in lower case (site, contractor and user, the normalised name, see `alias_norm`). */
             alias: string;
             label: string;
@@ -38995,6 +39063,63 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    listAttendanceApprovals: {
+        parameters: {
+            query?: {
+                status?: "pending" | "decided" | "all";
+                from?: string;
+                to?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The queue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttendanceApprovals"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    decideAttendanceMany: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttendanceDecideMany"];
+            };
+        };
+        responses: {
+            /** @description Decided. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        decided: number;
+                        items: components["schemas"]["AttendanceEntry"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
         };
     };
     decideAttendanceEntry: {
@@ -65587,7 +65712,7 @@ export interface operations {
     listImportAliases: {
         parameters: {
             query?: {
-                kind?: "region" | "role" | "site" | "contractor" | "user";
+                kind?: "region" | "role" | "site" | "contractor" | "user" | "master_header";
             };
             header?: never;
             path?: never;
