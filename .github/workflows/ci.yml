@@ -382,12 +382,13 @@ jobs:
         run: npm ci
 
       # Connect Mobile contract tests (safe performance incl. Slow 3G/4G
-      # simulation), compiled with the web toolchain's TypeScript.
+      # simulation). The package has no lockfile yet, so its two dev
+      # dependencies (TypeScript, Node types) install on their own.
       - name: Connect Mobile contract tests
         working-directory: pmis/apps/connectmobile
         run: |
-          ../web/node_modules/.bin/tsc -p tsconfig.test.json
-          node --test 'dist-test/*.test.js'
+          npm install --no-audit --no-fund
+          npm test
 
       - name: Build (production bundle, measured below)
         working-directory: pmis/apps/web
