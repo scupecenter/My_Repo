@@ -370,9 +370,9 @@ BEGIN
 END $$;
 
 -- Library settings (Settings > Data > Reports): suggested tags and per-folder/tag counts, both on by default.
-INSERT INTO public.settings (key, value) VALUES
-  ('reports.library.suggest_tags', 'true'::jsonb),
-  ('reports.library.show_counts', 'true'::jsonb)
+INSERT INTO public.settings (key, value, description, updated_at) VALUES
+  ('reports.library.suggest_tags', 'true'::jsonb, 'Report library (10260): show suggested tags for a report.', now()),
+  ('reports.library.show_counts', 'true'::jsonb, 'Report library (10260): show per-folder and per-tag report counts.', now())
 ON CONFLICT (key) DO NOTHING;
 
 -- Data reset coverage (0152): library organisation is configuration tied to reports (which are never deleted by
