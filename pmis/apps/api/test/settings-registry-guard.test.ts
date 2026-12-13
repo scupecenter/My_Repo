@@ -29,6 +29,8 @@ const NO_SCREEN_EXEMPT = new Set([
 const BOOL_TRUE_EXEMPT = new Set([
   "dashboard.exclude_overrides", "dashboard.site_complexity_weighting", "knowledge.only_approved",
   "calc.baseline_include_d1", "calc.rfi_not_before_gate",
+  // Seeded true on main by 10260 before registration in 9657 (display preferences, not feature switches).
+  "reports.library.suggest_tags", "reports.library.show_counts",
 ]);
 
 interface Row { kind: string; def: string; screen: string | null }
