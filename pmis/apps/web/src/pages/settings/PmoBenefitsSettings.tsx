@@ -4,6 +4,7 @@ import { useSetSystemValues, useSystemValues, type SystemValueData } from '@/api
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { UnsavedGuard } from '@/lib/unsavedGuard';
 
 /**
  * Settings > Screens > Benefits: the complete benefits-realization settings in their own clear
@@ -61,6 +62,9 @@ export function PmoBenefitsSettings() {
           error={save.isError ? errText(save.error, t) : null}
           onSubmit={(reason) => save.mutate({ version: q.data.version, body: { values: draft, reason } }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft({}); } })} />
       )}
+      <UnsavedGuard scope="settings" dirty={Object.keys(draft).length > 0} needsReason label={t('ui.guard_settings')}
+        onSave={(reason) => new Promise<boolean>((res) => save.mutate({ version: q.data.version, body: { values: draft, reason } },
+          { onSuccess: () => { setDraft({}); res(true); }, onError: () => res(false) }))} />
     </section>
   );
 }
