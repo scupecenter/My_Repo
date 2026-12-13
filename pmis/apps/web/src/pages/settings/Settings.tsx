@@ -82,6 +82,11 @@ import { Studio } from './studio/Studio';
 import { SiteMasterColumns } from './SiteMasterColumns';
 import { DashboardSettings } from './DashboardSettings';
 import { GoalsSettings } from './GoalsSettings';
+import { PmoAdvancedSettings } from './PmoAdvancedSettings';
+import { PmoAllocationSettings } from './PmoAllocationSettings';
+import { PmoExportSettings } from './PmoExportSettings';
+import { PmoReportsSettings } from './PmoReportsSettings';
+import { PmoSettings } from './PmoSettings';
 import { Identity } from './Identity';
 import { SecurityLocks } from './SecurityLocks';
 import { SecurityPages } from './SecurityPages';
@@ -109,6 +114,7 @@ import { DraftRegion } from '@/components/DraftRegion';
 import { WeatherSettings } from './WeatherSettings';
 import { LinkTriggers } from './LinkTriggers';
 import { AutomationCentre } from './AutomationCentre';
+import { AutomationFlows } from './AutomationFlows';
 import { AlertSettingsPanel } from './AlertSettings';
 import { PEOPLE_TABS, peopleTabAllowed } from '@/components/PeopleAdmin';
 import { TemplateMappingPanel } from '../TemplateMapping';
@@ -170,7 +176,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   // M5 (2200): the Mail section: the module switch and the shared inboxes are System Admin; the mailbox is personal
   { key: 'mail', sections: [{ key: 'mailbox' }, { key: 'module', adminOnly: true }, { key: 'shared', adminOnly: true }] },
   // Notification policy + Mail kinds (admin only): both are what is sent to people
-  { key: 'alerts', sections: [{ key: 'overview' }, { key: 'policy' }, { key: 'expiry', adminOnly: true }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'inbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
+  { key: 'alerts', sections: [{ key: 'overview' }, { key: 'policy' }, { key: 'expiry', adminOnly: true }, { key: 'threads' }, { key: 'mail', adminOnly: true }, { key: 'automation', adminOnly: true }, { key: 'automation-flows', adminOnly: true }, { key: 'outbound', adminOnly: true }, { key: 'inbound', adminOnly: true }, { key: 'access-requests', adminOnly: true }, { key: 'rules', adminOnly: true }, { key: 'triggers', adminOnly: true }, { key: 'push', adminOnly: true }] },
   // DLP months is a data-protection rule, so it moved here from SLA
   // N-050: the whole tab is hidden from view-only roles (useSecurityVisible); 'pages' is where a System Admin allows a role
   { key: 'security', advanced: true, sections: [{ key: 'staff' }, { key: 'retention' }, { key: 'dlp' }, { key: 'locks' }, { key: 'limits' }, { key: 'alerts' }, { key: 'support' }, { key: 'guests' }, { key: 'newdevice' }, { key: 'passkeys' }, { key: 'pages' }, { key: 'tokens' }, { key: 'explain' }, { key: 'review', adminOnly: true }, { key: 'viewlog', adminOnly: true }, { key: 'emailin', adminOnly: true }, { key: 'signinblock', adminOnly: true }] },
@@ -179,6 +185,7 @@ export const SETTINGS_TABS: readonly SettingsTab[] = [
   { key: 'connect', sections: [{ key: 'mobile' }] },
   { key: 'screens', sections: [{ key: 'dashboard' }, { key: 'tables' }, { key: 'records' }, { key: 'daily-plan' }, { key: 'goals' }, { key: 'pm-schedules' }, { key: 'motion' }, { key: 'login' }, { key: 'capacity' }, { key: 'interface' }, { key: 'time-tracking' }, { key: 'data-hub' }, { key: 'finance-hub' }, { key: 'field-mode' }, { key: 'attendance' }, { key: 'field-forms' }, { key: 'map' }, { key: 'weather' }, { key: 'marketplace-approvals', adminOnly: true }, { key: 'rag' }, { key: 'projects' }] },
   // People and access: Users, Assignments, Roles, Permission profiles, Groups, Delegation and the Responsibility Matrix stay their own screens; Settings lists them so there is one place to start
+  { key: 'pmo', sections: [{ key: 'overview' }, { key: 'export' }, { key: 'allocation' }, { key: 'reports' }, { key: 'advanced' }] },
     // AI foundation (1661): one tab, one page; the page itself blocks anyone without the `ai` edit right (aiset.blocked).
   { key: 'ai', advanced: true, sections: [{ key: 'config' }] },
   { key: 'access', sections: [] },
@@ -390,6 +397,14 @@ export function SettingsRoutes() {
           <Route path="rag" element={<RagThresholds />} />
           <Route path="finance-hub" element={<><FinanceHubSettings /><FinanceBudgets /></>} />
         </Route>
+        <Route path="pmo" element={<TabFrame tab="pmo" />}>
+          <Route index element={<Navigate to="overview" replace />} />
+          <Route path="overview" element={<PmoSettings />} />
+          <Route path="export" element={<PmoExportSettings />} />
+          <Route path="allocation" element={<PmoAllocationSettings />} />
+          <Route path="reports" element={<PmoReportsSettings />} />
+          <Route path="advanced" element={<PmoAdvancedSettings />} />
+        </Route>
         <Route path="mail" element={<TabFrame tab="mail" />}>
           <Route index element={<Navigate to="mailbox" replace />} />
           <Route path="mailbox" element={<MailAccountSettings />} />
@@ -404,6 +419,7 @@ export function SettingsRoutes() {
           <Route path="mail" element={<><MailPolicy /><MailKinds /></>} />
           <Route path="expiry" element={<ExpiryRadar />} />
           <Route path="automation" element={<AutomationCentre />} />
+          <Route path="automation-flows" element={<AutomationFlows />} />
           <Route path="outbound" element={<OutboundSettings />} />
           <Route path="inbound" element={<InboundSettings />} />
           <Route path="access-requests" element={<AccessRequestTexts />} />

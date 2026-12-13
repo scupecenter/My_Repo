@@ -104,7 +104,7 @@ export class PortfolioService {
   async listPortfolios(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     await this.requireEnabled();
-    const regions = await this.access.requireRegions("dashboard", "view");
+    const regions = await this.access.requireRegions("portfolio", "view");
     // P-L22: a project code is listed only when the caller can see one of its sites (all regions: every project)
     const rows = await this.db.tx.$queryRaw<PortfolioRow[]>`
       SELECT pf.id, pf.code, pf.name_en, pf.name_ar, pf.is_active,
@@ -125,7 +125,7 @@ export class PortfolioService {
 
   /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9343). */
   async portfoliosRollup() {
-    const regions = await this.access.requireRegions("dashboard", "view");
+    const regions = await this.access.requireRegions("portfolio", "view");
     await this.requireEnabled();
     const key = createHash("sha256")
       .update(JSON.stringify(["portfolios", regions, await this.memberProjectIds()]))
