@@ -2818,6 +2818,7 @@ export const settingsHandlers = [
     if ((b.reason ?? '').trim().length < 3) return fields({ path: '/reason', code: 'required' });
     if (item && b.scope === 'global') { item.current_value = item.default; item.is_set = false; item.value_version = 0; }
     return HttpResponse.json({ key: b.key, scope: b.scope, deleted: true });
+  }),
   // ------------------------------------------------------------------ PMO type (PMO-13, decision PMO-D01)
   http.get(`${B}/settings/pmo-type`, () => {
     const g = needAdmin(); if (g) return g;
