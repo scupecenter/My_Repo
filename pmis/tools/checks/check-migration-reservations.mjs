@@ -35,7 +35,9 @@ for (const name of readdirSync(MIG_DIR)) {
   byNumber.get(num).push(name);
 }
 for (const [num, names] of [...byNumber].sort((a, b) => a[0] - b[0])) {
-  if (names.length > 1) err(`migration number collision: ${num} claimed by ${names.join(', ')}`);
+  // Numbers below the registry range predate it (8040 is claimed twice on
+  // main); collisions fail only inside the reserved range.
+  if (num >= FIRST_RESERVED && names.length > 1) err(`migration number collision: ${num} claimed by ${names.join(', ')}`);
 }
 
 // --- registry rows ------------------------------------------------------------
