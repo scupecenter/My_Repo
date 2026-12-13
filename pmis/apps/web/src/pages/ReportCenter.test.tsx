@@ -78,6 +78,26 @@ describe('Report Center', () => {
     expect(csv).toContain('"total","2","3"');
   });
 
+
+  it('Ask is clearly present in Report Center, opens without blocking the table, and cites numbers (11720)', async () => {
+    await signIn('pm'); page();
+    const open = await screen.findByTestId('rc-ask-open');
+    expect(open).toHaveTextContent(/Ask/);
+    expect(screen.getByTestId('rc-ask-contextual')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('rc-view'));
+    await screen.findByTestId('rc-asof');
+    fireEvent.click(open);
+    expect(screen.getByTestId('rc-ask-panel')).toBeInTheDocument();
+    expect(screen.getByTestId('rc-view')).not.toBeDisabled();
+    fireEvent.change(screen.getByTestId('rc-ask-question'), { target: { value: 'How many by state?' } });
+    fireEvent.click(screen.getByTestId('rc-ask-submit'));
+    expect(await screen.findByTestId('rc-ask-narrative')).toHaveTextContent('[c1]');
+    expect(screen.getByTestId('rc-ask-citations')).toHaveTextContent('c1');
+    expect(screen.getByTestId('rc-ask-mini-table')).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId('rc-ask-close'));
+    expect(screen.queryByTestId('rc-ask-panel')).toBeNull();
+  });
+
   it('the CSV starts with the as-of line and quotes cells', () => {
     const csv = reportCsv({ as_of: '2026-11-28T10:00:00.000Z', columns: [{ code: 'a', label_en: 'A', label_ar: 'أ', kind: 'text' }], rows: [{ a: 'x"y' }] } as never, 'en');
     expect(csv).toContain('"as of 2026-11-28T10:00:00.000Z"');

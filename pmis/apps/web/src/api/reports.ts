@@ -139,3 +139,27 @@ export const useReportPerformance = (days = 30) => useQuery({
   queryKey: ['report-performance', days], retry: false,
   queryFn: () => api.get<{ days: number; items: PerformanceRow[] }>('/reports/performance', { query: { days } }),
 });
+
+/** Customized Reports + Ask presence (11720): plan, citations, QC, narrative from one run. */
+export interface ReportCitation {
+  id: string; value: number; unit: string; metric: string; label_en: string; label_ar: string;
+  source: string; as_of: string; record_count: number; formula: string | null;
+  definition_version: number | null; query_id: string;
+  drill: { report_key: string; group_key: string | null; column: string };
+}
+export interface ReportCustomPreview {
+  plan: { query_id: string; plan_hash: string; intent: string; executed: boolean; group_by: string | null; limit: number };
+  run: ReportRun; narrative: string; citations: ReportCitation[];
+  qc: { ok: boolean; issues: { code: string; severity: string; detail: string }[] };
+  mobile: { columns: ReportColumn[]; rows: Record<string, unknown>[]; pinned_first_column: string | null; total_rows: number; truncated: boolean };
+  export_appendix: string | null;
+}
+export interface AskPresence {
+  visible: boolean; reason: string; placement: string; non_blocking: boolean;
+  label_en: string; label_ar: string; surface: string; permissions: string[];
+}
+export const useAskPresence = (surface = 'report_center') =>
+  useQuery({ queryKey: ['ask-presence', surface], queryFn: () => api.get<AskPresence>('/reports/ask-presence', { query: { surface } }) });
+export const useCustomPreview = () => useMutation<ReportCustomPreview, ApiError, { definition: Record<string, unknown>; lang?: 'ar' | 'en' }>({
+  mutationFn: (input) => api.post<ReportCustomPreview>('/reports/custom/preview', { body: input }),
+});

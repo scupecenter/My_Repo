@@ -4,6 +4,7 @@ import type { AuthContext } from '../auth/auth.types';
 import { ReportAdvancedService } from './report-advanced.service';
 import { ReportDesignsService } from './report-designs.service';
 import { ReportsService } from './reports.service';
+import { ReportCustomService } from './report-custom.service';
 
 /**
  * Report Center (contract 0.15.10810): the ready report library and a run, plus saved designs. Reads only through the register screens' own read path,
@@ -13,7 +14,7 @@ import { ReportsService } from './reports.service';
  */
 @Controller()
 export class ReportsController {
-  constructor(private readonly svc: ReportsService, private readonly designs: ReportDesignsService, private readonly advanced: ReportAdvancedService) {}
+  constructor(private readonly svc: ReportsService, private readonly designs: ReportDesignsService, private readonly advanced: ReportAdvancedService, private readonly custom: ReportCustomService) {}
 
   @Get('reports/ready')
   library() {
@@ -113,4 +114,42 @@ export class ReportsController {
   async removeDesign(@Param('id') id: string): Promise<void> {
     await this.designs.remove(id);
   }
+
+  /** Customized Reports (11720): preview with executed plan, citations, QC, narrative. */
+  @Post('reports/custom/preview') @HttpCode(200)
+  customPreview(@Auth() auth: AuthContext, @Body() body: unknown) { return this.custom.preview(auth, body); }
+  @Get('reports/custom/settings')
+  customSettings() { return this.custom.settings(); }
+  @Put('reports/custom/settings')
+  saveCustomSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) { return this.custom.saveSettings(ifMatch, body); }
+  /** Ask presence in Report Center/tables/reports: visible, scoped, non-blocking. */
+  @Get('reports/ask-presence')
+  askPresence(@Auth() auth: AuthContext, @Query('surface') surface?: string) { return this.custom.askPresence(auth, surface ?? 'report_center'); }
+  @Get('reports/custom')
+  listCustom(@Auth() auth: AuthContext) { return this.custom.list(auth); }
+  @Put('reports/custom')
+  saveCustom(@Auth() auth: AuthContext, @Body() body: unknown) { return this.custom.save(auth, body); }
+  @Post('reports/custom/:id/publish') @HttpCode(200)
+  publishCustom(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.custom.publish(auth, id, body); }
+  @Get('reports/custom/:id/versions')
+  customVersions(@Auth() auth: AuthContext, @Param('id') id: string) { return this.custom.versions(auth, id); }
+  @Get('reports/custom/:id/diff')
+  customDiff(@Auth() auth: AuthContext, @Param('id') id: string, @Query('from') from?: string, @Query('to') to?: string) { return this.custom.diff(auth, id, Number(from ?? 1), Number(to ?? 2)); }
+  @Post('reports/custom/:id/rollback') @HttpCode(200)
+  rollbackCustom(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.custom.rollback(auth, id, body); }
+  @Put('reports/custom/:id/schedule')
+  scheduleCustom(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.custom.schedule(auth, id, body); }
+  @Post('reports/custom/:id/snapshot') @HttpCode(200)
+  snapshotCustom(@Auth() auth: AuthContext, @Param('id') id: string) { return this.custom.snapshot(auth, id); }
+  @Post('reports/custom/export') @HttpCode(200)
+  exportCustom(@Auth() auth: AuthContext, @Body() body: unknown) { return this.custom.exportReport(auth, body); }
+  @Delete('reports/custom/:id') @HttpCode(204)
+  async removeCustom(@Auth() auth: AuthContext, @Param('id') id: string): Promise<void> { await this.custom.remove(auth, id); }
+  /** Data-change proposals (11720): propose and approve are separate permissions. */
+  @Get('reports/data-changes')
+  listDataChanges(@Auth() auth: AuthContext) { return this.custom.listDataChanges(auth); }
+  @Post('reports/data-changes') @HttpCode(200)
+  proposeDataChange(@Auth() auth: AuthContext, @Body() body: unknown) { return this.custom.proposeDataChange(auth, body); }
+  @Post('reports/data-changes/:id/decide') @HttpCode(200)
+  decideDataChange(@Auth() auth: AuthContext, @Param('id') id: string, @Body() body: unknown) { return this.custom.decideDataChange(auth, id, body); }
 }

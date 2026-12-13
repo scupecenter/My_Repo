@@ -33,7 +33,7 @@ export const MODULES: ModuleDef[] = [
   // 2200 (M5): the per-employee company mailbox; the owner alone, granted per role
   { key: 'mail.self', name_en: 'Mail (own mailbox)', actions: ['view'] },
   { key: 'dashboard', name_en: 'Dashboard', actions: READ_ONLY },
-  { key: 'reports', name_en: 'Reports', actions: READ_ONLY },
+  { key: 'reports', name_en: 'Reports', actions: [...READ_ONLY, 'draft', 'edit_definition', 'publish', 'propose_data', 'approve_data'] }, // 11720: six separate report permissions; publish != approve_data
   { key: 'templates', name_en: 'Templates', actions: ['view', 'create', 'edit', 'import', 'download_documents'] },
   { key: 'procurement', name_en: 'Procurement (PR/PO/WO)', actions: OPERATIONAL },
   { key: 'contractors', name_en: 'Contractors', actions: OPERATIONAL },
@@ -67,6 +67,7 @@ export const MODULES: ModuleDef[] = [
   { key: 'tenders', name_en: 'Bids & Tenders', actions: OPERATIONAL },
   { key: 'absence', name_en: 'Absence', actions: ['view', 'create', 'edit', 'delete'] },
   { key: 'messages', name_en: 'Messages', actions: ['view', 'create'] },
+  { key: 'channels', name_en: 'Channels', actions: ['administer'] },
   { key: 'announcements', name_en: 'Announcements', actions: ['view', 'create'] },
   { key: 'audit', name_en: 'Audit Log', actions: ['view', 'view_audit', 'export'] },
   // AI foundation (1661): ai.view = use the AI features (advisory only; off for every role until an admin grants it), ai.edit = Settings > AI.

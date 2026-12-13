@@ -2,10 +2,33 @@
  * Settings search and "where used" (spec docs/spec/settings-search-where-used.md): for each section of SETTINGS_TABS, the screens, reports and rules that
  * read it, in English and Arabic, with the screen to open when one exists. The search also matches this text, so a person can find a setting by what it does.
  * A test fails when a section has no entry.
+ *
+ * The registry (migration 9640) is the single source: each key declares its consumers and editor section there,
+ * and GET /settings/engine/where-used generates the where-used view from it. `whereUsedFromRegistry` builds the
+ * section map from that generated view; the static entries below are the section text seed the generated view
+ * overrides per section, so a new key needs a registry row and a screen only, never an edit here.
  */
 export interface WhereUsed { en: string; ar: string; to?: string }
 
 export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
+  'connect/messaging': { en: 'Open messaging on the Connect screen: who can start a thread, the attachment types and sizes, mentions and voice notes.', ar: 'المراسلة المفتوحة في شاشة التواصل: من يبدأ محادثة وأنواع المرفقات وأحجامها والإشارات والرسائل الصوتية.', to: '/connect/chat' },
+  'connect/channels': { en: 'The channels of the Connect screen: how many people a channel holds, who creates one and who joins.', ar: 'قنوات شاشة التواصل: عدد الأعضاء في القناة ومن ينشئها ومن ينضم إليها.', to: '/connect/chat' },
+  'connect/reactions': { en: 'Emoji reactions on Connect messages: the emoji set and who is told.', ar: 'التفاعلات بالإيموجي على رسائل التواصل: مجموعة الإيموجي ومن يُبلَّغ.', to: '/connect/chat' },
+  'connect/search': { en: 'Chat search over my Connect threads and channels: the fuzzy pass and the paging.', ar: 'بحث الدردشة في محادثاتي وقنواتي: البحث التقريبي والتصفح.', to: '/connect/chat' },
+  'connect/pins': { en: 'Pinned Connect messages: the pin kinds, caps and channel pinning rule.', ar: 'رسائل التواصل المثبتة: أنواع التثبيت والحدود وقاعدة تثبيت القنوات.', to: '/connect/chat' },
+  'connect/channel-threads': { en: 'Threads inside Connect channels: auto-follow, flow reply marks and the panel cap.', ar: 'الخيوط داخل قنوات التواصل: المتابعة التلقائية وعلامات الرد وحد اللوحة.', to: '/connect/chat' },
+  'connect/presence': { en: 'Connect presence: automatic away, offline grace, visibility and last seen.', ar: 'حضور التواصل: الغياب التلقائي ومهلة عدم الاتصال والظهور وآخر ظهور.', to: '/connect/chat' },
+  'connect/link-previews': { en: 'Link preview cards in Connect: caps, fetcher limits, domain lists and the E2E stance.', ar: 'بطاقات معاينة الروابط في التواصل: الحدود وقوائم النطاقات وموقف التشفير.', to: '/connect/chat' },
+  'connect/drafts': { en: 'Connect message drafts: the character cap and the client save debounce.', ar: 'مسودات رسائل التواصل: حد الأحرف ومهلة الحفظ.', to: '/connect/chat' },
+  'connect/ask': { en: 'The Ask assistant in Connect: daily cap, retention, share-to-thread and modules in scope.', ar: 'مساعد اسأل في التواصل: الحد اليومي والاحتفاظ والمشاركة والوحدات.', to: '/connect/ask' },
+  'connect/external': { en: 'External Connect channels with guests by email: invites, lifetime, email bridge and guest cap.', ar: 'قنوات التواصل الخارجية مع ضيوف بالبريد: الدعوات والمدة وجسر البريد وحد الضيوف.', to: '/connect/chat' },
+  'connect/advanced': { en: 'Connect advanced: moderation, eDiscovery, DLP, meeting artifacts, project channels, context, analytics, edit history and the E2E boundary.', ar: 'تواصل متقدم: الإشراف والاكتشاف ومنع التسرب وملفات الاجتماعات وقنوات المشاريع والسياق والتحليلات وسجل التعديل وحد التشفير.', to: '/connect/chat' },
+  'connect/meetings': { en: 'The Meetings screen: invitations, answers, who edits the minutes and the site minutes carried to the next meeting.', ar: 'شاشة الاجتماعات: الدعوات والردود ومن يحرر المحضر ومحاضر المواقع المنقولة للاجتماع التالي.', to: '/connect/meetings' },
+  'pmo/overview': { en: 'The PMO settings landing: portfolios, projects, metrics and rollup on the PMO dashboard.', ar: 'صفحة إعدادات مكتب إدارة المشاريع: المحافظ والمشاريع والمقاييس والتجميع في لوحة المكتب.', to: '/pmo' },
+  'pmo/export': { en: 'The default format and contents of the PMO export file from the PMO dashboard.', ar: 'الصيغة الافتراضية ومحتويات ملف تصدير مكتب إدارة المشاريع من لوحة المكتب.', to: '/pmo' },
+  'pmo/allocation': { en: 'Allocation limits and overload rules for PMO portfolio planning.', ar: 'حدود التخصيص وقواعد الحمل الزائد لتخطيط محافظ مكتب إدارة المشاريع.', to: '/pmo' },
+  'pmo/reports': { en: 'What PMO reports include, including unverified figures, on the PMO dashboard and exports.', ar: 'ما تشمله تقارير مكتب إدارة المشاريع، بما فيه الأرقام غير الموثقة، في اللوحة والتصدير.', to: '/pmo' },
+  'pmo/advanced': { en: 'Rounding bound, reconciliation, strategy fit weight, contractor freshness and metrics scope for PMO.', ar: 'حد التقريب والمطابقة ووزن الملاءمة الاستراتيجية وحداثة المقاولين ونطاق المقاييس لمكتب إدارة المشاريع.', to: '/pmo' },
   'mail/mailbox': { en: 'The personal company mailbox on the Mail screen: its address, provider and sync state.', ar: 'البريد الشخصي للموظف في شاشة البريد: العنوان والمزود وحالة المزامنة.', to: '/mail' },
   'mail/module': { en: 'The switch that turns the whole Mail section on or off for everyone.', ar: 'مفتاح تشغيل قسم البريد بالكامل أو إيقافه للجميع.' },
   'mail/shared': { en: 'The shared inboxes of the Mail section and the members who work on each.', ar: 'صناديق البريد المشتركة في قسم البريد والأعضاء الذين يعملون على كل منها.' },
@@ -72,6 +95,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'data/scoped': { en: 'The settings lists: system defaults, and the values of one project, one user or one device. A person sees the first value found: user, device, project, global, system. The global list is read only.', ar: 'قوائم الإعدادات: افتراضيات النظام، وقيم مشروع أو مستخدم أو جهاز واحد. يرى الشخص أول قيمة يجدها: المستخدم ثم الجهاز ثم المشروع ثم العام ثم النظام. القائمة العامة للقراءة فقط.' },
   'data/report-library': { en: 'The report library folders and tags: the folder tree and the tag registry that organise the reports, with their counts. Adding, renaming, merging or removing a folder or tag is audited and needs a reason; nothing is organised by itself. System administrators only.', ar: 'مجلدات مكتبة التقارير ووسومها: شجرة المجلدات وسجل الوسوم التي تنظّم التقارير مع أعدادها. إضافة مجلد أو وسم أو إعادة تسميته أو دمجه أو حذفه مدقّق ويحتاج سبباً، ولا شيء يُنظَّم وحده. لمسؤولي النظام فقط.' },
   'data/report-catalogue': { en: 'The Report Center catalogue: admin-added ready reports over the same report key (register, group, bilingual titles, grouping, default view), off by default until an admin enables them, and the sharing switch of saved report designs. Every save is audited and needs a reason. System administrators only.', ar: 'كتالوج مركز التقارير: تقارير جاهزة يضيفها المسؤول فوق مفتاح التقرير نفسه (السجل والمجموعة والعنوانان بالعربية والإنجليزية والتجميع والعرض الافتراضي)، مغلقة افتراضياً حتى يفعّلها المسؤول، ومفتاح مشاركة تصاميم التقارير المحفوظة. كل حفظ مدقّق ويحتاج سبباً. لمسؤولي النظام فقط.' },
+  'data/engines': { en: 'The search, scoring, validation, labels and attachments engines: live status and registered corpora, profiles, schemas, labels and attachment profiles. Each engine is off by default and is turned on in System values; nothing activates by itself. System administrators only.', ar: 'محركات البحث والتقييم والتحقق والتسميات والمرفقات: الحالة الحية والمدونات والملفات والمخططات والتسميات وملفات المرفقات المسجلة. كل محرك معطّل افتراضياً ويُفعَّل من قيم النظام؛ لا شيء يعمل وحده. لمسؤولي النظام فقط.' },
   'alerts/overview': { en: 'One card per alert area (expiry, due dates, SLA, rules, channels, quiet time, jobs), each opening the section that holds its settings.', ar: 'بطاقة لكل مجال تنبيه (الانتهاء والاستحقاق وSLA والقواعد والقنوات ووقت الهدوء والمهام) تفتح القسم الذي فيه إعداداته.' },
   'alerts/expiry': { en: 'Per source: on or off, which date field, the lead times, who is noticed and whether the notice repeats. Only people who already have access to the record are noticed. System administrators only.', ar: 'لكل مصدر: تشغيل أو إيقاف، وحقل التاريخ، ومدد التنبيه، ومن يصله الإشعار، وهل يتكرر. لا يصل الإشعار إلا لمن لديه صلاحية الوصول للسجل أصلاً. لمديري النظام فقط.' },
   'alerts/policy': { en: 'Who is notified and how (in the app, mail, push) for each kind of event.', ar: 'من يُبلَّغ وكيف (في التطبيق أو البريد أو الدفع) لكل نوع حدث.' },
@@ -81,7 +105,9 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'alerts/inbound': { en: 'Lets another system send records to a register through a signed address. Off until turned on, and in dry run first. System administrators only.', ar: 'يتيح لنظام آخر إرسال سجلات إلى سجل عبر عنوان موقّع. متوقف حتى يتم تفعيله، وبتجربة أولا. لمديري النظام فقط.' },
   'alerts/access-requests': { en: 'The wording shown to a person who asks for access to a page, and the texts of the decision notice. System administrators only.', ar: 'الصياغة التي تظهر لمن يطلب الوصول إلى صفحة، ونصوص إشعار القرار. لمديري النظام فقط.' },
   'alerts/rules': { en: 'Alert rules that watch the data and notify people when a condition holds.', ar: 'قواعد تنبيه تراقب البيانات وتُبلغ الناس عند تحقق شرط.' },
+  'alerts/automation-flows': { en: 'Rules of the form "when a record reaches a state or a date, then notify", built from a closed list of triggers and one action, with a log of each run. System administrators only.', ar: 'قواعد بصيغة «عندما يصل سجل إلى حالة أو تاريخ، أبلغ» تُبنى من قائمة مغلقة من المحفزات وإجراء واحد، مع سجل لكل تشغيل. مديرو النظام فقط.' },
   'alerts/automation': { en: 'Ready-made "when ... then" automations over the alert rules, with a log of each run. The only action is a notification. System administrators only.', ar: 'أتمتة جاهزة بصيغة «عندما ... إذن» فوق قواعد التنبيه مع سجل لكل تشغيل. الإجراء الوحيد إشعار. مديرو النظام فقط.' },
+  'alerts/orchestration': { en: 'The one registry of every engine: layer, triggers, links, its complete-settings door, scheduler codes and live health, with the driving doors (event intake, flows, scheduler, PMO ticks) linked. Read-only: nothing is activated here; activation stays in each engine settings door. admin.settings view only.', ar: 'السجل الواحد لكل المحركات: الطبقة والمشغلات والروابط وباب الإعدادات الكاملة وأكواد المجدول والحالة الصحية الحية، مع روابط أبواب القيادة (مدخل الأحداث والتدفقات والمجدول ومهام PMO). للقراءة فقط: لا يُفعَّل شيء من هنا؛ التفعيل يبقى في باب إعدادات كل محرك. لمن يملك عرض admin.settings فقط.' },
   'alerts/triggers': { en: 'Per declared link, a daily proposal of a new version of the linked record when a date or list field differs. It never writes a record. System administrators only.', ar: 'لكل رابط معلن، اقتراح يومي لإصدار جديد من السجل المرتبط عندما يختلف حقل تاريخ أو قائمة. لا يكتب أي سجل بنفسه. مديرو النظام فقط.' },
   'alerts/push': { en: 'Web push: the keys and whether browsers can subscribe.', ar: 'الدفع عبر المتصفح: المفاتيح وإمكانية اشتراك المتصفحات.' },
   'security/staff': { en: 'Which staff fields each role can see on people screens.', ar: 'حقول الموظفين التي يراها كل دور في شاشات الأشخاص.' },
@@ -123,10 +149,36 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
   'screens/time-tracking': { en: 'The weekly timesheet in My Work: hours per task and day, an optional timer, submit for the week. Off by default; the daily maximum, week start and note rule are set here. Nothing changes for anyone while it is off.', ar: 'سجل الساعات الأسبوعي في عملي: ساعات لكل مهمة ولكل يوم، ومؤقت اختياري، وإرسال الأسبوع. متوقف افتراضيًا؛ يُضبط هنا الحد الأقصى اليومي وبداية الأسبوع وشرط الملاحظة. لا يتغير شيء لأي شخص ما دام متوقفًا.' },
 
   'screens/map': { en: 'The site map: base layer, colours and pins, on the dashboard and the sites screen.', ar: 'خريطة المواقع: الطبقة الأساسية والألوان والدبابيس في لوحة المعلومات وشاشة المواقع.', to: '/dashboard' },
+  'screens/projects': { en: 'The project picker after sign-in, the project switcher in the top bar, the default project and the cross-project and portfolio rules (all off until switched on here).', ar: 'اختيار المشروع بعد تسجيل الدخول ومبدّل المشروع في الشريط العلوي والمشروع الافتراضي وقواعد الروابط بين المشاريع والمحفظة (كلها متوقفة حتى تُفعَّل هنا).', to: '/projects' },
   'screens/rag': { en: 'The RAG thresholds: the green, amber and red bands of every threshold context of the app, in one store.', ar: 'عتبات الألوان: نطاقات الأخضر والكهرماني والأحمر لكل سياقات العتبات في التطبيق، في مخزن واحد.', to: '/dashboard' },
   'screens/weather': { en: 'The weather forecast per site on the site map and the Daily Plan: on or off, the free source, forecast days, refresh interval and the rain, wind and heat limits.', ar: 'توقعات الطقس لكل موقع على خريطة المواقع وفي الخطة اليومية: التشغيل أو الإيقاف والمصدر المجاني وأيام التوقع وفترة التحديث وحدود المطر والرياح والحرارة.', to: '/dashboard' },
+  'data/registry': { en: 'The settings registry: every declared settings key with its scopes, default, current value and where it is used; an administrator edits a layer here with a reason. System administrators only.', ar: 'سجل الإعدادات: كل مفتاح إعداد معلن مع نطاقاته وافتراضيه وقيمته الحالية وأين يُستخدم؛ يحرّر المدير طبقة هنا مع سبب. لمديري النظام فقط.' },
+  'data/external-services': { en: 'The external services checklist: which outside services the system is connected to and what each one still needs before it can be switched on. System administrators only.', ar: 'قائمة الخدمات الخارجية: ما الخدمات الخارجية المرتبطة بالنظام وما الذي ينقص كل واحدة قبل تفعيلها. لمديري النظام فقط.' },
+  'data/settings-health': { en: 'Settings health: the completeness of the settings registry and the declared defaults that differ from the shipped ones. System administrators only.', ar: 'صحة الإعدادات: اكتمال سجل الإعدادات والافتراضيات المعلنة التي تختلف عن الافتراضيات المشحونة. لمديري النظام فقط.' },
   'access': { en: 'Users, assignments, roles, permission profiles, groups, delegation and the responsibility matrix.', ar: 'المستخدمون والإسنادات والأدوار وملفات الصلاحيات والمجموعات والتفويض ومصفوفة المسؤوليات.' },
   'identity': { en: 'The workspace name, logo and design shown to everyone.', ar: 'اسم مساحة العمل وشعارها وتصميمها الظاهر للجميع.' },
   'connect/mobile': { en: 'The Connect Mobile app for every employee: distribution (APK/AAB and IPA), sign-in and device rules, offline work, GPS attendance, push notifications, the marketplace cards and the release settings. Off by default; nothing changes for anyone while it is off.', ar: 'تطبيق Connect Mobile لكل موظف: التوزيع (APK/AAB وIPA) وقواعد تسجيل الدخول والأجهزة والعمل دون اتصال وحضور GPS وإشعارات الدفع وبطاقات المتجر وإعدادات الإصدار. متوقف افتراضيًا؛ لا يتغير شيء لأي شخص ما دام متوقفًا.', to: '/admin/settings/connect/mobile' },
 };
 
+/** One generated where-used row of GET /settings/engine/where-used (9640). */
+interface RegistryWhereUsedRow {
+  key: string;
+  group: string;
+  section: string | null;
+  screen: string | null;
+  consumers: { surface: string; route: string | null; en: string | null; ar: string | null }[];
+}
+
+/** Build the section where-used map from the registry-generated rows, overriding the static seed per section. */
+export function whereUsedFromRegistry(rows: readonly RegistryWhereUsedRow[]): Readonly<Record<string, WhereUsed>> {
+  const out: Record<string, WhereUsed> = { ...WHERE_USED };
+  for (const row of rows) {
+    if (!row.section) continue;
+    const en = row.consumers.map((c) => c.en).filter(Boolean).join(' ');
+    const ar = row.consumers.map((c) => c.ar).filter(Boolean).join(' ');
+    if (!en && !ar) continue;
+    const to = row.consumers.find((c) => c.route)?.route ?? undefined;
+    out[row.section] = { en: en || out[row.section]?.en || '', ar: ar || out[row.section]?.ar || '', ...(to ? { to } : {}) };
+  }
+  return out;
+}

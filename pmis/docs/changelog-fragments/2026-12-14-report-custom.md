@@ -1,0 +1,3 @@
+# Customized Reports, citations and Ask presence (0.15.11720)
+
+Customized report definitions (draft/template/live/snapshot) over the ready reports with an executed query plan, a citation for every number, QC before publish, versions with diff and rollback, sharing in the recipient's scope, scheduling for the existing schedule carriers, and export with a citations appendix. Six separate reports permissions; publishing a report never approves a data change. Data changes are proposals with diff, QC, maker-checker, audit and rollback, off by default, with no deletion through AI. Ask is clearly present in Report Center, tables and reports, non-blocking and scoped by role permission and membership.

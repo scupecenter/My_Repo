@@ -132,4 +132,22 @@ export const reportsHandlers = [
     const g = guard(); if (g) return g;
     return HttpResponse.json({ key: String(params.key), ok: true, problem: null, formats: ['screen', 'print', 'pdf', 'xlsx', 'csv', 'schedule'].map((format) => ({ format, hash: 'mock0001' })) });
   }),
+  http.get(`${B}/reports/ask-presence`, () => { const g = guard(); if (g) return g; return HttpResponse.json({ visible: true, reason: 'visible_on_report_center', placement: 'header+contextual', non_blocking: true, label_en: 'Ask', label_ar: 'اسأل Ask', surface: 'report_center', permissions: ['view', 'draft'] }); }),
+  http.post(`${B}/reports/custom/preview`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json().catch(() => ({}))) as { definition?: { report_key?: string } };
+    const key = b.definition?.report_key ?? 'site_portfolio'; const asOf = new Date().toISOString();
+    const run = { key, title_en: key, title_ar: key, as_of: asOf, freshness: 'live', params: { region_id: null, from: null, to: null, company_id: null, group_by: 'state' },
+      columns: [{ code: 'site_code', label_en: 'Site ID', label_ar: 'رقم الموقع', kind: 'text' }, { code: 'state', label_en: 'State', label_ar: 'الحالة', kind: 'text' }],
+      rows: [{ site_code: 'T-101', state: 'approved' }], truncated: false,
+      groups: [{ key: 'approved', label: 'approved', count: 1, sums: {} }], totals: { count: 1, sums: {} },
+      chart: { type: 'bar', series: [{ label: 'approved', value: 1 }] } };
+    return HttpResponse.json({ plan: { query_id: 'q_mock', plan_hash: 'mock', intent: `Read ${key}`, executed: true, group_by: 'state', limit: 500 },
+      run, narrative: 'إجمالي السجلات 1 [c1] كما في لحظة الاستشهاد.',
+      citations: [{ id: 'c1', value: 1, unit: '', metric: 'count', label_en: 'Total records', label_ar: 'إجمالي السجلات', source: key, as_of: asOf, record_count: 1, formula: 'count(records)', definition_version: null, query_id: 'q_mock', drill: { report_key: key, group_key: null, column: 'count' } }],
+      qc: { ok: true, issues: [] },
+      mobile: { columns: run.columns, rows: run.rows, pinned_first_column: 'site_code', total_rows: 1, truncated: false },
+      export_appendix: '# Citations appendix\n' });
+  }),
+
 ];

@@ -6,6 +6,7 @@ import { ReportAdvancedPanel } from '@/components/ReportAdvancedPanel';
 import { PrintButton, PrintSheet } from '@/components/PrintSheet';
 import { ReportDesignsPanel, type DesignOptions } from '@/components/ReportDesignsPanel';
 import { ReportJoinPanel } from '@/components/ReportJoinPanel';
+import { ReportAskPanel } from '@/components/ReportAskPanel';
 import { Tip } from '@/components/Tip';
 import { useDownloadGate } from '@/lib/downloadGate';
 
@@ -78,6 +79,7 @@ export function ReportCenter() {
   return (
     <div className="space-y-4" data-testid="page-report-center">
       <h1 className="text-2xl font-bold">{t('reportCenter.title')}</h1>
+      <ReportAskPanel reportKey={key} groupBy={by || current?.group_by} />
       <section className="card space-y-3 p-4 print:hidden" data-testid="rc-controls">
         {lib.isLoading && <p className="text-mute">{t('common.loading')}</p>}
         {lib.data && !allItems.length && <p data-testid="rc-empty">{t('reportCenter.none')}</p>}
