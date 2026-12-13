@@ -77,7 +77,7 @@ export type FetchLike = (
 
 /** 2xx ok; 429 and 5xx are tried again; any other answer is permanent (N-063). */
 export function classify(status: number): { ok: boolean; retry: boolean } {
-  if (status >= 200 && status < 300) return { ok: true; retry: false };
+  if (status >= 200 && status < 300) return { ok: true, retry: false };
   return { ok: false, retry: status === 408 || status === 429 || status >= 500 };
 }
 
