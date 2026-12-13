@@ -356,7 +356,7 @@ BEGIN
   GRANT SELECT, INSERT, UPDATE ON outbound_channels TO pmis_definer;
   GRANT SELECT ON notifications TO pmis_definer;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    FOREACH f IN ARRAY ARRAY['outbound_claim_channels(integer)', 'outbound_mark_channel(uuid,boolean,boolean,text,integer,text)', 'admin_outbound_channels()',
+    FOREACH f IN ARRAY ARRAY['outbound_claim_channels(integer)', 'outbound_mark_channel(uuid,boolean,boolean,text,integer,text)', 'outbound_channels_json()', 'admin_outbound_channels()',
       'admin_save_outbound_channel(text,boolean,text,text,text,boolean,jsonb,integer,integer[],text,integer)', 'admin_outbound_test(uuid,text)', 'admin_outbound_requeue(uuid,text)'] LOOP
       EXECUTE format('GRANT EXECUTE ON FUNCTION %s TO pmis_app', f);
     END LOOP;
