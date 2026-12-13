@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.9922
+  version: 0.15.11615
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.11615 (2026-12-13, migration 11615, mirror `db/sql/11615_pmo_value_control.sql`): value economics (ROI, cost of delay, benefits leakage, value score over NPV/IRR/payback), predictive early warning with named signals, explainable health index, control-tower exception ack/escalation/SLA, infrastructure readiness gate before On-Air with named waiver, and human-approved dynamic reprioritization proposals; one off-by-default `pmo.value_control` settings document. No new path.
     - 0.15.9922 (2026-12-12): PMO governance (migration 9922, mirror `db/sql/9922_pmo_governance.sql`): financial delegation limits, management-by-exception tolerances, NPV/IRR investment appraisal and the mandatory red-status narrative, behind the `pmo.governance` settings (off by default). Additive.
     - 0.15.9690 (2026-12-11): PMO bundle J-4, wave 1 structure (migration 9690, mirror `db/sql/9690_pmo_programmes.sql`; spec `docs/specs/pmo-bundle-j4-features.md`). Programme management (H-01): programmes over any number of projects, lifecycle and manager, programme-level rollup. The settings document `pmo.features.settings` (GET/PUT `/settings/pmo-features`) holds every toggle and number of the bundle, and GET `/pmo-features/refs` is the live dependency record. Merge order J-1 first, then J-2/J-3, then J-4.
     - 0.15.9691 (2026-12-11): PMO bundle J-4, wave 1 structure (migration 9691, mirror `db/sql/9691_pmo_project_dependencies.sql`). Cross-project dependencies (H-03): typed links reusing the #3722 vocabulary (FS/SS/FF/SF), impact propagation with cycles cut, the dependencies board. A project sits in at most one programme.
