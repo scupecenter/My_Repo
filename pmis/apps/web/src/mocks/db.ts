@@ -125,6 +125,7 @@ const fresh = () => ({
   /** 0.15.1661: the AI connection and its per-use audit (filled lazily by aiConfig()/aiCalls(); older saved mock states have none). */
   aiConfig: null as ReturnType<typeof initAi> | null,
   aiCalls: null as AiCallRec[] | null,
+  aiAskSessions: null as AiAskSessionRec[] | null,
   /** 0.12.6 (D156): phone change requests (the phone is a sign-in identifier, changed only on an admin's approval). */
   phoneChanges: [] as { id: string; account: string; old_phone: string | null; new_phone: string | null; status: 'pending' | 'approved' | 'rejected' | 'cancelled'; requested_at: string; decided_at: string | null; decision_reason: string | null; decided_by: string | null }[],
 });
@@ -231,15 +232,13 @@ type AiProviderRec = { endpoint_url: string; models: string[]; default_model: st
 type AiCallRec = { id: string; feature: string; provider: 'local' | 'external'; model: string; status: string; error_code: string | null; request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null; user: { id: string; display_name: string; employee_id: string | null } | null; prompt_text: string | null; response_text: string | null };
 function initAi() {
   const prov = (): AiProviderRec => ({ endpoint_url: '', models: [], default_model: '', timeout_ms: 30000 });
-  return { access: 'off' as 'off' | 'read' | 'read_write', provider: 'local' as 'local' | 'external', providers: { local: prov(), external: prov() }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [] as string[], retention_days: 365, memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false }, version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null }, has_key: { local: false, external: false } };
+  return { access: 'off' as 'off' | 'read' | 'read_write', provider: 'local' as 'local' | 'external', providers: { local: prov(), external: prov() }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [] as string[], retention_days: 365, memory: { session_ttl_hours: 24, max_turns: 50, max_sessions: 20, context_turns: 10, context_chars: 6000, emergency_stop: false }, version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null }, has_key: { local: false, external: false } };
 }
 /** 0.15.1661: the AI connection and its per-use audit (older saved mock states have none). */
 export const aiCalls = () => (db().aiCalls ??= [] as AiCallRec[]);
-export type AiCallRec = { id: string; feature: string; provider: 'local' | 'external'; model: string; status: string; error_code: string | null; request_bytes: number; response_bytes: number; created_at: string; finished_at: string | null; user: { id: string; display_name: string; employee_id: string | null } | null; prompt_text: string | null; response_text: string | null };
-  return { access: 'off' as 'off' | 'read' | 'read_write', provider: 'local' as 'local' | 'external', providers: { local: prov(), external: prov() }, external_allowed: false, fallback: true, features: { draft_text: false, summarize: false, nl_search: false, data_quality: false, doc_reading: false, ask: false, ask_memory: false }, per_user_daily: 30, global_daily: 2000, keep_text: false, redact: [] as string[], retention_days: 365, version: 1, updated_at: null as string | null, updated_by: null as null | { id: string; display_name: string; employee_id: string | null }, has_key: { local: false, external: false } };
 export const aiConfig = () => { const c = (db().aiConfig ??= initAi()); (c.features as Record<string, boolean>).ask ??= false; (c.features as Record<string, boolean>).ask_memory ??= false; return c; };
 /** 0.15.9734: one mock ask session (ITEM-ASK-MEMORY; owner-only working memory, 24-hour expiry). */
-export type AiAskTurnRec = { seq: number; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; created_at: string };
+type AiAskTurnRec = { seq: number; question: string; answer: string; sources: { entity: string; id: string; display: string }[]; created_at: string };
 export type AiAskSessionRec = { id: string; title: string; created_at: string; updated_at: string; expires_at: string; turns: AiAskTurnRec[] };
 export const aiAskSessions = () => (db().aiAskSessions ??= [] as AiAskSessionRec[]);
 /** 0.15.97: the login page settings (older saved mock states have none). */

@@ -123,7 +123,7 @@ export class AiAskService {
   /** The caller's live sessions, newest first. */
   async listSessions(): Promise<AskSessionSummary[]> {
     const rows = await this.db.tx.$queryRaw<{ s: AskSessionSummary[] }[]>(Prisma.sql`SELECT ai_ask_session_list() AS s`);
-    return rows[0].s ?? [];
+    return rows[0]?.s ?? [];
   }
 
   /** One session with its turns (owner only; anyone else gets the door's 404). */
