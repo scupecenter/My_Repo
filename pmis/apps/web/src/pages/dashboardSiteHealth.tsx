@@ -64,7 +64,9 @@ export function SiteHealthCard() {
                   </tr>
                 </thead>
                 <tbody>
-                  {list.data.items.map((r, i) => (
+                  {list.data.items.map((r, i) => {
+                    const tone = r.health === "red" || r.health === "amber" || r.health === "green" ? r.health : null;
+                    return (
                     <tr key={r.site_id} className="border-t border-line" data-testid={`dash-site-health-row-${i}`}>
                       <td className="py-1 pe-2">
                         <Link to={`/sites/${r.site_id}`} className="mono text-accent">
@@ -73,14 +75,15 @@ export function SiteHealthCard() {
                         <span className="text-mute">{r.site_name}</span>
                       </td>
                       <td className="px-2 text-end">
-                        {r.health ? (
-                          <span className={`chip ${RAG_TONE[r.health]}`} data-band={r.health}>{t(`dash.health.band.${r.health}`)}</span>
+                        {tone ? (
+                          <span className={`chip ${RAG_TONE[tone]}`} data-band={tone}>{t(`dash.health.band.${tone}`)}</span>
                         ) : (
                           <span className="text-mute" title={t("dash.siteHealth.unscored_hint")}>{t("dash.siteHealth.none")}</span>
                         )}
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
