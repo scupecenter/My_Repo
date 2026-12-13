@@ -22,6 +22,7 @@ import {
 } from "./custom-channel";
 import type { FetchLike } from "./channel-registry";
 import { escalationPlan, escalationStepDefaults, type EscalationPlan, type EscalationStepSettings } from "./escalation";
+import { ALERT_DEDUPE_DEFAULTS, dedupeAlerts, type AlertDedupeSettings, type DedupeAlert } from "./alert-dedupe";
 
 /** One notice to write, through the one writer (1097). The database triggers govern it: the policy gate (0530), the personal layer (0583), the mail trigger (0055) and the outbound trigger (0613). */
 export interface CenterEmit {
@@ -274,6 +275,28 @@ export class NotificationCenterService {
    *  and quiet-hours respect, enforced identically by notif_escalation_tick in the channel carrier. */
   escalationPlan(step: EscalationStepSettings, opts: { quietNow: boolean; mandatory?: boolean }): EscalationPlan {
     return escalationPlan(step, opts);
+  }
+
+  /** The stored alert grouping settings (9653, setting notifications.alert_dedupe; the admin door
+   *  writes it, audited). Absent row: off by default, urgent/escalation bypass always on. */
+  async alertDedupeSettings(): Promise<AlertDedupeSettings> {
+    const rows = await this.db.tx.$queryRaw<{ cfg: unknown }[]>(
+      Prisma.sql`SELECT coalesce((SELECT value FROM settings WHERE key = 'notifications.alert_dedupe'), '{}'::jsonb) AS cfg`,
+    );
+    const cfg = (rows[0]?.cfg ?? {}) as Partial<AlertDedupeSettings>;
+    return {
+      enabled: cfg.enabled === true,
+      window_minutes: typeof cfg.window_minutes === "number" ? cfg.window_minutes : ALERT_DEDUPE_DEFAULTS.window_minutes,
+      grouping_keys: Array.isArray(cfg.grouping_keys) && cfg.grouping_keys.length ? cfg.grouping_keys : [...ALERT_DEDUPE_DEFAULTS.grouping_keys],
+      urgent_bypass: true,
+    };
+  }
+
+  /** The one grouping decision over a sample of alerts (9653): repeats of the same state inside the
+   *  window are grouped, urgent alerts and required escalation always pass. Enforcement on live
+   *  inserts is the zz_notifications_alert_dedupe trigger on the same central table. */
+  async dedupePlan(alerts: DedupeAlert[]) {
+    return dedupeAlerts(alerts, await this.alertDedupeSettings());
   }
 
   /** Extra channels the policy matrix learned with this work (off by default until the admin switches one on). */
