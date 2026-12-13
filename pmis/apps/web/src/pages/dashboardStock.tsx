@@ -1,3 +1,4 @@
+import { LoadingSkeleton } from '@/components/States';
 import { Fragment, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Link } from "react-router-dom";
@@ -45,7 +46,9 @@ export function WarehouseStockCard() {
         </Link>
       </div>
       {!q.data ? (
-        <p className="text-mute" role="status" data-testid="dash-stock-loading">{q.isError ? t("dash.stock.error") : t("common.loading")}</p>
+        q.isError
+          ? <p className="text-mute" role="status" data-testid="dash-stock-loading">{t("dash.stock.error")}</p>
+          : <LoadingSkeleton rows={3} height={120} testid="dash-stock-loading" />
       ) : q.data.groups.length === 0 ? (
         <p className="text-mute" data-testid="dash-stock-empty">{t("dash.stock.empty")}</p>
       ) : (
@@ -56,7 +59,7 @@ export function WarehouseStockCard() {
                 {t(`dash.stock.col_${k}`)} <b className="ms-1 tnum">{num(q.data.totals[k])}</b>
               </span>
             ))}
-            {/* ENG-19 (0.15.2860): the two warehouse contexts colour the totals while they are on (Settings > RAG thresholds) */}
+            {/* ENG-19 (0.15.4918): the two warehouse contexts colour the totals while they are on (Settings > RAG thresholds) */}
             {(["receive_rate", "shortage_pct"] as const).map((k) => {
               const rag = (q.data.totals[`${k}_rag` as const] ?? null) as RagTone | "null" | null;
               const v = q.data.totals[k];

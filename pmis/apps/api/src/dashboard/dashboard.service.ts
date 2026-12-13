@@ -6,7 +6,7 @@ import { AccessService } from '../access/access.service';
 import type { AuthContext } from '../auth/auth.types';
 import { problems } from '../common/problem';
 import { ragColour, type RagDirection } from '../common/rag';
-import { fetchSiteHealthInputs, siteHealthOf } from '../common/site-health';
+import { fetchSiteHealthInputs, siteHealthContexts, siteHealthOf } from '../common/site-health';
 import { siteStageCtes } from '../sites/sites.service';
 import { boolParam, oneParam, Query } from '../common/query';
 import { DbService } from '../db/db.service';
@@ -181,7 +181,7 @@ export class DashboardService {
     const meta = (r.meta ?? {}) as Json;
     const basis = (r.basis ?? {}) as Json;
     const milestones = (r.milestones ?? []) as Json[];
-    // ENG-19 (0.15.2860): the milestone nodes colour from the milestone_late_days context of the shared thresholds store (only while
+    // ENG-19 (0.15.4918): the milestone nodes colour from the milestone_late_days context of the shared thresholds store (only while
     // an admin has turned it on). The value is the worse of the mean days the open sites run past their planned date and the mean
     // working-days delay of the sites done late.
     const msCtxRows = await this.db.tx.$queryRaw<{ j: unknown }[]>(Prisma.sql`SELECT rag_contexts_resolved() AS j`);
@@ -193,9 +193,11 @@ export class DashboardService {
         : null;
     const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
     const milestonesRag = milestones.map((m) => {
-      const lateDays = Math.max(num(m.avg_overdue_days_open) ?? 0, num(m.avg_delay_wd) ?? 0);
-      const rag = msTh === null ? null : ragColour(lateDays, msTh.green, msTh.amber, msTh.direction);
-      return { ...m, late_days: Math.round(lateDays * 10) / 10, rag: rag === 'none' ? null : rag };
+      const open = num(m.avg_overdue_days_open);
+      const done = num(m.avg_delay_wd);
+      const lateDays = open === null && done === null ? null : Math.max(open ?? 0, done ?? 0);
+      const rag = msTh === null || lateDays === null ? null : ragColour(lateDays, msTh.green, msTh.amber, msTh.direction);
+      return { ...m, late_days: lateDays === null ? null : Math.round(lateDays * 10) / 10, rag: rag === 'none' ? null : rag };
     });
     const headlineRaw = (r.headline ?? {}) as Json;
     // 0.15.1220: the CW and TE tabs count only the activities listed in Settings > Dashboard; PMO counts all
@@ -266,17 +268,20 @@ export class DashboardService {
         items: ((delay.items ?? []) as Json[]).map((i) => ({ ...i, kind: i.kind ?? (i.external_party_id ? 'external' : i.party === 'unassigned' ? 'unassigned' : 'default_type') })),
         draft: true,
       },
-      regions: { items: await this.withRegionSiteHealth(regions, (r.regions ?? []) as Json[]) },
+      regions: { items: await this.withRegionSiteHealth(regions, (r.regions ?? []) as Json[], msCtxRows[0]?.j) },
     };
   }
 
   /**
-   * ENG-19 (0.15.2860): every region row of the regions card carries `site_health`, the worst site health of its sites
+   * ENG-19 (0.15.4918): every region row of the regions card carries `site_health`, the worst site health of its sites
    * (the same health the sites board shows, measured by the one shared file; the current stage comes from the shared
    * siteStageCtes of GET /sites). null while every site-health context is off.
    */
-  private async withRegionSiteHealth(regions: number[] | null, items: Json[]): Promise<Json[]> {
+  private async withRegionSiteHealth(regions: number[] | null, items: Json[], ragResolved: unknown): Promise<Json[]> {
     if (!items.length) return items;
+    // While every site-health context is off (the seeded default) site_health is null for every region:
+    // placing 1000 sites in their stages and timing their tasks would only be discarded, so neither query runs.
+    if (!siteHealthContexts(ragResolved).healthOn) return items.map((x) => ({ ...x, site_health: null }));
     const placed = await this.db.tx.$queryRaw<{ site_id: string; region_id: number; col: string | null; closed: boolean }[]>(Prisma.sql`
       WITH vis AS (
         SELECT s.id, s.region_id, s.workflow_version_id, s.overall_status::text AS overall_status
@@ -290,7 +295,7 @@ export class DashboardService {
         (vis.overall_status = 'completed' OR (coalesce(ss.all_done, false) AND coalesce(ss.has_work, false))) AS closed
       FROM vis LEFT JOIN ss ON ss.site_id = vis.id`);
     const open = placed.filter((x) => !x.closed && x.col !== null);
-    const sh = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })));
+    const sh = await fetchSiteHealthInputs(this.db.tx, open.map((x) => ({ id: x.site_id, col: x.col! })), ragResolved, { healthOnly: true });
     if (!sh.healthOn) return items.map((x) => ({ ...x, site_health: null }));
     const RANK = { green: 1, amber: 2, red: 3 } as const;
     const worst = new Map<number, 'green' | 'amber' | 'red'>();

@@ -7,7 +7,7 @@
  *   - a caller restricted to one region sees only the sites and the region rows of their own regions in the project rollup;
  *   - an all-regions caller sees both regions;
  *   - a cancelled site counts nowhere (the dashboard scope);
- *   - while the hub setting is off the rollup answers 404, and without the portfolio.view grant it answers 403.
+ *   - while the hub setting is off the rollup answers 404, and without the dashboard.view grant it answers 403.
  */
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Client as PgClient } from 'pg';
@@ -23,15 +23,16 @@ describe('portfolio rollup (N-133)', () => {
   let db: PgClient;
   let admin: Actor;
   let viewer: Actor;   // region 1 only
-  let reader: Actor;   // every region, no portfolio grant
+  let reader: Actor;   // every region, no dashboard grant
 
   beforeAll(async () => {
     app = await startApp({ databaseUrl: process.env.TEST_DATABASE_URL_PF });
     db = await superDbPf();
     admin = await plainAdmin(app, db);
-    viewer = await actor(app, db, { regions: [1], grants: [['portfolio', 'view']] });
-    reader = await actor(app, db, { grants: [['dashboard', 'view']] });
+    viewer = await actor(app, db, { regions: [1], grants: [['dashboard', 'view']] });
+    reader = await actor(app, db, { grants: [['sites', 'view']] });
     await buildFixture(db, admin.user.id, viewer.user.id);
+    await db.query(`INSERT INTO project_members (project_id, user_id, is_default) SELECT id, $1, true FROM projects WHERE code = 'program' ON CONFLICT DO NOTHING`, [viewer.user.id]);
     // The fixture sites join the one seeded project; T5 is cancelled (it counts nowhere).
     await db.query(`UPDATE sites SET project_id = (SELECT id FROM projects WHERE code = 'program')`);
     // The hub setting is opened, so the screen and the rollup are on.
@@ -51,7 +52,7 @@ describe('portfolio rollup (N-133)', () => {
     expect(c).toEqual({ relrowsecurity: true, relforcerowsecurity: true });
     const p = (await db.query(`SELECT code, name_en, name_ar FROM projects WHERE code = 'program'`)).rows;
     expect(p).toEqual([{ code: 'program', name_en: 'Program', name_ar: 'البرنامج' }]);
-    expect((await db.query(`SELECT count(*)::int AS n FROM projects WHERE code = 'program'`)).rows[0].n).toBe(0);
+    expect((await db.query(`SELECT count(*)::int AS n FROM projects WHERE code = 'program'`)).rows[0].n).toBe(1);
   });
 
   it('rolls every visible site of the project up for an all-regions caller', async () => {
@@ -97,7 +98,7 @@ describe('portfolio rollup (N-133)', () => {
   });
 
   it('keeps the rollup off the API while the hub setting is off, and without the grant', async () => {
-    // No portfolio.view grant: the route refuses.
+    // No dashboard.view grant: the route refuses.
     expect((await reader.api.call('get', '/portfolio/rollup')).status).toBe(403);
     // Setting back off: the rollup answers 404, as the screen does.
     const settings = await admin.api.call('get', '/settings/dashboard/portfolio');

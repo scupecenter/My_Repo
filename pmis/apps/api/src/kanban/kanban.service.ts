@@ -71,7 +71,7 @@ export interface SiteCardDto {
   at_l1: number;
   at_l2: number;
   late_count: number;
-  /** ENG-19 (0.15.2860): the site health, the worst colour of the enabled site-health contexts of the shared thresholds store (late tasks, open snags, missing documents, SLA breaches); null while every context is off, so nothing changes on deploy. */
+  /** ENG-19 (0.15.4918): the site health, the worst colour of the enabled site-health contexts of the shared thresholds store (late tasks, open snags, missing documents, SLA breaches); null while every context is off, so nothing changes on deploy. */
   health: 'green' | 'amber' | 'red' | null;
 }
 
@@ -282,7 +282,7 @@ export class KanbanService {
       SELECT x.d::text AS d, cal_workdays_between(x.d, cal_today()) AS n FROM unnest(${days}::date[]) AS x(d)`);
     const ageOf = new Map(age.map((a) => [a.d, Math.max(0, Number(a.n ?? 0))]));
     const open = rows.filter((r) => !r.closed);
-    // ENG-19 (0.15.2860): the site-health inputs come from the one shared file; the dashboard region rollup measures the same way.
+    // ENG-19 (0.15.4918): the site-health inputs come from the one shared file; the dashboard region rollup measures the same way.
     const sh = await fetchSiteHealthInputs(this.db.tx, open.map((r) => ({ id: r.id, col: r.col })));
     const tm = sh.tm;
     return rows.map((r) => {

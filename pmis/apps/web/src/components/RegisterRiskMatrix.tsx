@@ -25,7 +25,7 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
   onRefused?: (why: string) => void;
   partial: { shown: number; total: number } | null;
   admin: boolean;
-  /** ENG-19 (0.15.2860): the band edges from the risk_matrix context of the shared thresholds store (the catalogue default when not given). */
+  /** ENG-19 (0.15.4918): the band edges from the risk_matrix context of the shared thresholds store (the catalogue default when not given). */
   riskTh?: RiskThresholds;
 }) {
   const { t, i18n } = useTranslation();

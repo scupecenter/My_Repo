@@ -10,6 +10,7 @@ import { isAdmin } from '@/lib/perm';
 import { regionChoice, useRegions } from '@/api/sites';
 import type { Role, RoleInput, RolePatch } from '@/api/types';
 import { errText, FormDialog } from '@/components/FormDialog';
+import { RequiredMark } from '@/components/RequiredMark';
 import { ScopePicker, useModuleOptions } from '@/components/ScopePicker';
 import { useToast } from '@/components/Toast';
 import { Tip } from '@/components/Tip';
@@ -74,13 +75,13 @@ function RoleForm({ role, from, onClose }: { role?: Role; from?: Role; onClose: 
             className={`btn px-2 py-1 text-xs ${tab === k ? 'bg-accentSoft text-accentText' : ''}`}>{t(label)}</button>))}
       </div>
       <div role="tabpanel" id="role-tab-panel-basics" aria-labelledby="role-tab-btn-basics" hidden={tab !== 'basics'} className="space-y-3">
-      <label className="block text-sm font-semibold">{t('roles.code')}
+      <label className="block text-sm font-semibold">{t('roles.code')}<RequiredMark />
         <input className="input mono mt-1 font-normal" data-testid="role-code" dir="ltr" value={code} disabled={!!role && builtIn} title={builtIn ? t('roles.code_locked') : undefined} onChange={(e) => setCode(e.target.value.toUpperCase())} />
         <span className="text-xs font-normal text-mute">{builtIn ? t('roles.code_locked') : t('roles.code_hint')}</span>
         {role && !builtIn && code !== role.code && <span className="mt-1 block rounded border border-warn/40 bg-warn/10 p-2 text-xs font-normal" role="note" data-testid="role-code-warning">{t('roles.code_change_warning')}</span>}
       </label>
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="block text-sm font-semibold">{t('roles.name_en')}<input className="input mt-1 font-normal" data-testid="role-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
+        <label className="block text-sm font-semibold">{t('roles.name_en')}<RequiredMark /><input className="input mt-1 font-normal" data-testid="role-name-en" value={en} onChange={(e) => setEn(e.target.value)} /></label>
         <label className="block text-sm font-semibold">{t('roles.name_ar')}<input className="input mt-1 font-normal" data-testid="role-name-ar" dir="rtl" value={arName ?? ''} onChange={(e) => setAr(e.target.value)} /></label>
       </div>
       <div className="grid gap-3 sm:grid-cols-2">

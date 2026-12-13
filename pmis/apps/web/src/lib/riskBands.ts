@@ -2,7 +2,7 @@
  * The bands of the 5x5 risk matrix: score = probability x impact (1 to 25). The same bands the API uses for the derived risk level
  * (apps/api/src/dashboard/dashboard-extras.rules.ts `RISK_BANDS`) and the dashboard risk matrix; keep both lists equal.
  *
- * ENG-19 (contract 0.15.2860): the band edges are the green and amber edges of the risk_matrix context of the shared thresholds
+ * ENG-19 (contract 0.15.4918): the band edges are the green and amber edges of the risk_matrix context of the shared thresholds
  * store (Settings > RAG thresholds); the defaults below are the catalogue defaults and give exactly the historic bands. High and
  * critical keep their structural edges (17 to 19 are no product of two numbers from 1 to 5).
  */
@@ -15,7 +15,7 @@ export interface RiskThresholds {
   amber: number;
 }
 
-/** The catalogue default of the risk_matrix context (kept once here, in the API common/rag.ts and in migration 2860). */
+/** The catalogue default of the risk_matrix context (kept once here, in the API common/rag.ts and in migration 4918). */
 export const RISK_DEFAULT: RiskThresholds = { green: 4, amber: 9 };
 
 /** The bands under a risk_matrix context (the catalogue default when none is given). */

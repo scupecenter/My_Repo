@@ -91,7 +91,7 @@ export function useSetSiteComplexityWeighting() {
   return useMutation<
     SiteComplexityWeighting,
     ApiError,
-    { version: number; body: { enabled: boolean; reason: string } }
+    { version: number; body: { enabled: boolean; min_coefficient?: number; max_coefficient?: number; reason: string } }
   >({
     mutationFn: ({ version, body }) =>
       api.put("/settings/dashboard/site-complexity-weighting", { version, body }),
@@ -245,8 +245,8 @@ export const useProgressCurve = (enabled: boolean) =>
   });
 
 /** 0.15.2003 (N-133): the on/off switch of the portfolio rollup (setting dashboard.portfolio). */
-export type PortfolioSettings = S["PortfolioSettings"];
-export type PortfolioSettingsInput = S["PortfolioSettingsInput"];
+type PortfolioSettings = S["PortfolioSettings"];
+type PortfolioSettingsInput = S["PortfolioSettingsInput"];
 
 export const usePortfolioSettings = () =>
   useQuery({

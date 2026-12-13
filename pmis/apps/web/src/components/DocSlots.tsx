@@ -3,6 +3,7 @@ import { RequiredMark } from './RequiredMark';
 import { Camera, Download, Eye, FilePlus2, FileUp, History, Pencil, Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState, type DragEvent } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { TFunction } from 'i18next';
 import { ApiError } from '@/api/client';
 import { downloadGenerated, generatedHtml, printHtml, useArchiveRows, useLibraryForms } from '@/api/library';
 import { GenerateDialog } from '@/pages/library/Forms';
@@ -13,6 +14,7 @@ import { AnnotatePhoto } from './AnnotatePhoto';
 import { RecordVideo } from './RecordVideo';
 import { LabelPicker } from './LabelPicker';
 import { useToast } from './Toast';
+import { LoadingSkeleton } from '@/components/States';
 import { useAdvancedOps } from '@/api/advancedOps';
 import { DocumentReview } from './DocumentReview';
 
@@ -24,22 +26,22 @@ export const slotUploadable = (s: DocumentSlot, edit: boolean): boolean =>
   s.can_upload ?? (edit && (s.status === 'missing' || s.status === 'uploaded' || s.status === 'rejected'));
 
 /** Plain words for a refused upload: the reason the server gives for a rejected file, the limit for a large one. */
-export function uploadMessage(t: (k: string, o?: Record<string, unknown>) => string, e: unknown, slot?: DocumentSlot): string {
+export function uploadMessage(t: TFunction<'translation', undefined>, e: unknown, slot?: DocumentSlot): string {
   if (e instanceof ApiError) {
     const p = e.problem as unknown as { reason?: string; max_size_mb?: number; allowed?: string[] };
     if (e.code === 'file_too_large') return t('docs.err.too_large', { mb: p.max_size_mb ?? slot?.max_size_mb ?? 20 });
     if (e.code === 'file_rejected') {
       const key = `docs.rej.${p.reason ?? 'unknown_type'}`;
-      const txt = t(key, { formats: (p.allowed ?? slot?.formats ?? []).join(', ') });
+      const txt = t(key, { formats: (p.allowed ?? slot?.formats ?? []).join(', '), defaultValue: key });
       return txt === key ? t('docs.rej.unknown_type') : txt;
     }
     if (e.code === 'invalid_transition' || e.code === 'not_eligible_holder') return t(`taskErrors.${e.code}`);
   }
-  return taskErrorMessage(t as never, e) || t('drawer.upload_failed');
+  return taskErrorMessage(t, e) || t('drawer.upload_failed');
 }
 
 /** The checks the browser can make before sending (the server checks the bytes again): size and the extension against the document's formats. */
-export function precheck(t: (k: string, o?: Record<string, unknown>) => string, slot: DocumentSlot, f: File): string | null {
+export function precheck(t: TFunction<'translation', undefined>, slot: DocumentSlot, f: File): string | null {
   const max = (slot.max_size_mb ?? 20) * MB;
   if (f.size > max) return t('docs.err.too_large', { mb: slot.max_size_mb ?? 20 });
   if (f.size === 0) return t('docs.rej.empty');
@@ -243,7 +245,7 @@ function SuggestDialog({ task, files, slots, onClose, onUpload }: { task: string
   return (
     <FormDialog open onClose={onClose} title={t('docs.suggest_title')} description={t('docs.suggest_help')} testid="suggest-dialog" withReason={false} wide
       submitTestid="suggest-confirm" submitLabel={t('docs.upload_n', { count: rows?.filter((r) => r.slotId).length ?? 0 })} disabled={loading || !rows || !rows.some((r) => r.slotId)} onSubmit={() => rows && onUpload(rows.filter((r) => r.slotId))}>
-      {loading || !rows ? <p>{t('common.loading')}</p> : (
+      {loading || !rows ? <LoadingSkeleton rows={3} /> : (
             <ul className="space-y-2">
               {rows.map((r, i) => (
                 <li key={`${r.file.name}-${i}`} className="flex flex-wrap items-center gap-2">

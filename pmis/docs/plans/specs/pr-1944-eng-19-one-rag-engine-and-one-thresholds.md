@@ -43,7 +43,7 @@ No separate spec document covers this slice; this note is its spec.
 
 ## Tests added
 - a percentage is none below the least sample, then green, amber, red (`apps/api/test/contractor-performance.test.ts`)
-- RAG thresholds (contract 0.15.2860) (`apps/api/test/rag-thresholds.test.ts`)
+- RAG thresholds (contract 0.15.4918) (`apps/api/test/rag-thresholds.test.ts`)
 - reads the catalogue (all off, agreed defaults), writes admin-only with If-Match, validates, versions and audits (`apps/api/test/rag-thresholds.test.ts`)
 - the progress adapter stores the progress_* contexts and errors in the client's keys (no double prefix) (`apps/api/test/rag-thresholds.test.ts`)
 - the engine colours identically in SQL and keeps the historic vocabulary (`apps/api/test/rag-thresholds.test.ts`)

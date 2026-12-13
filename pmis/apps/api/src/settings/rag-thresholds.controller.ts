@@ -5,14 +5,14 @@ import { Auth } from "../auth/decorators";
 import { etagHeader } from "../common/etag";
 import { RagThresholdsService } from "./rag-thresholds.service";
 
-/** Settings > RAG thresholds (contract tag `settings`, 0.15.2860, ENG-19): the one home of every red/amber/green threshold. */
+/** Settings > RAG thresholds (contract tag `settings`, 0.15.4918, ENG-19): the one home of every red/amber/green threshold. */
 @Controller("settings/rag-thresholds")
 export class RagThresholdsController {
   constructor(private readonly svc: RagThresholdsService) {}
 
   @Get()
   async get(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
-    const r = await this.svc.get(auth);
+    const r = await this.svc.get();
     res.setHeader("ETag", etagHeader(r.version));
     return r;
   }

@@ -3,7 +3,7 @@ import { api, ApiError } from "./client";
 import type { RagContext } from "../lib/rag";
 
 /**
- * ENG-19 (contract 0.15.2860): Settings > RAG thresholds — the one store every red/amber/green threshold lives in
+ * ENG-19 (contract 0.15.4918): Settings > RAG thresholds — the one store every red/amber/green threshold lives in
  * (GET /settings/rag-thresholds for the resolved catalogue, PUT with reason + If-Match for admins).
  */
 export interface RagThresholds {

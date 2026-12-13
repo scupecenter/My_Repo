@@ -6,7 +6,7 @@ import { api, ApiError } from '@/api/client';
 import { renderApp, signIn } from '@/test/utils';
 import { SettingsRoutes } from './Settings';
 
-/** ENG-19 (contract 0.15.2860): Settings > RAG thresholds — the one home of every red/amber/green threshold. Nothing is on until saved. */
+/** ENG-19 (contract 0.15.4918): Settings > RAG thresholds — the one home of every red/amber/green threshold. Nothing is on until saved. */
 const open = () => renderApp(<Routes><Route path="/admin/settings/*" element={<SettingsRoutes />} /></Routes>, { route: '/admin/settings/screens/rag' });
 const errCode = async (p: Promise<unknown>) => p.then(() => null, (e: ApiError) => `${e.status}:${e.code}`);
 
@@ -18,6 +18,9 @@ describe('RAG thresholds', () => {
     expect(await screen.findByTestId('rag-thresholds-green-risk_matrix')).toHaveValue('4');
     expect(screen.getByTestId('rag-thresholds-amber-risk_matrix')).toHaveValue('9');
     expect(screen.getByTestId('rag-thresholds-green-progress_spi')).toHaveValue('0.95');
+    // the contractor contexts render under their catalogue group
+    expect(screen.getByTestId('rag-thresholds-group-contractors')).toBeInTheDocument();
+    expect(screen.getByTestId('rag-thresholds-green-contractor_ranking')).toHaveValue('80');
     for (const c of ['risk_matrix', 'progress_spi', 'site_open_snags', 'delay_risk']) {
       expect(screen.getByTestId(`rag-thresholds-on-${c}`)).not.toBeChecked();
     }

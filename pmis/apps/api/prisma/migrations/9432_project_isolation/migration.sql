@@ -2,7 +2,7 @@
 -- Mirror: db/sql/9432_project_isolation.sql (kept identical to prisma/migrations/9432_project_isolation/migration.sql).
 --
 -- OFF BY DEFAULT. Nothing changes until a System Admin turns on Settings > Screens > Projects > "Isolate each project in the
--- database" (setting multi_project.config, keys enabled and isolation, migration 9433). While it is off every policy added here is true.
+-- database" (setting multi_project.config, keys enabled and isolation, migration 9445). While it is off every policy added here is true.
 --
 -- WHAT THIS ADDS. Only RESTRICTIVE policies, so they can narrow what the existing region policies allow and can never widen it.
 --   * sites: a row is visible and writable when its project_id is null, or the caller is a member of that project (project_members),
@@ -63,6 +63,17 @@ DO $$ BEGIN
     ALTER FUNCTION public.app_project_job_context() OWNER TO pmis_definer;
     ALTER FUNCTION public.app_project_visible(uuid) OWNER TO pmis_definer;
     ALTER FUNCTION public.app_site_project_visible(uuid) OWNER TO pmis_definer;
+    GRANT SELECT ON public.settings, public.projects, public.project_members, public.sites TO pmis_definer;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_definer') THEN
+    GRANT SELECT ON public.settings, public.projects, public.project_members, public.sites TO sham_definer;
+  END IF;
+  -- The seed path reads sites as the migration role.
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_migrator') THEN
+    GRANT SELECT ON public.sites TO sham_migrator;
+  END IF;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_migrator') THEN
+    GRANT SELECT ON public.sites TO pmis_migrator;
   END IF;
 END $$;
 

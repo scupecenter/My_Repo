@@ -80,13 +80,13 @@ export class PortfolioService {
 
   /** GET /portfolio/rollup */
   async rollup() {
-    const regions = await this.access.requireRegions("portfolio", "view");
+    const regions = await this.access.requireRegions("dashboard", "view");
     await this.requireEnabled();
     const key = createHash("sha256")
       .update(JSON.stringify(["portfolio", regions, await this.memberProjectIds()]))
       .digest("hex");
     const { value } = await this.cache.getOrLoad(key, async () => {
-      // portfolio_rollup_run builds the dashboard temp tables for the caller's regions, then rolls up (pmis_app cannot call the builders itself)
+      // portfolio_rollup_run builds the dashboard temp tables for the caller's regions, then rolls up (the application role cannot call the builders itself)
       const rows = await this.db.tx.$queryRaw<{ r: Json }[]>(
         Prisma.sql`SELECT portfolio_rollup_run(NULL::date, ${regions}::int[]) AS r`,
       );
@@ -104,7 +104,7 @@ export class PortfolioService {
   async listPortfolios(auth: AuthContext) {
     await this.access.requireModuleView(auth, "dashboard");
     await this.requireEnabled();
-    const regions = await this.access.requireRegions("portfolio", "view");
+    const regions = await this.access.requireRegions("dashboard", "view");
     // P-L22: a project code is listed only when the caller can see one of its sites (all regions: every project)
     const rows = await this.db.tx.$queryRaw<PortfolioRow[]>`
       SELECT pf.id, pf.code, pf.name_en, pf.name_ar, pf.is_active,
@@ -125,7 +125,7 @@ export class PortfolioService {
 
   /** GET /project-portfolios/rollup: the same figures rolled one layer up, per portfolio (P-03, contract 0.15.9343). */
   async portfoliosRollup() {
-    const regions = await this.access.requireRegions("portfolio", "view");
+    const regions = await this.access.requireRegions("dashboard", "view");
     await this.requireEnabled();
     const key = createHash("sha256")
       .update(JSON.stringify(["portfolios", regions, await this.memberProjectIds()]))

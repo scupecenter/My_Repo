@@ -1,5 +1,5 @@
 /**
- * ENG-19 (contract 0.15.2860): the one red/amber/green vocabulary of the app. `rag` colours a value with a context of the
+ * ENG-19 (contract 0.15.4918): the one red/amber/green vocabulary of the app. `rag` colours a value with a context of the
  * shared thresholds store (Settings > RAG thresholds); the same computation runs in SQL as rag_colour(value, green, amber,
  * direction) — keep both equal. A context colours only when an admin turned it on (`enabled`); otherwise "none", which keeps
  * the figure exactly as it was before the context existed.

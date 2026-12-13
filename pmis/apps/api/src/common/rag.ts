@@ -1,5 +1,5 @@
 /**
- * ENG-19 (contract 0.15.2860): the TypeScript twin of the SQL engine rag_colour(value, green, amber, direction) — keep both
+ * ENG-19 (contract 0.15.4918): the TypeScript twin of the SQL engine rag_colour(value, green, amber, direction) — keep both
  * equal. Consumers that colour server-side take the resolved numbers of their context from rag_contexts_resolved()
  * (stored while the context is enabled, the catalogue defaults otherwise) and call ragColour; the "enabled" question only
  * decides whether a screen shows the colour, never the computation.
@@ -31,7 +31,7 @@ export interface RiskThresholds {
   amber: number;
 }
 
-/** The catalogue default of the risk_matrix context (kept once here and in migration 2860). */
+/** The catalogue default of the risk_matrix context (kept once here and in migration 4918). */
 export const RISK_DEFAULT: RiskThresholds = { green: 4, amber: 9 };
 
 /** The risk_matrix context of a rag_contexts_resolved() list (the catalogue default on any deviation). */

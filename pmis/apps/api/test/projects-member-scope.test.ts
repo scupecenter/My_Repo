@@ -29,7 +29,7 @@ const seenAs = async (userId: string): Promise<number> => {
   await db.query('BEGIN');
   try {
     await beginAs(db, userId);
-    await db.query('SET LOCAL ROLE pmis_app');
+    await db.query('SET LOCAL ROLE sham_app');
     return (await db.query(`SELECT count(*)::int AS n FROM projects WHERE code = $1`, [CODE])).rows[0].n;
   } finally {
     await db.query('ROLLBACK');
@@ -42,10 +42,10 @@ describe('projects are visible to their members (P-M11)', () => {
     expect(await seenAs(adminId)).toBe(1);
     expect(await seenAs(outsider)).toBe(0);
   });
-  it('pmis_app holds no write privilege on projects or project_members', async () => {
+  it('sham_app holds no write privilege on projects or project_members', async () => {
     for (const t of ['projects', 'project_members']) {
       for (const p of ['INSERT', 'UPDATE', 'DELETE', 'TRUNCATE']) {
-        const r = await db.query(`SELECT has_table_privilege('pmis_app', $1, $2) AS ok`, [`public.${t}`, p]);
+        const r = await db.query(`SELECT has_table_privilege('sham_app', $1, $2) AS ok`, [`public.${t}`, p]);
         expect(r.rows[0].ok, `${t} ${p}`).toBe(false);
       }
     }
