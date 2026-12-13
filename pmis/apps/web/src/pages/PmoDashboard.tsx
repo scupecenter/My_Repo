@@ -52,14 +52,14 @@ export function PmoDashboard() {
   const ar = i18n.language.startsWith("ar");
   if (!portfolios.data)
     return (
-      <section className="card p-4" data-testid="page-pmo">
+      <section className="card p-4" data-testid="page-pmo-foundation">
         <QueryFallback queries={[portfolios]} testid="pmo-loading" />
       </section>
     );
   const list = portfolios.data.portfolios;
   const totals = rollup.data?.totals;
   return (
-    <main className="space-y-4 p-4" data-testid="page-pmo">
+    <main className="space-y-4 p-4" data-testid="page-pmo-foundation">
       <h1 className="text-xl font-bold">{t("pmo.title")}</h1>
       <p className="text-sm text-mute">{t("pmo.note")}</p>
       <div className="flex flex-wrap items-center gap-2">
