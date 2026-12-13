@@ -271,7 +271,7 @@ describe('the personal design: PATCH /me/profile ui_brand', () => {
     expect(bad.body.errors.some((e: { path: string }) => e.path === '/ui_brand')).toBe(true);
   });
 
-  it('the designs of 0164 (obsidian, sahara) and 9667 (primer) can be chosen like the others, and an unknown name is still refused', async () => {
+  it('the designs of 0164 and 9679 (obsidian, sahara, primer) can be chosen like the others, and an unknown name is still refused', async () => {
     const u = await makeUser(db, { assigned: true });
     const api = await loggedIn(app, u);
     for (const b of ['obsidian', 'sahara', 'primer']) {
