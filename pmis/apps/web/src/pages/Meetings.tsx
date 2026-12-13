@@ -139,7 +139,7 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
               ) : (
                 !cancelled && (
                   <span className="ms-2 inline-flex items-center gap-1">
-                    <input className="input w-40 px-1 py-0.5 text-xs" placeholder={t('meet.task_id_ph')} data-testid={`meet-decision-task-input-${d.id}`}
+                    <input className="input w-40 px-1 py-0.5 text-xs" aria-label={t('meet.task_id_ph')} placeholder={t('meet.task_id_ph')} data-testid={`meet-decision-task-input-${d.id}`}
                       value={taskId[d.id] ?? ''} onChange={(e) => setTaskId({ ...taskId, [d.id]: e.target.value })} />
                     <button type="button" className="btn-ghost text-xs" data-testid={`meet-decision-link-${d.id}`} disabled={linkTask.isPending || !(taskId[d.id] ?? '').trim()}
                       onClick={() => linkTask.mutate({ decisionId: d.id, task_id: (taskId[d.id] ?? '').trim() }, { onError: (e) => toast(errText(e, t)) })}>{t('meet.link_task')}</button>
@@ -151,7 +151,7 @@ function MeetingDetail({ id, onClose }: { id: string; onClose: () => void }) {
         </ul>
         {!cancelled && mine !== 'none' && (
           <div className="mt-2 flex items-center gap-2">
-            <input className="input flex-1 text-sm" maxLength={500} placeholder={t('meet.decision_ph')} data-testid="meet-decision-new" value={decision} onChange={(e) => setDecision(e.target.value)} />
+            <input className="input flex-1 text-sm" maxLength={500} aria-label={t('meet.decision_ph')} placeholder={t('meet.decision_ph')} data-testid="meet-decision-new" value={decision} onChange={(e) => setDecision(e.target.value)} />
             <button type="button" className="btn text-sm" data-testid="meet-decision-add" disabled={addDecision.isPending || !decision.trim()}
               onClick={() => addDecision.mutate({ body: decision.trim() }, { onSuccess: () => setDecision(''), onError: (e) => toast(errText(e, t)) })}>{t('meet.add_decision')}</button>
           </div>
