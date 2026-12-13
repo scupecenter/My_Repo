@@ -288,7 +288,22 @@
     "holidays_empty": "No holidays in this year.",
     "tentative": "(date to be confirmed)",
     "not_punched": "No punch yet: {{names}}",
-    "reason_on_holiday": "Punch on a holiday"
+    "reason_on_holiday": "Punch on a holiday",
+    "approvals": "Off-site approvals",
+    "approvals_note": "Punches recorded out of range that wait for a decision. Tick one or more and decide with one reason. Nothing is approved or rejected by itself. The approvers are told when one arrives.",
+    "tab_pending": "Waiting",
+    "tab_decided": "Decided, last 30 days",
+    "pending_count": "{{n}} waiting",
+    "overdue_count": "{{n}} overdue (over {{h}} h)",
+    "approvals_empty": "Nothing here.",
+    "select": "Select",
+    "select_all": "Select all",
+    "approve_n": "Approve {{n}}",
+    "reject_n": "Reject {{n}}",
+    "decided_n": "{{n}} decided",
+    "distance": "{{d}} m of {{r}} m",
+    "age": "{{h}} h ago",
+    "overdue": "Overdue"
   },
   "maps": {"title": "Map", "note": "The site map on real map tiles. Off by default. The tiles come from your own server, so no other website is contacted. When this is off or the address is empty, the outline map is shown.", "enabled": "Show the site map on map tiles", "tile_url": "Tile address", "tile_url_note": "A path on this server with {z}, {x} and {y}, for example /tiles/{z}/{x}/{y}.png. Leave empty for no tiles.", "tile_url_bad": "Empty, or a path on this server with {z}, {x} and {y}. Another website is not allowed.", "min_zoom": "Smallest zoom", "max_zoom": "Largest zoom", "default_zoom": "Start zoom", "zoom_bad": "The largest zoom cannot be below the smallest.", "center_lat": "Start latitude", "center_lon": "Start longitude", "attribution": "Credit line", "attribution_note": "Shown in the corner of the map, for example the source of the map data.", "coords_title": "Site coordinates check", "coords_note": "Every site needs valid coordinates inside the country to appear on the map. Fix the sites below on their page.", "coords_ok": "{{ok}} of {{total}} sites have coordinates", "coords_ok_hint": "Live sites whose coordinates are valid and drawn on the map", "coords_missing_one": "{{count}} site without valid coordinates", "coords_missing_other": "{{count}} sites without valid coordinates", "coords_missing_hint": "Empty, zero or outside the country: not drawn on the map", "coords_all_good": "All live sites have valid coordinates.", "coords_more_one": "and {{count}} more site", "coords_more_other": "and {{count}} more sites", "coords_error": "The coordinates check could not be loaded.", "route_link": "Route planner map link", "route_link_note": "Empty uses the built-in default. Otherwise an https address with {points}, replaced by the stops as lat,lon/lat,lon.", "route_link_bad": "Empty, or an https address that contains {points}.", "weather_title": "Weather and access window", "weather_note": "A weather and access note on the field screen. Off: nothing is shown. Manual: the office writes the note itself. Forecast: the days of the chosen site from the forecast of the weather overlay (Settings > Screens > Weather).", "weather_mode": "Weather note", "weather_mode_off": "Off", "weather_mode_manual": "Manual note (written by the office)", "weather_mode_forecast": "Forecast (from the weather overlay)", "weather_external": "The forecast is the one the server already keeps for the weather overlay. Nothing is sent from the browser to a weather service. It shows only while the weather overlay is on (Settings > Screens > Weather).", "weather_note_en": "The note in English", "weather_note_ar": "The note in Arabic"},
   "field": {"photo_limits": "Photos only (JPG, PNG, HEIC), up to {{mb}} MB each.", "nearest": "Nearest first", "nearest_busy": "Finding your position...", "nearest_denied": "Your position could not be read. Allow location for this page and try again.", "nearest_none": "None of your sites has coordinates yet.", "nearest_note": "Your position is used on this screen only and is not saved.", "site_away": "{{distance}} away", "title": "Field mode", "subtitle": "Read your tasks, photograph a snag and submit the fix, even without a signal. Actions wait on this device and are sent when the connection returns.", "off": "Field mode is off. A System Admin turns it on in Settings > Screens > Field mode.", "offline": "No connection. Your actions are kept on this device.", "stale": "Showing the copy saved at {{at}}.", "no_data": "Nothing saved on this device yet. Open this page once with a connection.", "no_rights": "Your role cannot open this part.", "pending": "{{count}} waiting to be sent", "queue_title": "Waiting to be sent", "queue_empty": "Nothing is waiting.", "queued": "Saved on this device. It will be sent when the connection returns.", "sync_now": "Send now", "synced": "{{count}} sent", "discard": "Discard", "tasks_title": "My tasks", "tasks_none": "No open tasks.", "pick_site": "Choose a site", "snags_title": "Snags to fix", "snags_none": "No open snags on this site.", "take_photo": "Take photo", "from_gallery": "From gallery", "submit_fix": "Submit fix", "photos_missing": "{{count}} photo(s) still needed before the fix can be submitted.", "s_waiting": "Waiting", "s_attention": "Needs attention", "r_earlier_failed": "An earlier action on this snag failed.", "r_already_changed": "The snag changed in the meantime.", "r_photos_missing": "Photos are missing.", "r_retries_exhausted": "Could not be sent after several tries.", "retry": "Try again", "tab_tasks": "Tasks", "tab_snags": "Snags", "tab_queue": "Queue", "signout_warn": "{{count}} action(s) have not been sent yet. Signing out deletes them from this device. Sign out anyway?", "weather_title": "Weather and access", "weather_none": "No forecast for this site yet.", "weather_failed": "The forecast could not be read.", "w_good": "Good", "w_poor": "Poor access", "tab_forms": "Forms", "forms_title": "Forms", "forms_pick_site": "Choose a site first.", "forms_none": "No form is available. A System Admin adds them in Settings > Screens > Field forms.", "forms_pick": "Choose a form", "forms_required": "Fill this in.", "forms_signer": "Signer name", "forms_sign_here": "Signature", "forms_sign_required": "The signer name and a signature are required.", "forms_queue": "Save and send", "forms_sent": "Sent for this site", "k_form": "Form", "reg_title": "Register entry", "reg_pick_site": "Pick a site first.", "reg_none": "No register is open for offline entry. An administrator chooses them in Settings > Field mode.", "reg_pick": "Pick a register", "reg_queue": "Queue entry", "reg_entries": "Entries you can still change", "reg_edit": "Change this entry", "reg_editing": "Changing an entry already sent. If someone else changes it first, you will be asked to decide.", "k_form_submit": "Form", "k_register_entry": "Register entry", "k_entry": "Register entry", "r_record_changed": "Someone changed this record after you opened it. Nothing was overwritten. Discard this change and open the record again.", "tasks_capped": "Not every task fits here. The rest stay on the server."},
@@ -1896,6 +1911,7 @@
   },
   "settings": {
     "section_data_report-library": "Report library",
+    "section_data_masking": "Masked fields",
     "section_registers_link-types": "Link types",
     "section_registers_file-sources": "File sources",
     "section_registers_entity-kinds": "Entity kinds",
@@ -2003,6 +2019,9 @@
     "section_mail_shared": "Shared inboxes",
     "tab_alerts": "Notifications",
     "tab_security": "Security",
+    "tab_ai": "AI",
+    "section_ai_config": "Connection",
+    "index_ai": "The AI connection: off by default, a local server or an external provider, per-feature switches, daily limits and the per-use audit.",
     "section_security_explain": "Access explanation",
     "section_security_review": "Access review",
     "section_security_viewlog": "Who-viewed log",
@@ -7924,6 +7943,7 @@
       "file_discard_note": "The file is dropped. It is not stored anywhere."
   },
   "outbound": {
+    "event_bi_dataset_changed": "BI dataset changed",
     "channels_title": "Messaging apps and SMS",
     "channels_note": "These messengers are reached today through a webhook destination below that points to your own messaging gateway; the gateway holds the provider key, not this app. Direct delivery from here needs a provider choice and is not switched on. Personal quiet hours and snooze are in each person's notification settings. Pick the notification kinds on each destination; nothing leaves the app until the switch is on.",
     "channel_whatsapp": "Number-based messaging app: through a webhook to your gateway",
@@ -9482,6 +9502,8 @@
     "scope_as_built": "As-built"
   },
   "bifeed": {
+    "daily_calls": "Daily call budget per owner",
+    "daily_calls_note": "0 means no budget. Counts that owner's reads of the feed over the UTC day; a spent budget refuses reads until midnight UTC.",
     "title": "BI feed",
     "note": "The BI feed lets a BI tool (Power BI, Tableau, Metabase, Superset, Grafana, Looker Studio, Excel) read the report library as paged JSON, under a named owner account, with a personal API token that carries only the scope reports:bi_read. Off by default. Every read is audited, and the feed writes nothing.",
     "enable": "Switch the BI feed on",
@@ -13856,5 +13878,111 @@
     "add_folder": "Add folder",
     "new_tag": "New tag name",
     "add_tag": "Add tag"
+  },
+  "masking": {
+    "title": "Masked fields",
+    "note": "Fields on this list never leave the system through the channel their scope names: the AI context (ai), the BI feed (feed) or both. Masked means the field is omitted, not replaced by a placeholder. The known sensitive fields ship on this list.",
+    "empty": "Nothing is masked.",
+    "field_ph": "field_code",
+    "note_ph": "Why it is masked (optional)",
+    "scope_ai": "AI",
+    "scope_feed": "BI feed",
+    "scope_both": "Both",
+    "add": "Add a field",
+    "remove": "Remove",
+    "save": "Save the masking list",
+    "invalid": "Every field needs a unique code of lower case letters, digits and underscores, and a scope.",
+    "confirm_set": "Save the masking list with {count} field(s)?"
+  },
+  "aiset": {
+    "title": "AI",
+    "note": "One connection to a model, off by default: no read and no write until the admin chooses a mode. The model answers with drafts a person reads first; it never changes or approves anything by itself.",
+    "blocked": "The AI settings are for a System Admin or a delegate with the AI edit right for all regions.",
+    "access": "Mode",
+    "access_tip": "off: no read and no write (the default). read only: the read features. read and write: the write actions too (write needs read). Every change is audited.",
+    "access_off": "Off (no read, no write)",
+    "access_read": "Read only",
+    "access_read_write": "Read and write",
+    "kill": "Switch AI off now",
+    "provider": "Active provider",
+    "prov_local": "Local server (inside the network)",
+    "prov_external": "External provider",
+    "endpoint": "Endpoint URL",
+    "models": "Models (one per line)",
+    "default_model": "Default model",
+    "timeout": "Timeout (ms)",
+    "external_allowed": "Allow data to leave the network",
+    "external_allowed_tip": "Off (the default): every external call is refused, so nothing leaves the network. On: the external provider may be used.",
+    "fallback": "Fall back to the other provider on failure",
+    "fallback_tip": "A failed call retries once against the other provider. An external fallback still needs the allow switch.",
+    "features": "Features",
+    "f_draft_text": "Draft text",
+    "f_draft_text_tip": "Drafts of status text and translations, always reviewed by a person.",
+    "f_summarize": "Summaries",
+    "f_summarize_tip": "Summaries of long threads and plans.",
+    "f_nl_search": "Ask in words",
+    "f_nl_search_tip": "A question in words becomes a filter of the existing lists; the filter is shown.",
+    "f_data_quality": "Data-quality hints",
+    "f_data_quality_tip": "Suggestions about duplicate or mismatched rows.",
+    "f_doc_reading": "Document reading",
+    "f_doc_reading_tip": "Reading fields out of uploaded documents (needs a vision model).",
+    "per_user_daily": "Calls per person per day",
+    "global_daily": "Calls per day (everyone)",
+    "keep_text": "Keep prompt and answer text in the audit",
+    "retention": "Keep the audit for (days)",
+    "retention_tip": "The daily sweep deletes audit rows older than this (7 to 3650 days).",
+    "keep_text_tip": "Off: the audit keeps only who, when, the feature and the byte counts.",
+    "redact": "Never send these texts (one per line)",
+    "usage": "{{today}} of {{limit}} calls today.",
+    "key_set": "Set the provider key",
+    "key_replace": "Replace the provider key",
+    "key_saved": "A key is saved (write-only).",
+    "key_title": "Provider key",
+    "key_ph": "The API key of the provider",
+    "key_note": "The key is stored encrypted and is never shown again.",
+    "save_title": "Save the AI settings",
+    "kill_title": "Switch AI off",
+    "calls_title": "Calls today",
+    "c_when": "When",
+    "c_user": "Who",
+    "c_feature": "Feature",
+    "c_provider": "Provider",
+    "c_status": "Status",
+    "c_bytes": "Bytes out/in"
+  },
+  "ai": {
+    "title": "AI",
+    "off": "AI is off. An admin turns it on in Settings > AI; until then this screen runs nothing.",
+    "tab": {
+      "draft": "Draft text",
+      "summarize": "Summary",
+      "search": "Search",
+      "quality": "Data quality",
+      "doc": "Read a document"
+    },
+    "empty_sites": "No sites match.",
+    "site_search": "Search a site by code or name",
+    "sources": "Sources",
+    "draft": {
+      "instruction": "Instruction (optional)",
+      "run": "Draft"
+    },
+    "summarize": {
+      "run": "Summarize"
+    },
+    "search": {
+      "question": "Ask about sites in plain words",
+      "run": "Search"
+    },
+    "quality": {
+      "note": "Checks the sites you can see for duplicate names and missing fields, then suggests what to fix.",
+      "run": "Check data quality"
+    },
+    "doc": {
+      "note": "Reads one photo of a delivery note, form or label (up to 10 MB) and lists its fields. The file is not stored.",
+      "instruction": "Instruction (optional)",
+      "run": "Read",
+      "bad_type": "Only JPEG, PNG or WebP images."
+    }
   }
 }

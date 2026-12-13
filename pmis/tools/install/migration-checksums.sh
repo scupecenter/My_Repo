@@ -38,8 +38,8 @@ sham_record() {
 }
 
 # sham_known_comment_fix NAME STORED SHIPPED: the only accepted checksum changes. Each triple is one applied
-# migration whose shipped file differs from the applied file in a single header comment line (the "Mirror:" line
-# now points at the db/sql mirror that actually exists; the SQL is byte-identical apart from that comment).
+# migration whose shipped file differs from the applied file in comment lines only (a "Mirror:" header line pointing at the db/sql mirror that actually exists, or a
+# "-- grant-gate:" mark for the db-grants gate; the SQL is byte-identical apart from those comments).
 # The match is exact on name, old checksum and new checksum: any other difference still stops the install.
 sham_known_comment_fix() {
   case "$1:$2:$3" in
@@ -51,6 +51,8 @@ sham_known_comment_fix() {
     0850_my_day_strip:e33030c04de52b3432d20d073a88073f768b3d65ab1d85c2f81500d083043cf9:ab0191428c7f3aff940b581951626d3206cdb959c2adb7ba49337712ba1f9439) return 0 ;;
     0851_gate_log_demand:1319c3dbbcbc3dd73eaf7a6516df17badfe9041f753df23bdeda7723eec3146f:21c584d38bd84b530ec7bf88b11657e9ce4eb9411746484818a2dedb8b3986cd) return 0 ;;
     5066_chat_webhook:b80ca96b77a6a2435c828c27e214366c57077fc7f6a0aed2c7f42ffcfbdfd9e4:a65f15de4bd2883a5d77feaced6d283ae5715ceb76e743962f3fb37a0d6a48a4) return 0 ;;
+    0901_email_in:bf12c8e2aeb4267573df08df51d08d50fd2c12e07260e7acd1ecef8a8a1900d6:b9425f32d5ea4e114a4ccb2250b9ee8d3af70918a5e121995a5dccbb47067ae0) return 0 ;;
+    1852_installer_unlock:422e799e17b674d46f86e73e94baf80e7c55d034980bde8390edd90154412f4d:2ade7cc3b3baa9f91fa58782c594c43dad872e3ee71a0d1cd8b2f7b50a1bcd7a) return 0 ;;
     *) return 1 ;;
   esac
 }

@@ -339,7 +339,7 @@ describe('hybrid mode list', () => {
       'GET /list-catalogues', 'POST /list-catalogues', 'GET /list-catalogues/:code', 'PATCH /list-catalogues/:code',
       'POST /list-catalogues/:code/values', 'PATCH /list-catalogues/:code/values/:valueId', 'DELETE /list-catalogues/:code/values/:valueId', 'GET /registers/:key/records/:id/legacy-conversion',
       'POST /registers/:key/records/:id/legacy-conversion', 'POST /me/email-change/verify', 'POST /me/email-change/resend', 'POST /me/phone-change',
-      'DELETE /me/phone-change', 'GET /me/attendance', 'GET /me/attendance/sites', 'POST /me/attendance/clock-in', 'POST /me/attendance/clock-out', 'GET /admin/attendance/config', 'PUT /admin/attendance/config', 'GET /admin/attendance/daily', 'GET /admin/attendance/holidays', 'GET /admin/attendance/exceptions', 'GET /admin/attendance/approvals', 'GET /admin/attendance/payroll', 'GET /admin/attendance/payroll.csv', 'POST /admin/attendance/entries/:id/decide', 'POST /admin/attendance/entries/:id/adjust', 'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide', 'POST /sites/:id/change-proposals',
+      'DELETE /me/phone-change', 'GET /me/attendance', 'GET /me/attendance/sites', 'POST /me/attendance/clock-in', 'POST /me/attendance/clock-out', 'GET /admin/attendance/config', 'PUT /admin/attendance/config', 'GET /admin/attendance/daily', 'GET /admin/attendance/holidays', 'GET /admin/attendance/exceptions', 'GET /admin/attendance/approvals', 'GET /admin/attendance/payroll', 'GET /admin/attendance/payroll.csv', 'POST /admin/attendance/entries/decide-many', 'POST /admin/attendance/entries/:id/decide', 'POST /admin/attendance/entries/:id/adjust', 'GET /phone-change-requests', 'POST /phone-change-requests/:id/decide', 'POST /sites/:id/change-proposals',
       'GET /saved-views', 'POST /saved-views', 'POST /saved-views/import', 'GET /saved-views/filter-fields',
       'GET /saved-views/filter-fields/:field/values', 'GET /projects', 'PUT /projects/default', 'GET /settings/multi-project', 'PUT /settings/multi-project', 'GET /portfolio/rollup', 'GET /settings/dashboard/portfolio', 'PUT /settings/dashboard/portfolio', 'GET /saved-views/:id', 'PATCH /saved-views/:id', 'POST /saved-views/:id/deactivate',
       'POST /saved-views/:id/restore', 'POST /saved-views/:id/transfer', 'GET /saved-views/:id/versions', 'POST /presence/editing',
@@ -375,6 +375,7 @@ describe('hybrid mode list', () => {
       'GET /settings/meeting-carry-over',
       'PUT /settings/meeting-carry-over', 'GET /settings/system-values/:group', 'PUT /settings/system-values/:group', 'GET /settings/schedules',
       'PUT /settings/schedules', 'POST /settings/schedules/run-now', 'GET /settings/training-mode', 'PUT /settings/training-mode',
+      'GET /settings/masked-fields', 'PUT /settings/masked-fields', 'GET /settings/bi-feed', 'PUT /settings/bi-feed', 'GET /bi/dictionary', 'GET /bi/datasets', 'GET /bi/datasets/:key', 'GET /bi/odata', 'GET /bi/odata/:set', 'GET /bi/odata/:set/$count', 'GET /settings/ai', 'PUT /settings/ai', 'PUT /settings/ai/key', 'GET /settings/ai/calls', 'POST /ai/draft-text', 'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading', 'POST /ai/summarize',
       'GET /settings/login-page/public', 'GET /settings/login-page/background/:slot', 'PUT /settings/login-page/background/:slot', 'PATCH /settings/login-page/background/:slot',
       'GET /settings/signin-block', 'PUT /settings/signin-block', 'GET /settings/signin-block/public', 'GET /settings/capacity-plan',
       'PUT /settings/capacity-plan', 'GET /capacity/plan', 'GET /photo-slots/daily-plan', 'POST /photo-slots/daily-plan/files',
@@ -464,8 +465,8 @@ describe('hybrid mode list', () => {
       'PUT /settings/company-document-types', 'GET /companies/compliance', 'GET /companies/:id/compliance', 'GET /companies/:id/contacts', 'POST /companies/:id/contacts',
       'PATCH /companies/:id/contacts/:contact_id', 'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file',
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
-      'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
-      'PUT /settings/bi-feed', 'GET /settings/due-date-escalation', 'PUT /settings/due-date-escalation',
+      'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets/:x', 'GET /bi/odata/:x', 'GET /bi/odata/:x/$count',
+      'GET /settings/due-date-escalation', 'PUT /settings/due-date-escalation',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
