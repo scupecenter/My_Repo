@@ -123,9 +123,7 @@ describe("pmo foundation (contract 0.15.9643)", () => {
     expect(rollupMember.status).toBe(200);
     expect(rollupMember.body.totals.projects).toBe(3);
 
-    // the shared metrics dictionary: thirty-eight definitions (11 foundation, 9 consumer/health
-    // and 6 health inputs from 9645, 12 telecom from 9647), the finance/allocation ones not
-    // recomputable yet
+    // the shared metrics dictionary: thirty-eight definitions on this union (foundation, telecom and merged carriers), some not recomputable yet
     const defs = await admin.api.call("get", "/pmo/metrics/definitions");
     expect(defs.status).toBe(200);
     expect((defs.body.definitions as { key: string }[]).map((d) => d.key)).toEqual(
