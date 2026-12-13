@@ -132,7 +132,7 @@ export class SalesReadinessService {
     await this.access.requireAdmin("admin.settings", "view");
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT coalesce(jsonb_agg(row_to_json(r) ORDER BY r.recorded_at DESC, r.id DESC), '[]'::jsonb) AS j
-        FROM (SELECT * FROM installation_runs ORDER BY recorded_at DESC, id DESC LIMIT 100) r`,
+        FROM (SELECT * FROM installer_runs ORDER BY recorded_at DESC, id DESC LIMIT 100) r`,
     );
     return parse(recordRunResponseSchema.array(), rows[0]?.j ?? []);
   }
@@ -303,7 +303,7 @@ export class SalesReadinessService {
     await this.access.requireAdmin("admin.settings", "view");
     const rows = await this.db.tx.$queryRaw<{ j: unknown }[]>(
       Prisma.sql`SELECT coalesce(jsonb_agg(row_to_json(r) ORDER BY r.opened_at DESC, r.id DESC), '[]'::jsonb) AS j
-        FROM (SELECT * FROM support_cases ORDER BY opened_at DESC, id DESC LIMIT 100) r`,
+        FROM (SELECT id, title, severity, status, description, response_due_at, resolution_due_at, opened_at, opened_by, resolved_at, breached FROM support_cases ORDER BY opened_at DESC, id DESC LIMIT 100) r`,
     );
     return parse(supportCaseSchema.array(), rows[0]?.j ?? []);
   }

@@ -14,6 +14,7 @@ export type SalesReadinessBackup = S["SalesReadinessBackup"];
 export type SalesReadinessRestore = S["SalesReadinessRestore"];
 export type SalesReadinessAuditExports = S["SalesReadinessAuditExports"];
 export type SalesReadinessAuditExport = S["SalesReadinessAuditExport"];
+export type SalesReadinessAuditExportResult = S["SalesReadinessAuditExportResult"];
 export type SalesReadinessSla = S["SalesReadinessSla"];
 export type SalesReadinessSlaPolicy = S["SalesReadinessSlaPolicy"];
 export type SalesReadinessCase = S["SalesReadinessCase"];
@@ -108,7 +109,7 @@ export function useRequestSalesBackupRestore(backupId: string) {
 }
 
 export function useExportSalesAudit() {
-  return useSalesMutation<SalesReadinessAuditExport, SalesReadinessAuditExportInput>((body) =>
+  return useSalesMutation<SalesReadinessAuditExportResult, SalesReadinessAuditExportInput>((body) =>
     api.post("/sales-readiness/audit/export", { body }),
   );
 }

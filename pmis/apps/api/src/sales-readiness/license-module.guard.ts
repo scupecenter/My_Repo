@@ -31,7 +31,7 @@ export class LicenseModuleGuard implements CanActivate {
     const rows = await this.db.tx.$queryRaw<{ j: { allowed?: boolean; reason?: string | null } }[]>(
       Prisma.sql`SELECT public.license_gate_check('module', ${module}::text) AS j`);
     if (rows[0]?.j?.allowed === false) {
-      throw new ProblemException(403, 'license_module_not_licensed', {
+      throw new ProblemException(403, 'module_forbidden', {
         detail: `The '${module}' module is not included in this installation's license.`,
         extra: { module, reason: rows[0]?.j?.reason ?? 'module_not_licensed' },
       });

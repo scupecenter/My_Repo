@@ -34,7 +34,7 @@ import {
   useSaveSalesUpdateTrustSettings,
   useSetSalesCaseStatus,
   useVerifySalesAuditExport,
-  type SalesReadinessAuditExport,
+  type SalesReadinessAuditExportResult,
 } from "@/api/salesReadiness";
 
 const TONE: Record<string, string> = {
@@ -79,7 +79,7 @@ function download(name: string, text: string, type: string) {
   URL.revokeObjectURL(url);
 }
 
-function toCsv(rows: SalesReadinessAuditExport["rows"]) {
+function toCsv(rows: SalesReadinessAuditExportResult["rows"]) {
   const head = ["id", "at", "actor_id", "action", "entity_type", "entity_id", "reason"];
   const cell = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
   return [head.join(","), ...rows.map((r) => [r.id, r.at, r.actor_id, r.action, r.entity_type, r.entity_id, r.reason].map(cell).join(","))].join("\r\n") + "\r\n";
@@ -494,7 +494,7 @@ export function SalesReadinessSettings() {
   const auditQ = useSalesAuditExports();
   const slaQ = useSalesSla();
   const casesQ = useSalesCases();
-  const [lastExport, setLastExport] = useState<SalesReadinessAuditExport | null>(null);
+  const [lastExport, setLastExport] = useState<SalesReadinessAuditExportResult | null>(null);
   const [drillBackupId, setDrillBackupId] = useState("");
   const [restoreBackupId, setRestoreBackupId] = useState("");
   const [verifyExportId, setVerifyExportId] = useState("");

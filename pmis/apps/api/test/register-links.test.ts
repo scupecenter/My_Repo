@@ -107,6 +107,28 @@ describe('register links (migration 0409)', () => {
   });
 });
 
+describe('auto-fill rules of the links (migration 8020)', () => {
+  it('saves a rule with a reason, refuses a bad one, and returns the values of the picked record', async () => {
+    await db.query('BEGIN');
+    await beginAs(db, adminId);
+    const from = (await db.query(`SELECT code FROM register_fields WHERE register_key = 'procurement' AND field_type = 'text' ORDER BY sort_order, code LIMIT 1`)).rows[0].code as string;
+    const to = (await db.query(`SELECT code FROM register_fields WHERE register_key = 'warehouse' AND field_type = 'text' AND code <> 'procurement_order_id' ORDER BY sort_order, code LIMIT 1`)).rows[0].code as string;
+    const rule = { register_key: 'warehouse', field: 'procurement_order_id', from_field: from, to_field: to, enabled: true };
+    await db.query('SAVEPOINT s');
+    let bad: unknown = null;
+    try { await db.query(`SELECT admin_save_link_derive($1::jsonb, 'x', NULL) AS j`, [JSON.stringify([{ ...rule, from_field: 'no_such_field' }])]); bad = 'ran'; } catch (e) { bad = (e as { message?: string }).message; }
+    await db.query('ROLLBACK TO SAVEPOINT s');
+    expect(bad).not.toBe('ran');
+    const saved = (await db.query(`SELECT admin_save_link_derive($1::jsonb, 'fill the field from the order', NULL) AS j`, [JSON.stringify([rule])])).rows[0].j as { rules: unknown[] };
+    expect(saved.rules).toHaveLength(1);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}D`.toUpperCase() });
+    const po = await insert('procurement', site.id, 'approved', { [from]: `${PREFIX}-DVAL`, order_status: 'Active' });
+    const f = (await db.query(`SELECT register_link_derive('warehouse', 'procurement_order_id', $1::uuid) AS j`, [po.rows[0].entity_id])).rows[0].j as { fills: { to_field: string; value: string }[] };
+    expect(f.fills).toEqual([{ to_field: to, value: `${PREFIX}-DVAL` }]);
+    await db.query('ROLLBACK');
+  });
+});
+
 describe('link suggestions (migration 1625)', () => {
   it('ranks the exact number first, then the same site, and returns at most three', async () => {
     await db.query('BEGIN');
@@ -124,6 +146,32 @@ describe('link suggestions (migration 1625)', () => {
     await db.query('ROLLBACK');
   });
 });
+
+describe('link health (migration 8019)', () => {
+  it('counts broken and empty links per declared link with example records, for a System Admin only', async () => {
+    await db.query('BEGIN');
+    let none: unknown = null;
+    await db.query('SAVEPOINT s');
+    try { await db.query(`SELECT register_link_health(5) AS j`); none = 'ran'; } catch (e) { none = (e as { code?: string }).code; }
+    await db.query('ROLLBACK TO SAVEPOINT s');
+    expect(none).toBe('42501');
+    await beginAs(db, adminId);
+    const site = await makeSite(db, REGION, { prefix: `${PREFIX}H`.toUpperCase() });
+    const po = await insert('procurement', site.id, 'approved', { po_wo_no: `${PREFIX}-HPO1`, order_status: 'Active' });
+    await insert('issues', site.id, 'approved', { procurement_order_id: po.rows[0].entity_id });
+    const bad = await insert('issues', site.id, 'approved', { procurement_order_id: '00000000-0000-4000-8000-000000000002' });
+    await insert('issues', site.id, 'approved', {});
+    const j = (await db.query(`SELECT register_link_health(5) AS j`)).rows[0].j as { items: { register_key: string; field_code: string; orphan_rows: number; empty_rows: number; orphans: { record_id: string }[] }[] };
+    const it = j.items.find((x) => x.register_key === 'issues' && x.field_code === 'procurement_order_id')!;
+    expect(it.orphan_rows).toBeGreaterThanOrEqual(1);
+    expect(it.empty_rows).toBeGreaterThanOrEqual(1);
+    expect(it.orphans.length).toBeLessThanOrEqual(5);
+    expect(j.items.every((x) => x.orphans.length <= 5)).toBe(true);
+    expect(bad.rows[0].id).toBeTruthy();
+    await db.query('ROLLBACK');
+  });
+});
+
 
 describe('relations map of a site (migration 0859)', () => {
   it('counts the rows that hold a link and the ones that are broken, per declared link, for one site', async () => {

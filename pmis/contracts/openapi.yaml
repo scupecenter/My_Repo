@@ -1,12 +1,13 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.9433
+  version: 0.15.4731
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
     - 0.15.9937 (2026-12-12): Signed-license protection and protection screen (migration 9937, mirror `db/sql/9937_signed_license_protection.sql`): vendor-signed license documents (Ed25519 over canonical payload JSON, verified offline against the signed-update vendor public key) imported through `POST /sales-readiness/license/import-signed` (`license_import_signed`; forged or unsigned documents refused, recorded in `protection_events`, audited and notified centrally), actual seat/module/expiry-plus-grace gates that refuse only new use (seat trigger on user insert, `license_module_gate`, `license_module_allowed` on the signed state; no kill-key), unsigned entitlement edits refused in the database, settings `sales.protection` behind `GET`/`PUT /sales-readiness/protection/settings`, and the protection screen state behind `GET /sales-readiness/protection` (installed version, vendor/update key fingerprint, license status and warnings, integrity status from the manifest file when present else the settings field, rejection/tamper log). Additive.
     - 0.15.9936 (2026-12-12): Signed-update trust (migration 9936, mirror `db/sql/9936_signed_update_trust.sql`): settings `sales.update_trust` (require_signed_updates on, allow_downgrade off, notify_on_reject on by default; trusted key fingerprint and key rotation note) behind `GET`/`PUT /sales-readiness/update-trust/settings` (`sales_update_trust_settings_state`, `admin_set_sales_update_trust_settings`; admin.settings, reason, etag, audited). A database guard refuses verified/applied offline packages without signature and signing-key fingerprints or signed by an untrusted key, and refuses package and installer-upgrade versions at or below the installed version unless downgrades are allowed; rejections notify admins through the central notifications unit (`sales_update_rejected`). Additive.
     - 0.15.9935 (2026-12-12): License entitlements and vendor support (migration 9935, mirror `db/sql/9935_license_entitlements_support.sql`): seat/module/expiry/offline-activation licensing with opt-in enforcement, vendor support contracts, diagnostics packages and signed offline install/upgrade packages with compatibility, behind the `sales.entitlements` settings (off by default). Additive.
+    - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10260 (2026-12-12, migration 10260, mirror `db/sql/10260_report_folders_tags.sql`): report library organisation (C1-1) — hierarchical folders and a unified tag registry over the reports the caller may read (`GET /reports/library`, `GET /reports/library/suggest`); folder and tag create/rename, tag merge, folder/tag delete and report assignment (`POST /reports/library/folders`, `/folders/{id}/delete`, `/tags`, `/tags/merge`, `/tags/{id}/delete`, `/assign-folder`, `/assign-tags`) are audited, need a reason and their own right, and write only through the report_* definer doors (dual-role revoke in `app_grants.sql`); Settings > Data > Report library carries the complete bilingual settings screen. Additive; no existing report path, grant or visibility rule changes.
     - 0.15.9417 (2026-12-02): M8 Attendance shifts and the holiday calendar (migration 9417, mirror `db/sql/9417_attendance_shifts_holidays.sql`; spec `docs/plans/specs/m8-attendance-shifts-holidays.md`). Additive, no new table, no new permission key. `AttendanceShift` gains `name_en` and `name_ar`; the attendance setting gains `shift_assign` (person to shift code) and `holiday_clock_in` (allow or flag, default allow). A punch takes the assigned shift of the person, else the shift whose start is nearest. `GET /admin/attendance/daily` gains `holiday_ar`, `holiday_kind`, `weekend` and `not_punched` (people with an assigned shift and no punch on a working day); the exceptions queue gains the reason `on_holiday` when `holiday_clock_in` is flag. New `GET /admin/attendance/holidays?year=` (admin.settings or attendance.read): the holidays of the default work calendar, EN and AR.
@@ -116,6 +117,10 @@ info:
     - **Audit**: every state change and every file download or export writes an audit row (ADR 0006). This is not repeated per operation.
 
     ## Versions
+    - 0.15.8022 (2026-11-30): the rest of the default auto-fill rules (FINAL-S2; migration 8022, mirror `db/sql/8022_autofill_rule_seeds.sql`). Additive. The setting `registers.link_derive` (0.15.8020, first defaults in 0.15.8021) gains the remaining agreed rules, ON and editable in Settings: an extension booking starts with the engineer, the driver and the guard of the booking it continues (`car_dispatcher.parent_booking_id` -> `engineer_user_id`, `driver_user_id`, `guard_user_id`), a top-up advance starts with the custodian and the engineer of the advance it continues (`financial_advances.parent_advance_id` -> `custodian_user_id`, `engineer_user_id`), and an HLC record starts with the team of its order (`hlc.procurement_record_id` -> procurement `team_id` -> `team_id`). Three optional fields are added (`car_dispatcher.guard_user_id`, `financial_advances.engineer_user_id`, `hlc.team_id`); templates pick them up. Idempotent append: rules a site wrote or edited are kept. No route, table, grant, role or permission change.
+    - 0.15.8021 (2026-11-30): the default auto-read rules (FINAL-R2; migration 8021, mirror `db/sql/8021_auto_read_rule_seeds.sql`). Additive. The setting `registers.link_derive` (0.15.8020) ships empty and now gets its default set: an invoice reads PO/WO No. and PR No. of its order (`order_po_wo_no`, `order_pr_no`), a warehouse document reads PO/WO No. and PR No. of its order, a quality point reads the Team of its order, and a dismantle reads the RN number of its closing return note (`closing_rn_ref` from the warehouse `doc_no`). gecol, hlc, car_dispatcher and financial_advances keep the SHOW derive rules (0.15.363, 0.15.1090) instead, so nothing is typed twice. `ON CONFLICT DO NOTHING`: a site that already wrote rules keeps them. No route, table, grant, role or permission change.
+    - 0.15.8019 (2026-11-28): the link health panel (L3; migration 8019, mirror `db/sql/8019_link_health.sql`). Additive, read only. New `GET /registers/links/health` (`getRegisterLinkHealth`, System Admin, the database refuses anyone else with 403): per active declared link the records (`rows`), those with a value (`with_value`), the dangling ids (`orphan_rows`, same rule as 0.15.512), the records with no value (`empty_rows`) and up to 20 example records of each kind (`orphans`, `empties`). Nothing is changed by the call; a record is fixed through its own form. No table, grant, role or permission change.
+    - 0.15.8020 (2026-11-28): auto-fill of derived fields from a linked record (L1, the reverse direction of automation 9; migration 8020, mirror `db/sql/8020_link_derive.sql`). Additive. (1) `GET /settings/register-link-derive` (`getLinkDerive`, any signed-in user) and `PUT /settings/register-link-derive` (`setLinkDerive`, `admin.settings` edit for all regions, reason, If-Match, audited as `link_derive_update` with before and after): the new setting `registers.link_derive`, rules `{register_key, field, from_field, to_field, enabled}`; each rule names an active declared link, a field of the linked register and a field of this register of the same type that is not the link (422 `invalid_link`, `invalid`, `type_mismatch`), at most 100; a rule is switched off, never removed. (2) `GET /registers/{key}/link-derive/{field}?entity_id=` (`getRegisterLinkDerive`): the values (`fills`) of the picked record for the enabled rules of the link, under the caller's own register rights. Nothing is saved by the call; the web form fills only fields that are still empty. No new table, grant, role or permission change.
     - 0.15.4933 (2026-11-28): a draft purchase request from a low-stock item (automation item 3; web only, no migration, no new path). The Warehouse Reorder tab offers a Draft purchase request link on every item at or under its level; it opens the new Procurement form with the item, the available stock, the level and the reorder quantity in the remark. Nothing is saved until the person submits.
     - 0.15.2200 (2026-12-02): M5, the Mail section (migration 2200, mirror `db/sql/2200_mail_section.sql`). Additive. New paths: `GET`/`PUT /mailbox/module` (System Admin switch, off by default, reason + step-up + If-Match), `GET`/`PUT`/`DELETE /mailbox/account` (the caller's own mailbox; the secret is write-only and lands in the definer-only store), `POST /mailbox/sync`, `GET /mailbox/messages`, `GET /mailbox/messages/{id}`, `POST /mailbox/messages/{id}/read`, `POST /mailbox/send` (refused by `mail_send_guard` before the provider when the mail policy of 0364 blocks the address; audited as `mail_send`), `GET /mailbox/sync-log`, `GET`/`PUT /mailbox/shared` and the shared-inbox items (`claim`, `done`). New schemas MailModule, MailModuleInput, MailAccount, MailConnectInput, MailMessageRow, MailMessage, MailAttachmentRef, MailSendInput, MailSyncResult, MailSyncLogRow, MailSharedInbox, MailSharedInboxInput, MailSharedItem, MailSharedPostInput. Every door needs the `mail.module` setting on and the `mail.self` key; a mailbox section that is off answers 409 `mail_off`. New `ErrorCode` value `mail_off`. No grant is seeded; the admin assigns `mail.self` per role in Settings.
     - 0.15.962 (2026-12-07): the dashboard widget library gains the `list` kind (R2-5; migration 0962, mirror `db/sql/962_widget_list_kind.sql`). Additive. `CustomWidget.chart` (input and output) accepts `list`; a list widget's result gains `rows` (at most 10, the latest matching records, newest update first: `entity_id`, `site_code`, `state`, `updated_at`), read with the same filter, region scope and latest version as the number. `admin_save_custom_widgets` is changed in place; no table, no route, no permission change.
@@ -5673,6 +5678,29 @@ paths:
         '403': { $ref: '#/components/responses/Forbidden' }
         '404': { $ref: '#/components/responses/NotFound' }
         '409': { $ref: '#/components/responses/Conflict' }
+    patch:
+      tags: [groups]
+      operationId: setGroupMemberEnd
+      summary: Set or clear the end date of a membership
+      description: The date only drives an in-app reminder before the end (setting `expiry.radar`, key `delegation_ends`); the member stays until removed. Same rights and System Admin rules as removing a member. `ends_on` null clears it; a date in the past is 422.
+      x-step-up: true
+      x-db-path: idm_group_set_member_end
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [ends_on, reason]
+              properties:
+                ends_on: { type: [string, 'null'], format: date }
+                reason: { $ref: '#/components/schemas/Reason' }
+      responses:
+        '204': { description: 'Saved.' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { $ref: '#/components/responses/Forbidden' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/Unprocessable' }
 
   # ------------------------------------------------------------------ delegations
   /delegations:
@@ -10244,6 +10272,48 @@ paths:
               schema: {$ref: '#/components/schemas/SiteMergeResult'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/register-link-derive:
+    get:
+      tags: [settings]
+      operationId: getLinkDerive
+      summary: The auto-fill rules of the register links (0.15.8020)
+      description: 0.15.8020 (L1, migration 8020). Any signed-in user reads the rules; the record form needs them.
+      responses:
+        '200':
+          description: The rules and the version (ETag).
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkDerive'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+    put:
+      tags: [settings]
+      operationId: setLinkDerive
+      summary: Save the auto-fill rules of the register links (0.15.8020)
+      description: |
+        0.15.8020 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+      parameters:
+      - {name: If-Match, in: header, required: true, schema: {type: string}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [rules, reason]
+              properties:
+                reason: {type: string, minLength: 3, maxLength: 1000}
+                rules: {type: array, maxItems: 100, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
+      responses:
+        '200':
+          description: The saved rules.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/LinkDerive'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
   /settings/register-links/check:
     get:
       tags: [settings]
@@ -11943,7 +12013,7 @@ paths:
       tags: [settings]
       operationId: getExpiryRadarSetting
       summary: Expiry radar setting (0.15.640)
-      description: System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+      description: System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`), and the contract-payment (`contract_payments`) and delegation/role/group end (`delegation_ends`) reminder sources of migration 4731, off by default.
       responses:
         '200':
           description: Setting.
@@ -11959,7 +12029,7 @@ paths:
       operationId: setExpiryRadarSetting
       summary: Save the expiry radar (0.15.640)
       description: |
-        0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+        0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after). 0.15.4731: `contract_payments` and `delegation_ends` edit the two reminder sources of the same setting (switch, 1 to 6 lead times; the end reminders also choose roles, delegations and group memberships). Absent, they keep their stored values; a save never drops them. Audited (`expiry_radar_reminders_update`) when they change.
       x-db-path: admin_set_expiry_radar
       parameters:
       - {$ref: '#/components/parameters/IfMatch'}
@@ -11988,6 +12058,17 @@ paths:
                         recipients: {type: string, enum: [matrix, responsible, both], description: 'Who is noticed (1450). Absent keeps matrix.'}
                         repeat_days: {type: integer, minimum: 0, maximum: 365, description: 'Repeat the notice every N days inside the smallest lead; 0 = off (1450).'}
                         overdue_days: {type: integer, minimum: 0, maximum: 365, description: 'One notice per record and date up to N days after the date; 0 = off (1450).'}
+                  contract_payments: {$ref: '#/components/schemas/ExpiryRadarContractPayments'}
+                  delegation_ends:
+                    type: object
+                    required: [enabled, lead_days]
+                    description: 'End reminders (4731). The three toggles may be absent and keep their stored values.'
+                    properties:
+                      enabled: {type: boolean}
+                      lead_days: {type: array, minItems: 1, maxItems: 6, items: {type: integer, minimum: 1, maximum: 365}}
+                      roles: {type: boolean, description: 'Watch role assignment end dates.'}
+                      delegations: {type: boolean, description: 'Watch delegation end dates.'}
+                      groups: {type: boolean, description: 'Watch group membership end dates.'}
       responses:
         '200':
           description: Saved.
@@ -18807,6 +18888,39 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/links/health:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkHealth
+      summary: Health of the declared links, with example records to fix (0.15.8019)
+      description: |
+        0.15.8019 (L3, migration 8019). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+      responses:
+        '200':
+          description: One item per active link.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      required: [register_key, field_code, target_register, rows, with_value, orphan_rows, empty_rows, orphans, empties]
+                      properties:
+                        register_key: {type: string}
+                        field_code: {type: string}
+                        target_register: {type: string}
+                        rows: {type: integer}
+                        with_value: {type: integer}
+                        orphan_rows: {type: integer}
+                        empty_rows: {type: integer}
+                        orphans: {type: array, items: {type: object, additionalProperties: true}}
+                        empties: {type: array, items: {type: object, additionalProperties: true}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
   /registers/links/orphans:
     get:
       tags: [registers]
@@ -18868,6 +18982,38 @@ paths:
                         enforce: {type: boolean}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /registers/{key}/link-derive/{field}:
+    get:
+      tags: [registers]
+      operationId: getRegisterLinkDerive
+      summary: The values to copy from the picked record into empty fields (0.15.8020)
+      description: |
+        0.15.8020 (L1, migration 8020). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string}}
+      - {name: field, in: path, required: true, schema: {type: string}}
+      - {name: entity_id, in: query, required: true, schema: {type: string, format: uuid}}
+      responses:
+        '200':
+          description: The values to copy.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [fills]
+                properties:
+                  fills:
+                    type: array
+                    items:
+                      type: object
+                      required: [to_field, value]
+                      properties:
+                        to_field: {type: string}
+                        value: {type: string}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
         '422': {$ref: '#/components/responses/Unprocessable'}
   /registers/{key}/link-suggest/{field}:
     get:
@@ -32748,6 +32894,25 @@ components:
         revoke_reason: { type: [string, 'null'] }
         owner: { oneOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
         state: { type: string, enum: [active, expired, revoked] }
+    LinkDeriveRule:
+      type: object
+      required: [register_key, field, from_field, to_field]
+      additionalProperties: false
+      properties:
+        register_key: {type: string, description: 'The register that holds the link.'}
+        field: {type: string, description: 'The link field of that register.'}
+        from_field: {type: string, description: 'The field of the linked record that is copied.'}
+        to_field: {type: string, description: 'The field of the record that holds the link, filled when empty.'}
+        enabled: {type: boolean, description: 'Default true. A rule is switched off, never removed.'}
+    LinkDerive:
+      description: '0.15.8020. The setting registers.link_derive (default no rule).'
+      type: object
+      required: [version, rules]
+      properties:
+        version: {type: integer, minimum: 0}
+        rules: {type: array, items: {$ref: '#/components/schemas/LinkDeriveRule'}}
+        updated_at: {type: [string, 'null'], format: date-time}
+        updated_by: { anyOf: [{ $ref: '#/components/schemas/UserRef' }, { type: 'null' }] }
     LinkFillField:
       type: object
       required: [code, label_en, field_type]
@@ -35718,6 +35883,7 @@ components:
                   user: { $ref: '#/components/schemas/UserRef' }
                   status: { $ref: '#/components/schemas/UserStatus' }
                   added_at: { type: string, format: date-time }
+                  ends_on: { type: [string, 'null'], format: date, description: 'Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.' }
     Delegation:
       type: object
       required: [id, from_user, target_kind, scope, valid_from, state]
@@ -40252,13 +40418,32 @@ components:
               code: { type: string }
               label_en: { type: string }
               label_ar: { type: [string, 'null'] }
+    ExpiryRadarContractPayments:
+      type: object
+      required: [enabled, lead_days]
+      description: 'Contract payment reminders (4731): notice before a contract payment falls due. Off by default; reminder only, no invoice is created.'
+      properties:
+        enabled: { type: boolean }
+        lead_days: { type: array, minItems: 1, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 }, description: 'Ascending.' }
+    ExpiryRadarDelegationEnds:
+      type: object
+      required: [enabled, lead_days, roles, delegations, groups]
+      description: 'End reminders (4731): notice before a delegation, a role assignment or a group membership ends. Off by default; reminder only, nothing is extended or removed. On save the three toggles may be absent and keep their stored values.'
+      properties:
+        enabled: { type: boolean }
+        lead_days: { type: array, minItems: 1, maxItems: 6, items: { type: integer, minimum: 1, maximum: 365 }, description: 'Ascending.' }
+        roles: { type: boolean, description: 'Watch role assignment end dates.' }
+        delegations: { type: boolean, description: 'Watch delegation end dates.' }
+        groups: { type: boolean, description: 'Watch group membership end dates.' }
     ExpiryRadarSetting:
       type: object
-      required: [enabled, version, registers, candidates]
+      required: [enabled, version, registers, candidates, contract_payments, delegation_ends]
       properties:
         enabled: { type: boolean }
         version: { type: integer }
         registers: { type: array, items: { $ref: '#/components/schemas/ExpiryRadarRegister' } }
+        contract_payments: { $ref: '#/components/schemas/ExpiryRadarContractPayments' }
+        delegation_ends: { $ref: '#/components/schemas/ExpiryRadarDelegationEnds' }
         candidates: { type: array, items: { $ref: '#/components/schemas/ExpiryRadarCandidate' }, description: 'Active, enabled registers with at least one active date field.' }
         updated_at: { type: string, format: date-time }
         updated_by: { $ref: '#/components/schemas/UserRef' }
@@ -45085,151 +45270,247 @@ components:
           default_green: { type: number, description: 'The suggested green (not stored).' }
           default_amber: { type: number, description: 'The suggested amber (not stored).' }
     SalesReadinessStatus:
-      description: '0.15.9661. The sales-readiness status of one on-prem installation.'
       type: object
-      required: [installed_version, license, setup, last_successful_backup, audit_exports, audit_seals, default_sla_plan, settings]
+      additionalProperties: false
+      required: [installation, license, setup, backups, audit, support, sales_settings]
       properties:
-        installed_version: {type: string}
-        license: {$ref: '#/components/schemas/SalesReadinessLicense'}
-        setup: {$ref: '#/components/schemas/SalesReadinessSetup'}
-        last_successful_backup: {type: [string, 'null'], format: date-time}
-        audit_exports: {type: integer, minimum: 0}
-        audit_seals: {type: integer, minimum: 0}
-        default_sla_plan: {type: string, enum: [standard, premium]}
-        settings:
+        installation:
           type: object
-          required: [license_expiry_reminder_days, show_wizard, backup_retention_days, require_before_restore, audit_export_retention_days, seal_interval_hours]
+          additionalProperties: false
+          required: [installed_version, installed_at, runs, last_run, upgrade_script, rollback_script, pre_update_backup_script]
           properties:
-            license_expiry_reminder_days: {type: integer}
-            show_wizard: {type: boolean}
-            backup_retention_days: {type: integer}
-            require_before_restore: {type: boolean}
-            audit_export_retention_days: {type: integer}
-            seal_interval_hours: {type: integer}
+            installed_version: { type: string }
+            installed_at: { type: string }
+            runs: { type: integer }
+            last_run:
+              type: [object, 'null']
+              additionalProperties: false
+              required: [kind, from_version, to_version, status, backup_ref, recorded_at]
+              properties:
+                kind: { type: string }
+                from_version: { type: string }
+                to_version: { type: string }
+                status: { type: string }
+                backup_ref: { type: [string, 'null'] }
+                recorded_at: { type: string }
+            upgrade_script: { type: string }
+            rollback_script: { type: string }
+            pre_update_backup_script: { type: string }
+        license: { $ref: '#/components/schemas/SalesReadinessLicense' }
+        setup: { $ref: '#/components/schemas/SalesReadinessSetup' }
+        backups:
+          type: object
+          additionalProperties: false
+          required: [last_success, runs, restores, drills, retention_days, require_before_restore]
+          properties:
+            last_success:
+              type: [object, 'null']
+              additionalProperties: false
+              required: [at, mode, type]
+              properties:
+                at: { type: string }
+                mode: { type: string }
+                type: { type: string }
+            runs: { type: integer }
+            restores: { type: integer }
+            drills: { type: integer }
+            retention_days: { type: integer }
+            require_before_restore: { type: boolean }
+        audit:
+          type: object
+          additionalProperties: false
+          required: [exports, seals, last_seal_at]
+          properties:
+            exports: { type: integer }
+            seals: { type: integer }
+            last_seal_at: { type: [string, 'null'] }
+        support:
+          type: object
+          additionalProperties: false
+          required: [default_plan, open_cases, breached_cases]
+          properties:
+            default_plan: { type: string, enum: [standard, premium] }
+            open_cases: { type: integer }
+            breached_cases: { type: integer }
+        sales_settings:
+          type: object
+          additionalProperties: false
+          required: [version, items]
+          properties:
+            version: { type: integer }
+            items:
+              type: array
+              items:
+                type: object
+                required: [key, value]
+                properties:
+                  key: { type: string }
+                  value: {}
     SalesReadinessInstallerRun:
-      description: '0.15.9661. One recorded upgrade or rollback of this installation.'
       type: object
-      required: [id, kind, from_version, to_version, status, reason, recorded_at]
+      additionalProperties: false
+      required: [id, kind, from_version, to_version, status, backup_ref, reason, recorded_at, recorded_by]
       properties:
-        id: {type: string, format: uuid}
-        kind: {type: string, enum: [upgrade, rollback]}
-        from_version: {type: string}
-        to_version: {type: string}
-        status: {type: string, enum: [ok, failed, rolled_back, running]}
-        backup_ref: {type: [string, 'null']}
-        reason: {type: string}
-        recorded_at: {type: string, format: date-time}
+        id: { type: string }
+        kind: { type: string, enum: [upgrade, rollback] }
+        from_version: { type: string }
+        to_version: { type: string }
+        status: { type: string, enum: [ok, failed, rolled_back] }
+        backup_ref: { type: [string, 'null'] }
+        reason: { type: string }
+        recorded_at: { type: string }
+        recorded_by: { type: [string, 'null'] }
     SalesReadinessRecordRunInput:
       type: object
       additionalProperties: false
-      required: [kind, from_version, to_version, status]
+      required: [kind, from_version, to_version, status, reason]
       properties:
-        kind: {type: string, enum: [upgrade, rollback]}
-        from_version: {type: string, minLength: 1, maxLength: 50}
-        to_version: {type: string, minLength: 1, maxLength: 50}
-        status: {type: string, enum: [ok, failed, rolled_back, running]}
-        backup_ref: {type: [string, 'null'], maxLength: 500}
+        kind: { type: string, enum: [upgrade, rollback] }
+        from_version: { type: string, minLength: 1, maxLength: 50 }
+        to_version: { type: string, minLength: 1, maxLength: 50 }
+        status: { type: string, enum: [ok, failed, rolled_back] }
+        backup_ref: { type: string, maxLength: 500 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessReasonInput:
       description: '0.15.9661. A reason only (3 to 500 characters).'
       allOf:
       - $ref: '#/components/schemas/WithReason'
     SalesReadinessLicense:
-      description: '0.15.9662. The license of one installation. Only the fingerprint is stored.'
       type: object
-      required: [status]
+      additionalProperties: false
+      required: [activated, status, issued_to, expires_at, activated_at, fingerprint_prefix, expiry_reminder_days]
       properties:
-        status: {type: string, enum: [not_activated, active, expired, revoked, superseded]}
-        key_fingerprint: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
-        issued_to: {type: [string, 'null']}
-        expires_at: {type: [string, 'null'], format: date-time}
-        activated_at: {type: [string, 'null'], format: date-time}
+        activated: { type: boolean }
+        status: { type: string, enum: [not_activated, active, expired, revoked, superseded] }
+        issued_to: { type: [string, 'null'] }
+        expires_at: { type: [string, 'null'] }
+        activated_at: { type: [string, 'null'] }
+        fingerprint_prefix: { type: [string, 'null'] }
+        expiry_reminder_days: { type: integer }
     SalesReadinessActivateLicenseInput:
       type: object
       additionalProperties: false
-      required: [key, issued_to]
+      required: [key, issued_to, reason]
       properties:
-        key: {type: string, pattern: '^SHAM-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}-[A-Z0-9]{4}$'}
-        issued_to: {type: string, minLength: 3, maxLength: 200}
-        expires_at: {type: [string, 'null'], format: date-time}
+        key: { type: string }
+        issued_to: { type: string, minLength: 1, maxLength: 200 }
+        expires_at: { type: [string, 'null'] }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessSetup:
-      description: '0.15.9663. The setup wizard of one installation.'
       type: object
-      required: [completed, required_missing, steps]
+      additionalProperties: false
+      required: [steps, completed_at, required_done, required_steps, project_limit]
       properties:
-        completed: {type: boolean}
-        completed_at: {type: [string, 'null'], format: date-time}
-        required_missing: {type: array, items: {type: string, enum: [domain, branding, identity, mfa]}}
-        steps: {type: array, items: {$ref: '#/components/schemas/SalesReadinessSetupStep'}}
+        steps:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [step, status, choice, detail, updated_at]
+            properties:
+              step: { type: string }
+              status: { type: string, enum: [pending, done, skipped] }
+              choice: { type: [string, 'null'] }
+              detail: { type: [string, 'null'] }
+              updated_at: { type: string }
+        completed_at: { type: [string, 'null'] }
+        required_done: { type: boolean }
+        required_steps: { type: array, items: { type: string } }
+        consumed_settings: { type: object, additionalProperties: true }
+        project_limit: { type: 'null' }
     SalesReadinessSetupStep:
       type: object
-      required: [step, status]
+      additionalProperties: false
+      required: [step, status, choice, detail, updated_at, updated_by]
       properties:
-        step: {type: string, enum: [domain, branding, identity, mfa, license, backup]}
-        status: {type: string, enum: [pending, done, skipped]}
-        choice: {type: [string, 'null']}
-        detail: {type: [string, 'null']}
-        updated_at: {type: string, format: date-time}
+        step: { type: string }
+        status: { type: string, enum: [pending, done, skipped] }
+        choice: { type: [string, 'null'] }
+        detail: { type: [string, 'null'] }
+        updated_at: { type: string }
+        updated_by: { type: [string, 'null'] }
     SalesReadinessSetupStepInput:
       type: object
       additionalProperties: false
-      required: [step, status]
+      required: [step, status, reason]
       properties:
-        step: {type: string, enum: [domain, branding, identity, mfa, license, backup]}
-        status: {type: string, enum: [pending, done, skipped]}
-        choice: {type: [string, 'null'], maxLength: 200}
-        detail: {type: [string, 'null'], maxLength: 1000}
+        step: { type: string, enum: [domain, branding, identity, mfa, license, backup] }
+        status: { type: string, enum: [pending, done, skipped] }
+        choice: { type: string, maxLength: 200 }
+        detail: { type: string, maxLength: 1000 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessBackups:
-      description: '0.15.9664. The backup and restore journal of one installation.'
       type: object
-      required: [last_successful_backup, runs, drills, restores]
+      additionalProperties: false
+      required: [status, runs, restores]
       properties:
-        last_successful_backup: {type: [string, 'null'], format: date-time}
-        runs: {type: array, items: {$ref: '#/components/schemas/SalesReadinessBackup'}}
-        drills: {type: array, items: {$ref: '#/components/schemas/SalesReadinessRestore'}}
-        restores: {type: array, items: {$ref: '#/components/schemas/SalesReadinessRestore'}}
+        status:
+          type: object
+          additionalProperties: false
+          required: [last_success, runs, restores, drills, retention_days, require_before_restore]
+          properties:
+            last_success:
+              type: [object, 'null']
+              additionalProperties: false
+              required: [at, mode, type]
+              properties:
+                at: { type: string }
+                mode: { type: string }
+                type: { type: string }
+            runs: { type: integer }
+            restores: { type: integer }
+            drills: { type: integer }
+            retention_days: { type: integer }
+            require_before_restore: { type: boolean }
+        runs: { type: array, items: { $ref: '#/components/schemas/SalesReadinessBackup' } }
+        restores: { type: array, items: { $ref: '#/components/schemas/SalesReadinessRestore' } }
     SalesReadinessBackup:
       type: object
-      required: [id, kind, location, status, started_at, recorded_at]
+      additionalProperties: false
+      required: [id, kind, location, size_bytes, checksum, status, started_at, finished_at, recorded_at, recorded_by]
       properties:
-        id: {type: string, format: uuid}
-        kind: {type: string, enum: [full, incremental]}
-        location: {type: string}
-        size_bytes: {type: [integer, 'null'], minimum: 0}
-        checksum: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
-        status: {type: string, enum: [ok, failed]}
-        started_at: {type: string, format: date-time}
-        finished_at: {type: [string, 'null'], format: date-time}
-        recorded_at: {type: string, format: date-time}
+        id: { type: string }
+        kind: { type: string, enum: [full, incremental] }
+        location: { type: string }
+        size_bytes: { type: [integer, 'null'] }
+        checksum: { type: [string, 'null'] }
+        status: { type: string, enum: [ok, failed, running] }
+        started_at: { type: string }
+        finished_at: { type: [string, 'null'] }
+        recorded_at: { type: string }
+        recorded_by: { type: [string, 'null'] }
     SalesReadinessRecordBackupInput:
       type: object
       additionalProperties: false
-      required: [kind, location, status]
+      required: [kind, location, status, reason]
       properties:
-        kind: {type: string, enum: [full, incremental]}
-        location: {type: string, minLength: 1, maxLength: 500}
-        size_bytes: {type: [integer, 'null'], minimum: 0}
-        checksum: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
-        status: {type: string, enum: [ok, failed]}
-        started_at: {type: [string, 'null'], format: date-time}
-        finished_at: {type: [string, 'null'], format: date-time}
+        kind: { type: string, enum: [full, incremental] }
+        location: { type: string, minLength: 1, maxLength: 500 }
+        size_bytes: { type: [integer, 'null'], minimum: 0 }
+        checksum: { type: [string, 'null'] }
+        status: { type: string, enum: [ok, failed, running] }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessRestore:
       type: object
-      required: [id, backup_id, kind, status, requested_at]
+      additionalProperties: false
+      required: [id, backup_id, kind, status, requested_at, finished_at, note, requested_by]
       properties:
-        id: {type: string, format: uuid}
-        backup_id: {type: string, format: uuid}
-        kind: {type: string, enum: [drill, restore]}
-        status: {type: string, enum: [requested, ok, failed]}
-        requested_at: {type: string, format: date-time}
-        finished_at: {type: [string, 'null'], format: date-time}
-        note: {type: [string, 'null']}
+        id: { type: string }
+        backup_id: { type: string }
+        kind: { type: string, enum: [drill, restore] }
+        status: { type: string, enum: [requested, ok, failed] }
+        requested_at: { type: string }
+        finished_at: { type: [string, 'null'] }
+        note: { type: [string, 'null'] }
+        requested_by: { type: [string, 'null'] }
     SalesReadinessRecordDrillInput:
       type: object
       additionalProperties: false
-      required: [result]
+      required: [result, reason]
       properties:
-        result: {type: string, enum: [ok, failed]}
-        note: {type: [string, 'null'], maxLength: 1000}
+        result: { type: string, enum: [ok, failed] }
+        note: { type: string, maxLength: 1000 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessAuditExports:
       description: '0.15.9665. The sealed audit exports and seals of one installation.'
       type: object
@@ -45239,60 +45520,85 @@ components:
         seals: {type: array, items: {$ref: '#/components/schemas/SalesReadinessAuditSeal'}}
     SalesReadinessAuditExport:
       type: object
-      required: [id, since, until, format, first_id, last_id, row_count, sha256, exported_at]
+      additionalProperties: false
+      required: [id, since, until, format, first_id, last_id, row_count, sha256, exported_at, exported_by]
       properties:
-        id: {type: string, format: uuid}
-        since: {type: string, format: date-time}
-        until: {type: string, format: date-time}
-        format: {type: string, enum: [json, csv]}
-        first_id: {type: integer, minimum: 0}
-        last_id: {type: integer, minimum: 0}
-        row_count: {type: integer, minimum: 0}
-        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
-        exported_at: {type: string, format: date-time}
+        id: { type: string }
+        since: { type: string }
+        until: { type: string }
+        format: { type: string, enum: [json, csv] }
+        first_id: { type: integer }
+        last_id: { type: integer }
+        row_count: { type: integer }
+        sha256: { type: string, minLength: 64, maxLength: 64 }
+        exported_at: { type: string }
+        exported_by: { type: [string, 'null'] }
     SalesReadinessAuditExportResult:
-      description: '0.15.9665. A sealed audit export with its rows.'
-      allOf:
-      - $ref: '#/components/schemas/SalesReadinessAuditExport'
-      - type: object
-        required: [rows]
-        properties:
-          rows: {type: array, items: {type: object}}
+      type: object
+      additionalProperties: false
+      required: [export_id, since, until, format, row_count, sha256, rows]
+      properties:
+        export_id: { type: string }
+        since: { type: string }
+        until: { type: string }
+        format: { type: string, enum: [json, csv] }
+        row_count: { type: integer }
+        sha256: { type: string, minLength: 64, maxLength: 64 }
+        rows:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [id, at, actor_id, action, entity_type, entity_id, reason]
+            properties:
+              id: { type: integer }
+              at: { type: string }
+              actor_id: { type: [string, 'null'] }
+              action: { type: string }
+              entity_type: { type: string }
+              entity_id: { type: [string, 'null'] }
+              reason: { type: [string, 'null'] }
     SalesReadinessAuditExportVerify:
       type: object
-      required: [id, matches, sha256]
+      additionalProperties: false
+      required: [export_id, matches, stored_sha256, recomputed_sha256, stored_row_count, row_count]
       properties:
-        id: {type: string, format: uuid}
-        matches: {type: boolean}
-        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
-        recomputed_sha256: {type: [string, 'null'], pattern: '^[0-9a-f]{64}$'}
+        export_id: { type: string }
+        matches: { type: boolean }
+        stored_sha256: { type: string }
+        recomputed_sha256: { type: string }
+        stored_row_count: { type: integer }
+        row_count: { type: integer }
     SalesReadinessAuditExportInput:
       type: object
       additionalProperties: false
-      required: [since, until, format]
+      required: [since, until, format, reason]
       properties:
-        since: {type: string, format: date-time}
-        until: {type: string, format: date-time}
-        format: {type: string, enum: [json, csv]}
+        since: { type: string }
+        until: { type: string }
+        format: { type: string, enum: [json, csv] }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessAuditSeal:
       type: object
-      required: [id, sealed_from, sealed_to, first_id, last_id, row_count, sha256, sealed_at]
+      additionalProperties: false
+      required: [id, sealed_from, sealed_to, first_id, last_id, row_count, sha256, sealed_at, sealed_by]
       properties:
-        id: {type: string, format: uuid}
-        sealed_from: {type: string, format: date-time}
-        sealed_to: {type: string, format: date-time}
-        first_id: {type: integer, minimum: 0}
-        last_id: {type: integer, minimum: 0}
-        row_count: {type: integer, minimum: 0}
-        sha256: {type: string, pattern: '^[0-9a-f]{64}$'}
-        sealed_at: {type: string, format: date-time}
+        id: { type: string }
+        sealed_from: { type: string }
+        sealed_to: { type: string }
+        first_id: { type: integer }
+        last_id: { type: integer }
+        row_count: { type: integer }
+        sha256: { type: string, minLength: 64, maxLength: 64 }
+        sealed_at: { type: string }
+        sealed_by: { type: [string, 'null'] }
     SalesReadinessSla:
-      description: '0.15.9666. The two support SLA plans of one installation.'
       type: object
-      required: [default_plan, plans]
+      additionalProperties: false
+      required: [default_plan, policies]
       properties:
-        default_plan: {type: string, enum: [standard, premium]}
-        plans: {type: array, items: {$ref: '#/components/schemas/SalesReadinessSlaPolicy'}}
+        default_plan: { type: string, enum: [standard, premium] }
+        policies: { type: array, items: { $ref: '#/components/schemas/SalesReadinessSlaPolicy' } }
     SalesReadinessSlaHours:
       type: object
       required: [critical, high, medium, low]
@@ -45303,53 +45609,65 @@ components:
         low: {type: integer, minimum: 1, maximum: 720}
     SalesReadinessSlaPolicy:
       type: object
-      required: [plan, response_hours, resolution_hours, business_hours, channels]
+      additionalProperties: false
+      required: [plan, response_hours_critical, response_hours_high, response_hours_medium, response_hours_low, resolution_hours_critical, resolution_hours_high, resolution_hours_medium, resolution_hours_low, business_hours, channels, updated_at]
       properties:
-        plan: {type: string, enum: [standard, premium]}
-        response_hours: {$ref: '#/components/schemas/SalesReadinessSlaHours'}
-        resolution_hours: {$ref: '#/components/schemas/SalesReadinessSlaHours'}
-        business_hours: {type: string}
-        channels: {type: array, items: {type: string}}
+        plan: { type: string, enum: [standard, premium] }
+        response_hours_critical: { type: integer }
+        response_hours_high: { type: integer }
+        response_hours_medium: { type: integer }
+        response_hours_low: { type: integer }
+        resolution_hours_critical: { type: integer }
+        resolution_hours_high: { type: integer }
+        resolution_hours_medium: { type: integer }
+        resolution_hours_low: { type: integer }
+        business_hours: { type: string }
+        channels: { type: array, items: { type: string, enum: [in_app, email, phone] } }
+        updated_at: { type: string }
     SalesReadinessSaveSlaInput:
       type: object
       additionalProperties: false
-      required: [response_hours, resolution_hours, business_hours, channels]
+      required: [response_hours, resolution_hours, business_hours, channels, reason]
       properties:
-        response_hours: {$ref: '#/components/schemas/SalesReadinessSlaHours'}
-        resolution_hours: {$ref: '#/components/schemas/SalesReadinessSlaHours'}
-        business_hours: {type: string, minLength: 1, maxLength: 200}
-        channels: {type: array, items: {type: string, minLength: 1, maxLength: 50}, maxItems: 10}
-        is_default: {type: boolean}
+        response_hours: { $ref: '#/components/schemas/SalesReadinessSlaHours' }
+        resolution_hours: { $ref: '#/components/schemas/SalesReadinessSlaHours' }
+        business_hours: { type: string, minLength: 1, maxLength: 200 }
+        channels: { type: array, items: { type: string, enum: [in_app, email, phone] } }
+        is_default: { type: boolean }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessCase:
-      description: '0.15.9666. One support case of one installation.'
       type: object
-      required: [id, title, severity, status, response_due_at, resolution_due_at, opened_at, breached]
+      additionalProperties: false
+      required: [id, title, severity, status, description, response_due_at, resolution_due_at, opened_at, opened_by, resolved_at, breached]
       properties:
-        id: {type: string, format: uuid}
-        title: {type: string}
-        severity: {type: string, enum: [critical, high, medium, low]}
-        status: {type: string, enum: [open, in_progress, waiting, resolved, closed]}
-        description: {type: [string, 'null']}
-        response_due_at: {type: string, format: date-time}
-        resolution_due_at: {type: string, format: date-time}
-        opened_at: {type: string, format: date-time}
-        resolved_at: {type: [string, 'null'], format: date-time}
-        breached: {type: boolean}
+        id: { type: string }
+        title: { type: string }
+        severity: { type: string, enum: [critical, high, medium, low] }
+        status: { type: string, enum: [open, in_progress, waiting, resolved, closed] }
+        description: { type: [string, 'null'] }
+        response_due_at: { type: string }
+        resolution_due_at: { type: string }
+        opened_at: { type: string }
+        opened_by: { type: [string, 'null'] }
+        resolved_at: { type: [string, 'null'] }
+        breached: { type: boolean }
     SalesReadinessOpenCaseInput:
       type: object
       additionalProperties: false
-      required: [title, severity]
+      required: [title, severity, reason]
       properties:
-        title: {type: string, minLength: 3, maxLength: 200}
-        severity: {type: string, enum: [critical, high, medium, low]}
-        description: {type: [string, 'null'], maxLength: 2000}
+        title: { type: string, minLength: 1, maxLength: 200 }
+        severity: { type: string, enum: [critical, high, medium, low] }
+        description: { type: string, maxLength: 2000 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     SalesReadinessSetCaseStatusInput:
       type: object
       additionalProperties: false
-      required: [status]
+      required: [status, reason]
       properties:
-        status: {type: string, enum: [open, in_progress, waiting, resolved, closed]}
-        note: {type: [string, 'null'], maxLength: 1000}
+        status: { type: string, enum: [open, in_progress, waiting, resolved, closed] }
+        note: { type: string, maxLength: 1000 }
+        reason: { type: string, minLength: 3, maxLength: 500 }
     WarrantyDefaultMonthsInput:
       type: object
       required: [rows]

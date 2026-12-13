@@ -3550,7 +3550,11 @@ export interface paths {
         delete: operations["removeGroupMember"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear the end date of a membership
+         * @description The date only drives an in-app reminder before the end (setting `expiry.radar`, key `delegation_ends`); the member stays until removed. Same rights and System Admin rules as removing a member. `ends_on` null clears it; a date in the past is 422.
+         */
+        patch: operations["setGroupMemberEnd"];
         trace?: never;
     };
     "/delegations": {
@@ -6611,6 +6615,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-link-derive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The auto-fill rules of the register links (0.15.8020)
+         * @description 0.15.8020 (L1, migration 8020). Any signed-in user reads the rules; the record form needs them.
+         */
+        get: operations["getLinkDerive"];
+        /**
+         * Save the auto-fill rules of the register links (0.15.8020)
+         * @description 0.15.8020 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+         */
+        put: operations["setLinkDerive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/register-links/check": {
         parameters: {
             query?: never;
@@ -7645,12 +7673,12 @@ export interface paths {
         };
         /**
          * Expiry radar setting (0.15.640)
-         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`), and the contract-payment (`contract_payments`) and delegation/role/group end (`delegation_ends`) reminder sources of migration 4731, off by default.
          */
         get: operations["getExpiryRadarSetting"];
         /**
          * Save the expiry radar (0.15.640)
-         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after). 0.15.4731: `contract_payments` and `delegation_ends` edit the two reminder sources of the same setting (switch, 1 to 6 lead times; the end reminders also choose roles, delegations and group memberships). Absent, they keep their stored values; a save never drops them. Audited (`expiry_radar_reminders_update`) when they change.
          */
         put: operations["setExpiryRadarSetting"];
         post?: never;
@@ -12215,6 +12243,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/links/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health of the declared links, with example records to fix (0.15.8019)
+         * @description 0.15.8019 (L3, migration 8019). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+         */
+        get: operations["getRegisterLinkHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -12247,6 +12295,26 @@ export interface paths {
          * @description 0.15.332 (D60). One row per link field of the register in the declaration table `register_links`: the field, the target register, the target record type when given, whether the target must be of the same site, and whether the database checks the id in entry (`enforce`). Needs the register view.
          */
         get: operations["listRegisterLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{key}/link-derive/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The values to copy from the picked record into empty fields (0.15.8020)
+         * @description 0.15.8020 (L1, migration 8020). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+         */
+        get: operations["getRegisterLinkDerive"];
         put?: never;
         post?: never;
         delete?: never;
@@ -21899,6 +21967,26 @@ export interface components {
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
         };
+        LinkDeriveRule: {
+            /** @description The register that holds the link. */
+            register_key: string;
+            /** @description The link field of that register. */
+            field: string;
+            /** @description The field of the linked record that is copied. */
+            from_field: string;
+            /** @description The field of the record that holds the link, filled when empty. */
+            to_field: string;
+            /** @description Default true. A rule is switched off, never removed. */
+            enabled?: boolean;
+        };
+        /** @description 0.15.8020. The setting registers.link_derive (default no rule). */
+        LinkDerive: {
+            version: number;
+            rules: components["schemas"]["LinkDeriveRule"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         LinkFillField: {
             code: string;
             label_en: string;
@@ -24770,6 +24858,11 @@ export interface components {
                 status?: components["schemas"]["UserStatus"];
                 /** Format: date-time */
                 added_at: string;
+                /**
+                 * Format: date
+                 * @description Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.
+                 */
+                ends_on?: string | null;
             }[];
         };
         Delegation: {
@@ -29497,10 +29590,30 @@ export interface components {
                 label_ar?: string | null;
             }[];
         };
+        /** @description Contract payment reminders (4731): notice before a contract payment falls due. Off by default; reminder only, no invoice is created. */
+        ExpiryRadarContractPayments: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+        };
+        /** @description End reminders (4731): notice before a delegation, a role assignment or a group membership ends. Off by default; reminder only, nothing is extended or removed. On save the three toggles may be absent and keep their stored values. */
+        ExpiryRadarDelegationEnds: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+            /** @description Watch role assignment end dates. */
+            roles: boolean;
+            /** @description Watch delegation end dates. */
+            delegations: boolean;
+            /** @description Watch group membership end dates. */
+            groups: boolean;
+        };
         ExpiryRadarSetting: {
             enabled: boolean;
             version: number;
             registers: components["schemas"]["ExpiryRadarRegister"][];
+            contract_payments: components["schemas"]["ExpiryRadarContractPayments"];
+            delegation_ends: components["schemas"]["ExpiryRadarDelegationEnds"];
             /** @description Active, enabled registers with at least one active date field. */
             candidates: components["schemas"]["ExpiryRadarCandidate"][];
             /** Format: date-time */
@@ -34238,40 +34351,68 @@ export interface components {
             /** @description The suggested amber (not stored). */
             default_amber: number;
         };
-        /** @description 0.15.9661. The sales-readiness status of one on-prem installation. */
         SalesReadinessStatus: {
-            installed_version: string;
+            installation: {
+                installed_version: string;
+                installed_at: string;
+                runs: number;
+                last_run: {
+                    kind: string;
+                    from_version: string;
+                    to_version: string;
+                    status: string;
+                    backup_ref: string | null;
+                    recorded_at: string;
+                } | null;
+                upgrade_script: string;
+                rollback_script: string;
+                pre_update_backup_script: string;
+            };
             license: components["schemas"]["SalesReadinessLicense"];
             setup: components["schemas"]["SalesReadinessSetup"];
-            /** Format: date-time */
-            last_successful_backup: string | null;
-            audit_exports: number;
-            audit_seals: number;
-            /** @enum {string} */
-            default_sla_plan: "standard" | "premium";
-            settings: {
-                license_expiry_reminder_days: number;
-                show_wizard: boolean;
-                backup_retention_days: number;
+            backups: {
+                last_success: {
+                    at: string;
+                    mode: string;
+                    type: string;
+                } | null;
+                runs: number;
+                restores: number;
+                drills: number;
+                retention_days: number;
                 require_before_restore: boolean;
-                audit_export_retention_days: number;
-                seal_interval_hours: number;
+            };
+            audit: {
+                exports: number;
+                seals: number;
+                last_seal_at: string | null;
+            };
+            support: {
+                /** @enum {string} */
+                default_plan: "standard" | "premium";
+                open_cases: number;
+                breached_cases: number;
+            };
+            sales_settings: {
+                version: number;
+                items: {
+                    key: string;
+                    value: unknown;
+                }[];
             };
         };
-        /** @description 0.15.9661. One recorded upgrade or rollback of this installation. */
         SalesReadinessInstallerRun: {
-            /** Format: uuid */
             id: string;
             /** @enum {string} */
             kind: "upgrade" | "rollback";
             from_version: string;
             to_version: string;
             /** @enum {string} */
-            status: "ok" | "failed" | "rolled_back" | "running";
-            backup_ref?: string | null;
+            status: "ok" | "failed" | "rolled_back";
+            backup_ref: string | null;
             reason: string;
-            /** Format: date-time */
             recorded_at: string;
+            recorded_by: string | null;
         };
         SalesReadinessRecordRunInput: {
             /** @enum {string} */
@@ -34279,78 +34420,92 @@ export interface components {
             from_version: string;
             to_version: string;
             /** @enum {string} */
-            status: "ok" | "failed" | "rolled_back" | "running";
-            backup_ref?: string | null;
+            status: "ok" | "failed" | "rolled_back";
+            backup_ref?: string;
+            reason: string;
         };
         /** @description 0.15.9661. A reason only (3 to 500 characters). */
         SalesReadinessReasonInput: components["schemas"]["WithReason"];
-        /** @description 0.15.9662. The license of one installation. Only the fingerprint is stored. */
         SalesReadinessLicense: {
+            activated: boolean;
             /** @enum {string} */
             status: "not_activated" | "active" | "expired" | "revoked" | "superseded";
-            key_fingerprint?: string | null;
-            issued_to?: string | null;
-            /** Format: date-time */
-            expires_at?: string | null;
-            /** Format: date-time */
-            activated_at?: string | null;
+            issued_to: string | null;
+            expires_at: string | null;
+            activated_at: string | null;
+            fingerprint_prefix: string | null;
+            expiry_reminder_days: number;
         };
         SalesReadinessActivateLicenseInput: {
             key: string;
             issued_to: string;
-            /** Format: date-time */
             expires_at?: string | null;
+            reason: string;
         };
-        /** @description 0.15.9663. The setup wizard of one installation. */
         SalesReadinessSetup: {
-            completed: boolean;
-            /** Format: date-time */
-            completed_at?: string | null;
-            required_missing: ("domain" | "branding" | "identity" | "mfa")[];
-            steps: components["schemas"]["SalesReadinessSetupStep"][];
+            steps: {
+                step: string;
+                /** @enum {string} */
+                status: "pending" | "done" | "skipped";
+                choice: string | null;
+                detail: string | null;
+                updated_at: string;
+            }[];
+            completed_at: string | null;
+            required_done: boolean;
+            required_steps: string[];
+            consumed_settings?: {
+                [key: string]: unknown;
+            };
+            project_limit: null;
         };
         SalesReadinessSetupStep: {
-            /** @enum {string} */
-            step: "domain" | "branding" | "identity" | "mfa" | "license" | "backup";
+            step: string;
             /** @enum {string} */
             status: "pending" | "done" | "skipped";
-            choice?: string | null;
-            detail?: string | null;
-            /** Format: date-time */
-            updated_at?: string;
+            choice: string | null;
+            detail: string | null;
+            updated_at: string;
+            updated_by: string | null;
         };
         SalesReadinessSetupStepInput: {
             /** @enum {string} */
             step: "domain" | "branding" | "identity" | "mfa" | "license" | "backup";
             /** @enum {string} */
             status: "pending" | "done" | "skipped";
-            choice?: string | null;
-            detail?: string | null;
+            choice?: string;
+            detail?: string;
+            reason: string;
         };
-        /** @description 0.15.9664. The backup and restore journal of one installation. */
         SalesReadinessBackups: {
-            /** Format: date-time */
-            last_successful_backup: string | null;
+            status: {
+                last_success: {
+                    at: string;
+                    mode: string;
+                    type: string;
+                } | null;
+                runs: number;
+                restores: number;
+                drills: number;
+                retention_days: number;
+                require_before_restore: boolean;
+            };
             runs: components["schemas"]["SalesReadinessBackup"][];
-            drills: components["schemas"]["SalesReadinessRestore"][];
             restores: components["schemas"]["SalesReadinessRestore"][];
         };
         SalesReadinessBackup: {
-            /** Format: uuid */
             id: string;
             /** @enum {string} */
             kind: "full" | "incremental";
             location: string;
-            size_bytes?: number | null;
-            checksum?: string | null;
+            size_bytes: number | null;
+            checksum: string | null;
             /** @enum {string} */
-            status: "ok" | "failed";
-            /** Format: date-time */
+            status: "ok" | "failed" | "running";
             started_at: string;
-            /** Format: date-time */
-            finished_at?: string | null;
-            /** Format: date-time */
+            finished_at: string | null;
             recorded_at: string;
+            recorded_by: string | null;
         };
         SalesReadinessRecordBackupInput: {
             /** @enum {string} */
@@ -34359,31 +34514,26 @@ export interface components {
             size_bytes?: number | null;
             checksum?: string | null;
             /** @enum {string} */
-            status: "ok" | "failed";
-            /** Format: date-time */
-            started_at?: string | null;
-            /** Format: date-time */
-            finished_at?: string | null;
+            status: "ok" | "failed" | "running";
+            reason: string;
         };
         SalesReadinessRestore: {
-            /** Format: uuid */
             id: string;
-            /** Format: uuid */
             backup_id: string;
             /** @enum {string} */
             kind: "drill" | "restore";
             /** @enum {string} */
             status: "requested" | "ok" | "failed";
-            /** Format: date-time */
             requested_at: string;
-            /** Format: date-time */
-            finished_at?: string | null;
-            note?: string | null;
+            finished_at: string | null;
+            note: string | null;
+            requested_by: string | null;
         };
         SalesReadinessRecordDrillInput: {
             /** @enum {string} */
             result: "ok" | "failed";
-            note?: string | null;
+            note?: string;
+            reason: string;
         };
         /** @description 0.15.9665. The sealed audit exports and seals of one installation. */
         SalesReadinessAuditExports: {
@@ -34391,11 +34541,8 @@ export interface components {
             seals: components["schemas"]["SalesReadinessAuditSeal"][];
         };
         SalesReadinessAuditExport: {
-            /** Format: uuid */
             id: string;
-            /** Format: date-time */
             since: string;
-            /** Format: date-time */
             until: string;
             /** @enum {string} */
             format: "json" | "csv";
@@ -34403,47 +34550,57 @@ export interface components {
             last_id: number;
             row_count: number;
             sha256: string;
-            /** Format: date-time */
             exported_at: string;
+            exported_by: string | null;
         };
-        /** @description 0.15.9665. A sealed audit export with its rows. */
-        SalesReadinessAuditExportResult: components["schemas"]["SalesReadinessAuditExport"] & {
-            rows: Record<string, never>[];
-        };
-        SalesReadinessAuditExportVerify: {
-            /** Format: uuid */
-            id: string;
-            matches: boolean;
-            sha256: string;
-            recomputed_sha256?: string | null;
-        };
-        SalesReadinessAuditExportInput: {
-            /** Format: date-time */
+        SalesReadinessAuditExportResult: {
+            export_id: string;
             since: string;
-            /** Format: date-time */
             until: string;
             /** @enum {string} */
             format: "json" | "csv";
+            row_count: number;
+            sha256: string;
+            rows: {
+                id: number;
+                at: string;
+                actor_id: string | null;
+                action: string;
+                entity_type: string;
+                entity_id: string | null;
+                reason: string | null;
+            }[];
+        };
+        SalesReadinessAuditExportVerify: {
+            export_id: string;
+            matches: boolean;
+            stored_sha256: string;
+            recomputed_sha256: string;
+            stored_row_count: number;
+            row_count: number;
+        };
+        SalesReadinessAuditExportInput: {
+            since: string;
+            until: string;
+            /** @enum {string} */
+            format: "json" | "csv";
+            reason: string;
         };
         SalesReadinessAuditSeal: {
-            /** Format: uuid */
             id: string;
-            /** Format: date-time */
             sealed_from: string;
-            /** Format: date-time */
             sealed_to: string;
             first_id: number;
             last_id: number;
             row_count: number;
             sha256: string;
-            /** Format: date-time */
             sealed_at: string;
+            sealed_by: string | null;
         };
-        /** @description 0.15.9666. The two support SLA plans of one installation. */
         SalesReadinessSla: {
             /** @enum {string} */
             default_plan: "standard" | "premium";
-            plans: components["schemas"]["SalesReadinessSlaPolicy"][];
+            policies: components["schemas"]["SalesReadinessSlaPolicy"][];
         };
         SalesReadinessSlaHours: {
             critical: number;
@@ -34454,48 +34611,53 @@ export interface components {
         SalesReadinessSlaPolicy: {
             /** @enum {string} */
             plan: "standard" | "premium";
-            response_hours: components["schemas"]["SalesReadinessSlaHours"];
-            resolution_hours: components["schemas"]["SalesReadinessSlaHours"];
+            response_hours_critical: number;
+            response_hours_high: number;
+            response_hours_medium: number;
+            response_hours_low: number;
+            resolution_hours_critical: number;
+            resolution_hours_high: number;
+            resolution_hours_medium: number;
+            resolution_hours_low: number;
             business_hours: string;
-            channels: string[];
+            channels: ("in_app" | "email" | "phone")[];
+            updated_at: string;
         };
         SalesReadinessSaveSlaInput: {
             response_hours: components["schemas"]["SalesReadinessSlaHours"];
             resolution_hours: components["schemas"]["SalesReadinessSlaHours"];
             business_hours: string;
-            channels: string[];
+            channels: ("in_app" | "email" | "phone")[];
             is_default?: boolean;
+            reason: string;
         };
-        /** @description 0.15.9666. One support case of one installation. */
         SalesReadinessCase: {
-            /** Format: uuid */
             id: string;
             title: string;
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low";
             /** @enum {string} */
             status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
-            description?: string | null;
-            /** Format: date-time */
+            description: string | null;
             response_due_at: string;
-            /** Format: date-time */
             resolution_due_at: string;
-            /** Format: date-time */
             opened_at: string;
-            /** Format: date-time */
-            resolved_at?: string | null;
+            opened_by: string | null;
+            resolved_at: string | null;
             breached: boolean;
         };
         SalesReadinessOpenCaseInput: {
             title: string;
             /** @enum {string} */
             severity: "critical" | "high" | "medium" | "low";
-            description?: string | null;
+            description?: string;
+            reason: string;
         };
         SalesReadinessSetCaseStatusInput: {
             /** @enum {string} */
             status: "open" | "in_progress" | "waiting" | "resolved" | "closed";
-            note?: string | null;
+            note?: string;
+            reason: string;
         };
         WarrantyDefaultMonthsInput: {
             rows: {
@@ -45151,6 +45313,39 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    setGroupMemberEnd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: components["parameters"]["GroupId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    ends_on: string | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listDelegations: {
         parameters: {
             query?: {
@@ -50655,6 +50850,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getLinkDerive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules and the version (ETag). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setLinkDerive: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    rules: components["schemas"]["LinkDeriveRule"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The saved rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     checkRegisterLinkData: {
         parameters: {
             query: {
@@ -52678,6 +52928,18 @@ export interface operations {
                         /** @description One notice per record and date up to N days after the date; 0 = off (1450). */
                         overdue_days?: number;
                     }[];
+                    contract_payments?: components["schemas"]["ExpiryRadarContractPayments"];
+                    /** @description End reminders (4731). The three toggles may be absent and keep their stored values. */
+                    delegation_ends?: {
+                        enabled: boolean;
+                        lead_days: number[];
+                        /** @description Watch role assignment end dates. */
+                        roles?: boolean;
+                        /** @description Watch delegation end dates. */
+                        delegations?: boolean;
+                        /** @description Watch group membership end dates. */
+                        groups?: boolean;
+                    };
                 };
             };
         };
@@ -60946,6 +61208,44 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getRegisterLinkHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One item per active link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            register_key: string;
+                            field_code: string;
+                            target_register: string;
+                            rows: number;
+                            with_value: number;
+                            orphan_rows: number;
+                            empty_rows: number;
+                            orphans: {
+                                [key: string]: unknown;
+                            }[];
+                            empties: {
+                                [key: string]: unknown;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listRegisterLinkOrphans: {
         parameters: {
             query?: never;
@@ -61008,6 +61308,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterLinkDerive: {
+        parameters: {
+            query: {
+                entity_id: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values to copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fills: {
+                            to_field: string;
+                            value: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
