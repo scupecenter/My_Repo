@@ -3509,71 +3509,363 @@ export interface paths {
         trace?: never;
     };
     "/engines/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Counters and settings of the five engines */
         get: operations["getEngineStatus"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/search/corpora": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Search corpus registry with entry counts */
         get: operations["listSearchCorpora"];
+        put?: never;
+        /** Register or update a search corpus (System Admin, reason, audited) */
         post: operations["registerSearchCorpus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** One search query over registered corpora, permission and region filtered */
         get: operations["engineSearch"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/search/index": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Upsert one index entry through the search door */
         post: operations["indexSearchEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/search/index/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Remove one index entry */
         post: operations["removeSearchEntry"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/scoring/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Score profiles, factors and bands */
         get: operations["listScoreProfiles"];
+        put?: never;
+        /** Save a score profile with factors and bands (System Admin, reason, audited) */
         post: operations["saveScoreProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/scoring/evaluate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Evaluate one subject: mapping, weighting, banding, history */
         post: operations["evaluateScore"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/scoring/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Score history of a subject */
         get: operations["listScoreHistory"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/contracts/schemas": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Contract schema registry with generated artefacts */
         get: operations["listContractSchemas"];
+        put?: never;
+        /** Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited) */
         post: operations["saveContractSchema"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/contracts/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Validate a payload against a declared schema */
         post: operations["validateContract"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/labels/drafts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Arabic label draft queue
+         * @description 0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+         */
         get: operations["getLabelDrafts"];
+        put?: never;
+        /**
+         * Save an Arabic label draft
+         * @description 0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+         */
         post: operations["saveLabelDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/labels/drafts/{id}/review": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Review an Arabic label draft
+         * @description 0.15.10970 (migration 10970): additive, off by default in Settings; approving writes the Arabic text to the label catalogue, rejecting keeps the queue row. System Admin with a reason, audited.
+         */
         post: operations["reviewLabelDraft"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/scoring/schema/propose": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Propose a score schema from history
+         * @description 0.15.10970 (migration 10970): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+         */
         post: operations["proposeScoreSchema"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/labels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Label catalogue with missing-Arabic count */
         get: operations["listEngineLabels"];
+        put?: never;
+        /** Upsert one label (System Admin, reason, audited) */
         post: operations["upsertLabel"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/labels/resolve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Resolve one label with the one fallback rule */
         get: operations["resolveLabel"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/labels/resolve-batch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resolve many labels at once */
         post: operations["resolveLabelsBatch"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/attachments/profiles": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Attachment profiles over the existing storage door */
         get: operations["listAttachmentProfiles"];
+        put?: never;
+        /** Save an attachment profile (System Admin, reason, audited) */
         post: operations["saveAttachmentProfile"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/attachments": {
-        post: operations["registerAttachment"];
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Attachments of one owner, region filtered */
         get: operations["listAttachments"];
+        put?: never;
+        /** Register an attachment record over stored bytes, validated by its profile */
+        post: operations["registerAttachment"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/attachments/{id}/download-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record a download before bytes are served */
         post: operations["auditAttachmentDownload"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/engines/attachments/{id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Move an attachment along its status machine (System Admin, reason, audited) */
         post: operations["setAttachmentStatus"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
     };
     "/search": {
         parameters: {
@@ -7537,6 +7829,147 @@ export interface paths {
          * @description 0.15.242 (migration 0342): System Admin, a reason and If-Match (the rule's `version`). The whole rule is sent; the `code` does not change. Audited (`alert_rule_update`, before and after).
          */
         put: operations["updateAlertRule"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The automation rules, the reused alert rules and link triggers, and the form catalogues
+         * @description 0.15.4297 (migration 4297): System Admin. `rules` are the saved automation rules (code, name_en, name_ar, trigger, conditions, actions, enabled, version); `alert_rules` are the alert rules of the two kinds the triggers reuse (`weekly_status_missing`, `record_idle`), read through; `link_triggers` are the link triggers (`links`, `triggers`), read through. `catalogue` lists the closed triggers with their params, the audiences, the action types, the active registers and their date fields, the active groups and roles, and the PM schedules a `pm_draft` action picks from. The database owns the validation.
+         */
+        get: operations["getAutomationFlows"];
+        put?: never;
+        /**
+         * Create an automation rule (starts OFF)
+         * @description 0.15.4297 (migration 4297): System Admin, a reason. Closed body (`unknown_key`): `code` (lowercase letters, digits and dashes, fixed once the rule exists, unique), `name_en`, `name_ar`, `trigger` (closed per kind, field errors at `/trigger/<key>`), `conditions` (a filter tree on screen `register-<key>`, compiled server-side; a weekly rule takes none), `actions` (1 to 10: `notify`, `escalate`, `email`, `webhook`, `assign`, `transition`, `create`, `fill`, `comment`, `link_proposal`, `pm_draft`; new actions and event intake OFF in `automation.orchestration` until a System Admin enables master + per-type), `enabled` (default false). Audited (`automation_flow_create`). A rule never writes an approved record in place.
+         */
+        post: operations["createAutomationFlow"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/orchestration-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Orchestration switches (master, per action, event intake; all OFF by default)
+         * @description 0.15.4297 (migration 4297): System Admin, a reason. Complete settings: the admin only chooses and activates; no coding. Audited (`automation_orchestration_settings_update`).
+         */
+        put: operations["setOrchestrationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/governance-settings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Five governance automations, complete settings, all OFF by default (0.15.10930)
+         * @description 0.15.10930 (migration 10930): System Admin, a reason. Approval escalation/auto-approval, duplicate merge, data-quality repair, attachment quarantine release and permission renewal; thresholds, allowlists, caps and notification switches. Audited (`governance_automation_settings_update`).
+         */
+        put: operations["setGovernanceAutomationSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/governance-preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Governance automation candidate counts, writes nothing (0.15.10930) */
+        get: operations["getGovernanceAutomationPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/{id}/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * What an automation rule would do today, nothing is done (0.15.4297)
+         * @description 0.15.4297 (migration 4297): System Admin. Evaluates the rule as the daily run would today (same pending selection, same compiled conditions) and returns `total` and up to 50 `targets` with the `actions` that would run. Writes nothing; targets already fired in the current period are left out. Works for a switched-off rule too.
+         */
+        get: operations["getAutomationFlowPreview"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/{id}/log": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The fire log of one automation rule (0.15.4297)
+         * @description 0.15.4297 (migration 4297): System Admin. The last 50 firings of the rule, newest first: `fired_at`, `period_key`, `target`.
+         */
+        get: operations["getAutomationFlowLog"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/automation-flows/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Update an automation rule
+         * @description 0.15.4297 (migration 4297): System Admin, a reason and If-Match (the rule's `version`). The whole rule is sent; the `code` does not change. Audited (`automation_flow_update`, before and after).
+         */
+        put: operations["updateAutomationFlow"];
         post?: never;
         delete?: never;
         options?: never;
@@ -21757,108 +22190,6 @@ export interface components {
             } | null;
             can_edit: boolean;
         };
-        EngineStatus: {
-            [key: string]: unknown;
-        };
-        SearchCorpus: {
-            [key: string]: unknown;
-        };
-        SearchCorpora: {
-            [key: string]: unknown;
-        };
-        SearchCorpusInput: {
-            [key: string]: unknown;
-        };
-        SearchEngineResult: {
-            [key: string]: unknown;
-        };
-        SearchIndexInput: {
-            [key: string]: unknown;
-        };
-        SearchIndexEntry: {
-            [key: string]: unknown;
-        };
-        SearchIndexRemoveInput: {
-            [key: string]: unknown;
-        };
-        EngineRemoved: {
-            [key: string]: unknown;
-        };
-        ScoreProfile: {
-            [key: string]: unknown;
-        };
-        ScoreProfiles: {
-            [key: string]: unknown;
-        };
-        ScoreProfileInput: {
-            [key: string]: unknown;
-        };
-        ScoreEvaluateInput: {
-            [key: string]: unknown;
-        };
-        ScoreEvaluation: {
-            [key: string]: unknown;
-        };
-        ScoreHistory: {
-            [key: string]: unknown;
-        };
-        ContractSchema: {
-            [key: string]: unknown;
-        };
-        ContractSchemas: {
-            [key: string]: unknown;
-        };
-        ContractSchemaInput: {
-            [key: string]: unknown;
-        };
-        ContractValidateInput: {
-            [key: string]: unknown;
-        };
-        ContractValidation: {
-            [key: string]: unknown;
-        };
-        LabelEntry: {
-            [key: string]: unknown;
-        };
-        LabelCatalogue: {
-            [key: string]: unknown;
-        };
-        EngineLabelInput: {
-            [key: string]: unknown;
-        };
-        LabelResolution: {
-            [key: string]: unknown;
-        };
-        LabelResolveBatchInput: {
-            [key: string]: unknown;
-        };
-        LabelResolutions: {
-            [key: string]: unknown;
-        };
-        AttachmentProfile: {
-            [key: string]: unknown;
-        };
-        AttachmentProfiles: {
-            [key: string]: unknown;
-        };
-        AttachmentProfileInput: {
-            [key: string]: unknown;
-        };
-        AttachmentInput: {
-            [key: string]: unknown;
-        };
-        AttachmentRecord: {
-            [key: string]: unknown;
-        };
-        AttachmentList: {
-            [key: string]: unknown;
-        };
-        AttachmentDownloadInput: {
-            [key: string]: unknown;
-        };
-        AttachmentStatusInput: {
-            [key: string]: unknown;
-        };
         MailModule: {
             enabled: boolean;
             version: number;
@@ -29617,6 +29948,245 @@ export interface components {
                     name_en: string;
                 }[];
             };
+        };
+        AutomationFlow: {
+            /** Format: uuid */
+            id: string;
+            code: string;
+            name_en: string;
+            name_ar: string;
+            /** @description Closed per kind: state_changed {register_key, to [submitted, in_review, approved, returned]}, date_reached {register_key, date_field, days_before 0..365, days_after 0..365}, record_idle {register_key, state, days 1..3650}, weekly_status_missing {}, pmo_event {event gate_decided|demand_accepted}, engine_event {source, event}, record_event {register_key, event created|updated|field_changed, field?}, scheduled {every_hours 1..720}. Event triggers fire through automation_emit_event intake. */
+            trigger: {
+                [key: string]: unknown;
+            };
+            /** @description A filter tree on screen register-<register_key> (the saved-views grammar), or null. A weekly rule takes none. */
+            conditions: {
+                [key: string]: unknown;
+            } | null;
+            /** @description notify/escalate/email {audience system_admin|module|group|role|ball_holder|explicit, title_en, title_ar, body_en, body_ar, link?}, webhook {}, assign {user_id}, transition {to_state entry|review}, create {register_key, record_type?, fields?}, fill {field, value}, comment {text}, link_proposal {link_trigger_id}, pm_draft {schedule_id}. */
+            actions: {
+                [key: string]: unknown;
+            }[];
+            /** @description Rules start OFF. */
+            enabled: boolean;
+            /** @description The If-Match of PUT /settings/automation-flows/{id}. */
+            version: number;
+            /** Format: date-time */
+            created_at: string;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        AutomationFlowInput: {
+            code: string;
+            name_en: string;
+            name_ar: string;
+            trigger: {
+                [key: string]: unknown;
+            };
+            conditions?: {
+                [key: string]: unknown;
+            } | null;
+            actions: {
+                [key: string]: unknown;
+            }[];
+            enabled?: boolean;
+        };
+        AutomationFlowSaved: {
+            /** Format: uuid */
+            id: string;
+            version: number;
+        };
+        AutomationFlowsResponse: {
+            rules: components["schemas"]["AutomationFlow"][];
+            /** @description The alert rules of the two kinds the triggers reuse, read through. */
+            alert_rules: components["schemas"]["AlertRule"][];
+            /** @description The link triggers, read through (links, triggers). */
+            link_triggers: {
+                [key: string]: unknown;
+            };
+            orchestration: components["schemas"]["OrchestrationSettings"];
+            governance: components["schemas"]["GovernanceAutomationSettings"];
+            catalogue: {
+                triggers: {
+                    kind: string;
+                    params: string[];
+                }[];
+                pmo_events: ("gate_decided" | "demand_accepted")[];
+                record_events: ("created" | "updated" | "field_changed")[];
+                engine_sources: string[];
+                states: ("submitted" | "in_review" | "approved" | "returned")[];
+                record_states: ("entry" | "in_review" | "in_approval" | "approved")[];
+                audiences: ("system_admin" | "module" | "group" | "role" | "ball_holder" | "explicit")[];
+                action_types: ("notify" | "escalate" | "email" | "webhook" | "assign" | "transition" | "create" | "fill" | "comment" | "link_proposal" | "pm_draft")[];
+                registers: {
+                    register_key: string;
+                    name_en: string;
+                    name_ar: string | null;
+                    module_key: string;
+                }[];
+                date_fields: {
+                    register_key: string;
+                    code: string;
+                    label_en: string;
+                    label_ar: string | null;
+                }[];
+                fields: {
+                    register_key: string;
+                    code: string;
+                    label_en: string;
+                    label_ar: string | null;
+                }[];
+                users: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                }[];
+                groups: {
+                    /** Format: uuid */
+                    id: string;
+                    name: string;
+                }[];
+                roles: {
+                    code: string;
+                    name_en: string;
+                }[];
+                /** @description The PM schedules a pm_draft action picks from. */
+                schedules: {
+                    [key: string]: unknown;
+                }[];
+                modules: {
+                    key: string;
+                    name_en: string;
+                }[];
+            };
+        };
+        OrchestrationSettings: {
+            /** @description Master switch. All OFF by default. */
+            enabled: boolean;
+            assign: boolean;
+            transition: boolean;
+            create: boolean;
+            fill: boolean;
+            comment: boolean;
+            escalate: boolean;
+            email: boolean;
+            webhook: boolean;
+            /** @description automation_emit_event intake from every engine. */
+            event_intake: boolean;
+            /** @description Transactional event outbox with retry (OFF by default). Canonical occurrence dedupe applies either way. */
+            outbox: boolean;
+            outbox_max_attempts: number;
+            outbox_retry_minutes: number;
+            outbox_batch: number;
+            version: number;
+        };
+        GovernanceAutomationSettings: {
+            /** @description Master switch. All OFF by default. */
+            enabled: boolean;
+            notify_admins: boolean;
+            max_actions_per_run: number;
+            approval: {
+                enabled: boolean;
+                max_per_run: number;
+                escalate_after_days: number;
+                /** @description 0 = never. */
+                auto_approve_after_days: number;
+                allow_final: boolean;
+                registers: string[];
+                max_level: number;
+                exclude_returned: boolean;
+                notify_ball_holder: boolean;
+            };
+            duplicate: {
+                enabled: boolean;
+                max_per_run: number;
+                min_confidence: number;
+                party_types: string[];
+            };
+            data_quality: {
+                enabled: boolean;
+                max_per_run: number;
+                registers: string[];
+                states: ("entry" | "in_review")[];
+                trim: boolean;
+                collapse_spaces: boolean;
+                empty_to_null: boolean;
+                lower_email: boolean;
+            };
+            quarantine: {
+                enabled: boolean;
+                max_per_run: number;
+                min_age_hours: number;
+                profiles: string[];
+                allow_skipped: boolean;
+            };
+            permission: {
+                enabled: boolean;
+                max_per_run: number;
+                renew_within_days: number;
+                extend_days: number;
+                max_renewals: number;
+                include_assignments: boolean;
+                include_delegations: boolean;
+                exclude_system_admins: boolean;
+            };
+            version: number;
+            recent_runs?: {
+                /** @enum {string} */
+                kind: "approval" | "duplicate" | "data_quality" | "quarantine" | "permission";
+                target: string;
+                period_key: string;
+                /** @enum {string} */
+                status: "claimed" | "done" | "skipped" | "failed";
+                detail: {
+                    [key: string]: unknown;
+                };
+                /** Format: date-time */
+                created_at: string;
+            }[];
+            doors?: {
+                contractor_merge: boolean;
+                attachment_status: boolean;
+                attachments_table: boolean;
+            };
+        };
+        GovernanceAutomationPreview: {
+            dry_run: boolean;
+            enabled: boolean;
+            approval: number;
+            duplicate: number;
+            data_quality: number;
+            quarantine: number;
+            permission: number;
+            doors: {
+                [key: string]: boolean;
+            };
+        };
+        AutomationFlowPreview: {
+            /** Format: uuid */
+            rule_id: string;
+            dry_run: boolean;
+            total: number;
+            targets: {
+                period_key: string;
+                target: string;
+                /** @enum {string} */
+                target_kind: "record" | "region" | "schedule";
+                label: string | null;
+            }[];
+            actions: {
+                [key: string]: unknown;
+            }[];
+        };
+        AutomationFlowLog: {
+            /** Format: uuid */
+            rule_id: string;
+            fires: {
+                /** Format: date-time */
+                fired_at: string;
+                period_key: string;
+                target: string;
+            }[];
         };
         IdleTaskAlertSetting: {
             enabled: boolean;
@@ -39315,6 +39885,239 @@ export interface components {
             version: number;
             can_edit: boolean;
         };
+        EngineStatus: {
+            can_write?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        SearchCorpus: {
+            key: string;
+            label_en?: string;
+            label_ar?: string;
+            module?: string;
+            scope_kind?: string;
+            enabled?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        SearchCorpora: {
+            can_write?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        SearchCorpusInput: {
+            key: string;
+            label_en: string;
+            label_ar: string;
+            module: string;
+            scope_kind: string;
+            owner_package?: string;
+            weight?: number;
+            enabled?: boolean;
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        SearchEngineResult: {
+            q?: string;
+            normalized?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        SearchIndexInput: {
+            corpus_key: string;
+            entity_id: string;
+            title: string;
+            href: string;
+            region_id?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        SearchIndexEntry: {
+            corpus_key?: string;
+            entity_id?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        SearchIndexRemoveInput: {
+            corpus_key: string;
+            entity_id: string;
+        } & {
+            [key: string]: unknown;
+        };
+        EngineRemoved: {
+            removed?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ScoreProfile: {
+            key: string;
+            label_en?: string;
+            label_ar?: string;
+            module?: string;
+            enabled?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        ScoreProfiles: {
+            can_write?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        ScoreProfileInput: {
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ScoreEvaluateInput: {
+            profile_key: string;
+            subject_type: string;
+            subject_id: string;
+            region_id?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ScoreEvaluation: {
+            profile_key?: string;
+            subject_id?: string;
+            total?: number;
+            band?: string;
+            rag?: string;
+            coverage_pct?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        ScoreHistory: {
+            [key: string]: unknown;
+        };
+        ContractSchema: {
+            key: string;
+            title?: string;
+            version?: number;
+            openapi_fragment?: string;
+            db_check_sql?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ContractSchemas: {
+            can_write?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        ContractSchemaInput: {
+            key: string;
+            title: string;
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ContractValidateInput: {
+            key: string;
+        } & {
+            [key: string]: unknown;
+        };
+        ContractValidation: {
+            valid: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelEntry: {
+            key: string;
+            namespace?: string;
+            en?: string;
+            ar?: string;
+            version?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelCatalogue: {
+            can_write?: boolean;
+            missing_arabic?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        EngineLabelInput: {
+            key: string;
+            namespace: string;
+            en: string;
+            ar?: string;
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelResolution: {
+            key: string;
+            locale?: string;
+            text: string;
+            found?: boolean;
+            missing_arabic?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelResolveBatchInput: {
+            locale?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        LabelResolutions: {
+            [key: string]: unknown;
+        };
+        AttachmentProfile: {
+            key: string;
+            label_en?: string;
+            label_ar?: string;
+            module?: string;
+            enabled?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentProfiles: {
+            can_write?: boolean;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentProfileInput: {
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentInput: {
+            profile_key: string;
+            owner_type: string;
+            owner_id: string;
+            region_id?: number;
+            storage_key: string;
+            original_name: string;
+            mime_type: string;
+            size_bytes: number;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentRecord: {
+            profile_key?: string;
+            owner_type?: string;
+            owner_id?: string;
+            status?: string;
+            scan_status?: string;
+            download_count?: number;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentList: {
+            [key: string]: unknown;
+        };
+        AttachmentDownloadInput: {
+            purpose?: string;
+        } & {
+            [key: string]: unknown;
+        };
+        AttachmentStatusInput: {
+            status: string;
+            scan_status?: string;
+            reason: string;
+        } & {
+            [key: string]: unknown;
+        };
         TaskSourceRulesInput: {
             reason: string;
             rows: {
@@ -45341,6 +46144,706 @@ export interface operations {
                 };
             };
             401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getEngineStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Counters and settings of the five engines */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineStatus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listSearchCorpora: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Search corpus registry with entry counts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchCorpora"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    registerSearchCorpus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchCorpusInput"];
+            };
+        };
+        responses: {
+            /** @description Register or update a search corpus (System Admin, reason, audited) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchCorpus"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    engineSearch: {
+        parameters: {
+            query: {
+                q: string;
+                corpora?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One search query over registered corpora, permission and region filtered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchEngineResult"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    indexSearchEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchIndexInput"];
+            };
+        };
+        responses: {
+            /** @description Upsert one index entry through the search door */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SearchIndexEntry"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    removeSearchEntry: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SearchIndexRemoveInput"];
+            };
+        };
+        responses: {
+            /** @description Remove one index entry */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineRemoved"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listScoreProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Score profiles, factors and bands */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreProfiles"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveScoreProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Save a score profile with factors and bands (System Admin, reason, audited) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreProfile"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    evaluateScore: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScoreEvaluateInput"];
+            };
+        };
+        responses: {
+            /** @description Evaluate one subject: mapping, weighting, banding, history */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreEvaluation"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listScoreHistory: {
+        parameters: {
+            query?: {
+                profile_key?: string;
+                subject_type?: string;
+                subject_id?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Score history of a subject */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ScoreHistory"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listContractSchemas: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Contract schema registry with generated artefacts */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractSchemas"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveContractSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractSchemaInput"];
+            };
+        };
+        responses: {
+            /** @description Declare a schema once; OpenAPI fragment, CHECK and enums are generated (System Admin, reason, audited) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractSchema"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    validateContract: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ContractValidateInput"];
+            };
+        };
+        responses: {
+            /** @description Validate a payload against a declared schema */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ContractValidation"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getLabelDrafts: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveLabelDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reviewLabelDraft: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    proposeScoreSchema: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    [key: string]: unknown;
+                };
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listEngineLabels: {
+        parameters: {
+            query?: {
+                namespace?: string;
+                prefix?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Label catalogue with missing-Arabic count */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelCatalogue"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    upsertLabel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["EngineLabelInput"];
+            };
+        };
+        responses: {
+            /** @description Upsert one label (System Admin, reason, audited) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelEntry"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resolveLabel: {
+        parameters: {
+            query: {
+                key: string;
+                locale?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Resolve one label with the one fallback rule */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelResolution"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    resolveLabelsBatch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LabelResolveBatchInput"];
+            };
+        };
+        responses: {
+            /** @description Resolve many labels at once */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LabelResolutions"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAttachmentProfiles: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachment profiles over the existing storage door */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentProfiles"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveAttachmentProfile: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentProfileInput"];
+            };
+        };
+        responses: {
+            /** @description Save an attachment profile (System Admin, reason, audited) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentProfile"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listAttachments: {
+        parameters: {
+            query: {
+                owner_type: string;
+                owner_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Attachments of one owner, region filtered */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentList"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    registerAttachment: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentInput"];
+            };
+        };
+        responses: {
+            /** @description Register an attachment record over stored bytes, validated by its profile */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentRecord"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    auditAttachmentDownload: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentDownloadInput"];
+            };
+        };
+        responses: {
+            /** @description Record a download before bytes are served */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentRecord"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setAttachmentStatus: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AttachmentStatusInput"];
+            };
+        };
+        responses: {
+            /** @description Move an attachment along its status machine (System Admin, reason, audited) */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AttachmentRecord"];
+                };
+            };
+            403: components["responses"]["Forbidden"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -52478,6 +53981,216 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AlertRuleSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getAutomationFlows: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules and the catalogues. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationFlowsResponse"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    createAutomationFlow: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationFlowInput"] & components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Created. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationFlowSaved"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setOrchestrationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OrchestrationSettings"] & components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OrchestrationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setGovernanceAutomationSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GovernanceAutomationSettings"] & components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GovernanceAutomationSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getGovernanceAutomationPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GovernanceAutomationPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getAutomationFlowPreview: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The preview. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationFlowPreview"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getAutomationFlowLog: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The log. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationFlowLog"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    updateAutomationFlow: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AutomationFlowInput"] & components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AutomationFlowSaved"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -62986,523 +64699,6 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
-        };
-    };
-    getLabelDrafts: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": { [key: string]: unknown };
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": { [key: string]: unknown };
-                };
-            };
-        };
-    };
-    saveLabelDraft: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": { [key: string]: unknown };
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": { [key: string]: unknown };
-                };
-            };
-        };
-    };
-    reviewLabelDraft: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": { [key: string]: unknown };
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": { [key: string]: unknown };
-                };
-            };
-        };
-    };
-    proposeScoreSchema: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody?: {
-            content: {
-                "application/json": { [key: string]: unknown };
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": { [key: string]: unknown };
-                };
-            };
-        };
-    };
-    getEngineStatus: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["EngineStatus"];
-                };
-            };
-        };
-    };
-    listSearchCorpora: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["SearchCorpora"];
-                };
-            };
-        };
-    };
-    registerSearchCorpus: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SearchCorpusInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["SearchCorpus"];
-                };
-            };
-        };
-    };
-    engineSearch: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["SearchEngineResult"];
-                };
-            };
-        };
-    };
-    indexSearchEntry: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SearchIndexInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["SearchIndexEntry"];
-                };
-            };
-        };
-    };
-    removeSearchEntry: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["SearchIndexRemoveInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["EngineRemoved"];
-                };
-            };
-        };
-    };
-    listScoreProfiles: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["ScoreProfiles"];
-                };
-            };
-        };
-    };
-    saveScoreProfile: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ScoreProfileInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["ScoreProfile"];
-                };
-            };
-        };
-    };
-    evaluateScore: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ScoreEvaluateInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["ScoreEvaluation"];
-                };
-            };
-        };
-    };
-    listScoreHistory: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["ScoreHistory"];
-                };
-            };
-        };
-    };
-    listContractSchemas: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["ContractSchemas"];
-                };
-            };
-        };
-    };
-    saveContractSchema: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ContractSchemaInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["ContractSchema"];
-                };
-            };
-        };
-    };
-    validateContract: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ContractValidateInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["ContractValidation"];
-                };
-            };
-        };
-    };
-    listEngineLabels: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["LabelCatalogue"];
-                };
-            };
-        };
-    };
-    upsertLabel: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["EngineLabelInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["LabelEntry"];
-                };
-            };
-        };
-    };
-    resolveLabel: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["LabelResolution"];
-                };
-            };
-        };
-    };
-    resolveLabelsBatch: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["LabelResolveBatchInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["LabelResolutions"];
-                };
-            };
-        };
-    };
-    listAttachmentProfiles: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["AttachmentProfiles"];
-                };
-            };
-        };
-    };
-    saveAttachmentProfile: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttachmentProfileInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["AttachmentProfile"];
-                };
-            };
-        };
-    };
-    registerAttachment: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttachmentInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["AttachmentRecord"];
-                };
-            };
-        };
-    };
-    listAttachments: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["AttachmentList"];
-                };
-            };
-        };
-    };
-    auditAttachmentDownload: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttachmentDownloadInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["AttachmentRecord"];
-                };
-            };
-        };
-    };
-    setAttachmentStatus: {
-        parameters: {
-            query?: { [key: string]: string | number | undefined };
-            header?: never;
-            path?: { [key: string]: string };
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["AttachmentStatusInput"];
-            };
-        };
-        responses: {
-            200: {
-                headers: { [name: string]: unknown };
-                content: {
-                    "application/json": components["schemas"]["AttachmentRecord"];
-                };
-            };
         };
     };
     getWeatherConfig: {
