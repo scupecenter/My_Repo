@@ -17,12 +17,12 @@ const trimCfg = (c: AiConfig): AiConfig => ({
   },
   redact: c.redact.map((r) => r.trim()).filter(Boolean),
 });
-const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact] });
+const pick = (s: AiConfig): AiConfig => trimCfg({ access: s.access, provider: s.provider, providers: { local: { ...s.providers.local, models: [...s.providers.local.models] }, external: { ...s.providers.external, models: [...s.providers.external.models] } }, external_allowed: s.external_allowed, fallback: s.fallback, features: { ...s.features }, per_user_daily: s.per_user_daily, global_daily: s.global_daily, keep_text: s.keep_text, redact: [...s.redact], retention_days: s.retention_days });
 
 /**
  * Settings > AI (migration 1661, contract 0.15.1661): the one place that connects the workspace to a model. The admin
  * chooses the mode: off (no read, no write; the default), read only, or read and write (write needs read). A local model
- * on the internal server (any provider-compatible model server) or an external provider, each with its own endpoint,
+ * on the internal server (any provider-compatible server) or an external provider, each with its own endpoint,
  * model list and timeout; nothing leaves the network while external_allowed is off. Provider keys write-only;
  * per-feature switches; daily limits; the per-use audit. A System Admin or an all-regions delegate of `ai` edit saves
  * with a reason and a step-up (audited). Switching the mode back to off is the instant kill switch.
@@ -51,7 +51,7 @@ export function AiSettings() {
       && (!p.default_model || p.models.includes(p.default_model))
       && p.timeout_ms >= 3000 && p.timeout_ms <= 120000;
   };
-  const ok = okProvider('local') && okProvider('external') && cfg.per_user_daily >= 1 && cfg.per_user_daily <= 1000 && cfg.global_daily >= 1 && cfg.global_daily <= 100000;
+  const ok = okProvider('local') && okProvider('external') && cfg.per_user_daily >= 1 && cfg.per_user_daily <= 1000 && cfg.global_daily >= 1 && cfg.global_daily <= 100000 && cfg.retention_days >= 7 && cfg.retention_days <= 3650;
   const setC = (p: Partial<AiConfig>) => setDraft({ ...cfg, ...p });
   const setP = (kind: AiProviderKind, p: Partial<AiConfig['providers']['local']>) => setDraft({ ...cfg, providers: { ...cfg.providers, [kind]: { ...cfg.providers[kind], ...p } } });
   const save = (reason: string) => set.mutate({ version: cur.version, config: trimCfg(cfg), reason }, { onSuccess: () => { toast(t('settings.audited')); setOpen(false); setDraft(null); setKeyText(''); } });
@@ -133,6 +133,9 @@ export function AiSettings() {
           <input className="input" dir="ltr" type="number" min={1} max={100000} data-testid="aiset-global" value={cfg.global_daily} onChange={(e) => setC({ global_daily: Number(e.target.value) })} />
         </label>
       </div>
+      <label className="block space-y-1 text-sm" title={t('aiset.retention_tip')}><span>{t('aiset.retention')}</span>
+        <input className="input w-40" dir="ltr" type="number" min={7} max={3650} data-testid="aiset-retention" value={cfg.retention_days} onChange={(e) => setC({ retention_days: Number(e.target.value) })} />
+      </label>
       <label className="flex items-center gap-2 text-sm" title={t('aiset.keep_text_tip')}>
         <input type="checkbox" data-testid="aiset-keep-text" checked={cfg.keep_text} onChange={(e) => setC({ keep_text: e.target.checked })} />{t('aiset.keep_text')}
       </label>
