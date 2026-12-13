@@ -46,11 +46,14 @@ CREATE INDEX IF NOT EXISTS pmo_benefit_goal_links_goal ON public.pmo_benefit_goa
 -- only when empty; a non-empty one is left for a manual, audited move into the register
 -- rather than silently discarded.
 DO $$
+DECLARE empty boolean;
 BEGIN
-  IF to_regclass('public.pmo_benefit_reviews') IS NOT NULL
-     AND EXISTS (SELECT 1 FROM pg_class c WHERE c.oid = 'public.pmo_benefit_reviews'::regclass AND c.relkind = 'r')
-     AND NOT EXISTS (SELECT 1 FROM public.pmo_benefit_reviews) THEN
-    DROP TABLE public.pmo_benefit_reviews;
+  IF EXISTS (SELECT 1 FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
+              WHERE n.nspname = 'public' AND c.relname = 'pmo_benefit_reviews' AND c.relkind = 'r') THEN
+    EXECUTE 'SELECT NOT EXISTS (SELECT 1 FROM public.pmo_benefit_reviews)' INTO empty;
+    IF empty THEN
+      DROP TABLE public.pmo_benefit_reviews;
+    END IF;
   END IF;
 END $$;
 
@@ -229,7 +232,7 @@ BEGIN
   def := pg_get_functiondef('public.data_reset_core(boolean,text,jsonb,uuid,uuid,text[],uuid[])'::regprocedure);
   IF position('''pmo_benefit_goal_links''' IN def) = 0 THEN
     IF position('''baseline_entries'', ''baseline_versions'',' IN def) = 0 THEN RAISE EXCEPTION 'data_reset_core: the delete order anchor was not found'; END IF;
-    def := replace(def, '''baseline_entries'', ''baseline_versions'',', '''pmo_benefit_goal_links'', ''pmo_benefit_reviews'', ''baseline_entries'', ''baseline_versions'',');
+    def := replace(def, '''baseline_entries'', ''baseline_versions'',', '''pmo_benefit_goal_links'', ''baseline_entries'', ''baseline_versions'',');
     EXECUTE def;
   END IF;
 END $$;

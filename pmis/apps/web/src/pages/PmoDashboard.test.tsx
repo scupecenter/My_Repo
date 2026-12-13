@@ -35,7 +35,7 @@ describe("pmo dashboard", () => {
     expect(screen.getAllByText(/needs #3872/)).toHaveLength(2);
     expect(await screen.findByTestId("pmo-reconciliation")).toHaveTextContent("The two paths agree within the recorded bound");
     expect(await screen.findByTestId("pmo-alerts-summary")).toBeInTheDocument();
-    expect(screen.getByTestId("pmo-region-link")).toBeInTheDocument();
+    expect(screen.getAllByTestId("pmo-region-link")).toHaveLength(3);
   });
 
   it("opens a project's site rows with a return link to /pmo", async () => {
