@@ -626,6 +626,8 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/exports/:id/download'],
   ['get', '/engines/import/profiles'],
   ['post', '/engines/import/paste-preview'],
+  ['post', '/engines/import/column-mapping/learn'],
+  ['post', '/engines/import/column-mapping/suggest'],
   ['get', '/engines/templates/kinds'],
   ['post', '/engines/templates/render'],
   ['get', '/engines/settings'],
