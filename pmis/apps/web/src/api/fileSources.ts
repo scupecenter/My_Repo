@@ -17,7 +17,7 @@ export function useSaveFileSource() {
   });
 }
 
-export type RecordFiles = components['schemas']['RecordFileList'];
+type RecordFiles = components['schemas']['RecordFileList'];
 /** The live files of one record from every file source (contract 0.15.923). */
-export const useRecordFiles = (kind: string, id: string) =>
+const useRecordFiles = (kind: string, id: string) =>
   useQuery({ queryKey: ['record-files', kind, id], enabled: !!kind && !!id, queryFn: () => api.get<RecordFiles>(`/files?kind=${encodeURIComponent(kind)}&id=${encodeURIComponent(id)}`) });
