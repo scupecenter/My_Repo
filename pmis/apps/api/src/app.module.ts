@@ -84,6 +84,9 @@ import { LogHmacService } from './auth/log-hmac.service';
 import { PasswordService } from './auth/password.service';
 import { CspReportController } from './security/csp-report.controller';
 import { ClientErrorsController } from './logs/client-errors.controller';
+import { ApiPerfController } from './perf/api-perf.controller';
+import { ApiPerfInterceptor } from './perf/api-perf.interceptor';
+import { ApiPerfService } from './perf/api-perf.service';
 import { SettingsCoverageController } from './settings/settings-coverage.controller';
 import { RateLimiter } from './auth/rate-limiter';
 import { SessionGuard } from './auth/session.guard';
@@ -447,6 +450,7 @@ GuestAccessController,
       TemplateNoticeSettingsController,
       CspReportController, // SEC-3
       ClientErrorsController, // 9113 Report2 opportunity 5
+      ApiPerfController, // 9612 server-side API performance measurement
       SettingsCoverageController, // Report2 F5/F6/F7 coverage UI (SQL doors #3420)
       DuplicateRowsSettingsController,
       ScenarioSettingsController, SiteApplicabilityController, // P1 (0052)
@@ -560,7 +564,9 @@ GuestAccessService,
       FinanceControlsService, // 0.15.1065 (GR-7)
       FinanceBudgetService, // 0.15.673 (0673)
       DashboardCacheService, // short cache of the /dashboard figures (30 s, scope-keyed)
+      ApiPerfService, // 9612 measurement buffer and flush
       { provide: APP_GUARD, useClass: SessionGuard },
+      { provide: APP_INTERCEPTOR, useClass: ApiPerfInterceptor }, // 9612 outermost: measures the whole request including its transaction
       { provide: APP_INTERCEPTOR, useClass: DashboardCacheInvalidator }, // before TxInterceptor: clears the dashboard cache after a configuration write has committed
       { provide: APP_INTERCEPTOR, useClass: TxInterceptor },
       { provide: APP_INTERCEPTOR, useClass: ExportLockInterceptor }, // 0.15.190 (0290): after TxInterceptor, so the lock is read inside the request transaction

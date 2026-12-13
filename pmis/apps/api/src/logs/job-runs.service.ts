@@ -50,7 +50,7 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   onApplicationBootstrap(): void {
     if (!this.config.jobsEnabled) return;
     this.cycle('security_alerts', ALERT_EVERY_MS, 'alert_cadence_minutes', 60_000,
-      async () => { await this.evaluateAlerts(); await this.escalateClientErrors(); });
+      async () => { await this.evaluateAlerts(); await this.escalateClientErrors(); await this.checkApiPerfRegression(); });
     this.cycle('log_purge', PURGE_EVERY_MS, 'purge_interval_hours', 3600_000, () => this.purgeAll());
     const w = setInterval(() => void gated(this.db, 'historical_waiver_expire', () => this.expireHistoricalWaiver()), ALERT_EVERY_MS);
     // 0149 (W7): the automatic lock of the Daily Plan and the reminder of an empty next working day (dp_tick, idempotent)
@@ -154,6 +154,17 @@ export class JobRunsService implements OnApplicationBootstrap, OnModuleDestroy {
   async purgeAll(): Promise<void> {
     await this.purge();
     await this.purgeClientErrors();
+    await this.purgeApiPerf();
+  }
+
+  /** 9612: recent p95 against baseline p95 per route; the door runs only as the job named api_perf_regression. */
+  checkApiPerfRegression(): Promise<number | null> {
+    return this.run('api_perf_regression', async (tx) => Number((await tx.$queryRaw<{ n: bigint }[]>`SELECT perf_regression_check() AS n`)[0]?.n ?? 0));
+  }
+
+  /** 9612: samples and acknowledged alerts past the configured retention; job-only door. */
+  purgeApiPerf(): Promise<number | null> {
+    return this.run('api_perf_purge', async (tx) => Number((await tx.$queryRaw<{ n: bigint }[]>`SELECT perf_purge() AS n`)[0]?.n ?? 0));
   }
 
   /** 9373: open client-error alerts re-notify the admins while escalation is on (off by default). */
