@@ -165,7 +165,7 @@ describe('the answer writer (the engine callback door)', () => {
     expect(msgs.map((m) => m.role)).toEqual(['question', 'answer', 'answer']);
     expect(msgs[1]!.citations).toEqual([]);
     expect(msgs[2]!.citations[0]!.href).toBe('/registers/incidents?state=open');
-    const audit = await db.query(`SELECT actor_id, after FROM audit_log WHERE action = 'ask_answer' AND entity_id = $1 ORDER BY created_at DESC, id DESC`, [tid]);
+    const audit = await db.query(`SELECT actor_id, after FROM audit_log WHERE action = 'ask_answer' AND entity_id = $1 ORDER BY at DESC, id DESC`, [tid]);
     expect(audit.rows[0]?.actor_id).toBeNull();
     expect(audit.rows[0]?.after?.citations?.[0]?.label).toBe('Incidents register');
   });
