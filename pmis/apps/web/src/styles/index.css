@@ -3,6 +3,7 @@
 @import './appearance.css';
 @import './settingsUi.css';
 @import './primerShell.css';
+@import './primer.css';
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
