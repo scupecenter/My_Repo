@@ -34,6 +34,8 @@ import {
 } from './unified-search-completion';
 import {
   matrixCoverage,
+  matrixRunResult,
+  type MatrixRunResult,
   requiredMatrixCases,
   type MatrixCoverage,
   type PlatformIntegrationTestMatrixSettings,
@@ -286,5 +288,14 @@ export class EnginesService {
     executedCaseIds: string[],
   ): MatrixCoverage {
     return matrixCoverage(settings, executedCaseIds);
+  }
+
+  /** Matrix entry/exit decision for one run on an exact head; runs nothing itself. */
+  integrationTestMatrixResult(
+    settings: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
+    executedCaseIds: string[],
+    exactHead: string | null | undefined,
+  ): MatrixRunResult {
+    return matrixRunResult(settings, executedCaseIds, exactHead);
   }
 }

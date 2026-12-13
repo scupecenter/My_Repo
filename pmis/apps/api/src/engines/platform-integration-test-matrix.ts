@@ -17,22 +17,30 @@ export const PLATFORM_INTEGRATION_TEST_MATRIX_SETTINGS_KEY = 'platform.integrati
 
 /** Every integration area of the platform; an admin may narrow the required set. */
 export const PLATFORM_INTEGRATION_AREAS = [
+  'ai',
+  'ask',
+  'connect',
+  'reports',
+  'pmo',
+  'pmis',
   'notifications',
+  'mobile_offline',
   'integrations_hub',
   'workflow_orchestration',
-  'mobile_offline',
   'knowledge',
   'unified_search',
   'data_quality',
   'settings',
   'identity_access',
   'documents',
-  'reports',
-  'connect',
 ] as const;
 
 /** Every scenario each area must prove; an admin may narrow the required set. */
 export const PLATFORM_INTEGRATION_SCENARIOS = [
+  'happy_path',
+  'permission_denied_path',
+  'offline_path',
+  'failure_path',
   'settings_off_is_inert',
   'settings_on_activates',
   'permission_denied',
@@ -138,5 +146,44 @@ export function matrixCoverage(
     missing,
     unknown,
     passes: coveragePercent >= settings.passCoveragePercent,
+  };
+}
+
+export interface MatrixRunResult extends MatrixCoverage {
+  /** Exact head the run executed on; a result without it proves nothing. */
+  exactHead: string | null;
+  entryCriteriaMet: boolean;
+  exitCriteriaMet: boolean;
+  /** Named reasons entry/exit failed; empty when both pass. */
+  blockers: string[];
+}
+
+/** Entry/exit decision for one matrix run: entry needs the matrix on and an exact head
+ *  recorded; exit needs coverage at the threshold with no unknown case ids. The result is
+ *  what gets recorded (Master Tests); this runs no test itself. */
+export function matrixRunResult(
+  stored: Partial<PlatformIntegrationTestMatrixSettings> | null | undefined,
+  executedCaseIds: string[],
+  exactHead: string | null | undefined,
+): MatrixRunResult {
+  const settings = resolvePlatformIntegrationTestMatrixSettings(stored);
+  const coverage = matrixCoverage(settings, executedCaseIds);
+  const head = typeof exactHead === 'string' && /^[0-9a-f]{7,40}$/i.test(exactHead.trim()) ? exactHead.trim() : null;
+  const blockers: string[] = [];
+  if (!settings.enabled) blockers.push('Matrix is off: entry criteria not met.');
+  if (head === null) blockers.push('Exact head not recorded: entry criteria not met.');
+  const entryCriteriaMet = blockers.length === 0;
+  if (entryCriteriaMet && coverage.missing.length > 0)
+    blockers.push(`${coverage.missing.length} required case(s) missing.`);
+  if (entryCriteriaMet && coverage.unknown.length > 0)
+    blockers.push(`${coverage.unknown.length} unknown case id(s) executed.`);
+  if (entryCriteriaMet && !coverage.passes)
+    blockers.push(`Coverage ${coverage.coveragePercent}% is below ${settings.passCoveragePercent}%.`);
+  return {
+    ...coverage,
+    exactHead: head,
+    entryCriteriaMet,
+    exitCriteriaMet: entryCriteriaMet && blockers.length === 0,
+    blockers,
   };
 }

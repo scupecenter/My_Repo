@@ -8,6 +8,7 @@ import {
   PLATFORM_INTEGRATION_AREAS,
   PLATFORM_INTEGRATION_SCENARIOS,
   matrixCoverage,
+  matrixRunResult,
   requiredMatrixCases,
 } from '../src/engines/platform-integration-test-matrix';
 
@@ -85,5 +86,26 @@ describe('platform integration test matrix', () => {
     expect(coverage.coveragePercent).toBe(50);
     expect(coverage.passes).toBe(false);
     expect(matrixCoverage({ ...settings, passCoveragePercent: 50 }, ['notifications.settings_off_is_inert']).passes).toBe(true);
+  });
+});
+
+describe('horizontal completion: matrix entry/exit on an exact head', () => {
+  const settings = { enabled: true, requiredAreas: ['ai', 'ask', 'connect', 'reports', 'pmo', 'pmis', 'notifications', 'mobile_offline'],
+    requiredScenarios: ['happy_path', 'permission_denied_path', 'offline_path', 'failure_path'] };
+  it('covers the spec areas and scenarios', () => {
+    const cases = requiredMatrixCases(settings);
+    expect(cases).toHaveLength(32);
+    expect(cases).toContain('pmo.offline_path');
+    expect(cases).toContain('ai.failure_path');
+  });
+  it('entry needs on + exact head; exit needs full coverage, no unknowns', () => {
+    const all = requiredMatrixCases(settings);
+    expect(matrixRunResult(settings, all, 'abc1234').exitCriteriaMet).toBe(true);
+    expect(matrixRunResult(settings, all, null).entryCriteriaMet).toBe(false);
+    expect(matrixRunResult(null, all, 'abc1234').entryCriteriaMet).toBe(false);
+    const partial = matrixRunResult(settings, all.slice(1), 'abc1234');
+    expect(partial.exitCriteriaMet).toBe(false);
+    expect(partial.blockers.join(' ')).toContain('missing');
+    expect(matrixRunResult(settings, [...all, 'typo.case'], 'abc1234').exitCriteriaMet).toBe(false);
   });
 });
