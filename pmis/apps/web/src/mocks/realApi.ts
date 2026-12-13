@@ -8,6 +8,9 @@ import { HYBRID, isHybrid, isRealJob } from '@/lib/hybrid';
  * Keep this the single list; the real API grows by adding lines here, and by changing `VITE_REAL_API` later.
  */
 export const REAL_API_AUTH_USERS = [
+  // Engine package I: relations catalogue door (incl. the admin orchestration registry screen) and graph validation.
+  ['get', '/engines/catalogue'],
+  ['post', '/engines/graph/validate'],
   // GAP2-06..09 (migration 9120): advanced operations.
   ['get', '/settings/advanced-ops'],
   ['put', '/settings/advanced-ops'],
@@ -509,6 +512,12 @@ export const REAL_API_AUTH_USERS = [
   ['get', '/me/notification-prefs/decisions'],
   ['get', '/admin/notification-personal'],
   ['put', '/admin/notification-personal'],
+  ['get', '/admin/notification-quiet-summary'],
+  ['put', '/admin/notification-quiet-summary'],
+  ['get', '/admin/notification-channel-failure'],
+  ['put', '/admin/notification-channel-failure'],
+  ['get', '/admin/notification-alert-dedupe'],
+  ['put', '/admin/notification-alert-dedupe'],
   ['get', '/admin/notification-escalation'],
   ['put', '/admin/notification-escalation'],
   ['get', '/admin/web-push'],
@@ -1198,6 +1207,11 @@ export const REAL_API_AUTH_USERS = [
   ['delete', '/settings/integrations/github/repos/:id'],
   ['get', '/integrations/github/links'],
   ['post', '/integrations/github/webhook'],
+  ['get', '/settings/integrations/outbound/channels'],
+  ['put', '/settings/integrations/outbound/channels/:key'],
+  ['post', '/settings/integrations/outbound/channels/custom'],
+  ['post', '/settings/integrations/outbound/destinations/:id/test'],
+  ['post', '/settings/integrations/outbound/deliveries/:id/requeue'],
   ['get', '/settings/integrations/inbound'],
   ['put', '/settings/integrations/inbound/sources/:id'],
   ['post', '/settings/integrations/inbound/sources'],

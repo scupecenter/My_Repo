@@ -13,7 +13,12 @@ info:
     - 0.15.9660 (2026-12-13, migration 9660, mirror `db/sql/9660_pmo_settings_registry_keys.sql`): the PMO settings keys `pmo.settings` and `pmo.telecom_metrics` declared in the central settings registry with their complete seed defaults (every behaviour switch off by default), and the programme-consistency check in `pmo_project_save` made dynamic so project creation works before the programme tables land. Additive, no new path.
     - 0.15.10947 (2026-12-13, migration 10947, mirror `db/sql/10947_portfolio_insight_pack.sql`): the portfolio insight pack HTTP surface — `GET`/`PUT /settings/dashboard/portfolio-insight` (read `dashboard.view`, write `admin.settings` edit, reason, If-Match, audited), `GET /portfolio/insight` plus stakeholder-engagement, benchmark, capability-map, contractor-360, coverage-layer and lessons reads, and `POST /portfolio/insight/{kind}` (admin.settings edit, reason, audited, central notifications), over the existing database doors. The setting `portfolio.insight` stays off by default exactly as seeded; while off every data door answers 404 `not_found` and the web section does not mount or query. Additive; nothing changes until an admin enables it.
     - 0.15.10930 (2026-12-12): five governance automations (migration 10930, mirror `db/sql/10930_governance_automations.sql`). Additive, all OFF by default. `GET /settings/automation-flows` gains `governance`; `PUT /settings/automation-flows/governance-settings` saves complete settings with reason/audit; `GET /settings/automation-flows/governance-preview` counts candidates and writes nothing. Daily automation job runs approval escalation/auto-approval, duplicate merge, data-quality repair, quarantine release and permission renewal under thresholds, journal, audit and central notifications.
+    - 0.15.10460 (2026-12-12, package I engine unification): `GET /engines/catalogue` (`getEngineCatalogue`) — the ONE relations catalogue (`register_links`) through a permission-filtered read door (a link is listed only when the caller holds `view` on both registers' modules) plus the shared graph/document-slot/e-sign vocabularies; `POST /engines/graph/validate` (`validateDependencyGraph`) — the one dependency graph engine (FS/SS/FF/SF + lag, cycle path, topological order, critical path, bounded impact; at most 500 nodes / 2000 edges, 422 on shape errors). No table, grant, role, setting or permission key change; nothing writes.
     - 0.15.9658 (2026-12-13): the automation settings keys registered in the central registry (migration 9658, mirror `db/sql/9658_settings_registry_automation_keys.sql`). Additive, no new path. `automation.orchestration` (4297) and `automation.governance` (10930) are declared once with their complete seed defaults (every switch OFF), validation, global scope, Arabic/English editor labels, owner doors, the Automation flows screen and where-used consumers, so the completeness check stays empty after the main-in union with the settings registry (9639-9657). No default changes and admin-set values are untouched; notifications stay central through `notify_emit`.
+    - 0.15.9688 (2026-12-13): repeated same-state alerts grouped on the central notifications path (migration 9688, mirror `db/sql/9688_notification_alert_dedupe.sql`), off by default; urgent alerts and required escalation always bypass grouping. `GET`/`PUT /admin/notification-alert-dedupe` (System Admin, audited, reason, `If-Match`): `enabled`, `window_minutes`, `grouping_keys`, `urgent_bypass` (always true) and 24-hour `metrics`. Additive.
+    - 0.15.9652 (2026-12-12): quiet-time summary, channel digest with personal digest schedule, and per-step escalation channel/method with quiet-hours respect (migration 9652, mirror `db/sql/9652_notification_quiet_digest_escalation.sql`), on the one channel store of 4038/4039/9651. Additive, everything off by default. `GET`/`PUT /admin/notification-quiet-summary` (System Admin, audited, reason, `If-Match`): `quiet_summary`, `channel_digest`, `channel_digest_hour`, `channel_digest_weekday`, `channel_digest_channels`. `NotificationPrefs` gains `digest_hour`/`digest_weekday` (null = organisation policy) and `PUT /me/notification-prefs` accepts them; the channel opt-out widens to telegram/web_push. `NotificationEscalationStep` gains `channels`, `method` (`in_app_only` default or `in_app_and_channels`), `respect_quiet_hours` (default false) and `quiet_hours_action` (`defer` default or `in_app_only`). Also `GET`/`PUT /admin/notification-channel-failure` (System Admin, audited, reason, `If-Match`): the complete settings of the 4038 channel-failure feed (`enabled` off by default, `escalate_after_dead`, `notify_system_admins`, `automation_event`).
+    - 0.15.9651 (2026-12-12): personal per-type choice for every channel (migration 9651): `NotificationPrefs.types[].channels` carries in_app, email, sms, whatsapp, telegram, web_push, webhook, chat and admin-defined custom_* (default on, mandatory always on), `NotificationPrefs.custom_channels` names the admin-defined columns, and `PUT /me/notification-prefs` accepts the same channel keys per type (unknown channel refused). Person-delivered channels (bell, e-mail, SMS/WhatsApp to the recipient, web push) honour it; organisation destinations stay under the admin matrix. Quiet hours and digest unchanged. Additive.
+    - 0.15.9627 (2026-12-12): admin-defined notification channels from settings (migration 9627): `POST /settings/integrations/outbound/channels/custom` creates a custom_* channel OFF with a sealed secret; destinations may be of a custom_* kind; test send covers custom destinations; the policy matrix may store custom_* columns (off by default). Also 0.15.9626: test send for webhook/chat/email destinations and WhatsApp approved_template_name/language settings.
     - 0.15.9657 (2026-12-13): the settings keys seeded on main registered in the central registry (migration 9657, mirror `db/sql/9657_settings_registry_main_keys.sql`). Additive, no new path. `approvals.limits`, `logs.legal_hold`, `connector_sms`, `connector_calendar`, `rag.thresholds`, `attendance.config`, `reports.library.suggest_tags`, `reports.library.show_counts`, `ai.config`, `privacy.masked_fields`, `registers.link_derive`, `dashboard.portfolio` and `multi_project.config` (with the 9445 isolation switch) are declared once with their seed defaults, owner doors and screens, so the completeness check stays empty after the main-in union. The main-constants and code-integrity migrations are renumbered 9655 and 9656 so lexical migration order runs them after 9639 creates `settings_registry`.
     - 0.15.9655 (2026-12-12): main constants declared in the settings registry (migration 9655). Additive, override off by default. `GET /settings/engine/constants` lists the five `constants.*` groups (265 fallbacks, 31 notification types, 260 messages, RAG, timers) with bilingual labels.
     - 0.15.9654 (2026-12-12): the last unregistered settings keys registered (migration 9654, mirror `db/sql/9654_settings_registry_remaining_keys.sql`). Additive, no new path. A full re-scan of the code corpus (settings seeds, calc_setting / log_setting readers, direct settings reads in SQL and TypeScript, guarded-key triggers, system_values_catalogue(), dynamic key prefixes) found ten live keys still missing from `settings_registry`; each is declared once with its verified default, validation, global scope, Arabic/English editor labels, owner door, screen and where-used consumers: `calc.rfi_not_before_gate` (bool, true), `security_alerts` (object, owner `log_set_alert_settings`), `forms.blank_rows.DN` / `.RN` / `.PAC` (int, 3), `email_change.verify_hours` (int 1 to 168, default 24), `stepup_max_age_seconds` (int 30 to 3600, default 300, the legacy step-up window), `system.contract_version` (text `0.15.<migration>`, unrecorded by default), `logs.integrity.sync_max_rows` (int, 200000) and `library.archive` (object, owner `admin_set_library_archive`). The registry key validation (table CHECK, `admin_register_settings_key`, API schema) is widened from lowercase-only to a lowercase first letter followed by letters, digits, `.` `-` and `_`, so the live uppercase-suffix keys register; every existing key still matches. The completeness check (`GET /settings/registry/completeness`) now reports empty `in_settings_missing`, `in_scoped_missing` and `in_system_values_missing`. No default changes; admin-set values are untouched. No permission, role or grant change.
@@ -64,6 +69,7 @@ info:
     - 0.15.8932 (2026-12-08): security narrowing, no route or key change (migration 8932, mirror `db/sql/8932_wh_need_lines_revoke.sql`). The application roles lose EXECUTE on the internal `wh_site_need_lines(uuid)`, restoring security case P7-12 (the direct call is refused); `GET /warehouse/demand` reads the lines through the batch door `wh_site_need_lines_batch(uuid[])` added in 0.15.8079, region-checked inside, and `wh_site_dispatch(uuid)` stays callable as before. No endpoint, table, permission key or role change.
     - 0.15.9152 (2026-12-07): P-18, settings inheritance system > global > project > user (migration 9152, mirror `db/sql/9152_settings_inheritance.sql`). Additive. New table `settings_scoped` (one row per key and scope owner; scopes `system`, `project`, `user`, `device`; the `global` layer stays the `settings` table itself, so every existing reader and writer is unchanged). New `GET /settings/resolved` (`getResolvedSetting`, `admin.settings` view): the effective value of one key for the caller, with the scope it won at (user, then device, then project, then global, then system; a device override beats the project default but never the user's own choice). New `GET /settings/scoped` (`listScopedSettings`, `admin.settings` view): the rows of one list (admin, user, device or multi-project). New `PUT /settings/scoped` (`saveScopedSetting`) and `DELETE /settings/scoped` (`deleteScopedSetting`, both `admin.settings` edit, reason, audited `scoped_setting_update` / `scoped_setting_delete`); the global layer is not writable here — it stays owned by the existing per-setting doors. No permission, role or grant change; the new table, grants and functions are listed in the pull request for the owner.
     - 0.15.9120 (2026-12-06, GAP2-06..09): advanced operations (migration 9120, off by default): `GET`/`PUT /settings/advanced-ops`, approval quorum, vendor SLA, document review and incident investigation routes. Contract sync for PR #3425; no behaviour change.
+    - 0.15.9668 (2026-12-13): N-063, the union of 4038 and 5066 (migration 9668, mirror `db/sql/9668_notification_channel_kinds_after_chat.sql`). Additive. 5066 re-created the destination kind CHECK and `admin_save_outbound_destination` with (webhook, email, chat) only, which dropped the messenger channel kinds of 4038; 9668 restores the union (webhook, email, chat, whatsapp, sms, telegram, mock) in both places with the same asserted, idempotent patch as 4038. No contract shape change: the `kind` enum already listed the union. No table, permission key, role or grant.
     - 0.15.8855 (2026-12-07, FT-46): weekly re-fire of the company document expiry rule (migration 8855, mirror `db/sql/8855_company_doc_expiry_weekly.sql`). Additive. The kind `company_doc_expiry` takes one more optional param `repeat_weekly` (boolean, default false) in `AlertRule.params`, `AlertRuleInput.params` and the catalogue of `GET /settings/alert-rules`. Off: one fire per document and expiry date, as before. On: while the document stays expired and not renewed it fires again once per full 7 days past the expiry date (period `exp:<date>:w<n>`). No new path, table or grant.
     - 0.15.9103 (2026-12-06, GAP2-16): staff registry completion (migration 9103, mirror `db/sql/9103_staff_registry_status_import.sql`). Deactivate/reactivate are real (`people_set_staff_status`, administrator only, reason, step-up, If-Match, audited; deactivation disables the linked account and revokes its sessions, refused `last_admin`/`self_beneficiary`; reactivation is registry-only). New `POST /staff-registry/bulk-deactivate` (one step-up, done/skipped/failed) and `GET /staff-registry/import/template` (issued TPL-STAFF). `POST /staff-registry/import` is two-phase: `mode=preview` returns the diff (new/changed/unchanged/error) and writes nothing, `mode=apply` with a reason imports the valid rows only and answers the batch ID and counts; absent rows untouched, a status change of an existing row is an error row, a missing/invalid `_tpl` or retired version is 422 `template_rejected` and logged. No table, permission key, role or RLS change.
     - 0.15.4297 (2026-12-07, I-1 stage 1): the automation rules (migration 4297, mirror `db/sql/4297_automation_flows.sql`; spec I-1, PR #3070). Additive. One rule = trigger + conditions + actions, a Settings row (System Admin, reason, If-Match, audited `automation_flow_create`/`automation_flow_update`); rules start OFF. Triggers (closed): `state_changed` {register_key, to [submitted, in_review, approved, returned]} (the spec words map onto the version's lifecycle marks: submitted = submitted_at set and past entry, returned = entry with return_count > 0), `date_reached` {register_key, date_field, days_before 0..365, days_after 0..365}, `record_idle` {register_key, state, days 1..3650} (the live version, not only approved ones), `weekly_status_missing` {}. Conditions are a filter tree in the saved-views grammar on screen `register-<key>`, compiled server-side (FilterCatalogService); a weekly rule takes none. Actions (1..10): `notify` {audience system_admin|module|group|role|ball_holder, EN/AR templates with {{record}}, {{region}}, {{state}}, {{days}}, {{due}}, {{field}}, {{register}}, {{week}}} (in-app, kind `alert_rule`, so the mail opt-in applies unchanged), `link_proposal` {link_trigger_id} (what the named enabled link trigger would propose for the record, one proposal per trigger and source version, entry holders told), `pm_draft` {schedule_id} (one entry draft from a pm.schedules schedule when due, as the System actor, then the schedule moves on; claimed once per rule, schedule and due date). New `GET /settings/automation-flows` (`getAutomationFlows`, System Admin: the rules, the alert rules of the two reused kinds and the link triggers read through, plus the form catalogues), `POST /settings/automation-flows` (`createAutomationFlow`), `PUT /settings/automation-flows/{id}` (`updateAutomationFlow`, If-Match, code immutable), `GET /settings/automation-flows/{id}/preview` (`getAutomationFlowPreview`: what the rule would do today, writes nothing, targets already fired in the period left out) and `GET /settings/automation-flows/{id}/log` (`getAutomationFlowLog`: the fire log). The daily job reads the rules after the link triggers (`automation_flows` step): pending targets narrowed by the compiled conditions, fired one by one (one fire per rule, period key and target), then the PM drafts. A rule never writes an approved record in place. No new right, role, grant or mail kind.
@@ -181,6 +187,8 @@ info:
     - 0.15.1009 (2026-12-01): personal digest choice (FINAL-T5 (a), migration 1007, mirror `db/sql/1007_notification_digest_frequency.sql`). Additive. `NotificationPrefs.digest_frequency` (default, daily, weekly, off) and the same optional field on `PUT /me/notification-prefs`. No new endpoint, no permission change.
     - 0.15.1876 (2026-12-03): DAY1-50 phase 1, the dependency report of a register column (migration 1876, mirror `db/sql/1876_column_delete_dependencies.sql`). Additive. `getRegisterColumnImpact` answers `dependencies`: the computed columns of the register whose formula names the column, the derive rules that read it (the target's link field or the named source value), the link triggers that watch it, and whether the current register template carries it. Shown in the delete dialog before the reason; a delete or a deactivation is unchanged.
     - 0.15.1501 (2026-12-01): the team of a weekly status update is a code of the new critical list `StatusUpdateTeam` (audit B7; migration 1501, mirror `db/sql/1501_status_update_teams_list.sql`). The `team` query parameter and `StatusUpdateInput.team` lose the fixed enum `cw` / `te` and take any code of the list (seeded cw and te; admins manage the teams in Settings > Registers > Lists, a new team needs no deploy); the filter accepts an inactive code (a deactivated team keeps its updates). `x_status_post` validates against the list (`not_in_list`); the column CHECK is gone. Health, calendar kinds and label colours stay fixed.
+    - 0.15.4039 (2026-12-01): send to the recipient (N-063, migration 4039, mirror `db/sql/4039_notification_to_recipient.sql`). Additive. `OutboundChannel.to_recipient` (admin switch, whatsapp and sms only, default false) and `OutboundChannelInput.to_recipient` (optional); `NotificationPrefs.channel_optout` and `recipient_channels`, and `channel_optout` on `PUT /me/notification-prefs`. The number is the phone on the user profile and is never returned. No new endpoint, no permission change.
+    - 0.15.4038 (2026-12-01): notification delivery foundation (N-063, migration 4038, mirror `db/sql/4038_notification_channels.sql`). Additive. Four new endpoints under `/settings/integrations/outbound`: `GET channels`, `PUT channels/{key}`, `POST destinations/{id}/test`, `POST deliveries/{id}/requeue`. A destination `kind` also accepts whatsapp, sms, telegram and mock; `OutboundDelivery` gains channel, provider_message_id and held_since. Every channel is off by default and the provider key is write-only (`has_key` only). `admin.settings`, a reason, audited. No permission change.
     - 0.15.1076 (2026-11-30): DB-P15, dashboard print and export (migration 1076, mirror `db/sql/1076_dash_print.sql`). Additive. The interface features setting gains the section `dash_print`. No other operation changes.
     - 0.15.1075 (2026-11-30): DB-P14, dashboard keyboard and still page (migration 1075, mirror `db/sql/1075_dash_keyboard.sql`). Additive. The interface features setting gains the section `dash_keyboard`. No other operation changes.
 
@@ -1429,7 +1437,7 @@ paths:
       tags: [notifications]
       operationId: getMyNotificationPrefs
       summary: The caller's notification choices, do-not-disturb and snooze
-      description: 0.15.531. Lists every notification type of the catalogue with the caller's bell and e-mail choice (default on; a mandatory type is always on). The ETag is the version.
+      description: 0.15.531, widened 0.15.9651. Lists every notification type of the catalogue with the caller's choice for every channel (bell, e-mail, SMS, WhatsApp, Telegram, web push, webhook, chat and admin-defined custom_*; default on; a mandatory type is always on). The ETag is the version.
       responses:
         '200':
           description: The choices.
@@ -1455,14 +1463,20 @@ paths:
               additionalProperties: false
               properties:
                 digest_frequency: { type: string, enum: [default, daily, weekly, off] }
+                digest_hour: { type: [integer, 'null'], minimum: 0, maximum: 23, description: '0.15.9652 personal digest hour; null = organisation policy.' }
+                digest_weekday: { type: [integer, 'null'], minimum: 0, maximum: 6, description: '0.15.9652 personal weekly digest weekday; null = organisation policy.' }
                 types:
                   type: object
+                  description: 'Per type code, the caller''s choice per channel (0.15.9651): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused.'
                   additionalProperties:
                     type: object
-                    additionalProperties: false
-                    properties:
-                      in_app: { type: boolean }
-                      email: { type: boolean }
+                    propertyNames: { pattern: '^(in_app|email|sms|whatsapp|telegram|web_push|webhook|chat|custom_[a-z][a-z0-9_]{1,39})$' }
+                    additionalProperties: { type: boolean }
+                channel_optout:
+                  type: array
+                  maxItems: 4
+                  items: { type: string, enum: [whatsapp, sms, telegram, web_push] }
+                  description: Channels the person does not want on their own phone (0.15.4039).
                 dnd:
                   type: object
                   additionalProperties: false
@@ -1599,6 +1613,151 @@ paths:
           content:
             application/json:
               schema: {$ref: '#/components/schemas/NotificationPersonalSettings'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /admin/notification-quiet-summary:
+    get:
+      tags: [notifications]
+      operationId: getNotificationQuietSummary
+      summary: Quiet-time summary and channel digest switches (System Admin)
+      description: 0.15.9652. `quiet_summary`, when quiet time has ended, replaces the held channel messages of a person (2 or more, own number only, never a mandatory kind) with one summary notice (count by type, link to the bell). `channel_digest` also sends the daily and weekly digest notices to the person's own channels at their digest hour/weekday. Both off by default. The ETag is the version.
+      responses:
+        '200':
+          description: The switches.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationQuietSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationQuietSummary
+      summary: Change the switches (audited, reason required)
+      description: 0.15.9652. Send `If-Match`. A field left out keeps its value.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                quiet_summary: { type: boolean }
+                channel_digest: { type: boolean }
+                channel_digest_hour: { type: integer, minimum: 0, maximum: 23 }
+                channel_digest_weekday: { type: integer, minimum: 0, maximum: 6 }
+                channel_digest_channels: { type: array, items: { type: string, enum: [sms, whatsapp, telegram, web_push] } }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationQuietSummary'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /admin/notification-channel-failure:
+    get:
+      tags: [notifications]
+      operationId: getNotificationChannelFailure
+      summary: Channel-failure feed to escalation switches (System Admin)
+      description: 0.15.9652. The complete settings of the 4038 feed that sends a dead channel delivery to escalation. Off by default. The ETag is the version.
+      responses:
+        '200':
+          description: The switches.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationChannelFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationChannelFailure
+      summary: Change the switches (audited, reason required)
+      description: 0.15.9652. Send `If-Match`. A field left out keeps its value.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                enabled: { type: boolean }
+                escalate_after_dead: { type: integer, minimum: 1, maximum: 100 }
+                notify_system_admins: { type: boolean }
+                automation_event: { type: boolean }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationChannelFailure'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+        '428': {$ref: '#/components/responses/PreconditionRequired'}
+  /admin/notification-alert-dedupe:
+    get:
+      tags: [notifications]
+      operationId: getNotificationAlertDedupe
+      summary: Repeated-alert grouping switches (System Admin)
+      description: 0.15.9688. The complete settings of the alert grouping on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping. The ETag is the version.
+      responses:
+        '200':
+          description: The switches and 24-hour metrics.
+          headers:
+            ETag: { schema: { type: string } }
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationAlertDedupe'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+    put:
+      tags: [notifications]
+      operationId: setNotificationAlertDedupe
+      summary: Change the switches (audited, reason required)
+      description: 0.15.9688. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
+      parameters:
+        - { name: If-Match, in: header, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [reason]
+              properties:
+                enabled: { type: boolean }
+                window_minutes: { type: integer, minimum: 1, maximum: 10080 }
+                grouping_keys: { type: array, minItems: 1, maxItems: 7, items: { type: string, enum: [kind, title, link, task, channel, module, region] } }
+                urgent_bypass: { type: boolean, enum: [true] }
+                reason: { type: string, minLength: 3, maxLength: 500 }
+      responses:
+        '200':
+          description: Saved.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/NotificationAlertDedupe'}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '412': {$ref: '#/components/responses/PreconditionFailed'}
@@ -22100,6 +22259,38 @@ paths:
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
         '422': {$ref: '#/components/responses/Unprocessable'}
+  /engines/catalogue:
+    get:
+      tags: [engines]
+      operationId: getEngineCatalogue
+      summary: Unified engine catalogue (relations, graph, documents, e-sign)
+      description: '0.15.10460 (package I). Read only. The relations links come from the one catalogue table `register_links` and are permission-filtered: a link is listed only when the caller holds `view` on both registers'' modules, so the catalogue never names a register the caller cannot open. Also publishes the dependency types and limits, the document slot owner kinds, and the e-sign states/transitions/document-ref kinds. For a caller holding view on admin.settings the answer also carries orchestration: the one registry of every engine (layer PMIS/PMO/both, triggers, links, complete-settings door, scheduler codes, carrier) joined live with job_registry/job_runs health and the automation.orchestration settings; it activates and stores nothing.'
+      responses:
+        '200':
+          description: The engine catalogue.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/EngineCatalogue'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+  /engines/graph/validate:
+    post:
+      tags: [engines]
+      operationId: validateDependencyGraph
+      summary: Validate and analyse a dependency graph
+      description: '0.15.10460 (package I). Pure compute, nothing stored. Typed edges FS/SS/FF/SF with lag, each type constraining earliest start/finish by its own rule (FS start after predecessor finish, SS start after predecessor start, FF finish after predecessor finish, SF finish after predecessor start); answers the cycle as a closed path, the topological order, the critical (binding) path and the earliest-finish length, shape errors (unknown endpoint, self loop, duplicate), and bounded impact when `impact_from` is given. At most 500 nodes and 2000 edges.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/GraphValidateInput'}
+      responses:
+        '200':
+          description: The graph analysis.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/GraphValidateResult'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
   /entities/{kind}/{id}/related:
     get:
       tags: [registers]
@@ -24355,6 +24546,110 @@ paths:
               schema: {type: object, required: [items], properties: {items: {type: array, items: {$ref: '#/components/schemas/OutboundDelivery'}}}}
         '401': {$ref: '#/components/responses/Unauthorized'}
         '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/channels:
+    get:
+      tags: [settings]
+      operationId: getOutboundChannels
+      summary: The messenger channels with their counts (0.15.4038)
+      description: 0.15.4038. `admin.settings` view. Every channel is off by default; the key is never returned (`has_key` only).
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundChannels'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+  /settings/integrations/outbound/channels/custom:
+    post:
+      tags: [settings]
+      operationId: addCustomOutboundChannel
+      summary: Add an admin-defined channel (created off, secret write-only)
+      description: 0.15.9627. `admin.settings` edit, reason, audited as `outbound_channel_add`. The definition (labels, https endpoint, auth, sender, payload/message templates, events, attempts/backoff) is stored; the secret is sealed and never returned. Nothing sends until the master switch and the channel are on.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundCustomChannelInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundChannels'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/outbound/channels/{key}:
+    put:
+      tags: [settings]
+      operationId: saveOutboundChannel
+      summary: Save one channel (reason, audited, key write-only)
+      description: 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+      parameters:
+      - {name: key, in: path, required: true, schema: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/OutboundChannelInput'}
+      responses:
+        '200':
+          description: OK.
+          content:
+            application/json:
+              schema: {$ref: '#/components/schemas/OutboundChannels'}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '412': {$ref: '#/components/responses/PreconditionFailed'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/outbound/destinations/{id}/test:
+    post:
+      tags: [settings]
+      operationId: testOutboundDestination
+      summary: Queue one test message to a destination of a messenger channel
+      description: 0.15.4038. `admin.settings` edit. Refused (422) while the master switch or the channel is off. Audited as `outbound_test`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Queued.
+          content:
+            application/json:
+              schema: {type: object, required: [delivery_id], properties: {delivery_id: {type: string, format: uuid}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '422': {$ref: '#/components/responses/Unprocessable'}
+  /settings/integrations/outbound/deliveries/{id}/requeue:
+    post:
+      tags: [settings]
+      operationId: requeueOutboundDelivery
+      summary: Put a dead delivery back in the queue
+      description: 0.15.4038. `admin.settings` edit. Only a dead delivery (409 otherwise). Audited as `outbound_requeue`.
+      parameters:
+      - {name: id, in: path, required: true, schema: {type: string, format: uuid}}
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: {$ref: '#/components/schemas/WithReason'}
+      responses:
+        '200':
+          description: Queued.
+          content:
+            application/json:
+              schema: {type: object, required: [id, status], properties: {id: {type: string, format: uuid}, status: {type: string}}}
+        '401': {$ref: '#/components/responses/Unauthorized'}
+        '403': {$ref: '#/components/responses/Forbidden'}
+        '404': {$ref: '#/components/responses/NotFound'}
+        '409': {$ref: '#/components/responses/Conflict'}
   /settings/integrations/inbound:
     get:
       tags: [settings]
@@ -37355,6 +37650,8 @@ components:
       properties:
         version: { type: integer }
         digest_frequency: { type: string, enum: [default, daily, weekly, off], description: 'default keeps the daily digest and the weekly summary (0.15.1009).' }
+        digest_hour: { type: [integer, 'null'], minimum: 0, maximum: 23, description: '0.15.9652; null = organisation policy.' }
+        digest_weekday: { type: [integer, 'null'], minimum: 0, maximum: 6, description: '0.15.9652; null = organisation policy.' }
         types:
           type: array
           items:
@@ -37367,6 +37664,10 @@ components:
               mandatory: { type: boolean }
               in_app: { type: boolean }
               email: { type: boolean }
+              channels:
+                type: object
+                description: The choice for every channel (0.15.9651), custom_* included; default on.
+                additionalProperties: { type: boolean }
         dnd:
           type: object
           required: [enabled, start, end, days, effective_timezone]
@@ -37379,12 +37680,63 @@ components:
             effective_timezone: { type: string }
         snooze_until: { type: [string, 'null'], format: date-time }
         quiet_now: { type: boolean }
+        channel_optout: { type: array, items: { type: string, enum: [whatsapp, sms] } }
+        custom_channels:
+          type: array
+          description: Admin-defined channels (0.15.9651), extra personal-choice columns with their labels.
+          items:
+            type: object
+            required: [key, label_en, label_ar, enabled]
+            properties:
+              key: { type: string }
+              label_en: { type: string }
+              label_ar: { type: string }
+              enabled: { type: boolean }
+        recipient_channels: { type: array, items: { type: string, enum: [whatsapp, sms] }, description: 'Channels the organisation sends to the recipient on.' }
         org:
           type: object
           properties:
             allow_personal: { type: boolean }
             allow_dnd: { type: boolean }
             dedupe_minutes: { type: integer }
+    NotificationQuietSummary:
+      type: object
+      required: [version, quiet_summary, channel_digest]
+      properties:
+        version: { type: integer }
+        quiet_summary: { type: boolean }
+        channel_digest: { type: boolean }
+        channel_digest_hour: { type: integer, minimum: 0, maximum: 23 }
+        channel_digest_weekday: { type: integer, minimum: 0, maximum: 6 }
+        channel_digest_channels: { type: array, items: { type: string, enum: [sms, whatsapp, telegram, web_push] } }
+    NotificationChannelFailure:
+      type: object
+      required: [version, enabled, escalate_after_dead, notify_system_admins, automation_event]
+      properties:
+        version: { type: integer }
+        enabled: { type: boolean }
+        escalate_after_dead: { type: integer, minimum: 1, maximum: 100 }
+        notify_system_admins: { type: boolean }
+        automation_event: { type: boolean }
+    NotificationAlertDedupe:
+      type: object
+      required: [version, enabled, window_minutes, grouping_keys, urgent_bypass]
+      properties:
+        version: { type: integer }
+        enabled: { type: boolean }
+        window_minutes: { type: integer, minimum: 1, maximum: 10080 }
+        grouping_keys: { type: array, items: { type: string, enum: [kind, title, link, task, channel, module, region] } }
+        urgent_bypass: { type: boolean, enum: [true] }
+        metrics:
+          type: object
+          properties:
+            hours: { type: integer }
+            delivered: { type: integer }
+            grouped: { type: integer }
+            noise_removed_pct: { type: number }
+            escalation_delivered: { type: integer }
+            escalation_grouped: { type: integer }
+            lost_escalation: { type: integer }
     NotificationEscalationStep:
       type: object
       additionalProperties: false
@@ -37395,6 +37747,10 @@ components:
         to_manager: { type: boolean, description: 'The default target: the manager line (users.manager_id).' }
         to_role: { type: string, maxLength: 80, description: 'A role code or English name; one step.' }
         max_steps: { type: integer, minimum: 1, maximum: 5 }
+        channels: { type: array, maxItems: 12, items: { type: string }, description: '0.15.9652 per-step channels; default [in_app]. Own-number copies use sms/whatsapp.' }
+        method: { type: string, enum: [in_app_only, in_app_and_channels], description: '0.15.9652; default in_app_only (off).' }
+        respect_quiet_hours: { type: boolean, description: '0.15.9652; default false.' }
+        quiet_hours_action: { type: string, enum: [defer, in_app_only], description: '0.15.9652; default defer.' }
     NotificationEscalation:
       type: object
       required: [version, steps]
@@ -38977,6 +39333,43 @@ components:
         pasted: { type: integer, minimum: 0, maximum: 1000 }
         found: { type: integer, minimum: 0, maximum: 1000 }
         not_found: { type: array, maxItems: 1000, items: { type: string } }
+    EngineCatalogue:
+      type: object
+      additionalProperties: true
+      description: '0.15.10460 (package I). relations {catalogue, links[{from_register, field, to_register}], link_count}, graph {dependency_types, limits}, documents {slot_owner_kinds, global_owner_kinds}, esign {states, transitions, document_ref_kinds}, and orchestration (admin.settings view only) {engine_count, layers, health_counts, driving, automation_settings, engines[{key, layer, triggers, links, settings_door, job_codes, carrier, health, jobs}]}.'
+    GraphValidateInput:
+      type: object
+      additionalProperties: false
+      required: [nodes, edges]
+      properties:
+        nodes:
+          type: array
+          maxItems: 500
+          items:
+            type: object
+            additionalProperties: false
+            required: [id]
+            properties:
+              id: {type: string, maxLength: 200}
+              duration: {type: number, minimum: 0, maximum: 36500}
+        edges:
+          type: array
+          maxItems: 2000
+          items:
+            type: object
+            additionalProperties: false
+            required: [from, to]
+            properties:
+              from: {type: string, maxLength: 200}
+              to: {type: string, maxLength: 200}
+              type: {type: string, enum: [FS, SS, FF, SF]}
+              lag: {type: number, minimum: -3650, maximum: 3650}
+        impact_from: {type: string, maxLength: 200}
+        impact_direction: {type: string, enum: [downstream, upstream]}
+    GraphValidateResult:
+      type: object
+      additionalProperties: true
+      description: '0.15.10460 (package I). {ok, cycle (closed path or null), order, criticalPath, criticalLength, errors, impact?[{id, depth}]}.'
     PageInfo:
       type: object
       required: [limit, next_cursor]
@@ -50533,9 +50926,9 @@ components:
       required: [id, kind, label, target, has_secret, events, registers, active, archived_at, updated_at, queued, dead]
       properties:
         id: {type: string, format: uuid}
-        kind: {type: string, enum: [webhook, email, chat]}
+        kind: {type: string, enum: [webhook, email, chat, whatsapp, sms, telegram, mock]}
         label: {type: string}
-        target: {type: string, description: 'The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back.'}
+        target: {type: string, description: 'The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. For a messenger channel the number in international form or the chat id.'}
         has_secret: {type: boolean}
         events: {type: array, items: {type: string}}
         registers: {type: array, items: {type: string}, description: '0.15.860. Registers a record event applies to; empty means every register.'}
@@ -50549,7 +50942,7 @@ components:
       required: [kind, label, target, events]
       additionalProperties: false
       properties:
-        kind: {type: string, enum: [webhook, email, chat]}
+        kind: {type: string, enum: [webhook, email, chat, whatsapp, sms, telegram, mock]}
         label: {type: string, minLength: 1, maxLength: 120}
         target: {type: string, minLength: 5, maxLength: 500}
         secret: {type: string, minLength: 16, maxLength: 200, description: 'Webhook only. Write-only. Not used by `chat`: its `target` is the Slack or Teams incoming-webhook URL (host hooks.slack.com, *.webhook.office.com, *.logic.azure.com or *.environment.api.powerplatform.com); on an edit, the masked value returned by the list keeps the saved URL.'}
@@ -50570,6 +50963,82 @@ components:
         last_error: {type: [string, 'null']}
         created_at: {type: string, format: date-time}
         sent_at: {type: [string, 'null'], format: date-time}
+        channel: {type: [string, 'null'], description: '0.15.4038. whatsapp, sms, telegram or mock; null for a webhook or an email.'}
+        provider_message_id: {type: [string, 'null']}
+        held_since: {type: [string, 'null'], format: date-time, description: '0.15.4038. Set while the quiet time of the person holds the message.'}
+    OutboundChannel:
+      type: object
+      required: [channel, enabled, provider, sender, has_key, to_recipient, templates, max_attempts, backoff_minutes, version, updated_at, queued, held, sent_24h, dead_24h, last_error]
+      properties:
+        channel: {type: string, pattern: '^(whatsapp|sms|telegram|mock|custom_[a-z][a-z0-9_]{1,39})$'}
+        enabled: {type: boolean}
+        provider: {type: string, enum: [default, custom]}
+        definition: {type: object, description: 'Admin-defined channel definition (custom channels only; never the secret).'}
+        sender: {type: string}
+        has_key: {type: boolean}
+        to_recipient: {type: boolean, description: 'Send to the profile phone of the person a notice is for (whatsapp and sms).'}
+        templates: {type: object, additionalProperties: {type: string}}
+        max_attempts: {type: integer}
+        backoff_minutes: {type: array, items: {type: integer}}
+        version: {type: integer}
+        updated_at: {type: string, format: date-time}
+        queued: {type: integer}
+        held: {type: integer}
+        sent_24h: {type: integer}
+        dead_24h: {type: integer}
+        last_error: {type: [string, 'null']}
+    OutboundChannels:
+      type: object
+      required: [master_enabled, locked, channels]
+      properties:
+        master_enabled: {type: boolean}
+        locked: {type: boolean}
+        channels: {type: array, items: {$ref: '#/components/schemas/OutboundChannel'}}
+    OutboundChannelInput:
+      type: object
+      required: [reason, enabled, max_attempts, backoff_minutes]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        enabled: {type: boolean}
+        provider: {type: string, enum: [default, custom], default: default}
+        sender: {type: string, maxLength: 100}
+        secret: {type: string, minLength: 8, maxLength: 500, description: 'Write-only. Optional on update (kept when absent).'}
+        clear_key: {type: boolean, default: false}
+        to_recipient: {type: boolean, description: 'whatsapp and sms only; kept when absent.'}
+        templates: {type: object, additionalProperties: {type: string, minLength: 1, maxLength: 500}, description: 'default or a notification kind; only {title}, {event}, {link} and {at}.'}
+        max_attempts: {type: integer, minimum: 1, maximum: 8}
+        backoff_minutes: {type: array, minItems: 1, maxItems: 8, items: {type: integer, minimum: 1, maximum: 1440}}
+        version: {type: integer, minimum: 0}
+    OutboundCustomChannelInput:
+      type: object
+      required: [reason, definition]
+      additionalProperties: false
+      properties:
+        reason: {type: string, minLength: 3, maxLength: 1000}
+        secret: {type: string, minLength: 1, maxLength: 500, description: 'Write-only; required unless auth is none.'}
+        definition:
+          type: object
+          required: [key, label_en, label_ar, endpoint, auth, payload_template, events]
+          additionalProperties: false
+          properties:
+            key: {type: string, pattern: '^custom_[a-z][a-z0-9_]{1,39}$'}
+            label_en: {type: string, minLength: 1, maxLength: 80}
+            label_ar: {type: string, minLength: 1, maxLength: 80}
+            enabled: {type: boolean, const: false, default: false, description: 'Created OFF; the admin turns it on after a test send.'}
+            endpoint: {type: string, maxLength: 500, description: 'https, no credentials in the URL.'}
+            method: {type: string, enum: [POST, PUT], default: POST}
+            auth: {type: string, enum: [none, bearer, basic, api_key_header, hmac_sha256]}
+            auth_header: {type: string, maxLength: 64}
+            timestamp_header: {type: string, maxLength: 64}
+            sender: {type: string, maxLength: 100}
+            payload_template: {type: string, minLength: 1, maxLength: 2000, description: 'JSON with {text} {to} {sender} {title} {event} {link} {at} {key}.'}
+            templates: {type: object, additionalProperties: {type: string, minLength: 1, maxLength: 500}}
+            events: {type: array, minItems: 1, items: {type: string}}
+            max_text: {type: integer, minimum: 1, maximum: 4000, default: 1000}
+            max_attempts: {type: integer, minimum: 1, maximum: 8, default: 3}
+            backoff_minutes: {type: array, minItems: 1, maxItems: 8, items: {type: integer, minimum: 1, maximum: 1440}}
+            headers: {type: object, additionalProperties: {type: string, maxLength: 200}}
     HealthBandsInput:
       type: object
       required: [green, amber]

@@ -63,6 +63,28 @@ export async function superDb(solo = false): Promise<PgClient> {
   return c;
 }
 
+/**
+ * The notification suites switch shared settings rows (notifications.personal allow_personal/dedupe,
+ * notifications.alert_dedupe, notifications.quiet_summary, notifications.escalation) that every parallel
+ * suite on the one test database reads: a personal PUT meets 403 while allow_personal is off, and the
+ * alert-dedupe BEFORE INSERT gate can suppress another suite's notification insert while grouping is on.
+ * Those suites serialise on this one advisory lock for their whole file instead of retrying through each
+ * other's windows. The lock is session-level on its own connection, so a crashed suite releases it when
+ * its process ends; callers restore the settings they switched before releasing.
+ */
+export async function notificationSettingsLock(): Promise<PgClient> {
+  const c = await superDb();
+  await c.query(`SELECT pg_advisory_lock(hashtext('notifications.settings.suites'))`);
+  return c;
+}
+export async function releaseNotificationSettingsLock(c: PgClient): Promise<void> {
+  try {
+    await c.query(`SELECT pg_advisory_unlock(hashtext('notifications.settings.suites'))`);
+  } finally {
+    await c.end();
+  }
+}
+
 /** Superuser connection to the F20 counters database (migration 0113; see global-setup). */
 export async function superDbF20K(): Promise<PgClient> {
   const c = new PgClient({ connectionString: process.env.TEST_SUPER_URL_F20K });

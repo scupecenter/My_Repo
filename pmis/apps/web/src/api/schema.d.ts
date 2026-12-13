@@ -478,7 +478,7 @@ export interface paths {
         };
         /**
          * The caller's notification choices, do-not-disturb and snooze
-         * @description 0.15.531. Lists every notification type of the catalogue with the caller's bell and e-mail choice (default on; a mandatory type is always on). The ETag is the version.
+         * @description 0.15.531, widened 0.15.9651. Lists every notification type of the catalogue with the caller's choice for every channel (bell, e-mail, SMS, WhatsApp, Telegram, web push, webhook, chat and admin-defined custom_*; default on; a mandatory type is always on). The ETag is the version.
          */
         get: operations["getMyNotificationPrefs"];
         /**
@@ -570,6 +570,78 @@ export interface paths {
          * @description 0.15.531. Send `If-Match`. `dedupe_minutes` 0 turns the cross-transaction dedupe off.
          */
         put: operations["setNotificationPersonalSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notification-quiet-summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Quiet-time summary and channel digest switches (System Admin)
+         * @description 0.15.9652. `quiet_summary`, when quiet time has ended, replaces the held channel messages of a person (2 or more, own number only, never a mandatory kind) with one summary notice (count by type, link to the bell). `channel_digest` also sends the daily and weekly digest notices to the person's own channels at their digest hour/weekday. Both off by default. The ETag is the version.
+         */
+        get: operations["getNotificationQuietSummary"];
+        /**
+         * Change the switches (audited, reason required)
+         * @description 0.15.9652. Send `If-Match`. A field left out keeps its value.
+         */
+        put: operations["setNotificationQuietSummary"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notification-channel-failure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channel-failure feed to escalation switches (System Admin)
+         * @description 0.15.9652. The complete settings of the 4038 feed that sends a dead channel delivery to escalation. Off by default. The ETag is the version.
+         */
+        get: operations["getNotificationChannelFailure"];
+        /**
+         * Change the switches (audited, reason required)
+         * @description 0.15.9652. Send `If-Match`. A field left out keeps its value.
+         */
+        put: operations["setNotificationChannelFailure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/admin/notification-alert-dedupe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Repeated-alert grouping switches (System Admin)
+         * @description 0.15.9688. The complete settings of the alert grouping on the central notifications path. Off by default; urgent alerts and required escalation always bypass grouping. The ETag is the version.
+         */
+        get: operations["getNotificationAlertDedupe"];
+        /**
+         * Change the switches (audited, reason required)
+         * @description 0.15.9688. Send `If-Match`. A field left out keeps its value. `urgent_bypass` cannot be switched off.
+         */
+        put: operations["setNotificationAlertDedupe"];
         post?: never;
         delete?: never;
         options?: never;
@@ -14823,6 +14895,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/engines/catalogue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Unified engine catalogue (relations, graph, documents, e-sign)
+         * @description 0.15.10460 (package I). Read only. The relations links come from the one catalogue table `register_links` and are permission-filtered: a link is listed only when the caller holds `view` on both registers' modules, so the catalogue never names a register the caller cannot open. Also publishes the dependency types and limits, the document slot owner kinds, and the e-sign states/transitions/document-ref kinds. For a caller holding view on admin.settings the answer also carries orchestration: the one registry of every engine (layer PMIS/PMO/both, triggers, links, complete-settings door, scheduler codes, carrier) joined live with job_registry/job_runs health and the automation.orchestration settings; it activates and stores nothing.
+         */
+        get: operations["getEngineCatalogue"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/engines/graph/validate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Validate and analyse a dependency graph
+         * @description 0.15.10460 (package I). Pure compute, nothing stored. Typed edges FS/SS/FF/SF with lag, each type constraining earliest start/finish by its own rule (FS start after predecessor finish, SS start after predecessor start, FF finish after predecessor finish, SF finish after predecessor start); answers the cycle as a closed path, the topological order, the critical (binding) path and the earliest-finish length, shape errors (unknown endpoint, self loop, duplicate), and bounded impact when `impact_from` is given. At most 500 nodes and 2000 edges.
+         */
+        post: operations["validateDependencyGraph"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/entities/{kind}/{id}/related": {
         parameters: {
             query?: never;
@@ -16070,6 +16182,86 @@ export interface paths {
         get: operations["listOutboundDeliveries"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/channels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The messenger channels with their counts (0.15.4038)
+         * @description 0.15.4038. `admin.settings` view. Every channel is off by default; the key is never returned (`has_key` only).
+         */
+        get: operations["getOutboundChannels"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/channels/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one channel (reason, audited, key write-only)
+         * @description 0.15.4038. `admin.settings` edit. Turning a channel on needs its key (except the mock) and, for whatsapp and sms, a sender. `secret` is optional (kept when absent); `clear_key` removes it. Audited as `outbound_channel_save`; the audit row never holds the key.
+         */
+        put: operations["saveOutboundChannel"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/destinations/{id}/test": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Queue one test message to a destination of a messenger channel
+         * @description 0.15.4038. `admin.settings` edit. Refused (422) while the master switch or the channel is off. Audited as `outbound_test`.
+         */
+        post: operations["testOutboundDestination"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/integrations/outbound/deliveries/{id}/requeue": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a dead delivery back in the queue
+         * @description 0.15.4038. `admin.settings` edit. Only a dead delivery (409 otherwise). Audited as `outbound_requeue`.
+         */
+        post: operations["requeueOutboundDelivery"];
         delete?: never;
         options?: never;
         head?: never;
@@ -25341,6 +25533,10 @@ export interface components {
              * @enum {string}
              */
             digest_frequency?: "default" | "daily" | "weekly" | "off";
+            /** @description 0.15.9652; null = organisation policy. */
+            digest_hour?: number | null;
+            /** @description 0.15.9652; null = organisation policy. */
+            digest_weekday?: number | null;
             types: {
                 code: string;
                 kind: string;
@@ -25348,6 +25544,10 @@ export interface components {
                 mandatory: boolean;
                 in_app: boolean;
                 email: boolean;
+                /** @description The choice for every channel (0.15.9651), custom_* included; default on. */
+                channels?: {
+                    [key: string]: boolean;
+                };
             }[];
             dnd: {
                 enabled: boolean;
@@ -25360,10 +25560,52 @@ export interface components {
             /** Format: date-time */
             snooze_until: string | null;
             quiet_now: boolean;
+            channel_optout?: ("whatsapp" | "sms")[];
+            /** @description Admin-defined channels (0.15.9651), extra personal-choice columns with their labels. */
+            custom_channels?: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+                enabled: boolean;
+            }[];
+            /** @description Channels the organisation sends to the recipient on. */
+            recipient_channels?: ("whatsapp" | "sms")[];
             org: {
                 allow_personal?: boolean;
                 allow_dnd?: boolean;
                 dedupe_minutes?: number;
+            };
+        };
+        NotificationQuietSummary: {
+            version: number;
+            quiet_summary: boolean;
+            channel_digest: boolean;
+            channel_digest_hour?: number;
+            channel_digest_weekday?: number;
+            channel_digest_channels?: ("sms" | "whatsapp" | "telegram" | "web_push")[];
+        };
+        NotificationChannelFailure: {
+            version: number;
+            enabled: boolean;
+            escalate_after_dead: number;
+            notify_system_admins: boolean;
+            automation_event: boolean;
+        };
+        NotificationAlertDedupe: {
+            version: number;
+            enabled: boolean;
+            window_minutes: number;
+            grouping_keys: ("kind" | "title" | "link" | "task" | "channel" | "module" | "region")[];
+            /** @enum {boolean} */
+            urgent_bypass: true;
+            metrics?: {
+                hours?: number;
+                delivered?: number;
+                grouped?: number;
+                noise_removed_pct?: number;
+                escalation_delivered?: number;
+                escalation_grouped?: number;
+                lost_escalation?: number;
             };
         };
         NotificationEscalationStep: {
@@ -25374,6 +25616,20 @@ export interface components {
             /** @description A role code or English name; one step. */
             to_role?: string;
             max_steps?: number;
+            /** @description 0.15.9652 per-step channels; default [in_app]. Own-number copies use sms/whatsapp. */
+            channels?: string[];
+            /**
+             * @description 0.15.9652; default in_app_only (off).
+             * @enum {string}
+             */
+            method?: "in_app_only" | "in_app_and_channels";
+            /** @description 0.15.9652; default false. */
+            respect_quiet_hours?: boolean;
+            /**
+             * @description 0.15.9652; default defer.
+             * @enum {string}
+             */
+            quiet_hours_action?: "defer" | "in_app_only";
         };
         NotificationEscalation: {
             version: number;
@@ -26904,6 +27160,30 @@ export interface components {
             pasted: number;
             found: number;
             not_found: string[];
+        };
+        /** @description 0.15.10460 (package I). relations {catalogue, links[{from_register, field, to_register}], link_count}, graph {dependency_types, limits}, documents {slot_owner_kinds, global_owner_kinds}, esign {states, transitions, document_ref_kinds}, and orchestration (admin.settings view only) {engine_count, layers, health_counts, driving, automation_settings, engines[{key, layer, triggers, links, settings_door, job_codes, carrier, health, jobs}]}. */
+        EngineCatalogue: {
+            [key: string]: unknown;
+        };
+        GraphValidateInput: {
+            nodes: {
+                id: string;
+                duration?: number;
+            }[];
+            edges: {
+                from: string;
+                to: string;
+                /** @enum {string} */
+                type?: "FS" | "SS" | "FF" | "SF";
+                lag?: number;
+            }[];
+            impact_from?: string;
+            /** @enum {string} */
+            impact_direction?: "downstream" | "upstream";
+        };
+        /** @description 0.15.10460 (package I). {ok, cycle (closed path or null), order, criticalPath, criticalLength, errors, impact?[{id, depth}]}. */
+        GraphValidateResult: {
+            [key: string]: unknown;
         };
         PageInfo: {
             limit: number;
@@ -38528,9 +38808,9 @@ export interface components {
             /** Format: uuid */
             id: string;
             /** @enum {string} */
-            kind: "webhook" | "email" | "chat";
+            kind: "webhook" | "email" | "chat" | "whatsapp" | "sms" | "telegram" | "mock";
             label: string;
-            /** @description The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. */
+            /** @description The https URL or the email address. For a `chat` destination (0.15.2785) the host with a masked path; the URL itself is stored encrypted and cannot be read back. For a messenger channel the number in international form or the chat id. */
             target: string;
             has_secret: boolean;
             events: string[];
@@ -38546,7 +38826,7 @@ export interface components {
         };
         OutboundDestinationInput: {
             /** @enum {string} */
-            kind: "webhook" | "email" | "chat";
+            kind: "webhook" | "email" | "chat" | "whatsapp" | "sms" | "telegram" | "mock";
             label: string;
             target: string;
             /** @description Webhook only. Write-only. Not used by `chat`: its `target` is the Slack or Teams incoming-webhook URL (host hooks.slack.com, *.webhook.office.com, *.logic.azure.com or *.environment.api.powerplatform.com); on an edit, the masked value returned by the list keeps the saved URL. */
@@ -38572,6 +38852,109 @@ export interface components {
             created_at: string;
             /** Format: date-time */
             sent_at?: string | null;
+            /** @description 0.15.4038. whatsapp, sms, telegram or mock; null for a webhook or an email. */
+            channel?: string | null;
+            provider_message_id?: string | null;
+            /**
+             * Format: date-time
+             * @description 0.15.4038. Set while the quiet time of the person holds the message.
+             */
+            held_since?: string | null;
+        };
+        OutboundChannel: {
+            channel: string;
+            enabled: boolean;
+            /** @enum {string} */
+            provider: "default" | "custom";
+            /** @description Admin-defined channel definition (custom channels only; never the secret). */
+            definition?: Record<string, never>;
+            sender: string;
+            has_key: boolean;
+            /** @description Send to the profile phone of the person a notice is for (whatsapp and sms). */
+            to_recipient: boolean;
+            templates: {
+                [key: string]: string;
+            };
+            max_attempts: number;
+            backoff_minutes: number[];
+            version: number;
+            /** Format: date-time */
+            updated_at: string;
+            queued: number;
+            held: number;
+            sent_24h: number;
+            dead_24h: number;
+            last_error: string | null;
+        };
+        OutboundChannels: {
+            master_enabled: boolean;
+            locked: boolean;
+            channels: components["schemas"]["OutboundChannel"][];
+        };
+        OutboundChannelInput: {
+            reason: string;
+            enabled: boolean;
+            /**
+             * @default default
+             * @enum {string}
+             */
+            provider: "default" | "custom";
+            sender?: string;
+            /** @description Write-only. Optional on update (kept when absent). */
+            secret?: string;
+            /** @default false */
+            clear_key: boolean;
+            /** @description whatsapp and sms only; kept when absent. */
+            to_recipient?: boolean;
+            /** @description default or a notification kind; only {title}, {event}, {link} and {at}. */
+            templates?: {
+                [key: string]: string;
+            };
+            max_attempts: number;
+            backoff_minutes: number[];
+            version?: number;
+        };
+        OutboundCustomChannelInput: {
+            reason: string;
+            /** @description Write-only; required unless auth is none. */
+            secret?: string;
+            definition: {
+                key: string;
+                label_en: string;
+                label_ar: string;
+                /**
+                 * @description Created OFF; the admin turns it on after a test send.
+                 * @default false
+                 * @constant
+                 */
+                enabled: false;
+                /** @description https, no credentials in the URL. */
+                endpoint: string;
+                /**
+                 * @default POST
+                 * @enum {string}
+                 */
+                method: "POST" | "PUT";
+                /** @enum {string} */
+                auth: "none" | "bearer" | "basic" | "api_key_header" | "hmac_sha256";
+                auth_header?: string;
+                timestamp_header?: string;
+                sender?: string;
+                /** @description JSON with {text} {to} {sender} {title} {event} {link} {at} {key}. */
+                payload_template: string;
+                templates?: {
+                    [key: string]: string;
+                };
+                events: string[];
+                /** @default 1000 */
+                max_text: number;
+                /** @default 3 */
+                max_attempts: number;
+                backoff_minutes?: number[];
+                headers?: {
+                    [key: string]: string;
+                };
+            };
         };
         HealthBandsInput: {
             /** @description Green from this score. */
@@ -44849,12 +45232,18 @@ export interface operations {
                 "application/json": {
                     /** @enum {string} */
                     digest_frequency?: "default" | "daily" | "weekly" | "off";
+                    /** @description 0.15.9652 personal digest hour; null = organisation policy. */
+                    digest_hour?: number | null;
+                    /** @description 0.15.9652 personal weekly digest weekday; null = organisation policy. */
+                    digest_weekday?: number | null;
+                    /** @description Per type code, the caller's choice per channel (0.15.9651): in_app, email, sms, whatsapp, telegram, web_push, webhook, chat or an admin-defined custom_* key. A mandatory type is ignored; an unknown channel is refused. */
                     types?: {
                         [key: string]: {
-                            in_app?: boolean;
-                            email?: boolean;
+                            [key: string]: boolean;
                         };
                     };
+                    /** @description Channels the person does not want on their own phone (0.15.4039). */
+                    channel_optout?: ("whatsapp" | "sms" | "telegram" | "web_push")[];
                     dnd?: {
                         enabled?: boolean;
                         start?: number;
@@ -45022,6 +45411,188 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationPersonalSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationQuietSummary: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationQuietSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationQuietSummary: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    quiet_summary?: boolean;
+                    channel_digest?: boolean;
+                    channel_digest_hour?: number;
+                    channel_digest_weekday?: number;
+                    channel_digest_channels?: ("sms" | "whatsapp" | "telegram" | "web_push")[];
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationQuietSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationChannelFailure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelFailure"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationChannelFailure: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    escalate_after_dead?: number;
+                    notify_system_admins?: boolean;
+                    automation_event?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelFailure"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationAlertDedupe: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches and 24-hour metrics. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationAlertDedupe"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationAlertDedupe: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    window_minutes?: number;
+                    grouping_keys?: ("kind" | "title" | "link" | "task" | "channel" | "module" | "region")[];
+                    /** @enum {boolean} */
+                    urgent_bypass?: true;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationAlertDedupe"];
                 };
             };
             401: components["responses"]["Unauthorized"];
@@ -69760,6 +70331,53 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getEngineCatalogue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The engine catalogue. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EngineCatalogue"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    validateDependencyGraph: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["GraphValidateInput"];
+            };
+        };
+        responses: {
+            /** @description The graph analysis. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GraphValidateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listEntityRelated: {
         parameters: {
             query?: never;
@@ -71995,6 +72613,126 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    getOutboundChannels: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundChannels"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    saveOutboundChannel: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["OutboundChannelInput"];
+            };
+        };
+        responses: {
+            /** @description OK. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutboundChannels"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    testOutboundDestination: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        delivery_id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    requeueOutboundDelivery: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"];
+            };
+        };
+        responses: {
+            /** @description Queued. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        status: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
         };
     };
     getInbound: {
