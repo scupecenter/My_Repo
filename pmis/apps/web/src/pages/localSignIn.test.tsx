@@ -423,6 +423,7 @@ describe('hybrid mode list', () => {
       'DELETE /photo-slots/status-update/:id/files/:fid', 'GET /settings/data-quality', 'PUT /settings/data-quality', 'GET /reports/data-quality', 'GET /media/settings',
             'PUT /media/settings', 'GET /media/items', 'GET /media/facets', 'GET /media/items/:kind/:id/thumbnail',
             'GET /media/geo/settings', 'PUT /media/geo/settings', 'GET /media/geo/status', 'POST /media/geo/scan',
+      'GET /settings/masked-fields', 'PUT /settings/masked-fields', 'GET /settings/bi-feed', 'PUT /settings/bi-feed', 'GET /bi/dictionary', 'GET /bi/datasets', 'GET /bi/datasets/:key', 'GET /bi/odata', 'GET /bi/odata/:set', 'GET /bi/odata/:set/$count', 'GET /settings/ai', 'PUT /settings/ai', 'PUT /settings/ai/key', 'GET /settings/ai/calls', 'POST /ai/draft-text', 'POST /ai/search', 'POST /ai/data-quality', 'POST /ai/doc-reading', 'POST /ai/summarize',
       'POST /media/exports', 'GET /media/exports/:id', 'GET /media/exports/:id/download',
       'GET /media/annotations', 'GET /media/annotations/:id', 'POST /media/annotations', 'POST /media/annotations/:id/decide', 'POST /media/annotations/:id/resolve', 'POST /media/annotations/:id/link-task',
       'GET /settings/dashboard-target-policy', 'PUT /settings/dashboard-target-policy', 'GET /settings/warehouse-lots', 'PUT /settings/warehouse-lots', 'GET /warehouse/stock/lots', 'GET /warehouse/lots/suggest', 'GET /settings/security-locks', 'PUT /settings/security-locks', 'GET /settings/access-explanation', 'GET /settings/access-review', 'GET /settings/view-log-settings', 'PUT /settings/view-log-settings', 'GET /settings/view-log', 'GET /settings/security-pages-access', 'GET /settings/security-role-access', 'PUT /settings/security-role-access', 'POST /email-in', 'GET /settings/email-in-settings', 'PUT /settings/email-in-settings', 'GET /settings/email-in-drafts', 'POST /settings/email-in-drafts/:id/review', 'GET /settings/download-locks', 'PUT /settings/download-locks', 'GET /settings/api-tokens', 'PUT /settings/api-tokens', 'GET /me/api-tokens', 'POST /me/api-tokens', 'POST /me/api-tokens/:id/revoke',
@@ -500,8 +501,8 @@ describe('hybrid mode list', () => {
       'PUT /settings/company-document-types', 'GET /companies/compliance', 'GET /companies/:id/compliance', 'GET /companies/:id/contacts', 'POST /companies/:id/contacts',
       'PATCH /companies/:id/contacts/:contact_id', 'GET /companies/:id/documents', 'POST /companies/:id/documents', 'PATCH /companies/:id/documents/:doc_id', 'GET /companies/:id/documents/:doc_id/file',
       'GET /settings/company-onboarding-items', 'PUT /settings/company-onboarding-items', 'GET /companies/onboarding', 'POST /companies/onboarding-bulk', 'POST /companies/import',
-      'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets', 'GET /bi/datasets/:x', 'GET /settings/bi-feed',
-      'PUT /settings/bi-feed', 'GET /settings/due-date-escalation', 'PUT /settings/due-date-escalation',
+      'GET /companies/:id/onboarding', 'PUT /companies/:id/onboarding/:item', 'GET /bi/datasets/:x', 'GET /bi/odata/:x', 'GET /bi/odata/:x/$count',
+      'GET /settings/due-date-escalation', 'PUT /settings/due-date-escalation',
     ]);
     expect(realApiHandlers(false)).toHaveLength(0);
     expect(realApiHandlers(true)).toHaveLength(REAL_API_AUTH_USERS.length);
