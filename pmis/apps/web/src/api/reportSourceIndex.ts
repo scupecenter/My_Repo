@@ -114,6 +114,7 @@ export interface ReportVersion {
   id: string; report_key: string; version: number; definition: Record<string, unknown>;
   definition_hash: string; status: 'draft' | 'in_review' | 'approved' | 'rejected' | 'superseded';
   author_id: string | null; note: string | null; decided_by: string | null; decided_at: string | null;
+  published_at: string | null; published: boolean;
   decision_note: string | null; created_at: string;
 }
 export const useGovernanceSettings = () => useQuery({
@@ -130,7 +131,7 @@ export const useSaveGovernanceSettings = () => {
 };
 export const useReportVersions = (reportKey: string, enabled = true) => useQuery({
   queryKey: ['report-versions', reportKey], enabled: enabled && reportKey.length > 0, retry: false,
-  queryFn: () => api.get<{ report_key: string; approved_version: number | null; items: ReportVersion[]; log: { action: string; created_at: string; note: string | null }[] }>(
+  queryFn: () => api.get<{ report_key: string; approved_version: number | null; published_version: number | null; certified_version: number | null; certification_stale: boolean; items: ReportVersion[]; log: { action: string; created_at: string; note: string | null }[] }>(
     `/reports/source-index/versions/${reportKey}`),
 });
 const versionMutation = (reportKey: string, fn: (body: never) => Promise<ReportVersion>) => {

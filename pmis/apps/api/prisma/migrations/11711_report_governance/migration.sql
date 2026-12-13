@@ -115,6 +115,7 @@ CREATE TABLE IF NOT EXISTS report_definition_versions (
   submitted_at    timestamptz,
   decided_by      uuid REFERENCES users (id) ON UPDATE CASCADE ON DELETE SET NULL,
   decided_at      timestamptz,
+  published_at    timestamptz,
   decision_note   text CHECK (decision_note IS NULL OR char_length(decision_note) <= 2000),
   created_at      timestamptz NOT NULL DEFAULT now(),
   updated_at      timestamptz NOT NULL DEFAULT now(),
@@ -170,7 +171,8 @@ LANGUAGE sql STABLE SET search_path = pg_catalog, public, pg_temp AS $$
   SELECT jsonb_build_object('id', v.id, 'report_key', v.report_key, 'version', v.version,
     'definition', v.definition, 'definition_hash', v.definition_hash, 'status', v.status,
     'author_id', v.author_id, 'note', v.note, 'submitted_at', v.submitted_at,
-    'decided_by', v.decided_by, 'decided_at', v.decided_at, 'decision_note', v.decision_note,
+    'decided_by', v.decided_by, 'decided_at', v.decided_at, 'published_at', v.published_at,
+    'published', v.status = 'approved', 'decision_note', v.decision_note,
     'created_at', v.created_at, 'updated_at', v.updated_at)
 $$;
 
@@ -181,6 +183,17 @@ BEGIN
   RETURN jsonb_build_object('report_key', btrim(p_report_key),
     'approved_version', (SELECT version FROM public.report_definition_versions
       WHERE report_key = btrim(p_report_key) AND status = 'approved' ORDER BY version DESC LIMIT 1),
+    'published_version', (SELECT version FROM public.report_definition_versions
+      WHERE report_key = btrim(p_report_key) AND status = 'approved' ORDER BY version DESC LIMIT 1),
+    'certified_version', (SELECT certified_version FROM public.report_certifications
+      WHERE report_key = btrim(p_report_key)),
+    'certification_stale', EXISTS (
+      SELECT 1 FROM public.report_certifications c
+      WHERE c.report_key = btrim(p_report_key) AND c.status = 'certified'
+        AND c.certified_version IS DISTINCT FROM (
+          SELECT version FROM public.report_definition_versions
+           WHERE report_key = btrim(p_report_key) AND status = 'approved'
+           ORDER BY version DESC LIMIT 1)),
     'items', coalesce((SELECT jsonb_agg(public.report_version_json(v) ORDER BY v.version DESC)
       FROM public.report_definition_versions v WHERE v.report_key = btrim(p_report_key)), '[]'::jsonb),
     'log', coalesce((SELECT jsonb_agg(jsonb_build_object('action', l.action, 'actor_id', l.actor_id, 'note', l.note, 'created_at', l.created_at)
@@ -270,6 +283,7 @@ BEGIN
   END IF;
   UPDATE public.report_definition_versions
      SET status = CASE WHEN p_approve THEN 'approved' ELSE 'rejected' END,
+         published_at = CASE WHEN p_approve THEN now() ELSE published_at END,
          decided_by = me, decided_at = now(),
          decision_note = NULLIF(btrim(coalesce(p_note, '')), ''), updated_at = now()
    WHERE id = p_id RETURNING * INTO rec;
@@ -322,6 +336,10 @@ BEGIN
   END IF;
   days := (cfg ->> 'certification_duration_days')::int;
   UPDATE report_certifications SET status = 'certified', certified_by = me, certified_at = now(),
+    certified_version = (SELECT version FROM public.report_definition_versions
+      WHERE report_key = btrim(p_report_key) AND status = 'approved' ORDER BY version DESC LIMIT 1),
+    certified_definition_hash = (SELECT definition_hash FROM public.report_definition_versions
+      WHERE report_key = btrim(p_report_key) AND status = 'approved' ORDER BY version DESC LIMIT 1),
     expires_at = now() + make_interval(days => days), review_notified_at = NULL,
     note = NULLIF(btrim(coalesce(p_note, '')), ''), updated_at = now() WHERE report_key = btrim(p_report_key);
   IF NOT FOUND THEN PERFORM public.wf_err('not_found'); END IF;
@@ -330,6 +348,31 @@ BEGIN
     jsonb_build_object('status', 'requested'), jsonb_build_object('status', 'certified', 'expires_at', now() + make_interval(days => days)), btrim(p_reason));
   RETURN public.report_certification_get(p_report_key);
 END $$;
+
+-- 8422: certification binds to the exact approved (published) version.
+ALTER TABLE public.report_certifications
+  ADD COLUMN IF NOT EXISTS certified_version integer,
+  ADD COLUMN IF NOT EXISTS certified_definition_hash text;
+
+CREATE OR REPLACE FUNCTION report_certification_get(p_report_key text) RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE c report_certifications%ROWTYPE; approved int;
+BEGIN
+  IF public.app_actor() IS NULL THEN RAISE EXCEPTION 'no signed-in actor' USING ERRCODE = 'insufficient_privilege'; END IF;
+  SELECT * INTO c FROM report_certifications WHERE report_key = btrim(p_report_key);
+  IF NOT FOUND THEN RETURN jsonb_build_object('report_key', btrim(p_report_key), 'status', 'uncertified', 'certified', false); END IF;
+  SELECT version INTO approved FROM public.report_definition_versions
+   WHERE report_key = c.report_key AND status = 'approved' ORDER BY version DESC LIMIT 1;
+  RETURN jsonb_build_object('report_key', c.report_key, 'status', c.status, 'certified', (c.status = 'certified'),
+    'requested_by', c.requested_by, 'requested_at', c.requested_at, 'certified_by', c.certified_by,
+    'certified_at', c.certified_at, 'expires_at', c.expires_at, 'note', c.note,
+    'certified_version', c.certified_version, 'certified_definition_hash', c.certified_definition_hash,
+    'approved_version', approved,
+    'certification_stale', c.status = 'certified' AND c.certified_version IS DISTINCT FROM approved,
+    'log', (SELECT coalesce(jsonb_agg(jsonb_build_object('action', l.action, 'actor_id', l.actor_id, 'note', l.note, 'created_at', l.created_at)
+      ORDER BY l.created_at DESC), '[]'::jsonb) FROM report_certification_log l WHERE l.report_key = c.report_key));
+END $$;
+
 
 -- Quality monitor: record the current measured status into history (called
 -- after a refresh or a quality change), with retention from settings.

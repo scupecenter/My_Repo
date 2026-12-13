@@ -72,6 +72,18 @@ describe('report governance API (11711)', () => {
     const rolled = await admin.api.call('post', `/reports/source-index/versions/${key}/rollback`, { version: 1, reason: 'region grouping was wrong' });
     expect(rolled.body).toMatchObject({ version: 3, status: 'draft' });
     expect(rolled.body.definition.group_by).toBe('state');
+    expect(list.body.published_version).toBe(2);
+    expect(list.body.items.find((v: { version: number }) => v.version === 2).published).toBe(true);
+    // 8422: certification binds to the exact published version, then goes
+    // stale when a newer version is published.
+    expect((await admin.api.call('post', `/reports/source-index/certifications/${key}/request`, {})).status).toBe(201);
+    const granted = await admin.api.call('post', `/reports/source-index/certifications/${key}/grant`, { reason: 'certify published version' });
+    expect(granted.status).toBe(201);
+    expect(granted.body).toMatchObject({ certified: true, certified_version: 2, certification_stale: false });
+    await admin.api.call('post', `/reports/source-index/version/${rolled.body.id}/submit`, {});
+    await admin.api.call('post', `/reports/source-index/version/${rolled.body.id}/approve`, { reason: 'publish rollback' });
+    const cert = await admin.api.call('get', `/reports/source-index/certifications/${key}`);
+    expect(cert.body).toMatchObject({ certified_version: 2, approved_version: 3, certification_stale: true });
   });
 
   it('governance settings are full and the quality monitor answers', async () => {

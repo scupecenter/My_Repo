@@ -144,7 +144,7 @@ export function SourceIndex({ visibleKeys }: { visibleKeys?: string[] }) {
 
 const GOV_LABELS = {
   en: {
-    versions: 'Definition versions and approval', approved: 'Approved version', none: 'No versions yet.',
+    versions: 'Definition versions and approval', approved: 'Published (approved) version', certified: 'Certified version', stale: 'certification is stale', none: 'No versions yet.',
     create: 'Create draft version', submit: 'Submit for review', approve: 'Approve', reject: 'Reject',
     rollback: 'Rollback to this version', reason: 'Reason', note: 'Note',
     quality: 'Quality monitor', qualityNone: 'No quality history yet.',
@@ -157,7 +157,7 @@ const GOV_LABELS = {
     } as Record<string, string>,
   },
   ar: {
-    versions: 'إصدارات التعريف والاعتماد', approved: 'الإصدار المعتمد', none: 'لا إصدارات بعد.',
+    versions: 'إصدارات التعريف والاعتماد', approved: 'الإصدار المنشور (المعتمد)', certified: 'الإصدار المُعتمد بشهادة', stale: 'الشهادة قديمة', none: 'لا إصدارات بعد.',
     create: 'إنشاء إصدار مسودة', submit: 'إرسال للمراجعة', approve: 'اعتماد', reject: 'رفض',
     rollback: 'الرجوع إلى هذا الإصدار', reason: 'السبب', note: 'ملاحظة',
     quality: 'مراقبة الجودة', qualityNone: 'لا سجل جودة بعد.',
@@ -207,7 +207,9 @@ export function ReportGovernancePanel({ reportKey, definition, lang = 'en' }: {
   return (
     <section aria-label={L.versions} data-testid="report-governance">
       <h3>{L.versions}</h3>
-      <p data-testid="gov-approved">{L.approved}: {versions.data?.approved_version ?? '—'}</p>
+      <p data-testid="gov-approved">{L.approved}: {versions.data?.published_version ?? versions.data?.approved_version ?? '—'}
+        {versions.data?.certified_version ? ` · ${L.certified}: ${versions.data.certified_version}` : ''}
+        {versions.data?.certification_stale ? ` (${L.stale})` : ''}</p>
       <label>{L.note}<input data-testid="gov-note" value={note} onChange={(e) => setNote(e.target.value)} /></label>
       <label>{L.reason}<input data-testid="gov-reason" value={reason} onChange={(e) => setReason(e.target.value)} /></label>
       <button type="button" data-testid="gov-create" disabled={create.isPending}
@@ -217,7 +219,7 @@ export function ReportGovernancePanel({ reportKey, definition, lang = 'en' }: {
       <ul>
         {(versions.data?.items ?? []).map((v) => (
           <li key={v.id} data-testid={`gov-version-${v.version}`}>
-            <span>v{v.version} — {v.status}</span>
+            <span>v{v.version} — {v.status}{v.published ? ' · published' : ''}</span>
             {(v.status === 'draft' || v.status === 'rejected') && (
               <button type="button" data-testid={`gov-submit-${v.version}`}
                 onClick={() => submit.mutate(v.id as never, { onError: fail })}>{L.submit}</button>
