@@ -2,7 +2,7 @@
 -- Mirror: db/sql/9432_project_isolation.sql (kept identical to prisma/migrations/9432_project_isolation/migration.sql).
 --
 -- OFF BY DEFAULT. Nothing changes until a System Admin turns on Settings > Screens > Projects > "Isolate each project in the
--- database" (setting multi_project.config, keys enabled and isolation, migration 9433). While it is off every policy added here is true.
+-- database" (setting multi_project.config, keys enabled and isolation, migration 9445). While it is off every policy added here is true.
 --
 -- WHAT THIS ADDS. Only RESTRICTIVE policies, so they can narrow what the existing region policies allow and can never widen it.
 --   * sites: a row is visible and writable when its project_id is null, or the caller is a member of that project (project_members),

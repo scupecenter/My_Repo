@@ -1,5 +1,5 @@
--- 9433_project_isolation_setting (Multi Project, the isolation slice): the isolation switch in multi_project.config.
--- Mirror: db/sql/9433_project_isolation_setting.sql (kept identical to prisma/migrations/9433_project_isolation_setting/migration.sql).
+-- 9445_project_isolation_setting (Multi Project, the isolation slice): the isolation switch in multi_project.config.
+-- Mirror: db/sql/9445_project_isolation_setting.sql (kept identical to prisma/migrations/9445_project_isolation_setting/migration.sql).
 -- Adds the boolean key `isolation` (off by default) to the existing Multi Project settings. It is read by app_project_isolation_on()
 -- (migration 9432, which fails closed: a present non-boolean value reads as on, here too) and only takes effect while `enabled` is on too. Saving without the key keeps the current value. Changing the value needs a System Admin; a settings delegation can save the other keys but not flip isolation. No grant changes.
 

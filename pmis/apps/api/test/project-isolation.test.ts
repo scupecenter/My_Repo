@@ -3,7 +3,7 @@ import type { Client as PgClient } from "pg";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { beginAs, makeAdmin, makeUser, superDb } from "./helpers";
 
-/** Multi Project isolation (migrations 9432 and 9433): off by default; when on, a person sees the sites of their own projects only. */
+/** Multi Project isolation (migrations 9432 and 9445): off by default; when on, a person sees the sites of their own projects only. */
 const TAG = randomBytes(3).toString("hex").toUpperCase();
 let db: PgClient;
 let member: string;
@@ -319,7 +319,7 @@ describe("project isolation", () => {
   });
 });
 
-describe("the isolation setting door (migration 9433)", () => {
+describe("the isolation setting door (migration 9445)", () => {
   const save = async (value: Record<string, unknown>) => {
     await db.query("BEGIN");
     try {
