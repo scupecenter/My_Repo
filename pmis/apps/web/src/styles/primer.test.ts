@@ -62,6 +62,13 @@ describe('primer presentation (dashboard, tables, forms, filters)', () => {
     expect(css).toContain('border-inline-start');
   });
 
+  it('keeps the primary foreground on a selected primary tab (contrast on the accent fill)', () => {
+    // the dashboard tabs are btn-primary when selected: the UnderlineNav selected-tab
+    // colour must not override the primary foreground (axe color-contrast, all profiles)
+    expect(css).toContain("[role='tab'][aria-selected='true'].btn-primary");
+    expect(css).toContain('color:var(--button-primary-fgColor-rest)');
+  });
+
   it('respects reduced motion, forced colours and print', () => {
     expect(css).toContain('@media (prefers-reduced-motion:reduce)');
     expect(css).toContain('@media (forced-colors:active)');

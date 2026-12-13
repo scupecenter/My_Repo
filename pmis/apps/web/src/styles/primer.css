@@ -145,6 +145,13 @@
   font-weight:600;
 }
 
+/* A selected tab that is also the primary button (the dashboard PMO/CW/TE tabs) keeps the
+   primary foreground on the accent fill; the underline rule above must not repaint it with
+   the default foreground, which fails colour contrast on the accent in every profile. */
+:where([data-testid='page-dashboard']) [role='tab'][aria-selected='true'].btn-primary{
+  color:var(--button-primary-fgColor-rest);
+}
+
 /* SegmentedControl: the dashboard density toggle (comfortable default, compact tightens only). */
 [data-primer='segmented-control']{
   border-radius:var(--primer-borderRadius-medium);
