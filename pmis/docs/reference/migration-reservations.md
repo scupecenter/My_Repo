@@ -68,12 +68,15 @@ registry/tree mismatches all fail).
 | 9656 | code_integrity | main |
 | 9657 | settings_registry_main_keys | main |
 | 9658 | settings_registry_automation_keys | main |
+| 9660 | pmo_settings_registry_keys | #3870 |
 | 9661 | installer_upgrade_rollback | #3912 |
 | 9662 | license_activation | #3912 |
 | 9663 | setup_wizard | #3912 |
 | 9664 | backup_restore | #3912 |
 | 9665 | audit_export | #3912 |
 | 9666 | support_sla | #3912 |
+| 9667 | ui_brand_primer | #3457 |
+| 9668 | notification_channel_kinds_after_chat | #2819 |
 | 9670 | pmo_demand_path | #3916 |
 | 9671 | pmo_gate_delivery | #3916 |
 | 9672 | pmo_automation_registry | #3916 |
