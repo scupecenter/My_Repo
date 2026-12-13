@@ -123,12 +123,19 @@ export class CustomWidgetsService {
         WHERE ${scope} AND ${match} GROUP BY r.state ORDER BY count(*) DESC, r.state`);
       by_state = st.map((x) => ({ state: x.state, count: Number(x.n) }));
     }
+    let list: { entity_id: string; site_code: string | null; state: string; updated_at: string }[] | undefined;
+    if (w.chart === "list") {
+      const lr = await this.db.tx.$queryRaw<{ entity_id: string; site_code: string | null; state: string; updated_at: Date }[]>(Prisma.sql`
+        SELECT r.entity_id::text AS entity_id, s.site_code, r.state, r.updated_at FROM register_records r LEFT JOIN sites s ON s.id = r.site_id ${compiled.joins}
+        WHERE ${scope} AND ${match} ORDER BY r.updated_at DESC, r.entity_id LIMIT 10`);
+      list = lr.map((x) => ({ entity_id: x.entity_id, site_code: x.site_code, state: x.state, updated_at: x.updated_at.toISOString() }));
+    }
     const round1 = (n: number) => Math.round(n * 10) / 10;
     let value: number | null;
     let unit: string;
     if (w.measure === "count") { value = matching; unit = "count"; }
     else if (w.measure === "share") { value = total > 0 ? round1((100 * matching) / total) : null; unit = "pct"; }
     else { value = rows[0]?.avg_days == null ? null : round1(rows[0].avg_days); unit = "days"; }
-    return { ...head, available: true, reason: null, value, unit, matching, total, by_state };
+    return { ...head, available: true, reason: null, value, unit, matching, total, by_state, ...(list ? { rows: list } : {}) };
   }
 }
