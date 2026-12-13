@@ -21,6 +21,10 @@ import { StatusUpdates } from '@/pages/StatusUpdates';
 import { Workload } from '@/pages/Workload';
 import { Capacity } from '@/pages/Capacity';
 import { Dashboard } from '@/pages/Dashboard';
+import { Pmo } from '@/pages/Pmo';
+import { PmoDashboard } from '@/pages/PmoDashboard';
+import { PmoProjectSites } from '@/pages/PmoProjectSites';
+import { PmoRegionSites } from '@/pages/PmoRegionSites';
 import { Portfolio } from '@/pages/Portfolio';
 import { ProjectPicker } from '@/pages/ProjectPicker';
 import { SharedDashboard } from '@/components/DashboardShare';
@@ -184,6 +188,10 @@ function staffRoutes() {
         <Route path="reports/contractors" element={<Navigate to="/companies?tab=ranking" replace />} />
         <Route path="status-updates" element={<StatusUpdates />} />
         <Route path="dashboard" element={<Dashboard />} />
+        <Route path="pmo" element={<Pmo />} />
+        <Route path="pmo/foundation" element={<PmoDashboard />} />
+        <Route path="pmo/projects/:projectId" element={<PmoProjectSites />} />
+        <Route path="pmo/regions/:regionId" element={<PmoRegionSites />} />
         <Route path="portfolio" element={<Portfolio />} />
         <Route path="projects" element={<ProjectPicker />} />
         <Route path="dashboard/shared/:token" element={<SharedDashboard />} />

@@ -4,7 +4,9 @@ apps/web/src/api/admin.ts:EffectiveAccess
 apps/web/src/api/adminEdit.ts:AdminOverride
 apps/web/src/api/advancedOps.ts:AdvancedOpsArea
 apps/web/src/api/advancedOps.ts:QuorumPolicyInput
+apps/web/src/api/ai.ts:AiSource
 apps/web/src/api/annotations.ts:AnnotationStatus
+apps/web/src/api/attendance.ts:AttendanceHolidays
 apps/web/src/api/attendance.ts:AttendanceReason
 apps/web/src/api/auth.ts:LoginResult
 apps/web/src/api/calendarFeed.ts:CalendarFeedLink
@@ -52,8 +54,6 @@ apps/web/src/api/dueDateEscalation.ts:DueDateEscalation
 apps/web/src/api/dueDates.ts:useDueDates
 apps/web/src/api/entityLocks.ts:EntityColumnLock
 apps/web/src/api/entityLocks.ts:EntityLock
-apps/web/src/api/fileSources.ts:RecordFiles
-apps/web/src/api/fileSources.ts:useRecordFiles
 apps/web/src/api/fleet.ts:FleetQuery
 apps/web/src/api/fleet.ts:FleetVehicle
 apps/web/src/api/fleet.ts:TripBlockers
@@ -76,8 +76,6 @@ apps/web/src/api/labels.ts:LabelLinkRow
 apps/web/src/api/library.ts:ArchiveRowsPage
 apps/web/src/api/library.ts:TemplateUpload
 apps/web/src/api/library.ts:useVoidDocument
-apps/web/src/api/linkTypes.ts:RecordLinks
-apps/web/src/api/linkTypes.ts:useRecordLinks
 apps/web/src/api/logs.ts:AlertSettingsInput
 apps/web/src/api/logs.ts:INTEGRITY_POLL_MS
 apps/web/src/api/logs.ts:PagedList
@@ -127,6 +125,7 @@ apps/web/src/api/settings.ts:StaffImportRow
 apps/web/src/api/settings.ts:StaffListQuery
 apps/web/src/api/settings.ts:Tagged
 apps/web/src/api/settings.ts:verifyIntegrity
+apps/web/src/api/settingsDefaults.ts:useSettingsDefaults
 apps/web/src/api/siteMaster.ts:SITE_MASTER_MENU_KEYS
 apps/web/src/api/siteMaster.ts:SiteMasterRowsQuery
 apps/web/src/api/siteMasterColumns.ts:ColumnDeleted
@@ -144,6 +143,7 @@ apps/web/src/api/timeTracking.ts:RunningTimer
 apps/web/src/api/timeTracking.ts:TIME_TRACKING_KEYS
 apps/web/src/api/timeTracking.ts:TeamWeek
 apps/web/src/api/timeTracking.ts:WeekState
+apps/web/src/api/types.ts:AiProviderCfg
 apps/web/src/api/types.ts:NavHeadingT
 apps/web/src/api/types.ts:NavSubHeadingT
 apps/web/src/api/types.ts:PastedSearchResult
@@ -499,6 +499,7 @@ apps/web/src/pages/settings/SettingsSearch.tsx:settingsIndex
 apps/web/src/pages/settings/StructureByTemplate.tsx:StructureReviewPanel
 apps/web/src/pages/settings/SystemValues.tsx:SYSTEM_VALUE_GROUPS
 apps/web/src/pages/settings/WorkflowStructure.tsx:useStructureErr
+apps/web/src/pages/settings/settingsWhereUsed.ts:whereUsedFromRegistry
 apps/web/src/pages/settings/studio/StudioColumns.tsx:COLUMN_TYPE_LIST
 apps/web/src/pages/settings/studio/StudioForms.tsx:baseOf
 apps/web/src/pages/settings/studio/StudioForms.tsx:slaProps

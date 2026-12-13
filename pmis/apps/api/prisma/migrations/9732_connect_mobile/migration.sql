@@ -503,10 +503,11 @@ BEGIN
   -- otherwise revoked from the app roles, so the definer gets the one column. The rls_update policy on
   -- notifications (user_id = app_actor()) still limits it to the actor's own row.
   GRANT UPDATE (read_at) ON public.notifications TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
     GRANT SELECT ON public.connect_mobile_devices, public.connect_mobile_sync_actions TO pmis_app;
-    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.connect_mobile_devices, public.connect_mobile_sync_actions FROM pmis_app;
-    REVOKE ALL ON public.connect_mobile_push_secrets FROM pmis_app;
+    REVOKE INSERT, UPDATE, DELETE, TRUNCATE ON public.connect_mobile_devices, public.connect_mobile_sync_actions FROM sham_app, pmis_app;
+    REVOKE ALL ON public.connect_mobile_push_secrets FROM sham_app, pmis_app;
   END IF;
 END $$;
 
@@ -842,8 +843,9 @@ BEGIN
     END IF;
   END LOOP;
   ALTER TABLE public.connect_mobile_signing_secret OWNER TO pmis_definer;
-  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
-    REVOKE ALL ON public.connect_mobile_signing_secret FROM pmis_app;
+  IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app')
+     AND EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'sham_app') THEN
+    REVOKE ALL ON public.connect_mobile_signing_secret FROM sham_app, pmis_app;
   END IF;
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_reset_owner') THEN
     EXECUTE 'GRANT SELECT, UPDATE ON public.connect_mobile_signing_secret TO pmis_reset_owner';
