@@ -133,7 +133,7 @@ export const WHERE_USED: Readonly<Record<string, WhereUsed>> = {
 };
 
 /** One generated where-used row of GET /settings/engine/where-used (9640). */
-export interface RegistryWhereUsedRow {
+interface RegistryWhereUsedRow {
   key: string;
   group: string;
   section: string | null;

@@ -59,7 +59,7 @@ export const BUNDLE_EXCLUDED_REASONS: Readonly<Record<string, string>> = {
  * content, the description and the synonyms the search will use, and the audit key is verified when the page lands.
  * The test exempts these entries until their pages land.
  */
-export interface PmoSettingIndexEntry {
+interface PmoSettingIndexEntry {
   id: string;
   titleEn: string;
   titleAr: string;

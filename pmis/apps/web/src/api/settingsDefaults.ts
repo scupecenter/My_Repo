@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from './client';
 
 /** One row of GET /settings/engine/defaults (migration 9640, contract 0.15.9640), generated from the settings registry. */
-export interface SettingDefaultRow {
+interface SettingDefaultRow {
   key: string;
   group: string | null;
   section: string | null;
@@ -17,7 +17,7 @@ export interface SettingDefaultRow {
   changes: number;
 }
 
-export interface SettingsDefaults {
+interface SettingsDefaults {
   items: SettingDefaultRow[];
   limits: {
     retention_note: string;

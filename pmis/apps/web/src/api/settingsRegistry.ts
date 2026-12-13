@@ -2,7 +2,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './client';
 
 /** One scoped layer row of a registry key (migration 9642): the value set at that layer and its If-Match version. */
-export interface SettingLayer {
+interface SettingLayer {
   scope: 'system' | 'project' | 'user' | 'device';
   project: string | null;
   user: string | null;
@@ -73,7 +73,7 @@ export const useSettingsRegistryCompleteness = () =>
     queryFn: () => api.get<SettingsRegistryCompleteness>('/settings/registry/completeness'),
   });
 
-export interface SaveSettingValue {
+interface SaveSettingValue {
   key: string;
   scope: string;
   project?: string;
