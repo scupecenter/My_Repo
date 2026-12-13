@@ -6,7 +6,7 @@ export interface EntityKind {
   kind: string;
   name_en: string;
   name_ar: string | null;
-  module_key: string | null;
+  module_key: string;
   has_related: boolean;
   is_active: boolean;
   sort_order: number;

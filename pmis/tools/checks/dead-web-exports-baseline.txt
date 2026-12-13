@@ -5,6 +5,7 @@ apps/web/src/api/adminEdit.ts:AdminOverride
 apps/web/src/api/advancedOps.ts:AdvancedOpsArea
 apps/web/src/api/advancedOps.ts:QuorumPolicyInput
 apps/web/src/api/annotations.ts:AnnotationStatus
+apps/web/src/api/attendance.ts:AttendanceHolidays
 apps/web/src/api/attendance.ts:AttendanceReason
 apps/web/src/api/attendance.ts:useAttendanceApprovals
 apps/web/src/api/auth.ts:LoginResult

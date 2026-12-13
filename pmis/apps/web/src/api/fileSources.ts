@@ -7,7 +7,7 @@ export interface FileSource {
   name_en: string;
   name_ar: string | null;
   owner_kind: string;
-  module_key: string | null;
+  module_key: string;
   is_active: boolean;
   sort_order: number;
   version: number;
