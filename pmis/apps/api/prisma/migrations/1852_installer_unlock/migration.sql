@@ -4,6 +4,7 @@
 -- role cannot. No new table, no permission change; the audit row keeps the before and after of the lock.
 CREATE OR REPLACE FUNCTION idm_installer_unlock(p_email text) RETURNS void
 LANGUAGE plpgsql SECURITY DEFINER SET search_path = pg_catalog, public AS $$
+  -- grant-gate: installer-only; pg_has_role(session_user, 'pmis_migrator') check below (no app session)
 DECLARE uid uuid; was_locked boolean;
 BEGIN
   IF NOT pg_has_role(session_user, 'pmis_migrator', 'member') THEN

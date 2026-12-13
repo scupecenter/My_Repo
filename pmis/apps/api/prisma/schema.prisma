@@ -1587,12 +1587,14 @@ model RoleAlias {
   @@map("role_aliases")
 }
 
+// U-26 (4030): kind master_header names a Master column by letter (target_key, no target_id).
 // DI-1 (0930): a written name (normalised by alias_norm) and the site, contractor or user it means. Never a grant. Written only by imp_entity_alias_save.
 model EntityAlias {
   kind       String
   alias      String
   label      String
-  target_id  String   @db.Uuid
+  target_id  String?  @db.Uuid
+  target_key String?
   source     String   @default("manual")
   is_active  Boolean  @default(true)
   note       String?

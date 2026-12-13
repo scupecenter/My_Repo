@@ -1,7 +1,7 @@
 import { useState, type DragEvent, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import type { RegisterDefinition, RegisterField, RegisterRecord } from '@/api/types';
-import { BAND_TONE, riskBandOf } from '@/lib/riskBands';
+import { BAND_TONE, riskBandOf, type RiskThresholds } from '@/lib/riskBands';
 
 /**
  * N-077: the editable risk matrix of a register that has a probability and an impact (the Risks register). One view of the same records as the list:
@@ -17,7 +17,7 @@ export const hasRiskMatrix = (def: RegisterDefinition): boolean => RATING_FIELDS
 
 const rating = (v: unknown): number | null => (typeof v === 'number' && Number.isInteger(v) && v >= 1 && v <= 5 ? v : null);
 
-export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, partial, admin }: {
+export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, partial, admin, riskTh }: {
   def: RegisterDefinition;
   records: RegisterRecord[];
   onOpen: (id: string) => void;
@@ -25,6 +25,8 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
   onRefused?: (why: string) => void;
   partial: { shown: number; total: number } | null;
   admin: boolean;
+  /** ENG-19 (0.15.4918): the band edges from the risk_matrix context of the shared thresholds store (the catalogue default when not given). */
+  riskTh?: RiskThresholds;
 }) {
   const { t, i18n } = useTranslation();
   const [dragId, setDragId] = useState<string | null>(null);
@@ -68,7 +70,7 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
     if (p !== p0 || i !== i0) move(r, p, i);
   };
   const chip = (r: RegisterRecord) => {
-    const band = riskBandOf(r.data.probability, r.data.impact);
+    const band = riskBandOf(r.data.probability, r.data.impact, riskTh);
     const label = [r.data.risk_id, title(r)].filter((x) => x !== undefined && x !== '').join(' ');
     return (
       <button key={r.id} type="button" onClick={() => onOpen(r.id)} onKeyDown={onKey(r)} data-testid={`risk-chip-${r.id}`} data-band={band ?? ''}
@@ -102,7 +104,7 @@ export function RegisterRiskMatrix({ def, records, onOpen, onMove, onRefused, pa
               <tr key={p}>
                 <th className="p-1 text-start text-xs text-mute">{p}</th>
                 {STEPS.map((i) => {
-                  const band = riskBandOf(p, i) ?? 'low';
+                  const band = riskBandOf(p, i, riskTh) ?? 'low';
                   const list = inCell(p, i);
                   return (
                     <td key={i} data-testid={`risk-cell-${p}-${i}`} data-band={band} data-count={list.length} title={`${p} x ${i} = ${p * i}`}
