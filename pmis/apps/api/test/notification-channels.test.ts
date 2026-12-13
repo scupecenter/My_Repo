@@ -466,3 +466,28 @@ describe("personal digest schedule and escalation steps (migration 9652)", () =>
     }
   });
 });
+
+describe("channel-failure feed settings (contract 0.15.9652, setting of 4038)", () => {
+  it("is off by default, System Admin only, audited, and stores the complete settings", async () => {
+    const user = await loggedIn(app, await makeUser(db));
+    expect((await user.call("get", "/admin/notification-channel-failure")).status).toBe(403);
+    const g = (await admin.call("get", "/admin/notification-channel-failure")).body;
+    expect(g).toMatchObject({ enabled: false, escalate_after_dead: 1, notify_system_admins: true, automation_event: true });
+    expect((await admin.call("put", "/admin/notification-channel-failure", { enabled: true }, { "If-Match": `"${g.version}"` })).status).toBe(422); // a reason is required
+    try {
+      const on = await admin.call("put", "/admin/notification-channel-failure",
+        { enabled: true, escalate_after_dead: 3, notify_system_admins: false, automation_event: true, reason: "test feed" },
+        { "If-Match": `"${g.version}"` });
+      expect(on.status).toBe(200);
+      expect(on.body).toMatchObject({ enabled: true, escalate_after_dead: 3, notify_system_admins: false, automation_event: true, version: g.version + 1 });
+      expect((await db.query(`SELECT 1 FROM audit_log WHERE action = 'notification_channel_failure_update'`)).rowCount).toBeGreaterThan(0);
+      const stale = await admin.call("put", "/admin/notification-channel-failure", { enabled: false, reason: "stale" }, { "If-Match": `"${g.version}"` });
+      expect(stale.status).toBe(412);
+    } finally {
+      const cur = (await admin.call("get", "/admin/notification-channel-failure")).body;
+      await admin.call("put", "/admin/notification-channel-failure",
+        { enabled: false, escalate_after_dead: 1, notify_system_admins: true, automation_event: true, reason: "restore defaults" },
+        { "If-Match": `"${cur.version}"` });
+    }
+  });
+});

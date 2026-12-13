@@ -56,6 +56,15 @@ const quietSchema = z
     reason: z.string().min(3).max(500),
   })
   .strict();
+const channelFailureSchema = z
+  .object({
+    enabled: z.boolean().optional(),
+    escalate_after_dead: z.number().int().min(1).max(100).optional(),
+    notify_system_admins: z.boolean().optional(),
+    automation_event: z.boolean().optional(),
+    reason: z.string().min(3).max(500),
+  })
+  .strict();
 const escSchema = z
   .object({
     steps: z
@@ -155,6 +164,17 @@ export class NotificationPersonalService {
     void _auth;
     const { reason, ...cfg } = parse(quietSchema, raw);
     return this.run<Json>(Prisma.sql`SELECT notif_quiet_summary_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
+  }
+
+  channelFailure(_auth: AuthContext): Promise<Json> {
+    void _auth;
+    return this.run<Json>(Prisma.sql`SELECT notif_channel_failure_get() AS r`);
+  }
+
+  saveChannelFailure(_auth: AuthContext, version: number | null, raw: unknown): Promise<Json> {
+    void _auth;
+    const { reason, ...cfg } = parse(channelFailureSchema, raw);
+    return this.run<Json>(Prisma.sql`SELECT notif_channel_failure_set(${JSON.stringify(cfg)}::jsonb, ${version}::integer, ${reason}::text) AS r`);
   }
 
   escalation(_auth: AuthContext): Promise<Json> {

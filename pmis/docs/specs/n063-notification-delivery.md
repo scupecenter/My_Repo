@@ -142,7 +142,7 @@ personal per-type choice (9651). Migration 9652 adds no table and no second pref
 When a channel delivery ends `dead`, `outbound_mark_channel` calls
 `outbound_channel_failure_escalate`. Off by default
 (`notifications.channel_failure` = `{enabled:false, escalate_after_dead:1,
-notify_system_admins:true, automation_event:true}`, edited like every settings key): once the
+notify_system_admins:true, automation_event:true}`, edited in Settings > Alerts > Channel-failure escalation, `GET`/`PUT /admin/notification-channel-failure`, audited with a reason and `If-Match`, migration 9652): once the
 dead count for the channel in 24 hours reaches `escalate_after_dead`, the failure is fed to
 escalation as an automation `engine_event` {source: `notifications`, event: `channel_failed`}
 (through `automation_emit_event` when the automation carrier is installed; rules start off) and/or

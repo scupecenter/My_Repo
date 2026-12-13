@@ -88,6 +88,47 @@ BEGIN
   RETURN public.notif_quiet_summary_get();
 END $$;
 
+-- Channel-failure feed settings (4038 setting notifications.channel_failure, complete settings):
+-- the admin door for the feed that was seeded off in 4038. Off by default; audited, reason, If-Match.
+CREATE OR REPLACE FUNCTION notif_channel_failure_get() RETURNS jsonb
+LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE v jsonb;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', false);
+  SELECT value INTO v FROM public.settings WHERE key = 'notifications.channel_failure';
+  RETURN jsonb_build_object('version', coalesce((v ->> 'version')::integer, 0),
+    'enabled', coalesce((v ->> 'enabled')::boolean, false),
+    'escalate_after_dead', coalesce((v ->> 'escalate_after_dead')::integer, 1),
+    'notify_system_admins', coalesce((v ->> 'notify_system_admins')::boolean, true),
+    'automation_event', coalesce((v ->> 'automation_event')::boolean, true));
+END $$;
+
+CREATE OR REPLACE FUNCTION notif_channel_failure_set(p_cfg jsonb, p_version integer, p_reason text) RETURNS jsonb
+LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
+DECLARE bef jsonb; en boolean; after_n integer; notify_admins boolean; auto_ev boolean;
+BEGIN
+  PERFORM public.calc_require_admin('admin.settings', true);
+  PERFORM public.calc_require_reason(p_reason);
+  IF jsonb_typeof(p_cfg) <> 'object' THEN RAISE EXCEPTION 'the settings must be an object' USING ERRCODE = 'check_violation'; END IF;
+  INSERT INTO public.settings (key, value, description, updated_at)
+  VALUES ('notifications.channel_failure', '{"enabled":false,"escalate_after_dead":1,"notify_system_admins":true,"automation_event":true}'::jsonb,
+          'Feed dead channel deliveries to escalation (off by default).', now())
+  ON CONFLICT (key) DO NOTHING;
+  PERFORM 1 FROM public.settings WHERE key = 'notifications.channel_failure' FOR UPDATE;
+  bef := public.notif_channel_failure_get();
+  IF p_version IS NOT NULL AND p_version <> (bef ->> 'version')::integer THEN RAISE EXCEPTION 'precondition_failed' USING ERRCODE = '40001'; END IF;
+  en := CASE WHEN jsonb_typeof(p_cfg -> 'enabled') = 'boolean' THEN (p_cfg ->> 'enabled')::boolean ELSE (bef ->> 'enabled')::boolean END;
+  after_n := CASE WHEN jsonb_typeof(p_cfg -> 'escalate_after_dead') = 'number' THEN (p_cfg ->> 'escalate_after_dead')::integer ELSE (bef ->> 'escalate_after_dead')::integer END;
+  notify_admins := CASE WHEN jsonb_typeof(p_cfg -> 'notify_system_admins') = 'boolean' THEN (p_cfg ->> 'notify_system_admins')::boolean ELSE (bef ->> 'notify_system_admins')::boolean END;
+  auto_ev := CASE WHEN jsonb_typeof(p_cfg -> 'automation_event') = 'boolean' THEN (p_cfg ->> 'automation_event')::boolean ELSE (bef ->> 'automation_event')::boolean END;
+  IF after_n NOT BETWEEN 1 AND 100 THEN RAISE EXCEPTION 'escalate_after_dead must be 1 to 100' USING ERRCODE = 'check_violation'; END IF;
+  UPDATE public.settings SET value = jsonb_build_object('version', (bef ->> 'version')::integer + 1,
+    'enabled', en, 'escalate_after_dead', after_n, 'notify_system_admins', notify_admins,
+    'automation_event', auto_ev), updated_at = now() WHERE key = 'notifications.channel_failure';
+  PERFORM public.log_audit_write('notification_channel_failure_update', 'setting', 'notifications.channel_failure', bef, public.notif_channel_failure_get(), p_reason);
+  RETURN public.notif_channel_failure_get();
+END $$;
+
 -- Personal digest schedule (own row only; NULL hour/weekday = the organisation policy).
 CREATE OR REPLACE FUNCTION notif_my_digest_schedule_set(p_hour integer, p_weekday integer) RETURNS jsonb
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = pg_catalog, public, pg_temp AS $$
@@ -365,6 +406,7 @@ BEGIN
     'notif_my_digest_schedule_set(integer,integer)', 'notif_digest_due_for(uuid,text,timestamptz)',
     'notif_enqueue_own_channels(uuid,text[])', 'notif_quiet_tick(timestamptz)',
     'notif_escalation_get()', 'notif_escalation_set(jsonb,integer,text)', 'notif_escalation_tick(timestamptz)',
+    'notif_channel_failure_get()', 'notif_channel_failure_set(jsonb,integer,text)',
     'notif_my_prefs()', 'notif_my_channel_optout_set(text[])'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO pmis_definer', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC', f);
@@ -377,7 +419,8 @@ BEGIN
   IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'pmis_app') THEN
     GRANT EXECUTE ON FUNCTION notif_quiet_summary_get(), notif_quiet_summary_set(jsonb, integer, text),
       notif_my_digest_schedule_set(integer, integer), notif_my_prefs(), notif_my_channel_optout_set(text[]),
-      notif_escalation_get(), notif_escalation_set(jsonb, integer, text) TO pmis_app;
+      notif_escalation_get(), notif_escalation_set(jsonb, integer, text),
+      notif_channel_failure_get(), notif_channel_failure_set(jsonb, integer, text) TO pmis_app;
   END IF;
 END $$;
 

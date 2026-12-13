@@ -74,6 +74,17 @@ export const useSetNotificationQuietSummary = () => {
   });
 };
 
+/** Contract 0.15.9652: the channel-failure feed to escalation (System Admin, audited, off by default). */
+export interface NotificationChannelFailure { version: number; enabled: boolean; escalate_after_dead: number; notify_system_admins: boolean; automation_event: boolean }
+export const useNotificationChannelFailure = () => useQuery({ queryKey: ['notificationChannelFailure'], queryFn: () => api.get<NotificationChannelFailure>('/admin/notification-channel-failure') });
+export const useSetNotificationChannelFailure = () => {
+  const qc = useQueryClient();
+  return useMutation<NotificationChannelFailure, ApiError, { version: number; body: { enabled: boolean; escalate_after_dead: number; notify_system_admins: boolean; automation_event: boolean; reason: string } }>({
+    mutationFn: ({ version, body }) => api.put('/admin/notification-channel-failure', { version, body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['notificationChannelFailure'] }); },
+  });
+};
+
 /** Contract 0.15.1010: notify-only escalation steps (System Admin, audited); 0.15.9652 adds per-step channels/method and quiet-hours respect (defaults off). */
 export interface EscalationStep { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number; channels?: string[]; method?: 'in_app_only' | 'in_app_and_channels'; respect_quiet_hours?: boolean; quiet_hours_action?: 'defer' | 'in_app_only' }
 export interface NotificationEscalation { version: number; steps: EscalationStep[] }

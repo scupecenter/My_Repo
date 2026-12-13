@@ -885,6 +885,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/admin/notification-channel-failure": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channel-failure feed to escalation switches (System Admin)
+         * @description 0.15.9652. The complete settings of the 4038 feed that sends a dead channel delivery to escalation. Off by default. The ETag is the version.
+         */
+        get: operations["getNotificationChannelFailure"];
+        /**
+         * Change the switches (audited, reason required)
+         * @description 0.15.9652. Send `If-Match`. A field left out keeps its value.
+         */
+        put: operations["setNotificationChannelFailure"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/admin/notification-escalation": {
         parameters: {
             query?: never;
@@ -22112,6 +22136,13 @@ export interface components {
             channel_digest_weekday?: number;
             channel_digest_channels?: ("sms" | "whatsapp" | "telegram" | "web_push")[];
         };
+        NotificationChannelFailure: {
+            version: number;
+            enabled: boolean;
+            escalate_after_dead: number;
+            notify_system_admins: boolean;
+            automation_event: boolean;
+        };
         NotificationEscalationStep: {
             kind: string;
             after_hours: number;
@@ -40284,6 +40315,66 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["NotificationQuietSummary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getNotificationChannelFailure: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switches. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelFailure"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setNotificationChannelFailure: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    enabled?: boolean;
+                    escalate_after_dead?: number;
+                    notify_system_admins?: boolean;
+                    automation_event?: boolean;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["NotificationChannelFailure"];
                 };
             };
             401: components["responses"]["Unauthorized"];

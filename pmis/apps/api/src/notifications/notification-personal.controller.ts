@@ -64,6 +64,16 @@ export class NotificationPersonalController {
     return this.tag(res, await this.svc.saveQuietSummary(auth, parseIfMatch(ifMatch), body));
   }
 
+  @Get('admin/notification-channel-failure')
+  async channelFailure(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.channelFailure(auth));
+  }
+
+  @Put('admin/notification-channel-failure')
+  async saveChannelFailure(@Auth() auth: AuthContext, @Headers('if-match') ifMatch: string | undefined, @Body() body: unknown, @Res({ passthrough: true }) res: Response) {
+    return this.tag(res, await this.svc.saveChannelFailure(auth, parseIfMatch(ifMatch), body));
+  }
+
   @Get('admin/notification-escalation')
   async escalation(@Auth() auth: AuthContext, @Res({ passthrough: true }) res: Response) {
     return this.tag(res, await this.svc.escalation(auth));

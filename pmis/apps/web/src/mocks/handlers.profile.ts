@@ -152,6 +152,7 @@ const npBody = () => ({
   org: { allow_personal: npState.org.allow_personal, allow_dnd: npState.org.allow_dnd, dedupe_minutes: npState.org.dedupe_minutes },
 });
 let npLastTest = 0;
+let cfState = { version: 0, enabled: false, escalate_after_dead: 1, notify_system_admins: true, automation_event: true };
 let qsState = { version: 0, quiet_summary: false, channel_digest: false, channel_digest_hour: 8, channel_digest_weekday: 1, channel_digest_channels: ['whatsapp', 'sms'] as string[] };
 type EscStepMock = { kind: string; after_hours: number; to_manager?: boolean; to_role?: string; max_steps?: number; channels?: string[]; method?: string; respect_quiet_hours?: boolean; quiet_hours_action?: string };
 let escState: { version: number; steps: EscStepMock[] } = { version: 0, steps: [] };
@@ -210,6 +211,14 @@ const npHandlers = [
     const b = (await request.json()) as Partial<typeof qsState>;
     qsState = { ...qsState, ...b, version: qsState.version + 1 };
     return HttpResponse.json(qsState);
+  }),
+  http.get(`${B}/admin/notification-channel-failure`, () => { const g = guard(); if (g) return g; return HttpResponse.json(cfState); }),
+  http.put(`${B}/admin/notification-channel-failure`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    if (request.headers.get('if-match') !== `"${cfState.version}"`) return problem(412, 'precondition_failed', 'Changed since read');
+    const b = (await request.json()) as Partial<typeof cfState>;
+    cfState = { ...cfState, ...b, version: cfState.version + 1 };
+    return HttpResponse.json(cfState);
   }),
   http.get(`${B}/admin/notification-escalation`, () => { const g = guard(); if (g) return g; return HttpResponse.json(escState); }),
   http.put(`${B}/admin/notification-escalation`, async ({ request }) => {
