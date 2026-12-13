@@ -15,6 +15,7 @@ export function DashboardDensityToggle({ testid }: { testid: string }) {
     <div
       role="group"
       aria-label={t('dashView.density')}
+      data-primer="segmented-control"
       data-testid={testid}
       className="ms-auto inline-flex overflow-hidden rounded-md border border-line bg-card"
     >

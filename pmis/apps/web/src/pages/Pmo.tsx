@@ -212,7 +212,7 @@ export function Pmo() {
           {portfolioName && (<> / <Link className="hover:text-ink" to={`/pmo?level=pmo&portfolio=${portfolioCode}`}>{portfolioName}</Link></>)}
           {projectName && (<> / <span className="text-ink">{projectName}</span></>)}
         </nav>
-        <div aria-label={t('pmo.levels')} className="mb-3 flex flex-wrap items-end gap-1 border-b border-line">
+        <div aria-label={t('pmo.levels')} data-primer="underline-nav" className="mb-3 flex flex-wrap items-end gap-1 border-b border-line">
           {LEVELS.map((l) => (
             <button
               key={l}
