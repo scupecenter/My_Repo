@@ -49,7 +49,6 @@ function:doc_sync_task_slots_core
 function:document_text_put
 function:dp_freeze
 function:dp_tick
-function:email_in_receive
 function:expiry_radar_notify
 function:fleet_sync
 function:gate_passed_scan
@@ -67,7 +66,6 @@ function:idem_release
 function:idem_sweep
 function:idm_bootstrap_admin
 function:idm_data_reset_identity
-function:idm_installer_unlock
 function:idm_register_self
 function:idm_security_notice
 function:idm_set_two_factor_enforced
@@ -150,10 +148,6 @@ function:wf_open_locked
 function:wf_unlock_successors
 function:wfe_bump
 function:wh_sync_site_installed
-revoke_single_role:1370_legal_hold:d9c43891
-revoke_single_role:9732_connect_mobile:79b3f502
-revoke_single_role:9732_connect_mobile:a8a1a561
-revoke_single_role:9732_connect_mobile:ef1402a5
 table:register_column_locks
 table:register_record_locks
 function:p4a_feed_issue_risk
