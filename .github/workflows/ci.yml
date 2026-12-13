@@ -133,6 +133,9 @@ jobs:
       # pmis/db/sql/app_grants.sql as the superuser, then runs the suites as sham_app.
       # dashboard-perf runs on its own after the suite: the parallel test files
       # of the full run load the runner enough to make its timing budgets flake.
+      # settings-data-reset runs on its own after the suite too: its runs put the
+      # process into maintenance mode, and under the parallel load of the full run
+      # the tests that post after a run meet 503 instead of their expected status.
       # The real error of a failing migration is hidden when global-setup throws (vitest prints "No test files found" and a
       # source-map TypeError instead). Apply every migration to an empty database first so the failing file and line print here.
       - name: Migrations apply on an empty database
@@ -144,12 +147,12 @@ jobs:
             f="pmis/apps/api/prisma/migrations/$d/migration.sql"; [ -f "$f" ] || continue
             psql -h 127.0.0.1 -U postgres -d mig_probe -q -1 -v ON_ERROR_STOP=1 -f "$f" >/dev/null || { echo "::error::migration $d failed"; exit 1; }
           done
-      - name: Test (suite, dashboard-perf excluded)
+      - name: Test (suite, dashboard-perf and data-reset excluded)
         working-directory: pmis/apps/api
         env:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
-        run: npx vitest run --exclude test/dashboard-perf.test.ts
+        run: npx vitest run --exclude test/dashboard-perf.test.ts --exclude test/settings-data-reset.test.ts
       - name: Test (dashboard perf, serial)
         if: github.event_name == 'push'
         working-directory: pmis/apps/api
@@ -157,6 +160,13 @@ jobs:
           TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
           TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
         run: npm run test:perf
+      - name: Test (data reset, serial)
+        if: github.event_name == 'push'
+        working-directory: pmis/apps/api
+        env:
+          TEST_PG_ADMIN_URL: postgresql://postgres:${{ env.CI_PG_SUPERUSER_PASSWORD }}@127.0.0.1:5432/postgres
+          TEST_PG_APP_PASSWORD: ${{ env.CI_SHAM_APP_PASSWORD }}
+        run: npm run test:reset
 
   web:
     name: Web (typecheck, lint, unit tests, build, Playwright e2e)
@@ -280,6 +290,11 @@ jobs:
         run: |
           node tools/checks/check-db-grants.mjs
           node --test tools/checks/check-db-grants.test.mjs
+      # Fails on a NEW dead web export beyond tools/checks/dead-web-exports-baseline.txt (C-02 item 5);
+      # a cleanup that removes a dead export deletes its baseline row in the same PR.
+      - name: Dead web exports (no new ones beyond the baseline)
+        working-directory: pmis
+        run: node tools/checks/check-dead-web-exports.mjs
       - name: Migration mirrors (number and bytes, migrations 1291 and up)
         run: bash pmis/tools/checks/check-mirrors.sh
 
@@ -297,11 +312,15 @@ jobs:
 
       - name: Bash syntax check
         working-directory: pmis
-        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh
+        run: bash -n tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/install-map-tiles.sh tools/install/reset-two-factor.sh tools/install/test-map-tiles.sh tools/install/test-migration-glob.sh tools/install/lib-render.sh tools/install/test-templates.sh
 
       - name: nginx site keeps the security headers (SEC-5)
         working-directory: pmis
         run: tools/install/test-nginx-headers.sh
+
+      - name: Installer config templates render (P6)
+        working-directory: pmis
+        run: tools/install/test-templates.sh
 
       - name: Rollback script (P7)
         working-directory: pmis
@@ -309,7 +328,7 @@ jobs:
 
       - name: Shellcheck (errors only)
         working-directory: pmis
-        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh
+        run: shellcheck --severity=error tools/install/pre-update-backup.sh tools/install/rollback.sh tools/install/restore-drill.sh tools/install/test-rollback.sh tools/install/install-ubuntu.sh tools/install/health-gate.sh tools/install/update.sh tools/install/check-secrets.sh tools/install/test-le-existing.sh tools/install/install-clamav.sh tools/install/install-file-backup.sh infra/backup/files-backup.sh infra/backup/files-restore.sh tools/install/install-db-backup.sh infra/backup/db-common.sh infra/backup/db-backup.sh infra/backup/db-backup-check.sh infra/backup/db-dump.sh infra/backup/db-restore.sh infra/backup/test-db-backup.sh infra/backup/test-files-backup.sh tools/install/lib-render.sh tools/install/test-templates.sh
 
       - name: Neutral names in live docs
         working-directory: pmis

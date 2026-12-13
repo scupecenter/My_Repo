@@ -4,6 +4,7 @@ import { cleanup, configure } from '@testing-library/react';
 import { File as NodeFile } from 'node:buffer';
 import { server } from '@/mocks/server';
 import { resetDb } from '@/mocks/db';
+import { resetAttendanceMock } from '@/mocks/handlers.attendance';
 
 // A heavy page needs ~1.5s for its first data on a quiet VM and ~4s under load (vite.config.ts); the 1000ms testing-library
 // default starves its first findBy/waitFor, so the dashboard-settings tests fail with "element not found" while the server
@@ -26,8 +27,9 @@ for (const proto of [Request.prototype, Object.getPrototypeOf(Request.prototype)
 const readBytes = (blob: Blob) => new Promise<ArrayBuffer>((ok, bad) => { const r = new FileReader(); r.onload = () => ok(r.result as ArrayBuffer); r.onerror = () => bad(r.error); r.readAsArrayBuffer(blob); });
 beforeAll(async () => {
   server.listen({ onUnhandledFrame: 'error' });
-  // jsdom 29 files do not survive a Node 24 fetch (Vitest issue 9135, 11587): the part arrives empty and fetch fails. The tests hand fetch Node's own
-  // FormData and File with the same bytes. Installed after server.listen, so it wraps the MSW interceptor.
+  // jsdom files do not survive a Node 24 fetch (Vitest issue 9135, 11587): the part arrives empty and fetch fails. Seen on jsdom 29; the
+  // workaround is kept under jsdom 31 until the suite proves it unneeded. The tests hand fetch Node's own FormData and File with the same
+  // bytes. Installed after server.listen, so it wraps the MSW interceptor.
   const NativeFormData = ((await new Response(new URLSearchParams()).formData()) as FormData).constructor as typeof FormData;
   const send = globalThis.fetch;
   globalThis.fetch = async (input, init) => {
@@ -41,5 +43,5 @@ beforeAll(async () => {
     return send(input, { ...init, body: native });
   };
 });
-afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); localStorage.clear(); sessionStorage.clear(); });
+afterEach(() => { cleanup(); server.resetHandlers(); resetDb(); resetAttendanceMock(); localStorage.clear(); sessionStorage.clear(); });
 afterAll(() => server.close());

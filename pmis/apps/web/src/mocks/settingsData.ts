@@ -4,7 +4,7 @@ import type { ExpiryRadarSetting } from '@/api/expiryRadar';
 import type { UiFeaturesSetting } from '@/api/uiFeatures';
 import type {
   NotificationsModule,
-  ActiveSession, ContractorRules, ContractorsCompletenessReport, DlpSettings, IdleTaskAlertSetting, LogRetention, NotificationPolicy, NotificationTypeDef, SecurityLogEntry, SlaRuleSet, SlaTaskRule,
+  ActiveSession, ContractorRules, ContractorsCompletenessReport, DlpSettings, IdleTaskAlertSetting, LogLegalHold, LogRetention, NotificationPolicy, NotificationTypeDef, SecurityLogEntry, SlaRuleSet, SlaTaskRule,
   StaffVisibility, TaskDefinition, TeamScopeMatch, TeamScopeMismatchReport, WeightSet, WorkflowGate, WorkflowMilestone,
 } from '@/api/types';
 import { HOLIDAYS } from './holidaysSeed';
@@ -110,6 +110,9 @@ export function initCfg() {
     // 0.15.640 (migration 0760): the expiry radar (the registers it watches, and the date fields that can be chosen)
     expiryRadar: {
       enabled: true, version: 1,
+      // 4731: the two reminder sources, off by default
+      contract_payments: { enabled: false, lead_days: [7, 14] },
+      delegation_ends: { enabled: false, lead_days: [7, 14], roles: true, delegations: true, groups: true },
       registers: [
         { register_key: 'permits_hse', name_en: 'Permits & HSE', name_ar: 'التصاريح والسلامة', field: 'valid_to', field_label_en: 'Valid To', field_label_ar: 'ساري حتى', lead_days: [7, 14, 30] },
         { register_key: 'acquisition', name_en: 'Acquisition', name_ar: 'الاستحواذ', field: 'lease_expiry_date', field_label_en: 'Lease Expiry Date', field_label_ar: null, lead_days: [7, 14, 30] },
@@ -148,7 +151,8 @@ export function initCfg() {
       matrix: CATALOGUE.map((c) => ({ type_code: c.code, channels: { ...c.default_channels }, cells: c.system_admins_only ? [{ kind: 'group' as const, id: COLUMNS[2].id, on: true }] : COLUMNS.slice(0, 2).map((x) => ({ kind: x.kind, id: x.id, on: true })) })),
       version: 1,
     } as NotificationPolicy,
-    retention: { system_log_days: 365, security_log_days: 730, audit_log_years: 10, version: 1 } as LogRetention,
+    retention: { system_log_days: 365, security_log_days: 730, audit_log_days: 365, version: 1 } as LogRetention,
+    legalHold: { enabled: false, scope: ['audit_log'], matter: '', hold_until: null, notify_on_release: true, active: false, version: 1, updated_at: null, updated_by: null } as LogLegalHold,
     // ENG-24 (0.15.3030): the unified notifications switch, off by default.
     notificationsModule: { enabled: false, version: 0, updated_at: null, updated_by: null } as NotificationsModule,
     visibility: { fields: { email: { default_visible: true, allow: [], deny: [] }, phone: { default_visible: true, allow: [], deny: [] } }, version: 1 } as StaffVisibility,
