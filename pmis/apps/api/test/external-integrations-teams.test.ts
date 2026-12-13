@@ -17,7 +17,6 @@ afterAll(async () => {
   await db.end();
 });
 
-const SECRET = 'test-integration-secret-0123456789';
 const INBOUND_TOKEN = 'test-teams-inbound-token-0123456789';
 const TAG = `${Date.now()}`;
 const reason = 'team chat test';
