@@ -16,6 +16,7 @@ export default {
         late: v('late'), lateBg: v('lateBg'), lateInk: v('lateInk'), lateOn: v('lateOn'),
         ...stateColors,
         lock: v('lock'), lockBg: v('lockBg'), lockInk: v('lockInk'), scrim: v('scrim'),
+        bad: v('lateInk'), warn: v('waitInk'), // text-bad / text-warn used by error and warning lines on reports and settings screens
       },
       fontFamily: { sans: v('font') },
       // N-015: Cairo ships 400 and 700 only. font-medium and font-semibold therefore name the weights the browser really draws (the nearest face), so no weight is faked and no 500/600 file is loaded.

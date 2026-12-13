@@ -1,5 +1,7 @@
 import { Logger } from '@nestjs/common';
-import { json } from 'express';
+import { json, raw } from 'express';
+import type { NextFunction, Request, Response } from 'express';
+import { createPreLimiter, inboundFilePrecheck } from './integrations/inbound.signing';
 import { NestFactory } from '@nestjs/core';
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import { appModuleFor } from './app.module';
@@ -21,18 +23,24 @@ export async function createApp(config: AppConfig, opts: { logger?: boolean } = 
   app.disable('x-powered-by');
   // nginx sits in front on this host: believe X-Forwarded-For from the loopback address only.
   app.set('trust proxy', 'loopback');
-  // 4296: the raw body is kept only for the HMAC-signed integration webhooks, so the signature is
-  // verified over the exact bytes the provider sent.
-  app.useBodyParser('json', {
-    limit: '100kb',
-    verify: (req: { originalUrl?: string; rawBody?: Buffer }, _res: unknown, buf: Buffer) => {
-      if (/\/integrations\/(sync\/(erp|jira)\/webhook|esign\/callback)(\?|$)/.test(req.originalUrl ?? '')) {
-        req.rawBody = Buffer.from(buf);
-      }
-    },
-  });
+  // The document-reading AI feature carries one image as base64 JSON (10 MB decoded, ~14 MB on the wire); that one path gets a bigger parser, everything else stays at 100kb. Registered first: body-parser skips a request a parser already read.
+  app.use(`/${API_PREFIX}/ai/doc-reading`, json({ limit: '15mb' }));
+  // 4296 + FT-14 (4263): rawBody (above) keeps the exact bytes next to the parsed body, so the HMAC-signed
+  // integration webhooks (inbound sync, e-sign callback, GitHub) verify over the bytes the provider sent.
+  // Nest 12 owns the parser's verify hook when rawBody is on, so useBodyParser no longer accepts one.
+  app.useBodyParser('json', { limit: '100kb' });
   // SEC-3: browsers send CSP reports as application/csp-report or application/reports+json. Parsed on that one path only; every other route keeps JSON only.
   app.use(`/${API_PREFIX}/csp-report`, json({ type: ['application/csp-report', 'application/reports+json'], limit: '16kb' }));
+  // 4086: one file of an inbound push is sent as raw bytes to /inbound/:code/files only (8 MB); every other route keeps JSON only
+  // The cheap checks (declared size, headers, per-address count) run before the body is read; the parser limit still stops an undeclared oversize while streaming (413).
+  const filePreLimit = createPreLimiter(60);
+  app.use(`/${API_PREFIX}/inbound`, (req: Request, res: Response, next: NextFunction) => {
+    if (req.method !== 'POST' || !/^\/[^/]+\/files\/?$/.test(req.path)) return next();
+    const bad = inboundFilePrecheck(req.headers, Date.now()) ?? (filePreLimit(req.ip ?? 'unknown') ? null : 429);
+    if (bad === null) return next();
+    res.status(bad).json({ code: bad === 413 ? 'payload_too_large' : bad === 429 ? 'rate_limited' : 'unauthenticated', detail: 'Not accepted.' });
+  });
+  app.use(`/${API_PREFIX}/inbound`, raw({ type: 'application/octet-stream', limit: '8mb' }));
   app.use(requestIdMiddleware);
   app.use(securityHeaders);
   // 0146: while a project data reset runs, every route but the progress reads answers 503 (before the session guard and the request transaction)
