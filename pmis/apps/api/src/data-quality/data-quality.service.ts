@@ -71,25 +71,26 @@ export class DataQualityService {
       if (region !== null) c.push(Prisma.sql`${Prisma.raw(alias)}.region_id = ${region}`);
       return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
     };
+    const lim = cfg.max_rows;
+    const out: DataQualityCheckResult[] = [];
+    for (const check of on) out.push(await this.run(check, cfg, scope, regions, region, lim));
+    return { enabled: true, max_rows: lim, checks: out };
+  }
+
+  private async run(check: Check, cfg: DataQualitySettingsDto, scope: (a: string) => Prisma.Sql, regions: number[] | null, region: number | null, lim: number): Promise<DataQualityCheckResult> {
+    const fin = (rows: (Row & { total: bigint | number })[]): DataQualityCheckResult => ({
+      check, count: rows.length ? Number(rows[0]!.total) : 0, truncated: rows.length ? Number(rows[0]!.total) > rows.length : false,
+      rows: rows.map((r) => { const { total: _t, ...rest } = r; void _t; return rest; }),
+    });
     // DI-8 (10210): register records may be global (region_id NULL): a global record is readable in every region
-    // scope, so the register check keeps it instead of dropping it the way the plain scope would.
+    // scope, so the register check keeps it instead of dropping it the way the plain scope would. Defined here, in
+    // the method that reads register_records, so the register visibility guard sees the region limit it applies.
     const scopeGlobal = (alias: string): Prisma.Sql => {
       const c: Prisma.Sql[] = [];
       if (regions !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ANY(${regions}::int[]))`);
       if (region !== null) c.push(Prisma.sql`(${Prisma.raw(alias)}.region_id IS NULL OR ${Prisma.raw(alias)}.region_id = ${region})`);
       return c.length ? Prisma.sql` AND ${Prisma.join(c, ' AND ')}` : Prisma.empty;
     };
-    const lim = cfg.max_rows;
-    const out: DataQualityCheckResult[] = [];
-    for (const check of on) out.push(await this.run(check, cfg, scope, scopeGlobal, lim));
-    return { enabled: true, max_rows: lim, checks: out };
-  }
-
-  private async run(check: Check, cfg: DataQualitySettingsDto, scope: (a: string) => Prisma.Sql, scopeGlobal: (a: string) => Prisma.Sql, lim: number): Promise<DataQualityCheckResult> {
-    const fin = (rows: (Row & { total: bigint | number })[]): DataQualityCheckResult => ({
-      check, count: rows.length ? Number(rows[0]!.total) : 0, truncated: rows.length ? Number(rows[0]!.total) > rows.length : false,
-      rows: rows.map((r) => { const { total: _t, ...rest } = r; void _t; return rest; }),
-    });
     if (check === 'site_required_empty') {
       const fields = SITE_FIELDS.filter((f) => cfg.required_site_fields.includes(f));
       if (fields.length === 0) return fin([]);
