@@ -30,7 +30,7 @@ describe('primer presentation (dashboard, tables, forms, filters)', () => {
   });
 
   it('registers the seventh (primer) profile in light and dark, above the same foundation', () => {
-    // selectable and savable like the other six: lib/brands.ts lists it (9661 registers it
+    // selectable and savable like the other six: lib/brands.ts lists it (9679 registers it
     // in the API enum, users.ui_brand and ui_brands() as well)
     expect(brands).toContain("'current', 'sham', 'executive', 'field', 'obsidian', 'sahara', 'primer'");
     expect(tokens).toContain('[data-brand=primer]:not([data-theme=dark])');

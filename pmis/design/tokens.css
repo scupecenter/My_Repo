@@ -850,7 +850,7 @@
   --accentSoft:#12332A;
   --accentText:#7FE0BB;
 }
-/* 9661: Primer (the seventh profile): GitHub's light/dark palette mapped onto the semantic
+/* 9679: Primer (the seventh profile): GitHub's light/dark palette mapped onto the semantic
    tokens only, above the Primer presentation foundation (styles/primer.css). Same rules as
    above: layer-2 tokens only, never a status token. */
 [data-brand=primer]:not([data-theme=dark]){

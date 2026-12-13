@@ -99,7 +99,7 @@ END $$;
 -- Settings registry (9639): declare dashboard.portfolio_exceptions once with its seed
 -- default so the completeness check stays empty and an admin sees it in one place.
 -- Off by default. Guarded: on a fresh install this migration runs before the registry
--- (9639) in lexical order, so 9661 declares the key there; on an existing install the
+-- (9639) in lexical order, so 9679 declares the key there; on an existing install the
 -- insert below runs.
 DO $$
 BEGIN
