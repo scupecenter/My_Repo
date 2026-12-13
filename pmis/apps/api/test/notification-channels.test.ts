@@ -502,7 +502,7 @@ describe("channel-failure feed settings (contract 0.15.9652, setting of 4038)", 
   });
 });
 
-describe("alert dedupe/grouping (contract 0.15.9658, central notifications path)", () => {
+describe("alert dedupe/grouping (contract 0.15.9659, central notifications path)", () => {
   it("is off by default, System Admin only, audited; when on it groups a read repeat but never urgent or escalation", async () => {
     const user = await loggedIn(app, await makeUser(db));
     expect((await user.call("get", "/admin/notification-alert-dedupe")).status).toBe(403);

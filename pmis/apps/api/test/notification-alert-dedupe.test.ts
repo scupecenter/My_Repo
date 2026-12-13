@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALERT_DEDUPE_DEFAULTS, dedupeAlerts, type DedupeAlert } from "../src/notifications/alert-dedupe";
 
 /**
- * 9658 deterministic baseline: the same representative sample before (grouping off, the default)
+ * 9659 deterministic baseline: the same representative sample before (grouping off, the default)
  * and after (grouping on). Sample of 20 alerts to one recipient inside one 60-minute window:
  * site 1 down x8, site 2 degraded x5, site 3 down x3, urgent x2, required escalation x2.
  * Before: 20 delivered, 13 repeats, duplicate 65%, actionable 35%, lost escalation 0.
@@ -22,7 +22,7 @@ const sample = (): DedupeAlert[] => {
   return out;
 };
 
-describe("alert dedupe/grouping (9658)", () => {
+describe("alert dedupe/grouping (9659)", () => {
   it("is off by default and measures the baseline on the representative sample", () => {
     expect(ALERT_DEDUPE_DEFAULTS).toMatchObject({ enabled: false, window_minutes: 60, urgent_bypass: true });
     const before = dedupeAlerts(sample(), ALERT_DEDUPE_DEFAULTS);
