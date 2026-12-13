@@ -11,9 +11,7 @@ import type { Actor } from './wf-helpers';
 /**
  * Performance (owner-answers-2026-11-04.md: pages under 2 s with 1000 sites): the dashboard, Project Status and the weekly snapshot on 1000 synthetic sites (dash-seed.sql),
  * in a database of their own (TEST_DATABASE_URL_DASHPERF). The time is the whole HTTP call, the median of five, the best of up to three rounds when a round is over the budget (a slow runner moment); it must stay under 2 s.
- * The xlsx export is the one exception (4 s): it is not a page but a workbook of three full dashboard calculations at once (the view on screen, CW and TE,
- * dashboard.service.ts export()) plus the workbook build, so its budget is the measured cost (3107 ms standalone on 2026-12-11, up to 3589 ms in the full run),
- * not the page budget.
+ * The one exception is the export: a file download, not an interactive page, budgeted at 4 s (see the assertion below).
  */
 let app: NestExpressApplication;
 let db: PgClient;
@@ -73,9 +71,12 @@ describe('1000 sites', () => {
     const bySite = await slowest(admin, '/project-status?group_by=site', 5);
     expect(bySite.body.rows.length).toBeGreaterThan(900);
     expect(bySite.ms).toBeLessThan(2000);
-    // The xlsx export builds a workbook of three full dashboard calculations at once (screen view, CW, TE) plus the workbook: 3107 ms standalone and up to
-    // 3589 ms in the full run on 2026-12-11, against the 2 s page budget. Its own budget is 4 s; the pages above keep 2 s.
-    expect((await slowest(admin, '/dashboard/export', 5, 4000)).ms).toBeLessThan(4000);
+    // The export is a file download, not an interactive page: on 1000 sites it runs the dashboard calculation three times in parallel
+    // (the view on screen plus the CW and TE sheets; the 30 s dashboard cache is off in the suites by design) plus the workbook build.
+    // Measured 3107 ms standalone and up to 3589 ms in the full run on 2026-12-11, so its budget is 4 s: the measured cost of a
+    // three-view workbook, not the page budget. Every interactive endpoint keeps the 2 s budget.
+    const exp = await slowest(admin, '/dashboard/export', 5, 4000);
+    expect(exp.ms).toBeLessThan(4000);
   }, 180_000);
 
   it('the weekly snapshot of 1000 sites is stored in one run, and a past date with a snapshot is also fast', async () => {
