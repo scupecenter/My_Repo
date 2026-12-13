@@ -1,9 +1,10 @@
 openapi: 3.1.0
 info:
   title: Sham PMIS API
-  version: 0.15.4731
+  version: 0.15.11986
   summary: Contract for the web app mock phase (v0.2). P1 (sign-in, users and roles, visibility, sites, tasks, approval engine, matrix, workflow versions, audit log, settings read) plus staff registry, absences and reassignment, calendar, freeze, DLP, registers, Document Library, templates and imports, generated forms, warehouse, QC snags, custom fields, notifications, System Log and dashboard KPIs.
   description: |
+    - 0.15.11986 (2026-12-13): Ask additions depth (migration 11986, mirror `db/sql/11986_ask_additions.sql`). Additive, every extension still off by default. Multi-step plans are visible with read/write classification, checkpoints (`pause_after_steps`, `resume_from`), trace and confirm-before-write; compare carries cited numeric deltas/reasons and markdown export; convert proposals carry owner/due/linked record/duplicate flag and hand off to the owning proposal/decision door when merged (no duplicate path); the Arabic telecom glossary gains CW/TE/HOTO/On-Air/grid_power/optical_fiber, synonyms, versioning and import/export; saved chats gain bookmark, list, permission-scoped share to named users/groups with expiry/revoke and access re-checked at open, while external token share is a separate switch off by default; research returns a cited dossier with gaps, contradictions, confidence and limits (external sources off by default, never invented).
     - 0.15.4731 (2026-12-02): contract payment installments and end reminders (R13 and R14; migration 4731, mirror `db/sql/4731_contract_payment_end_reminders.sql`). Additive and off by default from Settings. Group membership gains an end date: `PATCH /groups/{id}/members/{userId}` (`setGroupMemberEnd`, through the guarded new function `idm_group_set_member_end` of migration 4731). Contract payment installments every 6 or 12 months and reminders before delegations, roles and group memberships end; both reminder sources are edited on Settings > Alerts > Expiry radar (`contract_payments` and `delegation_ends` of `GET`/`PUT /settings/expiry-radar`, off by default, lead days and end-date toggles, absent keys preserved on save). Two documented EXECUTE grants to the application role (`idm_group_set_member_end(uuid, uuid, date, text)` and `admin_set_expiry_radar_reminders(jsonb, jsonb, text)`); no new table grant. Numbered above 4730 so the in-place `expiry_radar_notify` patch applies after 3032/3822 and the reminders door after 4730 (`admin_set_expiry_radar`).
     - 0.15.9418 (2026-12-02): M9 Attendance off-site approval workflow (migration 9418, mirror `db/sql/9418_attendance_approvals.sql`; spec `docs/plans/specs/m9-attendance-approvals.md`). Additive, no new table, no new permission key. `GET /admin/attendance/approvals` gains `status`/`from`/`to` (admin.settings, or attendance.read for the regions of the grant): the punches waiting for a decision with their age and an `overdue` flag, or the decided ones of a date range, with the counts `pending` and `overdue`. New `POST /admin/attendance/entries/decide-many` (admin.settings): one decision and one reason for 1 to 50 punches, all or nothing, one audit row each. The attendance setting gains `approval_sla_hours` (default 48) and `approval_notify` (default true), the latter gating the existing notices (the existing kind `approval_due` to the approvers when a punch waits, the existing kind `system` to the person on a decision). Nothing is decided automatically.
     - 0.15.10260 (2026-12-12, migration 10260, mirror `db/sql/10260_report_folders_tags.sql`): report library organisation (C1-1) — hierarchical folders and a unified tag registry over the reports the caller may read (`GET /reports/library`, `GET /reports/library/suggest`); folder and tag create/rename, tag merge, folder/tag delete and report assignment (`POST /reports/library/folders`, `/folders/{id}/delete`, `/tags`, `/tags/merge`, `/tags/{id}/delete`, `/assign-folder`, `/assign-tags`) are audited, need a reason and their own right, and write only through the report_* definer doors (dual-role revoke in `app_grants.sql`); Settings > Data > Report library carries the complete bilingual settings screen. Additive; no existing report path, grant or visibility rule changes.
@@ -2166,7 +2167,7 @@ paths:
       tags: [ask]
       operationId: askExtension
       summary: One Ask extension action (multi-step, compare, report, convert, glossary, save/share, research)
-      description: '0.15.3240 (migration 3240): every extension is off by default in ask.features.extensions; 403 while the named extension (or Ask itself) is off. Convert returns a draft proposal only (Ask has no write door). Save/share persists through the 3240 door with the share token hashed at rest. Multi-step/research execute step by step through the one Ask answer path when execute is true.'
+      description: '0.15.3240 + 0.15.11986 (migrations 3240/11986): every extension is off by default in ask.features.extensions; 403 while the named extension (or Ask itself) is off. Multi-step: visible plan, checkpoint/resume, trace, write steps await confirmation. Compare: cited deltas/reasons, op export for markdown. Convert: draft proposal with owner/due/linked record/duplicate flag; confirm_write hands it to the owning proposal/decision door when merged, else wiring status says so. Glossary: matches, op export/import (versioned). Save/share: op save/list/open/share/revoke/bookmark; named user/group shares re-checked at open; external token share needs allow_external_share (off by default). Research: executed dossier with gaps/contradictions/confidence/limits.'
       requestBody:
         required: true
         content:
@@ -2184,6 +2185,18 @@ paths:
                 format: { type: string, enum: [markdown, text] }
                 target: { type: string, enum: [task, issue, decision] }
                 share: { type: boolean }
+                op: { type: string, enum: [save, list, open, share, revoke, bookmark, export, import] }
+                chat_id: { type: string, format: uuid }
+                bookmarked: { type: boolean }
+                grantee_user_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                grantee_group_ids: { type: array, maxItems: 50, items: { type: string, format: uuid } }
+                resume_from: { type: integer, minimum: 0, maximum: 10 }
+                confirm_write: { type: boolean }
+                owner_id: { type: string, format: uuid }
+                due_days: { type: integer, minimum: 0, maximum: 365 }
+                conversation_id: { type: string, maxLength: 120 }
+                existing_titles: { type: array, maxItems: 100, items: { type: string } }
+                import_text: { type: string, maxLength: 100000 }
                 items: { type: array, maxItems: 10, items: { type: object, required: [label, fields], properties: { label: { type: string }, fields: { type: object, additionalProperties: true } } } }
                 sources: { type: array, maxItems: 50, items: { type: object, required: [entity, id, display], properties: { entity: { type: string }, id: { type: string }, display: { type: string }, href: { type: string } } } }
       responses:
@@ -2200,7 +2213,7 @@ paths:
       tags: [ask]
       operationId: getAskShared
       summary: A shared saved Ask chat by token
-      description: '0.15.3240: only while save_share and allow_share are on; expired or unknown tokens are 404.'
+      description: '0.15.3240 + 0.15.11986: only while save_share, allow_share and allow_external_share are on; revoked, expired or unknown tokens are 404.'
       parameters:
         - name: token
           in: path
@@ -39870,13 +39883,13 @@ components:
           type: object
           description: 'Ask extensions (3240), each off by default.'
           properties:
-            multi_step: { type: object, properties: { enabled: { type: boolean }, max_steps: { type: integer } } }
-            compare: { type: object, properties: { enabled: { type: boolean }, max_items: { type: integer } } }
+            multi_step: { type: object, properties: { enabled: { type: boolean }, max_steps: { type: integer }, pause_after_steps: { type: integer }, require_confirm_before_write: { type: boolean } } }
+            compare: { type: object, properties: { enabled: { type: boolean }, max_items: { type: integer }, allow_export: { type: boolean }, delta_threshold_pct: { type: number } } }
             report_from_chat: { type: object, properties: { enabled: { type: boolean }, formats: { type: array, items: { type: string, enum: [markdown, text] } } } }
-            convert: { type: object, properties: { enabled: { type: boolean }, targets: { type: array, items: { type: string, enum: [task, issue, decision] } } } }
-            glossary: { type: object, properties: { enabled: { type: boolean }, custom_terms: { type: array, items: { type: object, properties: { term: { type: string }, ar: { type: string }, en: { type: string } } } } } }
-            save_share: { type: object, properties: { enabled: { type: boolean }, allow_share: { type: boolean }, retention_days: { type: integer } } }
-            research: { type: object, properties: { enabled: { type: boolean }, max_subquestions: { type: integer }, require_sources: { type: boolean } } }
+            convert: { type: object, properties: { enabled: { type: boolean }, targets: { type: array, items: { type: string, enum: [task, issue, decision] } }, duplicate_check: { type: boolean }, default_due_days: { type: integer } } }
+            glossary: { type: object, properties: { enabled: { type: boolean }, version: { type: integer }, custom_terms: { type: array, items: { type: object, properties: { term: { type: string }, ar: { type: string }, en: { type: string }, synonyms: { type: array, items: { type: string } } } } } } }
+            save_share: { type: object, properties: { enabled: { type: boolean }, allow_share: { type: boolean }, allow_external_share: { type: boolean }, retention_days: { type: integer }, share_expiry_days: { type: integer }, max_shares_per_chat: { type: integer } } }
+            research: { type: object, properties: { enabled: { type: boolean }, max_subquestions: { type: integer }, require_sources: { type: boolean }, allow_external: { type: boolean }, max_sources: { type: integer } } }
     AskFeaturesState:
       allOf:
         - $ref: '#/components/schemas/AskFeatures'

@@ -17,8 +17,9 @@ import { SyslogService } from '../auth/syslog.service';
 import { resolveAsk, type AskIntent } from './ask-intents';
 import { modelPayload, parseModelReply, type GeneratedQuery } from './ask-model';
 import {
-  compareItems, convertProposal, glossaryMatches, multiStepPlan, normalizeExtensions,
-  reportFromChat, researchPlan, type AskExtensions,
+  compareExport, compareItems, convertProposal, glossaryExport, glossaryMatches, multiStepPlan,
+  multiStepPlanDetailed, normalizeExtensions, parseGlossaryImport, reportFromChat, researchDossier,
+  researchPlan, type AskExtensions,
 } from './ask-extensions';
 import { createHash, randomBytes } from 'node:crypto';
 import { citationsOf, loadAiInterface, redactSensitive, sourcesOf, verifyCitations, type AskSource } from './ai-interface';
@@ -46,13 +47,13 @@ const saveSchema = z
     require_citations: z.boolean().optional(),
     answer_language: z.enum(['auto', 'ar', 'en']).optional(),
     extensions: z.object({
-      multi_step: z.object({ enabled: z.boolean(), max_steps: z.number().int().min(1).max(10) }).strict(),
-      compare: z.object({ enabled: z.boolean(), max_items: z.number().int().min(2).max(10) }).strict(),
+      multi_step: z.object({ enabled: z.boolean(), max_steps: z.number().int().min(1).max(10), pause_after_steps: z.number().int().min(0).max(10), require_confirm_before_write: z.boolean() }).strict(),
+      compare: z.object({ enabled: z.boolean(), max_items: z.number().int().min(2).max(10), allow_export: z.boolean(), delta_threshold_pct: z.number().min(0).max(1000) }).strict(),
       report_from_chat: z.object({ enabled: z.boolean(), formats: z.array(z.enum(['markdown', 'text'])).min(1).max(2) }).strict(),
-      convert: z.object({ enabled: z.boolean(), targets: z.array(z.enum(['task', 'issue', 'decision'])).min(1).max(3) }).strict(),
-      glossary: z.object({ enabled: z.boolean(), custom_terms: z.array(z.object({ term: z.string().min(1).max(80), ar: z.string().min(1).max(300), en: z.string().min(1).max(300) }).strict()).max(100) }).strict(),
-      save_share: z.object({ enabled: z.boolean(), allow_share: z.boolean(), retention_days: z.number().int().min(1).max(3650) }).strict(),
-      research: z.object({ enabled: z.boolean(), max_subquestions: z.number().int().min(1).max(10), require_sources: z.boolean() }).strict(),
+      convert: z.object({ enabled: z.boolean(), targets: z.array(z.enum(['task', 'issue', 'decision'])).min(1).max(3), duplicate_check: z.boolean(), default_due_days: z.number().int().min(0).max(365) }).strict(),
+      glossary: z.object({ enabled: z.boolean(), version: z.number().int().min(1).max(100000), custom_terms: z.array(z.object({ term: z.string().min(1).max(80), ar: z.string().min(1).max(300), en: z.string().min(1).max(300), synonyms: z.array(z.string().min(1).max(80)).max(10).optional() }).strict()).max(500) }).strict(),
+      save_share: z.object({ enabled: z.boolean(), allow_share: z.boolean(), allow_external_share: z.boolean(), retention_days: z.number().int().min(1).max(3650), share_expiry_days: z.number().int().min(1).max(3650), max_shares_per_chat: z.number().int().min(1).max(200) }).strict(),
+      research: z.object({ enabled: z.boolean(), max_subquestions: z.number().int().min(1).max(10), require_sources: z.boolean(), allow_external: z.boolean(), max_sources: z.number().int().min(1).max(200) }).strict(),
     }).strict().optional(),
     reason: z.string().min(3).max(500),
   })
@@ -446,7 +447,25 @@ export class AskService {
       format: z.enum(['markdown', 'text']).optional(),
       target: z.enum(['task', 'issue', 'decision']).optional(),
       share: z.boolean().optional(),
-      items: z.array(z.object({ label: z.string().min(1).max(120), fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])) }).strict()).max(10).optional(),
+      // 11986 additions
+      op: z.enum(['save', 'list', 'open', 'share', 'revoke', 'bookmark', 'export', 'import']).optional(),
+      chat_id: z.string().uuid().optional(),
+      bookmarked: z.boolean().optional(),
+      grantee_user_ids: z.array(z.string().uuid()).max(50).optional(),
+      grantee_group_ids: z.array(z.string().uuid()).max(50).optional(),
+      resume_from: z.number().int().min(0).max(10).optional(),
+      confirm_write: z.boolean().optional(),
+      owner_id: z.string().uuid().optional(),
+      due_days: z.number().int().min(0).max(365).optional(),
+      conversation_id: z.string().max(120).optional(),
+      existing_titles: z.array(z.string().max(200)).max(100).optional(),
+      import_text: z.string().max(100000).optional(),
+      items: z.array(z.object({
+        label: z.string().min(1).max(120),
+        fields: z.record(z.string(), z.union([z.string(), z.number(), z.boolean(), z.null()])),
+        entity: z.string().max(60).optional(), id: z.string().max(64).optional(), href: z.string().max(500).optional(),
+        sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).max(20).optional(),
+      }).strict()).max(10).optional(),
       sources: z.array(z.object({ entity: z.string().max(60), id: z.string().max(64), display: z.string().max(300), href: z.string().max(500).optional() }).strict()).max(50).optional(),
     }).strict(), raw);
     const ext = this.extensionGate(f, b.action);
@@ -458,12 +477,18 @@ export class AskService {
     };
     let out: Json;
     if (b.action === 'glossary') {
-      out = { action: b.action, matches: glossaryMatches(ext, needQuestion()) as unknown as Json[] };
+      if (b.op === 'export') out = { action: b.action, op: 'export', glossary: glossaryExport(ext) as unknown as Json };
+      else if (b.op === 'import') out = { action: b.action, op: 'import', terms: parseGlossaryImport(b.import_text ?? '') as unknown as Json[], note: 'Save these as glossary.custom_terms in Settings > Ask (versioned); import alone changes nothing.' };
+      else out = { action: b.action, version: ext.glossary.version, matches: glossaryMatches(ext, needQuestion()) as unknown as Json[] };
     } else if (b.action === 'compare') {
       const items = b.items ?? [];
       if (items.length < 2 || items.length > ext.compare.max_items)
         throw new ProblemException(422, 'validation_failed', { detail: `Compare needs 2 to ${ext.compare.max_items} items.` });
-      out = { action: b.action, ...(compareItems(items) as unknown as Json) };
+      out = { action: b.action, ...(compareItems(items, ext.compare.delta_threshold_pct) as unknown as Json) };
+      if (b.op === 'export') {
+        if (!ext.compare.allow_export) throw new ProblemException(403, 'action_forbidden', { detail: 'Ask compare export is off in settings.' });
+        out.export_markdown = compareExport(items, ext.compare.delta_threshold_pct);
+      }
     } else if (b.action === 'report_from_chat') {
       const format = b.format ?? 'markdown';
       if (!ext.report_from_chat.formats.includes(format))
@@ -473,34 +498,106 @@ export class AskService {
       const target = b.target ?? 'task';
       if (!ext.convert.targets.includes(target))
         throw new ProblemException(422, 'validation_failed', { detail: `Convert target ${target} is not enabled.` });
-      out = { action: b.action, proposal: convertProposal({ target, question: needQuestion(), answer: b.answer ?? '', sources: b.sources }) as unknown as Json };
+      const proposal = convertProposal({
+        target, question: needQuestion(), answer: b.answer ?? '', sources: b.sources,
+        owner_id: b.owner_id, due_days: b.due_days ?? ext.convert.default_due_days,
+        conversation_id: b.conversation_id,
+        existing_titles: ext.convert.duplicate_check ? b.existing_titles : undefined,
+      });
+      // Wiring (11986): no duplicate path. When the owning proposal/decision door is merged
+      // (message_task_proposals / decision register), a confirmed convert hands the proposal to
+      // it; until then the draft is returned plainly with wiring status, never silently dropped.
+      let wiring: Json = { status: 'proposal_only', door: null };
+      if (b.confirm_write) {
+        const rows = await this.db.tx.$queryRaw<{ task_door: boolean; decision_door: boolean }[]>(Prisma.sql`
+          SELECT to_regprocedure('public.message_task_proposal_create(jsonb)') IS NOT NULL AS task_door,
+                 to_regprocedure('public.decision_register_create(jsonb)') IS NOT NULL AS decision_door`);
+        const door = target === 'decision' ? rows[0]?.decision_door : rows[0]?.task_door;
+        if (door) {
+          const fn = target === 'decision' ? 'decision_register_create' : 'message_task_proposal_create';
+          const created = await this.db.tx.$queryRaw<{ id: string }[]>(
+            Prisma.sql`SELECT public.${Prisma.raw(fn)}(${JSON.stringify(proposal)}::jsonb) AS id`);
+          wiring = { status: 'handed_to_owner_door', door: fn, id: created[0]?.id ?? null };
+        } else {
+          wiring = { status: 'owner_door_not_merged', door: target === 'decision' ? 'decision_register_create' : 'message_task_proposal_create' };
+        }
+      }
+      out = { action: b.action, proposal: proposal as unknown as Json, wiring };
     } else if (b.action === 'save_share') {
-      const question = needQuestion();
-      const share = b.share === true && ext.save_share.allow_share;
-      const token = share ? randomBytes(24).toString('base64url') : null;
-      const hash = token ? createHash('sha256').update(token).digest('hex') : null;
-      const saved = await this.run<Json>(Prisma.sql`SELECT ask_save_chat(${b.title ?? null}::text, ${question}::text, ${(b.answer ?? '')}::text, ${JSON.stringify(b.sources ?? [])}::jsonb, ${hash}::text, ${ext.save_share.retention_days}::integer) AS r`);
-      out = { action: b.action, saved, ...(token ? { share_token: token, share_path: `/ask/shared/${token}` } : {}) };
+      const op = b.op ?? 'save';
+      if (op === 'list') {
+        out = { action: b.action, op, chats: await this.run<Json>(Prisma.sql`SELECT ask_list_saved_chats() AS r`) };
+      } else if (op === 'open') {
+        if (!b.chat_id) throw new ProblemException(422, 'validation_failed', { detail: 'chat_id is required.' });
+        const chat = await this.run<Json | null>(Prisma.sql`SELECT ask_open_saved_chat(${b.chat_id}::uuid) AS r`);
+        if (!chat) throw new ProblemException(404, 'not_found', { detail: 'This saved Ask chat does not exist, has expired, or is not shared with you.' });
+        out = { action: b.action, op, chat };
+      } else if (op === 'share') {
+        if (!ext.save_share.allow_share || !ext.save_share.allow_external_share) throw new ProblemException(403, 'action_forbidden', { detail: 'External Ask sharing is off.' });
+        if (!b.chat_id) throw new ProblemException(422, 'validation_failed', { detail: 'chat_id is required.' });
+        const users = b.grantee_user_ids ?? []; const groups = b.grantee_group_ids ?? [];
+        if (!users.length && !groups.length) throw new ProblemException(422, 'validation_failed', { detail: 'Name at least one user or group to share with.' });
+        if (users.length + groups.length > ext.save_share.max_shares_per_chat)
+          throw new ProblemException(422, 'validation_failed', { detail: `At most ${ext.save_share.max_shares_per_chat} shares per chat.` });
+        out = { action: b.action, op, share: await this.run<Json>(Prisma.sql`SELECT ask_share_saved_chat(${b.chat_id}::uuid, ${JSON.stringify(users)}::jsonb, ${JSON.stringify(groups)}::jsonb, ${ext.save_share.share_expiry_days}::integer) AS r`) };
+      } else if (op === 'revoke') {
+        if (!b.chat_id) throw new ProblemException(422, 'validation_failed', { detail: 'chat_id is required.' });
+        out = { action: b.action, op, revoked: await this.run<Json>(Prisma.sql`SELECT ask_revoke_saved_chat(${b.chat_id}::uuid) AS r`) };
+      } else if (op === 'bookmark') {
+        if (!b.chat_id) throw new ProblemException(422, 'validation_failed', { detail: 'chat_id is required.' });
+        out = { action: b.action, op, bookmark: await this.run<Json>(Prisma.sql`SELECT ask_bookmark_saved_chat(${b.chat_id}::uuid, ${b.bookmarked !== false}::boolean) AS r`) };
+      } else {
+        const question = needQuestion();
+        // Token share is the external share: both switches must be on (external OFF by default).
+        const share = b.share === true && ext.save_share.allow_share && ext.save_share.allow_external_share;
+        if (b.share === true && !share)
+          throw new ProblemException(403, 'action_forbidden', { detail: 'External (token) sharing is off. Share to named users/groups instead, or an administrator enables external share in Settings > Ask.' });
+        const token = share ? randomBytes(24).toString('base64url') : null;
+        const hash = token ? createHash('sha256').update(token).digest('hex') : null;
+        const saved = await this.run<Json>(Prisma.sql`SELECT ask_save_chat(${b.title ?? null}::text, ${question}::text, ${(b.answer ?? '')}::text, ${JSON.stringify(b.sources ?? [])}::jsonb, ${hash}::text, ${ext.save_share.retention_days}::integer) AS r`);
+        out = { action: b.action, op, saved, ...(token ? { share_token: token, share_path: `/ask/shared/${token}` } : {}) };
+      }
     } else {
       const question = needQuestion();
-      const steps = b.action === 'research'
+      const isResearch = b.action === 'research';
+      const steps = isResearch
         ? researchPlan(question, ext.research.max_subquestions, lang)
         : multiStepPlan(question, ext.multi_step.max_steps);
+      const plan = isResearch
+        ? steps.map((q, index) => ({ index, question: q, kind: 'read' as const, requires_confirmation: false }))
+        : multiStepPlanDetailed(question, ext.multi_step.max_steps, ext.multi_step.require_confirm_before_write);
       if (!b.execute) {
-        out = { action: b.action, steps, require_sources: b.action === 'research' ? ext.research.require_sources : undefined };
+        out = { action: b.action, steps, plan: plan as unknown as Json[], require_sources: isResearch ? ext.research.require_sources : undefined };
       } else {
         await this.checkDailyCap(f);
+        const from = Math.min(b.resume_from ?? 0, steps.length);
+        const pauseAfter = isResearch ? 0 : ext.multi_step.pause_after_steps;
+        const until = pauseAfter > 0 ? Math.min(steps.length, from + pauseAfter) : steps.length;
         const results: Json[] = [];
-        for (const step of steps) {
+        const trace: Json[] = [];
+        for (let i = from; i < until; i++) {
+          const step = steps[i]!;
+          if (plan[i]?.requires_confirmation && !b.confirm_write) {
+            results.push({ step, status: 'awaiting_confirmation', kind: 'write', sources: [] });
+            trace.push({ index: i, step, status: 'awaiting_confirmation' });
+            continue;
+          }
           const a = await this.answerQuestion(auth, { question: step }, f);
-          if (b.action === 'research' && ext.research.require_sources && a.sources.length === 0)
-            results.push({ step, engine: a.engine, text: a.text, sources: [], unsourced: true });
-          else results.push({ step, engine: a.engine, text: a.text, sources: a.sources as unknown as Json[] });
+          const unsourced = isResearch && ext.research.require_sources && a.sources.length === 0;
+          results.push({ step, engine: a.engine, text: a.text, sources: a.sources as unknown as Json[], ...(unsourced ? { unsourced: true } : {}), status: 'done' });
+          trace.push({ index: i, step, status: 'done', engine: a.engine, sources: a.sources.length });
         }
-        out = { action: b.action, steps, results };
+        const checkpoint = { next_index: until, total: steps.length, done: until >= steps.length, resume_from: until < steps.length ? until : null };
+        out = { action: b.action, steps, plan: plan as unknown as Json[], results, trace, checkpoint };
+        if (isResearch && checkpoint.done) {
+          out.dossier = researchDossier({
+            question, maxSources: ext.research.max_sources, allowExternal: ext.research.allow_external, lang,
+            results: results.map((r) => ({ step: String(r.step), text: String(r.text ?? ''), sources: (r.sources as never[]) ?? [], unsourced: r.unsourced === true })),
+          }) as unknown as Json;
+        }
       }
     }
-    await this.syslog.write('info', 'ask_extension', f.audit_all !== false ? { action: b.action, question: b.question ?? null } : { action: b.action }, auth.user.id);
+    await this.syslog.write('info', 'ask_extension', f.audit_all !== false ? { action: b.action, op: b.op ?? null, question: b.question ?? null } : { action: b.action }, auth.user.id);
     return out;
   }
 
@@ -508,7 +605,7 @@ export class AskService {
   async sharedChat(token: string): Promise<Json> {
     const f = await this.open();
     const ext = this.extensionGate(f, 'save_share');
-    if (!ext.save_share.allow_share) throw new ProblemException(403, 'action_forbidden', { detail: 'Ask sharing is off.' });
+    if (!ext.save_share.allow_share || !ext.save_share.allow_external_share) throw new ProblemException(403, 'action_forbidden', { detail: 'External Ask sharing is off.' });
     const hash = createHash('sha256').update(token).digest('hex');
     const row = await this.run<Json | null>(Prisma.sql`SELECT ask_shared_chat(${hash}::text) AS r`);
     if (!row) throw new ProblemException(404, 'not_found', { detail: 'This shared Ask chat does not exist or has expired.' });

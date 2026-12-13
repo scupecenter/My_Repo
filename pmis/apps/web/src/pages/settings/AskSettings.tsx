@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ASK_EXTENSIONS_DEFAULTS, useAskSettings, useSetAskSettings, type AskExtensions } from '@/api/ask';
+import { normalizeAskExtensions, useAskSettings, useSetAskSettings, type AskExtensions } from '@/api/ask';
 import { errText, FormDialog } from '@/components/FormDialog';
 import { QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
@@ -42,11 +42,11 @@ export function AskSettings() {
     daily_questions_per_user: s.daily_questions_per_user ?? 100,
     require_citations: s.require_citations !== false,
     answer_language: s.answer_language ?? 'auto',
-    extensions: { ...ASK_EXTENSIONS_DEFAULTS, ...((s as { extensions?: AskExtensions }).extensions ?? {}) },
+    extensions: normalizeAskExtensions((s as { extensions?: AskExtensions }).extensions),
   };
   const can = s.can_edit;
   const changed =
-    cur.enabled !== s.enabled || cur.tier !== asTier(s.tier) || cur.audit_all !== s.audit_all || cur.confirm_query !== s.confirm_query || JSON.stringify(cur.extensions) !== JSON.stringify({ ...ASK_EXTENSIONS_DEFAULTS, ...((s as { extensions?: AskExtensions }).extensions ?? {}) }) || cur.max_question_chars !== (s.max_question_chars ?? 2000) || cur.daily_questions_per_user !== (s.daily_questions_per_user ?? 100) || cur.require_citations !== (s.require_citations !== false) || cur.answer_language !== (s.answer_language ?? 'auto');
+    cur.enabled !== s.enabled || cur.tier !== asTier(s.tier) || cur.audit_all !== s.audit_all || cur.confirm_query !== s.confirm_query || JSON.stringify(cur.extensions) !== JSON.stringify(normalizeAskExtensions((s as { extensions?: AskExtensions }).extensions)) || cur.max_question_chars !== (s.max_question_chars ?? 2000) || cur.daily_questions_per_user !== (s.daily_questions_per_user ?? 100) || cur.require_citations !== (s.require_citations !== false) || cur.answer_language !== (s.answer_language ?? 'auto');
   const body = (reason: string) => ({
     enabled: cur.enabled,
     tier: cur.tier,
@@ -117,6 +117,16 @@ export function AskSettings() {
           <input type="checkbox" disabled={!can} data-testid="ask-settings-ext-allow-share" checked={cur.extensions.save_share.allow_share}
             onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, save_share: { ...cur.extensions.save_share, allow_share: e.target.checked } } })} />
           {t('ask.ext_allow_share')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="ask-settings-ext-allow-external-share" checked={cur.extensions.save_share.allow_external_share}
+            onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, save_share: { ...cur.extensions.save_share, allow_external_share: e.target.checked } } })} />
+          {t('ask.ext_allow_external_share')}
+        </label>
+        <label className="flex items-center gap-2 text-sm">
+          <input type="checkbox" disabled={!can} data-testid="ask-settings-ext-research-external" checked={cur.extensions.research.allow_external}
+            onChange={(e) => setDraft({ ...cur, extensions: { ...cur.extensions, research: { ...cur.extensions.research, allow_external: e.target.checked } } })} />
+          {t('ask.ext_research_external')}
         </label>
       </fieldset>
       {!can && <p className="text-sm text-mute" data-testid="ask-settings-read-only">{t('tstd.settings_read_only')}</p>}

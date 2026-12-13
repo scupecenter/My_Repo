@@ -14049,6 +14049,10 @@
     "ext_glossary": "Arabic telecom glossary",
     "ext_save_share": "Save / share chat",
     "ext_research": "Research mode",
-    "ext_allow_share": "Allow sharing saved chats"
+    "ext_allow_share": "Allow sharing saved chats",
+    "ext_allow_external_share": "Allow external (token) sharing of saved chats",
+    "ext_research_external": "Allow external sources in research mode",
+    "ext_saved_list": "My saved chats",
+    "ext_convert_decision": "Convert to decision proposal"
   }
 }

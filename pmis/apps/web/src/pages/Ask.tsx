@@ -188,9 +188,11 @@ export function Ask() {
                 {flags.report_from_chat.enabled && <button type="button" className="btn" data-testid="ask-ext-report" onClick={() => run({ action: 'report_from_chat', format: 'markdown' })}>{t('ask.ext_report_from_chat')}</button>}
                 {flags.convert.enabled && <button type="button" className="btn" data-testid="ask-ext-convert" onClick={() => run({ action: 'convert', target: 'task' })}>{t('ask.ext_convert')}</button>}
                 {flags.glossary.enabled && <button type="button" className="btn" data-testid="ask-ext-glossary" onClick={() => run({ action: 'glossary' })}>{t('ask.ext_glossary')}</button>}
-                {flags.research.enabled && <button type="button" className="btn" data-testid="ask-ext-research" onClick={() => run({ action: 'research' })}>{t('ask.ext_research')}</button>}
+                {flags.research.enabled && <button type="button" className="btn" data-testid="ask-ext-research" onClick={() => run({ action: 'research', execute: true })}>{t('ask.ext_research')}</button>}
                 {flags.multi_step.enabled && <button type="button" className="btn" data-testid="ask-ext-multi" onClick={() => run({ action: 'multi_step', execute: true })}>{t('ask.ext_multi_step')}</button>}
-                {flags.save_share.enabled && <button type="button" className="btn" data-testid="ask-ext-save" onClick={() => run({ action: 'save_share', share: flags.save_share.allow_share })}>{t('ask.ext_save_share')}</button>}
+                {flags.save_share.enabled && <button type="button" className="btn" data-testid="ask-ext-save" onClick={() => run({ action: 'save_share', share: flags.save_share.allow_share && flags.save_share.allow_external_share })}>{t('ask.ext_save_share')}</button>}
+                {flags.save_share.enabled && <button type="button" className="btn" data-testid="ask-ext-saved-list" onClick={() => run({ action: 'save_share', op: 'list' })}>{t('ask.ext_saved_list')}</button>}
+                {flags.convert.enabled && <button type="button" className="btn" data-testid="ask-ext-convert-decision" onClick={() => run({ action: 'convert', target: 'decision' })}>{t('ask.ext_convert_decision')}</button>}
               </div>
             );
           })()}

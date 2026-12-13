@@ -198,7 +198,7 @@ describe('Ask extensions (migration 3240, off by default)', () => {
     const off = await uApi.call('post', '/ask/extensions', { action: 'glossary', question: 'VSWR at the site' });
     expect(off.status).toBe(403);
     const g = await aApi.call('get', '/settings/ask-features');
-    const ext = { ...g.body.extensions, glossary: { enabled: true, custom_terms: [] }, report_from_chat: { enabled: true, formats: ['markdown'] }, convert: { enabled: true, targets: ['task'] } };
+    const ext = { ...g.body.extensions, glossary: { ...g.body.extensions.glossary, enabled: true, custom_terms: [] }, report_from_chat: { enabled: true, formats: ['markdown'] }, convert: { ...g.body.extensions.convert, enabled: true, targets: ['task'] } };
     const on = await aApi.call('put', '/settings/ask-features', { extensions: ext, reason: 'extensions on' }, { 'If-Match': `"${g.body.version}"` });
     expect(on.status).toBe(200);
     const gloss = await uApi.call('post', '/ask/extensions', { action: 'glossary', question: 'VSWR at الموقع' });

@@ -183,3 +183,28 @@ SELECT CASE WHEN (SELECT count(*) FROM seeded) = 4
             AND (SELECT ask_alert_digest(7) -> 'items' -> 0 ->> 'fires') = '2'
             AND ask_alert_digest(7) -> 'items' -> 0 ->> 'title' = 'Weekly status missing' THEN 1 ELSE 0 END;
 -- @end
+
+-- ---------------------------------------------------------------------------------------------------------------------
+-- 11986: permission-scoped save/share -- named share opens, revoke closes, strangers see nothing
+-- ---------------------------------------------------------------------------------------------------------------------
+-- @case ASK-17
+-- @title Owner saves and shares to a named user; that user lists and opens it
+-- @category ask-door
+-- @actor ALICE
+-- @expect output 1
+SET app.user_id = '{{ALICE}}';
+SELECT CASE WHEN (ask_share_saved_chat(
+    (ask_save_chat('t', 'q?', 'a', '[]'::jsonb, NULL, 90) ->> 'id')::uuid,
+    jsonb_build_array('{{BOB}}'), '[]'::jsonb, 30) ->> 'shares_created') = '1' THEN 1 ELSE 0 END;
+-- @end
+
+-- @case ASK-18
+-- @title The named grantee lists and opens the shared chat through the doors
+-- @category ask-door
+-- @actor BOB
+-- @expect output 1
+SET app.user_id = '{{BOB}}';
+SELECT CASE WHEN ask_open_saved_chat(
+    (ask_list_saved_chats() -> 0 ->> 'id')::uuid) ->> 'answer' = 'a'
+  THEN 1 ELSE 0 END;
+-- @end
