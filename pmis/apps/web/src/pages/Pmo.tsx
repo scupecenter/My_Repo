@@ -12,6 +12,8 @@ import {
   usePmoExceptionSettings,
   usePmoPortfolioRollup,
   usePmoPortfolioSettings,
+  usePmoReconciliation,
+  pmoReconciliationSummary,
   usePmoPortfoliosRollup,
   usePmoTypeSetting,
   type PmoDashboardModel,
@@ -372,6 +374,7 @@ function Executive({ model, projects, portfolios, snapshots, lang, onOpenPortfol
   return (
     <div className="space-y-4" data-testid="pmo-executive">
       {model && model.settings.enabled && <ExceptionsFirst model={model} />}
+      <ReconciliationSections enabled={on} />
       <section className="card p-4" data-testid="pmo-totals">
         <h2 className="mb-3 text-lg font-bold">{t('pmo.totals_title')}</h2>
         <div className="grid grid-cols-2 gap-2 text-center md:grid-cols-3">
@@ -522,6 +525,32 @@ function ExceptionsFirst({ model }: { model: PmoDashboardModel & { compute_ms: n
           ))}
         </ul>
       )}
+    </section>
+  );
+}
+
+/** Finance/risk/benefits reconciliation sections (P0-9); absent door or section renders nothing. */
+function ReconciliationSections({ enabled }: { enabled: boolean }) {
+  const { t } = useTranslation();
+  const rec = usePmoReconciliation(enabled);
+  const rows = pmoReconciliationSummary(rec.data);
+  if (!rows.length) return null;
+  return (
+    <section className="card p-4" data-testid="pmo-reconciliation-sections">
+      <h2 className="mb-2 text-lg font-bold">{t('pmo.reconciliation_title')}</h2>
+      <ul className="space-y-1 text-sm">
+        {rows.map((r) => (
+          <li key={r.section} data-testid={`pmo-reconciliation-${r.section}`} className="flex flex-wrap gap-2">
+            <span className="font-semibold">{t(`pmo.reconciliation_${r.section}`)}</span>
+            {r.live ? (
+              <span>{t('pmo.reconciliation_live', { checks: r.checks, deviation: r.worst_deviation })}</span>
+            ) : (
+              <span className="text-mute">{t('pmo.reconciliation_unavailable')}</span>
+            )}
+            {r.live && !r.within_bound && <span className="chip">{t('pmo.reconciliation_out_of_bound')}</span>}
+          </li>
+        ))}
+      </ul>
     </section>
   );
 }

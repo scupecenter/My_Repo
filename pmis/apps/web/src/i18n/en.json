@@ -827,6 +827,13 @@
     "exception_next": "Next decision: {{date}}",
     "exception_overdue": "Overdue",
     "perf_line": "Data freshness lag: {{freshness}} days · totals-vs-details diff: {{diff}}",
+    "reconciliation_title": "Reconciliation",
+    "reconciliation_finance": "Finance",
+    "reconciliation_risk": "Risk",
+    "reconciliation_benefits": "Benefits",
+    "reconciliation_live": "{{checks}} checks, worst deviation {{deviation}}",
+    "reconciliation_unavailable": "Not available yet",
+    "reconciliation_out_of_bound": "Out of bound",
     "freshness_warn": "Stale data"
   },
   "toast": {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { normalizePmoExceptionSettings, pmoDashboardModel, pmoP95, pmoTabAllowed, pmoTotals, pmoTrend, type PortfolioProject, type ProjectStatusSnapshot } from './pmo';
+import { normalizePmoExceptionSettings, pmoDashboardModel, pmoP95, pmoReconciliationSummary, pmoTabAllowed, pmoTotals, pmoTrend, type PortfolioProject, type ProjectStatusSnapshot } from './pmo';
 
 /** PMO-01: the pure helpers of the PMO entry — the role gate, the executive totals of one rollup dataset, the programme trend. */
 const project = (over: Partial<PortfolioProject>): PortfolioProject => ({
@@ -143,5 +143,29 @@ describe('pmoDashboardModel (exception-first, same source)', () => {
     expect(pmoP95([])).toBeNull();
     expect(pmoP95(Array.from({ length: 100 }, (_, i) => i + 1))).toBe(95);
     expect(pmoP95([10])).toBe(10);
+  });
+});
+
+describe('pmoReconciliationSummary (P0-9)', () => {
+  it('live sections report worst deviation; unavailable sections say so', () => {
+    const rows = pmoReconciliationSummary({
+      scope_key: 'all', ref_date: '2026-12-13', bound: 0.01, reconciled: false, checks: [],
+      sections: [
+        { section: 'finance', basis: 'live', checks: [
+          { metric: 'finance_committed', pmo_value: 100, site_value: 100, deviation: 0, within_bound: true },
+          { metric: 'finance_disbursed_within_committed', pmo_value: 120, site_value: 100, deviation: 20, within_bound: false },
+        ] },
+        { section: 'risk', basis: 'live', checks: [
+          { metric: 'risk_current_count', pmo_value: 3, site_value: 3, deviation: 0, within_bound: true },
+        ] },
+        { section: 'benefits', basis: 'unavailable_until_3864', checks: [] },
+      ],
+    });
+    expect(rows).toEqual([
+      { section: 'finance', basis: 'live', live: true, checks: 2, worst_deviation: 20, within_bound: false },
+      { section: 'risk', basis: 'live', live: true, checks: 1, worst_deviation: 0, within_bound: true },
+      { section: 'benefits', basis: 'unavailable_until_3864', live: false, checks: 0, worst_deviation: 0, within_bound: true },
+    ]);
+    expect(pmoReconciliationSummary(undefined)).toEqual([]);
   });
 });

@@ -335,6 +335,49 @@ export const usePmoExceptionSettings = (enabled: boolean) =>
     queryFn: () => api.get<PmoExceptionSettings>('/settings/dashboard/portfolio-exceptions'),
   });
 
+/** Expanded reconciliation (P0-9): finance/risk/benefits sections from GET /pmo/reconciliation (#3913). */
+export interface PmoReconciliationCheck {
+  metric: string;
+  pmo_value: number;
+  site_value: number;
+  deviation: number;
+  within_bound: boolean;
+}
+export interface PmoReconciliationSection {
+  section: 'finance' | 'risk' | 'benefits';
+  /** 'live', or 'unavailable_until_<carrier>' while that carrier is not merged — never invented. */
+  basis: string;
+  checks: PmoReconciliationCheck[];
+}
+export interface PmoReconciliation {
+  scope_key: string;
+  ref_date: string;
+  bound: number;
+  reconciled: boolean;
+  checks: PmoReconciliationCheck[];
+  sections: PmoReconciliationSection[];
+}
+
+export const usePmoReconciliation = (enabled: boolean) =>
+  useQuery({
+    queryKey: ['pmoReconciliation'],
+    enabled,
+    retry: false,
+    queryFn: () => api.get<PmoReconciliation>('/pmo/reconciliation?scope=all'),
+  });
+
+/** One line per section: live sections report their worst deviation, unavailable ones say so. */
+export function pmoReconciliationSummary(rec: PmoReconciliation | undefined) {
+  return (rec?.sections ?? []).map((sec) => ({
+    section: sec.section,
+    basis: sec.basis,
+    live: sec.basis === 'live',
+    checks: sec.checks.length,
+    worst_deviation: sec.checks.reduce((m, c) => Math.max(m, Math.abs(c.deviation)), 0),
+    within_bound: sec.checks.every((c) => c.within_bound),
+  }));
+}
+
 export interface PmoException {
   id: string;
   kind: PmoExceptionKind;

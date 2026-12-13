@@ -827,6 +827,13 @@
     "exception_next": "القرار التالي: {{date}}",
     "exception_overdue": "متأخر",
     "perf_line": "تأخر حداثة البيانات: {{freshness}} أيام · فرق الإجماليات عن التفاصيل: {{diff}}",
+    "reconciliation_title": "التسوية",
+    "reconciliation_finance": "المالية",
+    "reconciliation_risk": "المخاطر",
+    "reconciliation_benefits": "المنافع",
+    "reconciliation_live": "{{checks}} فحوص، أكبر انحراف {{deviation}}",
+    "reconciliation_unavailable": "غير متاحة بعد",
+    "reconciliation_out_of_bound": "خارج الحد",
     "freshness_warn": "بيانات قديمة"
   },
   "toast": {
