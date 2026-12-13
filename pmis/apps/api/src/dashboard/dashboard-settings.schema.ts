@@ -37,3 +37,21 @@ export const healthBandsPutSchema = z
     amber: z.number().int().min(0).max(99),
   })
   .strict();
+
+/** PUT /settings/dashboard/portfolio-exceptions body (contract 0.15.11614, migration 11614). Full settings, off by default; the database checks the same ranges again. */
+export const portfolioExceptionsPutSchema = z
+  .object({
+    reason: z.string().trim().min(3).max(1000),
+    enabled: z.boolean(),
+    spi_threshold: z.number().min(0.5).max(1),
+    lag_pp_threshold: z.number().min(0).max(100),
+    site_lag_pp_threshold: z.number().min(0).max(100),
+    decision_window_days: z.number().int().min(1).max(90),
+    max_items: z.number().int().min(1).max(50),
+    ordering: z.enum(["severity", "next_date", "lag"]),
+    include_regions: z.boolean(),
+    include_unassigned: z.boolean(),
+    freshness_warn_days: z.number().int().min(0).max(90),
+    perf_p95_budget_ms: z.number().int().min(50).max(5000),
+  })
+  .strict();
