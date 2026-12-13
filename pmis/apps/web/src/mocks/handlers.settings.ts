@@ -659,6 +659,21 @@ const RAG_CAT = [
   { code: 'velocity', label_en: 'Weekly velocity (points per week)', label_ar: 'السرعة الأسبوعية (نقاط في الأسبوع)', unit: 'points_per_week', min: -100, max: 100, default_green: 1.5, default_amber: 0.75 },
 ];
 let ragState: { version: number; saved: Record<string, { enabled: boolean; green: number; amber: number }>; updated_at: string | null } = { version: 0, saved: {}, updated_at: null };
+// Multi Project (0.15.7226): the switch set, the directory and the own default project. Off by default.
+let multiProject = { enabled: false, picker_after_login: false, switcher_visible: false, default_project_code: 'program', allow_cross_project_links: false, portfolio_readonly: false, isolation: false, version: 0, updated_at: null as string | null };
+const mpProjects = [
+  { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج', is_active: true, is_member: true, is_default: true, site_count: 12 },
+  { id: '00000000-0000-0000-0000-0000000000ab', code: 'north', name_en: 'North', name_ar: 'الشمال', is_active: true, is_member: true, is_default: false, site_count: 4 },
+];
+const mpView = () => ({ ...multiProject, updated_by: null });
+const mpDirectory = () => ({
+  settings: { ...multiProject },
+  current_project_code: multiProject.default_project_code,
+  projects: mpProjects.map((p) => ({ ...p, is_default: p.code === multiProject.default_project_code })),
+});
+// N-133 (0.15.2003): the portfolio rollup switch and its figures.
+let portfolioState: { enabled: boolean; version: number; updated_at: string | null } = { enabled: false, version: 0, updated_at: null };
+const portfolioView = () => ({ enabled: portfolioState.enabled, version: portfolioState.version, updated_at: portfolioState.updated_at, updated_by: null });
 const ragView = () => ({
   items: RAG_CAT.map((c) => ({ ...c, enabled: ragState.saved[c.code]?.enabled ?? false, green: ragState.saved[c.code]?.green ?? c.default_green, amber: ragState.saved[c.code]?.amber ?? c.default_amber })),
   version: ragState.version, updated_at: ragState.updated_at, updated_by: null,
@@ -1370,6 +1385,64 @@ export const settingsHandlers = [
     if (errs.length) return fields(...errs);
     ragState = { version: ragState.version + 1, saved, updated_at: new Date().toISOString() };
     return HttpResponse.json(ragView(), tag(ragState.version));
+  }),
+  // ------------------------------------------------------------------ Multi Project (contract 0.15.7226)
+  http.get(`${B}/projects`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpDirectory()); }),
+  http.put(`${B}/projects/default`, async ({ request }) => {
+    const g = guard(); if (g) return g;
+    const b = (await request.json()) as { code?: string };
+    if (!mpProjects.some((p) => p.code === b.code)) return fields({ path: '/code', code: 'invalid' });
+    multiProject = { ...multiProject, default_project_code: b.code as string };
+    return HttpResponse.json(mpDirectory());
+  }),
+  http.get(`${B}/settings/multi-project`, () => { const g = guard(); if (g) return g; return HttpResponse.json(mpView(), tag(multiProject.version)); }),
+  http.put(`${B}/settings/multi-project`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, multiProject.version); if (p) return p;
+    const b = (await request.json()) as Record<string, unknown>;
+    const errs: { path: string; code: string }[] = [];
+    for (const k of ['enabled', 'picker_after_login', 'switcher_visible', 'allow_cross_project_links', 'portfolio_readonly']) if (typeof b[k] !== 'boolean') errs.push({ path: `/${k}`, code: 'required' });
+    if (typeof b.default_project_code !== 'string' || !mpProjects.some((x) => x.code === b.default_project_code)) errs.push({ path: '/default_project_code', code: 'invalid' });
+    if (String(b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    multiProject = {
+      enabled: b.enabled as boolean, picker_after_login: b.picker_after_login as boolean, switcher_visible: b.switcher_visible as boolean,
+      default_project_code: b.default_project_code as string, allow_cross_project_links: b.allow_cross_project_links as boolean,
+      portfolio_readonly: b.portfolio_readonly as boolean, isolation: typeof b.isolation === 'boolean' ? b.isolation : multiProject.isolation, version: multiProject.version + 1, updated_at: new Date().toISOString(),
+    };
+    return HttpResponse.json(mpView(), tag(multiProject.version));
+  }),
+  // ------------------------------------------------------------------ portfolio rollup (N-133, contract 0.15.2003)
+  http.get(`${B}/settings/dashboard/portfolio`, () => { const g = guard(); if (g) return g; return HttpResponse.json(portfolioView(), tag(portfolioState.version)); }),
+  http.put(`${B}/settings/dashboard/portfolio`, async ({ request }) => {
+    const g = needAdmin(); if (g) return g;
+    if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'If-Match is required');
+    const p = ver(request, portfolioState.version); if (p) return p;
+    const b = (await request.json()) as { enabled?: unknown; reason?: string };
+    const errs: { path: string; code: string }[] = [];
+    if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
+    if ((b.reason ?? '').trim().length < 3) errs.push({ path: '/reason', code: 'required' });
+    if (errs.length) return fields(...errs);
+    portfolioState = { enabled: b.enabled as boolean, version: portfolioState.version + 1, updated_at: new Date().toISOString() };
+    return HttpResponse.json(portfolioView(), tag(portfolioState.version));
+  }),
+  http.get(`${B}/portfolio/rollup`, () => {
+    const g = guard(); if (g) return g;
+    if (!portfolioState.enabled) return problem(404, 'not_found', 'The portfolio rollup is off.');
+    return HttpResponse.json({
+      ref_date: '2026-12-02', weight_set_id: null,
+      projects: [{
+        project: { id: '00000000-0000-0000-0000-0000000000aa', code: 'program', name_en: 'Program', name_ar: 'البرنامج' },
+        sites: 12, progress_pct: 55.2, planned_pct: 60.1, spi: 0.918, rag: null,
+        regions: [
+          { region_id: 1, code: 'Tripoli', name_en: 'Tripoli', name_ar: 'طرابلس', sites: 7, progress_pct: 58.0, planned_pct: 60.0, spi: 0.967 },
+          { region_id: 5, code: 'Benghazi', name_en: 'Benghazi', name_ar: 'بنغازي', sites: 5, progress_pct: 51.3, planned_pct: 60.3, spi: 0.851 },
+        ],
+        best_site: { site_code: 'TR-0042', progress_pct: 88.5 },
+        worst_site: { site_code: 'BN-0017', progress_pct: 21.0 },
+      }],
+    });
   }),
   // ------------------------------------------------------------------ change log of the dashboard and goals settings (contract 0.15.433, settings review gap 6)
   http.get(`${B}/settings/change-log`, ({ request }) => {
@@ -3516,7 +3589,7 @@ export const settingsHandlers = [
     const g = needAdmin(); if (g) return g;
     if (!request.headers.get('If-Match')) return problem(428, 'precondition_required', 'Send the ETag you last read in If-Match.');
     const p = ver(request, C().expiryRadar.version); if (p) return p;
-    const b = await body<{ enabled?: boolean; registers?: { register_key: string; field: string; lead_days: number[]; enabled?: boolean; recipients?: string; repeat_days?: number; overdue_days?: number }[]; reason?: string }>(request);
+    const b = await body<{ enabled?: boolean; registers?: { register_key: string; field: string; lead_days: number[]; enabled?: boolean; recipients?: string; repeat_days?: number; overdue_days?: number }[]; contract_payments?: { enabled?: boolean; lead_days?: number[] }; delegation_ends?: { enabled?: boolean; lead_days?: number[]; roles?: boolean; delegations?: boolean; groups?: boolean }; reason?: string }>(request);
     const errs: { path: string; code: string }[] = [];
     if (typeof b.enabled !== 'boolean') errs.push({ path: '/enabled', code: 'required' });
     if (!Array.isArray(b.registers)) errs.push({ path: '/registers', code: 'required' });
@@ -3533,6 +3606,19 @@ export const settingsHandlers = [
       if (r.overdue_days !== undefined && !int(r.overdue_days, 0, 365)) errs.push({ path: `/registers/${i}/overdue_days`, code: 'out_of_range' });
       if (r.repeat_days !== undefined && !int(r.repeat_days, 0, 365)) errs.push({ path: `/registers/${i}/repeat_days`, code: 'out_of_range' });
     });
+    // 4731: the two reminder sources; absent keeps the stored values, as the real API does
+    for (const name of ['contract_payments', 'delegation_ends'] as const) {
+      const s = b[name];
+      if (s === undefined) continue;
+      if (typeof s.enabled !== 'boolean') errs.push({ path: `/${name}/enabled`, code: 'invalid' });
+      const l = s.lead_days ?? [];
+      if (!Array.isArray(l) || l.length < 1 || l.length > 6) errs.push({ path: `/${name}/lead_days`, code: 'invalid' });
+      else if (!l.every((d) => int(d, 1, 365))) errs.push({ path: `/${name}/lead_days`, code: 'out_of_range' });
+      else if (new Set(l).size !== l.length) errs.push({ path: `/${name}/lead_days`, code: 'duplicate' });
+    }
+    for (const t of ['roles', 'delegations', 'groups'] as const) {
+      if (b.delegation_ends?.[t] !== undefined && typeof b.delegation_ends[t] !== 'boolean') errs.push({ path: `/delegation_ends/${t}`, code: 'invalid' });
+    }
     const r = reasonErr(b.reason); if (r) return r;
     if (errs.length) return fields(...errs);
     const regs = b.registers!.map((r) => {
@@ -3540,7 +3626,10 @@ export const settingsHandlers = [
       const fl = c.fields.find((x) => x.code === r.field)!;
       return { register_key: r.register_key, name_en: c.name_en, name_ar: c.name_ar, field: r.field, field_label_en: fl.label_en, field_label_ar: fl.label_ar, lead_days: [...r.lead_days].sort((x, y) => x - y), enabled: r.enabled ?? true, recipients: (r.recipients ?? 'matrix') as 'matrix' | 'responsible' | 'both', repeat_days: r.repeat_days ?? 0, overdue_days: r.overdue_days ?? 0 };
     });
-    C().expiryRadar = { ...C().expiryRadar, enabled: b.enabled!, registers: regs, version: C().expiryRadar.version + 1, updated_at: new Date().toISOString(), updated_by: { id: 'u-admin', display_name: 'Admin User' } }; save();
+    C().expiryRadar = { ...C().expiryRadar, enabled: b.enabled!, registers: regs,
+      contract_payments: b.contract_payments ? { enabled: b.contract_payments.enabled!, lead_days: [...b.contract_payments.lead_days!].sort((x, y) => x - y) } : C().expiryRadar.contract_payments,
+      delegation_ends: b.delegation_ends ? { enabled: b.delegation_ends.enabled!, lead_days: [...b.delegation_ends.lead_days!].sort((x, y) => x - y), roles: b.delegation_ends.roles ?? C().expiryRadar.delegation_ends.roles, delegations: b.delegation_ends.delegations ?? C().expiryRadar.delegation_ends.delegations, groups: b.delegation_ends.groups ?? C().expiryRadar.delegation_ends.groups } : C().expiryRadar.delegation_ends,
+      version: C().expiryRadar.version + 1, updated_at: new Date().toISOString(), updated_by: { id: 'u-admin', display_name: 'Admin User' } }; save();
     return HttpResponse.json(C().expiryRadar, tag(C().expiryRadar.version));
   }),
   http.get(`${B}/settings/idle-task-alert`, () => { const g = guard(); if (g) return g; return HttpResponse.json(C().idle, tag(C().idle.version)); }),

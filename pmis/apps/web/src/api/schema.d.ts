@@ -3411,7 +3411,11 @@ export interface paths {
         delete: operations["removeGroupMember"];
         options?: never;
         head?: never;
-        patch?: never;
+        /**
+         * Set or clear the end date of a membership
+         * @description The date only drives an in-app reminder before the end (setting `expiry.radar`, key `delegation_ends`); the member stays until removed. Same rights and System Admin rules as removing a member. `ends_on` null clears it; a date in the past is 422.
+         */
+        patch: operations["setGroupMemberEnd"];
         trace?: never;
     };
     "/delegations": {
@@ -6472,6 +6476,30 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/register-link-derive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The auto-fill rules of the register links (0.15.8020)
+         * @description 0.15.8020 (L1, migration 8020). Any signed-in user reads the rules; the record form needs them.
+         */
+        get: operations["getLinkDerive"];
+        /**
+         * Save the auto-fill rules of the register links (0.15.8020)
+         * @description 0.15.8020 (L1). `admin.settings` edit for all regions, a reason, `If-Match`, audited as `link_derive_update`. The whole list is saved; a rule is switched off with `enabled: false`, never removed. 422 `validation_failed` with `invalid_link`, `invalid` or `type_mismatch` per rule.
+         */
+        put: operations["setLinkDerive"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/register-links/check": {
         parameters: {
             query?: never;
@@ -7506,12 +7534,12 @@ export interface paths {
         };
         /**
          * Expiry radar setting (0.15.640)
-         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`).
+         * @description System Admin or a delegate of `admin.settings` (view or edit). Besides the setting it lists the registers and the date fields that can be chosen (`candidates`), and the contract-payment (`contract_payments`) and delegation/role/group end (`delegation_ends`) reminder sources of migration 4731, off by default.
          */
         get: operations["getExpiryRadarSetting"];
         /**
          * Save the expiry radar (0.15.640)
-         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after).
+         * @description 0.15.640 (migration 0760): System Admin or a delegate of `admin.settings` edit for all regions, a reason and If-Match. Closed body (`unknown_key`). Each register must be active and enabled, once; its field an active date field of it; 1 to 6 different lead times of 1 to 365 days (`out_of_range`, `duplicate`, `invalid`). At most 40 registers. The list replaces the old one. Audited (`expiry_radar_update`, before and after). 0.15.4731: `contract_payments` and `delegation_ends` edit the two reminder sources of the same setting (switch, 1 to 6 lead times; the end reminders also choose roles, delegations and group memberships). Absent, they keep their stored values; a save never drops them. Audited (`expiry_radar_reminders_update`) when they change.
          */
         put: operations["setExpiryRadarSetting"];
         post?: never;
@@ -12415,6 +12443,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/registers/links/health": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Health of the declared links, with example records to fix (0.15.8019)
+         * @description 0.15.8019 (L3, migration 8019). For each active link of `register_links`: `rows`, `with_value`, `orphan_rows` (the id is no current record of the target), `empty_rows` and up to 20 example records (`orphans` with the dangling `value`, `empties`). Read only. System Admin only (the database refuses anyone else with 403).
+         */
+        get: operations["getRegisterLinkHealth"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/registers/links/orphans": {
         parameters: {
             query?: never;
@@ -12447,6 +12495,26 @@ export interface paths {
          * @description 0.15.332 (D60). One row per link field of the register in the declaration table `register_links`: the field, the target register, the target record type when given, whether the target must be of the same site, and whether the database checks the id in entry (`enforce`). Needs the register view.
          */
         get: operations["listRegisterLinks"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/registers/{key}/link-derive/{field}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The values to copy from the picked record into empty fields (0.15.8020)
+         * @description 0.15.8020 (L1, migration 8020). For the enabled rules of the declared link `field` of register `key`: the value of `from_field` of the record `entity_id` of the target register, as `fills` of `{to_field, value}`. Needs the view of both registers; a record the caller cannot see gives no fills. Read only.
+         */
+        get: operations["getRegisterLinkDerive"];
         put?: never;
         post?: never;
         delete?: never;
@@ -14310,6 +14378,109 @@ export interface paths {
          *     409 replay, 422 nothing or a bad value mapped, 429 rate or daily cap. A source in dry run answers 202 `dry_run` and makes no draft.
          */
         post: operations["receiveInbound"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Projects the caller belongs to, for the post-login picker and the switcher */
+        get: operations["listProjects"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/projects/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Make a project the caller belongs to their default */
+        put: operations["setDefaultProject"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/multi-project": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Full Multi Project settings */
+        get: operations["getMultiProjectSettings"];
+        /** Save the full Multi Project settings (admin.settings, reason, If-Match, audited) */
+        put: operations["setMultiProjectSettings"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/portfolio/rollup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Progress of every project, region and standout site (N-133, 0.15.2003)
+         * @description 0.15.2003. The portfolio rollup: one entry per project (sites grouped by `sites.project_id`; `project` is null for sites not yet assigned),
+         *     each with its site count, weighted `progress_pct`, `planned_pct`, `spi` and the same per region, plus the `best_site` and `worst_site` by progress.
+         *     The figures are the weighted math of the dashboard's region rows over the same in-scope, not cancelled sites of the caller's `dashboard` view
+         *     regions (403 `module_forbidden` without it). `rag` (`green`, `amber`, `red`) comes from the saved `dashboard.progress_rag` SPI thresholds and is
+         *     null until an admin saves them there; it moves to the unified RAG engine ENG-19 once that exists. 404 `not_found` while the setting
+         *     `dashboard.portfolio` is off (default). Read only; nothing is stored.
+         */
+        get: operations["getPortfolioRollup"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/dashboard/portfolio": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The on/off switch of the portfolio rollup (N-133, 0.15.2003)
+         * @description 0.15.2003. The setting `dashboard.portfolio`: `enabled` (default false). The portfolio rollup screen and its dashboard hub tile show only while
+         *     enabled. `version` is 0 until the first save and moves on every save (the ETag). Reads need `dashboard.view` (403 `module_forbidden` otherwise).
+         */
+        get: operations["getPortfolio"];
+        /**
+         * Turn the portfolio rollup on or off (reason, If-Match, audited)
+         * @description 0.15.2003. System Admin, or a delegation of `admin.settings` edit for all regions (403 `action_forbidden` otherwise). Field errors (422
+         *     `validation_failed`): `required` (`enabled` boolean). One audit row `portfolio_update` with before and after values and the reason.
+         */
+        put: operations["setPortfolio"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -21490,6 +21661,26 @@ export interface components {
             /** @enum {string} */
             state: "active" | "expired" | "revoked";
         };
+        LinkDeriveRule: {
+            /** @description The register that holds the link. */
+            register_key: string;
+            /** @description The link field of that register. */
+            field: string;
+            /** @description The field of the linked record that is copied. */
+            from_field: string;
+            /** @description The field of the record that holds the link, filled when empty. */
+            to_field: string;
+            /** @description Default true. A rule is switched off, never removed. */
+            enabled?: boolean;
+        };
+        /** @description 0.15.8020. The setting registers.link_derive (default no rule). */
+        LinkDerive: {
+            version: number;
+            rules: components["schemas"]["LinkDeriveRule"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
         LinkFillField: {
             code: string;
             label_en: string;
@@ -24318,6 +24509,11 @@ export interface components {
                 status?: components["schemas"]["UserStatus"];
                 /** Format: date-time */
                 added_at: string;
+                /**
+                 * Format: date
+                 * @description Optional end date of the membership. It only drives the end reminder (setting `expiry.radar`, key `delegation_ends`); it removes nobody.
+                 */
+                ends_on?: string | null;
             }[];
         };
         Delegation: {
@@ -29007,10 +29203,30 @@ export interface components {
                 label_ar?: string | null;
             }[];
         };
+        /** @description Contract payment reminders (4731): notice before a contract payment falls due. Off by default; reminder only, no invoice is created. */
+        ExpiryRadarContractPayments: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+        };
+        /** @description End reminders (4731): notice before a delegation, a role assignment or a group membership ends. Off by default; reminder only, nothing is extended or removed. On save the three toggles may be absent and keep their stored values. */
+        ExpiryRadarDelegationEnds: {
+            enabled: boolean;
+            /** @description Ascending. */
+            lead_days: number[];
+            /** @description Watch role assignment end dates. */
+            roles: boolean;
+            /** @description Watch delegation end dates. */
+            delegations: boolean;
+            /** @description Watch group membership end dates. */
+            groups: boolean;
+        };
         ExpiryRadarSetting: {
             enabled: boolean;
             version: number;
             registers: components["schemas"]["ExpiryRadarRegister"][];
+            contract_payments: components["schemas"]["ExpiryRadarContractPayments"];
+            delegation_ends: components["schemas"]["ExpiryRadarDelegationEnds"];
             /** @description Active, enabled registers with at least one active date field. */
             candidates: components["schemas"]["ExpiryRadarCandidate"][];
             /** Format: date-time */
@@ -33837,6 +34053,110 @@ export interface components {
             method: "mean" | "linear";
         };
         /** @description 0.15.432. The setting dashboard.progress_rag: one entry per figure, in the order spi, progress_gap, velocity. */
+        MultiProjectSettings: {
+            enabled: boolean;
+            picker_after_login: boolean;
+            switcher_visible: boolean;
+            default_project_code: string;
+            allow_cross_project_links: boolean;
+            portfolio_readonly: boolean;
+            isolation: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by: {
+                /** Format: uuid */
+                id: string;
+                display_name: string;
+                employee_id: string | null;
+            } | null;
+        };
+        MultiProjectSettingsPut: {
+            reason: string;
+            enabled: boolean;
+            picker_after_login: boolean;
+            switcher_visible: boolean;
+            default_project_code: string;
+            allow_cross_project_links: boolean;
+            portfolio_readonly: boolean;
+            isolation?: boolean;
+        };
+        ProjectDirectory: {
+            settings: {
+                enabled: boolean;
+                picker_after_login: boolean;
+                switcher_visible: boolean;
+                default_project_code: string;
+                allow_cross_project_links: boolean;
+                portfolio_readonly: boolean;
+                isolation: boolean;
+                version: number;
+                /** Format: date-time */
+                updated_at: string | null;
+            };
+            current_project_code: string;
+            projects: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+                is_active: boolean;
+                is_member: boolean;
+                is_default: boolean;
+                site_count: number;
+            }[];
+        };
+        PortfolioRollup: {
+            /** Format: date */
+            ref_date: string;
+            /** Format: uuid */
+            weight_set_id?: string | null;
+            projects: components["schemas"]["PortfolioProject"][];
+        };
+        PortfolioProject: {
+            /** @description Null for sites not yet assigned to a project. */
+            project: {
+                /** Format: uuid */
+                id: string;
+                code: string;
+                name_en: string;
+                name_ar: string | null;
+            } | null;
+            sites: number;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+            /** @enum {string|null} */
+            rag: "green" | "amber" | "red" | null;
+            regions: components["schemas"]["PortfolioRegion"][];
+            best_site: components["schemas"]["PortfolioSiteRef"] | null;
+            worst_site: components["schemas"]["PortfolioSiteRef"] | null;
+        };
+        PortfolioRegion: {
+            region_id: number;
+            code: string;
+            name_en: string;
+            name_ar: string | null;
+            sites: number;
+            progress_pct: number | null;
+            planned_pct: number | null;
+            spi: number | null;
+        };
+        PortfolioSiteRef: {
+            site_code: string;
+            progress_pct: number | null;
+        };
+        PortfolioSettings: {
+            enabled: boolean;
+            version: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        PortfolioSettingsInput: {
+            enabled: boolean;
+        };
         ProgressRag: {
             items: components["schemas"]["ProgressRagItem"][];
             version: number;
@@ -43998,6 +44318,39 @@ export interface operations {
             409: components["responses"]["Conflict"];
         };
     };
+    setGroupMemberEnd: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                group_id: components["parameters"]["GroupId"];
+                user_id: components["parameters"]["UserId"];
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date */
+                    ends_on: string | null;
+                    reason: components["schemas"]["Reason"];
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
     listDelegations: {
         parameters: {
             query?: {
@@ -49502,6 +49855,61 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
+    getLinkDerive: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rules and the version (ETag). */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    setLinkDerive: {
+        parameters: {
+            query?: never;
+            header: {
+                "If-Match": string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    reason: string;
+                    rules: components["schemas"]["LinkDeriveRule"][];
+                };
+            };
+        };
+        responses: {
+            /** @description The saved rules. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LinkDerive"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     checkRegisterLinkData: {
         parameters: {
             query: {
@@ -51525,6 +51933,18 @@ export interface operations {
                         /** @description One notice per record and date up to N days after the date; 0 = off (1450). */
                         overdue_days?: number;
                     }[];
+                    contract_payments?: components["schemas"]["ExpiryRadarContractPayments"];
+                    /** @description End reminders (4731). The three toggles may be absent and keep their stored values. */
+                    delegation_ends?: {
+                        enabled: boolean;
+                        lead_days: number[];
+                        /** @description Watch role assignment end dates. */
+                        roles?: boolean;
+                        /** @description Watch delegation end dates. */
+                        delegations?: boolean;
+                        /** @description Watch group membership end dates. */
+                        groups?: boolean;
+                    };
                 };
             };
         };
@@ -59443,6 +59863,44 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
+    getRegisterLinkHealth: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description One item per active link. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: {
+                            register_key: string;
+                            field_code: string;
+                            target_register: string;
+                            rows: number;
+                            with_value: number;
+                            orphan_rows: number;
+                            empty_rows: number;
+                            orphans: {
+                                [key: string]: unknown;
+                            }[];
+                            empties: {
+                                [key: string]: unknown;
+                            }[];
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
     listRegisterLinkOrphans: {
         parameters: {
             query?: never;
@@ -59505,6 +59963,40 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getRegisterLinkDerive: {
+        parameters: {
+            query: {
+                entity_id: string;
+            };
+            header?: never;
+            path: {
+                key: string;
+                field: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The values to copy. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        fills: {
+                            to_field: string;
+                            value: string;
+                        }[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
             422: components["responses"]["Unprocessable"];
         };
     };
@@ -62660,6 +63152,189 @@ export interface operations {
                 };
                 content?: never;
             };
+        };
+    };
+    listProjects: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Permission-filtered project directory with the full Multi Project settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDirectory"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setDefaultProject: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    code: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Updated project directory */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectDirectory"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getMultiProjectSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Multi Project settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultiProjectSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setMultiProjectSettings: {
+        parameters: {
+            query?: never;
+            header?: {
+                "If-Match"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MultiProjectSettingsPut"];
+            };
+        };
+        responses: {
+            /** @description Saved Multi Project settings */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MultiProjectSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getPortfolioRollup: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The rollup. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioRollup"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+        };
+    };
+    getPortfolio: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The switch. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setPortfolio: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["WithReason"] & components["schemas"]["PortfolioSettingsInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortfolioSettings"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
         };
     };
     getProgressRag: {
