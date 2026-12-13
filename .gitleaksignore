@@ -37,3 +37,13 @@ f7cd16d61af842c726abe34aaa5f75cbd8adecf1:pmis/apps/api/test/documents-unit.test.
 # agent/pmo-bundle-j4-features (PR #3915). Not a credential.
 bea2004136545ebc6788241a35f49c90ae3cb596:pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:823
 pmis/apps/web/src/mocks/handlers.settings.ts:generic-api-key:823
+
+# PMO J-2 (#3916): a comment in migration 9676 named the approval engine state in a key=value
+# shape that generic-api-key flags; the comment is rephrased at head, these fingerprints cover
+# the carrier history only. No secret value exists.
+6a9624a256851633917b5588dab14cfd8ba5e1d0:pmis/apps/api/prisma/migrations/9676_pmo_approval_areas/migration.sql:generic-api-key:33
+6a9624a256851633917b5588dab14cfd8ba5e1d0:pmis/db/sql/9676_pmo_approval_areas.sql:generic-api-key:33
+d186b2048e2ae95e54e141ab282e9fec08d39463:pmis/apps/api/prisma/migrations/9676_pmo_approval_areas/migration.sql:generic-api-key:33
+d186b2048e2ae95e54e141ab282e9fec08d39463:pmis/db/sql/9676_pmo_approval_areas.sql:generic-api-key:33
+fffa2b19c28d193363032a2ed548cf5c170a6841:pmis/apps/api/prisma/migrations/9676_pmo_approval_areas/migration.sql:generic-api-key:33
+fffa2b19c28d193363032a2ed548cf5c170a6841:pmis/db/sql/9676_pmo_approval_areas.sql:generic-api-key:33
