@@ -11,12 +11,12 @@ import { MAP_MILESTONES, mapItem, SITE_COUNT, STREAMS as SITE_STREAMS } from './
 const B = API_BASE;
 
 const SITE_HEALTH = [
-  { site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'TRP-014', site_name: 'Souq al-Juma', region_id: 1, score: 58.4, band: 'red', tasks: 52, docs: 60, snags: 55, delay: 70 },
-  { site_id: '00000000-0000-4000-8000-0000000000a2', site_code: 'BNG-007', site_name: 'Al-Fuwayhat', region_id: 5, score: 74.9, band: 'amber', tasks: 80, docs: 70, snags: 70, delay: 85 },
-  { site_id: '00000000-0000-4000-8000-0000000000a3', site_code: 'TRP-021', site_name: 'Ghout al-Shaal', region_id: 1, score: 91.2, band: 'green', tasks: 95, docs: 88, snags: 95, delay: 100 },
-  { site_id: '00000000-0000-4000-8000-0000000000a4', site_code: 'MSR-003', site_name: 'Zawiyat al-Dahmani', region_id: 3, score: 96.5, band: 'green', tasks: 97, docs: null as number | null, snags: 100, delay: 100 },
-  { site_id: '00000000-0000-4000-8000-0000000000a5', site_code: 'SBH-002', site_name: 'Old Fort', region_id: 4, score: null as number | null, band: null as string | null, tasks: null as number | null, docs: null as number | null, snags: 100, delay: 100 },
-] as { site_id: string; site_code: string; site_name: string; region_id: number; score: number | null; band: string | null; tasks: number | null; docs: number | null; snags: number; delay: number }[];
+  { site_id: '00000000-0000-4000-8000-0000000000a1', site_code: 'TRP-014', site_name: 'Souq al-Juma', region_id: 1, health: 'red' },
+  { site_id: '00000000-0000-4000-8000-0000000000a2', site_code: 'BNG-007', site_name: 'Al-Fuwayhat', region_id: 5, health: 'amber' },
+  { site_id: '00000000-0000-4000-8000-0000000000a3', site_code: 'TRP-021', site_name: 'Ghout al-Shaal', region_id: 1, health: 'green' },
+  { site_id: '00000000-0000-4000-8000-0000000000a4', site_code: 'MSR-003', site_name: 'Zawiyat al-Dahmani', region_id: 3, health: 'green' },
+  { site_id: '00000000-0000-4000-8000-0000000000a5', site_code: 'SBH-002', site_name: 'Old Fort', region_id: 4, health: null },
+] as { site_id: string; site_code: string; site_name: string; region_id: number; health: string | null }[];
 
 const COUNTERS_MOCK = {
   available: true,
@@ -273,33 +273,18 @@ export const dashboardHandlers = [
     const sum = (f: 'received' | 'issued' | 'returned' | 'on_hand' | 'reserved' | 'available') => groups.reduce((n, x) => n + x[f], 0);
     return HttpResponse.json({ from, to, totals: { received: sum('received'), issued: sum('issued'), returned: sum('returned'), on_hand: sum('on_hand'), reserved: sum('reserved'), available: sum('available') }, groups });
   }),
-  // 0.15.884: site health score, a fixed demo set; the real score is computed by the API from tasks, documents, snags and delay periods
+  // 0.15.9999: site health list, a fixed demo set; the real colour comes from the shared thresholds store in the API
   http.get(`${B}/dashboard/site-health`, ({ request }) => {
     const g = guard(); if (g) return g;
     if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
     const u = new URL(request.url);
-    const band = u.searchParams.get('band'), q = (u.searchParams.get('q') ?? '').toLowerCase();
+    const health = u.searchParams.get('health'), q = (u.searchParams.get('q') ?? '').toLowerCase();
     const all = SITE_HEALTH.filter((s) => !q || s.site_code.toLowerCase().includes(q) || s.site_name.toLowerCase().includes(q));
-    const items = all.filter((s) => !band || s.band === band).slice(0, Number(u.searchParams.get('limit') ?? 50));
-    const n = (b: string | null) => all.filter((s) => s.band === b).length;
+    const items = all.filter((s) => !health || s.health === health).slice(0, Number(u.searchParams.get('limit') ?? 50));
+    const n = (b: string | null) => all.filter((s) => s.health === b).length;
     return HttpResponse.json({
-      bands: { green: 85, amber: 70 }, weights: { tasks: 40, docs: 20, snags: 25, delay: 15, version: 0 }, total: all.filter((s) => !band || s.band === band).length,
+      total: all.filter((s) => !health || s.health === health).length,
       counts: { green: n('green'), amber: n('amber'), red: n('red'), unscored: n(null) }, items,
-    });
-  }),
-  http.get(`${B}/dashboard/site-health/:id`, ({ params }) => {
-    const g = guard(); if (g) return g;
-    if (!canUse()) return problem(403, 'module_forbidden', 'You cannot use dashboard');
-    const s = SITE_HEALTH.find((x) => x.site_id === params.id);
-    if (!s) return problem(404, 'not_found', 'There is no such site');
-    return HttpResponse.json({
-      site_id: s.site_id, site_code: s.site_code, site_name: s.site_name, region_id: s.region_id, score: s.score, band: s.band, bands: { green: 85, amber: 70 },
-      factors: [
-        { code: 'tasks', weight: 40, value: s.tasks, count: s.tasks === null ? 0 : 12, excluded: s.tasks === null },
-        { code: 'docs', weight: 20, value: s.docs, count: s.docs === null ? 0 : 6, excluded: s.docs === null },
-        { code: 'snags', weight: 25, value: s.snags, count: s.snags === 100 ? 0 : 2, excluded: false },
-        { code: 'delay', weight: 15, value: s.delay, count: s.delay === 100 ? 0 : 1, excluded: false },
-      ],
     });
   }),
   // 0.15.96: the follow-up sections (procurement and materials), synthetic figures
@@ -314,6 +299,7 @@ export const dashboardHandlers = [
     return HttpResponse.json({
       code: w.code, name_en: w.name_en, name_ar: w.name_ar ?? '', register_key: w.register_key, measure: w.measure, chart: w.chart ?? 'none',
       available: true, reason: null, value, unit: w.measure === 'count' ? 'count' : w.measure === 'share' ? 'pct' : 'days', matching: 17, total: 40, by_state,
+      ...(w.chart === 'list' ? { rows: [{ entity_id: '00000000-0000-4000-8000-000000000001', site_code: 'S-001', state: 'approved', updated_at: '2026-11-29T08:00:00Z' }, { entity_id: '00000000-0000-4000-8000-000000000002', site_code: 'S-002', state: 'entry', updated_at: '2026-11-28T08:00:00Z' }] } : {}),
     });
   }),
   http.get(`${B}/dashboard/ops`, () => {
@@ -368,7 +354,7 @@ export const dashboardHandlers = [
       // 0.15.202: the contractor and supplier scorecard, synthetic figures, no amounts
       contractor_scorecard: {
         available: true, parties: 12,
-        by_level: { ok: 7, amber: 3, red: 1, insufficient: 1 },
+        by_level: { green: 7, amber: 3, red: 1, none: 1 },
         avg_delay_days: 6.4, on_time_pct: 81.2, quality_fail_pct: 4.8,
         snags: { total: 160, open: 34, overdue: 30, returned: 12 },
         quality: { total: 125, failed: 6 },
@@ -376,8 +362,8 @@ export const dashboardHandlers = [
           { party_id: '00000000-0000-4000-8000-000000000201', name: 'A&T Global', type: 'contractor', level: 'red', delay_days: 21, snags_overdue: 12, quality_failed: 3 },
           { party_id: '00000000-0000-4000-8000-000000000202', name: 'Delta Towers', type: 'contractor', level: 'amber', delay_days: 9, snags_overdue: 7, quality_failed: 1 },
           { party_id: '00000000-0000-4000-8000-000000000203', name: 'Sahara Power', type: 'supplier', level: 'amber', delay_days: 5, snags_overdue: 4, quality_failed: 2 },
-          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'ok', delay_days: 2, snags_overdue: 3, quality_failed: 0 },
-          { party_id: '00000000-0000-4000-8000-000000000205', name: 'Med Links', type: 'supplier', level: 'ok', delay_days: 0, snags_overdue: 2, quality_failed: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'green', delay_days: 2, snags_overdue: 3, quality_failed: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000205', name: 'Med Links', type: 'supplier', level: 'green', delay_days: 0, snags_overdue: 2, quality_failed: 0 },
         ],
       },
       // 0.15.203: quality, snags and NCR, synthetic figures
@@ -394,7 +380,7 @@ export const dashboardHandlers = [
           { party_id: '00000000-0000-4000-8000-000000000201', name: 'A&T Global', type: 'contractor', level: 'red', delay_days: 21, snags_open: 14, snags_overdue: 12, quality_total: 30, quality_failed: 3, quality_fail_pct: 10 },
           { party_id: '00000000-0000-4000-8000-000000000202', name: 'Delta Towers', type: 'contractor', level: 'amber', delay_days: 9, snags_open: 9, snags_overdue: 7, quality_total: 25, quality_failed: 1, quality_fail_pct: 4 },
           { party_id: '00000000-0000-4000-8000-000000000203', name: 'Sahara Power', type: 'supplier', level: 'amber', delay_days: 5, snags_open: 6, snags_overdue: 4, quality_total: 20, quality_failed: 2, quality_fail_pct: 10 },
-          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'ok', delay_days: 2, snags_open: 4, snags_overdue: 3, quality_total: 40, quality_failed: 0, quality_fail_pct: 0 },
+          { party_id: '00000000-0000-4000-8000-000000000204', name: 'Nile Works', type: 'contractor', level: 'green', delay_days: 2, snags_open: 4, snags_overdue: 3, quality_total: 40, quality_failed: 0, quality_fail_pct: 0 },
         ],
       },
       // 0.15.206: restricted financial summary, synthetic figures (the mock viewer is a configured reader)
