@@ -435,7 +435,7 @@ describe("personal digest schedule and escalation steps (migration 9652)", () =>
     const u = await makeUser(db, { status: "active" });
     const api = await loggedIn(app, u);
     const mine = async () => (await api.call("get", "/me/notification-prefs")).body;
-    expect([(await mine()).digest_hour, (await mine()).digest_weekday]).toEqual([null, null]);
+    expect([(await mine()).digest_hour ?? null, (await mine()).digest_weekday ?? null]).toEqual([null, null]);  // absent on the wire = null (organisation policy)
     const put = await api.call("put", "/me/notification-prefs", { digest_hour: 9, digest_weekday: 2, channel_optout: ["telegram"] }, { "If-Match": `"${(await mine()).version}"` });
     expect(put.status).toBe(200);
     expect([put.body.digest_hour, put.body.digest_weekday, put.body.channel_optout]).toEqual([9, 2, ["telegram"]]);
@@ -447,7 +447,7 @@ describe("personal digest schedule and escalation steps (migration 9652)", () =>
     expect(await due("weekly", "2026-12-16T08:00:00Z")).toBe(false);
     expect(await due("daily", "2026-12-16T08:00:00Z")).toBe(true);
     const clear = await api.call("put", "/me/notification-prefs", { digest_hour: null, digest_weekday: null, channel_optout: [] }, { "If-Match": `"${(await mine()).version}"` });
-    expect([clear.body.digest_hour, clear.body.digest_weekday]).toEqual([null, null]);
+    expect([clear.body.digest_hour ?? null, clear.body.digest_weekday ?? null]).toEqual([null, null]);
   });
 
   it("escalation steps default to in-app only with quiet hours not respected, and store the full per-step settings", async () => {

@@ -627,8 +627,8 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Clock in at a site
-         * @description 0.15.9416. Needs an open task of mine at the site and today inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low or site_without_coordinates. 409 when already clocked in. Only the position of this press is stored.
+         * Clock in at a site, or from another place when that setting is on
+         * @description 0.15.9416. Needs an open task of mine at the site and the punch day inside its plan (planned start to planned end; else 422 outside_plan), a reading no worse than the accuracy floor, and (when the setting is refuse) a position inside the radius; otherwise 422 with code outside_radius, accuracy_too_low, reason_required, captured_too_old, captured_in_future or site_without_coordinates. An off-site punch needs `reason` when the setting says so and waits for approval when off_site_approval is on. Without `site_id` the punch is a clock-in from another place: allowed only when off_site_clock_enabled is on (default off; else 422 off_site_disabled), a `reason` is always required, and it always waits for an admin decision. `captured_at` is the device time of the reading (offline queue; bounded by the offline settings) and `client_action_id` is the idempotency key; a replay returns the first punch. 409 when already clocked in. Only the position of this press is stored.
          */
         post: operations["attendanceClockIn"];
         delete?: never;
@@ -648,7 +648,7 @@ export interface paths {
         put?: never;
         /**
          * Clock out
-         * @description 0.15.9416. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor.
+         * @description 0.15.9416. Always recorded. `out_on_site` is null when the reading is worse than the accuracy floor. Accepts `reason`, `captured_at` and `client_action_id` like clock-in; a replay returns the closed punch.
          */
         post: operations["attendanceClockOut"];
         delete?: never;
@@ -5547,43 +5547,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/audit-log/exports": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Export the filtered Audit Log as CSV (job; the export is itself audited)
-         * @description Needs the `export` grant on `audit` (or a System Admin) and the reader rules of `GET /audit-log`, which also limit the rows. **At most 100 000 rows per file (Q170, 0.12.3).** A filter that matches more answers 422 `too_many_rows` with `row_count` and `max_rows` (audited as `audit_log.export_refused`); narrow the filters or export the period in parts. Nothing is ever cut; when the rows grew above the cap between the start and the run, the job fails with `too_many_rows`. The job (kind `audit_export`) is polled with `GET /jobs/{job_id}`; when done, `result` holds `export_id`, `row_count`, `size_bytes`, `expires_at` (7 days) and `download_path`. Audit rows `audit_log.export_start`, `audit_log.export_done` (with `row_count`; above the alert threshold it raises `large_export`) and `audit_log.export_download`.
-         */
-        post: operations["exportAuditLog"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/audit-log/exports/{export_id}/download": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /** Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited) */
-        get: operations["downloadAuditLogExport"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/audit-log/archive": {
         parameters: {
             query?: never;
@@ -5633,6 +5596,43 @@ export interface paths {
         };
         /** Download an archive export (the requester's own, before it expires) */
         get: operations["downloadAuditArchiveExport"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit-log/exports": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Export the filtered Audit Log as CSV (job; the export is itself audited)
+         * @description Needs the `export` grant on `audit` (or a System Admin) and the reader rules of `GET /audit-log`, which also limit the rows. **At most 100 000 rows per file (Q170, 0.12.3).** A filter that matches more answers 422 `too_many_rows` with `row_count` and `max_rows` (audited as `audit_log.export_refused`); narrow the filters or export the period in parts. Nothing is ever cut; when the rows grew above the cap between the start and the run, the job fails with `too_many_rows`. The job (kind `audit_export`) is polled with `GET /jobs/{job_id}`; when done, `result` holds `export_id`, `row_count`, `size_bytes`, `expires_at` (7 days) and `download_path`. Audit rows `audit_log.export_start`, `audit_log.export_done` (with `row_count`; above the alert threshold it raises `large_export`) and `audit_log.export_download`.
+         */
+        post: operations["exportAuditLog"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/audit-log/exports/{export_id}/download": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download a finished Audit Log export (CSV, UTF-8 with BOM; only the person who started it; audited) */
+        get: operations["downloadAuditLogExport"];
         put?: never;
         post?: never;
         delete?: never;
@@ -8008,8 +8008,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The datasets of the BI feed (0.15.1705)
-         * @description 0.15.1705. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
+         * The datasets of the BI feed (0.15.5070)
+         * @description 0.15.5070. The Report Center datasets the caller may read as paged JSON, with the row cap and the caller's daily budget standing (migration 1821). Needs the BI feed switched on and the caller named as an owner (migration 1701); otherwise 409 or 403. A personal API token with the scope reports:bi_read reaches only /bi. One audit row per call.
          */
         get: operations["getBiDatasets"];
         put?: never;
@@ -8028,8 +8028,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The metric dictionary of the BI feed (0.15.1707)
-         * @description 0.15.1707. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
+         * The metric dictionary of the BI feed (0.15.9916)
+         * @description 0.15.9916. One entry per dataset the caller may read: its curated metrics (code, EN/AR description, unit; [] until the dictionary grows one) and whether it has a __deletes companion (docs/spec/bi-feed-sync.md). Same gate, token scope and per-read audit as the feed. Docs: docs/spec/bi-metric-dictionary.md
          */
         get: operations["getBiDictionary"];
         put?: never;
@@ -8048,8 +8048,8 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * One page of a BI dataset (0.15.1702)
-         * @description 0.15.1702. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
+         * One page of a BI dataset (0.15.5066)
+         * @description 0.15.5066. Runs the report as the caller (rights and region RLS apply) and returns one page, at most the row cap. Unknown key is 404. One audit row per call.
          */
         get: operations["getBiDatasetRows"];
         put?: never;
@@ -8148,13 +8148,13 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The BI feed setting (0.15.1702)
-         * @description 0.15.1705. System Admin only. Off by default. Returns the switch, the row cap, the daily call budget (0 = no budget), the owner accounts and the version (ETag).
+         * The BI feed setting (0.15.5065)
+         * @description 0.15.5065. System Admin only. Off by default. Returns the switch, the row cap, the owner accounts and the version (ETag).
          */
         get: operations["getBiFeedSetting"];
         /**
-         * Change the BI feed setting (0.15.1702)
-         * @description 0.15.1702. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
+         * Change the BI feed setting (0.15.5065)
+         * @description 0.15.5065. System Admin only; a reason, If-Match and a fresh step-up are required; one audit row. An owner is an active account that is not a System Admin. Switching on needs at least one owner.
          */
         put: operations["putBiFeedSetting"];
         post?: never;
@@ -8946,75 +8946,12 @@ export interface paths {
          * The masking list (0.15.9914)
          * @description The one masking list the AI context and the BI feed share: a field whose scope covers a consumer is omitted from everything that consumer receives - never replaced by a placeholder. The known sensitive fields ship on this list. System Admin only.
          */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The masking list. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MaskedFieldsSetting"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-            };
-        };
+        get: operations["getMaskedFields"];
         /**
          * Replace the masking list (0.15.9914, audited, ETag + step-up)
          * @description System Admin only; a fresh step-up and a reason apply; the change rides the append-only audit log (action masked_fields_update) and an ETag refuses a stale write. Replaying the list already in force is refused.
          */
-        put: {
-            parameters: {
-                query?: never;
-                header: {
-                    /** @description The ETag last read. */
-                    "If-Match": components["parameters"]["IfMatch"];
-                };
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        reason: components["schemas"]["Reason"];
-                    } & {
-                        fields: {
-                            field: components["schemas"]["MaskedFieldCode"];
-                            scope: components["schemas"]["MaskedFieldScope"];
-                            note_en?: string;
-                            note_ar?: string;
-                        }[];
-                    };
-                };
-            };
-            responses: {
-                /** @description The masking list as saved. */
-                200: {
-                    headers: {
-                        ETag: components["headers"]["ETag"];
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["MaskedFieldsSetting"];
-                    };
-                };
-                400: components["responses"]["BadRequest"];
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                409: components["responses"]["Conflict"];
-                412: components["responses"]["PreconditionFailed"];
-                428: components["responses"]["PreconditionRequired"];
-            };
-        };
+        put: operations["putMaskedFields"];
         post?: never;
         delete?: never;
         options?: never;
@@ -9035,8 +8972,8 @@ export interface paths {
          */
         get: operations["getLogRetention"];
         /**
-         * Set the retention days of the System Log and the security log
-         * @description Closed schema: any other key is 422 `validation_failed`; a value below its minimum is 422 with the field error.
+         * Set the retention days of the System Log, the security log and the Audit Log
+         * @description Closed schema: any other key is 422 `validation_failed`; a value below its minimum (Audit Log floor 365 days) is 422 with the field error.
          *     **Reducing** any value needs step-up and emits the mandatory alert `retention_reduced` to the System Admins (in-app and email); raising a value needs no step-up. Every change is audited with before and after values and the reason. The purge job applies the new value on its next run.
          */
         put: operations["setLogRetention"];
@@ -9950,68 +9887,15 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The AI configuration (0.15.1661)
+         * The AI configuration (0.15.9892)
          * @description Access off by default (no read, no write). Every signed-in user reads the public part (the mode and the feature switches); the full configuration, the key state and the usage numbers only for an admin of `ai`. ETag on the full read.
          */
-        get: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The state. */
-                200: {
-                    headers: {
-                        ETag?: string;
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiState"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-            };
-        };
+        get: operations["getAiSettings"];
         /**
-         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.1661)
+         * Set the AI configuration (reason, step-up, If-Match, audited) (0.15.9892)
          * @description A System Admin or an all-regions delegate of `ai` edit. The mode `access` is off / read / read_write (write needs read; off is the instant kill switch) and every change is audited. The active provider is local or external; each provider carries its endpoint, model list with a default and a timeout. An external endpoint needs https on a public address; a local endpoint must resolve to loopback or private addresses. Nothing leaves the network while `external_allowed` is off.
          */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": components["schemas"]["AiConfig"] & {
-                        reason: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Saved. */
-                200: {
-                    headers: {
-                        ETag?: string;
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiState"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                409: components["responses"]["Conflict"];
-                412: components["responses"]["PreconditionFailed"];
-                422: components["responses"]["Unprocessable"];
-                428: components["responses"]["PreconditionRequired"];
-            };
-        };
+        put: operations["putAiSettings"];
         post?: never;
         delete?: never;
         options?: never;
@@ -10028,41 +9912,10 @@ export interface paths {
         };
         get?: never;
         /**
-         * Set or replace one provider key (write-only, encrypted at rest) (0.15.1661)
+         * Set or replace one provider key (write-only, encrypted at rest) (0.15.9892)
          * @description One key per provider (local or external). The key is encrypted before it is stored and is never returned by any endpoint. Reason and step-up, audited without the value.
          */
-        put: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        provider: "local" | "external";
-                        key: string;
-                        reason: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description Saved. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiState"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                422: components["responses"]["Unprocessable"];
-            };
-        };
+        put: operations["putAiProviderKey"];
         post?: never;
         delete?: never;
         options?: never;
@@ -10078,36 +9931,10 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The per-use audit of AI calls of one day (admin) (0.15.1661)
+         * The per-use audit of AI calls of one day (admin) (0.15.9892)
          * @description Who, the feature, the provider and model actually used (the fallback may switch them), the byte counts and the status, newest first, at most 200. Prompt and answer text only while the keep_text switch is on.
          */
-        get: {
-            parameters: {
-                query?: {
-                    /** @description The day (default today). */
-                    day?: string;
-                };
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody?: never;
-            responses: {
-                /** @description The calls. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": {
-                            items?: components["schemas"]["AiCallRow"][];
-                        };
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-            };
-        };
+        get: operations["getAiCalls"];
         put?: never;
         post?: never;
         delete?: never;
@@ -10126,41 +9953,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Draft text for one site (0.15.1661+, citations spec)
+         * Draft text for one site (0.15.9892+, citations spec)
          * @description The door checks the mode, the feature switch, the caller's `ai` view right, the provider lock and the daily caps and audits the call. The prompt is built from the fields of one site the caller may already see (RLS); the answer cites that site. The model never changes or approves anything.
          */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        site_id: string;
-                        instruction?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description The draft and its sources. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiAnswer"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                422: components["responses"]["Unprocessable"];
-            };
-        };
+        post: operations["postAiDraftText"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10177,40 +9973,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Summarize the task status of one site (0.15.1661+, citations spec)
+         * Summarize the task status of one site (0.15.9892+, citations spec)
          * @description Same door as /ai/draft-text. The prompt is built from the site's task counts, overdue count and recently approved tasks, all read as the caller (RLS); the answer cites the site and the tasks it used.
          */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** Format: uuid */
-                        site_id: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description The summary and its sources. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiAnswer"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                404: components["responses"]["NotFound"];
-                422: components["responses"]["Unprocessable"];
-            };
-        };
+        post: operations["postAiSummarize"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10227,47 +9993,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Natural-language site search (0.15.1661+, citations spec)
+         * Natural-language site search (0.15.9892+, citations spec)
          * @description Same door as /ai/draft-text. The model maps the question onto a closed filter (strict JSON, validated; anything else falls back to a plain text search) and never sees any row; the API applies the filter as the caller (RLS), returns the filter, the match count and a cited sample of sites.
          */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        question: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description The answer with the filter */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiAnswer"] & {
-                            filter: {
-                                /** @enum {string|null} */
-                                overall_status?: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled" | null;
-                                region_id?: number | null;
-                                overdue?: boolean | null;
-                                q?: string | null;
-                            };
-                            total: number;
-                        };
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                422: components["responses"]["Unprocessable"];
-            };
-        };
+        post: operations["postAiSearch"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10284,39 +10013,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Data-quality suggestions for the visible sites (0.15.1661+, citations spec)
+         * Data-quality suggestions for the visible sites (0.15.9892+, citations spec)
          * @description Same door as /ai/draft-text. The server finds candidate issues with deterministic queries (duplicate names, missing coordinates, missing sub-region) as the caller; the model only writes the suggestions; the flagged sites are the sources.
          */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        /** @enum {string} */
-                        scope: "sites";
-                    };
-                };
-            };
-            responses: {
-                /** @description The suggestions and the flagged sites. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiAnswer"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                422: components["responses"]["Unprocessable"];
-            };
-        };
+        post: operations["postAiDataQuality"];
         delete?: never;
         options?: never;
         head?: never;
@@ -10333,49 +10033,10 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * Read one photo of a document with the vision model (0.15.1661+, citations spec)
+         * Read one photo of a document with the vision model (0.15.9892+, citations spec)
          * @description Same door as /ai/draft-text. One JPEG/PNG/WebP image up to 10 MB (base64 JSON; this path alone has a larger body parser). The image is sent to the provider as a data-URL part and is never stored; the upload is the source of the answer.
          */
-        post: {
-            parameters: {
-                query?: never;
-                header?: never;
-                path?: never;
-                cookie?: never;
-            };
-            requestBody: {
-                content: {
-                    "application/json": {
-                        filename: string;
-                        /** @enum {string} */
-                        mime: "image/jpeg" | "image/png" | "image/webp";
-                        content_base64: string;
-                        instruction?: string;
-                    };
-                };
-            };
-            responses: {
-                /** @description The extracted fields; the upload is the source. */
-                200: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content: {
-                        "application/json": components["schemas"]["AiAnswer"];
-                    };
-                };
-                401: components["responses"]["Unauthorized"];
-                403: components["responses"]["Forbidden"];
-                /** @description The file is over 10 MB. */
-                413: {
-                    headers: {
-                        [name: string]: unknown;
-                    };
-                    content?: never;
-                };
-                422: components["responses"]["Unprocessable"];
-            };
-        };
+        post: operations["postAiDocReading"];
         delete?: never;
         options?: never;
         head?: never;
@@ -14625,7 +14286,7 @@ export interface paths {
         /**
          * Green and amber thresholds of the progress figures (0.15.432)
          * @description 0.15.432. The setting `dashboard.progress_rag`: for the SPI (`spi`), the progress against plan in points (`progress_gap`, progress minus planned, can be negative) and the weekly velocity of the
-         *     progress curve (`velocity`, points per week): `enabled`, `green`, `amber` (higher is better, green is not below amber). A figure is coloured only while `enabled` is true; nothing is enabled until an admin saves it.
+         *     progress curve (`velocity`, points per week): `enabled`, `green`, `amber` (higher is better, green is not below amber). A figure is coloured only while `enabled` is true; the new contexts start off, and the carried contexts (progress flags, stored KPI thresholds, contractor measures, health bands) keep their historic numbers and behaviour until an admin edits them. Turning a carried context off returns its consumer to the catalogue defaults (the progress figures then show no colour).
          *     `default_green` and `default_amber` are suggestions shown in the editor (`green` and `amber` carry them until the first save). `version` is 0 until the first save and moves on every save (the ETag).
          *     Reads need `dashboard.view` (403 `module_forbidden` otherwise).
          */
@@ -14654,9 +14315,9 @@ export interface paths {
         /**
          * The shared red/amber/green thresholds (ENG-19, 0.15.4918)
          * @description 0.15.4918 (ENG-19). The setting `rag.thresholds`: every threshold context of the app in one store, grouped (`grp`): the dashboard KPIs (`kpi`), the progress figures (`progress`), the contractor
-         *     performance measures (`contractor`), the risk matrix (`risk`), the site health figures (`site`), the milestone lateness (`milestone`) and the warehouse figures (`warehouse`). Each context carries
+         *     performance measures (`contractors`), the risk matrix (`risk`), the site health figures (`site`), the milestone lateness (`milestone`) and the warehouse figures (`warehouse`). Each context carries
          *     `enabled`, `green`, `amber`, its `direction` (whether a higher or a lower value is better) and the suggestions `default_green` / `default_amber` (shown in the editor, not stored). A context colours
-         *     only while `enabled` is true; nothing is enabled until an admin saves it. `version` is 0 until the first save and moves on every save (the ETag). Any signed-in user reads it: the numbers only colour
+         *     only while `enabled` is true; the new contexts start off, and the carried contexts (progress flags, stored KPI thresholds, contractor measures, health bands) keep their historic numbers and behaviour until an admin edits them. Turning a carried context off returns its consumer to the catalogue defaults (the progress figures then show no colour). `version` is 0 until the first save and moves on every save (the ETag). Any signed-in user reads it: the numbers only colour
          *     figures the reader already sees (the same rule as the contractor thresholds of 0.4.8).
          */
         get: operations["getRagThresholds"];
@@ -15277,6 +14938,159 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/settings/engine/constants": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The main constants groups declared in the registry
+         * @description 0.15.9655 (migration 9655): additive, off by default in Settings; bilingual labels; central-notification intent only when the admin enables it.
+         */
+        get: operations["getMainConstants"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/defaults": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Shipped default vs current value per key, generated from the registry (0.15.9640)
+         * @description 0.15.9640. One row per declared key and per audit key: shipped is the value before the earliest audit row that carries a
+         *     `before` (source `audit`), else the creation value (source `seed`), else the default declared once in the registry (source
+         *     `registry`); current is the value after the latest audit row, else the global value in force. Section, screen and group come
+         *     from the registry declaration only; a key with no declared section gets no Changed dot. Sensitive values are masked and the
+         *     shipped-basis limits are returned in `limits`. Needs `admin.settings` view. Read only.
+         */
+        get: operations["getSettingsEngineDefaults"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Search the settings registry (0.15.9640)
+         * @description 0.15.9640. Matches key, group, description, editor labels and consumers in English and Arabic. Needs `admin.settings` view. Read only.
+         */
+        get: operations["searchSettingsRegistry"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/value": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Save one setting value through the one write door (0.15.9640)
+         * @description 0.15.9640. The one write door for every layer (system, global, project, user, device), global included. The key must be
+         *     declared in the registry, the scope must be one of its declared scopes and the value must pass its declared rule
+         *     (422 `validation_failed`: `unregistered`, `invalid`, `invalid_type`, `required`, `not_found`). Reason required; If-Match
+         *     honoured (412 `precondition_failed`); step-up required when the declared audit policy says so. One audit row `setting_update`.
+         */
+        put: operations["saveSettingValue"];
+        post?: never;
+        /**
+         * Clear one setting layer through the one write door (0.15.9640)
+         * @description 0.15.9640. Clearing a layer falls back to the next layer, then the registry default. Reason required; a missing row is a
+         *     no-op reporting `deleted` false. One audit row `setting_delete` when a row is deleted.
+         */
+        delete: operations["deleteSettingValue"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/engine/where-used": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Where each setting is used, generated from the registry (0.15.9640)
+         * @description 0.15.9640. One row per registered key with its declared consumers (dashboard, PMO, Report Center, mobile, Connect, web),
+         *     editor section and screen, generated from `settings_registry`. Needs `admin.settings` view (403 `action_forbidden`). Read only.
+         */
+        get: operations["getSettingsWhereUsed"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/registry/completeness": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The settings registry completeness check (0.15.9639)
+         * @description 0.15.9639 (migration 9639, audit P17). The keys found in the settings table, in system_values_catalogue() or in settings_scoped but missing from the catalogue, the rows missing an owner door or a screen, and the keys marked 'no screen'. System Admin or an all-regions delegate of admin.settings view (403 `action_forbidden` otherwise). `complete` is true only when every missing list is empty.
+         */
+        get: operations["getSettingsRegistryCompleteness"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/settings/registry/{key}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Change one settings registry entry (0.15.9639)
+         * @description 0.15.9639 (migration 9639, audit P17). A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise), with a reason and If-Match (audited `settings_registry_update`). Changes only the owner door, the screen and the description of one registered key: the key, group, kind and default are the facts of the code. This is how a 'no screen' row moves onto its screen when its door lands. A NULL field clears that attribution back to unverified.
+         */
+        put: operations["setSettingsRegistryEntry"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/settings/registry": {
         parameters: {
             query?: never;
@@ -15285,13 +15099,16 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * The settings registry (0.15.1097, read only)
-         * @description 0.15.1097. The catalogue of every settings key (key, value, description, updated_at, updated_by_name). System Admin or an all-regions delegate of
-         *     admin.settings view (403 `action_forbidden` otherwise).
+         * The settings registry (0.15.1097, extended by 0.15.9639)
+         * @description 0.15.1097, extended by 0.15.9639 (migration 9639, audit P17). The central catalogue of every settings key: group, kind, default, owner door, screen, the value in force (`current_value`, `is_set`), the counts and the version. System Admin or an all-regions delegate of admin.settings view (403 `action_forbidden` otherwise). The ETag is the catalogue version.
          */
         get: operations["getSettingsRegistry"];
         put?: never;
-        post?: never;
+        /**
+         * Register one settings key (0.15.9639)
+         * @description 0.15.9639 (migration 9639, audit P17). A System Admin, or a delegate of `settings` edit for all regions (403 `action_forbidden` otherwise), with a reason (audited `settings_registry_register`). Registers one key in the catalogue with its group, kind, default, owner door and screen. Registering a key that is already registered is 422 `validation_failed` `already_registered`. The value itself is never written here: values stay owned by the existing per-setting doors.
+         */
+        post: operations["registerSettingsKey"];
         delete?: never;
         options?: never;
         head?: never;
@@ -18747,6 +18564,388 @@ export interface paths {
         get: operations["getRegisterRecordTimeInState"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report library — folders, tags and the reports the caller may read (C1-1, migration 10260)
+         * @description Folders as a flat list (the web nests them into a tree and rolls the counts up), tags with counts, and
+         *     the active reports the caller may read, filtered by folder_id, tag_id and q (name, folder name, tag
+         *     name or slug). A folder is listed when the caller manages the library, owns it, or can read at least
+         *     one report in it or below it; counts count only the reports the caller may read. Favourite flags come
+         *     from the caller's home pins. A report the caller may not read never appears, in any count or list.
+         */
+        get: operations["listReportLibrary"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library/suggest": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Tag suggestions for one report (C1-1, migration 10260)
+         * @description The tags already used on reports of the same screen, most used first. A report the caller may not read answers 404.
+         */
+        get: operations["suggestReportTags"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create or rename / move a report folder (C1-1, migration 10260)
+         * @description Managing folders needs the reports.manage_folders action (saved-view managers and System Admins).
+         *     A move that would create a cycle is refused; a rename applies everywhere the folder is shown. Reason
+         *     is required and the change is audited. If-Match on row_version for an existing folder.
+         */
+        post: operations["saveReportFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library/folders/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete a report folder (C1-1, migration 10260)
+         * @description Managing folders needs the reports.manage_folders action. A folder that still holds reports or child
+         *     folders is refused (422 `not_empty`): move them first; a delete never orphans a report. Reason is
+         *     required and the change is audited.
+         */
+        post: operations["deleteReportFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create or rename a report tag (C1-1, migration 10260)
+         * @description Managing tags needs the reports.manage_folders action. A rename applies to every report carrying the
+         *     tag, because reports link to the tag row, not to its name. Creating a tag that already exists returns
+         *     the existing tag. Reason is required and the change is audited.
+         */
+        post: operations["saveReportTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library/tags/merge": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Merge two report tags into one (C1-1, migration 10260)
+         * @description Managing tags needs the reports.manage_folders action. Every report carrying the dropped tag carries
+         *     the kept tag instead, then the dropped tag is deleted. Reason is required and the change is audited.
+         */
+        post: operations["mergeReportTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library/tags/{id}/delete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Delete a report tag (C1-1, migration 10260)
+         * @description Managing tags needs the reports.manage_folders action. The links to reports go with the tag. Reason is required and the change is audited.
+         */
+        post: operations["deleteReportTag"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library/assign-folder": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Put a report in a folder, or remove it from folders (C1-1, migration 10260)
+         * @description The caller must read the report and either own it or manage the library. folder_id null removes the report from folders. Reason is required and the change is audited.
+         */
+        post: operations["assignReportFolder"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/library/assign-tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Set the tags of a report, replacing all of them (C1-1, migration 10260)
+         * @description The caller must read the report and either own it or manage the library. At most 50 tags; unknown tag ids are refused. Reason is required and the change is audited.
+         */
+        post: operations["assignReportTags"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The report templates the caller may use (C1-2, migration 10261)
+         * @description Published templates of every scope, plus drafts and archived ones for template managers. Defaults first, then by name.
+         */
+        get: operations["listReportTemplates"];
+        put?: never;
+        /**
+         * Create or edit a report template (C1-2, migration 10261)
+         * @description Managing templates needs the reports.manage_templates action. Every edit is a new version, kept in
+         *     the version history; editing a template never changes the reports made from it. Reason is required
+         *     and the change is audited. If-Match on row_version for an existing template.
+         */
+        post: operations["saveReportTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/default": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The default template of a team or project scope (C1-2, migration 10261) */
+        get: operations["getReportTemplateDefault"];
+        put?: never;
+        /**
+         * Set or clear the default template of a team or project scope (C1-2, migration 10261)
+         * @description Managing templates needs the reports.manage_templates action. The default must be a published template of the same scope. Reason is required and the change is audited.
+         */
+        post: operations["setReportTemplateDefault"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * One report template with its definition (C1-2, migration 10261)
+         * @description A draft or archived template is visible to template managers only.
+         */
+        get: operations["getReportTemplate"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{id}/versions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** The version history of a report template (C1-2, migration 10261) */
+        get: operations["listReportTemplateVersions"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{id}/uses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * The reports created from a report template (C1-2, migration 10261)
+         * @description Only the reports the caller may read are listed, with the version each was made from.
+         */
+        get: operations["listReportTemplateUses"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{id}/publish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Publish a draft report template (C1-2, migration 10261)
+         * @description Managing templates needs the reports.manage_templates action. Only a published template can be used. Reason is required and the change is audited.
+         */
+        post: operations["publishReportTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Archive a report template (C1-2, migration 10261)
+         * @description Managing templates needs the reports.manage_templates action. A template is never deleted: reports
+         *     created from it keep working, and its versions stay readable. Archiving also clears it as a scope
+         *     default. Reason is required and the change is audited.
+         */
+        post: operations["archiveReportTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{id}/instantiate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Create a report from a report template (C1-2, migration 10261)
+         * @description The report is the caller's own saved view, built by sv_save from the template definition, so the
+         *     saved-view doors decide exactly what the caller may build — a template never widens what anyone
+         *     gets. The template's schedule and default recipients are returned so the caller can schedule it in
+         *     one more step. Reason is required and the use is audited.
+         */
+        post: operations["instantiateReportTemplate"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/reports/templates/{id}/reapply": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Re-apply a template version onto a report (C1-2, migration 10261)
+         * @description The report keeps its id and its history and gains a new view version from the template. Editing the
+         *     template itself never touches the reports made from it — only this explicit re-apply does. The caller
+         *     must own the report or manage templates. Reason is required and the change is audited.
+         */
+        post: operations["reapplyReportTemplate"];
         delete?: never;
         options?: never;
         head?: never;
@@ -22276,6 +22475,15 @@ export interface components {
             latitude: number;
             longitude: number;
             accuracy_m: number;
+            /** @description Required for an off-site punch when off_site_reason_required is on. */
+            reason?: string;
+            /**
+             * Format: date-time
+             * @description Device time of the reading; effective punch time for an offline-queued punch.
+             */
+            captured_at?: string;
+            /** @description Idempotency key; a replay returns the first punch. */
+            client_action_id?: string;
         };
         AttendanceSite: {
             /** Format: uuid */
@@ -22334,6 +22542,19 @@ export interface components {
             out_distance_m?: number | null;
             out_on_site?: boolean | null;
             out_accuracy_m?: number | null;
+            in_reason?: string | null;
+            /** Format: date-time */
+            in_captured_at?: string | null;
+            in_client_action_id?: string | null;
+            out_reason?: string | null;
+            /** Format: date-time */
+            out_captured_at?: string | null;
+            out_client_action_id?: string | null;
+            /** Format: uuid */
+            decided_by?: string | null;
+            /** Format: date-time */
+            decided_at?: string | null;
+            decision_note?: string | null;
             /** @enum {string} */
             approval: "none" | "pending" | "approved" | "rejected";
             adjusted: boolean;
@@ -22373,6 +22594,25 @@ export interface components {
             off_site_clock_enabled: boolean;
             off_site_approval: boolean;
             accuracy_floor_m: number;
+            clock_in_enabled: boolean;
+            clock_out_enabled: boolean;
+            /** @description Default true. */
+            off_site_reason_required: boolean;
+            /** @description Default true. */
+            offline_queue_enabled: boolean;
+            /** @description Default 72. */
+            offline_max_age_hours: number;
+            /** @description Default 5. */
+            captured_at_future_tolerance_min: number;
+            /** @description Central notifications unit. */
+            notifications_enabled: boolean;
+            notify_approver_on_off_site: boolean;
+            notify_employee_on_decision: boolean;
+            /**
+             * @description Always on; cannot be weakened.
+             * @enum {boolean}
+             */
+            audit_enabled: true;
             shifts: components["schemas"]["AttendanceShift"][];
             /** @description Person id to shift code. */
             shift_assign: {
@@ -22397,6 +22637,25 @@ export interface components {
             off_site_clock_enabled?: boolean;
             off_site_approval?: boolean;
             accuracy_floor_m?: number;
+            clock_in_enabled?: boolean;
+            clock_out_enabled?: boolean;
+            /** @description Default true. */
+            off_site_reason_required?: boolean;
+            /** @description Default true. */
+            offline_queue_enabled?: boolean;
+            /** @description Default 72. */
+            offline_max_age_hours?: number;
+            /** @description Default 5. */
+            captured_at_future_tolerance_min?: number;
+            /** @description Central notifications unit. */
+            notifications_enabled?: boolean;
+            notify_approver_on_off_site?: boolean;
+            notify_employee_on_decision?: boolean;
+            /**
+             * @description Always on; cannot be weakened.
+             * @enum {boolean}
+             */
+            audit_enabled?: true;
             shifts?: components["schemas"]["AttendanceShift"][];
             shift_assign?: {
                 [key: string]: string;
@@ -22422,7 +22681,7 @@ export interface components {
                 user_id: string;
                 display_name: string;
                 shift_code: string;
-            }[] | null;
+            }[];
         };
         AttendanceExceptionItem: components["schemas"]["AttendanceEntry"] & {
             reasons: ("pending_decision" | "out_of_range" | "missing_clock_out" | "late" | "on_absence" | "on_holiday")[];
@@ -23605,7 +23864,7 @@ export interface components {
             /** @description A bulk action on more items than this asks for a confirmation first (default 20). */
             bulk_confirm?: number;
         };
-        /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
+        /** @description 0.15.8904 (GAP2-04): fold repeated notices in the bell (Settings > Screens > Interface). */
         UiNotifyBundle: {
             /** @description Fold repeated notices (default false). */
             enabled?: boolean;
@@ -23616,6 +23875,7 @@ export interface components {
             /** @description Opening a folded row reads every notice in it (default true). */
             mark_all_on_open?: boolean;
         };
+        /** @description GAP2-07: the contractor watchlist on Contractors Reports (Settings > Screens > Interface). */
         UiContractorWatch: {
             enabled?: boolean;
             /** @description Flag companies with documents that expire soon. */
@@ -23628,24 +23888,6 @@ export interface components {
             min_late_tasks?: number;
             /** @description Also list companies with no flag. */
             show_ok?: boolean;
-        };
-        /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
-        UiCpm: {
-            /** @description Compute float and mark near critical stages (default true). */
-            enabled?: boolean;
-            /** @description Show the float in days on each open stage (default true). */
-            show_float?: boolean;
-            /** @description A stage with this many days of float or less is near critical (default 5). */
-            near_days?: number;
-            /**
-             * @description Float is measured against the finish the baselines give (baseline) or against the site own finish (none, default baseline).
-             * @enum {string}
-             */
-            deadline?: "baseline" | "none";
-            /** @description Days added to the baseline finish (default 0). */
-            deadline_offset_days?: number;
-            /** @description No stage counts as shorter than this many days (default 0). */
-            min_duration_days?: number;
         };
         /** @description 0.15.8903 (GAP2-03): the critical path method of the site timeline (Settings > Screens > Interface). */
         UiCpm: {
@@ -24360,7 +24602,7 @@ export interface components {
             text: string;
             sources: components["schemas"]["AiSource"][];
         };
-        /** @description 0.15.1661. Setting `ai.config` (migration 1661). */
+        /** @description 0.15.9892. Setting `ai.config` (migration 1661). */
         AiState: components["schemas"]["AiConfig"] & {
             /** @description access is not off. */
             enabled?: boolean;
@@ -26073,6 +26315,45 @@ export interface components {
             /** Format: date-time */
             reverted_at?: string | null;
             revertible?: boolean;
+        };
+        AuditArchiveEntry: {
+            /** Format: int64 */
+            id: number;
+            /** Format: date-time */
+            at: string;
+            actor?: components["schemas"]["UserRef"] | null;
+            on_behalf_of?: components["schemas"]["UserRef"] | null;
+            action: string;
+            entity_type: string;
+            entity_id?: string | null;
+            /** Format: uuid */
+            site_id?: string | null;
+            region_id?: number | null;
+            module_key?: string | null;
+            before?: Record<string, never> | null;
+            after?: Record<string, never> | null;
+            reason?: string | null;
+            is_admin_override: boolean;
+            ip?: string | null;
+            user_agent?: string | null;
+            request_id?: string | null;
+            /** Format: uuid */
+            session_id?: string | null;
+            auth_method?: string | null;
+            mfa?: boolean | null;
+            stepup_verified?: boolean | null;
+            via?: string | null;
+            /** Format: uuid */
+            batch_id?: string | null;
+            /** Format: uuid */
+            batch_row?: string | null;
+            device?: Record<string, never> | null;
+            job_name?: string | null;
+            /**
+             * Format: date-time
+             * @description When the retention purge archived the row.
+             */
+            archived_at: string;
         };
         AuditEntry: {
             /** Format: int64 */
@@ -29239,7 +29520,6 @@ export interface components {
             /** @enum {string} */
             kind: "weekly_status_missing" | "record_idle" | "kpi_threshold" | "advance_unsettled" | "invoice_due_soon" | "link_orphans" | "sla_breach" | "link_empty" | "dlp_ending" | "result_failed" | "date_approaching" | "stock_below_reorder" | "region_progress_drop" | "stuck_site" | "contractor_rejection_spike" | "link_conflict" | "company_doc_expiry";
             /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365, overdue_days? 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855). */
-            /** @description Per kind: sla_breach {party_type?, min_late_days?, min_snags?}, link_empty {register_key?, field_code?, min_rows 1..100000}, dlp_ending {days_before 0..365}, result_failed {register_key, field_code, fail_values[1..20], snag_field?, auto_snag? {snag_type, severity, scope CW|TE} (1368, off when absent)}, weekly_status_missing {}, record_idle {register_key, state, days}, link_orphans {register_key?, field_code?, min_rows 1..100000}, date_approaching {register_key, date_field (a date field of that register), days_before 0..365}, kpi_threshold {kpi (a catalogue code), op (above|below), value (the own threshold, 0..100000, in the unit of the KPI)}, stock_below_reorder {}. 0.15.801: region_progress_drop {points 0.1..100 default 2, days 1..90 default 7}, stuck_site {days 1..365 default 14}, contractor_rejection_spike {days 1..90 default 7, min_rejections 1..1000 default 3, factor 1..100 default 2}, link_conflict {register_key?, field_code?, min_rows 1..100000} (1477), company_doc_expiry {type_code?, days? 0..365, repeat_weekly? boolean} (8035, 8855). */
             params: {
                 [key: string]: unknown;
             };
@@ -30068,7 +30348,7 @@ export interface components {
         } | {
             expr: components["schemas"]["RegisterColumnExpr"];
         };
-        /** @description One part of a formula: `{field}` (a number column), `{const}`, or `{op, args}` (add, mul, min, max take 2 to 8 arguments; sub and div take 2; round takes 1 and an optional `digits` 0 to 6). */
+        /** @description One part of a formula: `{field}` (a number, date, text or list column of the register), `{const}` (a number or a text of at most 200 characters), `{date}` (YYYY-MM-DD), `{link}` (a declared link: the link field of this register and the field of the linked register), or `{op, args}`. add, mul, min, max, concat, and, or take 2 to 8 arguments; sub, div, days_between, date_diff, add_days, date_add, left, right and the tests eq, ne, gt, ge, lt, le take 2; round, abs, date_part, len, length, lower, upper, trim, year, month, day and not take 1; substr and if take 3; today takes none. round takes an optional `digits` 0 to 6, date_part a `part` (year, month, day, dow), a test an `as` naming the type of its parts. The database checks the types, the arity and the columns again. */
         RegisterColumnExpr: {
             field?: string;
             const?: number | string;
@@ -31251,19 +31531,6 @@ export interface components {
             }[];
             aliases: number;
         };
-        ContractorMergeLog: {
-            items: {
-                /** Format: uuid */
-                duplicate_id: string;
-                duplicate_name: string;
-                /** Format: uuid */
-                keep_id: string;
-                keep_name: string;
-                /** Format: date-time */
-                merged_at?: string | null;
-                merged_by?: string | null;
-            }[];
-        };
         /** @description 0.15.935. The setting `imports.merge`. */
         ImportsMerge: {
             templates_owner: boolean;
@@ -31289,6 +31556,19 @@ export interface components {
                 /** Format: uuid */
                 keep_id: string;
                 keep_code: string;
+                keep_name: string;
+                /** Format: date-time */
+                merged_at?: string | null;
+                merged_by?: string | null;
+            }[];
+        };
+        ContractorMergeLog: {
+            items: {
+                /** Format: uuid */
+                duplicate_id: string;
+                duplicate_name: string;
+                /** Format: uuid */
+                keep_id: string;
                 keep_name: string;
                 /** Format: date-time */
                 merged_at?: string | null;
@@ -31435,6 +31715,16 @@ export interface components {
              * @enum {string}
              */
             settings_mode?: "basic" | "advanced";
+            /**
+             * @description 0.15.9641 (9641): confirmation dialogs shown (on, default) or skipped for bulk actions (off).
+             * @enum {string}
+             */
+            show_confirmations?: "on" | "off";
+            /**
+             * @description 0.15.9641 (9641): seconds a destructive confirmation waits before its button works (0 = no wait, the default).
+             * @enum {string}
+             */
+            confirm_countdown?: "0" | "3" | "5" | "8" | "10" | "15" | "30";
         };
         /** @description 0.15.231 (0242): the personal sidebar (proposal item 4). `hidden` the screens the menu does not show, `order` their order inside their heading (a screen the list does not name keeps the organization order, after the named ones), `badge_style` how the count badges draw (full = the number, dot = a dot, none = no badge), `pins` the pinned shortcuts on top (at most 20). A menu key is a short lowercase id (the entries of the side menu; an unknown key is ignored). */
         UiNav: {
@@ -32551,16 +32841,18 @@ export interface components {
             killSwitch: boolean;
             installPrompt: boolean;
             distribution: {
+                /** @enum {string} */
                 wrapper: "capacitor";
                 androidCapacitor: boolean;
                 iosCapacitor: boolean;
                 androidCardKey: string;
                 iosCardKey: string;
                 androidPackageTypes: ("apk" | "aab")[];
-                iosPackageTypes: ("ipa")[];
+                iosPackageTypes: "ipa"[];
                 bundleId: string;
                 directDownloadEnabled: boolean;
                 mdmEnabled: boolean;
+                /** @enum {string} */
                 updateChannel: "stable" | "beta";
             };
             auth: {
@@ -32570,19 +32862,29 @@ export interface components {
                 maxDevicesPerUser: number;
                 sessionIdleLockMinutes: number;
                 deviceAttestationRequired: boolean;
+                /** @enum {string} */
                 jailbreakResponse: "block" | "warn" | "allow";
             };
             offline: {
                 enabled: boolean;
                 briefcaseHorizonDays: number;
+                /** @enum {string} */
                 attachmentPolicy: "none" | "thumbnails" | "full";
                 maxBriefcaseMb: number;
                 wifiOnlySync: boolean;
-                approvalsOnlineOnly: boolean;
+                /** @enum {boolean} */
+                approvalsOnlineOnly: true;
                 conflictRule: {
+                    /**
+                     * @default manual_review
+                     * @enum {string}
+                     */
                     rule: "manual_review" | "server_wins" | "client_wins" | "last_write_wins";
+                    /** @default false */
                     autoResolve: boolean;
+                    /** @default true */
                     keepBothVersions: boolean;
+                    /** @default true */
                     notifyOnConflict: boolean;
                 };
             };
@@ -32629,8 +32931,10 @@ export interface components {
             };
             notifications: {
                 pushEnabled: boolean;
-                pushPayloadIdsOnly: boolean;
-                centralUnitTopics: boolean;
+                /** @enum {boolean} */
+                pushPayloadIdsOnly: true;
+                /** @enum {boolean} */
+                centralUnitTopics: true;
                 quietHoursEnabled: boolean;
                 dndEscalationBypass: boolean;
             };
@@ -32641,6 +32945,7 @@ export interface components {
                 signatureRequired: boolean;
             };
             location: {
+                /** @enum {string} */
                 trackingMode: "off" | "check_in" | "shift" | "live";
                 geofenceEnabled: boolean;
                 retentionDays: number;
@@ -32677,9 +32982,13 @@ export interface components {
                 notificationsEnabled: boolean;
                 notifyApproverOnOffSite: boolean;
                 notifyEmployeeOnDecision: boolean;
-                centralUnitTopics: boolean;
-                auditTrailEnabled: boolean;
+                /** @enum {boolean} */
+                centralUnitTopics: true;
+                /** @enum {boolean} */
+                auditTrailEnabled: true;
+                /** @enum {string} */
                 readPermissionKey: "attendance.read";
+                /** @enum {string} */
                 managePermissionKey: "admin.settings";
                 historyEnabled: boolean;
             };
@@ -32693,6 +33002,7 @@ export interface components {
             kill_switch: boolean;
             offline_enabled: boolean;
             offline_conflict_rule: {
+                /** @enum {string} */
                 rule: "manual_review" | "server_wins" | "client_wins" | "last_write_wins";
                 autoResolve: boolean;
                 keepBothVersions: boolean;
@@ -32943,17 +33253,97 @@ export interface components {
                 is_active: boolean;
             }[];
         };
-        /** @description 0.15.1097. The read-only catalogue of the settings keys. */
+        /** @description 0.15.1097, extended by 0.15.9639. The central catalogue of every settings key. */
         SettingsRegistry: {
-            items: {
-                key: string;
-                /** @description The stored JSON value as text. */
-                value: string;
-                description: string | null;
-                /** Format: date-time */
-                updated_at: string | null;
-                updated_by_name: string | null;
-            }[];
+            items: components["schemas"]["SettingsRegistryItem"][];
+            /** @description The catalogue version (the ETag). */
+            version: number;
+            total: number;
+            /** @description The rows marked no screen. */
+            no_screen: number;
+            /** @description The rows missing a screen or an owner door. */
+            unverified: number;
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description 0.15.9639. One row of the settings catalogue. */
+        SettingsRegistryItem: {
+            key: string;
+            group: string;
+            /** @enum {string} */
+            kind: "bool" | "int" | "text" | "int_list" | "array" | "object";
+            /** @description The default value of the key. */
+            default: unknown;
+            /** @description The value in force as text (the stored value when set, else the default); null when sensitive (masked, 0.15.9642). */
+            value: string | null;
+            /** @description The value in force (the stored value when set, else the default). */
+            current_value: unknown;
+            /** @description True when an admin set a value for this key. */
+            is_set: boolean;
+            /** @description The function that owns the key; null while unverified. */
+            owner_door: string | null;
+            /** @description The Settings page that edits the key, the literal no screen, or null while unverified. */
+            screen: string | null;
+            description: string | null;
+            /** Format: date-time */
+            updated_at: string | null;
+            updated_by_name: string | null;
+            /** @description 0.15.9642: the layers this key may be set at. */
+            scopes?: ("system" | "global" | "project" | "user" | "device")[];
+            /** @description 0.15.9642: the declared value rule {enum, min, max, pattern, max_length, required_keys}. */
+            validation?: Record<string, never>;
+            /** @description 0.15.9642: the editor declaration {control, section, label_en, label_ar, order}. */
+            editor?: Record<string, never>;
+            /** @description 0.15.9642: {reason_required, step_up, confirm} for writes of this key. */
+            audit_policy?: Record<string, never>;
+            /** @description 0.15.9642: where-used consumers [{surface, route, en, ar}]. */
+            consumers?: Record<string, never>[];
+            /** @description 0.15.9642: true when default/current/layer values are masked (null). */
+            sensitive?: boolean;
+            /** @description 0.15.9642: the If-Match version of the global row; 0 when unset. */
+            value_version?: number;
+            /** @description 0.15.9642: scoped layer rows [{scope, project, user, device, value, version, updated_at}]. */
+            layers?: Record<string, never>[];
+        };
+        /** @description 0.15.9639. The completeness check of the settings catalogue. */
+        SettingsRegistryCompleteness: {
+            complete: boolean;
+            total_registered: number;
+            /** @description Keys in the settings table but missing from the catalogue. */
+            in_settings_missing: string[];
+            /** @description Keys of system_values_catalogue() but missing from the catalogue. */
+            in_system_values_missing: string[];
+            /** @description Keys in settings_scoped but missing from the catalogue. */
+            in_scoped_missing: string[];
+            /** @description Catalogue rows missing an owner door. */
+            rows_missing_owner: string[];
+            /** @description Catalogue rows missing a screen. */
+            rows_missing_screen: string[];
+            /** @description Catalogue rows marked no screen. */
+            no_screen: string[];
+        };
+        /** @description 0.15.9639. Register one settings key. */
+        SettingsRegistryRegisterInput: {
+            key: string;
+            group: string;
+            /** @enum {string} */
+            kind: "bool" | "int" | "text" | "int_list" | "array" | "object";
+            /** @description The default value of the key; null is a default. */
+            default: unknown;
+            owner_door?: string | null;
+            /** @description A Settings route, or the literal no screen. */
+            screen?: string | null;
+            description?: string | null;
+            reason: components["schemas"]["Reason"];
+        };
+        /** @description 0.15.9639. Change the attribution of one registered key. */
+        SettingsRegistryEntryInput: {
+            owner_door: string | null;
+            /** @description A Settings route, or the literal no screen. */
+            screen: string | null;
+            description: string | null;
+            reason: components["schemas"]["Reason"];
         };
         MailPolicyInput: {
             enabled: boolean;
@@ -33652,7 +34042,7 @@ export interface components {
             version: number;
             /** Format: date-time */
             updated_at?: string | null;
-            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.1706 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}). */
+            /** @description The 0.15.860 kinds record_created, record_status_changed, record_approved and record_deleted are register record events; the 0.15.5071 kind bi_dataset_changed is a BI feed event (migration 1841, payload {event, dataset, at, link}). */
             event_kinds: string[];
             /** @description 0.15.860. Active register keys a destination may be limited to. */
             register_keys: string[];
@@ -34016,14 +34406,6 @@ export interface components {
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
         };
-        /** @description 0.15.4918 (ENG-19). The setting rag.thresholds: one entry per threshold context of the catalogue, in the catalogue order. */
-        RagThresholds: {
-            items: components["schemas"]["RagThresholdItem"][];
-            version: number;
-            /** Format: date-time */
-            updated_at?: string | null;
-            updated_by?: components["schemas"]["UserRef"] | null;
-        };
         WeatherDay: {
             /** Format: date */
             date: string;
@@ -34087,7 +34469,7 @@ export interface components {
             reason: string;
             key: string;
             /** @enum {string} */
-            scope: "system" | "project" | "user" | "device";
+            scope: "system" | "global" | "project" | "user" | "device";
             project?: string;
             /** Format: uuid */
             user?: string;
@@ -34097,14 +34479,14 @@ export interface components {
         ScopedSettingSaveResult: {
             key: string;
             /** @enum {string} */
-            scope: "system" | "project" | "user" | "device";
+            scope: "system" | "global" | "project" | "user" | "device";
             value: unknown;
         };
         ScopedSettingDeleteInput: {
             reason: string;
             key: string;
             /** @enum {string} */
-            scope: "system" | "project" | "user" | "device";
+            scope: "system" | "global" | "project" | "user" | "device";
             project?: string;
             /** Format: uuid */
             user?: string;
@@ -34113,7 +34495,7 @@ export interface components {
         ScopedSettingDeleteResult: {
             key: string;
             /** @enum {string} */
-            scope: "system" | "project" | "user" | "device";
+            scope: "system" | "global" | "project" | "user" | "device";
             deleted: boolean;
         };
         SystemValuesInput: {
@@ -34138,6 +34520,14 @@ export interface components {
             group: string;
             version: number;
             items: components["schemas"]["SystemValueItem"][];
+            /** Format: date-time */
+            updated_at?: string | null;
+            updated_by?: components["schemas"]["UserRef"] | null;
+        };
+        /** @description 0.15.4918 (ENG-19). The setting rag.thresholds: one entry per threshold context of the catalogue, in the catalogue order. */
+        RagThresholds: {
+            items: components["schemas"]["RagThresholdItem"][];
+            version: number;
             /** Format: date-time */
             updated_at?: string | null;
             updated_by?: components["schemas"]["UserRef"] | null;
@@ -34281,7 +34671,6 @@ export interface components {
              */
             method: "mean" | "linear";
         };
-        /** @description 0.15.432. The setting dashboard.progress_rag: one entry per figure, in the order spi, progress_gap, velocity. */
         MultiProjectSettings: {
             enabled: boolean;
             picker_after_login: boolean;
@@ -34336,6 +34725,7 @@ export interface components {
                 site_count: number;
             }[];
         };
+        /** @description 0.15.2003 (N-133). The portfolio rollup: one entry per project of the caller's dashboard regions. */
         PortfolioRollup: {
             /** Format: date */
             ref_date: string;
@@ -34376,6 +34766,7 @@ export interface components {
             site_code: string;
             progress_pct: number | null;
         };
+        /** @description 0.15.2003 (N-133). The setting dashboard.portfolio: the on/off switch of the portfolio rollup. */
         PortfolioSettings: {
             enabled: boolean;
             version: number;
@@ -34386,6 +34777,7 @@ export interface components {
         PortfolioSettingsInput: {
             enabled: boolean;
         };
+        /** @description 0.15.432. The setting dashboard.progress_rag: one entry per figure, in the order spi, progress_gap, velocity. */
         ProgressRag: {
             items: components["schemas"]["ProgressRagItem"][];
             version: number;
@@ -35997,45 +36389,6 @@ export interface components {
             columns?: components["schemas"]["NotificationPolicyColumn"][];
             matrix: components["schemas"]["NotificationPolicyRow"][];
         };
-        AuditArchiveEntry: {
-            /** Format: int64 */
-            id: number;
-            /** Format: date-time */
-            at: string;
-            actor?: components["schemas"]["UserRef"] | null;
-            on_behalf_of?: components["schemas"]["UserRef"] | null;
-            action: string;
-            entity_type: string;
-            entity_id?: string | null;
-            /** Format: uuid */
-            site_id?: string | null;
-            region_id?: number | null;
-            module_key?: string | null;
-            before?: Record<string, never> | null;
-            after?: Record<string, never> | null;
-            reason?: string | null;
-            is_admin_override: boolean;
-            ip?: string | null;
-            user_agent?: string | null;
-            request_id?: string | null;
-            /** Format: uuid */
-            session_id?: string | null;
-            auth_method?: string | null;
-            mfa?: boolean | null;
-            stepup_verified?: boolean | null;
-            via?: string | null;
-            /** Format: uuid */
-            batch_id?: string | null;
-            /** Format: uuid */
-            batch_row?: string | null;
-            device?: Record<string, never> | null;
-            job_name?: string | null;
-            /**
-             * Format: date-time
-             * @description When the retention purge archived the row.
-             */
-            archived_at: string;
-        };
         LogLegalHold: {
             /** @default false */
             enabled: boolean;
@@ -37019,6 +37372,209 @@ export interface components {
             /** Format: date-time */
             created_at: string;
         };
+        ReportFolder: {
+            /** Format: uuid */
+            id: string;
+            /** Format: uuid */
+            parent_id: string | null;
+            name: string;
+            slug: string;
+            /** Format: uuid */
+            owner_id: string | null;
+            /** @description Reports the caller may read, in this folder and below it. */
+            report_count: number;
+            row_version: number;
+        };
+        ReportFolderInput: {
+            /**
+             * Format: uuid
+             * @description Null or absent creates a folder.
+             */
+            id?: string;
+            /**
+             * Format: uuid
+             * @description Null puts the folder at the root.
+             */
+            parent_id?: string | null;
+            name: string;
+            /** @description If-Match on row_version for an existing folder. */
+            version?: number;
+            reason: string;
+        };
+        ReportTag: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            /** @description Reports the caller may read that carry this tag. */
+            report_count: number;
+            row_version: number;
+        };
+        ReportTagInput: {
+            /**
+             * Format: uuid
+             * @description Null or absent creates a tag.
+             */
+            id?: string;
+            name: string;
+            reason: string;
+        };
+        ReportTagMergeInput: {
+            /** Format: uuid */
+            keep_id: string;
+            /** Format: uuid */
+            drop_id: string;
+            reason: string;
+        };
+        ReportTagSuggestion: {
+            /** Format: uuid */
+            id: string;
+            slug: string;
+            name: string;
+            /** @description Reports of the same screen already carrying this tag. */
+            used_by: number;
+        };
+        ReportReasonInput: {
+            reason: string;
+        };
+        ReportAssignFolderInput: {
+            /** Format: uuid */
+            report_id: string;
+            /**
+             * Format: uuid
+             * @description Null removes the report from folders.
+             */
+            folder_id: string | null;
+            reason: string;
+        };
+        ReportAssignTagsInput: {
+            /** Format: uuid */
+            report_id: string;
+            tag_ids: string[];
+            reason: string;
+        };
+        ReportLibraryItem: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            screen_key: string;
+            folder: {
+                /** Format: uuid */
+                id?: string;
+                name?: string;
+                slug?: string;
+            } | null;
+            tags: components["schemas"]["ReportTag"][];
+            /** @description The caller pinned this report on the home dashboard. */
+            favourite: boolean;
+            /** Format: date-time */
+            updated_at: string;
+        };
+        ReportLibrary: {
+            folders: components["schemas"]["ReportFolder"][];
+            tags: components["schemas"]["ReportTag"][];
+            reports: components["schemas"]["ReportLibraryItem"][];
+        };
+        ReportTemplate: {
+            /** Format: uuid */
+            id: string;
+            name: string;
+            /** @enum {string} */
+            scope_type: "organisation" | "team" | "project";
+            scope_key: string;
+            /** @enum {string} */
+            status: "draft" | "published" | "archived";
+            version: number;
+            /** Format: uuid */
+            owner_id: string | null;
+            is_default?: boolean;
+            row_version: number;
+            definition: components["schemas"]["ReportTemplateDefinition"];
+        };
+        ReportTemplateDefinition: {
+            /** @description register-<key>. */
+            screen_key: string;
+            filters?: Record<string, never>;
+            columns?: Record<string, never>;
+            sort?: Record<string, never>[];
+            layout?: Record<string, never>;
+            /** @enum {string} */
+            default_format?: "xlsx" | "pdf";
+            schedule?: {
+                /** @enum {string} */
+                cadence?: "daily" | "weekly" | "monthly";
+                weekday?: number;
+                day_of_month?: number;
+                mail?: boolean;
+            };
+            default_recipients?: string[];
+        };
+        ReportTemplateInput: {
+            /**
+             * Format: uuid
+             * @description Null or absent creates a template.
+             */
+            id?: string;
+            name: string;
+            /** @enum {string} */
+            scope_type: "organisation" | "team" | "project";
+            scope_key: string;
+            definition: components["schemas"]["ReportTemplateDefinition"];
+            /** @description If-Match on row_version for an existing template. */
+            version?: number;
+            reason: string;
+        };
+        ReportTemplateVersion: {
+            version: number;
+            definition: components["schemas"]["ReportTemplateDefinition"];
+            /** Format: uuid */
+            changed_by: string | null;
+            /** Format: date-time */
+            changed_at: string;
+            reason: string | null;
+        };
+        ReportTemplateUse: {
+            /** Format: uuid */
+            report_id: string;
+            report_name: string;
+            template_version: number;
+            /** Format: uuid */
+            used_by: string | null;
+            /** Format: date-time */
+            used_at: string;
+        };
+        ReportTemplateDefaultInput: {
+            /** @enum {string} */
+            scope_type: "team" | "project";
+            scope_key: string;
+            /**
+             * Format: uuid
+             * @description Null clears the default.
+             */
+            template_id: string | null;
+            reason: string;
+        };
+        ReportTemplateInstantiateInput: {
+            /** @description Null keeps the template name. */
+            name?: string;
+            reason: string;
+        };
+        ReportTemplateReapplyInput: {
+            version: number;
+            /** Format: uuid */
+            report_id: string;
+            reason: string;
+        };
+        ReportTemplateInstantiateResult: {
+            report: components["schemas"]["SavedView"];
+            /** Format: uuid */
+            template_id: string;
+            template_version: number;
+            schedule: Record<string, never> | null;
+            default_recipients: string[] | null;
+            /** @enum {string|null} */
+            default_format: "xlsx" | "pdf" | null;
+        };
         SavedView: {
             /** Format: uuid */
             id: string;
@@ -37556,7 +38112,7 @@ export interface components {
             avg_working_days?: number | null;
             /** @description ENG-19 (0.15.4918): the mean calendar days the open sites of the milestone run past their planned date (null when none does). */
             avg_overdue_days_open?: number | null;
-            /** @description ENG-19 (0.15.4918): the value the milestone_late_days context colours with — the worse of avg_overdue_days_open and the mean working-days delay of the sites done late, one decimal. */
+            /** @description ENG-19 (0.15.4918): the value the milestone_late_days context colours with — the worse of avg_overdue_days_open and the mean working-days delay of the sites done late, one decimal; null when neither figure exists. */
             late_days?: number | null;
             /**
              * @description ENG-19 (0.15.4918): the colour of late_days under the milestone_late_days context of Settings > RAG thresholds; null while the context is off, so nothing changes on deploy.
@@ -48670,77 +49226,6 @@ export interface operations {
             422: components["responses"]["Unprocessable"];
         };
     };
-    exportAuditLog: {
-        parameters: {
-            query?: never;
-            header?: {
-                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
-            };
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": {
-                    /** Format: date-time */
-                    from?: string;
-                    /** Format: date-time */
-                    to?: string;
-                    /** Format: uuid */
-                    actor_id?: string;
-                    /** Format: uuid */
-                    site_id?: string;
-                    region_id?: components["schemas"]["RegionId"];
-                    entity_type?: string;
-                    entity_id?: string;
-                    action?: string;
-                    via?: components["schemas"]["Via"];
-                    ip?: string;
-                    q?: string;
-                };
-            };
-        };
-        responses: {
-            /** @description Job started. */
-            202: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["Job"];
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            403: components["responses"]["Forbidden"];
-            422: components["responses"]["Unprocessable"];
-        };
-    };
-    downloadAuditLogExport: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path: {
-                export_id: string;
-            };
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description The CSV file. */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "text/csv": string;
-                };
-            };
-            401: components["responses"]["Unauthorized"];
-            404: components["responses"]["NotFound"];
-            409: components["responses"]["Conflict"];
-            410: components["responses"]["Gone"];
-        };
-    };
     listAuditArchive: {
         parameters: {
             query?: {
@@ -48832,6 +49317,77 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            409: components["responses"]["Conflict"];
+            410: components["responses"]["Gone"];
+        };
+    };
+    exportAuditLog: {
+        parameters: {
+            query?: never;
+            header?: {
+                "Idempotency-Key"?: components["parameters"]["IdempotencyKey"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: date-time */
+                    from?: string;
+                    /** Format: date-time */
+                    to?: string;
+                    /** Format: uuid */
+                    actor_id?: string;
+                    /** Format: uuid */
+                    site_id?: string;
+                    region_id?: components["schemas"]["RegionId"];
+                    entity_type?: string;
+                    entity_id?: string;
+                    action?: string;
+                    via?: components["schemas"]["Via"];
+                    ip?: string;
+                    q?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Job started. */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Job"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    downloadAuditLogExport: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                export_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The CSV file. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "text/csv": string;
+                };
+            };
+            401: components["responses"]["Unauthorized"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
             410: components["responses"]["Gone"];
@@ -53221,7 +53777,7 @@ export interface operations {
                 region_id?: number;
                 from?: string;
                 to?: string;
-                /** @description 0.15.1704. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md */
+                /** @description 0.15.5069. Incremental watermark: an ISO 8601 datetime with a zone (e.g. 2026-01-31T00:00:00Z); the read returns rows changed since it. Pass back the watermark of the previous read. Docs: docs/spec/bi-feed-sync.md */
                 since?: string;
             };
             header?: never;
@@ -54848,7 +55404,7 @@ export interface operations {
             403: components["responses"]["Forbidden"];
         };
     };
-    getLogLegalHold: {
+    getMaskedFields: {
         parameters: {
             query?: never;
             header?: never;
@@ -54857,21 +55413,20 @@ export interface operations {
         };
         requestBody?: never;
         responses: {
-            /** @description The legal hold settings. */
+            /** @description The masking list. */
             200: {
                 headers: {
-                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LogLegalHold"];
+                    "application/json": components["schemas"]["MaskedFieldsSetting"];
                 };
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
         };
     };
-    setLogLegalHold: {
+    putMaskedFields: {
         parameters: {
             query?: never;
             header: {
@@ -54883,24 +55438,34 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["LogLegalHoldInput"];
+                "application/json": {
+                    reason: components["schemas"]["Reason"];
+                } & {
+                    fields: {
+                        field: components["schemas"]["MaskedFieldCode"];
+                        scope: components["schemas"]["MaskedFieldScope"];
+                        note_en?: string;
+                        note_ar?: string;
+                    }[];
+                };
             };
         };
         responses: {
-            /** @description Saved. */
+            /** @description The masking list as saved. */
             200: {
                 headers: {
                     ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["LogLegalHold"];
+                    "application/json": components["schemas"]["MaskedFieldsSetting"];
                 };
             };
+            400: components["responses"]["BadRequest"];
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
             412: components["responses"]["PreconditionFailed"];
-            422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
         };
     };
@@ -54957,6 +55522,62 @@ export interface operations {
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
             409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getLogLegalHold: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The legal hold settings. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogLegalHold"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setLogLegalHold: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LogLegalHoldInput"];
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag: components["headers"]["ETag"];
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["LogLegalHold"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
@@ -56581,6 +57202,291 @@ export interface operations {
             412: components["responses"]["PreconditionFailed"];
             422: components["responses"]["Unprocessable"];
             428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    getAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The state. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    putAiSettings: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AiConfig"] & {
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    ETag?: string;
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
+    putAiProviderKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    provider: "local" | "external";
+                    key: string;
+                    reason: string;
+                };
+            };
+        };
+        responses: {
+            /** @description Saved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiState"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getAiCalls: {
+        parameters: {
+            query?: {
+                /** @description The day (default today). */
+                day?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The calls. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items?: components["schemas"]["AiCallRow"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    postAiDraftText: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    site_id: string;
+                    instruction?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The draft and its sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiSummarize: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** Format: uuid */
+                    site_id: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The summary and its sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiSearch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    question: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The answer with the filter, the total and the sources. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"] & {
+                        filter: {
+                            /** @enum {string|null} */
+                            overall_status?: "not_started" | "in_progress" | "on_hold" | "completed" | "cancelled" | null;
+                            region_id?: number | null;
+                            overdue?: boolean | null;
+                            q?: string | null;
+                        };
+                        total: number;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiDataQuality: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    /** @enum {string} */
+                    scope: "sites";
+                };
+            };
+        };
+        responses: {
+            /** @description The suggestions and the flagged sites. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    postAiDocReading: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": {
+                    filename: string;
+                    /** @enum {string} */
+                    mime: "image/jpeg" | "image/png" | "image/webp";
+                    content_base64: string;
+                    instruction?: string;
+                };
+            };
+        };
+        responses: {
+            /** @description The extracted fields; the upload is the source. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AiAnswer"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            /** @description The file is over 10 MB. */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            422: components["responses"]["Unprocessable"];
         };
     };
     getUiIdentity: {
@@ -63211,7 +64117,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description OK. The overview shows pull_url */
+            /** @description OK. The overview shows pull_url, pull_interval_min, pull_last_at and pull_token (never the token itself). */
             200: {
                 headers: {
                     [name: string]: unknown;
@@ -64985,6 +65891,222 @@ export interface operations {
             428: components["responses"]["PreconditionRequired"];
         };
     };
+    getMainConstants: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsEngineDefaults: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The generated defaults rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    searchSettingsRegistry: {
+        parameters: {
+            query?: {
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The matching registry rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveSettingValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingSaveInput"];
+            };
+        };
+        responses: {
+            /** @description The saved value. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteSettingValue: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ScopedSettingDeleteInput"];
+            };
+        };
+        responses: {
+            /** @description The result. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getSettingsWhereUsed: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The generated where-used rows. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    getSettingsRegistryCompleteness: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The completeness check. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsRegistryCompleteness"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+        };
+    };
+    setSettingsRegistryEntry: {
+        parameters: {
+            query?: never;
+            header: {
+                /** @description The ETag last read. */
+                "If-Match": components["parameters"]["IfMatch"];
+            };
+            path: {
+                key: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsRegistryEntryInput"];
+            };
+        };
+        responses: {
+            /** @description The catalogue with the updated entry. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            412: components["responses"]["PreconditionFailed"];
+            422: components["responses"]["Unprocessable"];
+            428: components["responses"]["PreconditionRequired"];
+        };
+    };
     getSettingsRegistry: {
         parameters: {
             query?: never;
@@ -64997,6 +66119,7 @@ export interface operations {
             /** @description The catalogue. */
             200: {
                 headers: {
+                    ETag: components["headers"]["ETag"];
                     [name: string]: unknown;
                 };
                 content: {
@@ -65005,6 +66128,33 @@ export interface operations {
             };
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
+        };
+    };
+    registerSettingsKey: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SettingsRegistryRegisterInput"];
+            };
+        };
+        responses: {
+            /** @description The catalogue with the registered key. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SettingsRegistry"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getStructurePolicy: {
@@ -71659,6 +72809,589 @@ export interface operations {
             401: components["responses"]["Unauthorized"];
             403: components["responses"]["Forbidden"];
             404: components["responses"]["NotFound"];
+        };
+    };
+    listReportLibrary: {
+        parameters: {
+            query?: {
+                folder_id?: string;
+                tag_id?: string;
+                q?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Folders, tags and reports. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportLibrary"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    suggestReportTags: {
+        parameters: {
+            query: {
+                report_id: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Suggested tags. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        tags: components["schemas"]["ReportTagSuggestion"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReportFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportFolderInput"];
+            };
+        };
+        responses: {
+            /** @description The folder. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportFolder"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteReportFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    saveReportTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTagInput"];
+            };
+        };
+        responses: {
+            /** @description The tag. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTag"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    mergeReportTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTagMergeInput"];
+            };
+        };
+        responses: {
+            /** @description The kept tag and how many links moved. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        merged_links: number;
+                        /** Format: uuid */
+                        dropped_tag_id: string;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    deleteReportTag: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReasonInput"];
+            };
+        };
+        responses: {
+            /** @description Deleted. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        id: string;
+                        /** @enum {boolean} */
+                        deleted: true;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assignReportFolder: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportAssignFolderInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        report_id: string;
+                        /** Format: uuid */
+                        folder_id: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    assignReportTags: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportAssignTagsInput"];
+            };
+        };
+        responses: {
+            /** @description The assignment. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** Format: uuid */
+                        report_id: string;
+                        tag_ids: string[];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listReportTemplates: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Templates. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ReportTemplate"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+        };
+    };
+    saveReportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTemplateInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            409: components["responses"]["Conflict"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportTemplateDefault: {
+        parameters: {
+            query: {
+                scope_type: "team" | "project";
+                scope_key: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The default template, or null when the scope has none. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["ReportTemplate"] | null) & components["schemas"]["ReportTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    setReportTemplateDefault: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTemplateDefaultInput"];
+            };
+        };
+        responses: {
+            /** @description The default. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        /** @enum {string} */
+                        scope_type: "team" | "project";
+                        scope_key: string;
+                        /** Format: uuid */
+                        template_id: string | null;
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    getReportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description The template, or null when it does not exist. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": (components["schemas"]["ReportTemplate"] | null) & components["schemas"]["ReportTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listReportTemplateVersions: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Versions, newest first. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ReportTemplateVersion"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    listReportTemplateUses: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Uses. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        items: components["schemas"]["ReportTemplateUse"][];
+                    };
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    publishReportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    archiveReportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportReasonInput"];
+            };
+        };
+        responses: {
+            /** @description The template. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplate"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    instantiateReportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTemplateInstantiateInput"];
+            };
+        };
+        responses: {
+            /** @description The created report. */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplateInstantiateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
+        };
+    };
+    reapplyReportTemplate: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ReportTemplateReapplyInput"];
+            };
+        };
+        responses: {
+            /** @description The report. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ReportTemplateInstantiateResult"];
+                };
+            };
+            401: components["responses"]["Unauthorized"];
+            403: components["responses"]["Forbidden"];
+            404: components["responses"]["NotFound"];
+            422: components["responses"]["Unprocessable"];
         };
     };
     getStateDurationsReport: {
