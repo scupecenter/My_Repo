@@ -21,7 +21,7 @@ export function ConfirmationsCard() {
   if (!q.data) return <QueryFallback queries={[q]} />;
   const appearance = (q.data.appearance ?? {}) as { show_confirmations?: 'on' | 'off'; confirm_countdown?: (typeof COUNTDOWNS)[number] };
   const show = appearance.show_confirmations ?? 'on';
-  const countdown = appearance.confirm_countdown ?? '5';
+  const countdown = appearance.confirm_countdown ?? '0';
   const set = (patch: { show_confirmations?: 'on' | 'off'; confirm_countdown?: (typeof COUNTDOWNS)[number] }) => {
     save.mutate({ version: q.data.version, patch: { ui_prefs: patch } }, { onError: () => toast(t('settings.mode_locked')) });
   };

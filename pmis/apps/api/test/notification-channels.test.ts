@@ -65,6 +65,18 @@ async function notify(userId: string, title: string, kind = "task_assigned"): Pr
 const delivery = async (dest: string, nid?: string) =>
   (await db.query(`SELECT * FROM outbound_deliveries WHERE destination_id = $1 ${nid ? "AND notification_id = $2" : ""} ORDER BY created_at DESC LIMIT 1`, nid ? [dest, nid] : [dest])).rows[0] as Record<string, any> | undefined;
 const archive = (id: string) => admin.call("post", `${B}/destinations/${id}/archive`, { reason: "test cleanup", archived: true });
+/**
+ * The suites run in parallel on one database and the queue is global: while this file has the master
+ * switch and a channel on, a notice another suite raises is queued to this file's destination too, and
+ * one processQueue() claims up to 10 due deliveries of every suite. So a test here counts only its own
+ * message (its recipient and text) and drains until its own delivery lands, never the whole queue.
+ */
+async function drainUntil(done: () => Promise<boolean>): Promise<void> {
+  for (let i = 0; i < 20; i++) {
+    await app.get(OutboundService).processQueue();
+    if (await done()) return;
+  }
+}
 
 describe("defaults and validation", () => {
   it("every channel is off with no key, the master switch is off, and only an admin may read it", async () => {
@@ -137,12 +149,13 @@ describe("the queue", () => {
       const q = await delivery(dest, n);
       expect(q).toMatchObject({ status: "queued", channel: "mock", recipient_id: u.id });
       expect(JSON.stringify(q!.payload)).not.toContain(u.id);
-      const before = mock.sent.length;
-      await app.get(OutboundService).processQueue();
+      const mine = () => mock.sent.filter((s) => s.to === "mock-recipient-2" && s.text === `New task: Hello ${seq} /tasks/1`);
+      const before = mine().length;
+      await drainUntil(async () => (await delivery(dest, n))?.status === "sent");
       const done = await delivery(dest, n);
       expect(done).toMatchObject({ status: "sent", provider_message_id: expect.stringMatching(/^mock-/) });
-      expect(mock.sent.length).toBe(before + 1);
-      expect(mock.sent.at(-1)).toMatchObject({ to: "mock-recipient-2", text: `New task: Hello ${seq} /tasks/1` });
+      expect(mine()).toHaveLength(before + 1);
+      expect(mine().at(-1)).toMatchObject({ to: "mock-recipient-2", text: `New task: Hello ${seq} /tasks/1` });
       const st = await channel("mock");
       expect(st.sent_24h).toBeGreaterThan(0);
     } finally {
@@ -165,7 +178,7 @@ describe("the queue", () => {
       expect((await delivery(dest, n))!.held_since).not.toBeNull();
       expect((await channel("mock")).held).toBeGreaterThan(0);
       await db.query(`UPDATE notification_user_prefs SET snooze_until = NULL WHERE user_id = $1`, [u.id]);
-      await app.get(OutboundService).processQueue();
+      await drainUntil(async () => (await delivery(dest, n))?.status === "sent");
       expect(await delivery(dest, n)).toMatchObject({ status: "sent" });
     } finally {
       await archive(dest);
@@ -182,9 +195,8 @@ describe("the queue", () => {
       await putChannel("mock", { enabled: true, max_attempts: 3, backoff_minutes: [1, 5, 30] });
       await setMaster(true);
       const n = await notify(u.id, `Failing ${seq}`);
-      const svc = app.get(OutboundService);
       for (let i = 1; i <= 3; i++) {
-        await svc.processQueue();
+        await drainUntil(async () => ((await delivery(retry, n))?.attempts ?? 0) >= i);
         const r = (await delivery(retry, n))!;
         expect(r.attempts).toBe(i);
         if (i < 3) {
@@ -219,9 +231,10 @@ describe("the queue", () => {
       await setMaster(true);
       const r = await admin.call("post", `${B}/destinations/${dest}/test`, { reason: "test message" });
       expect(r.status).toBe(200);
-      await app.get(OutboundService).processQueue();
-      expect(await delivery(dest)).toMatchObject({ event: "test", status: "sent" });
-      expect(mock.sent.at(-1)).toMatchObject({ to: "mock-recipient-4", text: "Test message" });
+      const testRow = async () => (await db.query(`SELECT * FROM outbound_deliveries WHERE destination_id = $1 AND event = 'test' ORDER BY created_at DESC LIMIT 1`, [dest])).rows[0] as Record<string, any> | undefined;
+      await drainUntil(async () => (await testRow())?.status === "sent");
+      expect(await testRow()).toMatchObject({ event: "test", status: "sent" });
+      expect(mock.sent.filter((s) => s.to === "mock-recipient-4" && s.text === "Test message").at(-1)).toMatchObject({ to: "mock-recipient-4", text: "Test message" });
     } finally {
       await archive(dest);
       await putChannel("mock", { enabled: false });
@@ -276,7 +289,7 @@ describe("send to the recipient (contract 0.15.4039)", () => {
       expect(r[0]).toMatchObject({ channel: "whatsapp", recipient_id: u.id, status: "queued" });
       expect(JSON.stringify(r[0]!.payload)).not.toContain(phone);
       wire.length = 0;
-      await app.get(OutboundService).processQueue();
+      await drainUntil(async () => (await rows(n))[0]?.status === "sent");
       expect((await rows(n))[0]).toMatchObject({ status: "sent", provider_message_id: "wamid.test" });
       const sent = wire.find((w) => w.body.includes("Recipient on"));
       expect(JSON.parse(sent!.body).to).toBe(phone.replace(/^\+/, ""));
