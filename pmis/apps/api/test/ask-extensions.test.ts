@@ -54,8 +54,8 @@ describe('Ask additions depth (11986)', () => {
   it('multi-step plan classifies write steps as confirmation-required', () => {
     const plan = multiStepPlanDetailed('count sites then approve the plan ثم احذف السجل', 5);
     expect(plan.map((p) => p.kind)).toEqual(['read', 'write', 'write']);
-    expect(plan[1].requires_confirmation).toBe(true);
-    expect(multiStepPlanDetailed('approve x', 5, false)[0].requires_confirmation).toBe(false);
+    expect(plan[1]?.requires_confirmation).toBe(true);
+    expect(multiStepPlanDetailed('approve x', 5, false)[0]?.requires_confirmation).toBe(false);
   });
   it('compare gives cited deltas, reasons and markdown export', () => {
     const items = [
@@ -67,7 +67,7 @@ describe('Ask additions depth (11986)', () => {
     expect(row.delta).toEqual([0, 5]);
     expect(row.delta_pct).toEqual([0, 50]);
     expect(row.reason).toContain('delta');
-    expect(c.citations[0][0]).toMatchObject({ entity: 'project', id: '1' });
+    expect(c.citations[0]?.[0]).toMatchObject({ entity: 'project', id: '1' });
     expect(compareExport(items)).toContain('| on_air | 10 | 15 |');
   });
   it('convert carries owner, due date, linked record and duplicate flag', () => {

@@ -53,7 +53,7 @@ export function AskSettings() {
     tier: cur.tier,
     audit_all: cur.audit_all,
     confirm_query: cur.confirm_query,
-    extensions: cur.extensions,
+    extensions: cur.extensions as unknown as Record<string, unknown>,
     experience: cur.experience,
     max_question_chars: cur.max_question_chars,
     daily_questions_per_user: cur.daily_questions_per_user,

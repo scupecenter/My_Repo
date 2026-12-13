@@ -549,7 +549,7 @@ function AnswerBundle({
                 {i18n.language === 'ar' ? act.label_ar : act.label_en}
               </Link>
             ) : (
-              <button key={act.key} type="button" className="btn btn-sm" data-testid={`ask-quick-${act.key}`} onClick={() => onQuick(act)}>
+              <button key={act.key} type="button" className="btn btn-sm" data-testid={`ask-quick-${act.key}`} onClick={() => onQuick(act as AskQuickAction)}>
                 {i18n.language === 'ar' ? act.label_ar : act.label_en}
               </button>
             ),

@@ -199,13 +199,13 @@ export function compareItems(items: CompareItem[], deltaThresholdPct = 0): {
       const raw = items.map((i) => i.fields[field] ?? null);
       const values = raw.map((v) => (v === null ? null : String(v)));
       const nums = raw.map((v) => (typeof v === "number" ? v : v !== null && v !== "" && !Number.isNaN(Number(v)) ? Number(v) : null));
-      const base = nums[0];
+      const base = nums[0] ?? null;
       const delta = nums.map((n) => (n === null || base === null ? null : Math.round((n - base) * 1000) / 1000));
       const delta_pct = nums.map((n) => (n === null || base === null || base === 0 ? null : Math.round(((n - base) / Math.abs(base)) * 10000) / 100));
       const differs = new Set(values.map((v) => v ?? "")).size > 1;
       const significant = differs && (deltaThresholdPct <= 0 || delta_pct.some((d) => d !== null && Math.abs(d) >= deltaThresholdPct) || delta_pct.every((d) => d === null));
       const reason = !differs ? "same across items"
-        : delta.some((d) => d !== null && d !== 0) ? `numeric delta vs ${items[0].label}`
+        : delta.some((d) => d !== null && d !== 0) ? `numeric delta vs ${items[0]?.label ?? 'first item'}`
         : "values differ (non-numeric or missing)";
       return { field, values, differs, delta, delta_pct, significant, reason };
     }),
@@ -294,8 +294,9 @@ export function researchDossier(input: {
   const numbers = new Map<string, Set<string>>();
   for (const r of input.results) {
     for (const m of (r.text ?? "").matchAll(/([A-Za-z\u0600-\u06FF_]{3,})[^0-9]{0,12}(\d+(?:\.\d+)?)/g)) {
-      const set = numbers.get(m[1].toLowerCase()) ?? new Set<string>();
-      set.add(m[2]); numbers.set(m[1].toLowerCase(), set);
+      const key = (m[1] ?? '').toLowerCase();
+      const set = numbers.get(key) ?? new Set<string>();
+      set.add(m[2] ?? ''); numbers.set(key, set);
     }
   }
   const contradictions = [...numbers.entries()].filter(([, v]) => v.size > 1).map(([k, v]) => `${k}: ${[...v].join(" vs ")}`);

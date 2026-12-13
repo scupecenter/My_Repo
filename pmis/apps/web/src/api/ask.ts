@@ -88,7 +88,7 @@ export interface AskExperience {
   reports: boolean; records: boolean; tables: boolean; centres: boolean;
   mobile_entry: boolean; quick_actions: boolean; feedback: boolean;
 }
-export const ASK_EXPERIENCE_DEFAULTS: AskExperience = {
+const ASK_EXPERIENCE_DEFAULTS: AskExperience = {
   header: true, command_palette: true, contextual: true, connect: true,
   reports: true, records: true, tables: true, centres: true,
   mobile_entry: true, quick_actions: true, feedback: true,
@@ -108,7 +108,7 @@ export interface AskContext {
   locale?: string;
 }
 export interface AskTurn { role: 'question' | 'answer'; text: string }
-export interface AskState {
+interface AskState {
   engine: string; term?: string | null; screen?: string; period?: string | null;
   filters?: Record<string, string | number | boolean | null>;
   selection_count: number; surface?: string | null;
@@ -119,7 +119,7 @@ export interface AskQuickAction {
   question?: string; action?: string; href?: string;
 }
 /** The one result bundle (9939) every surface renders. */
-export interface AskBundle {
+interface AskBundle {
   narrative?: string | null;
   table?: { columns: string[]; rows: (string | number | null)[][] } | null;
   chart?: { kind: 'bar'; series: { label: string; value: number }[] } | null;
