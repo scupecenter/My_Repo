@@ -12,6 +12,10 @@ import { applyContext, jobContext } from '../logs/context';
 import { MasterExportService } from './master-export.service';
 import { JobRunsService } from '../logs/job-runs.service';
 import { gated } from '../jobs/job-gate';
+import {
+  CALENDAR_DEFAULTS, buildCalendar, calendarSettingsSchema, nextDue, subscriptionSchema,
+  type CalendarItem, type CalendarSettings,
+} from './report-calendar.rules';
 
 const itemSchema = z.object({
   id: z.string().uuid().optional(),
@@ -294,5 +298,100 @@ export class ExportSchedulesService implements OnApplicationBootstrap, OnModuleD
       await this.db.tx.$executeRaw`ROLLBACK TO SAVEPOINT export_sched_call`;
       throw p;
     }
+  }
+
+  /** Calendar settings (11712); defaults stand until the migration has landed. */
+  async calendarSettings(): Promise<CalendarSettings & { version: number; can_edit: boolean }> {
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: CalendarSettings & { version: number; can_edit: boolean } }[]>(
+        Prisma.sql`SELECT reports_calendar_state() AS r`);
+      return { ...CALENDAR_DEFAULTS, ...rows[0]!.r };
+    } catch { return { ...CALENDAR_DEFAULTS, version: 0, can_edit: false }; }
+  }
+
+  async saveCalendarSettings(ifMatch: string | undefined, raw: unknown) {
+    const { reason, ...cfg } = parse(calendarSettingsSchema.extend({ reason: z.string().trim().min(3).max(1000) }).strict(), raw);
+    const version = ifMatch === undefined ? null : parseIfMatch(ifMatch);
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+        Prisma.sql`SELECT admin_set_reports_calendar(${JSON.stringify(cfg)}::jsonb, ${reason}::text, ${version}::int) AS r`);
+      return rows[0]!.r;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  /** Delivery subscriptions of the caller (11712), each with its next due day. */
+  async listSubscriptions() {
+    const rows = await this.db.tx.$queryRaw<{ r: { items: Record<string, unknown>[] } }[]>(
+      Prisma.sql`SELECT report_subscription_list() AS r`);
+    return {
+      items: rows[0]!.r.items.map((i) => ({
+        ...i,
+        next_due: i.paused ? null : nextDue({
+          cadence: i.cadence as CalendarItem['cadence'],
+          weekday: (i.weekday as number | null) ?? undefined,
+          day_of_month: (i.day_of_month as number | null) ?? undefined,
+        }),
+      })),
+    };
+  }
+
+  async saveSubscription(raw: unknown) {
+    const b = parse(subscriptionSchema, raw);
+    if (b.cadence === 'weekly' && b.weekday === undefined) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/weekday', code: 'invalid', message: 'A weekly subscription needs a weekday.' }] });
+    }
+    if (b.cadence === 'monthly' && b.day_of_month === undefined) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/day_of_month', code: 'invalid', message: 'A monthly subscription needs a day of month.' }] });
+    }
+    try {
+      const rows = await this.db.tx.$queryRaw<{ r: unknown }[]>(
+        Prisma.sql`SELECT report_subscription_save(${JSON.stringify(b)}::jsonb) AS r`);
+      return rows[0]!.r;
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  async removeSubscription(id: string): Promise<void> {
+    const u = parse(z.string().uuid(), id);
+    try {
+      await this.db.tx.$executeRaw(Prisma.sql`SELECT report_subscription_remove(${u}::uuid)`);
+    } catch (e) { throw mapDbError(e) ?? e; }
+  }
+
+  /**
+   * The scheduling calendar (11712): the caller's schedules and subscriptions
+   * expanded over a window (at most 62 days), grouped by day with load,
+   * weekend flags and same-hour conflicts.
+   */
+  async calendar(fromRaw?: string, toRaw?: string) {
+    const cfg = await this.calendarSettings();
+    if (!cfg.calendar_enabled) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/calendar_enabled', code: 'disabled', message: 'The scheduling calendar is off in Settings.' }] });
+    }
+    const today = new Date().toISOString().slice(0, 10);
+    const from = fromRaw ?? today;
+    const to = toRaw ?? new Date(Date.parse(today) + 29 * 86400000).toISOString().slice(0, 10);
+    const span = (Date.parse(to) - Date.parse(from)) / 86400000;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(from) || !/^\d{4}-\d{2}-\d{2}$/.test(to) || Number.isNaN(span) || span < 0 || span > 61) {
+      throw new ProblemException(422, 'validation_failed', { errors: [{ path: '/to', code: 'invalid', message: 'The calendar window is 1 to 62 days.' }] });
+    }
+    const schedules = ((await this.list()).items as Record<string, unknown>[]).map((i): CalendarItem => ({
+      id: String(i.id), name: String(i.name), kind: String(i.kind ?? 'report'),
+      cadence: i.cadence as CalendarItem['cadence'],
+      weekday: (i.weekday as number | undefined), day_of_month: (i.day_of_month as number | undefined),
+      send_time: (i.send_time as number | undefined) ?? cfg.default_send_time,
+      enabled: i.enabled !== false, deleted: i.deleted === true,
+    }));
+    let subs: CalendarItem[] = [];
+    try {
+      subs = (await this.listSubscriptions()).items.map((i): CalendarItem => ({
+        id: String(i.id), name: String(i.name), kind: `subscription:${String(i.target_kind)}`,
+        cadence: i.cadence as CalendarItem['cadence'],
+        weekday: (i.weekday as number | null) ?? undefined,
+        day_of_month: (i.day_of_month as number | null) ?? undefined,
+        send_time: (i.send_time as number | undefined) ?? cfg.default_send_time,
+        paused: i.paused === true,
+      }));
+    } catch { subs = []; }
+    return { settings: cfg, ...buildCalendar([...schedules, ...subs], from, to, cfg) };
   }
 }

@@ -5,6 +5,7 @@ import { useDeleteExportSchedule, useExportSchedules, useExportUnattended, useSa
 import { errText } from '@/components/FormDialog';
 import { QueryError, QueryFallback } from '@/components/States';
 import { useToast } from '@/components/Toast';
+import { ReportCalendarPanel } from './ReportCalendarPanel';
 
 const EMPTY: ExportScheduleInput = { name: '', cadence: 'weekly', weekday: 1, day_of_month: 1, spec: {}, enabled: true, mail: false, unattended: false, send_time: 8, kind: 'report', recipients: [], deleted: false };
 
@@ -123,6 +124,7 @@ export function ExportSchedulesScreen() {
         </table>
       )}
       {!f && <button type="button" className="btn" onClick={() => openForm(null)} data-testid="es-new">{t('exportSchedules.add')}</button>}
+      <ReportCalendarPanel />
       {f && (
         <div className="space-y-2 rounded border border-line p-3 text-sm" data-testid="es-form">
           <label className="flex items-center gap-2">{t('exportSchedules.name')}<input className="input" maxLength={80} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="es-name" /></label>

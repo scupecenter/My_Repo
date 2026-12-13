@@ -41,3 +41,60 @@ export const useSetExportUnattended = () => {
     mutationFn: ({ version, ...body }) => api.put('/exports/unattended', { version, body }), onSettled: () => void qc.invalidateQueries({ queryKey: ['exportUnattended'] }),
   });
 };
+
+/** Calendar and delivery subscriptions (11712). */
+export interface CalendarSettings {
+  calendar_enabled: boolean; subscriptions_enabled: boolean; max_subscriptions_per_user: number;
+  conflict_threshold: number; weekend_days: number[]; digest_enabled: boolean; default_send_time: number;
+  allowed_formats: string[]; allowed_channels: string[]; version: number; can_edit: boolean;
+}
+export interface CalendarOccurrence { item_id: string; name: string; kind: string; date: string; send_time: number; weekend: boolean; conflict: boolean }
+export interface ScheduleCalendar {
+  from: string; to: string; total: number;
+  days: { date: string; weekend: boolean; load: number; occurrences: CalendarOccurrence[] }[];
+  conflicts: { date: string; send_time: number; count: number; names: string[] }[];
+}
+export const useScheduleCalendar = () => useQuery({
+  queryKey: ['scheduleCalendar'], retry: false,
+  queryFn: () => api.get<ScheduleCalendar>('/exports/schedules/calendar'),
+});
+export const useCalendarSettings = () => useQuery({
+  queryKey: ['calendarSettings'], retry: false,
+  queryFn: () => api.get<CalendarSettings>('/exports/calendar/settings'),
+});
+export const useSaveCalendarSettings = () => {
+  const qc = useQueryClient();
+  return useMutation<CalendarSettings, ApiError, { version: number; reason: string; settings: Omit<CalendarSettings, 'version' | 'can_edit'> }>({
+    mutationFn: ({ version, reason, settings }) => api.put('/exports/calendar/settings', { version, body: { ...settings, reason } }),
+    onSettled: () => void qc.invalidateQueries({ queryKey: ['calendarSettings'] }),
+  });
+};
+export interface DeliverySubscription {
+  id: string; target_kind: 'report' | 'design' | 'pack'; target_key: string; name: string;
+  cadence: 'daily' | 'weekly' | 'monthly'; weekday: number | null; day_of_month: number | null;
+  send_time: number; format: 'csv' | 'pdf' | 'xlsx'; channel: 'in_app' | 'mail' | 'both';
+  digest: boolean; layout_hash: string | null; paused: boolean; next_due: string | null;
+}
+export interface DeliverySubscriptionInput {
+  id?: string; target_kind: 'report' | 'design' | 'pack'; target_key: string; name: string;
+  cadence: 'daily' | 'weekly' | 'monthly'; weekday?: number; day_of_month?: number; send_time?: number;
+  format?: 'csv' | 'pdf' | 'xlsx'; channel?: 'in_app' | 'mail' | 'both'; digest?: boolean; paused?: boolean;
+}
+export const useDeliverySubscriptions = () => useQuery({
+  queryKey: ['deliverySubscriptions'], retry: false,
+  queryFn: () => api.get<{ items: DeliverySubscription[] }>('/exports/subscriptions').then((r) => r.items),
+});
+export const useSaveDeliverySubscription = () => {
+  const qc = useQueryClient();
+  return useMutation<DeliverySubscription, ApiError, DeliverySubscriptionInput>({
+    mutationFn: (body) => api.put('/exports/subscriptions', { body }),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['deliverySubscriptions'] }); void qc.invalidateQueries({ queryKey: ['scheduleCalendar'] }); },
+  });
+};
+export const useDeleteDeliverySubscription = () => {
+  const qc = useQueryClient();
+  return useMutation<void, ApiError, string>({
+    mutationFn: (id) => api.del(`/exports/subscriptions/${id}`),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: ['deliverySubscriptions'] }); void qc.invalidateQueries({ queryKey: ['scheduleCalendar'] }); },
+  });
+};

@@ -79,6 +79,34 @@ export class ExportsController {
     return this.schedules.remove(id);
   }
 
+  /** Scheduling calendar (11712): occurrences, load, weekend flags and conflicts over a window. */
+  @Get('schedules/calendar')
+  calendar(@Query('from') from?: string, @Query('to') to?: string) {
+    return this.schedules.calendar(from, to);
+  }
+
+  /** Calendar and subscription settings (11712). */
+  @Get('calendar/settings')
+  calendarSettings() { return this.schedules.calendarSettings(); }
+
+  @Put('calendar/settings')
+  saveCalendarSettings(@Headers('if-match') ifMatch: string | undefined, @Body() body: unknown) {
+    return this.schedules.saveCalendarSettings(ifMatch, body);
+  }
+
+  /** Delivery subscriptions (11712): own cadence, format, channel, digest and saved layout. */
+  @Get('subscriptions')
+  listSubscriptions() { return this.schedules.listSubscriptions(); }
+
+  @Put('subscriptions')
+  saveSubscription(@Body() body: unknown) { return this.schedules.saveSubscription(body); }
+
+  @Delete('subscriptions/:id')
+  @HttpCode(204)
+  async removeSubscription(@Param('id') id: string): Promise<void> {
+    await this.schedules.removeSubscription(id);
+  }
+
   @ExportAction()
   @Get('master/:id/download')
   async download(@Auth() auth: AuthContext, @Param('id') id: string, @Res({ passthrough: true }) res: Response) {
