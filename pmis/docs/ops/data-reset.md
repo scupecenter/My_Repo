@@ -395,6 +395,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | job_registry | KEEP | The named ticks of the scheduler loop (1097): configuration, a tick is switched off and never deleted. |
 | link_triggers | KEEP | Cross-module link triggers (0629): configuration, one row per link field and rule. |
 | automation_flows | KEEP | Automation rules (configuration, 4297): one rule = trigger + conditions + actions, a Settings row a System Admin manages; rules start OFF. |
+| ai_provider | KEEP | AI foundation (1661): the encrypted provider keys, one row per provider (local, external). |
+| ai_calls | KEEP | AI foundation (1661): the per-use audit of AI calls (who, feature, provider and model actually used, byte counts, status; prompt text only while keep_text is on). Door table, written only by ai_call_begin()/ai_call_finish(); rows older than ai.config retention_days are deleted by the daily sweep ai_retention (1662). |
+| audit_log_archive | KEEP | Audit log retention (1844): the exported prefix of the audit log past its retention window (compliance archive); append-only, written only by log_purge_audit_log, read through audit_archive_read (System Admin, audited). |
 | register_links | KEEP | Declared links between registers (configuration, 0409): one row per link field. |
 | alert_rule_fires | LOG | Alert-rule firing journal: one row per rule, period and target (0342). |
 | sla_master_columns | KEEP | SLA to Master column map (reference). |
@@ -411,6 +414,11 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | weight_activities | KEEP | Weights per activity. |
 | weight_items | KEEP | Weights per item. |
 | list_catalogues | KEEP | Dropdown lists. |
+| bi_tombstones | KEEP | BI feed tombstones (1842): one row per deleted source row, so an incremental read can report deletions; written only by the bi_feed job. |
+| entity_kinds | KEEP | The entity kinds catalogue (Settings > Records). |
+| link_types | KEEP | The kinds of record link (Settings > Registers > Link types). |
+| record_links | KEEP | The derived mirror of record links; the trigger on a deleted record removes its links. |
+| file_sources | KEEP | The owner tables of stored files (Settings > Registers > File sources). |
 | list_values | KEEP | List values. |
 | field_definitions | KEEP | Custom field definitions. |
 | field_list_values | KEEP | Custom field list values. |
@@ -504,7 +512,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 
 | Table | Decision | Reason |
 |---|---|---|
-| audit_log | KEEP | Audit Log, 10 years, never deleted. Grows by the reset row only. |
+| audit_log | KEEP | Audit Log, kept `logs.retention.audit_log_days` (default and floor 365, migration 1844); the expired prefix is archived to `audit_log_archive` before the purge. A reset deletes nothing; grows by the reset row only. |
 | audit_log_chain | KEEP | Its hash chain. Grows by the reset row only. |
 | audit_field_changes | KEEP | Field-level rows of the Audit Log. |
 | security_log | KEEP | Sign-in and security log. Grows by one `session_ended` row per ended session. |
@@ -522,6 +530,9 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | data_reset_requests | KEEP | The requests of the Settings reset (migration 0146): who asked, who approved, who ran, the backup, the result. Evidence, never deleted. |
 | data_reset_request_files | KEEP | The files of each Settings reset and where they went (moved, missing, refused). Evidence, never deleted. |
 | inbound_requests | KEEP | Received inbound pushes and their retry state (append-only). |
+| legal_holds | KEEP | The legal holds of Documents (migration 1370): who placed and who released each hold, when and why. Evidence, never deleted by a reset. While any hold is active a real reset is refused (a dry run is not). Written only by the definer doors `legal_hold_place` and `legal_hold_release`. |
+| inbound_proposals | KEEP | Inbound intake proposals log (4085, append-only). |
+| inbound_files | KEEP | Held inbound files log (4086, append-only). |
 
 ### MIXED
 
@@ -560,6 +571,7 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | task_level_actors | Task level holders. |
 | task_level_voters | Task level votes. |
 | task_checklist_items | Checklist items of a task; they go with their task (0887). |
+| attendance_entries, attendance_adjustments | Clock-in and clock-out punches with GPS and their audited adjustments (M4, migration 9416); they go with their site. |
 | time_entries | Timesheet minutes per person, task and day (migration 1452); they go with their task. |
 | timesheet_weeks | Submitted timesheet weeks (migration 1452); deleted with the sites part. |
 | task_delay_periods | Delay periods (TRUNCATE, see Guards). |
@@ -609,6 +621,8 @@ KEEP in "everything" and in every scope without the part; with the part, the act
 | wiki_pages | Wiki pages of the Library (FT-08, migrations 4250/8066): project knowledge, hidden pages included; they go with the documents part. |
 | wiki_page_versions | The saved history of the wiki pages (8066); they follow their page. |
 | wiki_page_sites | The site links of the wiki pages (8066); they follow their page. |
+| media_annotations | Review pins on stored images and PDFs (FT-13, migration 4266); they go with the documents part. |
+| annotation_rounds | Approval rounds of a review pin (FT-13, migration 4266); they follow their pin. |
 | import_batch_jobs | Background runs of batches. |
 | import_uploads | Background uploads. |
 | master_reconciliation_runs | Legacy Master uploads (stored file quarantined). |

@@ -1,6 +1,6 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient, type QueryClient } from '@tanstack/react-query';
 import { api, ApiError, downloadFile, type RequestOptions } from './client';
-import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
+import type { NotificationsModule, LoginPageInput, CapacityPlan, CapacityPlanSettings, OpsLimits, TrainingMode, PasskeyItem, PasskeySetting, MyPasskeys, AlertRuleInput, AlertRuleSaved, AlertRulesResponse, AutomationFlowSaved, IssueStoppedRowList, IssueTaskMapItem, IssueTaskMapList, ActiveSession, ActOnBehalfRequest, DownloadLocks, UiAsset, UiPublicIdentity, Calendar, CalendarConfirmation, MailNotificationKinds, ImportsSettings, ContractorPerformanceReport, ContractorPerformanceThresholds, DashboardFinanceReaders, ContractorPerformanceSettings, NavLayoutSetting, UiIdentity, UiBrand, LoginPage, SecurityLocks, SupportAccessSetting, GuestAccessSetting, Guest, Delegation, LoginPagePublic, NavLayoutT, ContractorRules, ContractorRulesInput, GecolHlcCounts, ContractorsCompletenessReport, TeamScopeMismatchReport, DeletedUser, PurgedUser, DlpSettings, DlpVersion, DlpVersionInput, Holiday, HolidayChangeResult, HolidayInput, HolidayPatch, HolidaySummary, IdleTaskAlertSetting, Job, LogIntegrity, LogLegalHold, LogLegalHoldInput, LogRetention, LogRetentionInput, NewDeviceCodeSetting, DashboardTargetPolicy, AlertRuleRun, ApiToken, ApiTokenSetting, WarehouseLots, CalendarEngine,
   NotificationPolicy, NotificationPolicyInput, NotificationTypeDef, Page, ReassignmentAlert, SecurityLogEntry, SessionRevokeResult, SlaPublishPreview, SlaRuleSet, SlaRuleSetPublishResult, SlaRuleSetSummary, SlaTaskRule, StaffCard, StaffVisibility, StructuralFreeze,
   TaskDefinition, TeamScopeMatch, TeamScopeMatchInput, TransitionResultT, User, UserDetail, WeekendDaysResult, WeightSet, WeightSetCode, WeightSetInput, WeightSetPreview, WeightSetPublishResult, WorkflowVersion, WorkflowVersionSummary,
   AccessExplanation, AccessReview, ViewLogSettings, ViewLog,
@@ -486,6 +486,13 @@ export const useSaveNotificationsModule = () => {
     onSettled: () => refresh(qc, 'notifications-module'),
   });
 };
+export const useLegalHold = () => useQuery({ queryKey: ['legal-hold'], queryFn: () => api.get<LogLegalHold>('/settings/log-legal-hold') });
+export const useSetLegalHold = () => {
+  const qc = useQueryClient();
+  return useMutation<LogLegalHold, ApiError, { version: number; body: LogLegalHoldInput }>({
+    mutationFn: ({ version, body }) => api.put('/settings/log-legal-hold', { version, body }), onSettled: () => refresh(qc, 'legal-hold', 'retention', 'notifications'),
+  });
+};
 export const useRetention = () => useQuery({ queryKey: ['retention'], queryFn: () => api.get<LogRetention>('/settings/log-retention') });
 export const useSetRetention = () => {
   const qc = useQueryClient();
@@ -934,17 +941,27 @@ export const useReviewEmailInDraft = () => {
 
 /** The BI feed (migration 1701, spec docs/spec/bi-feed.md): the switch, the owner accounts and the row cap; System Admin only, a reason and a fresh step-up to change. */
 export interface BiFeedOwner { id: string; display_name: string; employee_id: string | null }
-export interface BiFeedSettingView { enabled: boolean; row_cap: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export interface BiFeedSettingView { enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; owners: BiFeedOwner[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
 export interface BiDatasetInfo { key: string; group: string; title_en: string; title_ar: string }
 export const useBiFeedSetting = () => useQuery({ queryKey: ['bi-feed-setting'], retry: false, queryFn: () => api.get<BiFeedSettingView>('/settings/bi-feed') });
 export const useSetBiFeedSetting = () => {
   const qc = useQueryClient();
-  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; owner_ids: string[]; reason: string }>({
+  return useMutation<BiFeedSettingView, ApiError, { version: number; enabled: boolean; row_cap: number; daily_calls: number; owner_ids: string[]; reason: string }>({
     mutationFn: ({ version, ...body }) => api.put('/settings/bi-feed', { version, body }), onSettled: () => { void refresh(qc, 'bi-feed-setting'); void refresh(qc, 'bi-datasets'); },
   });
 };
 /** The datasets the feed exposes. The database gate refuses anyone but a named owner while the feed is on, so the page treats an error as information. */
 export const useBiDatasets = (on: boolean) => useQuery({ queryKey: ['bi-datasets'], retry: false, enabled: on, queryFn: () => api.get<{ datasets: BiDatasetInfo[]; row_cap: number }>('/bi/datasets') });
+/** The masking list (migration 1843, spec docs/spec/field-masking.md): fields omitted from the AI context and/or the BI feed; System Admin only, a reason and a fresh step-up to change. */
+export interface MaskedFieldItem { field: string; scope: 'ai' | 'feed' | 'both'; note_en: string; note_ar: string }
+interface MaskedFieldsView { fields: MaskedFieldItem[]; updated_at: string | null; updated_by: { id: string; display_name: string } | null; version: number; can_edit: boolean }
+export const useMaskedFields = () => useQuery({ queryKey: ['masked-fields'], retry: false, queryFn: () => api.get<MaskedFieldsView>('/settings/masked-fields') });
+export const useSetMaskedFields = () => {
+  const qc = useQueryClient();
+  return useMutation<MaskedFieldsView, ApiError, { version: number; fields: MaskedFieldItem[]; reason: string }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/masked-fields', { version, body }), onSettled: () => { void refresh(qc, 'masked-fields'); },
+  });
+};
 /** GET /settings/start-checklist (0.15.660): the standard set-up items of a new project, computed from live state. */
 export interface StartChecklist { done: number; total: number; items: { key: string; done: boolean; count: number; link: string }[] }
 export const useStartChecklist = () => useQuery({ queryKey: ['startChecklist'], retry: false, queryFn: () => api.get<StartChecklist>('/settings/start-checklist') });
@@ -970,6 +987,16 @@ export const useSetReminderDays = () => {
   });
 }; 
 
+// 0.15.1420 (FINAL-S5): approval limits per register, role, level and amount
+export type ApprovalLimitsDoc = import('./schema').components['schemas']['ApprovalLimits'];
+export type ApprovalLimitRow = import('./schema').components['schemas']['ApprovalLimitRow'];
+export const useApprovalLimits = () => useQuery({ queryKey: ['approval-limits'], retry: false, queryFn: () => api.get<ApprovalLimitsDoc>('/settings/approvals/limits') });
+export const useSetApprovalLimits = () => {
+  const qc = useQueryClient();
+  return useMutation<ApprovalLimitsDoc, ApiError, { version: number; reason: string; rows: ApprovalLimitRow[] }>({
+    mutationFn: ({ version, ...body }) => api.put('/settings/approvals/limits', { version, body }), onSettled: () => refresh(qc, 'approval-limits'),
+  });
+};
 /** 0.15.3822 (migration 3822): the warehouse lots option (setting warehouse.lots), off by default. Read by everyone, changed by a System Admin only. */
 export const useWarehouseLots = () => useQuery({ queryKey: ['warehouse-lots'], queryFn: () => api.get<WarehouseLots>('/settings/warehouse-lots') });
 export const useSetWarehouseLots = () => {
@@ -988,3 +1015,4 @@ export const useSetCalendarEngine = () => {
     onSettled: () => refresh(qc, 'calendar-engine'),
   });
 };
+
