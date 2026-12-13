@@ -23,9 +23,9 @@ describe("business case, leakage and PIR (11624)", () => {
       rationale: "Net value positive with managed risk",
     };
     expect(businessCaseErrors(bc)).toEqual([]);
-    expect(businessCaseErrors({ ...bc, options: [bc.options[1]] })).toContain("do_nothing_option_required");
-    expect(optionEconomics(bc.options[1])).toEqual({ net: 500, benefit_cost_ratio: 1.5 });
-    expect(optionEconomics(bc.options[0]).benefit_cost_ratio).toBeNull();
+    expect(businessCaseErrors({ ...bc, options: [bc.options[1]!] })).toContain("do_nothing_option_required");
+    expect(optionEconomics(bc.options[1]!)).toEqual({ net: 500, benefit_cost_ratio: 1.5 });
+    expect(optionEconomics(bc.options[0]!).benefit_cost_ratio).toBeNull();
   });
   it("attributes leakage by cause and warns past the threshold", () => {
     const l = leakageByCause([
