@@ -273,7 +273,7 @@ describe('the other register feeds (Q103)', () => {
     expect((await q(db, `SELECT 1 FROM register_task_sources WHERE register_key = 'acquisition' AND task_code = 'A3'`)).length).toBe(1);
   });
 
-  it('Issues and Risks fill their typed tables; Readiness stays in the register and is the source of D17 and Z1', async () => {
+  it('Issues and Risks live only in the register now; Readiness stays in the register and is the source of D17 and Z1', async () => {
     const t = await team(app, db, 'readiness_handover', 'readiness', R);
     const rd = await create(t, 'readiness_handover', { commissioning_power_safe_date: await daysAgo(9), om_checklist: 'Done', om_acceptance_date: await daysAgo(4) });
     await approveFlex(t, rd.id, rd.version);
@@ -284,22 +284,25 @@ describe('the other register feeds (Q103)', () => {
     const i = await team(app, db, 'issues', 'issues', R);
     const iss = await create(i, 'issues', { pending_issue: 'Landlord blocks access', owner_user: i.entry.user.id, raised_date: await daysAgo(6), issue_status: 'Open', blocked_gate_or_task: 'G3' });
     await approveFlex(i, iss.id, iss.version);
-    expect((await q<Record<string, unknown>>(db, 'SELECT title, status::text AS s, blocked_gate_or_task AS b FROM issues WHERE id = $1', [iss.entity_id]))[0])
+    expect((await q<Record<string, unknown>>(db, "SELECT data ->> 'pending_issue' AS title, public.p4a_status(data ->> 'issue_status')::text AS s, data ->> 'blocked_gate_or_task' AS b FROM register_records WHERE entity_id = $1 AND state = 'approved' AND is_current", [iss.entity_id]))[0])
       .toMatchObject({ title: 'Landlord blocks access', s: 'open', b: 'G3' });
     const site = await i.entry.api.call('get', `/sites/${i.site.id}`);
     if (site.status === 200) expect(site.body.counts.open_issues).toBe(1);
   });
 
-  it('a risk is projected with its assessment; a risk without one is not (never a 0 score)', async () => {
-    // Risks are global rows whose Matrix cells belong to other suites: the feed function is run directly on approved records (as the migration role)
-    const mk = async (data: Record<string, unknown>): Promise<string> => (await q<{ id: string }>(db,
-      `INSERT INTO register_records (entity_id, register_key, is_global, state, is_current, version_no, data, approved_at) VALUES (gen_random_uuid(), 'risks', true, 'approved', true, 1, $1, now()) RETURNING id`,
-      [JSON.stringify(data)]))[0]!.id;
-    const full = await mk({ risk_id: cid('RSK'), risk_statement: 'Fuel shortage', probability: 3, impact: 4, status: 'Open' });
+  it('a risk is read with its assessment; a risk without one is not (never a 0 score)', async () => {
+    // The readers keep the retired feed's membership rule: an approved risk without probability and impact is never read with a 0 score.
+    const mk = async (data: Record<string, unknown>): Promise<string> => (await q<{ code: string }>(db,
+      `INSERT INTO register_records (entity_id, register_key, is_global, state, is_current, version_no, data, approved_at) VALUES (gen_random_uuid(), 'risks', true, 'approved', true, 1, $1, now()) RETURNING data ->> 'risk_id' AS code`,
+      [JSON.stringify(data)]))[0]!.code;
+    const full = await mk({ risk_id: cid('RSK'), risk_statement: 'Fuel shortage', probability: 5, impact: 5, status: 'Open' });
     const bare = await mk({ risk_id: cid('RSK'), risk_statement: 'No assessment yet' });
-    await db.query('SELECT p4a_feed_issue_risk($1), p4a_feed_issue_risk($2)', [full, bare]);
-    const rows = await q<Record<string, unknown>>(db, `SELECT r.register_record_id AS rid, r.probability, r.impact, r.status::text AS s, r.is_global FROM risks r WHERE r.register_record_id IN ($1, $2)`, [full, bare]);
-    expect(rows).toEqual([{ rid: full, probability: 3, impact: 4, s: 'open', is_global: true }]);
+    const a = await actor(app, db, { regions: null, grants: [...G('dashboard', 'view'), ...G('risks', 'view')] });
+    const res = await a.api.call('get', '/dashboard/extras');
+    expect(res.status).toBe(200);
+    const top = (res.body.risk_matrix.top_open_risks ?? []) as { risk_code?: string }[];
+    expect(top.some((x) => x.risk_code === full)).toBe(true);
+    expect(top.some((x) => x.risk_code === bare)).toBe(false);
   });
 });
 
